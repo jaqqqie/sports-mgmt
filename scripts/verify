@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# The single verification entrypoint for this repo. Humans, agents, and hooks
+# all call this — never a stack-specific command directly — so "is it green?"
+# has exactly one answer.
+#
+#   scripts/verify                 full check: format-check, lint, typecheck, all tests. The only green.
+#   scripts/verify --quick         the working check: everything except slow tests (Stop hook, implementers)
+#   scripts/verify --fast FILE...  fast per-file format + lint (run by the PostToolUse hook)
+#
+# Exit 0 = green. Non-zero = red; failures go to stderr so hooks can feed them
+# back to the agent.
+#
+# STATUS: stub — no stack chosen yet. When the stack is decided (see
+# docs/adr/), fill in the functions below and delete the "not configured"
+# notices. Keep --fast under ~2s; it runs after every edit. Optional later:
+# --stress (random test order, shifted clock), split halves for CI.
+
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+fast() {
+  # Format + lint only the given files. Dispatch by extension, e.g.:
+  #   case "$f" in *.py) ruff format "$f" && ruff check "$f" ;; *.ts|*.tsx) npx prettier -w "$f" && npx eslint "$f" ;; esac
+  for f in "$@"; do
+    case "$f" in
+      *) : ;;  # not configured
+    esac
+  done
+}
+
+guard_cases() {
+  .claude/hooks/test-guard.sh >/dev/null || { echo "verify: .claude/hooks/test-guard.sh failed" >&2; .claude/hooks/test-guard.sh >&2; return 1; }
+}
+
+quick() {
+  guard_cases
+  echo "verify --quick: no stack checks configured yet (stack not chosen)." >&2
+  # format_check; lint; typecheck; test (excluding slow)
+}
+
+full() {
+  guard_cases
+  echo "verify: no stack checks configured yet (stack not chosen) — treating as green." >&2
+  # format_check; lint; typecheck; test (all)
+}
+
+case "${1:-}" in
+  --fast) shift; fast "$@" ;;
+  --quick) quick ;;
+  "") full ;;
+  *) echo "verify: unknown option '$1'" >&2; exit 2 ;;
+esac

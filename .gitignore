@@ -1,0 +1,18 @@
+# Secrets — never commit (also blocked from agent reads by .claude/hooks/guard.sh)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Claude Code local state
+.claude/settings.local.json
+.claude/hooks/.state/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Agent worktrees (local working copies, never committed)
+.claude/worktrees/

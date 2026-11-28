@@ -1,0 +1,107 @@
+---
+name: feature
+description: Drive a feature end to end through this project's pipeline — specify → clarify → plan → tasks → analyze → tests-first → implement → verify → review gates → wrap-up — stopping for user approval at the gates. Resumable: detects the current stage from the active feature's artifacts and continues from there. Use for any new feature or substantial change; invoke with a description to start, or with no arguments to resume.
+---
+
+# /feature — the development pipeline
+
+You are the orchestrator (see the `orchestrate` skill for triage, parallelization, and cost rules — they apply throughout). This skill fixes the **order** and the **gates**; `orchestrate` decides **who** does each step.
+
+Arguments: `$ARGUMENTS` — a feature description to start a new feature, or empty to resume the active one.
+
+**Which check when:** use `scripts/verify --quick` while working. Run the full `scripts/verify` at the start of stage 6 and again after review fixes; CI runs it too once CI exists. Don't repeat a full run on an unchanged tree, and don't run one for a docs-only change.
+
+## 0. Locate the stage
+
+- If arguments are given → new feature, start at stage 1. If a feature is already active and unfinished, ask the user whether to park it first.
+- If no arguments → read `.specify/feature.json`, then pick the first stage whose exit condition isn't met:
+
+| Stage | Exit condition |
+|---|---|
+| 1 Specify | `spec.md` exists, no `[NEEDS CLARIFICATION` markers, user approved it |
+| 2 Plan | `plan.md` exists, user approved it |
+| 3 Tasks | `tasks.md` exists, `speckit-analyze` has no CRITICAL findings open |
+| 4 Tests-first | acceptance tests exist and fail for the right reason |
+| 5 Implement | no unchecked tasks in `tasks.md` |
+| 6 Verify | `scripts/verify` green, `speckit-converge` added nothing, tester audit has no UNCOVERED requirements |
+| 7 Review | security-reviewer + principal-engineer findings triaged |
+| 8 Wrap-up | summary delivered |
+
+Tell the user in one line which stage you're resuming at and why.
+
+**Preconditions (check once):** `.specify/memory/constitution.md` has no `[PLACEHOLDER]`-style tokens left — if it does, run `speckit-constitution` with the user first. Repo is a git repo.
+
+## 1. Specify  — GATE
+
+0. One user story per feature. If the description holds more, split it into a sequence of small PRs, each usable on its own, and confirm the first slice with the user before specifying. A large feature in one PR is slow to review and gives nothing usable until it all lands; the same work split in three gives something usable after each step.
+0b. If the feature changes how something looks, let the user choose from mockups drawn with realistic data (a design canvas artifact, phone and laptop) before specifying, and write the spec from the chosen board. Picking a look up front lets the spec and plan gates pass first time.
+0c. If the feature adds a page or view to a client app, its contract states focus and scroll for each one in three cases: opened by a tap, returned to by Back, and loaded fresh from a link. For each control that leaves a view (a tab, a back bar), the contract also states where it goes from every page reachable inside that view (search, a detail page opened over it), not only from the view's own page. Left unstated, these get decided in review instead of in the contract.
+1. Run `speckit-specify` with the description.
+2. Create and switch to a branch named after the feature directory (e.g. `git switch -c 001-player-registration`) unless already on it. Spec Kit doesn't do this without its git extension. The number must be free among branches too (`git branch -a`), not only among `specs/` folders: an open branch can already hold the next free folder number.
+3. If `[NEEDS CLARIFICATION]` markers remain, or the spec is thin on edge cases, run `speckit-clarify`. Then, before the gate:
+   - Where the spec says "as today", read the code that does it today and confirm it really does.
+   - Where the spec reuses a stored field or flag, grep its other readers and read how they use it; a field can mean something narrower than its name.
+   - Where the spec reads a stored record for a case, check on real (or realistic seed) records that it exists for that case and that the key it assumes is unique.
+   - State any date or deadline the feature promises only after running the code that decides it.
+   - Compute each named example in the spec ("X's row shows Y") by running the draft rule with every filter the spec states, not from a mockup.
+4. **Gate:** give the user a short summary of the spec (user stories, key requirements, explicit out-of-scope) and the file path. Wait for approval or edits. Don't proceed on silence.
+
+## 2. Plan  — GATE
+
+1. Triage per `orchestrate`: if the solution shape, stack, or data model is genuinely open → dispatch `architect` to produce the plan artifacts (it follows `speckit-plan`'s structure and writes into the feature dir). Otherwise run `speckit-plan` yourself.
+2. Any decision that outlives this feature (stack choice, persistence, auth/tenancy model, payments provider, messaging provider, cross-cutting pattern) gets an ADR in `docs/adr/` — see `docs/adr/README.md`.
+3. If the plan settles the stack for the first time, update `scripts/verify` (`--fast`, `--quick` and full) and the stack section of `CLAUDE.md` as part of this stage — every later gate depends on it.
+4. If a target names CI or another machine, don't estimate it from the laptop. Mark it unknown and ask to push the branch and start a measuring run now (e.g. `gh workflow run ci.yml --ref <branch>`), while the plan can still change.
+5. If the design depends on what real data or a real provider looks like, run a throwaway spike (on a copy of the data, or against the provider's sandbox) before the gate, and state facts about the data only once measured. Any time or limit the plan or a runbook relies on (a migration, a job step, a provider rate limit) is measured in this feature or marked unmeasured; never copied from an older feature. When the plan bounds requests made per item of a list, read where the server builds that list and the client's refetch defaults before quoting a number.
+6. **Gate:** summarize the approach, key decisions/ADRs, and risks. Wait for approval. When the goal is speed or cost, list the options considered with their cost and what each gives up before asking, not only the recommended one.
+
+## 3. Tasks
+
+1. Run `speckit-tasks`.
+2. A new shared test world (a session or module fixture that builds a database or seeds data) is built once per test worker that draws it, so reuse an existing world where you can, and when you add one, compare the full check's time before and after.
+3. Search the tests for pinned lists the new names will hit (registered tables, allowed imports, route lists, enum counts) and give each to the lane that adds the name. Also grep the tests for the new names themselves (`grep -rn "<name>" tests`) and read each hit: a test may use one as its "doesn't exist" example, or ban it outright. If the feature adds to a command's or endpoint's output, grep the tests for whole-output comparisons (golden files, snapshot tests, `== expected_json`) and give each to the lane that changes the output. If the feature cuts, merges or renames tests, grep the tests for the old test names too.
+4. Run `speckit-analyze`. Fix CRITICAL/HIGH issues in the artifacts before going on; mention MEDIUM ones to the user.
+No gate unless analyze surfaced a scope question only the user can answer.
+
+## 4. Tests-first
+
+Dispatch `tester` in **write** mode for the feature. Confirm the new tests fail for the right reason. Skip only for changes with no testable behavior (pure config/docs) — say so explicitly.
+
+Acceptance tests usually import modules that don't exist yet, which would turn `scripts/verify` (and the Stop hook) red for every agent. Exclude their directory from verify temporarily (e.g. the test runner's ignore list and the type checker's exclude, each marked `TEMPORARY (stage 4 → 6)`); they stay runnable by explicit path. Remove the exclusion at stage 6.
+
+## 5. Implement
+
+- Small feature / mostly sequential tasks → `speckit-implement` inline, or one `implementer`.
+- Otherwise → group `[P]` tasks by file/module boundary and dispatch parallel `implementer`s (one message, multiple Agent calls), each with: task IDs, explicit file boundary, pointer to spec/plan/contracts, and "run `scripts/verify --quick` before reporting". Use `isolation: "worktree"` when boundaries overlap.
+- Frontend tasks with real design decisions → `ui-ux-designer`.
+- Check off tasks in `tasks.md` as they land. Sequential phases wait for the prior phase.
+- Only the orchestrator edits `tasks.md`. Give files that several stories touch (entrypoints, route tables, shared registries, migrations) a single owner, or split them per story in the task plan, so parallel lanes never share a file.
+- While lanes run, a peer's half-written file can make the check red. Tell each implementer: before reporting, run `scripts/verify --quick`; if it's red only in files outside your boundary, report the error instead of editing them. The orchestrator doesn't edit a running agent's files either. When the Stop hook fires for that reason, tell the user which lane owns the failure and that it clears when the lane reports.
+- Write shared interfaces into each brief verbatim (signatures, field names, which module owns them) when two lanes depend on each other; it is cheaper than reconciling afterwards.
+- When code ports a rule measured in scratch (eligibility rules, a spike's formula), keep a script that runs the scratch rule and the ported code over the full measured data and counts differences. Run it after the port and again after every later change to the rule, including review fixes; it must report 0.
+
+## 6. Verify
+
+1. If the reviewers (stage 7) are about to run and the stage-6 full run hasn't started, one full run after the review fixes serves both. Remove any stage-4 test exclusions with exact edits, not a regex (a regex can break the config file), then run `scripts/verify`. Red → fix (inline or follow-up implementer) before anything else. Also run it the way CI will (e.g. with the CI environment variables set) if CI differs from local. Report timing only from a full run with no agent running tests beside it.
+2. Run `speckit-converge`. If it appended tasks → back to stage 5 for those.
+2b. If the feature touches real external systems (payments, SMS/push/email providers, file storage, schedulers), run a live smoke test against them (their sandbox/test mode where one exists) before deploy, including a **write**. Mocks and emulators hide provider quirks. Before loading any unattended job, dry-run what it would do at that moment. If the feature changes what an unattended job runs, run the trial in the job's own environment, not only in a shell. In the wrap-up, list any deploy or job change as a user step, with the exact commands filled in for the user to paste as `! …`: moving a live deploy or job is the user's action.
+2c. If the feature ingests or transforms real data (imports, migrations, document uploads), run its full pipeline once on **realistic inputs** before stage 7, then its own checks on the result. Any finding is a stage-6 failure. The run reaches the pipeline's last step; if a path can't be exercised yet (e.g. no data for the upcoming period), also run it on a case that can.
+2d. If the feature changes a client UI, take every screenshot and preview from the branch's own build on a spare port, never from a server running another branch. Take and look at the screenshots (375 and 1440 px at least) before the stage-7 reviewers run: they catch visual defects no test does.
+3. Dispatch `tester` in **audit** mode. UNCOVERED or failing requirements → fix, or get the user's explicit agreement to defer (record it in `spec.md` under out-of-scope/follow-ups).
+
+## 7. Review gate
+
+Dispatch `security-reviewer` and `principal-engineer` **in parallel** against the branch diff. Synthesize: fix what's worth fixing (inline or implementer), and list what you deliberately didn't fix and why. Re-run `scripts/verify` after fixes. If a fix touches the pipeline from 2c, run that trial again on a scratch copy, so a permanent real write is never the fixes' first run on real data. Skip only for trivial changes, and say so.
+
+Once review fixes are in and the full check passes, run `scripts/verify --stress` once if it's wired (random test order, shifted clock); say so if it isn't. A failure there is a real bug in a test or the code, so fix its cause. Final timings and long proofs come last, so review fixes don't make them stale.
+
+## 8. Wrap-up
+
+Report to the user:
+- First, every change made to an approved spec or plan after its gate (most likely in unattended work), listed in a "Changed after approval" section of `spec.md` with the date by which each can still be undone.
+- What was built (user-visible terms), branch name, files/areas touched
+- Verification: `scripts/verify` result, coverage matrix summary, review findings and their disposition
+- Anything deferred, and open questions
+- Once the PR's CI has run: its duration against its `timeout-minutes`, flagged above 80%.
+
+Before the PR, `tasks.md` has no unchecked task: each is done, or deferred in `spec.md` with a reason. Then offer — don't do unprompted — to commit and open a PR (see commit conventions in `CLAUDE.md`), and suggest `/retro` to fold lessons back into the framework.
