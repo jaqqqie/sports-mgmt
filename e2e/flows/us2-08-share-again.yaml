@@ -1,0 +1,80 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US2-8] Share again makes a new link and the old one stops working"
+tags: [us2]
+---
+# RUNNER: seed adult EMAIL (Alice, managing) with child Sam via the API.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
+- runFlow:
+    file: _lib/enter-code.yaml
+    env:
+      WHO_CODE: ${CODE}
+# first sign-in on this phone: skip the biometric offer and the notifications pre-prompt (once per phone, plan §Sign-in)
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-child.yaml
+    env:
+      CHILD_FIRST: Sam
+- runFlow:
+    file: _lib/create-invite.yaml
+    env:
+      INVITEE: Carlos Mendez
+      REL: grandparent
+      INVITEE_EMAIL: carlos.invited@example.test
+- tapOn:
+    id: invite-copy-link
+# RUNNER: xcrun simctl pbpaste -> INVITE_URL (the OLD link, custom scheme).
+- tapOn:
+    id: invite-share-again
+# The share sheet opens again: close it
+# Close the share sheet by dragging it down from inside it (it is 40-55% of the screen high on these phones). A tap
+# above it closed it on the large phone but not on the small one.
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,62%
+    end: 50%,99%
+    duration: 400
+# the sheet can still be sliding in on the first drag: drag again (harmless when it is already closed)
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,62%
+    end: 50%,99%
+    duration: 400
+- tapOn:
+    id: invite-copy-link
+# RUNNER: xcrun simctl pbpaste -> INVITE_URL_NEW; assert it differs from INVITE_URL.
+# old link no longer works
+- openLink: ${INVITE_URL}
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible:
+      id: accept-invalid
+    timeout: 15000
+- tapOn:
+    id: accept-close
+# new link works (Alice opening her own invite sees the own-invite message: the token is valid)
+- openLink: ${INVITE_URL_NEW}
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible:
+      id: accept-own
+    timeout: 15000

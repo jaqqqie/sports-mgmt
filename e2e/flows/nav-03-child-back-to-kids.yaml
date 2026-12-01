@@ -1,0 +1,70 @@
+appId: com.example.sportsmgmt.e2e
+name: "[nav] Kids -> child -> Back returns to Kids (scroll kept); the current tab pressed again returns to its root, then scrolls to the top"
+tags: [nav]
+---
+# RUNNER: seed Alice (EMAIL, managing) with child Sam Rivera via the API, plus at least 12 more children (Alice adds them),
+# so the Kids list is longer than one screen on every phone.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
+- runFlow:
+    file: _lib/enter-code.yaml
+    env:
+      WHO_CODE: ${CODE}
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-child.yaml
+    env:
+      CHILD_FIRST: Sam
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 10000
+# the current tab pressed again, from inside its stack, goes back to its root
+- runFlow:
+    file: _lib/open-child.yaml
+    env:
+      CHILD_FIRST: Sam
+- tapOn:
+    id: tab-kids
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 10000
+# Kids list scroll is restored on Back: scroll the list until its title is off screen, open a child from the middle, go Back
+- scroll
+- scroll
+- assertNotVisible:
+    id: kids-title
+- tapOn:
+    id: "kid-row-.*"
+    index: 2
+- extendedWaitUntil:
+    visible:
+      id: child-heading
+    timeout: 10000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: "kid-row-.*"
+    timeout: 10000
+- assertNotVisible:
+    id: kids-title
+# re-pressing the Kids tab at its root scrolls the list to the top
+- tapOn:
+    id: tab-kids
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 10000

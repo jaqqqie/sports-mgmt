@@ -1,0 +1,34 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-2] sign in with the magic link instead of the code"
+tags: [us1]
+---
+# RUNNER: env EMAIL = fresh address.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the email for $EMAIL from Mailpit, take the link, rewrite it to the custom scheme
+# (sportsmgmt://auth/confirm#th=<hash>) and pass it as MAGIC_LINK. The code in the same email is NOT used
+# (code and link are one single-use token, research spike S1). Run the next segment.
+- openLink: ${MAGIC_LINK}
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+# A signed-out app asks before it uses a link (login CSRF): Continue uses it, and the app then signs in
+- extendedWaitUntil:
+    visible:
+      id: confirm-continue
+    timeout: 15000
+- assertVisible: ".*Only continue if you just asked for a sign-in link on this phone.*"
+- tapOn:
+    id: confirm-continue
+# US1-2: signed in the same way: new user lands on profile setup
+- extendedWaitUntil:
+    visible:
+      id: profile-first-name
+    timeout: 15000

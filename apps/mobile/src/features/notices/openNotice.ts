@@ -1,0 +1,45 @@
+import type { NoticeItem } from "@sm/contracts";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
+import { useCallback } from "react";
+import { api } from "@/api/client";
+import { queryKeys } from "@/api/keys";
+import { markOpenedFromActivity } from "./origin";
+
+/** `POST /v1/notices/{id}/read` and refresh the list. Fire and forget: failing to mark read blocks nothing. */
+export function useMarkRead() {
+  const queryClient = useQueryClient();
+  const { mutate } = useMutation({
+    mutationFn: (noticeId: string) => api.markNoticeRead(noticeId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notices }),
+  });
+  return useCallback(
+    (notice: NoticeItem) => {
+      if (notice.readAt === null) mutate(notice.id);
+    },
+    [mutate],
+  );
+}
+
+/** Routes for a notice, by the `target` the service computed at read time (contracts/api.md). */
+export function useNoticeRoutes() {
+  const router = useRouter();
+  return {
+    /** Where tapping the notice in the list goes: the child, the confirm screen, or only the notice. */
+    open(n: NoticeItem): void {
+      const { target } = n;
+      if (target.type === "child") {
+        markOpenedFromActivity(target.childId);
+        router.push({ pathname: "/(tabs)/kids/[childId]", params: { childId: target.childId } });
+      } else if (target.type === "confirm_acceptance" && n.childId) {
+        markOpenedFromActivity(n.childId);
+        router.push({
+          pathname: "/(tabs)/kids/[childId]/confirm/[inviteId]",
+          params: { childId: n.childId, inviteId: target.inviteId },
+        });
+      } else {
+        router.push({ pathname: "/(tabs)/activity/[noticeId]", params: { noticeId: n.id } });
+      }
+    },
+  };
+}

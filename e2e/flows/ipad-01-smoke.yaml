@@ -1,0 +1,51 @@
+appId: com.example.sportsmgmt.e2e
+name: "[iPad] smoke: sign in, Kids, child profile, Activity, Account render in one centred column"
+tags: [ipad]
+---
+# RUNNER: seed adult EMAIL (Alice Rivera, managing) with child Sam Rivera and guardian Bob Rivera (EMAIL2) via the API.
+# Run on an iPad simulator (iPad readiness, plan decision 2026-11-29): same flow as a phone, wide window.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible:
+      id: sign-in-email
+    timeout: 20000
+- takeScreenshot: ipad-sign-in
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
+- runFlow:
+    file: _lib/enter-code.yaml
+    env:
+      WHO_CODE: ${CODE}
+# first sign-in on this phone: skip the biometric offer and the notifications pre-prompt (once per phone, plan §Sign-in)
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- takeScreenshot: ipad-kids
+- runFlow:
+    file: _lib/open-child.yaml
+    env:
+      CHILD_FIRST: Sam
+- assertVisible: ".*Alice Rivera.*"
+- assertVisible: ".*Bob Rivera.*"
+- takeScreenshot: ipad-child
+- tapOn:
+    id: tab-activity
+- extendedWaitUntil:
+    visible:
+      id: activity-title
+    timeout: 10000
+- tapOn:
+    id: tab-account
+- extendedWaitUntil:
+    visible:
+      id: account-name
+    timeout: 10000
+- takeScreenshot: ipad-account

@@ -4,7 +4,21 @@ Youth sports management platform: leagues, organizations, teams and players (wit
 
 ## Stack
 
-Not chosen yet — it gets decided in the first feature's plan and recorded as an ADR in `docs/adr/`. Until then, don't assume a language or framework. When chosen, list it here with the key commands.
+Chosen in `specs/001-family-profiles/plan.md`; ADRs 0001–0009 in `docs/adr/`.
+
+- **Mobile (the only client):** Expo SDK 58 + Expo Router, React Native 0.88, TypeScript ~6.0 — `apps/mobile`. Development/Release builds, not Expo Go. Every colour/size comes from `packages/theme` tokens (lint-enforced).
+- **API:** Node 22 + Hono 4 — `apps/api`. Verifies Supabase JWTs and runs each request in Postgres as `authenticated` with the caller's claims, so RLS applies. The app never calls PostgREST; all reads and writes go through the API. Production build is an esbuild bundle (`apps/api/build.mjs`, run with `node dist/index.js`) because workspace packages export TS source.
+- **Database/Auth:** Supabase (Postgres + Auth: email OTP/magic link). Schemas `app`/`authz`/`audit`, RLS on every table, writes only via `app.*` command functions — `supabase/migrations/`; pgTAP tests in `supabase/tests/database/`; CLI config in `supabase/config.jsonc` (CLI 3.4 writes JSONC, not `config.toml`); PostgREST and postgres-meta are not started locally (hosted projects must turn the Data API off). `supabase/` is not a pnpm workspace package (a project dir named `supabase` stops pnpm's hoisted linker installing the CLI); Turbo hashes it through `inputs` in `turbo.json`.
+- **Shared:** `packages/contracts` (zod API/link/push contracts), `packages/domain`, `packages/theme`, `packages/eslint-plugin-local`.
+- **Tooling:** pnpm 12 workspaces (via corepack) + Turborepo; Biome (format/lint); ESLint only for the mobile token/a11y rules; Vitest; jest-expo for RN components; Maestro for e2e (needs JDK 21). Mobile's `metro.config.js` maps `.js` import specifiers to `.ts` inside workspace packages.
+
+Key commands (run from the repo root):
+
+- `nvm use` (reads `.nvmrc`, Node 22.23.5) then `pnpm install` — install everything (Supabase CLI included, as a devDependency)
+- `pnpm exec supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgrest,postgres-meta` / `stop` — local Postgres + Auth + Mailpit, the set `scripts/verify` uses (**needs Docker running**); a bare `start` also runs PostgREST, which the app must not reach
+- `pnpm --filter @sm/api dev` — API on :8787 · `pnpm --filter @sm/mobile ios` — app on the iOS simulator
+- `pnpm --filter @sm/api build` then `pnpm --filter @sm/api start` — production bundle on :8787
+- `scripts/verify --fast <files>` (no Docker) · `scripts/verify --quick` (no Docker; runs pgTAP only if the stack is up) · `scripts/verify` (needs Docker, Xcode, Maestro, JDK 21; e2e core set, about 1 h uncached) · `scripts/verify --e2e-all` (every flow on both phones, about 2 h: before a PR)
 
 ## How work flows here
 
@@ -17,10 +31,11 @@ Not chosen yet — it gets decided in the first feature's plan and recorded as a
 ## Verification contract
 
 `scripts/verify` is the only definition of green. Agents, hooks, and humans call it rather than stack-specific commands.
+
 - `scripts/verify --fast <files>` runs after every edit (PostToolUse hook).
 - `scripts/verify --quick` runs before the main session ends a turn with uncommitted changes (Stop hook), unless only specs, docs or `.claude/` tooling changed. It skips slow tests and is never green. Use it while working.
 - `scripts/verify` is the full check. Run it at the start of `/feature` stage 6, after review fixes, and before committing a code change.
-- It's a stub until the stack is chosen (today it only runs the guard hook's test cases); filling it in is part of the plan stage that picks the stack.
+- Filled in for the chosen stack (ADR 0006). Full needs Docker, Xcode and Maestro; `VERIFY_E2E=0` skips e2e and is not green.
 
 ## Guardrails (enforced by `.claude/hooks/guard.sh`)
 

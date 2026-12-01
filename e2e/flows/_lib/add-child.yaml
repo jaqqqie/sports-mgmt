@@ -1,0 +1,30 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow. Needs env CHILD_FIRST, CHILD_LAST, CHILD_DOB (YYYY-MM-DD). Starts on Kids; ends on the new
+# child's profile or Kids after saving.
+# The date field is typed first with the keyboard down: on the small phone the keyboard covers it once a name field has
+# focus, and hideKeyboard fails on the punctuation pad ("Couldn't hide the keyboard"); dismiss-keyboard.yaml puts it down.
+- tapOn:
+    id: kids-add
+- runFlow:
+    file: dismiss-keyboard.yaml
+- tapOn:
+    id: add-child-dob
+- inputText: ${CHILD_DOB}
+- runFlow:
+    file: dismiss-keyboard.yaml
+- tapOn:
+    id: add-child-first-name
+- inputText: ${CHILD_FIRST}
+- tapOn:
+    id: add-child-last-name
+- inputText: ${CHILD_LAST}
+- runFlow:
+    file: dismiss-keyboard.yaml
+# the button is below the relationship choices: scroll to it
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: add-child-submit
+- tapOn:
+    id: add-child-submit

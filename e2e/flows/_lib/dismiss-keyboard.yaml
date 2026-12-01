@@ -1,0 +1,8 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow. Puts the keyboard down; a no-op when it is already down. Maestro's hideKeyboard fails on iOS for the number
+# pad, the punctuation pad and "next" keys ("Couldn't hide the keyboard"), and a tap on a text label can land on the
+# native header instead of the form. A tap in the empty left margin of the form is not handled by any control, so the
+# scroll view dismisses the keyboard (keyboardShouldPersistTaps="handled").
+- tapOn:
+    point: 2%,30%

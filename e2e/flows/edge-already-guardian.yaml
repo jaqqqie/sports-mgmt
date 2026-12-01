@@ -1,0 +1,45 @@
+appId: com.example.sportsmgmt.e2e
+name: "[edge] opening an invite for a child you already guard closes it without changes"
+tags: [us2, edge]
+---
+# RUNNER: seed Alice (managing) and Bob (EMAIL, guardian) of child Sam; harness creates a pending invite for Sam;
+# INVITE_URL = its custom-scheme link. Bob is signed in below, then opens the link.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
+- runFlow:
+    file: _lib/enter-code.yaml
+    env:
+      WHO_CODE: ${CODE}
+# first sign-in on this phone: skip the biometric offer and the notifications pre-prompt (once per phone, plan §Sign-in)
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- openLink: ${INVITE_URL}
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible:
+      id: accept-already
+    timeout: 15000
+- assertVisible: ".*already a guardian.*"
+- assertNotVisible:
+    id: accept-submit
+- tapOn:
+    id: accept-close
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 10000
+# RUNNER: via the API: the invite is closed (revoked, close_reason already_guardian) and Bob's guardianship is unchanged.

@@ -1,0 +1,31 @@
+{
+  "name": "@sm/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p .",
+    "test:unit": "vitest run --passWithNoTests test/unit",
+    "test:integration": "vitest run test/integration"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.0",
+    "@sm/contracts": "workspace:*",
+    "@supabase/supabase-js": "^2.119.2",
+    "expo-server-sdk": "^8.0.0",
+    "hono": "^4.13.0",
+    "jose": "^6.2.18",
+    "pino": "^10.4.0",
+    "postgres": "^3.4.9",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.0",
+    "vitest": "^5.1.0",
+    "esbuild": "^0.28.2"
+  }
+}

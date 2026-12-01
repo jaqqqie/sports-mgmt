@@ -1,0 +1,49 @@
+import { Hono } from "hono";
+import type { AppEnv } from "./context.js";
+import type { AppDeps } from "./deps.js";
+import { auth } from "./middleware/auth.js";
+import { errorHandler, notFoundHandler } from "./middleware/errors.js";
+import { requestLogger } from "./middleware/logging.js";
+import { profileGate } from "./middleware/profile-gate.js";
+import { DEFAULT_RULES, rateLimit } from "./middleware/rate-limit.js";
+import { requestId } from "./middleware/request-id.js";
+import { activityRoutes } from "./routes/activity.js";
+import { childrenRoutes } from "./routes/children.js";
+import { guardiansRoutes } from "./routes/guardians.js";
+import { healthRoutes } from "./routes/health.js";
+import { invitesRoutes } from "./routes/invites.js";
+import { linksRoutes } from "./routes/links.js";
+import { meRoutes } from "./routes/me.js";
+import { noticesRoutes } from "./routes/notices.js";
+import { pushRegistrationRoutes } from "./routes/push-registrations.js";
+
+/**
+ * The app factory (plan: injected deps; tests build their own). Every `/v1` route runs
+ * auth -> default rate limit -> profile gate. Each router defines its own full paths under `/v1`
+ * (e.g. `/children/:childId/activity`), so story tasks only edit their own router file.
+ */
+export function createApp(deps: AppDeps): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
+  app.use("*", requestId());
+  app.use("*", requestLogger({ write: deps.logWrite, level: deps.config.logLevel }));
+  app.onError(errorHandler);
+  app.notFound(notFoundHandler);
+
+  app.route("/", healthRoutes(deps));
+  app.route("/", linksRoutes(deps));
+
+  const v1 = new Hono<AppEnv>();
+  v1.use("*", auth(deps));
+  v1.use("*", rateLimit(deps.limiter, "default", DEFAULT_RULES));
+  v1.use("*", profileGate(deps));
+  v1.route("/", meRoutes(deps));
+  v1.route("/", childrenRoutes(deps));
+  v1.route("/", activityRoutes(deps));
+  v1.route("/", invitesRoutes(deps));
+  v1.route("/", guardiansRoutes(deps));
+  v1.route("/", noticesRoutes(deps));
+  v1.route("/", pushRegistrationRoutes(deps));
+  app.route("/v1", v1);
+
+  return app;
+}

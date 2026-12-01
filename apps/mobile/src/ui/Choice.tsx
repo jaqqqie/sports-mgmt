@@ -1,0 +1,156 @@
+import type { ReactNode } from "react";
+import { Pressable, View } from "react-native";
+import { Text } from "./Text";
+import { makeStyles } from "./theme";
+
+const useStyles = makeStyles((t) => ({
+  row: {
+    minHeight: t.size.minTapTarget,
+    minWidth: t.size.minTapTarget,
+    paddingVertical: t.space.sm,
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: t.space.md,
+  },
+  group: { gap: t.space.xs },
+  pressed: { opacity: 0.7 },
+  disabled: { opacity: 0.5 },
+  text: { flex: 1, gap: t.space.xs },
+  radio: {
+    width: t.size.icon,
+    height: t.size.icon,
+    borderRadius: t.radius.full,
+    borderWidth: t.size.hairline * 2,
+    borderColor: t.color.border,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+  },
+  radioOn: { borderColor: t.color.accent },
+  dot: {
+    width: t.size.icon / 2,
+    height: t.size.icon / 2,
+    borderRadius: t.radius.full,
+    backgroundColor: t.color.accent,
+  },
+  track: {
+    width: t.size.icon * 2,
+    height: t.size.icon,
+    borderRadius: t.radius.full,
+    padding: t.space.xs / 2,
+    backgroundColor: t.color.border,
+    justifyContent: "center" as const,
+  },
+  trackOn: { backgroundColor: t.color.accent },
+  knob: {
+    width: t.size.icon - t.space.xs,
+    height: t.size.icon - t.space.xs,
+    borderRadius: t.radius.full,
+    backgroundColor: t.color.surface,
+    alignSelf: "flex-start" as const,
+  },
+  knobOn: { alignSelf: "flex-end" as const },
+}));
+
+export type RadioGroupProps = {
+  /** The group's accessible name (the question the options answer). Required. */
+  label: string;
+  children: ReactNode;
+  testID?: string;
+};
+
+/** Wraps `RadioOption`s as one single-choice group (role `radiogroup`, named by `label`). */
+export function RadioGroup({ label, children, testID }: RadioGroupProps): ReactNode {
+  const styles = useStyles();
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      testID={testID}
+      style={styles.group}
+    >
+      {children}
+    </View>
+  );
+}
+
+export type RadioOptionProps = {
+  /** Visible text and accessible name. Required. */
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  testID?: string;
+};
+
+/** One option of a single-choice group: a radio (role `radio`, `checked` state), at least 44 pt tall. */
+export function RadioOption({ label, selected, onPress, testID }: RadioOptionProps): ReactNode {
+  const styles = useStyles();
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ selected, checked: selected }}
+      onPress={onPress}
+      testID={testID}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <View style={[styles.radio, selected && styles.radioOn]}>
+        {selected ? <View style={styles.dot} /> : null}
+      </View>
+      <Text variant="body" importantForAccessibility="no">
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+export type SwitchRowProps = {
+  /** Visible text and accessible name. Required. */
+  label: string;
+  /** Extra line under the label (also the accessibility hint). */
+  description?: string;
+  value: boolean;
+  onValueChange: (next: boolean) => void;
+  disabled?: boolean;
+  testID?: string;
+};
+
+/**
+ * A labelled on/off row. The whole row is the switch (role `switch`, `checked` state), so a tap anywhere
+ * on it toggles; the track is drawn from tokens and also differs in position, not colour alone.
+ */
+export function SwitchRow({
+  label,
+  description,
+  value,
+  onValueChange,
+  disabled = false,
+  testID,
+}: SwitchRowProps): ReactNode {
+  const styles = useStyles();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityHint={description}
+      accessibilityState={{ checked: value, disabled }}
+      disabled={disabled}
+      onPress={() => onValueChange(!value)}
+      testID={testID}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
+    >
+      <View style={styles.text}>
+        <Text variant="body" importantForAccessibility="no">
+          {label}
+        </Text>
+        {description ? (
+          <Text variant="caption" tone="muted" importantForAccessibility="no">
+            {description}
+          </Text>
+        ) : null}
+      </View>
+      <View style={[styles.track, value && styles.trackOn]}>
+        <View style={[styles.knob, value && styles.knobOn]} />
+      </View>
+    </Pressable>
+  );
+}

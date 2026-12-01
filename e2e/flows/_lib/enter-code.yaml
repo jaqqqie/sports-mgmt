@@ -1,0 +1,15 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow. Needs env WHO_CODE (6 digits the runner read from Mailpit). Starts on the code screen.
+# No hideKeyboard: the number pad has no dismiss key, so Maestro fails with "Couldn't hide the keyboard" on iOS; the
+# submit button sits above the keyboard on both phones (checked).
+- tapOn:
+    id: code-input
+- inputText: ${WHO_CODE}
+# at the largest text size the button is below the first screen
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: code-submit
+- tapOn:
+    id: code-submit

@@ -1,0 +1,18 @@
+appId: com.example.sportsmgmt.e2e
+name: "[two-device] iPhone SE, Carla: the child is there, and the notice says so"
+---
+- tapOn:
+    id: accept-close
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Sam Rivera.*"
+    timeout: 20000
+- tapOn:
+    id: tab-activity
+- extendedWaitUntil:
+    visible:
+      id: "notice-row-.*"
+    timeout: 20000

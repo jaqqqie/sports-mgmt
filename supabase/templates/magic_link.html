@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your sign-in code</title>
+  </head>
+  <body style="margin:0;padding:24px;font-family:-apple-system,Helvetica,Arial,sans-serif;color:#111111;background:#ffffff;">
+    <p style="font-size:16px;line-height:24px;margin:0 0 16px;">Your sign-in code is:</p>
+    <p style="font-size:36px;line-height:44px;font-weight:700;letter-spacing:6px;margin:0 0 24px;">{{ .Token }}</p>
+    <p style="margin:0 0 24px;">
+      <a
+        href="sportsmgmt://auth/confirm#th={{ .TokenHash }}"
+        style="display:inline-block;padding:14px 24px;font-size:16px;font-weight:600;color:#ffffff;background:#1a56db;text-decoration:none;border-radius:8px;"
+      >Sign in on this phone</a>
+    </p>
+    <p style="font-size:14px;line-height:20px;color:#444444;margin:0;">
+      This code and link expire in 10 minutes and work once.
+    </p>
+  </body>
+</html>

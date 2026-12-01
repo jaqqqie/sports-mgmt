@@ -1,0 +1,68 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-3] biometric lock after a restart; data hidden until unlocked"
+tags: [us1]
+---
+# RUNNER: env EMAIL = fresh address. Simulator has Face ID enrolled (notifyutil enrollmentChanged).
+# The 5-minute background interval is covered by test/lock/machine.test.ts (299,999 / 300,001 ms);
+# here a cold start is the lock trigger (FR-003 "or after a restart").
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
+- runFlow:
+    file: _lib/enter-code.yaml
+    env:
+      WHO_CODE: ${CODE}
+- runFlow:
+    file: _lib/profile.yaml
+    env:
+      FIRST: Alice
+      LAST: Rivera
+# US1-3: the offer is shown after first sign-in; accept it
+- extendedWaitUntil:
+    visible:
+      id: biometric-offer-enable
+    timeout: 15000
+- tapOn:
+    id: biometric-offer-enable
+# RUNNER: wait for the Face ID prompt (~1.5 s), then send biometric MATCH
+# (xcrun simctl spawn <udid> notifyutil -p com.apple.BiometricKit_Sim.pearl.match).
+- runFlow:
+    when:
+      visible:
+        id: notifications-skip
+    commands:
+      - tapOn:
+          id: notifications-skip
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/add-child.yaml
+    env:
+      CHILD_FIRST: Sam
+      CHILD_LAST: Rivera
+      CHILD_DOB: "2016-04-02"
+- extendedWaitUntil:
+    visible: "Sam Rivera.*"
+    timeout: 10000
+# Restart the app (cold start). Keychain and local storage are kept (no clearState).
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: lock-screen
+    timeout: 15000
+# US1-3: no personal data before biometrics
+- assertNotVisible: "Sam Rivera.*"
+# RUNNER: prompt is up; send biometric MATCH.
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- assertVisible: "Sam Rivera.*"

@@ -1,0 +1,18 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow. Needs env WHO_EMAIL. Ends on the code screen.
+- tapOn:
+    id: sign-in-email
+- inputText: ${WHO_EMAIL}
+- hideKeyboard
+# at the largest text size the button is below the first screen
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: sign-in-submit
+- tapOn:
+    id: sign-in-submit
+- extendedWaitUntil:
+    visible:
+      id: code-input
+    timeout: 10000

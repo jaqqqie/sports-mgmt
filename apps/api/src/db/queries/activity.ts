@@ -1,0 +1,88 @@
+import type { ActivityChange, ActivityItem, ActivityResponse } from "@sm/contracts";
+import type { Tx } from "../pool.js";
+import { type Cursor, encodeCursor, MICROS_FORMAT } from "./cursor.js";
+
+interface Row {
+  id: string;
+  occurred_at: Date;
+  at_micros: string;
+  actor_kind: "adult" | "system";
+  actor_display_name: string | null;
+  is_me: boolean;
+  action: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  subject_name: string | null;
+}
+
+const asText = (v: unknown): string | null => (typeof v === "string" ? v : null);
+
+/**
+ * Plain-data changes of an edit. `dateOfBirth` is flagged only: the value never leaves `audit.entry_sensitive`
+ * and the API reads `audit.entry` alone (FR-027). Contact fields never appear.
+ */
+function changesOf(row: Row): ActivityChange[] | undefined {
+  if (row.action !== "child.updated") return undefined;
+  const fields = row.after?.changedFields;
+  if (!Array.isArray(fields)) return undefined;
+  return fields
+    .filter((f): f is string => typeof f === "string")
+    .map((field) =>
+      field === "dateOfBirth"
+        ? { field, changed: true as const }
+        : { field, before: asText(row.before?.[field]), after: asText(row.after?.[field]) },
+    );
+}
+
+/**
+ * A child's activity, newest first, keyset-paginated on `(occurred_at, id)`. RLS on `audit.entry` limits it to
+ * my active children. The subject's name is the live name when I can still see that adult, else the name
+ * they acted under on this child, else the invitee's name.
+ */
+export async function listActivity(
+  tx: Tx,
+  childId: string,
+  limit: number,
+  cursor: Cursor | null,
+): Promise<ActivityResponse> {
+  const after = cursor
+    ? tx`and (e.occurred_at, e.id) < (${cursor.t}::timestamptz, ${cursor.id}::bigint)`
+    : tx``;
+  const rows = await tx<Row[]>`
+    select e.id::text as id, e.occurred_at,
+           to_char(e.occurred_at at time zone 'utc', ${MICROS_FORMAT}::text) as at_micros,
+           e.actor_kind, e.actor_display_name,
+           (e.actor_adult_id is not null and e.actor_adult_id = authz.current_adult_id()) as is_me,
+           e.action, e.before, e.after,
+           coalesce(
+             (select a.first_name || ' ' || a.last_name from app.adult a where a.id = e.subject_adult_id),
+             (select x.actor_display_name from audit.entry x
+               where x.child_id = e.child_id and x.actor_adult_id = e.subject_adult_id
+               order by x.id desc limit 1),
+             (select i.invitee_name from app.guardian_invite_v i where i.id = e.invite_id),
+             e.after ->> 'inviteeName') as subject_name
+      from audit.entry e
+     where e.child_id = ${childId}::uuid ${after}
+     order by e.occurred_at desc, e.id desc
+     limit ${limit + 1}::int`;
+
+  const page = rows.slice(0, limit);
+  const items: ActivityItem[] = page.map((r) => {
+    const changes = changesOf(r);
+    return {
+      id: r.id,
+      at: r.occurred_at.toISOString(),
+      actor:
+        r.actor_kind === "system"
+          ? { kind: "system" as const }
+          : { kind: "adult" as const, name: r.actor_display_name ?? "", isMe: r.is_me },
+      action: r.action,
+      ...(changes ? { changes } : {}),
+      subject: r.subject_name ? { name: r.subject_name } : null,
+    };
+  });
+  const last = page[page.length - 1];
+  const nextCursor =
+    rows.length > limit && last ? encodeCursor({ t: last.at_micros, id: last.id }) : null;
+  return { items, nextCursor };
+}

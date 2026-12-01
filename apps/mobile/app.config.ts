@@ -1,0 +1,81 @@
+import type { ConfigContext, ExpoConfig } from "expo/config";
+import { type ConfigPlugin, withEntitlementsPlist } from "expo/config-plugins";
+
+// Placeholder identifiers until decision D1 (plan): real bundle id, scheme and links host come later.
+const BASE_BUNDLE_ID = "com.example.sportsmgmt";
+const APP_SCHEME = "sportsmgmt";
+const LINKS_HOST = process.env.EXPO_PUBLIC_LINKS_HOST ?? "links.example.invalid";
+
+/**
+ * `personal` (plan D4): a device build signed by a free Apple "personal team", for the VoiceOver pass
+ * on a real iPhone. A personal team can't sign push or associated-domains entitlements, so this variant
+ * has neither, and the app requests no push token (src/push/registration.ts).
+ *   APP_VARIANT=personal pnpm --filter @sm/mobile exec expo run:ios --device
+ */
+type Variant = "dev" | "e2e" | "personal" | "prod";
+const variant: Variant = ((v) => (v === "dev" || v === "e2e" || v === "personal" ? v : "prod"))(
+  process.env.APP_VARIANT,
+);
+const personal = variant === "personal";
+
+/** Removes the entitlements a free personal team can't sign (expo-notifications adds aps-environment). */
+const withoutPaidEntitlements: ConfigPlugin = (c) =>
+  withEntitlementsPlist(c, (mod) => {
+    delete mod.modResults["aps-environment"];
+    delete mod.modResults["com.apple.developer.associated-domains"];
+    return mod;
+  });
+const suffix = variant === "prod" ? "" : `.${variant}`;
+const nameSuffix = variant === "prod" ? "" : ` (${variant})`;
+
+const build = ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: `Sports Mgmt${nameSuffix}`,
+  slug: "sports-mgmt",
+  version: "0.0.1",
+  orientation: "portrait",
+  icon: "./assets/images/icon.png",
+  scheme: APP_SCHEME,
+  userInterfaceStyle: "automatic",
+  ios: {
+    bundleIdentifier: `${BASE_BUNDLE_ID}${suffix}`,
+    supportsTablet: true,
+    ...(personal ? {} : { associatedDomains: [`applinks:${LINKS_HOST}`] }),
+  },
+  android: {
+    package: `${BASE_BUNDLE_ID}${suffix}`,
+    adaptiveIcon: {
+      backgroundColor: "#E6F4FE",
+      foregroundImage: "./assets/images/android-icon-foreground.png",
+      backgroundImage: "./assets/images/android-icon-background.png",
+      monochromeImage: "./assets/images/android-icon-monochrome.png",
+    },
+    predictiveBackGestureEnabled: false,
+    intentFilters: [
+      {
+        action: "VIEW",
+        autoVerify: true,
+        data: [
+          { scheme: "https", host: LINKS_HOST, pathPrefix: "/i" },
+          { scheme: "https", host: LINKS_HOST, pathPrefix: "/auth/confirm" },
+        ],
+        category: ["BROWSABLE", "DEFAULT"],
+      },
+    ],
+  },
+  plugins: [
+    "expo-router",
+    [
+      "expo-splash-screen",
+      { backgroundColor: "#208AEF", image: "./assets/images/splash-icon.png", imageWidth: 76 },
+    ],
+  ],
+  experiments: { typedRoutes: true },
+  extra: {
+    appVariant: variant,
+    ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}),
+  },
+});
+
+export default (ctx: ConfigContext): ExpoConfig =>
+  personal ? withoutPaidEntitlements(build(ctx)) : build(ctx);

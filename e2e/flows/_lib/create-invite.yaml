@@ -1,0 +1,57 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow. Needs env INVITEE, REL (relationship testID suffix, e.g. grandparent), INVITEE_EMAIL. Starts on
+# the child's profile of a managing guardian; ends on the invite sent state with the share sheet dismissed.
+- tapOn:
+    id: child-invite
+- tapOn:
+    id: invite-name
+- inputText: ${INVITEE}
+- runFlow:
+    file: dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: relationship-${REL}
+- tapOn:
+    id: relationship-${REL}
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: invite-contact-email
+- tapOn:
+    id: invite-contact-email
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: invite-contact
+- tapOn:
+    id: invite-contact
+- inputText: ${INVITEE_EMAIL}
+# hideKeyboard fails on the email pad here ("Couldn't hide the keyboard"); dismiss-keyboard.yaml puts it down
+- runFlow:
+    file: dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: invite-submit
+- tapOn:
+    id: invite-submit
+# The system share sheet is now open (opening it is a manual check, plan "Share sheet"). Tap above the sheet to close it.
+# Close the share sheet by dragging it down from inside it (it is 40-55% of the screen high on these phones). A tap
+# above it closed it on the large phone but not on the small one.
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,62%
+    end: 50%,99%
+    duration: 400
+# the sheet can still be sliding in on the first drag: drag again (harmless when it is already closed)
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,62%
+    end: 50%,99%
+    duration: 400
+- extendedWaitUntil:
+    visible:
+      id: invite-sent
+    timeout: 10000

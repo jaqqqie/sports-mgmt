@@ -1,0 +1,57 @@
+# 0008. Push notifications: provider and data in payloads
+
+- Status: Accepted (2026-11-29)
+- Date: 2026-11-28
+- Feature: specs/001-family-profiles
+
+## Context
+
+- FR-024:
+  - Each guardian or child event notifies the other guardians and the person it concerns.
+  - Notices go to the in-app Activity list, and also as push to every phone where the recipient is signed in and allows notifications.
+  - Push text must not contain names, dates of birth or other personal details.
+- Constitution IX: each third party receiving personal data is listed in an ADR naming exactly what it receives.
+- Additional Constraints: outbound requests carry no personal details beyond what the provider's ADR allows.
+- Push becomes the main channel later (05 §7), and messaging tiers come with the messaging feature.
+- Expo push service facts (docs, accessed 2026-11-28):
+  - It's free. The limits are 600 notifications per second per project, 100 messages per request and a 4096-byte payload.
+  - Tickets and receipts: receipts should be checked after about 15 minutes, and they're cleared after 24 h.
+  - `DeviceNotRegistered` means the device should no longer be sent to.
+  - Enhanced security requires an access token.
+  - Expo says it "doesn't store the contents of push notifications any longer than it takes to deliver them", holding them "only in memory and in message queues, not in databases".
+  - Tokens never expire but can change.
+  - Sending directly through FCM and APNs is also possible.
+  - A standard DPA and a push subprocessor schedule were **not found**: they need a request to Expo.
+
+## Decision
+
+- **Provider**: the Expo push service, through `expo-server-sdk` from the API's in-process dispatcher, with enhanced push security (`EXPO_ACCESS_TOKEN`, server-side only). Expo hands messages to **APNs** (Apple) and **FCM** (Google) for delivery.
+- **Data sent to Expo, and onward to APNs and FCM**:
+  - the recipient phone's Expo push token, a device identifier;
+  - the constant title (the app's display name);
+  - the constant body "You have a new update.";
+  - `data: { v: 1, noticeId: <random uuid> }`.
+  - **Nothing else.** No names, child data, dates, emails, phones or org names. The message builder is the only producer and validates against a strict schema, and a unit test asserts it holds no personal data.
+- **Data Expo doesn't get**: notice contents. The app fetches those from our API after the user taps (`GET /v1/notices/{id}`), behind the biometric lock if it's on.
+- **Token lifecycle**:
+  - registered per (adult, app installation) after a recorded consent (ADR 0009);
+  - refreshed on each app start;
+  - moved if the same token appears under a different adult (a phone signed in by someone else);
+  - deleted on sign-out on that phone, on sign-out everywhere (all phones), on an in-app opt-out, when the OS permission is revoked, and on `DeviceNotRegistered`.
+- **Delivery**: a Postgres outbox (`app.push_outbox`). Rows are claimed with `skip locked` and retried with backoff (0 s, 30 s, 2 min, 10 min, then failed). Receipts are checked after 15 minutes, and terminal rows are deleted after 24 h. Logs keep only ticket ids and Expo error codes.
+- **Consent is checked at send time**, so an opt-out stops already-queued messages.
+- **Future**: putting the child's first name in push text (spec Assumptions) needs an amendment to this ADR. That requires the provider terms to be checked first, and counsel's view on minors' names in third-party payloads.
+
+## Alternatives considered
+
+- **Direct APNs and FCM**: removes Expo as a processor. But it means two provider integrations and credential handling, and losing Expo's token abstraction. **Switch trigger**: Expo can't provide an acceptable DPA, or counsel objects.
+- **OneSignal, Knock or Courier**: they add analytics and profiles we don't want (Principle IX), and pricing steps up (04 §2.4).
+- **Richer push text** (who did what): better user experience, but it sends personal data to three processors. Rejected by FR-024.
+
+## Consequences
+
+- Push text is deliberately uninformative. The user opens the app to read the notice, and SC-002 (confirm from push in under 30 s) has to absorb that.
+- A free Expo account and an EAS `projectId` are required. iOS device push needs a paid Apple Developer account and APNs credentials. Android needs FCM v1 credentials.
+- The e2e suite runs the API with `PUSH_SENDER=fake` and delivers `.apns` fixtures with `xcrun simctl push`; tapping a push banner is covered by `simctl openurl` plus a unit test, since Maestro can't drive the banner. Real delivery is verified manually on devices.
+- A `personal` app variant (free-team device builds, plan D4) requests no push token and drops the `aps-environment` entitlement.
+- The store privacy labels must list the push token as a device identifier used for app functionality.

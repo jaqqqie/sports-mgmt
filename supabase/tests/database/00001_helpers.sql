@@ -1,0 +1,734 @@
+-- 00001_helpers.sql  (T021, tests-first)
+--
+-- The ONE shared DB test world for feature 001. Every later pgTAP file starts with
+--   begin; select plan(n); select tests.seed_households(); ...
+-- and never builds another world.
+--
+-- Part 1 (autocommit, persists in the dev DB like 00000): helper functions, the persona x table matrix.
+-- Part 2 (one transaction): pgTAP checks of the fixture shape itself.
+--
+-- Fixture (specs/001-family-profiles/plan.md, 030_isolation_matrix row; built ONLY through the public
+-- app.* commands, so it is also what production would produce):
+--
+--   Household 1 (split)  Alice Adams  managing guardian of C1 and C2   (alice@pgtap.example.test)
+--                        Bob Brown    guardian of C1 only (father), NOT of the sibling C2
+--                        Gus Green    was added to C1, then removed by Alice (status 'removed')
+--   Household 2          Dana Davis   managing guardian of C3
+--                        Evan Evans   holds a PENDING invite for C3 (phone contact)
+--                        Fay Foster   ACCEPTED an invite for C3: awaiting confirmation (no access)
+--   Outsiders            Olga Owens   profile, no children
+--                        Nina Nash    auth user + live session, NO profile
+--                        anon         role only
+--                        alice_revoked  a second session of Alice whose auth.sessions row was deleted
+--
+--   Children: C1 (Alpha), C2 (Alpha, preferred 'Cee', creator relationship left blank: FR-033), C3 (Beta).
+--   Push: alice, bob, gus, dana each have one registration with a granted consent (registered LAST, so the
+--   seed itself leaves push_outbox empty).
+--
+-- Persona identifiers: lower-case first names ('alice', ...), plus 'alice_revoked', 'anon',
+-- 'service_role', 'api_service'.
+
+-- Let the owner (`postgres`, which runs pg_prove) SET ROLE api_service. The role is created by migration 01
+-- (data-model §1); on Postgres 16+ its creator only gets ADMIN OPTION, not SET.
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'api_service') then
+    begin
+      execute 'grant api_service to postgres with set true';
+    exception when others then
+      raise notice 'tests: could not let postgres SET ROLE api_service: %', sqlerrm;
+    end;
+  end if;
+end $$;
+
+------------------------------------------------------------------------------------------------------------
+-- Part 1a: bookkeeping tables (persistent; rows only ever written inside rolled-back test transactions)
+------------------------------------------------------------------------------------------------------------
+create table if not exists tests.revoked_session (session_id uuid primary key);
+create table if not exists tests.seen_notice (id uuid primary key);
+create table if not exists tests.seen_outbox (id bigint primary key);
+create table if not exists tests.matrix (
+  persona text not null,
+  tbl     text not null,
+  op      text not null check (op in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')),
+  -- SELECT: an exact row count, 'own_only' (every visible row belongs to the persona), or 'hidden'
+  --         (0 rows or 42501; the spec does not say which for tables with RLS on and no policy)
+  --         or '42501'.
+  -- INSERT/UPDATE/DELETE: '42501' (permission denied) or 'allowed'.
+  expect  text not null,
+  primary key (persona, tbl, op)
+);
+
+------------------------------------------------------------------------------------------------------------
+-- Part 1b: identities and sessions
+------------------------------------------------------------------------------------------------------------
+create or replace function tests.uid(p_who text) returns uuid
+language sql immutable as $$ select md5('sm-test-user:' || p_who)::uuid $$;
+
+create or replace function tests.session_id(p_who text, p_session text default 'main') returns uuid
+language sql immutable as $$ select md5('sm-test-session:' || p_who || ':' || p_session)::uuid $$;
+
+create or replace function tests.installation(p_who text, p_n int default 1) returns uuid
+language sql immutable as $$ select md5('sm-test-installation:' || p_who || ':' || p_n)::uuid $$;
+
+create or replace function tests.push_token(p_who text, p_n int default 1) returns text
+language sql immutable as $$ select 'ExponentPushToken[' || p_who || p_n || ']' $$;
+
+-- A raw invite token never appears in tests: only its SHA-256 (what the API stores).
+create or replace function tests.token_hash(p_label text) returns bytea
+language sql immutable as $$ select sha256(convert_to('sm-test-token:' || p_label, 'UTF8')) $$;
+
+-- auth.users row with a deterministic id and an example.test address. No profile.
+create or replace function tests.make_user(p_who text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid := tests.uid(p_who);
+begin
+  insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+  values (v_id, 'authenticated', 'authenticated', p_who || '@pgtap.example.test', now(),
+          '{"provider":"email","providers":["email"]}'::jsonb,
+          jsonb_build_object('test_identifier', p_who), now(), now())
+  on conflict (id) do nothing;
+  return v_id;
+end $$;
+
+-- Creates (or reuses) the auth.sessions row for (who, session label). A revoked session is never re-created.
+create or replace function tests._ensure_session(p_who text, p_session text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v_sid uuid := tests.session_id(p_who, p_session);
+begin
+  if exists (select 1 from tests.revoked_session where session_id = v_sid) then
+    return v_sid;
+  end if;
+  perform tests.make_user(p_who);
+  insert into auth.sessions (id, user_id, created_at, updated_at)
+  values (v_sid, tests.uid(p_who), now(), now())
+  on conflict (id) do nothing;
+  return v_sid;
+end $$;
+
+-- "Sign out" of one session: deletes the auth.sessions row, which is exactly what GoTrue does (spike S1).
+create or replace function tests.revoke_session(p_who text, p_session text default 'main') returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_sid uuid := tests.session_id(p_who, p_session);
+begin
+  insert into tests.revoked_session values (v_sid) on conflict do nothing;
+  delete from auth.sessions where id = v_sid;
+end $$;
+
+create or replace function tests.become_owner() returns void
+language plpgsql as $$
+begin
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+-- Claims as the API sets them: {sub, role, session_id, aal} (plan: 00001_helpers row).
+create or replace function tests.authenticate_as_adult(p_who text, p_session text default 'main') returns void
+language plpgsql as $$
+declare v_sid uuid;
+begin
+  execute 'reset role';
+  v_sid := tests._ensure_session(p_who, p_session);
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', tests.uid(p_who)::text, 'role', 'authenticated',
+                      'session_id', v_sid::text, 'aal', 'aal1')::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
+
+create or replace function tests.authenticate_as_anon() returns void
+language plpgsql as $$
+begin
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  perform set_config('role', 'anon', true);
+end $$;
+
+-- service_role and api_service: a database role with no user claims.
+create or replace function tests.authenticate_as_role(p_role text) returns void
+language plpgsql as $$
+begin
+  execute 'reset role';
+  perform set_config('request.jwt.claims',
+    case when p_role = 'service_role' then '{"role":"service_role"}' else '' end, true);
+  perform set_config('role', p_role, true);
+end $$;
+
+create or replace function tests.act_as(p_persona text) returns void
+language plpgsql as $$
+begin
+  case p_persona
+    when 'anon' then perform tests.authenticate_as_anon();
+    when 'service_role' then perform tests.authenticate_as_role('service_role');
+    when 'api_service' then perform tests.authenticate_as_role('api_service');
+    when 'alice_revoked' then perform tests.authenticate_as_adult('alice', 'revoked');
+    else perform tests.authenticate_as_adult(p_persona);
+  end case;
+end $$;
+
+------------------------------------------------------------------------------------------------------------
+-- Part 1c: catching errors and counting audit rows (all run as the CURRENT role unless marked definer)
+------------------------------------------------------------------------------------------------------------
+-- SQLSTATE of the first error, or 'none'.
+create or replace function tests.err(p_sql text) returns text
+language plpgsql as $$
+begin
+  execute p_sql;
+  return 'none';
+exception when others then
+  return sqlstate;
+end $$;
+
+-- 'SQLSTATE:detail'
+create or replace function tests.err_detail(p_sql text) returns text
+language plpgsql as $$
+declare v_detail text;
+begin
+  execute p_sql;
+  return 'none';
+exception when others then
+  get stacked diagnostics v_detail = pg_exception_detail;
+  return sqlstate || ':' || coalesce(v_detail, '');
+end $$;
+
+-- Runs p_sql as `p_persona`, returns the SQLSTATE (or 'none'), then goes back to the owner.
+create or replace function tests.err_as(p_persona text, p_sql text) returns text
+language plpgsql as $$
+declare v_res text;
+begin
+  begin
+    perform tests.act_as(p_persona);
+  exception when others then
+    perform tests.become_owner();
+    return 'cannot_assume_role:' || sqlstate;
+  end;
+  v_res := tests.err(p_sql);
+  perform tests.become_owner();
+  return v_res;
+end $$;
+
+-- tests.q as another persona; always returns to the owner.
+create or replace function tests.q_as(p_persona text, p_sql text) returns text
+language plpgsql as $$
+declare v text;
+begin
+  begin
+    perform tests.act_as(p_persona);
+  exception when others then
+    perform tests.become_owner();
+    return 'ERROR:cannot_assume_role:' || sqlstate;
+  end;
+  v := tests.q(p_sql);
+  perform tests.become_owner();
+  return v;
+end $$;
+
+-- First column of the first row as text ('<null>' for null or no row, 'ERROR:<sqlstate>' on failure).
+-- Used so one missing object fails one test instead of aborting the whole file's transaction.
+create or replace function tests.q(p_sql text) returns text
+language plpgsql as $$
+declare v text;
+begin
+  execute p_sql into v;
+  return coalesce(v, '<null>');
+exception when others then
+  return 'ERROR:' || sqlstate;
+end $$;
+
+-- A one-column query as a sorted, comma-joined string ('<none>' when empty, 'ERROR:<sqlstate>' on failure).
+-- Compare with tests.srt(...), which sorts its arguments the same way, so the order of rows never matters.
+create or replace function tests.qrows(p_sql text) returns text
+language plpgsql as $$
+declare v text;
+begin
+  execute 'select coalesce(string_agg(v::text, '','' order by v::text collate "C"), ''<none>'') from ('
+          || p_sql || ') t(v)' into v;
+  return v;
+exception when others then
+  return 'ERROR:' || sqlstate;
+end $$;
+
+create or replace function tests.srt(variadic p_vals text[]) returns text
+language sql immutable as $$
+  select coalesce(string_agg(v, ',' order by v collate "C"), '<none>') from unnest(p_vals) v
+$$;
+
+-- Every test file starts with `select tests.seed_or_diag();`. A failing seed (missing schema, a command that
+-- raises) is rolled back and reported as a TAP comment; the file's tests then fail one by one.
+create or replace function tests.seed_or_diag() returns text
+language plpgsql as $$
+declare v_state text; v_msg text;
+begin
+  begin
+    perform tests.seed_households();
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    v_state := sqlstate;
+    perform tests.become_owner();
+    return '# SEED FAILED (' || v_state || '): ' || replace(v_msg, E'\n', ' ');
+  end;
+  return '# world seeded';
+end $$;
+
+-- For deferred constraint triggers: runs p_sql, then forces every deferred trigger to fire now.
+-- Returns the SQLSTATE or 'none'. Constraints go back to deferred afterwards.
+create or replace function tests.deferred_err(p_sql text) returns text
+language plpgsql as $$
+declare v_res text;
+begin
+  begin
+    execute p_sql;
+    execute 'set constraints all immediate';
+    v_res := 'none';
+  exception when others then
+    v_res := sqlstate;
+  end;
+  execute 'set constraints all deferred';
+  return v_res;
+end $$;
+
+create or replace function tests.audit_total() returns int
+language plpgsql security definer set search_path = '' as $$
+declare v int;
+begin
+  select count(*) into v from audit.entry;
+  return v;
+exception when others then
+  return -1;
+end $$;
+
+create or replace function tests.sensitive_total() returns int
+language plpgsql security definer set search_path = '' as $$
+declare v int;
+begin
+  select count(*) into v from audit.entry_sensitive;
+  return v;
+exception when others then
+  return -1;
+end $$;
+
+create or replace function tests.last_audit_action() returns text
+language plpgsql security definer set search_path = '' as $$
+declare v text;
+begin
+  select action into v from audit.entry order by id desc limit 1;
+  return v;
+exception when others then
+  return null;
+end $$;
+
+-- Runs p_sql as the current role and reports '<audit entries added>/<sensitive entries added>/<action>'.
+-- '0/0/-' when nothing was written. The action is that of the newest entry.
+create or replace function tests.audit_delta(p_sql text) returns text
+language plpgsql as $$
+declare v_e int := tests.audit_total(); v_s int := tests.sensitive_total(); v_de int; v_ds int;
+begin
+  if v_e < 0 then return 'ERROR:no audit.entry'; end if;
+  begin
+    execute p_sql;
+  exception when others then
+    return 'ERROR:' || sqlstate;
+  end;
+  v_de := tests.audit_total() - v_e;
+  v_ds := tests.sensitive_total() - v_s;
+  return v_de || '/' || v_ds || '/' || case when v_de > 0 then tests.last_audit_action() else '-' end;
+end $$;
+
+create or replace function tests.audit_delta_as(p_persona text, p_sql text) returns text
+language plpgsql as $$
+declare v text;
+begin
+  begin
+    perform tests.act_as(p_persona);
+  exception when others then
+    perform tests.become_owner();
+    return 'ERROR:cannot_assume_role:' || sqlstate;
+  end;
+  v := tests.audit_delta(p_sql);
+  perform tests.become_owner();
+  return v;
+end $$;
+
+------------------------------------------------------------------------------------------------------------
+-- Part 1d: lookups by fixture name (owner-side reads, so tests can ask while acting as a persona)
+------------------------------------------------------------------------------------------------------------
+create or replace function tests.child_id(p_first text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select id into v from app.child where first_name = p_first order by created_at, id limit 1;
+  return v;
+end $$;
+
+-- p_status: 'active' (default), 'removed', 'left'
+create or replace function tests.gship_id(p_child_first text, p_who text, p_status text default 'active') returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select g.id into v
+    from app.guardianship g
+   where g.child_id = tests.child_id(p_child_first) and g.adult_id = tests.uid(p_who) and g.status::text = p_status
+   order by g.started_at desc, g.id limit 1;
+  return v;
+end $$;
+
+-- invitee_name is the label used when the invite was made (unique per test).
+create or replace function tests.invite_id(p_label text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select id into v from app.guardian_invite where invitee_name = p_label order by created_at desc, id limit 1;
+  return v;
+end $$;
+
+create or replace function tests.invite_status(p_label text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v text;
+begin
+  select status::text into v from app.guardian_invite where invitee_name = p_label order by created_at desc, id limit 1;
+  return v;
+end $$;
+
+create or replace function tests.dob_text(p_child_first text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v text;
+begin
+  select date_of_birth::text into v from app.child_sensitive where child_id = tests.child_id(p_child_first);
+  return v;
+end $$;
+
+create or replace function tests.notice_id_for(p_who text, p_kind text default null) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select id into v from app.notice where recipient_adult_id = tests.uid(p_who) and (p_kind is null or kind::text = p_kind)
+   order by created_at, id limit 1;
+  return v;
+end $$;
+
+-- Marks every notice and outbox row that exists now as "seen"; tests.new_notices() / new_outbox() list the rest.
+create or replace function tests.mark() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from tests.seen_notice;
+  insert into tests.seen_notice select id from app.notice;
+  delete from tests.seen_outbox;
+  insert into tests.seen_outbox select id from app.push_outbox;
+exception when others then
+  null;   -- world missing (red state): the tests that need it fail on their own
+end $$;
+
+create or replace function tests.new_notices()
+returns table (recipient text, kind text, audience text, child_first text, params jsonb)
+language plpgsql security definer set search_path = '' as $$
+begin
+  return query
+    select u.raw_user_meta_data ->> 'test_identifier', n.kind::text, n.audience::text, c.first_name, n.params
+      from app.notice n
+      join auth.users u on u.id = n.recipient_adult_id
+      left join app.child c on c.id = n.child_id
+     where n.id not in (select s.id from tests.seen_notice s);
+end $$;
+
+create or replace function tests.new_outbox()
+returns table (recipient text, status text, notice_kind text)
+language plpgsql security definer set search_path = '' as $$
+begin
+  return query
+    select u.raw_user_meta_data ->> 'test_identifier', o.status::text, n.kind::text
+      from app.push_outbox o
+      join app.push_registration r on r.id = o.push_registration_id
+      join app.notice n on n.id = o.notice_id
+      join auth.users u on u.id = r.adult_id
+     where o.id not in (select s.id from tests.seen_outbox s);
+end $$;
+
+------------------------------------------------------------------------------------------------------------
+-- Part 1e: world builders (public commands only)
+------------------------------------------------------------------------------------------------------------
+create or replace function tests.profile(p_who text, p_first text, p_last text, p_phone text) returns void
+language plpgsql as $$
+begin
+  perform tests.authenticate_as_adult(p_who);
+  perform app.create_adult_profile(p_first, p_last, p_phone, 'age18.v1');
+end $$;
+
+-- p_managing makes a pending invite (invitee_name = p_label, contact an example.test address).
+create or replace function tests.make_invite(p_child_first text, p_managing text, p_label text,
+                                             p_rel text default 'other', p_kind text default 'email')
+returns uuid
+language plpgsql as $$
+declare v_id uuid;
+begin
+  perform tests.authenticate_as_adult(p_managing);
+  v_id := app.create_invite(
+    tests.child_id(p_child_first), p_label, p_rel::app.relationship, p_kind::app.contact_kind,
+    case when p_kind = 'phone' then '+1415555' || lpad((abs(hashtext(p_label)) % 10000)::text, 4, '0')
+         else p_label || '@invite.example.test' end,
+    tests.token_hash(p_label));
+  return v_id;
+end $$;
+
+-- invite -> accept (as p_who) -> confirm (as p_managing). Returns the invite id.
+create or replace function tests.add_guardian(p_child_first text, p_managing text, p_who text,
+                                              p_rel text default 'parent', p_label text default null)
+returns uuid
+language plpgsql as $$
+declare v_label text := coalesce(p_label, p_who); v_inv uuid;
+begin
+  v_inv := tests.make_invite(p_child_first, p_managing, v_label, p_rel);
+  perform tests.authenticate_as_adult(p_who);
+  perform app.accept_invite(tests.token_hash(v_label));
+  perform tests.authenticate_as_adult(p_managing);
+  perform app.confirm_acceptance(v_inv);
+  return v_inv;
+end $$;
+
+create or replace function tests.seed_households() returns void
+language plpgsql as $$
+declare v_dob1 date := current_date - 3650;   -- about 10 years old
+        v_dob2 date := current_date - 2200;   -- about 6
+        v_dob3 date := current_date - 4000;   -- about 11
+        w text;
+begin
+  perform tests.become_owner();
+  foreach w in array array['alice','bob','gus','dana','evan','fay','olga','nina'] loop
+    perform tests.make_user(w);
+    perform tests._ensure_session(w, 'main');
+  end loop;
+
+  perform tests.profile('alice', 'Alice', 'Adams',  '+14155550101');
+  perform tests.profile('bob',   'Bob',   'Brown',  '+14155550102');
+  perform tests.profile('gus',   'Gus',   'Green',  '+14155550103');
+  perform tests.profile('dana',  'Dana',  'Davis',  '+14155550104');
+  perform tests.profile('evan',  'Evan',  'Evans',  '+14155550105');
+  perform tests.profile('fay',   'Fay',   'Foster', '+14155550106');
+  perform tests.profile('olga',  'Olga',  'Owens',  '+14155550107');
+  -- nina: auth user and live session, deliberately no profile
+
+  -- Household 1
+  perform tests.authenticate_as_adult('alice');
+  perform app.create_child('C1', 'Alpha', null, v_dob1, 'mother'::app.relationship);
+  perform app.create_child('C2', 'Alpha', 'Cee', v_dob2);            -- creator's relationship left blank (FR-033)
+  perform tests.add_guardian('C1', 'alice', 'bob', 'father');
+  perform tests.add_guardian('C1', 'alice', 'gus', 'grandparent');
+  perform tests.authenticate_as_adult('alice');
+  perform app.remove_guardian(tests.gship_id('C1', 'gus'));
+
+  -- Household 2
+  perform tests.authenticate_as_adult('dana');
+  perform app.create_child('C3', 'Beta', null, v_dob3, 'mother'::app.relationship);
+  perform tests.make_invite('C3', 'dana', 'evan', 'father', 'phone');   -- stays pending
+  perform tests.make_invite('C3', 'dana', 'fay', 'mother');
+  perform tests.authenticate_as_adult('fay');
+  perform app.accept_invite(tests.token_hash('fay'));                  -- awaiting confirmation
+
+  -- Alice's second session, signed out (the revoked-session persona)
+  perform tests.authenticate_as_adult('alice', 'revoked');
+  perform tests.revoke_session('alice', 'revoked');
+
+  -- Push registrations last, so the seed itself queues nothing
+  foreach w in array array['alice','bob','gus','dana'] loop
+    perform tests.authenticate_as_adult(w);
+    perform app.register_push(tests.installation(w), tests.push_token(w), 'ios'::app.push_platform,
+                              'push.guardian_notices.v1');
+  end loop;
+
+  perform tests.become_owner();
+  perform tests.mark();
+end $$;
+
+------------------------------------------------------------------------------------------------------------
+-- Part 1f: the persona x table matrix (SC-004, Principle I check)
+------------------------------------------------------------------------------------------------------------
+create or replace function tests.matrix_tables() returns table (ord int, tbl text)
+language sql immutable as $$
+  values (1, 'app.adult'), (2, 'app.adult_private'), (3, 'app.child'), (4, 'app.child_sensitive'),
+         (5, 'app.guardianship'), (6, 'app.guardian_invite'), (7, 'app.guardian_invite_v'),
+         (8, 'app.guardian_invite_contact'), (9, 'app.notice'), (10, 'app.push_registration'),
+         (11, 'app.consent_event'), (12, 'app.push_outbox'), (13, 'audit.entry'), (14, 'audit.entry_sensitive')
+$$;
+
+truncate tests.matrix;
+
+-- SELECT expectations, column order = tests.matrix_tables().ord:
+--   adult | adult_private | child | child_sensitive | guardianship | guardian_invite | guardian_invite_v |
+--   guardian_invite_contact | notice | push_registration | consent_event | push_outbox | audit.entry |
+--   audit.entry_sensitive
+--
+-- Hand computation (data-model §4 policies, §3.13 for audit and notice counts; fixture above):
+--  active children: alice {C1,C2}; bob {C1}; gus {} (removed); dana {C3}; evan {}; fay {} (awaiting); olga {}.
+--  adult   = self + adults with an active guardianship on my active children:
+--            alice 1 + bob = 2; bob 1 + alice = 2; gus 1 (no active child); dana 1 (evan/fay are not guardians);
+--            evan/fay/olga 1; nina 0 (no adult row => authz.current_adult_id() null).
+--  adult_private = own row only: 1 for the seven adults, 0 for nina.
+--  child, child_sensitive = my active children: alice 2, bob 1, dana 1, others 0.
+--  guardianship (status active, child in mine): alice C1{alice,bob} 2 + C2{alice} 1 = 3; bob C1 2; dana C3 1.
+--  guardian_invite (every status, child in mine): C1 has 2 invites (bob confirmed, gus confirmed) so alice 2, bob 2;
+--            C2 has 0; C3 has 2 (evan pending, fay awaiting) so dana 2.
+--  guardian_invite_contact (child in MY MANAGED children): alice C1 2 + C2 0 = 2; bob 0 (not managing); dana 2.
+--  notice  = own rows only. Exact totals only where §3.13 leaves no doubt:
+--            bob 6 (awaiting_confirmation[subject], acceptance_confirmed[subject], invite_sent for gus, invite_accepted
+--                   for gus, acceptance_confirmed[guardian] for gus, guardian_removed[guardian] for gus);
+--            gus 3 (awaiting_confirmation, acceptance_confirmed, guardian_removed: all subject); fay 1 (awaiting_confirmation);
+--            evan 0; olga 0. alice and dana are 'own_only' because whether the managing guardian also receives
+--            invite_accepted next to acceptance_awaiting_confirmation is ambiguous in §3.13 (see 051).
+--  push_registration / consent_event: alice, bob, gus, dana 1 each; others 0.
+--  audit.entry by child: C1 = child.created, invite.created, invite.accepted, invite.confirmed (bob),
+--            invite.created, invite.accepted, invite.confirmed, guardian.removed (gus) = 8; C2 = child.created = 1;
+--            C3 = child.created, invite.created x2, invite.accepted (fay) = 4.  alice 8+1 = 9; bob 8; dana 4; gus 0 (removed).
+insert into tests.matrix (persona, tbl, op, expect)
+select s.persona, t.tbl, 'SELECT', s.expects[t.ord]
+  from (values
+    ('alice',         array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden']),
+    ('bob',           array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden']),
+    ('gus',           array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden']),
+    ('dana',          array['1','1','1','1','1','2','2','2','own_only','1','1','hidden','4','hidden']),
+    ('evan',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden']),
+    ('fay',           array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden']),
+    ('olga',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden']),
+    ('nina',          array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden']),
+    ('alice_revoked', array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden']),
+    ('anon',          array['42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501']),
+    ('service_role',  array['42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501']),
+    ('api_service',   array['42501','42501','42501','42501','42501','42501','42501','42501','42501','allowed','allowed','allowed','42501','42501'])
+  ) as s(persona, expects)
+  cross join tests.matrix_tables() t;
+
+-- INSERT / UPDATE / DELETE: nobody but the command functions writes (data-model §1, §5.2). Every cell is
+-- 42501, except the dispatcher's rights for api_service: update+delete on push_outbox, delete on push_registration.
+insert into tests.matrix (persona, tbl, op, expect)
+select p.persona, t.tbl, o.op,
+       case when p.persona = 'api_service'
+              and (t.tbl, o.op) in (('app.push_outbox', 'UPDATE'), ('app.push_outbox', 'DELETE'),
+                                    ('app.push_registration', 'DELETE'))
+            then 'allowed' else '42501' end
+  from (select distinct persona from tests.matrix) p
+  cross join tests.matrix_tables() t
+  cross join (values ('INSERT'), ('UPDATE'), ('DELETE')) o(op);
+
+-- Runs one matrix cell as the persona and returns a string comparable with `expect`.
+create or replace function tests.matrix_check(p_persona text, p_tbl text, p_op text, p_expect text) returns text
+language plpgsql as $$
+declare v_col text; v_n bigint; v_foreign bigint; v_raw text; v_who text;
+begin
+  execute 'reset role';
+  begin
+    perform tests.act_as(p_persona);
+  exception when others then
+    return 'cannot_assume_role:' || sqlstate;
+  end;
+  begin
+    if p_op = 'SELECT' then
+      execute format('select count(*) from %s', p_tbl) into v_n;
+      v_raw := v_n::text;
+      if p_expect = 'own_only' then
+        v_who := case when p_persona = 'alice_revoked' then 'alice' else p_persona end;
+        execute format('select count(*) from %s where recipient_adult_id is distinct from $1', p_tbl)
+          into v_foreign using tests.uid(v_who);
+        v_raw := case when v_foreign = 0 then 'own_only' else 'foreign:' || v_foreign end;
+      end if;
+    elsif (select c.relkind from pg_class c where c.oid = p_tbl::regclass) = 'v' and p_op in ('INSERT', 'UPDATE', 'DELETE') then
+      -- views with computed columns fail in the rewriter (0A000) before any privilege check: ask the catalog instead
+      v_raw := case when (case when p_op = 'DELETE' then has_table_privilege(current_user, p_tbl, 'DELETE')
+                               else has_any_column_privilege(current_user, p_tbl, p_op) end)
+                    then 'allowed' else '42501' end;
+    elsif p_op = 'INSERT' then
+      -- no explicit values: a GENERATED ALWAYS identity column would raise 428C9 before the privilege check
+      execute format('insert into %s default values', p_tbl);
+      v_raw := 'allowed';
+    elsif p_op = 'UPDATE' then
+      select a.attname into v_col from pg_attribute a
+       where a.attrelid = p_tbl::regclass and a.attnum > 0 and not a.attisdropped and a.attidentity = '' and a.attgenerated = ''
+       order by a.attnum limit 1;
+      execute format('update %1$s set %2$I = %2$I where false', p_tbl, v_col);
+      v_raw := 'allowed';
+    elsif p_op = 'DELETE' then
+      execute format('delete from %s where false', p_tbl);
+      v_raw := 'allowed';
+    end if;
+  exception when others then
+    v_raw := sqlstate;
+  end;
+  execute 'reset role';
+  if p_expect = 'hidden' and v_raw in ('0', '42501') then return 'hidden'; end if;
+  if p_expect = 'allowed' and v_raw ~ '^([0-9]+|allowed)$' then return 'allowed'; end if;
+  return v_raw;
+end $$;
+
+-- api_service (a plain role, not covered by Basejump's grants) is used as a persona by tests.err_as / matrix_check.
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'api_service') then
+    execute 'grant usage on schema tests to api_service';
+    execute 'grant execute on all functions in schema tests to api_service';
+  end if;
+end $$;
+
+------------------------------------------------------------------------------------------------------------
+-- Part 2: the fixture itself (T021). Fails until migrations 01-10 and 11 exist; these are the world's own checks.
+------------------------------------------------------------------------------------------------------------
+begin;
+select plan(17);
+
+select tests.seed_or_diag();
+
+select is(tests.q($$select count(*) from app.child where first_name in ('C1','C2','C3')$$), '3',
+  '[SC-004] fixture: three children C1, C2, C3');
+
+select is(tests.q($$select count(*) from app.guardianship g join app.child c on c.id = g.child_id
+            where c.first_name in ('C1','C2') and g.adult_id = tests.uid('alice') and g.is_managing and g.status = 'active'$$), '2',
+  '[SC-004] fixture: Alice is the active managing guardian of both C1 and C2');
+
+select is(tests.q($$select g.relationship is null from app.guardianship g where g.id = tests.gship_id('C2','alice')$$), 'true',
+  '[FR-033] fixture: Alice left her relationship to C2 blank');
+
+select is(tests.qrows($$select c.first_name from app.guardianship g join app.child c on c.id = g.child_id
+     where g.adult_id = tests.uid('bob') and g.status = 'active'$$),
+  'C1',
+  '[SC-004] fixture: split household, Bob is a guardian of C1 and not of the sibling C2');
+
+select is(tests.q($$select g.status::text || '/' || (g.ended_by_adult_id = tests.uid('alice'))::text
+             from app.guardianship g where g.id = tests.gship_id('C1','gus','removed')$$),
+  'removed/true', '[US3-1] fixture: Gus was removed from C1 by Alice');
+
+select is(tests.q($$select count(*) from app.guardianship where adult_id = tests.uid('gus') and status = 'active'$$), '0',
+  '[FR-021] fixture: Gus has no active guardianship');
+
+select is(tests.q($$select count(*) from app.guardianship g join app.child c on c.id = g.child_id
+            where c.first_name = 'C3' and g.adult_id = tests.uid('dana') and g.is_managing$$), '1',
+  '[SC-004] fixture: Dana is the managing guardian of C3');
+
+select is(tests.q($$select tests.invite_status('evan')$$), 'pending', '[US2-1] fixture: Evan holds a pending invite for C3');
+
+select is(tests.q($$select i.status::text || '/' || (i.accepted_by_adult_id = tests.uid('fay'))::text
+             from app.guardian_invite i where i.id = tests.invite_id('fay')$$),
+  'awaiting_confirmation/true', '[US2-3] fixture: Fay accepted and awaits confirmation');
+
+select is(tests.q($$select count(*) from app.guardianship where adult_id = tests.uid('fay')$$), '0',
+  '[FR-018] fixture: Fay has no guardianship until the managing guardian confirms');
+
+select is(tests.q($$select count(*) from app.adult where id in (tests.uid('olga'), tests.uid('nina'))$$), '1',
+  '[SC-004] fixture: Olga has a profile, Nina (auth user only) has none');
+
+select is(tests.q($$select count(*) from auth.users where id = tests.uid('nina')$$), '1',
+  '[SC-004] fixture: Nina exists as an auth user');
+
+select is(tests.q($$select count(*) from auth.sessions where user_id = tests.uid('alice')$$), '1',
+  '[FR-021] fixture: Alice has one live session; the second ("revoked") session row is gone');
+
+select is(tests.q($$select count(*) from app.push_registration where adult_id in
+             (tests.uid('alice'), tests.uid('bob'), tests.uid('gus'), tests.uid('dana'))$$), '4',
+  '[FR-024] fixture: four push registrations');
+
+select is(tests.q($$select count(*) from app.consent_event where granted and wording_version = 'push.guardian_notices.v1'
+             and adult_id in (tests.uid('alice'), tests.uid('bob'), tests.uid('gus'), tests.uid('dana'))$$), '4',
+  '[FR-034] fixture: each registration carries a granted consent record');
+
+select is(tests.q($$select count(*) from app.push_outbox$$), '0',
+  '[FR-024] fixture: registered last, so the seed queued no push');
+
+select is(tests.q($$select count(*) from app.notice where recipient_adult_id = tests.uid('gus')$$), '3',
+  '[FR-025] fixture: Gus holds the three notices of his own add and removal (data-model §3.13)');
+
+select * from finish();
+rollback;

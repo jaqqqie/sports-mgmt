@@ -1,0 +1,23 @@
+{
+  "name": "sports-mgmt",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22.13 <23 || >=24.3"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test:unit": "turbo run test:unit"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.0",
+    "@typescript-eslint/parser": "^8.74.0",
+    "eslint": "^9.39.0",
+    "eslint-plugin-react-hooks": "^7.1.0",
+    "supabase": "^3.4.0",
+    "turbo": "^2.11.0",
+    "typescript": "~6.0.3"
+  }
+}

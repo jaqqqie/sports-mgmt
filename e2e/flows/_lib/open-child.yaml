@@ -1,0 +1,9 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow. Needs env CHILD_FIRST. Starts on Kids; ends on that child's profile.
+- tapOn:
+    text: ${CHILD_FIRST} .*
+- extendedWaitUntil:
+    visible:
+      id: child-heading
+    timeout: 10000

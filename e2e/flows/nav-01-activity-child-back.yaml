@@ -1,0 +1,71 @@
+appId: com.example.sportsmgmt.e2e
+name: "[nav] Activity -> child -> Back to Activity returns to the same scroll position"
+tags: [nav]
+---
+# RUNNER: seed Alice (EMAIL, managing) and Bob (guardian) of child Sam Rivera; Bob edits Sam 15 times, so Alice has more
+# child_updated notices than fit on one screen (their target is the child).
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
+- runFlow:
+    file: _lib/enter-code.yaml
+    env:
+      WHO_CODE: ${CODE}
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- tapOn:
+    id: tab-activity
+- extendedWaitUntil:
+    visible:
+      id: "notice-row-.*"
+    timeout: 15000
+- assertVisible:
+    id: activity-title
+# scroll the list down, so the title is off screen
+- scroll
+- scroll
+- assertNotVisible:
+    id: activity-title
+# a row in the middle of the screen (the first match can be half hidden under the header)
+- tapOn:
+    text: ".*Bob Rivera changed.*"
+    index: 2
+# a notice about a child Alice can still see opens that child's profile in the Kids tab
+- extendedWaitUntil:
+    visible:
+      id: child-heading
+    timeout: 10000
+- tapOn: "Back to Activity"
+- extendedWaitUntil:
+    visible:
+      id: "notice-row-.*"
+    timeout: 10000
+# Back keeps the scroll position: the title is still off screen, we are not at the top
+- assertNotVisible:
+    id: activity-title
+# the iOS swipe-back from the left edge (and Android's back button) return to Activity too, at the same scroll position
+- tapOn:
+    text: ".*Bob Rivera changed.*"
+    index: 2
+- extendedWaitUntil:
+    visible:
+      id: child-heading
+    timeout: 10000
+- swipe:
+    start: 2%, 50%
+    end: 80%, 50%
+- extendedWaitUntil:
+    visible:
+      id: "notice-row-.*"
+    timeout: 10000
+- assertNotVisible:
+    id: activity-title

@@ -1,0 +1,4 @@
+-- Local seed for `supabase db reset` (config.jsonc `db.seed.sql_paths`). Intentionally empty:
+-- no dev personas are seeded. Sign-in creates an account on first use, and tests build their own
+-- data (pgTAP: tests.seed_households(); API integration: test/integration/setup.ts; e2e: e2e/runner/plans.ts).
+-- Never put secrets or real people here.
