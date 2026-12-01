@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "e2e:ios": "tsx runner/run.ts",
+    "e2e:validate": "tsx runner/validate.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
     "@sm/mobile": "workspace:*",
     "@sm/api": "workspace:*",
+    "@sm/test-authenticator": "workspace:*",
     "@supabase/supabase-js": "^2.119.2",
     "postgres": "^3.4.9"
   },

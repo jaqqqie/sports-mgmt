@@ -1,0 +1,137 @@
+appId: com.example.sportsmgmt.e2e
+name: "[a11y, FR-026] admin screens in dark mode and at the largest content size: setup, notifications prompt, org page, invite, detail"
+tags: [a11y]
+---
+# Covers: [FR-026] / Principle XI: the new admin screens render, scroll and keep their controls reachable in dark mode
+#   (iPhone 15) and at the largest content size (iPhone SE). Screenshots are kept in the run's debug output for the
+#   manual contrast / clipping look. The recorded VoiceOver pass stays release blocker 2.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible:
+      id: sign-in-email
+    timeout: 20000
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
+- runFlow:
+    file: _lib/enter-code.yaml
+    env:
+      WHO_CODE: ${CODE}
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- tapOn:
+    id: tab-admin
+- extendedWaitUntil:
+    visible:
+      id: mfa-setup-heading
+    timeout: 20000
+- takeScreenshot: a11y-admin-setup
+- scrollUntilVisible:
+    centerElement: true
+    timeout: 60000
+    speed: 90
+    element:
+      id: mfa-setup-passkey
+- tapOn:
+    id: mfa-setup-passkey
+- extendedWaitUntil:
+    visible:
+      id: "admin-push-heading|org-name-heading"
+    timeout: 15000
+- takeScreenshot: a11y-admin-push-prompt
+- runFlow:
+    when:
+      visible:
+        id: admin-push-heading
+    commands:
+      - scrollUntilVisible:
+          centerElement: true
+          timeout: 60000
+          speed: 90
+          element:
+            id: admin-push-later
+      - tapOn:
+          id: admin-push-later
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+# the tab bar keeps all four buttons
+- assertVisible:
+    id: tab-kids
+- assertVisible:
+    id: tab-activity
+- assertVisible:
+    id: tab-admin
+- assertVisible:
+    id: tab-account
+- takeScreenshot: a11y-admin-org-page
+# the card is taller than the screen at the largest text size: 100% of it is never on screen at once
+- scrollUntilVisible:
+    timeout: 60000
+    speed: 90
+    visibilityPercentage: 20
+    element:
+      id: org-activity-card
+- takeScreenshot: a11y-admin-org-activity
+- scrollUntilVisible:
+    centerElement: true
+    timeout: 60000
+    speed: 90
+    element:
+      id: org-activity-see-all
+- tapOn:
+    id: org-activity-see-all
+- extendedWaitUntil:
+    visible:
+      id: org-activity-title
+    timeout: 10000
+- takeScreenshot: a11y-admin-activity-list
+- tapOn: "Back"
+# the org page comes back at the scroll position it had (navigation contract): scroll up to its heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 60000
+    speed: 90
+    element:
+      id: org-name-heading
+- runFlow:
+    file: _lib/create-admin-invite.yaml
+    env:
+      INVITEE: Ida Admin
+      INVITEE_EMAIL: a11y.invited@example.test
+- takeScreenshot: a11y-admin-invite-sent
+- tapOn: "Back"
+# the org page comes back at the scroll position it had (navigation contract): scroll up to its heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 60000
+    speed: 90
+    element:
+      id: org-name-heading
+# rows are tall at the largest text size and a fast swipe can pass over one: slow, and 20% on screen is enough to tap
+- scrollUntilVisible:
+    timeout: 60000
+    speed: 50
+    visibilityPercentage: 20
+    element:
+      id: org-admin-row
+      index: 1
+- tapOn:
+    id: org-admin-row
+    index: 1
+- extendedWaitUntil:
+    visible:
+      id: admin-detail-name
+    timeout: 10000
+- takeScreenshot: a11y-admin-detail

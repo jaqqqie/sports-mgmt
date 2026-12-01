@@ -1,0 +1,50 @@
+appId: com.example.sportsmgmt.e2e
+name: '[US2-1] an MFA-checked admin invites a co-admin: share sheet opens, the admin list shows "Invited, pending"'
+tags: [admin, us2]
+---
+# Covers: [US2-1] create a co-admin invite (name and the email it is meant for) -> the share sheet opens (dismissed, as
+#   001: opening it is a manual check; the in-app Copy link is the checked path) and the org page shows "Invited,
+#   pending".
+# RUNNER: seed: league HCYFL, org Chargers; Hal (EMAIL, Hal Admin) is its first admin, no second step (set up in the flow).
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
+- runFlow:
+    file: _lib/enter-code.yaml
+    env:
+      WHO_CODE: ${CODE}
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- tapOn:
+    id: tab-admin
+- runFlow:
+    file: _lib/mfa-passkey-setup.yaml
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+- runFlow:
+    file: _lib/create-admin-invite.yaml
+    env:
+      INVITEE: Ida Admin
+      INVITEE_EMAIL: ida.invited@example.test
+- tapOn:
+    id: admin-invite-copy-link
+# RUNNER: xcrun simctl pbpaste -> ADMIN_INVITE_URL (the copied link must be sportsmgmt://a#t=<43 characters>).
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: org-invite-row
+    timeout: 15000
+- assertVisible: ".*Ida Admin.*"
+- assertVisible: ".*Invited, pending.*"
+# RUNNER: via the API: exactly one open invite for Ida Admin in Chargers, status pending, created by Hal (adult inviter).

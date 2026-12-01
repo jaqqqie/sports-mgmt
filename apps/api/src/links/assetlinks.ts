@@ -5,7 +5,10 @@ export function buildAssetLinks(cfg: {
 }): object[] {
   return [
     {
-      relation: ["delegate_permission/common.handle_all_urls"],
+      relation: [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds",
+      ],
       target: {
         namespace: "android_app",
         package_name: cfg.androidPackage,

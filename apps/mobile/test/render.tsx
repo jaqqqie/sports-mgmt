@@ -12,6 +12,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { setFocusObserver } from "@/a11y/focus";
 import { createQueryClient, wireFocusManager } from "@/api/query-client";
 import { SessionProvider } from "@/auth/session";
+import { setGoneNotice } from "@/features/admin/goneNotice";
 import { ThemeProvider } from "@/ui";
 import type {
   FakeDevice,
@@ -184,6 +185,8 @@ export const renderApp: RenderApp = async (element: ReactElement, options = {}) 
   harness.router.calls.length = 0;
   harness.prevent.length = 0;
   harness.nav.left = false;
+  harness.stackRoutes = 2;
+  harness.dispatched.length = 0;
   installDeviceSpies(device, announcements, fontScale, viewport);
 
   const originalFetch = globalThis.fetch;
@@ -213,6 +216,7 @@ export const renderApp: RenderApp = async (element: ReactElement, options = {}) 
   onCleanup(() => {
     unwire();
     queryClient.clear();
+    setGoneNotice(null);
   });
 
   const frame = { x: 0, y: 0, width: WIDTH[viewport], height: HEIGHT[viewport] };

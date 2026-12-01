@@ -155,6 +155,11 @@ export interface World {
   /** Make the next Auth Admin `deleteUser` call fail (once), without deleting anything. */
   failNextAuthDelete(): void;
 
+  /** 002: gotrue factor ids deleted through the Auth Admin API by the app (resets). */
+  readonly deletedFactorIds: ReadonlyArray<string>;
+  /** 002: make the next Auth Admin `deleteFactor` call fail (once), without deleting anything. */
+  failNextFactorDelete(): void;
+
   close(): Promise<void>;
 }
 

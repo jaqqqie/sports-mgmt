@@ -16,6 +16,10 @@ const Env = z.object({
   SUPABASE_URL: url,
   SUPABASE_SECRET_KEY: text,
   SUPABASE_JWT_SECRET: text.optional(),
+  SUPABASE_PUBLISHABLE_KEY: text,
+  WEBAUTHN_RP_ID: text,
+  WEBAUTHN_RP_ORIGINS: text,
+  MFA_TOTP_ISSUER: text.optional(),
   LINKS_HOST: text,
   APP_SCHEME: text,
   LINKS_FORM: z.enum(["scheme", "https"]).default("scheme"),
@@ -39,6 +43,14 @@ export interface Config {
   supabaseSecretKey: string;
   /** Local HS256 fallback; refused in production. */
   supabaseJwtSecret: string | undefined;
+  /** The public `apikey` for gotrue calls made with the caller's own bearer token (MFA). */
+  supabasePublishableKey: string;
+  /** WebAuthn relying party id; equals `linksHost` (research R9). */
+  webauthnRpId: string;
+  /** Allowed WebAuthn origins: https URLs, plus `android:apk-key-hash:<hash>` entries. */
+  webauthnRpOrigins: string[];
+  /** The issuer shown in authenticator apps; defaults to the app display name. */
+  mfaTotpIssuer: string;
   linksHost: string;
   appScheme: string;
   /** Form of the links we emit: `scheme` (001 default) or `https` (plan D1). */
@@ -87,6 +99,22 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     if (e.PUSH_SENDER === "expo" && e.EXPO_ACCESS_TOKEN === undefined)
       problems.push("EXPO_ACCESS_TOKEN is missing");
   }
+  if (e.WEBAUTHN_RP_ID !== e.LINKS_HOST) problems.push("WEBAUTHN_RP_ID must equal LINKS_HOST");
+  const rpOrigins = e.WEBAUTHN_RP_ORIGINS.split(",")
+    .map((s) => s.trim())
+    .filter((s) => s !== "");
+  const allowedScheme = e.NODE_ENV === "production" ? /^https:\/\// : /^https?:\/\//;
+  if (
+    rpOrigins.length === 0 ||
+    !rpOrigins.every(
+      (o) =>
+        (allowedScheme.test(o) && URL.canParse(o)) ||
+        /^android:apk-key-hash:[A-Za-z0-9_-]+$/.test(o),
+    )
+  )
+    problems.push(
+      `WEBAUTHN_RP_ORIGINS is invalid${e.NODE_ENV === "production" ? " (https origins only)" : ""}`,
+    );
   if (e.NODE_ENV === "production" && e.LINKS_FORM === "scheme")
     problems.push("LINKS_FORM=scheme is not allowed in production (use https)");
   if (problems.length > 0) throw new ConfigError(problems);
@@ -99,6 +127,10 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     supabaseUrl: e.SUPABASE_URL.replace(/\/+$/, ""),
     supabaseSecretKey: e.SUPABASE_SECRET_KEY,
     supabaseJwtSecret: e.SUPABASE_JWT_SECRET,
+    supabasePublishableKey: e.SUPABASE_PUBLISHABLE_KEY,
+    webauthnRpId: e.WEBAUTHN_RP_ID,
+    webauthnRpOrigins: rpOrigins,
+    mfaTotpIssuer: e.MFA_TOTP_ISSUER ?? e.APP_DISPLAY_NAME,
     linksHost: e.LINKS_HOST,
     appScheme: e.APP_SCHEME,
     linksForm: e.LINKS_FORM,

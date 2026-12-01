@@ -29,6 +29,10 @@ export interface Harness {
   nav: { left: boolean };
   /** `useFocusEffect` hooks, told when `NavSim.refocus()` simulates coming back to the screen. */
   refocusListeners: Set<() => void>;
+  /** How many routes the screen's stack holds (`useNavigation().getState()`); a screen opened across tabs can be alone in it. */
+  stackRoutes: number;
+  /** Actions the screen dispatched on its own navigation (`useNavigation().dispatch`). */
+  dispatched: { type: string; payload?: unknown }[];
 }
 
 export const harness: Harness = {
@@ -39,6 +43,8 @@ export const harness: Harness = {
   prevent: [],
   nav: { left: false },
   refocusListeners: new Set(),
+  stackRoutes: 2,
+  dispatched: [],
 };
 
 export type { NavSim };

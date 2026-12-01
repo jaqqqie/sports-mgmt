@@ -17,6 +17,12 @@ export const SM_CODES = [
   "SM013",
   "SM014",
   "SM015",
+  "SM016",
+  "SM017",
+  "SM018",
+  "SM019",
+  "SM020",
+  "SM021",
 ] as const;
 export type SmCode = (typeof SM_CODES)[number];
 
@@ -38,6 +44,13 @@ export const API_ERROR_CODES = [
   "invalid_dob",
   "rate_limited",
   "internal",
+  "mfa_required",
+  "not_admin",
+  "admin_limit",
+  "last_admin",
+  "mfa_already_enrolled",
+  "mfa_invalid",
+  "mfa_locked",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -60,6 +73,13 @@ export const HTTP_STATUS_BY_ERROR_CODE: Record<ApiErrorCode, number> = {
   invalid_dob: 422,
   rate_limited: 429,
   internal: 500,
+  mfa_required: 403,
+  not_admin: 403,
+  admin_limit: 409,
+  last_admin: 409,
+  mfa_already_enrolled: 409,
+  mfa_invalid: 422,
+  mfa_locked: 429,
 };
 
 export type SmMapping = {
@@ -86,6 +106,12 @@ export const SM_MAPPING: Record<SmCode, SmMapping> = {
   SM013: { name: "unaudited_change", code: "internal", status: 500 },
   SM014: { name: "audit_append_only", code: "internal", status: 500 },
   SM015: { name: "not_eligible_target", code: "not_eligible_target", status: 409 },
+  SM016: { name: "mfa_required", code: "mfa_required", status: 403 },
+  SM017: { name: "admin_limit", code: "admin_limit", status: 409 },
+  SM018: { name: "last_admin", code: "last_admin", status: 409 },
+  SM019: { name: "not_admin", code: "not_admin", status: 403 },
+  SM020: { name: "mfa_already_enrolled", code: "mfa_already_enrolled", status: 409 },
+  SM021: { name: "org_admin_invariant", code: "internal", status: 500 },
 };
 
 export function isSmCode(value: unknown): value is SmCode {

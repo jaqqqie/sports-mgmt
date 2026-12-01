@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildAdminInviteUrl,
   buildInviteUrl,
   buildMagicLinkTemplateHref,
   parseIncomingUrl,
@@ -118,5 +119,42 @@ describe("parseIncomingUrl [FR-015] [FR-016]", () => {
   it("token is carried in the fragment, not the query [FR-029]", () => {
     expect(buildInviteUrl(INVITE, cfg)).not.toContain("?");
     expect(buildInviteUrl(INVITE, cfg)).toContain("#t=");
+  });
+});
+
+describe("admin invite links (002)", () => {
+  const https = { ...cfg, form: "https" as const };
+  const expected = {
+    kind: "admin_invite",
+    token: INVITE,
+    path: `/admin-invite/accept?t=${INVITE}`,
+  };
+  it("both forms route to the admin accept screen", () => {
+    expect(parseIncomingUrl(`https://links.example.invalid/a#t=${INVITE}`, cfg)).toEqual(expected);
+    expect(parseIncomingUrl(`sportsmgmt://a#t=${INVITE}`, cfg)).toEqual(expected);
+    expect(parseIncomingUrl(`sportsmgmt://a?t=${INVITE}`, cfg)).toEqual(expected);
+  });
+  it("missing or malformed token is unknown", () => {
+    for (const u of [
+      "https://links.example.invalid/a",
+      "https://links.example.invalid/a#",
+      "sportsmgmt://a#t=",
+      `https://links.example.invalid/a#t=${"A".repeat(42)}`,
+      `sportsmgmt://a#t=${"A".repeat(44)}`,
+    ]) {
+      expect(parseIncomingUrl(u, cfg)).toEqual({ kind: "unknown" });
+    }
+  });
+  it("an /i token never routes to the admin screen, and /a never to the guardian one", () => {
+    expect(parseIncomingUrl(`sportsmgmt://i#t=${INVITE}`, cfg).kind).toBe("invite");
+    expect(parseIncomingUrl(`sportsmgmt://a#t=${INVITE}`, cfg).kind).toBe("admin_invite");
+  });
+  it("builder emits the configured form, token in the fragment, and round-trips", () => {
+    expect(buildAdminInviteUrl(INVITE, cfg)).toBe(`sportsmgmt://a#t=${INVITE}`);
+    expect(buildAdminInviteUrl(INVITE, https)).toBe(`https://links.example.invalid/a#t=${INVITE}`);
+    expect(buildAdminInviteUrl(INVITE, cfg)).not.toContain("?");
+    expect(parseIncomingUrl(buildAdminInviteUrl(INVITE, https), cfg)).toEqual(expected);
+    expect(parseIncomingUrl(buildAdminInviteUrl(INVITE, cfg), https)).toEqual(expected);
+    expect(toInternalPath(expected as never)).toBe(expected.path);
   });
 });

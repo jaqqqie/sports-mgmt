@@ -25,7 +25,7 @@ export function useMarkRead() {
 export function useNoticeRoutes() {
   const router = useRouter();
   return {
-    /** Where tapping the notice in the list goes: the child, the confirm screen, or only the notice. */
+    /** Where tapping the notice in the list goes: the child, the org page, a confirm screen, or only the notice. */
     open(n: NoticeItem): void {
       const { target } = n;
       if (target.type === "child") {
@@ -36,6 +36,18 @@ export function useNoticeRoutes() {
         router.push({
           pathname: "/(tabs)/kids/[childId]/confirm/[inviteId]",
           params: { childId: n.childId, inviteId: target.inviteId },
+        });
+      } else if (target.type === "admin_org") {
+        markOpenedFromActivity(target.organizationId);
+        router.push({
+          pathname: "/(tabs)/admin/[orgId]",
+          params: { orgId: target.organizationId },
+        });
+      } else if (target.type === "confirm_admin_acceptance") {
+        markOpenedFromActivity(target.organizationId);
+        router.push({
+          pathname: "/(tabs)/admin/[orgId]/confirm/[inviteId]",
+          params: { orgId: target.organizationId, inviteId: target.inviteId },
         });
       } else {
         router.push({ pathname: "/(tabs)/activity/[noticeId]", params: { noticeId: n.id } });

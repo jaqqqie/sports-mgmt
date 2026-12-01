@@ -15,18 +15,29 @@ import {
  */
 export const PENDING_INVITE_TTL_MS = 60 * 60 * 1000;
 
-type Stored = { token: string; savedAt: number };
+export type InviteKind = "guardian" | "admin";
+type Stored = { kind?: InviteKind; token: string; savedAt: number };
+export type PendingInvite = { kind: InviteKind; token: string };
 
-export async function savePendingInvite(token: string, now: number = Date.now()): Promise<void> {
+export async function savePendingInvite(
+  token: string,
+  now: number = Date.now(),
+  kind: InviteKind = "guardian",
+): Promise<void> {
   // A link that opens a freshly installed app arrives before the first-launch keychain wipe has finished:
   // wait for it, or the wipe deletes the token just saved (found by the e2e run, T035).
   await ensureFreshInstall();
-  const value: Stored = { token, savedAt: now };
+  const value: Stored = { kind, token, savedAt: now };
   await setSecure(SECURE_KEYS.pendingInvite, JSON.stringify(value));
 }
 
-/** The saved token, or null when none, malformed, or older than an hour (an expired one is deleted). */
-export async function loadPendingInvite(now: number = Date.now()): Promise<string | null> {
+/**
+ * The saved invite (kind and token), or null when none, malformed, or older than an hour (an expired one is
+ * deleted). A value without `kind`, written by a 001 build, is a guardian invite.
+ */
+export async function loadPendingInviteEntry(
+  now: number = Date.now(),
+): Promise<PendingInvite | null> {
   await ensureFreshInstall();
   const raw = await getSecure(SECURE_KEYS.pendingInvite);
   if (raw === null) return null;
@@ -38,7 +49,7 @@ export async function loadPendingInvite(now: number = Date.now()): Promise<strin
       now >= parsed.savedAt &&
       now - parsed.savedAt <= PENDING_INVITE_TTL_MS
     ) {
-      return parsed.token;
+      return { kind: parsed.kind === "admin" ? "admin" : "guardian", token: parsed.token };
     }
   } catch {
     // fall through: treat as absent
@@ -47,8 +58,22 @@ export async function loadPendingInvite(now: number = Date.now()): Promise<strin
   return null;
 }
 
+/** The saved guardian-invite token, or null (an admin invite is not returned here). */
+export async function loadPendingInvite(now: number = Date.now()): Promise<string | null> {
+  const entry = await loadPendingInviteEntry(now);
+  return entry?.kind === "guardian" ? entry.token : null;
+}
+
 export async function clearPendingInvite(): Promise<void> {
   await deleteSecure(SECURE_KEYS.pendingInvite);
+}
+
+/** The route that shows the admin invitation for `token` (links.md: `/admin-invite/accept?t=`). */
+export function acceptAdminInviteHref(token: string): {
+  pathname: "/admin-invite/accept";
+  params: { t: string };
+} {
+  return { pathname: "/admin-invite/accept", params: { t: token } };
 }
 
 /** The route that shows the invitation for `token` (links.md: `/invite/accept?t=`). */

@@ -25,6 +25,8 @@ import type {
 import type { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import type { TestInstance } from "test-renderer";
+import type { AdminWorld } from "./fake-api/admin";
+import type { MfaWorld } from "./fake-api/mfa";
 
 export type Scheme = "light" | "dark";
 /** phone = 390 pt wide (iPhone 15); ipad = 820 pt wide (centred one column, `layout.maxContentWidth`). */
@@ -70,6 +72,10 @@ export interface FakeWorld {
   lookups: Record<string, LookupResponse>;
   /** `GET /v1/invites/{id}/acceptance`, by invite id. */
   acceptances: Record<string, AcceptanceResponse>;
+  /** 002: orgs the caller administers, org activity, admin-invite lookups and acceptances (`fake-api/admin.ts`). */
+  admin?: AdminWorld;
+  /** 002: the caller's MFA state (`fake-api/mfa.ts`). */
+  mfa?: MfaWorld;
 }
 
 export interface FakeApi {

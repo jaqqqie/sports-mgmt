@@ -22,6 +22,13 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   validation_failed: "Some fields are not valid.",
   invalid_dob: "The date of birth is not valid.",
   rate_limited: "Too many requests. Try again later.",
+  mfa_required: "Confirm it's you with your second sign-in step first.",
+  not_admin: "Only an organization admin can do this.",
+  admin_limit: "An organization can have at most 10 admins and open invites.",
+  last_admin: "An organization needs at least one admin.",
+  mfa_already_enrolled: "A second sign-in step is already set up.",
+  mfa_invalid: "That didn't work. Try again.",
+  mfa_locked: "Too many tries. Wait a few minutes.",
   internal: "Something went wrong.",
 };
 

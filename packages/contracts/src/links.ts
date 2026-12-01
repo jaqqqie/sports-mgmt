@@ -18,6 +18,7 @@ function linkBase(cfg: LinksConfig): string {
 
 export type InternalRoute =
   | { kind: "invite"; token: string; path: string }
+  | { kind: "admin_invite"; token: string; path: string }
   | { kind: "magic_link"; tokenHash: string; path: string }
   | { kind: "home"; path: "/" };
 
@@ -29,6 +30,10 @@ export const TOKEN_HASH_RE = /^[0-9a-fA-F]{40,64}$/;
 
 export function buildInviteUrl(token: string, cfg: LinksConfig): string {
   return `${linkBase(cfg)}i#t=${token}`;
+}
+
+export function buildAdminInviteUrl(token: string, cfg: LinksConfig): string {
+  return `${linkBase(cfg)}a#t=${token}`;
 }
 
 /** Href for the email template. `{{ .TokenHash }}` is substituted by Supabase. */
@@ -73,6 +78,7 @@ function readParam(fragment: string, query: string, key: string): string | null 
 /**
  * Parse an incoming URL into an internal route. Never throws.
  * - Right host or scheme, `/i` with a valid token: invite.
+ * - Right host or scheme, `/a` with a valid token: admin invite (002).
  * - Right host or scheme, `/auth/confirm` with a valid token hash: magic link.
  * - Right host (universal link) with any other path: home.
  * - Anything else (wrong host, wrong scheme, bad or missing token): unknown.
@@ -108,6 +114,13 @@ export function parseIncomingUrl(url: string, cfg: LinksConfig): InternalRoute |
       const token = readParam(fragment, query, "t");
       if (token !== null && INVITE_TOKEN_RE.test(token)) {
         return { kind: "invite", token, path: `/invite/accept?t=${token}` };
+      }
+      return { kind: "unknown" };
+    }
+    if (normalized === "/a") {
+      const token = readParam(fragment, query, "t");
+      if (token !== null && INVITE_TOKEN_RE.test(token)) {
+        return { kind: "admin_invite", token, path: `/admin-invite/accept?t=${token}` };
       }
       return { kind: "unknown" };
     }

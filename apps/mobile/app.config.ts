@@ -40,7 +40,10 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: `${BASE_BUNDLE_ID}${suffix}`,
     supportsTablet: true,
-    ...(personal ? {} : { associatedDomains: [`applinks:${LINKS_HOST}`] }),
+    // `webcredentials:` lets the app create and use passkeys for the relying party LINKS_HOST (research R9, R11).
+    ...(personal
+      ? {}
+      : { associatedDomains: [`applinks:${LINKS_HOST}`, `webcredentials:${LINKS_HOST}`] }),
   },
   android: {
     package: `${BASE_BUNDLE_ID}${suffix}`,

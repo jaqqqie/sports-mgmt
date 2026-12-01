@@ -52,12 +52,14 @@ export const aliceMe: MeResponse = {
     phone: PHONE_E164,
     ageConfirmedAt: "2026-11-01T10:00:00.000Z",
   },
+  admin: { orgCount: 0 },
 };
 
 export const newUserMe: MeResponse = {
   authUserId: "00000000-0000-4000-8000-0000000000ff",
   email: "new.parent@example.test",
   profile: null,
+  admin: { orgCount: 0 },
 };
 
 const alice = (relationship: GuardianView["relationship"], isMe: boolean): GuardianView => ({
@@ -233,6 +235,8 @@ export function notice(over: Partial<NoticeItem> = {}): NoticeItem {
     readAt: null,
     childId: ID.c1,
     inviteId: null,
+    organizationId: null,
+    adminInviteId: null,
     params: { actorName: "Bob Rivera", childFirstName: "Sam", changedFields: ["firstName"] },
     target: { type: "child", childId: ID.c1 },
     ...over,

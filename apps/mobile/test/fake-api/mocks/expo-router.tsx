@@ -59,9 +59,12 @@ export function useNavigation() {
     setOptions: () => {},
     goBack: () => record("back", null),
     canGoBack: () => true,
-    dispatch: () => {},
+    dispatch: (action: { type: string; payload?: unknown }) => void harness.dispatched.push(action),
     getParent: () => undefined,
     isFocused: () => true,
+    getState: () => ({
+      routes: Array.from({ length: harness.stackRoutes }, (_, i) => ({ key: `r${i}` })),
+    }),
   };
 }
 

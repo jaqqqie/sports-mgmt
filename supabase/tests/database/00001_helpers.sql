@@ -27,6 +27,35 @@
 --
 -- Persona identifiers: lower-case first names ('alice', ...), plus 'alice_revoked', 'anon',
 -- 'service_role', 'api_service'.
+--
+-- Feature 002 (specs/002-org-admin-mfa/data-model.md §9) EXTENDS this world without changing it: tests.seed_households()
+-- is untouched, so 001's files keep passing before the 002 migrations land. The 002 world is built on top by
+-- tests.seed_orgs() (below); files that need it start with `select tests.seed_world_or_diag();` instead of
+-- seed_or_diag(). seed_orgs() runs AFTER the 001 push registrations (data-model §9 says "before"), so its notices
+-- also queue outbox rows for dana's phone: tests that count outbox rows call tests.mark() first, as 001's do.
+--
+--   Leagues/orgs:  L1 "HCYFL" {O1 "Chargers", O2 "Mustangs"}, L2 "Hill Country" {O3 "Rams"}
+--   hal    admin O1 (operator invite), passkey, sessions main (fresh), stale (check 7 d + 1 min old), nocheck (none)
+--   ida    admin O3 (operator invite) and O1 (co-admin, confirmed by hal), TOTP, fresh
+--   dana   (001 guardian of C3) also admin O2 (operator invite), passkey, fresh
+--   jon    admin O2 (co-admin, confirmed by dana), NO factor
+--   kim    admin O1 (confirmed by hal), enrolled with a fresh check, then removed by hal (factor + check remain)
+--   lee    pending co-admin invite for O1 (phone contact)       mia   accepted an O1 invite: awaiting confirmation
+--   olga   (001) outsider with no role
+-- Extra personas for tests.act_as: 'hal_stale', 'hal_nocheck' (hal's other sessions), 'sm_operator' (database role).
+
+-- Let the owner (`postgres`, which runs pg_prove) SET ROLE sm_operator (feature 002; the role comes from migration 23;
+-- supabase/seed-roles.sql grants the same locally). A no-op before that migration exists.
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'sm_operator') then
+    begin
+      execute 'grant sm_operator to postgres with set true';
+    exception when others then
+      raise notice 'tests: could not let postgres SET ROLE sm_operator: %', sqlerrm;
+    end;
+  end if;
+end $$;
 
 -- Let the owner (`postgres`, which runs pg_prove) SET ROLE api_service. The role is created by migration 01
 -- (data-model §1); on Postgres 16+ its creator only gets ADMIN OPTION, not SET.
@@ -160,7 +189,10 @@ begin
     when 'anon' then perform tests.authenticate_as_anon();
     when 'service_role' then perform tests.authenticate_as_role('service_role');
     when 'api_service' then perform tests.authenticate_as_role('api_service');
+    when 'sm_operator' then perform tests.authenticate_as_role('sm_operator');
     when 'alice_revoked' then perform tests.authenticate_as_adult('alice', 'revoked');
+    when 'hal_stale' then perform tests.authenticate_as_adult('hal', 'stale');
+    when 'hal_nocheck' then perform tests.authenticate_as_adult('hal', 'nocheck');
     else perform tests.authenticate_as_adult(p_persona);
   end case;
 end $$;
@@ -188,6 +220,22 @@ begin
 exception when others then
   get stacked diagnostics v_detail = pg_exception_detail;
   return sqlstate || ':' || coalesce(v_detail, '');
+end $$;
+
+-- tests.err_detail as another persona; always returns to the owner. (Feature 002.)
+create or replace function tests.err_detail_as(p_persona text, p_sql text) returns text
+language plpgsql as $$
+declare v_res text;
+begin
+  begin
+    perform tests.act_as(p_persona);
+  exception when others then
+    perform tests.become_owner();
+    return 'cannot_assume_role:' || sqlstate;
+  end;
+  v_res := tests.err_detail(p_sql);
+  perform tests.become_owner();
+  return v_res;
 end $$;
 
 -- Runs p_sql as `p_persona`, returns the SQLSTATE (or 'none'), then goes back to the owner.
@@ -232,6 +280,22 @@ begin
   return coalesce(v, '<null>');
 exception when others then
   return 'ERROR:' || sqlstate;
+end $$;
+
+-- tests.qrows as another persona; always returns to the owner. (Feature 002.)
+create or replace function tests.qrows_as(p_persona text, p_sql text) returns text
+language plpgsql as $$
+declare v text;
+begin
+  begin
+    perform tests.act_as(p_persona);
+  exception when others then
+    perform tests.become_owner();
+    return 'ERROR:cannot_assume_role:' || sqlstate;
+  end;
+  v := tests.qrows(p_sql);
+  perform tests.become_owner();
+  return v;
 end $$;
 
 -- A one-column query as a sorted, comma-joined string ('<none>' when empty, 'ERROR:<sqlstate>' on failure).
@@ -538,6 +602,277 @@ begin
 end $$;
 
 ------------------------------------------------------------------------------------------------------------
+-- Part 1e2: the feature 002 world (data-model §9). Signatures use text where the data model names a new enum
+-- (app.mfa_kind, app.contact_kind), so this file loads before the 002 migrations exist.
+------------------------------------------------------------------------------------------------------------
+-- Owner-side lookups by fixture name
+create or replace function tests.league_id(p_name text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select id into v from app.league where name = p_name order by created_at, id limit 1;
+  return v;
+end $$;
+
+create or replace function tests.org_id(p_name text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select id into v from app.organization where name = p_name order by created_at, id limit 1;
+  return v;
+end $$;
+
+-- p_status: 'active' (default), 'removed', 'left'. The newest row of that status.
+create or replace function tests.membership_id(p_who text, p_org text, p_status text default 'active') returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select m.id into v from app.membership m
+   where m.adult_id = tests.uid(p_who) and m.organization_id = tests.org_id(p_org) and m.status::text = p_status
+   order by m.started_at desc, m.id limit 1;
+  return v;
+end $$;
+
+-- invitee_name is the label used when the admin invite was made (unique per test).
+create or replace function tests.admin_invite_id(p_label text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select id into v from app.admin_invite where invitee_name = p_label order by created_at desc, id limit 1;
+  return v;
+end $$;
+
+create or replace function tests.admin_invite_status(p_label text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v text;
+begin
+  select status::text into v from app.admin_invite where invitee_name = p_label order by created_at desc, id limit 1;
+  return v;
+end $$;
+
+-- The raw link token never appears in tests: the hash of label 'adm:<label>' is what the API would store.
+create or replace function tests.admin_token(p_label text) returns bytea
+language sql immutable as $$ select tests.token_hash('adm:' || p_label) $$;
+
+-- Admin-notice view for tests.mark()-style diffs: who got which notice, with the org name snapshot target.
+create or replace function tests.new_admin_notices()
+returns table (recipient text, kind text, audience text, org_name text, params jsonb)
+language plpgsql security definer set search_path = '' as $$
+begin
+  return query
+    select u.raw_user_meta_data ->> 'test_identifier', n.kind::text, n.audience::text, o.name, n.params
+      from app.notice n
+      join auth.users u on u.id = n.recipient_adult_id
+      left join app.organization o on o.id = n.organization_id
+     where n.id not in (select s.id from tests.seen_notice s);
+end $$;
+
+-- Operator-made invite (run as the owner, role 'none', which ops.* accepts as the operator; data-model §6.4).
+create or replace function tests.op_invite(p_org text, p_label text, p_kind text default 'email') returns uuid
+language plpgsql as $$
+begin
+  perform tests.become_owner();
+  return ops.create_admin_invite(
+    tests.org_id(p_org), p_label, p_kind::app.contact_kind,
+    case when p_kind = 'phone' then '+1415556' || lpad((abs(hashtext(p_label)) % 10000)::text, 4, '0')
+         else p_label || '@invite.example.test' end,
+    tests.admin_token(p_label));
+end $$;
+
+-- Co-admin invite made by the admin p_by.
+create or replace function tests.make_admin_invite(p_org text, p_by text, p_label text, p_kind text default 'email') returns uuid
+language plpgsql as $$
+declare v_id uuid;
+begin
+  perform tests.authenticate_as_adult(p_by);
+  v_id := app.create_admin_invite(
+    tests.org_id(p_org), p_label, p_kind::app.contact_kind,
+    case when p_kind = 'phone' then '+1415556' || lpad((abs(hashtext(p_label)) % 10000)::text, 4, '0')
+         else p_label || '@invite.example.test' end,
+    tests.admin_token(p_label));
+  return v_id;
+end $$;
+
+-- operator invite -> accepted by p_who: an admin of the org at once (US1-2). Returns the membership id.
+create or replace function tests.add_first_admin(p_org text, p_who text, p_label text default null) returns uuid
+language plpgsql as $$
+declare v_label text := coalesce(p_label, p_who);
+begin
+  perform tests.op_invite(p_org, v_label);
+  perform tests.authenticate_as_adult(p_who);
+  perform app.accept_admin_invite(tests.admin_token(v_label));
+  perform tests.become_owner();
+  return tests.membership_id(p_who, p_org);
+end $$;
+
+-- co-admin invite by p_by -> accept (p_who) -> confirm (p_by). Returns the membership id.
+create or replace function tests.add_admin(p_org text, p_by text, p_who text, p_label text default null) returns uuid
+language plpgsql as $$
+declare v_label text := coalesce(p_label, p_who); v_inv uuid;
+begin
+  v_inv := tests.make_admin_invite(p_org, p_by, v_label);
+  perform tests.authenticate_as_adult(p_who);
+  perform app.accept_admin_invite(tests.admin_token(v_label));
+  perform tests.authenticate_as_adult(p_by);
+  perform app.confirm_admin_acceptance(v_inv);
+  perform tests.become_owner();
+  return tests.membership_id(p_who, p_org);
+end $$;
+
+-- MFA test helpers (data-model §9). enroll_mfa: a verified gotrue factor row (every column explicit, none has a
+-- default: spike S3) and then the real api_service attestation, exactly as the API would call it. The factor row
+-- is dated one minute back so a check passed "now" is not older than the factor. p_kind: 'passkey' | 'totp'.
+create or replace function tests.enroll_mfa(p_who text, p_kind text default 'passkey', p_session text default 'main') returns uuid
+language plpgsql as $$
+declare v_uid uuid := tests.uid(p_who); v_fid uuid := tests.uid(p_who || ':factor'); v_sid uuid; v_fac uuid; v_prev int;
+begin
+  perform tests.become_owner();
+  -- A later factor of the same adult (after a reset) is a NEW gotrue factor with a new id: app.mfa_factor
+  -- keeps the removed row as history and auth_factor_id is unique (data-model 002 §3.6), so the id is never reused.
+  select count(*) into v_prev from app.mfa_factor f where f.adult_id = v_uid;
+  if v_prev > 0 then
+    v_fid := tests.uid(p_who || ':factor:' || v_prev);
+    -- The whole test is one transaction, so now() is frozen: the earlier removal or reset happened "two minutes ago",
+    -- before the new gotrue factor below is created (app.mfa_enrollable_factor adopts only a factor created after it).
+    update app.mfa_factor set removed_at = removed_at - interval '2 minutes' where adult_id = v_uid and status = 'removed';
+  end if;
+  v_sid := tests._ensure_session(p_who, p_session);
+  insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at)
+  values (v_fid, v_uid,
+          (case when p_kind = 'totp' then 'totp' else 'webauthn' end)::auth.factor_type, 'verified'::auth.factor_status,
+          now() - interval '1 minute', now() - interval '1 minute');
+  perform tests.authenticate_as_role('api_service');
+  begin
+    v_fac := app.mfa_record_enrollment(v_uid, v_sid, v_fid, p_kind::app.mfa_kind);
+  exception when others then
+    perform tests.become_owner();
+    raise;
+  end;
+  perform tests.become_owner();
+  return v_fac;
+end $$;
+
+-- pass_mfa: this session passed the check at p_at, in both places the freshness rule reads (data-model §5.1):
+-- gotrue's auth.mfa_amr_claims (id has no default) and our app.mfa_check. Needs an active factor.
+create or replace function tests.pass_mfa(p_who text, p_session text default 'main', p_at timestamptz default now()) returns void
+language plpgsql as $$
+declare v_sid uuid; v_factor uuid; v_type text;
+begin
+  perform tests.become_owner();
+  v_sid := tests._ensure_session(p_who, p_session);
+  select f.id, mf.factor_type::text into v_factor, v_type
+    from app.mfa_factor f join auth.mfa_factors mf on mf.id = f.auth_factor_id
+   where f.adult_id = tests.uid(p_who) and f.status = 'active';
+  if v_factor is null then
+    raise exception 'tests.pass_mfa: % has no active factor', p_who;
+  end if;
+  insert into auth.mfa_amr_claims (id, session_id, created_at, updated_at, authentication_method)
+  values (gen_random_uuid(), v_sid, p_at, p_at, case when v_type = 'webauthn' then 'mfa/webauthn' else 'totp' end)
+  on conflict (session_id, authentication_method) do update set updated_at = excluded.updated_at;
+  insert into app.mfa_check (session_id, adult_id, factor_id, passed_at)
+  values (v_sid, tests.uid(p_who), v_factor, p_at)
+  on conflict (session_id) do update set factor_id = excluded.factor_id, passed_at = excluded.passed_at;
+end $$;
+
+-- The 002 world, on top of tests.seed_households() (see the header). Built only through ops.*, app.* and the MFA helpers.
+create or replace function tests.seed_orgs() returns void
+language plpgsql as $$
+declare w text; v_l1 uuid; v_l2 uuid; v_o1 uuid; v_o2 uuid; v_o3 uuid; v_i int := 0;
+begin
+  perform tests.become_owner();
+  foreach w in array array['hal','ida','jon','kim','lee','mia'] loop
+    perform tests.make_user(w);
+    perform tests._ensure_session(w, 'main');
+  end loop;
+  perform tests._ensure_session('hal', 'stale');
+  perform tests._ensure_session('hal', 'nocheck');
+
+  perform tests.profile('hal', 'Hal', 'Hill',   '+14155550108');
+  perform tests.profile('ida', 'Ida', 'Ito',    '+14155550109');
+  perform tests.profile('jon', 'Jon', 'Jones',  '+14155550110');
+  perform tests.profile('kim', 'Kim', 'Knight', '+14155550111');
+  perform tests.profile('lee', 'Lee', 'Long',   '+14155550112');
+  perform tests.profile('mia', 'Mia', 'Moore',  '+14155550113');
+
+  -- structure: the operator (role 'none' as the owner)
+  perform tests.become_owner();
+  v_l1 := ops.create_league('HCYFL');
+  v_l2 := ops.create_league('Hill Country');
+  v_o1 := ops.create_org(v_l1, 'Chargers');
+  v_o2 := ops.create_org(v_l1, 'Mustangs');
+  v_o3 := ops.create_org(v_l2, 'Rams');
+
+  -- hal: first admin of O1, passkey, fresh on main; his stale session's check is 7 days + 1 minute old
+  perform tests.add_first_admin('Chargers', 'hal');
+  perform tests.enroll_mfa('hal');
+  perform tests.pass_mfa('hal');
+  perform tests.pass_mfa('hal', 'stale', now() - interval '7 days' - interval '1 minute');
+  -- 'nocheck': signed in, never checked
+
+  -- ida: first admin of O3 (operator), then co-admin of O1 (hal confirms), TOTP
+  perform tests.add_first_admin('Rams', 'ida');
+  perform tests.add_admin('Chargers', 'hal', 'ida', 'ida_o1');
+  perform tests.enroll_mfa('ida', 'totp');
+  perform tests.pass_mfa('ida');
+
+  -- dana (001 guardian): first admin of O2, passkey
+  perform tests.add_first_admin('Mustangs', 'dana');
+  perform tests.enroll_mfa('dana');
+  perform tests.pass_mfa('dana');
+
+  -- jon: co-admin of O2 (dana confirms), no factor yet
+  perform tests.add_admin('Mustangs', 'dana', 'jon');
+
+  -- kim: co-admin of O1, enrolled, then removed by hal (her factor and check stay)
+  perform tests.add_admin('Chargers', 'hal', 'kim');
+  perform tests.enroll_mfa('kim');
+  perform tests.pass_mfa('kim');
+  perform tests.authenticate_as_adult('hal');
+  perform app.remove_admin(tests.membership_id('kim', 'Chargers'));
+
+  -- lee: pending invite (phone contact); mia: accepted, awaiting confirmation
+  perform tests.make_admin_invite('Chargers', 'hal', 'lee', 'phone');
+  perform tests.make_admin_invite('Chargers', 'hal', 'mia');
+  perform tests.authenticate_as_adult('mia');
+  perform app.accept_admin_invite(tests.admin_token('mia'));
+
+  perform tests.become_owner();
+  perform tests.mark();
+end $$;
+
+create or replace function tests.seed_world() returns void
+language plpgsql as $$
+begin
+  perform tests.seed_households();
+  perform tests.seed_orgs();
+end $$;
+
+-- The 002 files start with `select tests.seed_world_or_diag();`. The 001 world is seeded first; if only the 002 part
+-- fails (the 002 migrations are missing), the 001 world stays, so the checks on 001 data keep their meaning.
+create or replace function tests.seed_world_or_diag() returns text
+language plpgsql as $$
+declare v_state text; v_msg text;
+begin
+  begin
+    perform tests.seed_households();
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    v_state := sqlstate;
+    perform tests.become_owner();
+    return '# SEED FAILED (' || v_state || '): ' || replace(v_msg, E'\n', ' ');
+  end;
+  begin
+    perform tests.seed_orgs();
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    v_state := sqlstate;
+    perform tests.become_owner();
+    return '# 002 SEED FAILED (' || v_state || '): ' || replace(v_msg, E'\n', ' ');
+  end;
+  return '# world seeded (001 + 002)';
+end $$;
+
+------------------------------------------------------------------------------------------------------------
 -- Part 1f: the persona x table matrix (SC-004, Principle I check)
 ------------------------------------------------------------------------------------------------------------
 create or replace function tests.matrix_tables() returns table (ord int, tbl text)
@@ -545,7 +880,11 @@ language sql immutable as $$
   values (1, 'app.adult'), (2, 'app.adult_private'), (3, 'app.child'), (4, 'app.child_sensitive'),
          (5, 'app.guardianship'), (6, 'app.guardian_invite'), (7, 'app.guardian_invite_v'),
          (8, 'app.guardian_invite_contact'), (9, 'app.notice'), (10, 'app.push_registration'),
-         (11, 'app.consent_event'), (12, 'app.push_outbox'), (13, 'audit.entry'), (14, 'audit.entry_sensitive')
+         (11, 'app.consent_event'), (12, 'app.push_outbox'), (13, 'audit.entry'), (14, 'audit.entry_sensitive'),
+         -- feature 002 (data-model §9)
+         (15, 'app.league'), (16, 'app.organization'), (17, 'app.membership'), (18, 'app.admin_invite'),
+         (19, 'app.admin_invite_v'), (20, 'app.admin_invite_contact'), (21, 'app.mfa_factor'),
+         (22, 'app.mfa_check'), (23, 'app.mfa_failure')
 $$;
 
 truncate tests.matrix;
@@ -555,7 +894,8 @@ truncate tests.matrix;
 --   guardian_invite_contact | notice | push_registration | consent_event | push_outbox | audit.entry |
 --   audit.entry_sensitive
 --
--- Hand computation (data-model §4 policies, §3.13 for audit and notice counts; fixture above):
+-- Hand computation for the 001 columns (data-model §4 policies, §3.13 for audit and notice counts; fixture above);
+-- the 002 columns and the cells 002 changes (dana's app.adult and audit.entry) are explained further down:
 --  active children: alice {C1,C2}; bob {C1}; gus {} (removed); dana {C3}; evan {}; fay {} (awaiting); olga {}.
 --  adult   = self + adults with an active guardianship on my active children:
 --            alice 1 + bob = 2; bob 1 + alice = 2; gus 1 (no active child); dana 1 (evan/fay are not guardians);
@@ -576,22 +916,59 @@ truncate tests.matrix;
 --  audit.entry by child: C1 = child.created, invite.created, invite.accepted, invite.confirmed (bob),
 --            invite.created, invite.accepted, invite.confirmed, guardian.removed (gus) = 8; C2 = child.created = 1;
 --            C3 = child.created, invite.created x2, invite.accepted (fay) = 4.  alice 8+1 = 9; bob 8; dana 4; gus 0 (removed).
+-- Feature 002 columns 15..23 = league | organization | membership | admin_invite | admin_invite_v |
+-- admin_invite_contact | mfa_factor | mfa_check | mfa_failure.  The expectations below are for the
+-- world of tests.seed_world() (seed_households + seed_orgs), computed by hand from data-model §4, §5.1, §9:
+--  fresh admin orgs (authz.my_admin_org_ids_mfa): hal {O1}; ida {O1, O3}; dana {O2}; hal_stale, hal_nocheck, jon (no
+--            factor), kim (removed), lee, mia, olga and every 001 persona: {} (no fresh check or no active role).
+--  league       = distinct leagues of my fresh orgs: hal 1 (L1); ida 2 (L1, L2); dana 1 (L1, through O2).
+--  organization = my fresh orgs: hal 1; ida 2; dana 1.
+--  membership   = every row (any status) of my fresh orgs + my own rows (any status).
+--            Rows: O1 = hal, ida, kim(removed) = 3; O2 = dana, jon = 2; O3 = ida = 1.
+--            hal 3; hal_stale/hal_nocheck/jon/kim own row only = 1; ida 3 + 1 = 4; dana 2; lee, mia, others 0.
+--  admin_invite (= admin_invite_v = admin_invite_contact) = every invite of my fresh orgs, any status.
+--            Invites: O1 = hal(op), ida_o1, kim, lee(pending), mia(awaiting) = 5; O2 = dana(op), jon = 2; O3 = ida(op) = 1.
+--            hal 5; ida 5 + 1 = 6; dana 2; everyone else 0.
+--  mfa_factor   = own factor + factors of co-admins (active members of my fresh orgs) under a fresh check.
+--            Factors: hal, ida, dana, kim (all active); jon none.  hal: own + co-admin ida = 2 (kim is no longer a member);
+--            ida: hal + ida = 2; dana: dana + jon(none) = 1; hal_stale/hal_nocheck: own only = 1; kim: own = 1; jon 0.
+--  mfa_check, mfa_failure: no policy and no grant for anyone: hidden (42501 or 0 rows).
+--  app.adult    = 001 rule + co-admin names under a fresh check: hal self + ida = 2; ida self + hal = 2; dana self + jon = 2;
+--            hal_stale/hal_nocheck/jon/kim/lee/mia 1 (self only).
+--  audit.entry  = 001 rule + entries whose organization_ids overlap my fresh orgs (data-model §3.11; org.created counts for
+--            its org, league.created for none).  O1 = org.created 1 + hal (invite, accepted_direct, mfa_enrolled) 3 +
+--            ida_o1 (invite, accepted, confirmed) 3 + ida mfa_enrolled 1 (shared with O3) + kim (invite, accepted,
+--            confirmed, mfa_enrolled, removed) 5 + lee invite 1 + mia (invite, accepted) 2 = 16;
+--            O2 = org.created 1 + dana (invite, accepted_direct, mfa_enrolled) 3 + jon (invite, accepted, confirmed) 3 = 7;
+--            O3 = org.created 1 + ida (invite, accepted_direct) 2 + the shared ida mfa_enrolled 1 = 4.
+--            hal 16; ida 16 + 4 - 1 (shared entry) = 19; dana 7 + her 001 child entries (C3 = 4) = 11.
+--  notice       = own rows only: 'own_only' for every admin; mia 1 (admin_acceptance_awaiting_confirmation, subject); lee 0.
 insert into tests.matrix (persona, tbl, op, expect)
-select s.persona, t.tbl, 'SELECT', s.expects[t.ord]
+select s.persona, t.tbl, 'SELECT', (s.base || s.ext)[t.ord]
   from (values
-    ('alice',         array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden']),
-    ('bob',           array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden']),
-    ('gus',           array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden']),
-    ('dana',          array['1','1','1','1','1','2','2','2','own_only','1','1','hidden','4','hidden']),
-    ('evan',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden']),
-    ('fay',           array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden']),
-    ('olga',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden']),
-    ('nina',          array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden']),
-    ('alice_revoked', array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden']),
-    ('anon',          array['42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501']),
-    ('service_role',  array['42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501','42501']),
-    ('api_service',   array['42501','42501','42501','42501','42501','42501','42501','42501','42501','allowed','allowed','allowed','42501','42501'])
-  ) as s(persona, expects)
+    ('alice',         array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden'],     array['0','0','0','0','0','0','0','hidden','hidden']),
+    ('bob',           array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
+    ('gus',           array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
+    ('dana',          array['2','1','1','1','1','2','2','2','own_only','1','1','hidden','11','hidden'],   array['1','1','2','2','2','2','1','hidden','hidden']),
+    ('evan',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
+    ('fay',           array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
+    ('olga',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
+    ('nina',          array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
+    ('alice_revoked', array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
+    ('hal',           array['2','1','0','0','0','0','0','0','own_only','0','0','hidden','16','hidden'],   array['1','1','3','5','5','5','2','hidden','hidden']),
+    ('hal_stale',     array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'],    array['0','0','1','0','0','0','1','hidden','hidden']),
+    ('hal_nocheck',   array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'],    array['0','0','1','0','0','0','1','hidden','hidden']),
+    ('ida',           array['2','1','0','0','0','0','0','0','own_only','0','0','hidden','19','hidden'],   array['2','2','4','6','6','6','2','hidden','hidden']),
+    ('jon',           array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'],    array['0','0','1','0','0','0','0','hidden','hidden']),
+    ('kim',           array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'],    array['0','0','1','0','0','0','1','hidden','hidden']),
+    ('lee',           array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
+    ('mia',           array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
+    ('anon',          array_fill('42501'::text, array[14]), array_fill('42501'::text, array[9])),
+    ('service_role',  array_fill('42501'::text, array[14]), array_fill('42501'::text, array[9])),
+    ('sm_operator',   array_fill('42501'::text, array[14]), array_fill('42501'::text, array[9])),
+    ('api_service',   array['42501','42501','42501','42501','42501','42501','42501','42501','42501','allowed','allowed','allowed','42501','42501'],
+                      array_fill('42501'::text, array[9]))
+  ) as s(persona, base, ext)
   cross join tests.matrix_tables() t;
 
 -- INSERT / UPDATE / DELETE: nobody but the command functions writes (data-model §1, §5.2). Every cell is
@@ -622,7 +999,7 @@ begin
       execute format('select count(*) from %s', p_tbl) into v_n;
       v_raw := v_n::text;
       if p_expect = 'own_only' then
-        v_who := case when p_persona = 'alice_revoked' then 'alice' else p_persona end;
+        v_who := split_part(p_persona, '_', 1);   -- alice_revoked -> alice, hal_stale -> hal
         execute format('select count(*) from %s where recipient_adult_id is distinct from $1', p_tbl)
           into v_foreign using tests.uid(v_who);
         v_raw := case when v_foreign = 0 then 'own_only' else 'foreign:' || v_foreign end;
@@ -661,6 +1038,15 @@ begin
   if exists (select 1 from pg_roles where rolname = 'api_service') then
     execute 'grant usage on schema tests to api_service';
     execute 'grant execute on all functions in schema tests to api_service';
+  end if;
+end $$;
+
+-- sm_operator (feature 002) is used as a persona the same way: tests.err_as / matrix_check run as it.
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'sm_operator') then
+    execute 'grant usage on schema tests to sm_operator';
+    execute 'grant execute on all functions in schema tests to sm_operator';
   end if;
 end $$;
 

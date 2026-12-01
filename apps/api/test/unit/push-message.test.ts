@@ -75,4 +75,41 @@ describe("push message [FR-024, contracts/push.md]", () => {
     ).toThrow();
     expect(() => buildPushMessage({ to: "", noticeId: NOTICE, title: "Sports" })).toThrow();
   });
+
+  it("[FR-019, contracts/push.md] an admin notice (admin_removed) yields the same strict message, with no names", () => {
+    const notice = {
+      id: NOTICE,
+      kind: "admin_removed",
+      audience: "subject",
+      organizationId: "9d3b2a7c-0000-4000-8000-000000000002",
+      params: { actorName: "Jane Doe", orgName: "Boerne Chargers", leagueName: "HCYFL" },
+    };
+    const msg = buildPushMessage({
+      to: TOKEN,
+      noticeId: notice.id,
+      title: "Sports",
+      ...notice,
+    } as never);
+    expect(msg).toEqual({
+      to: TOKEN,
+      title: "Sports",
+      body: "You have a new update.",
+      data: { v: 1, noticeId: NOTICE },
+      sound: "default",
+      priority: "high",
+      ttl: 604800,
+      channelId: "notices",
+    });
+    expect(PushMessage.safeParse(msg).success).toBe(true);
+    const text = JSON.stringify(msg);
+    for (const v of [
+      "Jane Doe",
+      "Boerne Chargers",
+      "HCYFL",
+      "admin_removed",
+      notice.organizationId,
+    ])
+      expect(text).not.toContain(v);
+    expect(Object.keys(msg.data).sort()).toEqual(["noticeId", "v"]);
+  });
 });

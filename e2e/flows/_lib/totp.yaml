@@ -1,0 +1,13 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow. Needs env FIELD (testID of the code field) and TOTP_URL. Types the current authenticator code into FIELD and
+# puts the keyboard down. The runner's helper knows the setup key the phone copied ("Copy setup key").
+- runScript:
+    file: totp.js
+    env:
+      TOTP_URL: ${TOTP_URL}
+- tapOn:
+    id: ${FIELD}
+- inputText: ${output.totp}
+- runFlow:
+    file: dismiss-keyboard.yaml

@@ -18,6 +18,7 @@ Key commands (run from the repo root):
 - `pnpm exec supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgrest,postgres-meta` / `stop` — local Postgres + Auth + Mailpit, the set `scripts/verify` uses (**needs Docker running**); a bare `start` also runs PostgREST, which the app must not reach
 - `pnpm --filter @sm/api dev` — API on :8787 · `pnpm --filter @sm/mobile ios` — app on the iOS simulator
 - `pnpm --filter @sm/api build` then `pnpm --filter @sm/api start` — production bundle on :8787
+- `pnpm --filter @sm/api operator <command>` — operator CLI (create league/org, first-admin invite, MFA reset, restore); needs `OPERATOR_DATABASE_URL` as `sm_operator` — `specs/002-org-admin-mfa/quickstart.md` §4
 - `scripts/verify --fast <files>` (no Docker) · `scripts/verify --quick` (no Docker; runs pgTAP only if the stack is up) · `scripts/verify` (needs Docker, Xcode, Maestro, JDK 21; e2e core set, about 1 h uncached) · `scripts/verify --flows us2,nav-03` (only those e2e flows on iPhone 15, a few minutes: while building; never green) · `scripts/verify --e2e-all` (every flow on both phones, about 2 h: before a release, `docs/release-blockers.md`)
 
 ## How work flows here

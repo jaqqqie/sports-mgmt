@@ -3,6 +3,15 @@ import {
   AcceptanceResponse,
   AcceptResponse,
   ActivityResponse,
+  ADMIN_PUSH_CONSENT_WORDING_VERSION,
+  AdminAcceptance,
+  AdminDetail,
+  AdminInviteAcceptResponse,
+  AdminInviteCreateRequest,
+  AdminInviteCreateResponse,
+  AdminInviteLookupResponse,
+  AdminReshareResponse,
+  AuthenticationResponseJSON,
   ChildDetail,
   ChildrenListResponse,
   CreateChildRequest,
@@ -12,9 +21,23 @@ import {
   HandOffRequest,
   HealthResponse,
   LookupResponse,
+  MembershipParams,
   MeResponse,
+  MfaChallengeResponse,
+  MfaEnrollRequest,
+  MfaEnrollResponse,
+  MfaStatus,
+  MfaVerifyRequest,
+  MfaVerifyResponse,
+  NOTICE_KINDS,
   NoticeItem,
+  ORG_AUDIT_ACTIONS,
+  OrgActivityResponse,
+  OrgDetail,
+  OrgsResponse,
   PutPushRegistrationRequest,
+  RecordConsentRequest,
+  RegistrationResponseJSON,
   UpdateChildRequest,
   UpdateMeRequest,
 } from "../src/index.js";
@@ -55,7 +78,7 @@ const child = {
 
 describe("account [FR-006]", () => {
   it("MeResponse with and without profile", () => {
-    const a = { authUserId: u(1), email: "a@b.co", profile: null };
+    const a = { authUserId: u(1), email: "a@b.co", profile: null, admin: { orgCount: 0 } };
     expect(MeResponse.parse(a)).toEqual(a);
     const b = {
       ...a,
@@ -218,6 +241,8 @@ describe("notices [FR-024] [FR-025]", () => {
     readAt: null,
     childId: u(1),
     inviteId: null,
+    organizationId: null,
+    adminInviteId: null,
     params: { actorName: "Jane", changedFields: ["firstName"] },
     target: { type: "child", childId: u(1) },
   };
@@ -228,6 +253,35 @@ describe("notices [FR-024] [FR-025]", () => {
       NoticeItem.safeParse({ ...n, target: { type: "confirm_acceptance", inviteId: u(4) } })
         .success,
     ).toBe(true);
+  });
+  it("002: kinds, admin audience, new params and targets", () => {
+    expect(NOTICE_KINDS).toHaveLength(27);
+    expect(NOTICE_KINDS.slice(12)[0]).toBe("admin_invite_sent");
+    expect(NOTICE_KINDS.at(-1)).toBe("league_renamed");
+    const a = {
+      ...n,
+      kind: "admin_mfa_reset",
+      audience: "admin",
+      childId: null,
+      organizationId: u(5),
+      params: {
+        actorName: "Sports app team",
+        orgName: "Chargers",
+        method: "operator",
+        actorKind: "operator",
+      },
+      target: { type: "admin_org", organizationId: u(5) },
+    };
+    expect(NoticeItem.parse(a)).toEqual(a);
+    const c = {
+      ...a,
+      kind: "admin_acceptance_awaiting_confirmation",
+      adminInviteId: u(6),
+      target: { type: "confirm_admin_acceptance", organizationId: u(5), inviteId: u(6) },
+    };
+    expect(NoticeItem.parse(c)).toEqual(c);
+    expect(NoticeItem.safeParse({ ...a, params: { method: "sms" } }).success).toBe(false);
+    expect(NoticeItem.safeParse({ ...a, params: { email: "x" } }).success).toBe(false);
   });
   it("params reject denied keys", () => {
     for (const k of ["dateOfBirth", "email", "phone", "token"]) {
@@ -251,7 +305,266 @@ describe("push registrations and health", () => {
       PutPushRegistrationRequest.safeParse({ ...b, consentWordingVersion: "v2" }).success,
     ).toBe(false);
   });
+  it("consent request is a union on purpose", () => {
+    const base = { installationId: u(1), channel: "push" };
+    const g = {
+      ...base,
+      purpose: "guardian_notices",
+      granted: false,
+      consentWordingVersion: "push.guardian_notices.v1",
+    };
+    expect(RecordConsentRequest.safeParse(g).success).toBe(true);
+    expect(RecordConsentRequest.safeParse({ ...g, granted: true }).success).toBe(false);
+    const a = {
+      ...base,
+      purpose: "admin_notices",
+      granted: true,
+      consentWordingVersion: ADMIN_PUSH_CONSENT_WORDING_VERSION,
+    };
+    expect(ADMIN_PUSH_CONSENT_WORDING_VERSION).toBe("push.admin_notices.v1");
+    expect(RecordConsentRequest.parse(a)).toEqual(a);
+    expect(RecordConsentRequest.safeParse({ ...a, granted: false }).success).toBe(true);
+    expect(
+      RecordConsentRequest.safeParse({ ...a, consentWordingVersion: "push.guardian_notices.v1" })
+        .success,
+    ).toBe(false);
+    expect(RecordConsentRequest.safeParse({ ...a, purpose: "marketing" }).success).toBe(false);
+  });
   it("health", () => {
     expect(HealthResponse.parse({ ok: true, db: "ok" })).toBeTruthy();
+  });
+});
+
+describe("mfa [FR-007..FR-011]", () => {
+  const cred = {
+    id: "AAAA",
+    rawId: "AAAA",
+    type: "public-key",
+    response: { clientDataJSON: "e30", attestationObject: "oA" },
+    clientExtensionResults: {},
+  };
+  const assertion = {
+    id: "AAAA",
+    rawId: "AAAA",
+    type: "public-key",
+    response: { clientDataJSON: "e30", authenticatorData: "AA", signature: "AA", userHandle: null },
+    clientExtensionResults: {},
+  };
+  it("status", () => {
+    const s = {
+      adminOrgCount: 1,
+      factor: { kind: "passkey" },
+      check: { fresh: true, expiresAt: at },
+      lockedUntil: null,
+    };
+    expect(MfaStatus.parse(s)).toEqual(s);
+    const none = {
+      adminOrgCount: 1,
+      factor: null,
+      check: { fresh: false, expiresAt: null },
+      lockedUntil: at,
+    };
+    expect(MfaStatus.parse(none)).toEqual(none);
+    // [FR-010] recovery codes were dropped (2026-12-01): the status carries no count
+    expect("recoveryCodesRemaining" in MfaStatus.parse({ ...s, recoveryCodesRemaining: 10 })).toBe(
+      false,
+    );
+    expect(MfaStatus.safeParse({ ...s, check: { fresh: false, expiresAt: at } }).success).toBe(
+      false,
+    );
+  });
+  it("enroll request and responses", () => {
+    expect(MfaEnrollRequest.safeParse({ kind: "totp" }).success).toBe(true);
+    expect(MfaEnrollRequest.safeParse({ kind: "sms" }).success).toBe(false);
+    const p = {
+      kind: "passkey",
+      factorId: "f",
+      challengeId: "c",
+      creationOptions: {
+        rp: { id: "links.example.invalid", name: "Sports app" },
+        user: { id: "AAAA", name: "a@b.co", displayName: "a@b.co" },
+        challenge: "AAAA",
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+        timeout: 60000,
+      },
+    };
+    expect(MfaEnrollResponse.parse(p)).toEqual(p);
+    const t = {
+      kind: "totp",
+      factorId: "f",
+      challengeId: "c",
+      totp: { uri: "otpauth://totp/x?secret=ABC", secret: "ABC" },
+    };
+    expect(MfaEnrollResponse.parse(t)).toEqual(t);
+    expect(MfaEnrollResponse.safeParse({ ...t, totp: undefined }).success).toBe(false);
+  });
+  it("challenge response", () => {
+    const p = {
+      kind: "passkey",
+      factorId: "f",
+      challengeId: "c",
+      requestOptions: {
+        challenge: "AAAA",
+        rpId: "x",
+        allowCredentials: [{ id: "AA", type: "public-key" }],
+      },
+    };
+    expect(MfaChallengeResponse.parse(p)).toEqual(p);
+    const t = { kind: "totp", factorId: "f", challengeId: "c" };
+    expect(MfaChallengeResponse.parse(t)).toEqual(t);
+  });
+  it("WebAuthn JSON is loose: unknown fields survive", () => {
+    expect(RegistrationResponseJSON.parse({ ...cred, extra: 1 })).toMatchObject({ extra: 1 });
+    expect(AuthenticationResponseJSON.parse(assertion)).toEqual(assertion);
+    expect(AuthenticationResponseJSON.safeParse(cred).success).toBe(false);
+  });
+  it("verify: exactly one of passkey or code (code is six digits)", () => {
+    const base = { factorId: "f", challengeId: "c" };
+    expect(
+      MfaVerifyRequest.safeParse({ ...base, passkey: { type: "create", credential: cred } })
+        .success,
+    ).toBe(true);
+    expect(
+      MfaVerifyRequest.safeParse({ ...base, passkey: { type: "request", credential: assertion } })
+        .success,
+    ).toBe(true);
+    expect(
+      MfaVerifyRequest.safeParse({ ...base, passkey: { type: "request", credential: cred } })
+        .success,
+    ).toBe(false);
+    expect(MfaVerifyRequest.safeParse({ ...base, code: "123456" }).success).toBe(true);
+    for (const code of ["12345", "1234567", "12345a", " 12345"]) {
+      expect(MfaVerifyRequest.safeParse({ ...base, code }).success).toBe(false);
+    }
+    expect(MfaVerifyRequest.safeParse(base).success).toBe(false);
+  });
+  it("verify response: a session only, never recovery codes", () => {
+    const session = { accessToken: "a", refreshToken: "r", expiresAt: 1767225600 };
+    expect(MfaVerifyResponse.parse({ session })).toEqual({ session });
+    expect(MfaVerifyResponse.parse({ session, recoveryCodes: ["x"] })).toEqual({ session });
+  });
+});
+
+describe("admin [FR-012..FR-018] [FR-022]", () => {
+  const member = {
+    membershipId: u(10),
+    adultId: u(11),
+    firstName: "Hal",
+    lastName: "Ng",
+    isMe: true,
+    since: at,
+    secondStep: "set_up",
+  };
+  const invite = {
+    inviteId: u(12),
+    inviteeName: "Ida",
+    status: "awaiting_confirmation",
+    expiresAt: at,
+    inviterName: "Sports app team",
+  };
+  const activity = {
+    id: "9",
+    at,
+    actor: { kind: "operator" },
+    action: "org.renamed",
+    subject: null,
+    changes: [{ field: "name", before: "Chargers", after: "Bolts" }],
+    method: null,
+  };
+  it("invite lookup states", () => {
+    const v = {
+      state: "valid",
+      inviteId: u(12),
+      inviter: { kind: "operator" },
+      orgName: "Chargers",
+      leagueName: "HCYFL",
+      needsConfirmation: false,
+    };
+    expect(AdminInviteLookupResponse.parse(v)).toEqual(v);
+    const w = { ...v, inviter: { kind: "adult", firstName: "Hal" }, needsConfirmation: true };
+    expect(AdminInviteLookupResponse.parse(w)).toEqual(w);
+    for (const state of ["invalid", "already_admin", "own_invite"]) {
+      expect(AdminInviteLookupResponse.parse({ state })).toEqual({ state });
+    }
+    expect(AdminInviteLookupResponse.safeParse({ state: "other" }).success).toBe(false);
+  });
+  it("accept states", () => {
+    for (const state of ["admin", "awaiting_confirmation", "already_admin"]) {
+      expect(AdminInviteAcceptResponse.parse({ state })).toEqual({ state });
+    }
+    expect(AdminInviteAcceptResponse.safeParse({ state: "valid" }).success).toBe(false);
+  });
+  it("orgs and org detail", () => {
+    const org = { id: u(20), name: "Chargers", league: { id: u(21), name: "HCYFL" } };
+    expect(OrgsResponse.parse({ orgs: [org] })).toEqual({ orgs: [org] });
+    const d = {
+      ...org,
+      admins: [member],
+      openInvites: [invite],
+      limits: { maxAdminsAndInvites: 10, used: 2 },
+      activity: [activity],
+      can: { invite: true, leave: false },
+    };
+    expect(OrgDetail.parse(d)).toEqual(d);
+    expect(OrgDetail.safeParse({ ...d, admins: [{ ...member, secondStep: "x" }] }).success).toBe(
+      false,
+    );
+  });
+  it("org activity: only org audit actions; actors", () => {
+    const r = { items: [activity], nextCursor: null };
+    expect(OrgActivityResponse.parse(r)).toEqual(r);
+    expect(ORG_AUDIT_ACTIONS).toHaveLength(19);
+    expect(
+      OrgActivityResponse.safeParse({
+        items: [{ ...activity, action: "child.updated" }],
+        nextCursor: null,
+      }).success,
+    ).toBe(false);
+    for (const actor of [{ kind: "adult", name: "Hal Ng", isMe: false }, { kind: "system" }]) {
+      expect(
+        OrgActivityResponse.safeParse({ items: [{ ...activity, actor }], nextCursor: null })
+          .success,
+      ).toBe(true);
+    }
+  });
+  it("invite create request and response", () => {
+    expect(
+      AdminInviteCreateRequest.safeParse({
+        inviteeName: "Ida",
+        contact: { kind: "email", value: "i@x.co" },
+      }).success,
+    ).toBe(true);
+    expect(
+      AdminInviteCreateRequest.safeParse({
+        inviteeName: "Ida",
+        contact: { kind: "phone", value: "555" },
+      }).success,
+    ).toBe(false);
+    const r = {
+      invite: { ...invite, status: "pending" },
+      inviteUrl: "https://links.example.invalid/a#t=x",
+      shareMessage: "Hal invited you",
+    };
+    expect(AdminInviteCreateResponse.parse(r)).toEqual(r);
+    const s = { inviteUrl: r.inviteUrl, shareMessage: "m", expiresAt: at };
+    expect(AdminReshareResponse.parse(s)).toEqual(s);
+  });
+  it("acceptance and detail", () => {
+    const a = {
+      inviteId: u(12),
+      organization: { id: u(20), name: "Chargers" },
+      inviteeName: "Ida",
+      intendedContact: { kind: "email", value: "i@x.co" },
+      accepter: { firstName: "I", lastName: "K", email: "i@x.co" },
+      acceptedAt: at,
+      expiresAt: at,
+    };
+    expect(AdminAcceptance.parse(a)).toEqual(a);
+    const d = { ...member, can: { remove: false, resetSecondStep: false, leave: true } };
+    expect(AdminDetail.parse(d)).toEqual(d);
+  });
+  it("params", () => {
+    expect(MembershipParams.safeParse({ orgId: u(1), membershipId: u(2) }).success).toBe(true);
+    expect(MembershipParams.safeParse({ orgId: u(1) }).success).toBe(false);
   });
 });

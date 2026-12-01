@@ -1,0 +1,75 @@
+/**
+ * T041 [US1] Admin root: `@/app/(tabs)/admin/index` (after the MFA gate, which wraps the stack in `_layout`).
+ * Navigation contract: one org -> that org's page as the root, focus on the org name heading; several ->
+ * the list of orgs, focus on the title. R14: a 403 mfa_required anywhere shows the gate again.
+ * Ids: admin-orgs-title (focus), admin-org-list, admin-org-row-<orgId>, org-name-heading.
+ */
+import { describe, expect, it } from "@jest/globals";
+import { queryKeys } from "@/api/keys";
+import AdminRoot from "@/app/(tabs)/admin/index";
+import { allText, itIsAccessible, newApi, press } from "../_support";
+import { AID, adminWorld, chargers, colts, pressRow } from "../admin-fixtures";
+import { renderApp } from "../render";
+
+const one = () => newApi(adminWorld([chargers()]));
+const several = () => newApi(adminWorld([chargers(), colts()]));
+const open = (a = one(), extra: Record<string, unknown> = {}) =>
+  renderApp(<AdminRoot />, { api: a, ...extra });
+
+describe("[FR-027] one organization", () => {
+  it("renders that org's page as the root, focused on the org name heading", async () => {
+    const a = one();
+    const r = await open(a);
+    expect(r.focus.testID()).toBe("org-name-heading");
+    expect(a.callsTo("GET", `/v1/admin/orgs/${AID.org1}`).length).toBe(1);
+    expect(r.queryByTestId("admin-org-list")).toBeNull();
+    expect(allText(r)).toContain("Boerne Youth Chargers");
+  });
+});
+
+describe("[FR-027] several organizations", () => {
+  it("lists them by name with their league, focused on the title", async () => {
+    const r = await open(several());
+    expect(r.focus.testID()).toBe("admin-orgs-title");
+    expect(r.queryByTestId("admin-org-list")).not.toBeNull();
+    expect(allText(r)).toContain("Boerne Youth Chargers");
+    expect(allText(r)).toContain("Comfort Colts");
+    expect(allText(r)).toContain("HCYFL");
+  });
+
+  it("a row opens that org's page", async () => {
+    const r = await open(several());
+    await pressRow(r, "admin-org-row", /Comfort Colts/);
+    expect(r.router.lastHref()).toBe(`/(tabs)/admin/${AID.org2}`);
+  });
+});
+
+describe("states", () => {
+  it("an adult with no orgs left sees a short explanation, not a blank page", async () => {
+    const r = await open(newApi(adminWorld([])));
+    expect(allText(r)).toMatch(/not an admin of any organization/i);
+  });
+
+  it("a 403 mfa_required invalidates the MFA status", async () => {
+    const a = one();
+    a.fail("GET", "/v1/admin/orgs", { status: 403, code: "mfa_required" }, Infinity);
+    const r = await renderApp(<AdminRoot />, { api: a });
+    r.queryClient.setQueryData(queryKeys.mfa, { adminOrgCount: 1 });
+    await r.queryClient.refetchQueries({ queryKey: queryKeys.adminOrgs });
+    await r.settle();
+    expect(r.queryClient.getQueryState(queryKeys.mfa)?.isInvalidated).toBe(true);
+  });
+
+  it("offline: banner with Retry", async () => {
+    const a = several();
+    a.setOffline(true);
+    const r = await open(a);
+    expect(JSON.stringify(r.view.toJSON())).toMatch(/offline/i);
+    a.setOffline(false);
+    await press(r, "banner-retry");
+    expect(r.queryByTestId("admin-org-list")).not.toBeNull();
+  });
+});
+
+itIsAccessible("[FR-026] [SC-007]", "admin root, several orgs", (v) => open(several(), v));
+itIsAccessible("[FR-026] [SC-007]", "admin root, one org", (v) => open(one(), v));

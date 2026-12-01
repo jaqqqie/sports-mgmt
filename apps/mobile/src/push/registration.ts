@@ -1,4 +1,4 @@
-import { PUSH_CONSENT_WORDING_VERSION } from "@sm/contracts";
+import { ADMIN_PUSH_CONSENT_WORDING_VERSION, PUSH_CONSENT_WORDING_VERSION } from "@sm/contracts";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
@@ -109,11 +109,38 @@ export async function recordPushDeclined(): Promise<void> {
   });
 }
 
-/** Account "Notifications on this phone" turned off: remove the registration and record the opt-out. Throws when it could not. */
+/**
+ * Account "Notifications on this phone" (guardian notices) turned off. When admin notices are on for this adult here
+ * the registration also serves them, so only the guardian no is recorded and the registration stays; otherwise the
+ * registration is removed with the opt-out. Throws when it could not.
+ */
 export async function disablePush(): Promise<void> {
-  await api.deletePushRegistration(await getInstallationId(), true);
+  const installationId = await getInstallationId();
+  if (await getAdminNoticesConsent()) {
+    await api.recordConsent({
+      installationId,
+      channel: "push",
+      purpose: "guardian_notices",
+      granted: false,
+      consentWordingVersion: PUSH_CONSENT_WORDING_VERSION,
+    });
+    await setConsentMirror(false);
+    return;
+  }
+  await api.deletePushRegistration(installationId, true);
   await setPushEnabled(false);
   await setConsentMirror(false);
+}
+
+/**
+ * True when the Account guardian switch shows on: this phone is registered and guardian notices have not been
+ * turned off while admin notices kept the registration alive.
+ */
+export async function isGuardianNoticesOn(): Promise<boolean> {
+  if (!(await isPushEnabled())) return false;
+  const adult = await currentAdultId();
+  if (adult !== null && (await getSecure(SECURE_KEYS.pushConsentAdult)) === adult) return true;
+  return !(await getAdminNoticesConsent());
 }
 
 /** Sign out on this phone: remove this phone's registration without an opt-out. The flag is cleared even if the call fails. */
@@ -153,4 +180,66 @@ export async function syncPushRegistration(): Promise<void> {
   } catch {
     // Best effort: the next start tries again. Nothing about the failure is user-visible.
   }
+}
+
+/** Mirror of "this adult's latest admin-notices consent on this phone is yes" (the API has no GET for consent). */
+async function setAdminConsentMirror(on: boolean): Promise<void> {
+  const adult = on ? await currentAdultId() : null;
+  if (adult) await setSecure(SECURE_KEYS.pushAdminConsentAdult, adult);
+  else await deleteSecure(SECURE_KEYS.pushAdminConsentAdult);
+}
+
+/** True when the signed-in adult's latest admin-notices consent on this phone is yes (contracts/push.md "Consent mirror"). */
+export async function getAdminNoticesConsent(): Promise<boolean> {
+  const adult = await currentAdultId();
+  return adult !== null && (await getSecure(SECURE_KEYS.pushAdminConsentAdult)) === adult;
+}
+
+/**
+ * Admin notices consent for THIS phone (FR-020, Principle VII; purpose `admin_notices`, separate from guardian
+ * notices). `true`: ask the OS if it has not been asked, register this phone if it has no registration yet (without a
+ * guardian consent version), then record the yes. An OS "no" is recorded as the user's no and resolves `false`
+ * ("off in Settings"). `false`: record the no and resolve `false`; the registration stays (it also serves guardian
+ * notices). Resolves with whether admin notices are now on; THROWS when it could not complete (offline, push
+ * unavailable in this build, server error), so callers can tell the user.
+ */
+export async function recordAdminNoticesConsent(granted: boolean): Promise<boolean> {
+  const record = async (value: boolean) => {
+    await api.recordConsent({
+      installationId: await getInstallationId(),
+      channel: "push",
+      purpose: "admin_notices",
+      granted: value,
+      consentWordingVersion: ADMIN_PUSH_CONSENT_WORDING_VERSION,
+    });
+    await setAdminConsentMirror(value);
+  };
+  if (!granted) {
+    const guardianOn = await isGuardianNoticesOn(); // read before the admin mirror is cleared
+    await record(false);
+    // Both purposes off: nothing needs the registration any more (no opt-out: the guardian no is already recorded).
+    if (!guardianOn && (await isPushEnabled())) {
+      await api.deletePushRegistration(await getInstallationId(), false);
+      await setPushEnabled(false);
+    }
+    return false;
+  }
+  if (!isPushAvailable()) throw new Error("Push is not available in this build");
+  let permission = await Notifications.getPermissionsAsync();
+  if (!permission.granted && permission.canAskAgain) {
+    permission = await Notifications.requestPermissionsAsync();
+  }
+  if (!permission.granted) {
+    await record(false);
+    return false;
+  }
+  if (!(await isPushEnabled())) {
+    await api.putPushRegistration(await getInstallationId(), {
+      expoPushToken: await currentToken(),
+      platform: platform(),
+    });
+    await setPushEnabled(true);
+  }
+  await record(true);
+  return true;
 }

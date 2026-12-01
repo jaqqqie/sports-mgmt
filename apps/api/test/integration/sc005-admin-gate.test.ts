@@ -1,0 +1,349 @@
+/**
+ * SC-005 / FR-006 / US1-3 / US2-8: no admin action and no admin read succeeds without a passed MFA check, in 100% of
+ * the attempts, including direct calls to the service. Table-driven: every admin route x every way a check can be
+ * missing. Order of refusals (contracts/api.md): not an active admin of that org -> 404 not_found; admin without a
+ * fresh check -> 403 mfa_required; then the action's own errors. Tests-first: routes and 002 migrations are missing.
+ */
+import { MfaStatus, OrgsResponse } from "@sm/contracts";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Actor, World } from "./_harness.js";
+import {
+  addCoAdmin,
+  addCoAdminWithMfa,
+  ageMfaCheck,
+  createOrg,
+  expectError,
+  inviteCoAdmin,
+  makeFirstAdmin,
+  parsed,
+  setUpFirstAdmin,
+  totpCode,
+} from "./_util.js";
+import { createWorld, readStackEnv } from "./setup.js";
+
+let w: World;
+beforeAll(async () => {
+  w = await createWorld();
+});
+afterAll(async () => {
+  await w.close();
+});
+
+interface Scene {
+  orgId: string;
+  owner: Actor;
+  allyMembershipId: string;
+  pendingInviteId: string;
+  awaitingInviteId: string;
+}
+/** A fresh org per case (an org holds at most 10 admins plus open invites): owner, a checked ally, two open invites. */
+async function buildScene(): Promise<Scene> {
+  const tag = Math.random().toString(36).slice(2, 8);
+  const org = await createOrg(w);
+  const owner = await w.signIn(`gate-owner-${tag}`);
+  await setUpFirstAdmin(w, owner, org.orgId);
+  const ally = await w.signIn(`gate-ally-${tag}`);
+  const allyAdded = await addCoAdminWithMfa(owner, org.orgId, ally);
+  const pendingPerson = await w.signIn(`gate-pending-${tag}`);
+  const awaitingPerson = await w.signIn(`gate-awaiting-${tag}`);
+  const pending = await inviteCoAdmin(owner, org.orgId, pendingPerson);
+  const awaiting = await inviteCoAdmin(owner, org.orgId, awaitingPerson);
+  await awaitingPerson.post("/v1/admin-invites/accept", { token: awaiting.token });
+  return {
+    orgId: org.orgId,
+    owner,
+    allyMembershipId: allyAdded.membershipId,
+    pendingInviteId: pending.inviteId,
+    awaitingInviteId: awaiting.inviteId,
+  };
+}
+
+type Route = { name: string; method: "GET" | "POST"; path: (s: Scene) => string; body?: unknown };
+const ROUTES: Route[] = [
+  { name: "list orgs", method: "GET", path: () => "/v1/admin/orgs" },
+  { name: "org page", method: "GET", path: (s) => `/v1/admin/orgs/${s.orgId}` },
+  { name: "org activity", method: "GET", path: (s) => `/v1/admin/orgs/${s.orgId}/activity` },
+  {
+    name: "create invite",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/invites`,
+    body: { inviteeName: "Gate Test", contact: { kind: "email", value: "gate.test@example.test" } },
+  },
+  {
+    name: "admin detail",
+    method: "GET",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/admins/${s.allyMembershipId}`,
+  },
+  {
+    name: "remove admin",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/admins/${s.allyMembershipId}/remove`,
+  },
+  {
+    name: "reset second step",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/admins/${s.allyMembershipId}/reset-mfa`,
+  },
+  { name: "leave", method: "POST", path: (s) => `/v1/admin/orgs/${s.orgId}/leave` },
+  {
+    name: "reshare invite",
+    method: "POST",
+    path: (s) => `/v1/admin/invites/${s.pendingInviteId}/reshare`,
+  },
+  {
+    name: "revoke invite",
+    method: "POST",
+    path: (s) => `/v1/admin/invites/${s.pendingInviteId}/revoke`,
+  },
+  {
+    name: "acceptance",
+    method: "GET",
+    path: (s) => `/v1/admin/invites/${s.awaitingInviteId}/acceptance`,
+  },
+  {
+    name: "confirm",
+    method: "POST",
+    path: (s) => `/v1/admin/invites/${s.awaitingInviteId}/confirm`,
+  },
+  { name: "reject", method: "POST", path: (s) => `/v1/admin/invites/${s.awaitingInviteId}/reject` },
+];
+
+/** What the org looks like to its admins, for "nothing half-applied". */
+async function snapshot(scene: Scene): Promise<string> {
+  return JSON.stringify([
+    await w.sql(
+      "select adult_id, status::text from app.membership where organization_id = $1 order by id",
+      [scene.orgId],
+    ),
+    await w.sql(
+      "select id, status::text, encode(token_hash, 'hex') as h from app.admin_invite where organization_id = $1 order by id",
+      [scene.orgId],
+    ),
+    await w.sql(
+      "select count(*)::int as n from audit.entry where organization_ids @> array[$1::uuid]",
+      [scene.orgId],
+    ),
+    await w.sql(
+      "select adult_id, status::text from app.mfa_factor where adult_id in (select adult_id from app.membership where organization_id = $1) order by id",
+      [scene.orgId],
+    ),
+  ]);
+}
+
+interface Persona {
+  /** the actor the requests are made as */
+  who: Actor;
+  /** token to send instead of the actor's own (e.g. the aal2 token a reset left behind) */
+  token?: string;
+}
+const STATES: { name: string; make: (scene: Scene, tag: string) => Promise<Persona> }[] = [
+  {
+    name: "no factor set up yet [US1-3]",
+    make: async (scene, tag) => {
+      const x = await w.signIn(`gate-nf-${tag}`);
+      await addCoAdmin(scene.owner, scene.orgId, x);
+      return { who: x };
+    },
+  },
+  {
+    name: "factor set up, but this session has no check",
+    make: async (scene, tag) => {
+      const x = await w.signIn(`gate-nc-${tag}`);
+      await addCoAdminWithMfa(scene.owner, scene.orgId, x);
+      return { who: await w.secondSession(x) };
+    },
+  },
+  {
+    name: "check older than 7 days",
+    make: async (scene, tag) => {
+      const x = await w.signIn(`gate-st-${tag}`);
+      await addCoAdminWithMfa(scene.owner, scene.orgId, x);
+      await ageMfaCheck(w, x, "7 days 1 minute");
+      return { who: x };
+    },
+  },
+  {
+    // The reset also ends every session of the adult (F1), so the old aal2 token is refused outright (401, covered in
+    // mfa-hardening.test.ts); here the adult has signed in again and has no second step.
+    name: "second step reset by the operator (signed in again)",
+    make: async (scene, tag) => {
+      const x = await w.signIn(`gate-rs-${tag}`);
+      await addCoAdminWithMfa(scene.owner, scene.orgId, x);
+      await w.sql("select * from ops.reset_mfa($1::uuid)", [x.userId]);
+      return { who: await w.secondSession(x) };
+    },
+  },
+  {
+    name: "gotrue's factor row deleted behind our back",
+    make: async (scene, tag) => {
+      const x = await w.signIn(`gate-fd-${tag}`);
+      await addCoAdminWithMfa(scene.owner, scene.orgId, x);
+      await w.sql("delete from auth.mfa_factors where user_id = $1", [x.userId]);
+      return { who: x };
+    },
+  },
+  {
+    name: "gotrue's own record of the check is older than the factor",
+    make: async (scene, tag) => {
+      const x = await w.signIn(`gate-am-${tag}`);
+      await addCoAdminWithMfa(scene.owner, scene.orgId, x);
+      await w.sql(
+        "update auth.mfa_amr_claims c set updated_at = f.created_at - interval '1 minute' from auth.mfa_factors f where f.user_id = $1 and c.session_id = $2",
+        [x.userId, x.sessionId],
+      );
+      return { who: x };
+    },
+  },
+  {
+    name: "our check row is missing (a check done only against gotrue)",
+    make: async (scene, tag) => {
+      const x = await w.signIn(`gate-ck-${tag}`);
+      await addCoAdminWithMfa(scene.owner, scene.orgId, x);
+      await w.sql("delete from app.mfa_check where session_id = $1", [x.sessionId]);
+      return { who: x };
+    },
+  },
+];
+
+describe("[SC-005] an admin without a fresh check is refused on every admin route", () => {
+  it.each(STATES.map((s) => [s.name, s] as const))("%s", async (_name, state) => {
+    const scene = await buildScene();
+    const p = await state.make(scene, Math.random().toString(36).slice(2, 8));
+    const before = await snapshot(scene);
+    for (const r of ROUTES) {
+      const res = await p.who.request(r.method, r.path(scene), {
+        ...(r.body === undefined ? {} : { json: r.body }),
+        ...(p.token === undefined ? {} : { token: p.token }),
+      });
+      expectError(res, 403, "mfa_required");
+      expect(JSON.stringify(res.body), r.name).not.toContain(scene.orgId);
+    }
+    expect(await snapshot(scene), "nothing half-applied").toBe(before);
+    // They are still an admin for the tab (no check needed to count the roles) ...
+    const me = await p.who.get<{ admin: { orgCount: number } }>(
+      "/v1/me",
+      p.token === undefined ? {} : { token: p.token },
+    );
+    expect(me.body.admin.orgCount).toBe(1);
+    // ... and the gate state endpoint reports "not fresh" so the app shows setup or the check
+    const st = parsed(
+      await p.who.get("/v1/mfa", p.token === undefined ? {} : { token: p.token }),
+      200,
+      MfaStatus,
+    );
+    expect(st.check.fresh).toBe(false);
+  });
+
+  it("positive control: the same routes work for a checked admin", async () => {
+    const scene = await buildScene();
+    expect((await scene.owner.get("/v1/admin/orgs")).status).toBe(200);
+    expect((await scene.owner.get(`/v1/admin/orgs/${scene.orgId}`)).status).toBe(200);
+    expect(
+      (await scene.owner.get(`/v1/admin/orgs/${scene.orgId}/admins/${scene.allyMembershipId}`))
+        .status,
+    ).toBe(200);
+  });
+});
+
+describe("[SC-005, US2-8] an adult who is not an admin of the org is refused (404, the org's existence is not revealed)", () => {
+  it("every org route is 404 not_found; the list is empty; MFA calls say not_admin", async () => {
+    const scene = await buildScene();
+    const olga = await w.signIn("gate-olga");
+    for (const r of ROUTES.filter((x) => x.name !== "list orgs"))
+      expectError(
+        await olga.request(r.method, r.path(scene), r.body === undefined ? {} : { json: r.body }),
+        404,
+        "not_found",
+      );
+    expect(parsed(await olga.get("/v1/admin/orgs"), 200, OrgsResponse).orgs).toEqual([]);
+    expectError(await olga.post("/v1/mfa/challenge"), 403, "not_admin");
+  });
+
+  it("no token is 401 on every route, and a removed admin with a fresh check is 404", async () => {
+    const scene = await buildScene();
+    for (const r of ROUTES)
+      expectError(
+        await scene.owner.request(r.method, r.path(scene), {
+          token: null,
+          ...(r.body === undefined ? {} : { json: r.body }),
+        }),
+        401,
+        "unauthenticated",
+      );
+    const kim = await w.signIn("gate-kim");
+    const added = await addCoAdminWithMfa(scene.owner, scene.orgId, kim);
+    expect((await kim.get(`/v1/admin/orgs/${scene.orgId}`)).status).toBe(200);
+    await scene.owner.post(`/v1/admin/orgs/${scene.orgId}/admins/${added.membershipId}/remove`);
+    expectError(await kim.get(`/v1/admin/orgs/${scene.orgId}`), 404, "not_found");
+    expectError(
+      await kim.post(`/v1/admin/orgs/${scene.orgId}/invites`, {
+        inviteeName: "Kim Was Here",
+        contact: { kind: "email", value: "kim@example.test" },
+      }),
+      404,
+      "not_found",
+    );
+  });
+});
+
+describe("[SC-005, ADR 0011] a check done only against gotrue does not count", () => {
+  it("gotrue accepts the code, the API still answers 403 mfa_required, and only the API verify makes the session fresh", async () => {
+    const stack = readStackEnv();
+    const org = await createOrg(w);
+    const x = await w.signIn("gate-direct2");
+    await makeFirstAdmin(w, x, org.orgId);
+    const enrolled = (
+      await x.post<{ totp: { secret: string }; factorId: string; challengeId: string }>(
+        "/v1/mfa/enroll",
+        { kind: "totp" },
+      )
+    ).body;
+    const first = await x.post("/v1/mfa/verify", {
+      factorId: enrolled.factorId,
+      challengeId: enrolled.challengeId,
+      code: totpCode(enrolled.totp.secret),
+    });
+    expect(first.status).toBe(200);
+
+    const phone = await w.secondSession(x);
+    const headers = {
+      apikey: stack.publishableKey,
+      Authorization: `Bearer ${phone.accessToken}`,
+      "Content-Type": "application/json",
+    };
+    const ch = await fetch(`${stack.apiUrl}/auth/v1/factors/${enrolled.factorId}/challenge`, {
+      method: "POST",
+      headers,
+      body: "{}",
+    });
+    expect(ch.status).toBe(200);
+    const challengeId = ((await ch.json()) as { id: string }).id;
+    const ver = await fetch(`${stack.apiUrl}/auth/v1/factors/${enrolled.factorId}/verify`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ challenge_id: challengeId, code: totpCode(enrolled.totp.secret) }),
+    });
+    expect(ver.status).toBe(200);
+    const upgraded = ((await ver.json()) as { access_token: string }).access_token;
+
+    for (const token of [phone.accessToken, upgraded]) {
+      expectError(await phone.get(`/v1/admin/orgs/${org.orgId}`, { token }), 403, "mfa_required");
+      expectError(
+        await phone.post(
+          `/v1/admin/orgs/${org.orgId}/invites`,
+          { inviteeName: "Direct", contact: { kind: "email", value: "direct@example.test" } },
+          { token },
+        ),
+        403,
+        "mfa_required",
+      );
+    }
+    // through our API the same session becomes fresh
+    const ch2 = (await phone.post<{ factorId: string; challengeId: string }>("/v1/mfa/challenge"))
+      .body;
+    expect(
+      (await phone.post("/v1/mfa/verify", { ...ch2, code: totpCode(enrolled.totp.secret) })).status,
+    ).toBe(200);
+    expect((await phone.get(`/v1/admin/orgs/${org.orgId}`)).status).toBe(200);
+  });
+});

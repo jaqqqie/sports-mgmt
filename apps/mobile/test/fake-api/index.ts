@@ -10,19 +10,23 @@ import type { ActivityItem, ChildDetail, MeResponse, NoticeItem } from "@sm/cont
 import type { FakeApi, FakeCall, FakeFailure, FakeWorld, HttpMethod } from "../_helpers";
 import { aliceMe } from "../fixtures";
 import { installAccount } from "./account";
+import { emptyAdminWorld, installAdmin } from "./admin";
 import { createFakeAuth, type FakeAuthImpl } from "./auth";
 import { installChildren } from "./children";
 import { installChildrenCreate } from "./children-create";
 import { createRouteTable, fail, type Reply, type RouteTable } from "./engine";
 import { installInvites } from "./invites";
+import { emptyMfaWorld, installMfa } from "./mfa";
 import { installNotices } from "./notices";
 import { installPush } from "./push";
 
 const AREAS: Array<(t: RouteTable) => void> = [
   installAccount,
+  installAdmin,
   installChildren,
   installChildrenCreate,
   installInvites,
+  installMfa,
   installNotices,
   installPush,
 ];
@@ -51,6 +55,8 @@ export function createFakeApi(): FakeApiImpl {
     notices: [] as NoticeItem[],
     lookups: {},
     acceptances: {},
+    admin: emptyAdminWorld(),
+    mfa: emptyMfaWorld(),
   };
   const calls: FakeCall[] = [];
   const failures: Array<{

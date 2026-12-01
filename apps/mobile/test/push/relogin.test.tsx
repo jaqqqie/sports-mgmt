@@ -5,7 +5,12 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import { nextOnboardingRoute } from "@/onboarding/next";
-import { disablePush, enablePush, recordPushDeclined } from "@/push/registration";
+import {
+  disablePush,
+  enablePush,
+  recordAdminNoticesConsent,
+  recordPushDeclined,
+} from "@/push/registration";
 import { Text } from "@/ui";
 import type { FakeDevice } from "../_helpers";
 import { newApi, onboardedKey } from "../_support";
@@ -77,5 +82,46 @@ describe("[FR-024] [FR-034] sign-in on an onboarded phone", () => {
     expect(await nextOnboardingRoute()).toBe("/(tabs)/kids");
     expect(api.calls.length).toBe(before);
     expect(device.secureStore.get("pushPromptDue")).toBeNull();
+  });
+});
+
+describe("[FR-020] [FR-034] guardian off while admin notices are on (T063)", () => {
+  const ADMIN = "pushAdminConsentAdult";
+
+  it("records only the guardian no and keeps the registration", async () => {
+    const { api, device } = await setup();
+    await enablePush();
+    await recordAdminNoticesConsent(true);
+    const adult = device.secureStore.get("pushConsentAdult");
+    device.secureStore.set(ADMIN, adult as string);
+    await disablePush();
+    expect(api.callsTo("DELETE", /push-registrations/).length).toBe(0);
+    expect(api.callsTo("POST", "/v1/consent").at(-1)?.body).toMatchObject({
+      purpose: "guardian_notices",
+      granted: false,
+    });
+    expect(device.secureStore.get("pushEnabled")).toBe("true");
+    expect(device.secureStore.get("pushConsentAdult")).toBeNull();
+    expect(device.secureStore.get(ADMIN)).toBe(adult);
+  });
+
+  it("admin off while guardian on keeps the registration", async () => {
+    const { api } = await setup();
+    await enablePush();
+    await recordAdminNoticesConsent(true);
+    await recordAdminNoticesConsent(false);
+    expect(api.callsTo("DELETE", /push-registrations/).length).toBe(0);
+  });
+
+  it("admin off while guardian is already off drops the registration (optOut=false)", async () => {
+    const { api, device } = await setup();
+    await enablePush();
+    await recordAdminNoticesConsent(true);
+    await disablePush();
+    await recordAdminNoticesConsent(false);
+    expect(
+      api.callsTo("DELETE", `/v1/push-registrations/${device.installationId}?optOut=false`).length,
+    ).toBe(1);
+    expect(device.secureStore.get("pushEnabled")).toBe("false");
   });
 });

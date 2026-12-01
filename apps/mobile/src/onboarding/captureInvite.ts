@@ -1,17 +1,19 @@
 import { parseIncomingUrl, toInternalPath } from "@sm/contracts";
 import * as Linking from "expo-linking";
 import { useEffect } from "react";
-import { savePendingInvite } from "@/auth/pendingInvite";
+import { type InviteKind, savePendingInvite } from "@/auth/pendingInvite";
 import { APP_SCHEME } from "@/config";
 
-/** The invite token in a link, or null. Same parser as `+native-intent`; the token is never logged. */
-export function inviteTokenFromUrl(url: string): string | null {
+/** The invite (kind and token) in a link, or null. Same parser as `+native-intent`; the token is never logged. */
+export function inviteFromUrl(url: string): { kind: InviteKind; token: string } | null {
   const host = process.env.EXPO_PUBLIC_LINKS_HOST;
   if (!host) return null;
   try {
     const path = toInternalPath(parseIncomingUrl(url, { linksHost: host, appScheme: APP_SCHEME }));
-    const match = /^\/invite\/accept\?t=([A-Za-z0-9_-]+)$/.exec(path);
-    return match?.[1] ?? null;
+    const guardian = /^\/invite\/accept\?t=([A-Za-z0-9_-]+)$/.exec(path)?.[1];
+    if (guardian) return { kind: "guardian", token: guardian };
+    const admin = /^\/admin-invite\/accept\?t=([A-Za-z0-9_-]+)$/.exec(path)?.[1];
+    return admin ? { kind: "admin", token: admin } : null;
   } catch {
     return null;
   }
@@ -26,8 +28,8 @@ export function inviteTokenFromUrl(url: string): string | null {
 export function usePendingInviteCapture(): void {
   useEffect(() => {
     const save = (url: string | null) => {
-      const token = url ? inviteTokenFromUrl(url) : null;
-      if (token) void savePendingInvite(token);
+      const invite = url ? inviteFromUrl(url) : null;
+      if (invite) void savePendingInvite(invite.token, Date.now(), invite.kind);
     };
     void Linking.getInitialURL().then(save);
     const sub = Linking.addEventListener("url", ({ url }) => save(url));
