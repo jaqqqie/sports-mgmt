@@ -1,0 +1,128 @@
+/** Test double for `expo-router` (the hooks and components screens use). Reads `../harness`. */
+import { type ReactNode, useEffect, useState } from "react";
+import { Pressable, Text } from "react-native";
+import { harness, normaliseHref } from "../harness";
+
+type Href = string | { pathname: string; params?: Record<string, string | undefined> };
+
+const record = (
+  method: "push" | "replace" | "navigate" | "back" | "dismiss" | "dismissAll",
+  href: Href | null,
+) => {
+  harness.router.calls.push({ method, href: href === null ? null : normaliseHref(href) });
+};
+
+export const router = {
+  push: (href: Href) => record("push", href),
+  replace: (href: Href) => record("replace", href),
+  navigate: (href: Href) => record("navigate", href),
+  dismissTo: (href: Href) => record("navigate", href),
+  back: () => record("back", null),
+  dismiss: () => record("dismiss", null),
+  dismissAll: () => record("dismissAll", null),
+  canGoBack: () => true,
+  canDismiss: () => true,
+  setParams: () => {},
+  prefetch: () => {},
+};
+
+export const useRouter = () => router;
+export const useLocalSearchParams = () => harness.params;
+export const useGlobalSearchParams = () => harness.params;
+export const useSegments = () => [] as string[];
+export const usePathname = () => "/";
+export const useCanGoBack = () => true;
+export const useRootNavigationState = () => ({ key: "test" });
+
+/**
+ * Runs on mount (the test screen is always focused) and again each time `NavSim.refocus()` simulates
+ * leaving the screen and coming back to it. `callback` must be memoised, as in the real hook.
+ */
+export function useFocusEffect(callback: () => (() => void) | undefined) {
+  const [returns, setReturns] = useState(0);
+  useEffect(() => {
+    const onReturn = () => setReturns((n) => n + 1);
+    harness.refocusListeners.add(onReturn);
+    return () => {
+      harness.refocusListeners.delete(onReturn);
+    };
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `returns` re-runs the effect on a simulated return
+  useEffect(() => callback(), [callback, returns]);
+}
+
+export function useScrollToTop() {}
+
+export function useNavigation() {
+  return {
+    addListener: () => () => {},
+    setOptions: () => {},
+    goBack: () => record("back", null),
+    canGoBack: () => true,
+    dispatch: () => {},
+    getParent: () => undefined,
+    isFocused: () => true,
+  };
+}
+
+/** Registers the handler `NavSim.requestBack()` runs while `preventRemove` is true. */
+export function usePreventRemove(
+  preventRemove: boolean,
+  callback?: (o: { data: { action: { type: string } }; repeat: () => void }) => void,
+) {
+  // Latest registration wins; replaced every render, dropped on unmount.
+  harness.prevent[0] = { prevent: preventRemove, callback };
+  useEffect(
+    () => () => {
+      harness.prevent.length = 0;
+    },
+    [],
+  );
+}
+
+export function Redirect({ href }: { href: Href }) {
+  useEffect(() => {
+    record("replace", href);
+  }, [href]);
+  return null;
+}
+
+export function Link({
+  href,
+  children,
+  push,
+  ...rest
+}: {
+  href: Href;
+  children?: ReactNode;
+  push?: boolean;
+  asChild?: boolean;
+  testID?: string;
+  accessibilityLabel?: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={rest.accessibilityLabel}
+      testID={rest.testID}
+      onPress={() => record(push ? "push" : "navigate", href)}
+    >
+      {typeof children === "string" ? <Text>{children}</Text> : children}
+    </Pressable>
+  );
+}
+
+const Passthrough = ({ children }: { children?: ReactNode }) => <>{children}</>;
+const Nothing = () => null;
+/** Renders the header's left button, so tests can press a custom Back; nothing else of the header. */
+const ScreenOptions = ({ options }: { options?: { headerLeft?: () => ReactNode } }) => (
+  <>{options?.headerLeft ? options.headerLeft() : null}</>
+);
+export const Stack = Object.assign(Passthrough, {
+  Screen: ScreenOptions,
+  Protected: Passthrough,
+});
+export const Tabs = Object.assign(({ children }: { children?: ReactNode }) => <>{children}</>, {
+  Screen: Nothing,
+});
+export const Slot = Passthrough;

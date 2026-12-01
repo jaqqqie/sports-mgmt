@@ -1,0 +1,86 @@
+import type { ReactNode } from "react";
+import { Pressable, View } from "react-native";
+import { Text } from "./Text";
+import { makeStyles } from "./theme";
+
+const useStyles = makeStyles((t) => ({
+  row: {
+    minHeight: t.size.minTapTarget,
+    paddingVertical: t.space.md,
+    paddingHorizontal: t.space.lg,
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: t.space.md,
+    backgroundColor: t.color.surface,
+    borderRadius: t.radius.md,
+    borderWidth: t.size.hairline,
+    borderColor: t.color.border,
+  },
+  pressed: { opacity: 0.7 },
+  text: { flex: 1, gap: t.space.xs },
+}));
+
+export type ListItemProps = {
+  title: string;
+  subtitle?: string;
+  /** Spoken label when the visible text is not enough ("Sam Rivera, managing guardian"). Defaults to title + subtitle. */
+  accessibilityLabel?: string;
+  /** Present: the row is a button. Absent: it is plain content, not a control. */
+  onPress?: () => void;
+  leading?: ReactNode;
+  trailing?: ReactNode;
+  /** Show a chevron on pressable rows (default true). */
+  chevron?: boolean;
+  testID?: string;
+};
+
+export function ListItem({
+  title,
+  subtitle,
+  accessibilityLabel,
+  onPress,
+  leading,
+  trailing,
+  chevron = true,
+  testID,
+}: ListItemProps) {
+  const styles = useStyles();
+  const label = accessibilityLabel ?? (subtitle ? `${title}, ${subtitle}` : title);
+  const body = (
+    <>
+      {leading}
+      <View style={styles.text}>
+        <Text variant="body">{title}</Text>
+        {subtitle ? (
+          <Text variant="caption" tone="muted">
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {trailing}
+      {onPress && chevron ? (
+        <Text variant="heading" tone="muted" accessible={false} importantForAccessibility="no">
+          {"›"}
+        </Text>
+      ) : null}
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View accessible accessibilityLabel={label} testID={testID} style={styles.row}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      testID={testID}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      {body}
+    </Pressable>
+  );
+}

@@ -1,0 +1,30 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow. Needs env FIRST, LAST. Starts on profile setup (new user); ends after the age confirmation
+# and submit. The phone is the same fake number for every actor.
+- extendedWaitUntil:
+    visible:
+      id: profile-first-name
+    timeout: 10000
+# Every field is typed with the keyboard down first: on the small phone the keyboard covers the fields below the one being
+# typed, and Maestro's hideKeyboard fails on iOS for the number pad and "next" keys ("Couldn't hide the keyboard").
+# _lib/dismiss-keyboard.yaml puts it down (a no-op when it is already down).
+- runFlow:
+    file: dismiss-keyboard.yaml
+- tapOn:
+    id: profile-phone
+- inputText: "4155552671"
+- runFlow:
+    file: dismiss-keyboard.yaml
+- tapOn:
+    id: profile-first-name
+- inputText: ${FIRST}
+- tapOn:
+    id: profile-last-name
+- inputText: ${LAST}
+- runFlow:
+    file: dismiss-keyboard.yaml
+- tapOn:
+    id: profile-age-adult
+- tapOn:
+    id: profile-submit

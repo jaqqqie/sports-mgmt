@@ -1,0 +1,16 @@
+# `supabase/` is deliberately NOT a workspace package: with nodeLinker: hoisted, a project directory
+# named `supabase` collides with the `supabase` CLI package in root node_modules, and pnpm then
+# never installs the CLI (measured 2026-11-29, pnpm 12.23.0). Turbo hashes supabase/ through
+# explicit `inputs` on the e2e:ios task in turbo.json instead.
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+# Expo recommends a hoisted node_modules for pnpm (research R14).
+nodeLinker: hoisted
+
+allowBuilds:
+  esbuild: true
+  # pulled in by jest-expo; its install script only builds an optional native watcher we don't need
+  "@parcel/watcher": false

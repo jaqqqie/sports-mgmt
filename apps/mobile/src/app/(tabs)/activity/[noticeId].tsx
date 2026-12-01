@@ -1,0 +1,94 @@
+import { useQuery } from "@tanstack/react-query";
+import { Stack, useRouter } from "expo-router";
+import { type ComponentRef, useEffect, useRef } from "react";
+import { useFocusWhenReady } from "@/a11y/focus";
+import { api, isApiError } from "@/api/client";
+import { queryKeys } from "@/api/keys";
+import { LoadError, retryTransient } from "@/features/common/errors";
+import { formatWhen } from "@/features/common/format";
+import { useStringParam } from "@/features/common/params";
+import { noticeNote, noticeSentence } from "@/features/notices/noticeText";
+import { useMarkRead, useNoticeRoutes } from "@/features/notices/openNotice";
+import { Button, Heading, Screen, Text } from "@/ui";
+
+/**
+ * Notice detail (FR-024, FR-025, US3-2). Opened for notices with nothing else to open, and from a
+ * push (which carries only the notice id). Marks the notice read; actions follow `target`.
+ */
+export default function NoticeDetail() {
+  const router = useRouter();
+  const noticeId = useStringParam("noticeId");
+  const fromPush = useStringParam("from") === "push";
+  const notice = useQuery({
+    queryKey: queryKeys.notice(noticeId),
+    queryFn: () => api.notice(noticeId),
+    enabled: noticeId !== "",
+    retry: retryTransient,
+  });
+  const markRead = useMarkRead();
+  const routes = useNoticeRoutes();
+  const sentenceRef = useRef<ComponentRef<typeof Text>>(null);
+  useFocusWhenReady(sentenceRef, notice.isSuccess);
+
+  const data = notice.data;
+  useEffect(() => {
+    if (data) markRead(data);
+  }, [data, markRead]);
+
+  // FR-031 "Confirm acceptance": opened from a push, a notice that asks for confirmation goes straight to the
+  // confirm screen with the child profile under it, so Back lands on the child. (The lock gate is above the
+  // navigator, so the lock still shows first.) From the Activity list the notice is opened by `useNoticeRoutes`.
+  const confirmChildId =
+    fromPush && data?.target.type === "confirm_acceptance" ? data.childId : null;
+  const confirmInviteId = data?.target.type === "confirm_acceptance" ? data.target.inviteId : null;
+  const redirected = useRef(false);
+  useEffect(() => {
+    if (!confirmChildId || !confirmInviteId || redirected.current) return;
+    redirected.current = true;
+    router.replace({ pathname: "/(tabs)/kids/[childId]", params: { childId: confirmChildId } });
+    router.push({
+      pathname: "/(tabs)/kids/[childId]/confirm/[inviteId]",
+      params: { childId: confirmChildId, inviteId: confirmInviteId },
+    });
+  }, [confirmChildId, confirmInviteId, router]);
+
+  const missing = isApiError(notice.error, "not_found");
+  useEffect(() => {
+    if (missing) router.replace("/(tabs)/activity");
+  }, [missing, router]);
+
+  const note = data ? noticeNote(data) : null;
+  const target = data?.target;
+  return (
+    <Screen scroll>
+      <Stack.Screen options={{ title: "Notice" }} />
+      <Heading>Notice</Heading>
+      {notice.isError && !missing ? (
+        <LoadError error={notice.error} onRetry={() => void notice.refetch()} />
+      ) : null}
+      {data ? (
+        <>
+          <Text ref={sentenceRef} variant="heading" testID="notice-sentence">
+            {noticeSentence(data)}
+          </Text>
+          <Text tone="muted">{formatWhen(data.createdAt)}</Text>
+          {note ? <Text testID="notice-note">{note}</Text> : null}
+          {target?.type === "child" ? (
+            <Button
+              label="Open child"
+              testID="notice-open-child"
+              onPress={() => routes.open(data)}
+            />
+          ) : null}
+          {target?.type === "confirm_acceptance" ? (
+            <Button
+              label="Review and confirm"
+              testID="notice-open-confirm"
+              onPress={() => routes.open(data)}
+            />
+          ) : null}
+        </>
+      ) : null}
+    </Screen>
+  );
+}

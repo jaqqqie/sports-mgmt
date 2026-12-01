@@ -1,0 +1,64 @@
+import type { MeResponse, Profile } from "@sm/contracts";
+import type { Sql, Tx } from "../pool.js";
+
+interface MeRow {
+  auth_user_id: string;
+  email: string;
+  has_profile: boolean;
+  first_name: string | null;
+  last_name: string | null;
+  phone_e164: string | null;
+  age_confirmed_at: Date | null;
+}
+
+/**
+ * The caller's account. `app.me()` is the one read function (data-model §7b.12); the age confirmation time
+ * is read from `app.adult_private`, which RLS limits to the caller's own row.
+ */
+export async function getMe(tx: Tx): Promise<MeResponse | null> {
+  const rows = await tx<MeRow[]>`
+    select authz.current_auth_user_id() as auth_user_id, m.email, m.has_profile, m.first_name, m.last_name,
+           m.phone_e164, (select p.age_confirmed_at from app.adult_private p limit 1) as age_confirmed_at
+      from app.me() m`;
+  const row = rows[0];
+  if (!row) return null;
+  let profile: Profile | null = null;
+  if (row.has_profile && row.first_name !== null && row.last_name !== null) {
+    profile = {
+      firstName: row.first_name,
+      lastName: row.last_name,
+      phone: row.phone_e164 ?? "",
+      ageConfirmedAt: (row.age_confirmed_at ?? new Date(0)).toISOString(),
+    };
+  }
+  return { authUserId: row.auth_user_id, email: row.email, profile };
+}
+
+export async function createProfile(
+  tx: Tx,
+  input: { firstName: string; lastName: string; phone: string; ageAttestationVersion: string },
+): Promise<void> {
+  await tx`select app.create_adult_profile(
+    ${input.firstName}::text, ${input.lastName}::text, ${input.phone}::text, ${input.ageAttestationVersion}::text)`;
+}
+
+export async function updateProfile(
+  tx: Tx,
+  patch: {
+    firstName?: string | undefined;
+    lastName?: string | undefined;
+    phone?: string | undefined;
+  },
+): Promise<void> {
+  await tx`select app.update_adult_profile(${JSON.stringify(patch)}::text::jsonb)`;
+}
+
+/** `account.age_declined`: a system entry with nothing identifying. Runs as `api_service` (no user claims). */
+export async function recordAgeDeclined(sql: Sql): Promise<void> {
+  await sql`select app.record_system_event('account.age_declined')`;
+}
+
+export async function recordAbandonedSignups(sql: Sql, count: number): Promise<void> {
+  await sql`select app.record_system_event('account.abandoned_signups_deleted',
+                                           ${JSON.stringify({ count })}::text::jsonb)`;
+}

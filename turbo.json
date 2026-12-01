@@ -1,0 +1,41 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!test/**"],
+      "outputs": ["dist/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"]
+    },
+    "lint": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/biome.json"]
+    },
+    "test:unit": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"]
+    },
+    "test:integration": {
+      "cache": false
+    },
+    "e2e:ios": {
+      "dependsOn": ["@sm/mobile#typecheck", "@sm/api#build"],
+      "env": ["E2E_ALL"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/mobile/src/**",
+        "$TURBO_ROOT$/apps/mobile/app.config.ts",
+        "$TURBO_ROOT$/apps/mobile/metro.config.js",
+        "$TURBO_ROOT$/packages/*/src/**",
+        "$TURBO_ROOT$/apps/api/src/**",
+        "$TURBO_ROOT$/supabase/config.jsonc",
+        "$TURBO_ROOT$/supabase/migrations/**",
+        "$TURBO_ROOT$/supabase/templates/**",
+        "$TURBO_ROOT$/e2e/flows/**",
+        "$TURBO_ROOT$/e2e/runner/**"
+      ],
+      "outputs": []
+    }
+  }
+}

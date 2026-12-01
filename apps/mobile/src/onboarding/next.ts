@@ -1,0 +1,70 @@
+import { acceptInviteHref, loadPendingInvite } from "@/auth/pendingInvite";
+import {
+  ADULT_KEYS,
+  deleteSecure,
+  getAdultSecure,
+  getSecure,
+  SECURE_KEYS,
+  setAdultSecure,
+} from "@/auth/secure-storage";
+import { currentAdultId } from "@/auth/session";
+import { biometricsAvailable, isBiometricEnabled } from "@/lock/biometrics";
+import { isPushAvailable, restorePushIfConsented } from "@/push/registration";
+
+export type OnboardingRoute =
+  | "/(onboarding)/biometric-offer"
+  | "/(onboarding)/notifications"
+  | "/(tabs)/kids";
+
+/**
+ * The first-sign-in prompts run once per adult on each phone (FR-003): biometric offer (when the phone has
+ * enrolled biometrics and this adult's unlock is off), then the notifications pre-prompt, then Kids. A second
+ * adult on the same phone gets their own offer. `onboarded` (per adult) is set when the pre-prompt is
+ * answered. Used after profile setup and by the entry route for a returning user on a new phone.
+ */
+export async function nextOnboardingRoute(): Promise<OnboardingRoute | InviteHref> {
+  const adult = await currentAdultId();
+  if (adult && (await getAdultSecure(ADULT_KEYS.onboarded, adult)) === "true") {
+    return afterSignInPushRoute();
+  }
+  if ((await biometricsAvailable()) && !(await isBiometricEnabled())) {
+    return "/(onboarding)/biometric-offer";
+  }
+  return "/(onboarding)/notifications";
+}
+
+/**
+ * An onboarded phone after a sign-out (`pushPromptDue`, set when the session ended): this adult's push is
+ * restored silently when the OS permission is granted and their latest consent here is yes; otherwise the
+ * notifications pre-prompt is shown again (also for a different adult). Cold starts of a live session skip it.
+ */
+async function afterSignInPushRoute(): Promise<OnboardingRoute | InviteHref> {
+  if ((await getSecure(SECURE_KEYS.pushPromptDue)) !== "true") return finalRoute();
+  if (!isPushAvailable()) {
+    await deleteSecure(SECURE_KEYS.pushPromptDue);
+    return finalRoute();
+  }
+  if (await restorePushIfConsented()) {
+    await deleteSecure(SECURE_KEYS.pushPromptDue);
+    return finalRoute();
+  }
+  return "/(onboarding)/notifications";
+}
+
+export type InviteHref = ReturnType<typeof acceptInviteHref>;
+
+/**
+ * Where the first-sign-in flow ends: the accept screen of an invite link opened before sign-in (US2-2;
+ * saved by `usePendingInviteCapture`, valid for an hour), else Kids. The token only travels in that route's param.
+ */
+export async function finalRoute(): Promise<"/(tabs)/kids" | InviteHref> {
+  const token = await loadPendingInvite();
+  return token ? acceptInviteHref(token) : "/(tabs)/kids";
+}
+
+/** The signed-in adult answered the pre-prompt: their first-sign-in prompts are done on this phone. */
+export async function markOnboarded(): Promise<void> {
+  const adult = await currentAdultId();
+  if (adult) await setAdultSecure(ADULT_KEYS.onboarded, adult, "true");
+  await deleteSecure(SECURE_KEYS.pushPromptDue);
+}

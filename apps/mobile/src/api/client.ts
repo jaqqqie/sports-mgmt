@@ -1,0 +1,230 @@
+import {
+  AcceptanceResponse,
+  AcceptResponse,
+  ActivityResponse,
+  type ApiErrorCode,
+  ApiErrorSchema,
+  ChildDetail,
+  ChildrenListResponse,
+  ConfirmResponse,
+  type CreateChildRequest,
+  CreateChildResponse,
+  type CreateInviteRequest,
+  CreateInviteResponse,
+  type CreateProfileRequest,
+  type HandOffRequest,
+  LookupResponse,
+  MeResponse,
+  NoticeItem,
+  NoticesResponse,
+  ProfileResponse,
+  type PutPushRegistrationRequest,
+  type RecordConsentRequest,
+  ReshareResponse,
+  type UpdateChildRequest,
+  type UpdateMeRequest,
+} from "@sm/contracts";
+import { getAccessToken, refreshAccessToken, sessionExpired } from "@/auth/session";
+import { getConfig } from "@/config";
+
+/** The API answered with an error (contracts/api.md "Errors"). */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: ApiErrorCode;
+  readonly fields: Record<string, string> | undefined;
+  /** Set on a 404 for a path under `/v1/children/{childId}`. */
+  readonly childId: string | null;
+
+  constructor(
+    status: number,
+    code: ApiErrorCode,
+    fields?: Record<string, string>,
+    childId: string | null = null,
+  ) {
+    super(`API ${status} ${code}`); // never any personal data
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.fields = fields;
+    this.childId = childId;
+  }
+}
+
+/** The request never got an answer (airplane mode, DNS, timeout). Show the offline banner. */
+export class NetworkError extends Error {
+  constructor() {
+    super("Network request failed");
+    this.name = "NetworkError";
+  }
+}
+
+export const isNetworkError = (e: unknown): e is NetworkError => e instanceof NetworkError;
+export const isApiError = (e: unknown, code?: ApiErrorCode): e is ApiError =>
+  e instanceof ApiError && (code === undefined || e.code === code);
+
+const CHILD_PATH = /^\/v1\/children\/([^/?]+)/;
+
+function codeForStatus(status: number): ApiErrorCode {
+  if (status === 401) return "unauthenticated";
+  if (status === 404) return "not_found";
+  if (status === 429) return "rate_limited";
+  if (status >= 500) return "internal";
+  return "bad_request";
+}
+
+/** A zod schema, structurally (the mobile app has no direct zod dependency). */
+type ResponseSchema<T> = {
+  safeParse(value: unknown): { success: true; data: T } | { success: false; error: ContractIssues };
+};
+type ContractIssues = { issues: ReadonlyArray<{ code: string; path: ReadonlyArray<PropertyKey> }> };
+
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+type RequestOptions<T = unknown> = {
+  body?: unknown;
+  signal?: AbortSignal;
+  /** The `@sm/contracts` schema of a 2xx body; checked in dev and test builds only (contracts/api.md). */
+  response?: ResponseSchema<T>;
+};
+
+/** The API answered 2xx with a body that does not match its contract: dev/test builds only. */
+export class ContractError extends Error {
+  constructor(method: string, route: string, issues: ContractIssues) {
+    // Paths and issue codes only: the values are personal data.
+    const where = issues.issues.map(
+      (i) => `${i.path.map(String).join(".") || "(root)"}: ${i.code}`,
+    );
+    super(`Response of ${method} ${route} does not match its contract: ${where.join("; ")}`);
+    this.name = "ContractError";
+  }
+}
+
+/** The route without its query string or ids, for error text. */
+const routeOf = (path: string) => path.replace(/\?.*$/, "").replace(/[0-9a-f-]{36}/gi, ":id");
+
+async function send(
+  method: Method,
+  path: string,
+  token: string | null,
+  opts: RequestOptions<unknown>,
+) {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+  try {
+    return await fetch(`${getConfig().apiBaseUrl}${path}`, {
+      method,
+      headers,
+      ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : null),
+      ...(opts.signal ? { signal: opts.signal } : null),
+    });
+  } catch (cause) {
+    if (opts.signal?.aborted) throw cause;
+    throw new NetworkError();
+  }
+}
+
+/**
+ * One request. Adds the bearer token; on 401 refreshes the session once and retries; a second 401 signs
+ * out locally. Non-2xx answers become `ApiError`, transport failures `NetworkError`.
+ */
+export async function request<T = void>(
+  method: Method,
+  path: string,
+  opts: RequestOptions<T> = {},
+): Promise<T> {
+  let res = await send(method, path, await getAccessToken(), opts);
+  if (res.status === 401) {
+    const token = await refreshAccessToken();
+    if (token) res = await send(method, path, token, opts);
+    if (res.status === 401) {
+      await sessionExpired();
+      throw new ApiError(401, "unauthenticated");
+    }
+  }
+  if (res.ok) {
+    if (res.status === 204) return undefined as T;
+    const body: unknown = await res.json();
+    if (__DEV__ && opts.response) {
+      const checked = opts.response.safeParse(body);
+      if (!checked.success) throw new ContractError(method, routeOf(path), checked.error);
+    }
+    return body as T;
+  }
+  let code = codeForStatus(res.status);
+  let fields: Record<string, string> | undefined;
+  try {
+    const parsed = ApiErrorSchema.safeParse(await res.json());
+    if (parsed.success) {
+      code = parsed.data.error.code;
+      fields = parsed.data.error.fields;
+    }
+  } catch {
+    // not JSON: keep the status-derived code
+  }
+  const childId = res.status === 404 ? (CHILD_PATH.exec(path)?.[1] ?? null) : null;
+  throw new ApiError(res.status, code, fields, childId);
+}
+
+const enc = encodeURIComponent;
+
+/** One typed endpoint: `request` with the contract schema of its 2xx body. */
+const call = <T>(
+  response: ResponseSchema<T>,
+  method: Method,
+  path: string,
+  body?: unknown,
+): Promise<T> => request<T>(method, path, { ...(body !== undefined ? { body } : null), response });
+
+/** Typed endpoints (contracts/api.md). Screens call these through TanStack Query. */
+export const api = {
+  me: () => call(MeResponse, "GET", "/v1/me"),
+  createProfile: (body: CreateProfileRequest) =>
+    call(ProfileResponse, "POST", "/v1/me/profile", body),
+  updateMe: (body: UpdateMeRequest) => call(ProfileResponse, "PATCH", "/v1/me", body),
+  ageDeclined: () => request("POST", "/v1/me/age-declined"),
+
+  listChildren: () => call(ChildrenListResponse, "GET", "/v1/children"),
+  createChild: (body: CreateChildRequest) =>
+    call(CreateChildResponse, "POST", "/v1/children", body),
+  getChild: (childId: string) => call(ChildDetail, "GET", `/v1/children/${enc(childId)}`),
+  updateChild: (childId: string, body: UpdateChildRequest) =>
+    call(ChildDetail, "PATCH", `/v1/children/${enc(childId)}`, body),
+  childActivity: (childId: string, cursor?: string) =>
+    call(
+      ActivityResponse,
+      "GET",
+      `/v1/children/${enc(childId)}/activity${cursor ? `?cursor=${enc(cursor)}` : ""}`,
+    ),
+
+  createInvite: (childId: string, body: CreateInviteRequest) =>
+    call(CreateInviteResponse, "POST", `/v1/children/${enc(childId)}/invites`, body),
+  reshareInvite: (inviteId: string) =>
+    call(ReshareResponse, "POST", `/v1/invites/${enc(inviteId)}/reshare`),
+  revokeInvite: (inviteId: string) => request("POST", `/v1/invites/${enc(inviteId)}/revoke`),
+  lookupInvite: (token: string) => call(LookupResponse, "POST", "/v1/invites/lookup", { token }),
+  acceptInvite: (token: string) => call(AcceptResponse, "POST", "/v1/invites/accept", { token }),
+  declineInvite: (token: string) => request("POST", "/v1/invites/decline", { body: { token } }),
+  acceptance: (inviteId: string) =>
+    call(AcceptanceResponse, "GET", `/v1/invites/${enc(inviteId)}/acceptance`),
+  confirmInvite: (inviteId: string) =>
+    call(ConfirmResponse, "POST", `/v1/invites/${enc(inviteId)}/confirm`),
+  rejectInvite: (inviteId: string) => request("POST", `/v1/invites/${enc(inviteId)}/reject`),
+
+  removeGuardian: (childId: string, guardianshipId: string) =>
+    request("POST", `/v1/children/${enc(childId)}/guardians/${enc(guardianshipId)}/remove`),
+  leaveChild: (childId: string) => request("POST", `/v1/children/${enc(childId)}/leave`),
+  handOff: (childId: string, body: HandOffRequest) =>
+    call(ChildDetail, "POST", `/v1/children/${enc(childId)}/hand-off`, body),
+
+  notices: (cursor?: string) =>
+    call(NoticesResponse, "GET", `/v1/notices${cursor ? `?cursor=${enc(cursor)}` : ""}`),
+  notice: (noticeId: string) => call(NoticeItem, "GET", `/v1/notices/${enc(noticeId)}`),
+  markNoticeRead: (noticeId: string) => request("POST", `/v1/notices/${enc(noticeId)}/read`),
+
+  putPushRegistration: (installationId: string, body: PutPushRegistrationRequest) =>
+    request("PUT", `/v1/push-registrations/${enc(installationId)}`, { body }),
+  deletePushRegistration: (installationId: string, optOut: boolean) =>
+    request("DELETE", `/v1/push-registrations/${enc(installationId)}?optOut=${optOut}`),
+  deleteAllPushRegistrations: () => request("DELETE", "/v1/push-registrations"),
+  recordConsent: (body: RecordConsentRequest) => request("POST", "/v1/consent", { body }),
+};

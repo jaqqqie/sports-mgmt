@@ -1,0 +1,42 @@
+# 0009. Consent records
+
+- Status: Accepted (2026-11-29)
+- Date: 2026-11-28
+- Feature: specs/001-family-profiles
+
+## Context
+
+- Constitution VII:
+  - Consent is recorded per guardian, per channel (SMS, push, email) and per purpose, with a timestamp and the version of the wording shown.
+  - Operational and marketing messages are kept apart.
+  - An opt-out takes effect immediately, before the next send.
+  - Tests prove that nothing goes out without a matching consent.
+- Slice 001 sends push (ADR 0008). SMS and email arrive with messaging, and TCPA consent matters then (03 §3.4).
+- The spec's entity list doesn't name consent (plan spec issue SI-1).
+
+## Decision
+
+- **`app.consent_event` is an append-only table** with these fields: `adult_id`, `channel` (enum; slice 001 has `push` only), `purpose` (enum; slice 001 has `guardian_notices`, which is operational), `installation_id` (required for push, because push consent is per phone), `granted`, `wording_version` and `recorded_at`.
+- **The current consent** is the latest row per `(adult, channel, purpose, installation)`. Rows are never updated or deleted, except by cascade when the adult is deleted.
+- **Capture**: a pre-prompt screen shows versioned wording (`push.guardian_notices.v1`) before the OS permission request. Accepting it, with the OS permission granted, records `granted = true` together with the push registration.
+- **Declined at the pre-prompt**: "Not now" records `granted = false` for that phone with `POST /v1/consent` (`app.record_consent`), with no token and no registration (FR-034). A yes goes through `PUT /v1/push-registrations/{installationId}`.
+- **Opt-out**: Account → "Notifications on this phone" off records `granted = false` and deletes that phone's registration in the same transaction. If the OS permission is revoked, the registration is deleted and the consent history stays unchanged.
+- **Enforcement at send**: the dispatcher joins the latest consent at claim time. Rows without a granted consent become `skipped_no_consent` and are never sent.
+- **Phone-side mirror**: SecureStore `pushConsentAdult` records which adult said yes on this phone (the API has no read for consent). It only decides whether to skip the pre-prompt and silently re-register after a re-sign-in on a phone onboarded before. It is not the record of consent and never causes a send: `app.dispatch_claim` still checks the latest `consent_event` at send time. See `specs/001-family-profiles/contracts/push.md` "Client side".
+  - Known limits: it goes stale if a server-side opt-out is ever added that the phone did not make. A local sign-out while offline cannot remove the previous adult's registration; pushes are content-free and a later registration replaces the token.
+  - Follow-up: have `PUT /v1/push-registrations` or `GET /v1/me` return the current consent for the installation, and drop other adults' registrations for an installation when a new one is made.
+- **Extension**: SMS and email add enum values and their own wording versions.
+  - SMS consent must also record the phone number and honour STOP immediately (TCPA).
+  - Marketing purposes are separate enum values and are never implied by operational consent.
+
+## Alternatives considered
+
+- **Treat the OS notification permission as consent**: no wording version, no timestamp we control, and no purpose. Fails Principle VII's check.
+- **A mutable per-user preferences row**: loses history, and Principle VII treats consent as data, so the history is the record.
+- **Per-adult (not per-phone) push consent**: the spec says users turn push off "on the phone". A per-phone row records that, and stays per guardian.
+
+## Consequences
+
+- Every new channel or purpose needs an enum value, a wording version and a send-time check.
+- The wording text for `push.guardian_notices.v1` needs approval as product copy before release.
+- Tests: an API integration test shows no send without consent and that an opt-out applies before the next send. pgTAP shows the table is append-only.

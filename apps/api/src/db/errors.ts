@@ -1,0 +1,53 @@
+import { type ApiErrorCode, isSmCode, SM_MAPPING } from "@sm/contracts";
+
+export interface MappedError {
+  status: number;
+  error: { code: ApiErrorCode; message: string; fields?: Record<string, string> };
+}
+
+/** Developer text per public code. Fixed strings: never the database message (FR-029, FR-028). */
+export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
+  bad_request: "The request body is not valid JSON.",
+  unauthenticated: "Sign in again.",
+  not_managing: "Only the managing guardian can do this.",
+  not_found: "Not found.",
+  profile_required: "Create your profile first.",
+  guardian_limit: "A child can have at most 8 guardians and open invites.",
+  must_hand_off_first: "Hand off the managing role first.",
+  last_guardian: "A child needs at least one guardian.",
+  cannot_accept_own_invite: "You cannot accept your own invite.",
+  not_eligible_target: "That guardian cannot be chosen for this action.",
+  profile_exists: "A profile already exists.",
+  invite_invalid: "This invite is no longer valid.",
+  validation_failed: "Some fields are not valid.",
+  invalid_dob: "The date of birth is not valid.",
+  rate_limited: "Too many requests. Try again later.",
+  internal: "Something went wrong.",
+};
+
+export function problem(
+  code: ApiErrorCode,
+  status: number,
+  fields?: Record<string, string>,
+): MappedError {
+  return {
+    status,
+    error: { code, message: ERROR_MESSAGES[code], ...(fields ? { fields } : {}) },
+  };
+}
+
+/**
+ * SQLSTATE `SMxxx` -> HTTP (data-model §6). Anything that is not a mapped SM code is a 500 `internal`;
+ * the database message is never echoed because it can hold personal data.
+ */
+export function mapDbError(err: { code?: string; detail?: string; message?: string }): MappedError {
+  const code = err.code;
+  if (!isSmCode(code)) return problem("internal", 500);
+  const m = SM_MAPPING[code];
+  if (m.code === null) return problem("internal", 500); // SM011 is a 200, never an error response
+  if (code === "SM006") {
+    const issue = err.detail === "future" || err.detail === "too_old" ? err.detail : "invalid";
+    return problem("invalid_dob", m.status, { dateOfBirth: issue });
+  }
+  return problem(m.code, m.status);
+}

@@ -1,0 +1,76 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-4] three failed biometric checks, then sign in by email instead"
+tags: [us1]
+---
+# RUNNER: seed adult EMAIL with profile Alice Rivera and child Sam Rivera (managing) via the API.
+# Simulator has Face ID enrolled. This flow signs in twice with the same EMAIL: the runner waits until 60 s
+# have passed since the first code request (max_frequency is per address) before the second segment that
+# requests a code.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
+- runFlow:
+    file: _lib/enter-code.yaml
+    env:
+      WHO_CODE: ${CODE}
+# first sign-in on this phone: skip the biometric offer and the notifications pre-prompt (once per phone, plan §Sign-in)
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+# Turn unlock on from Account (a returning user is not offered it again at sign-in)
+- tapOn:
+    id: tab-account
+- tapOn:
+    id: account-biometric
+# RUNNER: Face ID prompt is up; send biometric MATCH.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: lock-screen
+    timeout: 15000
+# RUNNER: prompt is up: send biometric NON-MATCH and dismiss the Face ID sheet (Cancel) so the app gets a failure. (failure 1)
+- tapOn:
+    id: lock-unlock
+# RUNNER: prompt is up again: NON-MATCH and dismiss. (failure 2)
+- tapOn:
+    id: lock-unlock
+# RUNNER: prompt is up again: NON-MATCH and dismiss. (failure 3)
+# US1-4: after 3 failures the email option appears; data is still hidden
+- extendedWaitUntil:
+    visible:
+      id: lock-use-email
+    timeout: 15000
+- assertNotVisible: "Sam Rivera.*"
+- tapOn:
+    id: lock-use-email
+- extendedWaitUntil:
+    visible:
+      id: sign-in-email
+    timeout: 10000
+# RUNNER: wait until 60 s have passed since the first code request for EMAIL.
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the NEWEST code for $EMAIL from Mailpit -> CODE.
+- runFlow:
+    file: _lib/enter-code.yaml
+    env:
+      WHO_CODE: ${CODE}
+# the sign-in after the lock's "use email" is a new sign-in: the notifications pre-prompt comes again (T079)
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- assertVisible: "Sam Rivera.*"

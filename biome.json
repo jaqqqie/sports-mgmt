@@ -1,0 +1,46 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/.turbo",
+      "!**/.expo",
+      "!apps/mobile/ios",
+      "!apps/mobile/android",
+      "!supabase/.temp",
+      "!supabase/config.jsonc",
+      "!specs",
+      "!docs",
+      "!.claude",
+      "!.specify"
+    ]
+  },
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "noReactNativeRawText": {
+          "level": "error",
+          "options": {
+            "skip": [
+              "Heading",
+              "Button",
+              "IconButton",
+              "Banner",
+              "ListItem",
+              "ConfirmDialog",
+              "RadioOption",
+              "SwitchRow"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "assist": { "enabled": true, "actions": { "source": { "organizeImports": "on" } } }
+}

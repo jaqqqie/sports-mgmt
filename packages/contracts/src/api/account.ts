@@ -1,0 +1,40 @@
+import { z } from "zod";
+import { IsoDateTime, Name, PhoneE164, Uuid } from "./common.js";
+
+export const Profile = z.object({
+  firstName: z.string(),
+  lastName: z.string(),
+  phone: PhoneE164,
+  ageConfirmedAt: IsoDateTime,
+});
+export type Profile = z.infer<typeof Profile>;
+
+export const MeResponse = z.object({
+  authUserId: Uuid,
+  email: z.string(),
+  profile: Profile.nullable(),
+});
+export type MeResponse = z.infer<typeof MeResponse>;
+
+export const AGE_ATTESTATION_VERSION = "age18.v1";
+
+export const CreateProfileRequest = z.object({
+  firstName: Name,
+  lastName: Name,
+  phone: PhoneE164,
+  isAdult: z.literal(true),
+  ageAttestationVersion: z.literal(AGE_ATTESTATION_VERSION),
+});
+export type CreateProfileRequest = z.infer<typeof CreateProfileRequest>;
+
+export const ProfileResponse = z.object({ profile: Profile });
+export type ProfileResponse = z.infer<typeof ProfileResponse>;
+
+export const UpdateMeRequest = z
+  .object({
+    firstName: Name.optional(),
+    lastName: Name.optional(),
+    phone: PhoneE164.optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: "at least one field" });
+export type UpdateMeRequest = z.infer<typeof UpdateMeRequest>;

@@ -1,0 +1,20 @@
+{
+  "name": "@sm/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e:ios": "tsx runner/run.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@sm/mobile": "workspace:*",
+    "@sm/api": "workspace:*",
+    "@supabase/supabase-js": "^2.119.2",
+    "postgres": "^3.4.9"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.0"
+  }
+}

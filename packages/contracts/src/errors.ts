@@ -1,0 +1,102 @@
+import { z } from "zod";
+
+/** DB error codes raised by the database layer (data-model.md §6). */
+export const SM_CODES = [
+  "SM001",
+  "SM002",
+  "SM003",
+  "SM004",
+  "SM005",
+  "SM006",
+  "SM007",
+  "SM008",
+  "SM009",
+  "SM010",
+  "SM011",
+  "SM012",
+  "SM013",
+  "SM014",
+  "SM015",
+] as const;
+export type SmCode = (typeof SM_CODES)[number];
+
+/** Public API error codes (contracts/api.md, Errors table). */
+export const API_ERROR_CODES = [
+  "bad_request",
+  "unauthenticated",
+  "not_managing",
+  "not_found",
+  "profile_required",
+  "guardian_limit",
+  "must_hand_off_first",
+  "last_guardian",
+  "cannot_accept_own_invite",
+  "not_eligible_target",
+  "profile_exists",
+  "invite_invalid",
+  "validation_failed",
+  "invalid_dob",
+  "rate_limited",
+  "internal",
+] as const;
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+export const ApiErrorCodeSchema = z.enum(API_ERROR_CODES);
+
+export const HTTP_STATUS_BY_ERROR_CODE: Record<ApiErrorCode, number> = {
+  bad_request: 400,
+  unauthenticated: 401,
+  not_managing: 403,
+  not_found: 404,
+  profile_required: 409,
+  guardian_limit: 409,
+  must_hand_off_first: 409,
+  last_guardian: 409,
+  cannot_accept_own_invite: 409,
+  not_eligible_target: 409,
+  profile_exists: 409,
+  invite_invalid: 410,
+  validation_failed: 422,
+  invalid_dob: 422,
+  rate_limited: 429,
+  internal: 500,
+};
+
+export type SmMapping = {
+  name: string;
+  /** Public code, or null when the SQLSTATE is not an error response (SM011). */
+  code: ApiErrorCode | null;
+  status: number;
+};
+
+/** data-model.md §6 table. SM011 is a 200 `{state:'already_guardian'}`, not an error. */
+export const SM_MAPPING: Record<SmCode, SmMapping> = {
+  SM001: { name: "not_found", code: "not_found", status: 404 },
+  SM002: { name: "not_managing", code: "not_managing", status: 403 },
+  SM003: { name: "guardian_limit", code: "guardian_limit", status: 409 },
+  SM004: { name: "must_hand_off_first", code: "must_hand_off_first", status: 409 },
+  SM005: { name: "last_guardian", code: "last_guardian", status: 409 },
+  SM006: { name: "invalid_dob", code: "invalid_dob", status: 422 },
+  SM007: { name: "invite_invalid", code: "invite_invalid", status: 410 },
+  SM008: { name: "profile_required", code: "profile_required", status: 409 },
+  SM009: { name: "validation_failed", code: "validation_failed", status: 422 },
+  SM010: { name: "cannot_accept_own_invite", code: "cannot_accept_own_invite", status: 409 },
+  SM011: { name: "already_guardian", code: null, status: 200 },
+  SM012: { name: "child_guardian_invariant", code: "internal", status: 500 },
+  SM013: { name: "unaudited_change", code: "internal", status: 500 },
+  SM014: { name: "audit_append_only", code: "internal", status: 500 },
+  SM015: { name: "not_eligible_target", code: "not_eligible_target", status: 409 },
+};
+
+export function isSmCode(value: unknown): value is SmCode {
+  return typeof value === "string" && (SM_CODES as readonly string[]).includes(value);
+}
+
+export const ApiErrorSchema = z.object({
+  error: z.object({
+    code: ApiErrorCodeSchema,
+    message: z.string(),
+    fields: z.record(z.string(), z.string()).optional(),
+  }),
+});
+export type ApiError = z.infer<typeof ApiErrorSchema>;

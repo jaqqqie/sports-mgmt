@@ -1,0 +1,10 @@
+appId: com.example.sportsmgmt.e2e
+name: "warm-up: launch once so the first real flow does not meet a cold simulator"
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible:
+      id: sign-in-email
+    timeout: 60000

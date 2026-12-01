@@ -1,0 +1,116 @@
+import { z } from "zod";
+
+/**
+ * Environment configuration (plan "Configuration and secrets").
+ * A missing or invalid variable is fatal and is reported by NAME only. No value is ever put in a message.
+ */
+
+const text = z.string().min(1);
+const url = z.string().refine((v) => URL.canParse(v));
+
+const Env = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(8787),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  DATABASE_URL: url,
+  SUPABASE_URL: url,
+  SUPABASE_SECRET_KEY: text,
+  SUPABASE_JWT_SECRET: text.optional(),
+  LINKS_HOST: text,
+  APP_SCHEME: text,
+  LINKS_FORM: z.enum(["scheme", "https"]).default("scheme"),
+  APP_DISPLAY_NAME: text,
+  APPLE_TEAM_ID: text,
+  IOS_BUNDLE_ID: text,
+  ANDROID_PACKAGE: text,
+  ANDROID_SHA256_FINGERPRINTS: text,
+  PUSH_SENDER: z.enum(["fake", "expo"]).default("expo"),
+  EXPO_ACCESS_TOKEN: text.optional(),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+});
+
+export interface Config {
+  nodeEnv: "development" | "test" | "production";
+  port: number;
+  logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
+  databaseUrl: string;
+  supabaseUrl: string;
+  /** Used only by src/admin/auth-admin.ts. */
+  supabaseSecretKey: string;
+  /** Local HS256 fallback; refused in production. */
+  supabaseJwtSecret: string | undefined;
+  linksHost: string;
+  appScheme: string;
+  /** Form of the links we emit: `scheme` (001 default) or `https` (plan D1). */
+  linksForm: "scheme" | "https";
+  appDisplayName: string;
+  appleTeamId: string;
+  iosBundleId: string;
+  androidPackage: string;
+  androidSha256Fingerprints: string[];
+  pushSender: "fake" | "expo";
+  expoAccessToken: string | undefined;
+  /** Reverse proxies in front of the API whose `X-Forwarded-For` entries we trust; 0 = none (socket address). */
+  trustProxyHops: number;
+}
+
+export class ConfigError extends Error {
+  constructor(problems: string[]) {
+    super(`Invalid configuration: ${problems.join("; ")}`);
+    this.name = "ConfigError";
+  }
+}
+
+export function loadConfig(env: Record<string, string | undefined>): Config {
+  // Empty strings count as unset (an empty line in an env file is a missing value).
+  const cleaned: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(env)) cleaned[k] = v === "" ? undefined : v;
+
+  const parsed = Env.safeParse(cleaned);
+  const problems: string[] = [];
+  if (!parsed.success) {
+    const seen = new Set<string>();
+    for (const issue of parsed.error.issues) {
+      const name = String(issue.path[0] ?? "environment");
+      if (seen.has(name)) continue;
+      seen.add(name);
+      problems.push(`${name} is ${cleaned[name] === undefined ? "missing" : "invalid"}`);
+    }
+    throw new ConfigError(problems);
+  }
+  const e = parsed.data;
+
+  if (e.NODE_ENV === "production") {
+    if (e.PUSH_SENDER === "fake") problems.push("PUSH_SENDER=fake is not allowed in production");
+    if (e.SUPABASE_JWT_SECRET !== undefined)
+      problems.push("SUPABASE_JWT_SECRET (HS256 fallback) is not allowed in production");
+    if (e.PUSH_SENDER === "expo" && e.EXPO_ACCESS_TOKEN === undefined)
+      problems.push("EXPO_ACCESS_TOKEN is missing");
+  }
+  if (e.NODE_ENV === "production" && e.LINKS_FORM === "scheme")
+    problems.push("LINKS_FORM=scheme is not allowed in production (use https)");
+  if (problems.length > 0) throw new ConfigError(problems);
+
+  return {
+    nodeEnv: e.NODE_ENV,
+    port: e.PORT,
+    logLevel: e.LOG_LEVEL,
+    databaseUrl: e.DATABASE_URL,
+    supabaseUrl: e.SUPABASE_URL.replace(/\/+$/, ""),
+    supabaseSecretKey: e.SUPABASE_SECRET_KEY,
+    supabaseJwtSecret: e.SUPABASE_JWT_SECRET,
+    linksHost: e.LINKS_HOST,
+    appScheme: e.APP_SCHEME,
+    linksForm: e.LINKS_FORM,
+    appDisplayName: e.APP_DISPLAY_NAME,
+    appleTeamId: e.APPLE_TEAM_ID,
+    iosBundleId: e.IOS_BUNDLE_ID,
+    androidPackage: e.ANDROID_PACKAGE,
+    androidSha256Fingerprints: e.ANDROID_SHA256_FINGERPRINTS.split(",")
+      .map((s) => s.trim())
+      .filter((s) => s !== ""),
+    pushSender: e.PUSH_SENDER,
+    expoAccessToken: e.EXPO_ACCESS_TOKEN,
+    trustProxyHops: e.TRUST_PROXY_HOPS,
+  };
+}

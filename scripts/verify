@@ -3,50 +3,127 @@
 # all call this — never a stack-specific command directly — so "is it green?"
 # has exactly one answer.
 #
-#   scripts/verify                 full check: format-check, lint, typecheck, all tests. The only green.
-#   scripts/verify --quick         the working check: everything except slow tests (Stop hook, implementers)
-#   scripts/verify --fast FILE...  fast per-file format + lint (run by the PostToolUse hook)
+#   scripts/verify                 full check: everything, incl. DB tests, API integration, e2e core set. The only green.
+#   scripts/verify --e2e-all       full check with every e2e flow on both phones (~2 h): before a PR, and on CI.
+#   scripts/verify --quick         the working check: static checks, typecheck, unit tests; pgTAP if the
+#                                  local stack is already up. Never green.
+#   scripts/verify --fast FILE...  per-file format + lint (PostToolUse hook). Target < ~2 s.
 #
-# Exit 0 = green. Non-zero = red; failures go to stderr so hooks can feed them
-# back to the agent.
-#
-# STATUS: stub — no stack chosen yet. When the stack is decided (see
-# docs/adr/), fill in the functions below and delete the "not configured"
-# notices. Keep --fast under ~2s; it runs after every edit. Optional later:
-# --stress (random test order, shifted clock), split halves for CI.
+# Needs Docker: pgTAP, db lint/advisors, API integration, e2e (full always; quick only if already running).
+# Needs Xcode + Maestro: e2e (full). Exit 0 = green. Non-zero = red; failures go to stderr.
+# Env: VERIFY_E2E=0 skips e2e (exit 4: NOT green). VERIFY_FORCE=1 bypasses the Turbo cache.
+# E2E core set (user decision 2026-11-29): every flow on iPhone 15 + an SE smoke set + dark/largest-text/iPad.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
+ROOT=$PWD
+shopt -s nullglob
 
-fast() {
-  # Format + lint only the given files. Dispatch by extension, e.g.:
-  #   case "$f" in *.py) ruff format "$f" && ruff check "$f" ;; *.ts|*.tsx) npx prettier -w "$f" && npx eslint "$f" ;; esac
-  for f in "$@"; do
-    case "$f" in
-      *) : ;;  # not configured
-    esac
-  done
+die() { echo "verify: $*" >&2; exit 1; }
+have_deps() {
+  [[ -x node_modules/.bin/biome && -x node_modules/.bin/turbo ]] \
+    || die "dependencies not installed — run: pnpm install   (setup: specs/001-family-profiles/quickstart.md)"
 }
+docker_up() { docker info >/dev/null 2>&1; }
+# A full run resets the DB; a --quick started meanwhile (the Stop hook) must not run pgTAP against it.
+FULL_LOCK=node_modules/.cache/verify-full.pid
+full_running() { [[ -f $FULL_LOCK ]] && kill -0 "$(cat "$FULL_LOCK")" 2>/dev/null; }
+db_up() { pnpm exec supabase status >/dev/null 2>&1; }
+turbo() { local force=(); [[ "${VERIFY_FORCE:-0}" == 1 ]] && force=(--force)
+          node_modules/.bin/turbo run "$@" --output-logs=errors-only ${force[@]+"${force[@]}"}; }
 
 guard_cases() {
   .claude/hooks/test-guard.sh >/dev/null || { echo "verify: .claude/hooks/test-guard.sh failed" >&2; .claude/hooks/test-guard.sh >&2; return 1; }
 }
 
+fast() {
+  local js=() mobile=() sql=() f rel
+  for f in "$@"; do
+    [[ -f "$f" ]] || continue
+    rel=${f#"$ROOT"/}
+    case "$rel" in apps/mobile/ios/*|apps/mobile/android/*|*/node_modules/*|*/dist/*) continue ;; esac
+    case "$rel" in *.ts|*.tsx|*.js|*.mjs|*.cjs|*.json|*.jsonc) js+=("$rel") ;; esac
+    case "$rel" in
+      apps/mobile/src/*.ts|apps/mobile/src/*.tsx) mobile+=("$rel") ;;
+      supabase/migrations/*.sql) sql+=("$rel") ;;
+    esac
+  done
+  if [[ ${#js[@]} -gt 0 || ${#mobile[@]} -gt 0 ]]; then have_deps; fi
+  if [[ ${#js[@]} -gt 0 ]]; then
+    node_modules/.bin/biome check --write --no-errors-on-unmatched --files-ignore-unknown=true "${js[@]}"
+  fi
+  if [[ ${#mobile[@]} -gt 0 ]]; then   # theme-token literal check + a11y lint (FR-032)
+    node_modules/.bin/eslint --config apps/mobile/eslint.config.mjs --cache \
+      --cache-location node_modules/.cache/eslint/ --max-warnings 0 "${mobile[@]}"
+  fi
+  if [[ ${#sql[@]} -gt 0 ]]; then
+    scripts/checks/sql-static.sh supabase/migrations/*.sql
+  fi
+}
+
+static_checks() {
+  node_modules/.bin/biome ci --no-errors-on-unmatched .
+  local migs=(supabase/migrations/*.sql)
+  if [[ ${#migs[@]} -gt 0 ]]; then scripts/checks/sql-static.sh "${migs[@]}"; fi
+  scripts/checks/no-secrets-in-mobile.sh
+  scripts/checks/no-tracking-sdks.sh
+}
+
 quick() {
   guard_cases
-  echo "verify --quick: no stack checks configured yet (stack not chosen)." >&2
-  # format_check; lint; typecheck; test (excluding slow)
+  have_deps
+  static_checks
+  turbo typecheck lint test:unit
+  local pgtap=(supabase/tests/database/*.sql)
+  if [[ ${#pgtap[@]} -eq 0 ]]; then
+    echo "verify --quick: no pgTAP files yet — pgTAP skipped." >&2
+  elif full_running; then
+    echo "verify --quick: a full verify is running (it resets the DB) — pgTAP skipped; the full run covers it." >&2
+  elif docker_up && db_up; then
+    pnpm exec supabase test db
+  else
+    echo "verify --quick: local Supabase not running — pgTAP skipped (needs Docker). Full verify runs it." >&2
+  fi
 }
 
 full() {
   guard_cases
-  echo "verify: no stack checks configured yet (stack not chosen) — treating as green." >&2
-  # format_check; lint; typecheck; test (all)
+  have_deps
+  mkdir -p "$(dirname "$FULL_LOCK")"; echo $$ > "$FULL_LOCK"; trap 'rm -f "$FULL_LOCK"' EXIT
+  docker_up || die "Docker daemon not running — start Docker Desktop (open -a Docker). Full verify needs the local Supabase stack."
+  static_checks
+  turbo typecheck lint test:unit build
+  # stdout carries keys and the DB password when not a TTY (spike S1): never let it reach logs.
+  db_up || pnpm exec supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgrest,postgres-meta >/dev/null
+  pnpm exec supabase db reset            # re-applies migrations + seed.sql; wipes local data
+  # Lint and advisors run before pgTAP, while the DB holds only the migrations (production's shape):
+  # pgTAP leaves its helper schemas (`tests`, `test_overrides`) behind, and those are not ours to lint.
+  pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
+  pnpm exec supabase db advisors --type security --fail-on warn
+  pnpm exec supabase test db
+  turbo test:integration --concurrency=1
+  if [[ "${VERIFY_E2E:-1}" == 1 ]]; then
+    turbo e2e:ios                        # cached on mobile/api/db/e2e inputs (decision D2)
+  else
+    echo "verify: e2e skipped (VERIFY_E2E=0) — this run is NOT green" >&2
+    return 4
+  fi
 }
+
+# Before the workspace is scaffolded (plan task T00) there is nothing to check
+# beyond the guard cases: --quick says so; full is NOT green.
+if [[ ! -f package.json ]]; then
+  case "${1:-}" in
+    --fast) exit 0 ;;
+    --quick) guard_cases; echo "verify --quick: workspace not scaffolded yet (task T00) — guard cases only." >&2; exit 0 ;;
+    "") guard_cases; echo "verify: workspace not scaffolded yet (task T00) — NOT green." >&2; exit 3 ;;
+  esac
+fi
 
 case "${1:-}" in
   --fast) shift; fast "$@" ;;
   --quick) quick ;;
   "") full ;;
+  --e2e-all) export E2E_ALL=1; full ;;
   *) echo "verify: unknown option '$1'" >&2; exit 2 ;;
 esac
