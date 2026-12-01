@@ -18,7 +18,7 @@ Key commands (run from the repo root):
 - `pnpm exec supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgrest,postgres-meta` / `stop` — local Postgres + Auth + Mailpit, the set `scripts/verify` uses (**needs Docker running**); a bare `start` also runs PostgREST, which the app must not reach
 - `pnpm --filter @sm/api dev` — API on :8787 · `pnpm --filter @sm/mobile ios` — app on the iOS simulator
 - `pnpm --filter @sm/api build` then `pnpm --filter @sm/api start` — production bundle on :8787
-- `scripts/verify --fast <files>` (no Docker) · `scripts/verify --quick` (no Docker; runs pgTAP only if the stack is up) · `scripts/verify` (needs Docker, Xcode, Maestro, JDK 21; e2e core set, about 1 h uncached) · `scripts/verify --e2e-all` (every flow on both phones, about 2 h: before a PR)
+- `scripts/verify --fast <files>` (no Docker) · `scripts/verify --quick` (no Docker; runs pgTAP only if the stack is up) · `scripts/verify` (needs Docker, Xcode, Maestro, JDK 21; e2e core set, about 1 h uncached) · `scripts/verify --flows us2,nav-03` (only those e2e flows on iPhone 15, a few minutes: while building; never green) · `scripts/verify --e2e-all` (every flow on both phones, about 2 h: before a release, `docs/release-blockers.md`)
 
 ## How work flows here
 
@@ -27,6 +27,8 @@ Key commands (run from the repo root):
 - **Spec Kit is the planning system for this repo.** Don't use other plan/execute skills (e.g. claude-mem's `make-plan` / `do` / `build`) for features here; mixing them splits state across two systems.
 - **Project rules:** `.specify/memory/constitution.md` — non-negotiable; every agent reads it. Ratified v1.0.0 (2026-11-28).
 - **Decisions that outlive a feature:** `docs/adr/`.
+- **Must-dos before real users:** `docs/release-blockers.md` (each feature's wrap-up adds to it).
+- **Two sessions at once:** while one feature is uncommitted, a second session writes spec/plan docs only (no code, branches, Docker or simulators). See the `orchestrate` skill.
 
 ## Verification contract
 
@@ -34,7 +36,7 @@ Key commands (run from the repo root):
 
 - `scripts/verify --fast <files>` runs after every edit (PostToolUse hook).
 - `scripts/verify --quick` runs before the main session ends a turn with uncommitted changes (Stop hook), unless only specs, docs or `.claude/` tooling changed. It skips slow tests and is never green. Use it while working.
-- `scripts/verify` is the full check. Run it at the start of `/feature` stage 6, after review fixes, and before committing a code change.
+- `scripts/verify` is the full check. Run it at the start of `/feature` stage 6, after review fixes, and before committing a code change. It is the check before a PR.
 - Filled in for the chosen stack (ADR 0006). Full needs Docker, Xcode and Maestro; `VERIFY_E2E=0` skips e2e and is not green.
 
 ## Guardrails (enforced by `.claude/hooks/guard.sh`)

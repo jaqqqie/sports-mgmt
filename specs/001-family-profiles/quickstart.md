@@ -108,7 +108,8 @@ node apps/api/dist/index.js           # same port and variables; same /healthz
 | `scripts/verify --fast path/to/file.tsx` | Biome format+lint; ESLint token/a11y rules for mobile files; SQL static check for migrations | `pnpm install` done |
 | `scripts/verify --quick` | Guard cases, Biome CI, SQL static, no-secrets check, typecheck, lint, unit tests (Vitest + jest-expo); pgTAP when Supabase is already running | the above (Docker optional) |
 | `scripts/verify` | Everything above, plus `supabase db reset`, pgTAP, `db lint`, `db advisors`, API integration and the Maestro e2e core set (every flow on iPhone 15, an SE smoke set, dark/largest-text/iPad; about 1 h; Turbo-cached) | Docker running, Xcode, Maestro |
-| `scripts/verify --e2e-all` | Full check with every e2e flow on both phones (about 2 h): before a PR, and on CI | same |
+| `scripts/verify --flows us2,nav-03` | Only the e2e flows whose names contain those words, on iPhone 15 (a few minutes): while building. Never green | same |
+| `scripts/verify --e2e-all` | Full check with every e2e flow on both phones (about 2 h): before a release | same |
 
 `VERIFY_E2E=0 scripts/verify` skips e2e and is not green.
 
@@ -144,7 +145,7 @@ Use the simulator the app was installed on (step 3). Sign-in emails arrive in Ma
    - Re-invite Bob. Then hand off the managing role to Bob: Bob gets the controls and Alice keeps access without them.
    - As Alice (now not managing), use **Leave**: she loses access.
 4. **Link on a computer**: open `http://127.0.0.1:8787/i#t=x` in desktop Safari. The fallback page is deferred (plan D1), so it shows a plain "Not Found" (404): no account actions, nothing echoed.
-5. **Push tap simulation**: run `xcrun simctl push booted com.example.sportsmgmt e2e/payloads/notice.apns`. Tapping the banner should go through the lock (if set) and open the notice. For a confirmation request (`confirm_acceptance`), the tap opens the confirm screen over the child's profile, so Back lands on the profile. Maestro can't tap banners, so this is checked only here and in the jest tests (T078).
+5. **Push tap simulation**: allow notifications when iOS asks (or in the simulator's Settings → Notifications). On the simulator the app's own "Notifications on this phone" switch reports that it couldn't turn notifications on, because registering needs an Expo `projectId` (§2); the iOS permission alone is enough for simulated banners. Copy `e2e/payloads/notice.apns`, put a real notice id in `body.noticeId` (from the Activity list's notice, or `app.notice` in the local DB), then run `xcrun simctl push booted com.example.sportsmgmt <your copy>`. Tapping the banner should go through the lock (if set) and open the notice. For a confirmation request (`confirm_acceptance`), the tap opens the confirm screen over the child's profile, so Back lands on the profile. Maestro can't tap banners, so this is checked only here and in the jest tests (T078).
 
 Expected outcomes are the spec's acceptance scenarios. Automated coverage per scenario is in [plan.md](plan.md) §Testing.
 
