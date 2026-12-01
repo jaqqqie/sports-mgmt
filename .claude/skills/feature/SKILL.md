@@ -72,6 +72,7 @@ Acceptance tests usually import modules that don't exist yet, which would turn `
 ## 5. Implement
 
 - Small feature / mostly sequential tasks → `speckit-implement` inline, or one `implementer`.
+- To check a story's e2e flows while building, use `scripts/verify --flows <words>` (minutes), not the full check (an hour or more). The full check comes at stage 6.
 - Otherwise → group `[P]` tasks by file/module boundary and dispatch parallel `implementer`s (one message, multiple Agent calls), each with: task IDs, explicit file boundary, pointer to spec/plan/contracts, and "run `scripts/verify --quick` before reporting". Use `isolation: "worktree"` when boundaries overlap.
 - Frontend tasks with real design decisions → `ui-ux-designer`.
 - Check off tasks in `tasks.md` as they land. Sequential phases wait for the prior phase.
@@ -87,6 +88,7 @@ Acceptance tests usually import modules that don't exist yet, which would turn `
 2b. If the feature touches real external systems (payments, SMS/push/email providers, file storage, schedulers), run a live smoke test against them (their sandbox/test mode where one exists) before deploy, including a **write**. Mocks and emulators hide provider quirks. Before loading any unattended job, dry-run what it would do at that moment. If the feature changes what an unattended job runs, run the trial in the job's own environment, not only in a shell. In the wrap-up, list any deploy or job change as a user step, with the exact commands filled in for the user to paste as `! …`: moving a live deploy or job is the user's action.
 2c. If the feature ingests or transforms real data (imports, migrations, document uploads), run its full pipeline once on **realistic inputs** before stage 7, then its own checks on the result. Any finding is a stage-6 failure. The run reaches the pipeline's last step; if a path can't be exercised yet (e.g. no data for the upcoming period), also run it on a case that can.
 2d. If the feature changes a client UI, take every screenshot and preview from the branch's own build on a spare port, never from a server running another branch. Take and look at the screenshots (375 and 1440 px at least) before the stage-7 reviewers run: they catch visual defects no test does.
+2e. Before handing the user any step they do by hand (a stopwatch run, a device pass), write it as a numbered runbook: which device is which persona, where each code or link comes from (e.g. Mailpit's URL), and what permission prompts to accept. Script every wait that isn't the user's own action (opening a link on the other device, sending a push) so the user only does what's being measured. The first time through is practice; record times only from a second run. A first run without this (001) gave times the user rejected.
 3. Dispatch `tester` in **audit** mode. UNCOVERED or failing requirements → fix, or get the user's explicit agreement to defer (record it in `spec.md` under out-of-scope/follow-ups).
 
 ## 7. Review gate
@@ -101,7 +103,7 @@ Report to the user:
 - First, every change made to an approved spec or plan after its gate (most likely in unattended work), listed in a "Changed after approval" section of `spec.md` with the date by which each can still be undone.
 - What was built (user-visible terms), branch name, files/areas touched
 - Verification: `scripts/verify` result, coverage matrix summary, review findings and their disposition
-- Anything deferred, and open questions
+- Anything deferred, and open questions. Add each deferred item that must happen before real users to `docs/release-blockers.md`, and say whether any item already there is now done.
 - Once the PR's CI has run: its duration against its `timeout-minutes`, flagged above 80%.
 
 Before the PR, `tasks.md` has no unchecked task: each is done, or deferred in `spec.md` with a reason. Then offer — don't do unprompted — to commit and open a PR (see commit conventions in `CLAUDE.md`), and suggest `/retro` to fold lessons back into the framework.

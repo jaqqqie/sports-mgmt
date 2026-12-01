@@ -71,3 +71,10 @@
 - Node is pinned to 22.23.5 (`.nvmrc`) with corepack 0.36 and JDK 21: Node 22.15's corepack can't start pnpm 12, and corepack 0.36 needs Node 22.22.2 or later. Replaces the 2026-11-28 measurements in Context.
 - The API production build is an esbuild bundle (`apps/api/build.mjs`) rather than `tsc` output, because workspace packages export TypeScript source.
 - The e2e suite is far slower than the "Turbo-cached" framing implied (about 2 h 05 min uncached). Decided with the user 2026-11-29: full verify runs the core set (about 1 h uncached); `scripts/verify --e2e-all` runs every flow on both phones and is required before a PR and on CI.
+
+## Amendment (2026-11-30)
+
+Decided with the user after feature 001, whose full checks took 75 min (core set) and 2 h 6 min (`--e2e-all`):
+- **Before a PR**: full `scripts/verify` (core set). `--e2e-all` moves to **before a release**, and is listed in `docs/release-blockers.md`. What this gives up: a small-screen bug in a flow outside the SE smoke set is caught at release, not at the PR.
+- **While building**: `scripts/verify --flows a,b` runs only the e2e flows whose names contain a or b, on the iPhone 15 (DB reset, warm build, no retry, no Turbo cache). Measured: one flow 3 min 45 s including a stack restart. It is never green; the full check still runs at stage 6, after review fixes and before a commit.
+- `--quick` and full stop early when Node differs from `.nvmrc`, and full and `--flows` restart the stack when the email template mount has gone stale after a branch switch (Kong bind-mounts that single file).

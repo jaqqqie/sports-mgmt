@@ -4,7 +4,9 @@
 # has exactly one answer.
 #
 #   scripts/verify                 full check: everything, incl. DB tests, API integration, e2e core set. The only green.
-#   scripts/verify --e2e-all       full check with every e2e flow on both phones (~2 h): before a PR, and on CI.
+#   scripts/verify --e2e-all       full check with every e2e flow on both phones (~2 h): before a release.
+#   scripts/verify --flows a,b     while building: only the e2e flows whose name contains a or b, on the
+#                                  iPhone 15 (DB reset, warm build, no retry, no Turbo cache). Never green.
 #   scripts/verify --quick         the working check: static checks, typecheck, unit tests; pgTAP if the
 #                                  local stack is already up. Never green.
 #   scripts/verify --fast FILE...  per-file format + lint (PostToolUse hook). Target < ~2 s.
@@ -24,11 +26,28 @@ have_deps() {
   [[ -x node_modules/.bin/biome && -x node_modules/.bin/turbo ]] \
     || die "dependencies not installed — run: pnpm install   (setup: specs/001-family-profiles/quickstart.md)"
 }
+# quick and full only (not --fast, which runs after every edit): a different Node than .nvmrc gave
+# confusing failures (corepack/pnpm 12 on 22.15, 2026-11-30). Fail early with the fix instead.
+node_matches() {
+  local want have
+  want=$(tr -d '[:space:]v' < .nvmrc); have=$(node --version 2>/dev/null | tr -d v)
+  [[ "$have" == "$want" ]] || die "Node $have is running but .nvmrc wants $want: run 'nvm use' (or restart Claude Code from a shell that has), then retry"
+}
 docker_up() { docker info >/dev/null 2>&1; }
 # A full run resets the DB; a --quick started meanwhile (the Stop hook) must not run pgTAP against it.
 FULL_LOCK=node_modules/.cache/verify-full.pid
 full_running() { [[ -f $FULL_LOCK ]] && kill -0 "$(cat "$FULL_LOCK")" 2>/dev/null; }
 db_up() { pnpm exec supabase status >/dev/null 2>&1; }
+# Kong bind-mounts the single file supabase/templates/magic_link.html. A git branch switch replaces the file,
+# the mount keeps the deleted copy, Kong answers 404 and Auth falls back to its default link-only email, so
+# every e2e sign-in fails on "no 6-digit code" (2026-11-30). Restart the stack when the mount is stale.
+templates_fresh() {
+  local kong; kong=$(docker ps -q --filter 'name=^supabase_kong_' | head -1)
+  [[ -z "$kong" ]] || docker exec "$kong" cat /home/kong/templates/email/magic_link.html >/dev/null 2>&1 && return 0
+  echo "verify: the stack's email template mount is stale (a branch switch replaced the file): restarting Supabase" >&2
+  pnpm exec supabase stop >/dev/null
+}
+SB_START=(pnpm exec supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgrest,postgres-meta)
 turbo() { local force=(); [[ "${VERIFY_FORCE:-0}" == 1 ]] && force=(--force)
           node_modules/.bin/turbo run "$@" --output-logs=errors-only ${force[@]+"${force[@]}"}; }
 
@@ -67,11 +86,13 @@ static_checks() {
   if [[ ${#migs[@]} -gt 0 ]]; then scripts/checks/sql-static.sh "${migs[@]}"; fi
   scripts/checks/no-secrets-in-mobile.sh
   scripts/checks/no-tracking-sdks.sh
+  scripts/checks/test-emails.sh
 }
 
 quick() {
   guard_cases
   have_deps
+  node_matches
   static_checks
   turbo typecheck lint test:unit
   local pgtap=(supabase/tests/database/*.sql)
@@ -89,12 +110,14 @@ quick() {
 full() {
   guard_cases
   have_deps
+  node_matches
   mkdir -p "$(dirname "$FULL_LOCK")"; echo $$ > "$FULL_LOCK"; trap 'rm -f "$FULL_LOCK"' EXIT
   docker_up || die "Docker daemon not running — start Docker Desktop (open -a Docker). Full verify needs the local Supabase stack."
   static_checks
   turbo typecheck lint test:unit build
   # stdout carries keys and the DB password when not a TTY (spike S1): never let it reach logs.
-  db_up || pnpm exec supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgrest,postgres-meta >/dev/null
+  templates_fresh
+  db_up || "${SB_START[@]}" >/dev/null
   pnpm exec supabase db reset            # re-applies migrations + seed.sql; wipes local data
   # Lint and advisors run before pgTAP, while the DB holds only the migrations (production's shape):
   # pgTAP leaves its helper schemas (`tests`, `test_overrides`) behind, and those are not ours to lint.
@@ -108,6 +131,22 @@ full() {
     echo "verify: e2e skipped (VERIFY_E2E=0) — this run is NOT green" >&2
     return 4
   fi
+}
+
+# The e2e flows for the story being built, in minutes rather than the full check's hour (user decision
+# 2026-11-30, ADR 0006). Resets the DB like full, so it takes the full-run lock (--quick then skips pgTAP).
+flows() {
+  [[ -n "${1:-}" ]] || die "usage: scripts/verify --flows us2-03,nav   (words matched against e2e/flows/*.yaml names)"
+  have_deps
+  node_matches
+  docker_up || die "Docker daemon not running — start Docker Desktop (open -a Docker). --flows needs the local Supabase stack."
+  full_running && die "a full verify is running (it owns the DB and simulators); wait for it to finish"
+  mkdir -p "$(dirname "$FULL_LOCK")"; echo $$ > "$FULL_LOCK"; trap 'rm -f "$FULL_LOCK"' EXIT
+  templates_fresh
+  db_up || "${SB_START[@]}" >/dev/null
+  pnpm --filter @sm/api build >/dev/null   # the runner starts apps/api/dist (turbo's e2e:ios dependsOn does this in full)
+  pnpm --filter @sm/e2e e2e:ios --only "$1" --pass light-iphone15 --no-retry
+  echo "verify --flows: only the selected flows ran; this is NOT green (run scripts/verify for that)." >&2
 }
 
 # Before the workspace is scaffolded (plan task T00) there is nothing to check
@@ -125,5 +164,6 @@ case "${1:-}" in
   --quick) quick ;;
   "") full ;;
   --e2e-all) export E2E_ALL=1; full ;;
+  --flows) shift; flows "${1:-}" ;;
   *) echo "verify: unknown option '$1'" >&2; exit 2 ;;
 esac

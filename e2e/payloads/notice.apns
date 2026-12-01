@@ -1,0 +1,4 @@
+{
+  "aps": { "alert": { "title": "Sports", "body": "Bob accepted your invite. Confirm to give him access." } },
+  "body": { "v": 1, "noticeId": "00000000-0000-4000-8000-000000000000" }
+}
