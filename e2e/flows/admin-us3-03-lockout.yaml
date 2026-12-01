@@ -1,0 +1,99 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US3-5, FR-008] five wrong codes lock the check for a while and notify the co-admin"
+tags: [admin, us3]
+---
+# Covers: [US3-5] five wrong authenticator codes -> "Too many tries. Wait a few minutes."; a right code is refused
+#   during the lock; the co-admin (Ida) gets an admin_mfa_locked_out notice. Checks made through our API only (the
+#   known FR-008 gap for a direct gotrue verify is a release blocker, plan Complexity Tracking).
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
+- runFlow:
+    file: _lib/enter-code.yaml
+    env:
+      WHO_CODE: ${CODE}
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/e2e-passkey-mode.yaml
+    env:
+      MODE: unsupported
+- tapOn:
+    id: tab-admin
+- runFlow:
+    file: _lib/mfa-totp-setup.yaml
+    env:
+      TOTP_URL: ${TOTP_URL}
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+- runFlow:
+    file: _lib/sign-out.yaml
+# RUNNER: wait until 60 s have passed since the last code for $EMAIL (same address, max_frequency).
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
+- runFlow:
+    file: _lib/enter-code.yaml
+    env:
+      WHO_CODE: ${CODE}
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- tapOn:
+    id: tab-admin
+- extendedWaitUntil:
+    visible:
+      id: mfa-check-heading
+    timeout: 20000
+- repeat:
+    times: 5
+    commands:
+      - tapOn:
+          id: mfa-check-code
+      - eraseText
+      - inputText: "111111"
+      - runFlow:
+          file: _lib/dismiss-keyboard.yaml
+      - scrollUntilVisible:
+          centerElement: true
+          element:
+            id: mfa-check-submit
+      - tapOn:
+          id: mfa-check-submit
+      - waitForAnimationToEnd
+- assertVisible: ".*Too many tries.*"
+# a right code is refused while locked
+- runFlow:
+    file: _lib/totp.yaml
+    env:
+      FIELD: mfa-check-code
+      TOTP_URL: ${TOTP_URL}
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: mfa-check-submit
+- tapOn:
+    id: mfa-check-submit
+- waitForAnimationToEnd
+- assertVisible: ".*Too many tries.*"
+- assertNotVisible:
+    id: org-name-heading
+# RUNNER: via the API: Ida has an admin_mfa_locked_out notice.

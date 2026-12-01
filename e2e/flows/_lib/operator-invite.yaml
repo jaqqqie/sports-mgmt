@@ -1,0 +1,10 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (002). Needs env LINK: an admin invite link in the custom-scheme form (sportsmgmt://a#t=<token>), as the
+# operator CLI prints it. Opens it on the simulator and taps the system "Open" confirmation when it appears.
+- openLink: ${LINK}
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"

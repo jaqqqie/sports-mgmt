@@ -25,7 +25,7 @@ export interface Sweep {
  */
 export function createSweep(deps: {
   sql: Sql;
-  authAdmin: AuthAdmin & AuthUserDirectory;
+  authAdmin: Pick<AuthAdmin, "deleteUser"> & AuthUserDirectory;
   log: Logger;
   now?: () => number;
 }): Sweep {

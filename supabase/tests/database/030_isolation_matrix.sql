@@ -1,13 +1,15 @@
--- 030_isolation_matrix.sql  (T021, tests-first; SC-004, FR-028, Principle I check)
+-- 030_isolation_matrix.sql  (T021, tests-first; SC-004, FR-028, Principle I check; extended for 002 by T010)
 -- Persona x table x operation matrix (rows live in tests.matrix, defined with their hand computation in
 -- 00001_helpers.sql) plus named access checks across two households. Source: data-model.md §4, §5.2, §5.3.
+-- Feature 002: 21 personas x 23 relations x 4 operations, on the world of tests.seed_world() (3 orgs in 2 leagues,
+-- admin-and-guardian dana; data-model 002 §9). The named org checks are in 031; the MFA gate in 032.
 begin;
-select plan((select count(*)::int from tests.matrix) + 24);
+select plan((select count(*)::int from tests.matrix) + 42);
 
-select tests.seed_or_diag();
+select tests.seed_world_or_diag();
 
 -- ---------------------------------------------------------------------------------------------------------
--- 1. The matrix: 12 personas x 14 relations x 4 operations
+-- 1. The matrix: 21 personas x 23 relations x 4 operations (1932 cells)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.matrix_check(m.persona, m.tbl, m.op, m.expect), m.expect,
           format('[SC-004] %s %s %s', m.persona, m.tbl, m.op))
@@ -76,6 +78,43 @@ select is(tests.err($$select app.update_child(tests.child_id('C1'), '{"firstName
   '[SC-003, FR-021] a command on a revoked session is refused (SM001 or SM008), nothing written');
 select tests.become_owner();
 select is(tests.q($$select count(*) from app.child where first_name = 'Hacked'$$), '0', '[FR-021] nothing was written by the revoked session');
+
+-- ---------------------------------------------------------------------------------------------------------
+-- 4. Feature 002: who the database thinks you are, as an admin (data-model 002 §5.1, §6.1)
+-- ---------------------------------------------------------------------------------------------------------
+select is(tests.q($$select count(*) from tests.matrix$$), '1932',
+  '[SC-004] the matrix holds 21 personas x 23 relations x 4 operations = 1932 cells (a new table or persona changes this on purpose)');
+select is(tests.q_as('hal', $$select authz.mfa_fresh()$$) || '/' || tests.q_as('ida', $$select authz.mfa_fresh()$$) || '/' || tests.q_as('dana', $$select authz.mfa_fresh()$$),
+  'true/true/true', '[FR-007] hal (passkey), ida (TOTP) and dana (passkey) have a fresh check on their main session');
+select is(tests.q_as('hal_stale', $$select authz.mfa_fresh()$$) || '/' || tests.q_as('hal_nocheck', $$select authz.mfa_fresh()$$) || '/' || tests.q_as('jon', $$select authz.mfa_fresh()$$),
+  'false/false/false', '[FR-007] a check 7 days + 1 minute old, no check at all, and no factor at all are not fresh (never null)');
+select is(tests.q_as('alice', $$select authz.mfa_fresh()$$) || '/' || tests.q_as('alice_revoked', $$select authz.mfa_fresh()$$) || '/' || tests.q_as('nina', $$select authz.mfa_fresh()$$),
+  'false/false/false', '[FR-007] a guardian who is no admin, a revoked session and an auth user without a profile are not fresh (false, not null)');
+select is(tests.q_as('hal', $$select authz.current_session_id() = tests.session_id('hal')$$), 'true',
+  '[FR-007] authz.current_session_id() is the session_id claim of a live session');
+select is(tests.q_as('alice_revoked', $$select authz.current_session_id()$$), '<null>', '[FR-017] ... and null once the session row is gone');
+select is(tests.q_as('hal', $$select string_agg(o.name, ',' order by o.name) from app.organization o where o.id in (select authz.my_admin_org_ids_mfa())$$), 'Chargers',
+  '[SC-004] hal''s fresh admin orgs: Chargers only');
+select is(tests.q_as('ida', $$select string_agg(o.name, ',' order by o.name) from app.organization o where o.id in (select authz.my_admin_org_ids_mfa())$$), 'Chargers,Rams',
+  '[SC-004] ida''s fresh admin orgs: Chargers and Rams (two leagues), not Mustangs');
+select is(tests.q_as('dana', $$select string_agg(o.name, ',' order by o.name) from app.organization o where o.id in (select authz.my_admin_org_ids_mfa())$$), 'Mustangs',
+  '[SC-004] dana''s fresh admin orgs: Mustangs only (her guardianship of C3 adds nothing here)');
+select is(tests.q_as('hal_nocheck', $$select count(*) from authz.my_admin_org_ids()$$) || '/' || tests.q_as('hal_nocheck', $$select count(*) from authz.my_admin_org_ids_mfa()$$),
+  '1/0', '[FR-006] without a check the role is visible (Admin tab) but grants no org data: my_admin_org_ids 1, my_admin_org_ids_mfa 0');
+select is(tests.q_as('jon', $$select count(*) from authz.my_admin_org_ids()$$) || '/' || tests.q_as('jon', $$select count(*) from authz.my_admin_org_ids_mfa()$$),
+  '1/0', '[FR-006, US1-3] an admin with no factor holds the role but reads nothing');
+select is(tests.q_as('kim', $$select count(*) from authz.my_admin_org_ids()$$) || '/' || tests.q_as('kim', $$select count(*) from authz.my_admin_org_ids_mfa()$$),
+  '0/0', '[FR-017] a removed admin holds no admin org, whatever factor or check she still has');
+select is(tests.q_as('hal', $$select authz.is_org_admin(tests.org_id('Chargers'))::text || authz.is_org_admin(tests.org_id('Mustangs'))::text
+                                       || authz.is_org_admin_mfa(tests.org_id('Chargers'))::text || authz.is_org_admin_mfa(tests.org_id('Mustangs'))::text$$),
+  'truefalsetruefalse', '[SC-004] is_org_admin / is_org_admin_mfa: true for his org, false (not null) for the org in his own league');
+select is(tests.q_as('hal_stale', $$select authz.is_org_admin(tests.org_id('Chargers'))::text || authz.is_org_admin_mfa(tests.org_id('Chargers'))::text$$),
+  'truefalse', '[FR-006] a stale check: admin yes, MFA-checked admin no');
+select is(tests.q_as('hal', $$select authz.is_org_admin(null)::text || authz.is_org_admin_mfa(null)::text$$), 'falsefalse',
+  '[SC-004] a null org is not administered (false, never null)');
+select is(tests.q_as('anon', $$select authz.mfa_fresh()$$), 'ERROR:42501', '[SC-004] anon cannot execute authz.mfa_fresh');
+select is(tests.q_as('service_role', $$select authz.is_org_admin(tests.org_id('Chargers'))$$), 'ERROR:42501', '[SC-004] service_role cannot execute authz.is_org_admin');
+select is(tests.q_as('sm_operator', $$select authz.mfa_fresh()$$), 'ERROR:42501', '[FR-003] the operator role cannot execute authz functions (it holds no usage on authz)');
 
 select * from finish();
 rollback;

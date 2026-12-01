@@ -4,10 +4,12 @@
  * swipe (POP) or Android's back (GO_BACK). A screen opened any other way keeps the default Back.
  */
 import { describe, expect, it } from "@jest/globals";
+import AdminConfirm from "@/app/(tabs)/admin/[orgId]/confirm/[inviteId]";
 import ConfirmAcceptance from "@/app/(tabs)/kids/[childId]/confirm/[inviteId]";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
 import { markOpenedFromActivity } from "@/features/notices/origin";
 import { newApi, press } from "../_support";
+import { harness } from "../fake-api/harness";
 import { acceptance, activityFeed, aliceMe, c1AsAlice, ID } from "../fixtures";
 import { renderApp } from "../render";
 
@@ -68,5 +70,33 @@ describe("[FR-031] opened any other way", () => {
     await r.nav.requestBack("POP");
     expect(r.nav.left).toBe(true);
     expect(toActivity(r)).toHaveLength(0);
+  });
+});
+
+describe("[FR-031] the admin confirmation alone in its stack (a notice creates the Admin stack)", () => {
+  const AID = "9f1d1b6e-0000-4000-8000-000000000001";
+  const adminConfirm = async (routes: number) => {
+    markOpenedFromActivity(AID);
+    const r = await renderApp(<AdminConfirm />, {
+      api: newApi({ me: aliceMe }),
+      params: { orgId: AID, inviteId: ID.invite1 },
+    });
+    harness.stackRoutes = routes;
+    return r;
+  };
+
+  it("alone: the header Back replaces it with the stack root, then switches to Activity", async () => {
+    const r = await adminConfirm(1);
+    await press(r, "back-to-activity");
+    expect(harness.dispatched).toEqual([{ type: "REPLACE", payload: { name: "index" } }]);
+    expect(toActivity(r)).toHaveLength(1);
+    expect(r.router.wentBack()).toBe(false);
+  });
+
+  it("with a screen below it: the header Back pops", async () => {
+    const r = await adminConfirm(2);
+    await press(r, "back-to-activity");
+    expect(harness.dispatched).toHaveLength(0);
+    expect(r.router.wentBack()).toBe(true);
   });
 });

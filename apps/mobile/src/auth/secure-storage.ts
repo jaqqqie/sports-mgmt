@@ -20,6 +20,15 @@ export const SECURE_KEYS = {
   pushPromptDue: "pushPromptDue",
   /** Epoch ms of the last foreground while unlocked (FR-005, 30-day limit). */
   lastActiveAt: "lastActiveAt",
+  /** Auth user id of the adult whose latest admin-notices consent on this phone is yes (local mirror, like `pushConsentAdult`). */
+  pushAdminConsentAdult: "pushAdminConsentAdult",
+  /**
+   * e2e variant only (research R10): the software passkey (JSON: key, credential id, counter). It models a passkey synced
+   * by the OS, so sign-out leaves it; only the e2e `mode=forget` link or a reinstall (the first-launch wipe) removes it.
+   */
+  e2eSoftPasskey: "e2eSoftPasskey",
+  /** e2e variant only: "unsupported" | "supported", set by the e2e link (`mode=`); absent means supported. Cleared with the passkey on reinstall. */
+  e2ePasskeyMode: "e2ePasskeyMode",
 } as const;
 
 /**
@@ -31,6 +40,8 @@ export const ADULT_KEYS = {
   biometricEnabled: "biometricEnabled",
   /** "true" once this adult finished the first-sign-in prompts (biometric offer, notifications pre-prompt) here. */
   onboarded: "onboarded",
+  /** "true" once this adult answered the one-time admin notifications pre-prompt (FR-020), yes or no. */
+  adminPushPromptAnswered: "adminPushPromptAnswered",
 } as const;
 export type AdultKey = (typeof ADULT_KEYS)[keyof typeof ADULT_KEYS];
 

@@ -25,6 +25,10 @@ const base: Record<string, string> = {
   ANDROID_PACKAGE: "com.example.sportsmgmt",
   ANDROID_SHA256_FINGERPRINTS: "00:11:22",
   PUSH_SENDER: "fake",
+  // 002 (contracts/api.md "Configuration")
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_key",
+  WEBAUTHN_RP_ID: "links.example.invalid",
+  WEBAUTHN_RP_ORIGINS: "https://links.example.invalid",
 };
 
 function messageOf(env: Record<string, string | undefined>): string {
@@ -111,5 +115,83 @@ describe("config validation [FR-029, plan Configuration]", () => {
 
   it("an unknown PUSH_SENDER is refused", () => {
     expect(messageOf({ ...base, PUSH_SENDER: "carrier-pigeon" })).toContain("PUSH_SENDER");
+  });
+});
+
+/**
+ * 002 additions. Config fields these tests pin (camelCase of the env names, as 001's fields):
+ * supabasePublishableKey, webauthnRpId, webauthnRpOrigins (string[]), mfaTotpIssuer.
+ */
+describe("[FR-009, research R9] passkey relying party and MFA configuration", () => {
+  const prod = {
+    ...base,
+    NODE_ENV: "production",
+    PUSH_SENDER: "expo",
+    EXPO_ACCESS_TOKEN: "x",
+    LINKS_FORM: "https",
+  };
+
+  it("reads the new settings; the TOTP issuer defaults to APP_DISPLAY_NAME", () => {
+    const c = loadConfig(base) as unknown as Record<string, unknown>;
+    expect(c.supabasePublishableKey).toBe("sb_publishable_test_key");
+    expect(c.webauthnRpId).toBe("links.example.invalid");
+    expect(c.webauthnRpOrigins).toEqual(["https://links.example.invalid"]);
+    expect(c.mfaTotpIssuer).toBe("Sports");
+    const named = loadConfig({ ...base, MFA_TOTP_ISSUER: "Sports app" }) as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(named.mfaTotpIssuer).toBe("Sports app");
+  });
+
+  it.each(["SUPABASE_PUBLISHABLE_KEY", "WEBAUTHN_RP_ID", "WEBAUTHN_RP_ORIGINS"])(
+    "a missing %s is fatal and named, with no values printed",
+    (name) => {
+      const env = { ...base };
+      delete env[name];
+      const msg = messageOf(env);
+      expect(msg).toContain(name);
+      expect(msg).not.toContain(SECRET);
+      expect(msg).not.toContain("hunter2");
+    },
+  );
+
+  it("WEBAUTHN_RP_ID must equal LINKS_HOST: a mismatch is fatal and names both variables", () => {
+    const msg = messageOf({ ...base, WEBAUTHN_RP_ID: "other.example.invalid" });
+    expect(msg).toContain("WEBAUTHN_RP_ID");
+    expect(msg).toContain("LINKS_HOST");
+    expect(msg).not.toContain("other.example.invalid");
+    expect(() => loadConfig({ ...base, WEBAUTHN_RP_ID: "links.example.invalid" })).not.toThrow();
+  });
+
+  it("WEBAUTHN_RP_ORIGINS is a comma list; blanks are dropped", () => {
+    const c = loadConfig({
+      ...base,
+      WEBAUTHN_RP_ORIGINS: "https://links.example.invalid, android:apk-key-hash:abc_-DEF ,",
+    }) as unknown as { webauthnRpOrigins: string[] };
+    expect(c.webauthnRpOrigins).toEqual([
+      "https://links.example.invalid",
+      "android:apk-key-hash:abc_-DEF",
+    ]);
+  });
+
+  it("production requires https origins (an android apk-key-hash origin is allowed alongside)", () => {
+    expect(() => loadConfig(prod)).not.toThrow();
+    const http = messageOf({ ...prod, WEBAUTHN_RP_ORIGINS: "http://links.example.invalid" });
+    expect(http).toContain("WEBAUTHN_RP_ORIGINS");
+    expect(http).not.toContain("http://links.example.invalid");
+    expect(() =>
+      loadConfig({
+        ...prod,
+        WEBAUTHN_RP_ORIGINS: "https://links.example.invalid,android:apk-key-hash:abc_-DEF",
+      }),
+    ).not.toThrow();
+    expect(messageOf({ ...prod, WEBAUTHN_RP_ORIGINS: "ftp://links.example.invalid" })).toContain(
+      "WEBAUTHN_RP_ORIGINS",
+    );
+    // not production: a local http origin is fine
+    expect(() =>
+      loadConfig({ ...base, WEBAUTHN_RP_ORIGINS: "http://links.example.invalid" }),
+    ).not.toThrow();
   });
 });

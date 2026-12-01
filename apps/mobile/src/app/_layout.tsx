@@ -47,6 +47,7 @@ function Routes() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="(onboarding)" />
         <Stack.Screen name="invite/accept" options={{ presentation: "modal" }} />
+        <Stack.Screen name="admin-invite/accept" options={{ presentation: "modal" }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

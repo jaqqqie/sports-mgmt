@@ -17,8 +17,10 @@ import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import {
   disablePush,
   enablePush,
+  getAdminNoticesConsent,
+  isGuardianNoticesOn,
   isPushAvailable,
-  isPushEnabled,
+  recordAdminNoticesConsent,
   unregisterAllPhones,
   unregisterThisPhone,
 } from "@/push/registration";
@@ -43,13 +45,15 @@ export default function Account() {
   const [biometricOn, setBiometricOn] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(true);
   const [pushOn, setPushOn] = useState(false);
+  const [adminNoticesOn, setAdminNoticesOn] = useState(false);
+  const isAdmin = (me.data?.admin.orgCount ?? 0) > 0;
   const [message, setMessage] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
   const pushAvailable = isPushAvailable();
 
   useEffect(() => {
     let alive = true;
-    void Promise.all([isBiometricEnabled(), biometricsAvailable(), isPushEnabled()]).then(
+    void Promise.all([isBiometricEnabled(), biometricsAvailable(), isGuardianNoticesOn()]).then(
       ([enabled, available, push]) => {
         if (!alive) return;
         setBiometricOn(enabled);
@@ -61,6 +65,44 @@ export default function Account() {
       alive = false;
     };
   }, []);
+
+  // Admin notices consent (FR-020): this phone's latest choice, read only for an admin.
+  useEffect(() => {
+    if (!isAdmin) return;
+    let alive = true;
+    void getAdminNoticesConsent().then((on) => {
+      if (alive) setAdminNoticesOn(on);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [isAdmin]);
+
+  const toggleAdminNotices = async (next: boolean) => {
+    setMessage(null);
+    setBusy(true);
+    try {
+      // The helper resolves whether admin notices are now ON: `false` after a turn-off is the expected answer,
+      // and only a turn-on that comes back `false` means the phone's Settings have notifications off.
+      const nowOn = await recordAdminNoticesConsent(next);
+      if (next && !nowOn) {
+        setMessage({
+          kind: "error",
+          message:
+            "Notifications are off for this app in your phone's Settings. Turn them on there, then try again.",
+        });
+      } else setAdminNoticesOn(next);
+    } catch (error) {
+      const banner = failureBanner(error);
+      setMessage({
+        ...banner,
+        message: banner.kind === "offline" ? banner.message : "We couldn't change that. Try again.",
+        retry: () => void toggleAdminNotices(next),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const toggleBiometric = async (next: boolean) => {
     setMessage(null);
@@ -195,6 +237,20 @@ export default function Account() {
           disabled={busy || !pushAvailable}
           onValueChange={(next) => void togglePush(next)}
         />
+        {isAdmin ? (
+          <SwitchRow
+            testID="account-admin-notifications-switch"
+            label="Admin notifications on this phone"
+            description={
+              pushAvailable
+                ? "Alerts about admins joining or leaving and sign-in changes in your organization. They never include names."
+                : "Not available in this build."
+            }
+            value={adminNoticesOn}
+            disabled={busy || !pushAvailable}
+            onValueChange={(next) => void toggleAdminNotices(next)}
+          />
+        ) : null}
       </Card>
       {message ? (
         <Banner

@@ -3,7 +3,9 @@
  * `generateLink({type:'magiclink'})` and `verifyOtp({token_hash})` (research S1: no email, no `max_frequency`),
  * then call the API over HTTP like the phone does. Nothing here prints a key, a token or an address.
  */
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { createServer, type Server } from "node:http";
+import { createSoftAuthenticator, type SoftAuthenticator, totpCode } from "@sm/test-authenticator";
 import { createClient } from "@supabase/supabase-js";
 import postgres from "postgres";
 
@@ -37,9 +39,12 @@ export class Persona {
     readonly userId: string,
     readonly firstName: string,
     readonly lastName: string,
-    readonly token: string,
+    public token: string,
     private readonly apiBase: string,
   ) {}
+
+  /** The persona's own software passkey, once `Harness.enrollPasskey` has run (a phone has its own). */
+  authenticator?: SoftAuthenticator;
 
   get sessionId(): string {
     return sessionIdOf(this.token);
@@ -238,4 +243,202 @@ export class Harness {
     );
     return rows.length > 0;
   }
+
+  // ---------- 002: leagues, organizations, admins, MFA (the operator's side, done here) ----------
+
+  /** `ops.create_league` as the owner: the operator CLI's command, without the CLI. */
+  async createLeague(name: string): Promise<string> {
+    const r = await this.sql<{ id: string }>("select ops.create_league($1) as id", [name]);
+    return (r[0] as { id: string }).id;
+  }
+
+  async createOrg(leagueId: string, name: string): Promise<string> {
+    const r = await this.sql<{ id: string }>("select ops.create_org($1::uuid, $2) as id", [
+      leagueId,
+      name,
+    ]);
+    return (r[0] as { id: string }).id;
+  }
+
+  /**
+   * The operator's first-admin invite (`ops.create_admin_invite`; refused while the org has an admin).
+   * Returns the link in the custom-scheme form the simulator opens (`sportsmgmt://a#t=<token>`, contracts/links.md).
+   */
+  async operatorInvite(
+    orgId: string,
+    name: string,
+    email: string,
+  ): Promise<{ inviteId: string; url: string; token: string }> {
+    const token = randomBytes(32).toString("base64url");
+    const hash = createHash("sha256").update(token).digest("hex");
+    const r = await this.sql<{ id: string }>(
+      "select ops.create_admin_invite($1::uuid, $2, 'email', $3, decode($4, 'hex')) as id",
+      [orgId, name, email, hash],
+    );
+    return { inviteId: (r[0] as { id: string }).id, url: `sportsmgmt://a#t=${token}`, token };
+  }
+
+  /** `sportsmgmt://a#t=<token>` (or the https form) to the raw token. */
+  adminTokenOf(url: string): string {
+    const m = /#t=([A-Za-z0-9_-]{43})$/.exec(url);
+    if (!m) throw new Error("admin invite url has no token");
+    return m[1] as string;
+  }
+
+  async acceptAdminInvite(p: Persona, token: string): Promise<string> {
+    const r = await p.post<{ state: string }>("/v1/admin-invites/accept", { token });
+    if (r.status !== 200) throw new Error(`admin accept answered ${r.status}`);
+    return r.body.state;
+  }
+
+  /**
+   * Set up a passkey for `p` through the API with a software authenticator (what the e2e phone does in its own
+   * process), so `p` has a factor and a fresh check on its (upgraded) session.
+   */
+  async enrollPasskey(p: Persona, rpId: string): Promise<void> {
+    const auth = createSoftAuthenticator({ rpId, origin: `https://${rpId}` });
+    const e = await p.post<{
+      factorId: string;
+      challengeId: string;
+      creationOptions: Parameters<SoftAuthenticator["create"]>[0];
+    }>("/v1/mfa/enroll", { kind: "passkey" });
+    if (e.status !== 200) throw new Error(`mfa enroll answered ${e.status}`);
+    const credential = await auth.create(e.body.creationOptions);
+    const v = await p.post<{ session: { accessToken: string } }>("/v1/mfa/verify", {
+      factorId: e.body.factorId,
+      challengeId: e.body.challengeId,
+      passkey: { type: "create", credential },
+    });
+    if (v.status !== 200) throw new Error(`mfa verify (enrol) answered ${v.status}`);
+    p.token = v.body.session.accessToken;
+    p.authenticator = auth;
+  }
+
+  /** A new adult, made the first admin of `orgId` by the operator's invite, with a passkey and a fresh check. */
+  async firstAdmin(
+    orgId: string,
+    email: string,
+    name: { first: string; last: string },
+    opts: { mfa?: boolean; rpId: string },
+  ): Promise<Persona> {
+    const p = await this.adult(email, name);
+    const inv = await this.operatorInvite(orgId, `${name.first} ${name.last}`, email);
+    const state = await this.acceptAdminInvite(p, inv.token);
+    if (state !== "admin") throw new Error(`first-admin accept answered state ${state}`);
+    if (opts.mfa !== false) await this.enrollPasskey(p, opts.rpId);
+    return p;
+  }
+
+  /**
+   * `invitee` becomes a co-admin of `orgId`: `by` (an MFA-checked admin) invites, `invitee` accepts, `by` confirms.
+   * `invitee` has no factor afterwards (its phone sets one up).
+   */
+  async addCoAdmin(orgId: string, by: Persona, invitee: Persona): Promise<void> {
+    const c = await by.post<{ invite: { inviteId: string }; inviteUrl: string }>(
+      `/v1/admin/orgs/${orgId}/invites`,
+      {
+        inviteeName: `${invitee.firstName} ${invitee.lastName}`,
+        contact: { kind: "email", value: invitee.email },
+      },
+    );
+    if (c.status !== 201) throw new Error(`admin invite answered ${c.status}`);
+    const state = await this.acceptAdminInvite(invitee, this.adminTokenOf(c.body.inviteUrl));
+    if (state !== "awaiting_confirmation") throw new Error(`co-admin accept answered ${state}`);
+    const k = await by.post(`/v1/admin/invites/${c.body.invite.inviteId}/confirm`);
+    if (k.status !== 200) throw new Error(`admin confirm answered ${k.status}`);
+  }
+
+  async membershipId(orgId: string, p: Persona): Promise<string> {
+    const r = await this.sql<{ id: string }>(
+      "select id from app.membership where organization_id = $1 and adult_id = $2 and status = 'active'",
+      [orgId, p.userId],
+    );
+    if (!r[0]) throw new Error("no active membership");
+    return r[0].id;
+  }
+
+  async activeAdminCount(orgId: string): Promise<number> {
+    const r = await this.sql<{ n: number }>(
+      "select count(*)::int as n from app.membership where organization_id = $1 and status = 'active'",
+      [orgId],
+    );
+    return (r[0] as { n: number }).n;
+  }
+
+  /** The adult's mfa_factor rows, oldest first. */
+  async factorsOf(p: Persona) {
+    return this.sql<{ kind: string; status: string; removed_reason: string | null }>(
+      "select kind::text, status::text, removed_reason::text from app.mfa_factor where adult_id = $1 order by created_at",
+      [p.userId],
+    );
+  }
+
+  /** Move an open admin invite's expiry back (switch the table's user triggers off for this one statement). */
+  async expireAdminInvite(inviteId: string): Promise<void> {
+    await this.owner.begin(async (tx) => {
+      await tx.unsafe("alter table app.admin_invite disable trigger user");
+      await tx.unsafe(
+        "update app.admin_invite set expires_at = now() - interval '1 day' where id = $1",
+        [inviteId],
+      );
+      await tx.unsafe("alter table app.admin_invite enable trigger user");
+    });
+  }
+
+  async adultByEmail(email: string): Promise<string | undefined> {
+    const r = await this.sql<{ id: string }>(
+      "select a.id from app.adult a join auth.users u on u.id = a.id where lower(u.email) = lower($1)",
+      [email],
+    );
+    return r[0]?.id;
+  }
+}
+
+/**
+ * The TOTP helper the flows call (research R10): `GET /totp/<udid>` answers `{"code":"123456"}` for the setup key the
+ * phone copied ("Copy setup key" -> the simulator's pasteboard), remembered per simulator after the first read so the
+ * later check works after the pasteboard holds something else. A code is never handed out in the last 4 s of its 30 s
+ * step (the answer waits for the next step). `GET /totp/<udid>/forget` clears the remembered key. Nothing is logged.
+ */
+export function startTotpHelper(
+  port: number,
+  pasteboard: (udid: string) => string,
+): {
+  server: Server;
+  secretFor: (udid: string) => string | undefined;
+  forget: (udid: string) => void;
+} {
+  const secrets = new Map<string, string>();
+  const BASE32 = /^[A-Z2-7]{16,64}$/;
+  const server = createServer((req, res) => {
+    const m = /^\/totp\/([0-9A-Fa-f-]{36})(\/forget)?$/.exec(req.url ?? "");
+    if (!m) {
+      res.writeHead(404).end();
+      return;
+    }
+    const udid = m[1] as string;
+    if (m[2]) {
+      secrets.delete(udid);
+      res.writeHead(204).end();
+      return;
+    }
+    const seen = pasteboard(udid)
+      .replace(/[\s-]+/g, "")
+      .toUpperCase();
+    if (BASE32.test(seen)) secrets.set(udid, seen);
+    const secret = secrets.get(udid);
+    if (!secret) {
+      res.writeHead(404, { "content-type": "application/json" }).end('{"error":"no setup key"}');
+      return;
+    }
+    const toNext = 30000 - (Date.now() % 30000);
+    const wait = toNext < 4000 ? toNext + 100 : 0;
+    setTimeout(() => {
+      res
+        .writeHead(200, { "content-type": "application/json" })
+        .end(JSON.stringify({ code: totpCode(secret) }));
+    }, wait);
+  });
+  server.listen(port, "127.0.0.1");
+  return { server, secretFor: (u) => secrets.get(u), forget: (u) => void secrets.delete(u) };
 }

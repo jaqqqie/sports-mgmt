@@ -8,12 +8,15 @@ import { profileGate } from "./middleware/profile-gate.js";
 import { DEFAULT_RULES, rateLimit } from "./middleware/rate-limit.js";
 import { requestId } from "./middleware/request-id.js";
 import { activityRoutes } from "./routes/activity.js";
+import { adminRoutes } from "./routes/admin.js";
+import { adminInviteRoutes } from "./routes/admin-invites.js";
 import { childrenRoutes } from "./routes/children.js";
 import { guardiansRoutes } from "./routes/guardians.js";
 import { healthRoutes } from "./routes/health.js";
 import { invitesRoutes } from "./routes/invites.js";
 import { linksRoutes } from "./routes/links.js";
 import { meRoutes } from "./routes/me.js";
+import { mfaRoutes } from "./routes/mfa.js";
 import { noticesRoutes } from "./routes/notices.js";
 import { pushRegistrationRoutes } from "./routes/push-registrations.js";
 
@@ -43,6 +46,9 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   v1.route("/", guardiansRoutes(deps));
   v1.route("/", noticesRoutes(deps));
   v1.route("/", pushRegistrationRoutes(deps));
+  v1.route("/", mfaRoutes(deps));
+  v1.route("/", adminInviteRoutes(deps));
+  v1.route("/", adminRoutes(deps));
   app.route("/v1", v1);
 
   return app;

@@ -31,7 +31,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Harness, rand, type StackEnv } from "./harness.ts";
+import { Harness, rand, type StackEnv, startTotpHelper } from "./harness.ts";
 import { Mailpit } from "./mailpit.ts";
 import { type Ctx, planFor, type State } from "./plans.ts";
 
@@ -45,6 +45,7 @@ const SCHEME = "sportsmgmt";
 const LINKS_HOST = "links.example.invalid";
 const API_PORT = 8787;
 const API_BASE = `http://127.0.0.1:${API_PORT}`;
+const HELPER_PORT = Number(process.env.E2E_HELPER_PORT ?? 8788);
 const SB_EXCLUDE =
   "studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgrest,postgres-meta";
 
@@ -70,13 +71,13 @@ interface Pass {
   contentSize: string;
   match: RegExp;
 }
-const MAIN = /^(us\d|edge|nav)/;
+const MAIN = /^(us\d|edge|nav|admin-)/;
 /**
  * Core set (user decision 2026-11-29: the full two-phone run took ~2 h 05 min): the SE runs only the flows
  * where a small screen most often breaks (keyboard over fields, long forms, sheets, scroll-to-tap).
  */
 const SE_SMOKE =
-  /^(us1-01-signin-code|us1-05-add-child|us2-01-invite-share|us2-03-accept-confirm|us3-01-remove|us3-03-handoff|nav-03-child-back-to-kids|nav-04-tab-switch-keeps-stack)\./;
+  /^(us1-01-signin-code|us1-05-add-child|us2-01-invite-share|us2-03-accept-confirm|us3-01-remove|us3-03-handoff|nav-03-child-back-to-kids|nav-04-tab-switch-keeps-stack|admin-us1-01-first-admin-passkey|admin-us2-02-accept-confirm|admin-us3-02-coadmin-reset)\./;
 const ALL = flag("all") || process.env.E2E_ALL === "1";
 const ALL_PASSES: Pass[] = [
   {
@@ -220,6 +221,10 @@ async function startApi(stack: StackEnv): Promise<{ proc: ChildProcess; ownerUrl
       DATABASE_URL: u.toString(),
       SUPABASE_URL: stack.apiUrl,
       SUPABASE_SECRET_KEY: stack.secretKey,
+      SUPABASE_PUBLISHABLE_KEY: stack.publishableKey,
+      WEBAUTHN_RP_ID: LINKS_HOST,
+      WEBAUTHN_RP_ORIGINS: `https://${LINKS_HOST}`,
+      MFA_TOTP_ISSUER: "Sports app",
       LINKS_HOST,
       APP_SCHEME: SCHEME,
       APP_DISPLAY_NAME: "Sports",
@@ -324,11 +329,13 @@ type Act =
   | { t: "code"; who: 1 | 2 }
   | { t: "link" }
   | { t: "wait60" }
-  | { t: "paste"; v: "INVITE_URL" | "INVITE_URL_NEW" }
+  | { t: "paste"; v: "INVITE_URL" | "INVITE_URL_NEW" | "ADMIN_INVITE_URL" }
   | { t: "bio"; kind: "match" | "nomatch" }
   | { t: "api" };
 
 function classify(text: string): Act {
+  if (/simctl pbpaste/i.test(text) && /ADMIN_INVITE_URL/.test(text))
+    return { t: "paste", v: "ADMIN_INVITE_URL" };
   if (/simctl pbpaste/i.test(text))
     return { t: "paste", v: /INVITE_URL_NEW/.test(text) ? "INVITE_URL_NEW" : "INVITE_URL" };
   if (/biometric|Face ID prompt|prompt is up/i.test(text))
@@ -395,6 +402,8 @@ interface Result {
   note?: string;
 }
 
+let totp: { forget: (udid: string) => void } | undefined;
+
 async function runFlow(
   pass: Pass,
   udid: string,
@@ -420,7 +429,8 @@ async function runFlow(
       udid,
       scheme: SCHEME,
       linksHost: LINKS_HOST,
-      env: {},
+      env: { TOTP_URL: `http://127.0.0.1:${HELPER_PORT}/totp/${udid}` },
+      copied: {},
       s: {} as State,
       variant,
       cancelFaceId: async () => {
@@ -435,6 +445,11 @@ async function runFlow(
     let apiIdx = 0;
     let segNo = 0;
     try {
+      totp?.forget(udid);
+      spawnSync("xcrun", ["simctl", "pbcopy", udid], {
+        input: "",
+        stdio: ["pipe", "ignore", "ignore"],
+      });
       enroll(udid, plan.enroll === true);
       await plan.seed(c);
       let failed = false;
@@ -475,6 +490,14 @@ async function runFlow(
               break;
             }
             case "paste": {
+              if (act.v === "ADMIN_INVITE_URL") {
+                const url = c.pasteboard();
+                if (!new RegExp(`^${SCHEME}://a#t=[A-Za-z0-9_-]{43}$`).test(url))
+                  throw new Error("the copied admin link has the wrong shape");
+                c.copied.ADMIN_INVITE_URL = url;
+                c.env.ADMIN_INVITE_URL = url;
+                break;
+              }
               const url = c.pasteboard();
               if (!new RegExp(`^${SCHEME}://i#t=[A-Za-z0-9_-]{43}$`).test(url))
                 throw new Error("the copied link has the wrong shape");
@@ -649,6 +672,10 @@ async function main(): Promise<number> {
   const { proc: api } = await startApi(stack);
   const h = new Harness(stack, API_BASE, stack.dbUrl);
   const mail = new Mailpit({ baseUrl: stack.mailpitUrl });
+  const helper = startTotpHelper(HELPER_PORT, (u) =>
+    (simctl(["pbpaste", u], true).stdout as string).trim(),
+  );
+  totp = { forget: (u) => helper.forget(u) };
   const results: Result[] = [];
   const flowsPerPass: Record<string, number> = {};
   let app = "";
@@ -715,6 +742,7 @@ async function main(): Promise<number> {
     else for (const pass of passes) await runPass(pass);
   } finally {
     api.kill("SIGTERM");
+    helper.server.close();
     await h.close();
     shutdownAll();
   }

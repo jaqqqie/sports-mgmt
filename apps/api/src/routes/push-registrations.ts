@@ -31,15 +31,17 @@ export function pushRegistrationRoutes(deps: AppDeps): Hono<AppEnv> {
     return c.body(null, 204);
   });
 
-  // The pre-prompt "no": a consent record for this phone, with no token and no registration (FR-034).
+  // A consent record for this phone, with no token and no registration: the guardian pre-prompt "no" (001 FR-034)
+  // and an admin-notices yes or no (002 FR-020). The database checks wording and purpose (data-model §6.3).
   app.post("/consent", async (c) => {
     const body = await parseJson(c, RecordConsentRequest);
     await asCaller(
       deps.sql,
       c,
       (tx) =>
-        tx`select app.record_consent(
-           ${body.installationId}::uuid, ${body.granted}::boolean, ${body.consentWordingVersion}::text)`,
+        tx`select app.record_consent_for(
+           ${body.installationId}::uuid, ${body.purpose}::app.consent_purpose, ${body.granted}::boolean,
+           ${body.consentWordingVersion}::text)`,
     );
     return c.body(null, 204);
   });

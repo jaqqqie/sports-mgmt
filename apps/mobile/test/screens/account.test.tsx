@@ -119,3 +119,24 @@ describe("[FR-005] signing out", () => {
 });
 
 itIsAccessible("[FR-030]", "account", (v) => open(createFakeDevice(), newApi({ me: aliceMe }), v));
+
+describe("[FR-020] [FR-034] guardian switch with admin notices on (T063)", () => {
+  it("off keeps the registration (no DELETE), records the guardian no, and shows off after a reload", async () => {
+    const device = createFakeDevice();
+    device.push.permission = "granted";
+    const a = newApi({ me: aliceMe });
+    const r = await open(device, a);
+    await press(r, "account-notifications"); // on
+    const adult = device.secureStore.get("pushConsentAdult") as string;
+    device.secureStore.set("pushAdminConsentAdult", adult);
+    await press(r, "account-notifications"); // off
+    expect(a.callsTo("DELETE", /push-registrations/).length).toBe(0);
+    expect(a.callsTo("POST", "/v1/consent").at(-1)?.body).toMatchObject({
+      purpose: "guardian_notices",
+      granted: false,
+    });
+    expect(checked(r.byTestId("account-notifications"))).toBe(false);
+    const r2 = await open(device, a);
+    expect(checked(r2.byTestId("account-notifications"))).toBe(false);
+  });
+});

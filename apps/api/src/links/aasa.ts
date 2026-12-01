@@ -5,9 +5,11 @@ export function buildAasa(cfg: { appleTeamId: string; iosBundleId: string }): ob
       details: [
         {
           appIDs: [`${cfg.appleTeamId}.${cfg.iosBundleId}`],
-          components: [{ "/": "/i" }, { "/": "/auth/confirm" }],
+          components: [{ "/": "/i" }, { "/": "/a" }, { "/": "/auth/confirm" }],
         },
       ],
     },
+    // Passkeys (002 FR-009): the same app may use this host as the WebAuthn relying party.
+    webcredentials: { apps: [`${cfg.appleTeamId}.${cfg.iosBundleId}`] },
   };
 }

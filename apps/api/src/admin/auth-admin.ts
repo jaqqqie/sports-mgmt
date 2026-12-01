@@ -7,6 +7,10 @@ import { createClient } from "@supabase/supabase-js";
  */
 export interface AuthAdmin {
   deleteUser(userId: string): Promise<void>;
+  /** The adult's gotrue MFA factors (ids and status only; research R7 stale-factor cleanup). */
+  listFactors(userId: string): Promise<{ id: string; status: string }[]>;
+  /** Deletes one factor; already gone is success. Used by resets (research R7). */
+  deleteFactor(userId: string, factorId: string): Promise<void>;
 }
 
 /** Listing is only for the abandoned sign-up sweep; request handlers only ever need `AuthAdmin`. */
@@ -36,6 +40,17 @@ export function createAuthAdmin(opts: {
       if (!UUID.test(userId)) throw new AuthAdminError();
       const { error } = await client.auth.admin.deleteUser(userId);
       // 404 means it is already gone, which is the state we want.
+      if (error && error.status !== 404) throw new AuthAdminError();
+    },
+    async listFactors(userId) {
+      if (!UUID.test(userId)) throw new AuthAdminError();
+      const { data, error } = await client.auth.admin.mfa.listFactors({ userId });
+      if (error) throw new AuthAdminError();
+      return data.factors.map((f) => ({ id: f.id, status: f.status }));
+    },
+    async deleteFactor(userId, factorId) {
+      if (!UUID.test(userId) || !UUID.test(factorId)) throw new AuthAdminError();
+      const { error } = await client.auth.admin.mfa.deleteFactor({ id: factorId, userId });
       if (error && error.status !== 404) throw new AuthAdminError();
     },
     async listUsers(page, perPage) {

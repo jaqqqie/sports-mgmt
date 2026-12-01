@@ -2,11 +2,11 @@ appId: com.example.sportsmgmt.e2e
 ---
 # Sub-flow. Skips the biometric offer and the notifications pre-prompt if they are shown (they run once per phone, on the
 # first sign-in). Waits for whichever screen comes first, so it never races the sign-in: the screen after a sign-in is one of
-# the two prompts, Kids, or the invite accept screen when the user came from an invite link. The prompts are found by their
+# the two prompts, Kids, or the invite accept screen (guardian or admin invite) when the user came from an invite link. The prompts are found by their
 # headings and their skip buttons scrolled into view: at the largest text size the buttons start below the first screen.
 - extendedWaitUntil:
     visible:
-      id: "biometric-offer-heading|notifications-heading|kids-title|kids-empty|accept-sentence|accept-submit|accept-invalid|accept-already|accept-own"
+      id: "biometric-offer-heading|notifications-heading|kids-title|kids-empty|accept-sentence|accept-submit|accept-invalid|accept-already|accept-own|admin-accept-sentence|admin-accept-invalid"
     timeout: 20000
 - runFlow:
     when:
@@ -23,7 +23,7 @@ appId: com.example.sportsmgmt.e2e
           id: biometric-offer-skip
       - extendedWaitUntil:
           visible:
-            id: "notifications-heading|kids-title|kids-empty|accept-sentence|accept-submit|accept-invalid|accept-already|accept-own"
+            id: "notifications-heading|kids-title|kids-empty|accept-sentence|accept-submit|accept-invalid|accept-already|accept-own|admin-accept-sentence|admin-accept-invalid"
           timeout: 15000
 - runFlow:
     when:

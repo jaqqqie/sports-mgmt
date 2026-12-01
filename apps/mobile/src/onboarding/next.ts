@@ -1,4 +1,8 @@
-import { acceptInviteHref, loadPendingInvite } from "@/auth/pendingInvite";
+import {
+  acceptAdminInviteHref,
+  acceptInviteHref,
+  loadPendingInviteEntry,
+} from "@/auth/pendingInvite";
 import {
   ADULT_KEYS,
   deleteSecure,
@@ -51,15 +55,20 @@ async function afterSignInPushRoute(): Promise<OnboardingRoute | InviteHref> {
   return "/(onboarding)/notifications";
 }
 
-export type InviteHref = ReturnType<typeof acceptInviteHref>;
+export type InviteHref =
+  | ReturnType<typeof acceptInviteHref>
+  | ReturnType<typeof acceptAdminInviteHref>;
 
 /**
  * Where the first-sign-in flow ends: the accept screen of an invite link opened before sign-in (US2-2;
- * saved by `usePendingInviteCapture`, valid for an hour), else Kids. The token only travels in that route's param.
+ * saved by `usePendingInviteCapture`, valid for an hour; guardian or admin by kind), else Kids. The token only travels in that route's param.
  */
 export async function finalRoute(): Promise<"/(tabs)/kids" | InviteHref> {
-  const token = await loadPendingInvite();
-  return token ? acceptInviteHref(token) : "/(tabs)/kids";
+  const entry = await loadPendingInviteEntry();
+  if (!entry) return "/(tabs)/kids";
+  return entry.kind === "admin"
+    ? acceptAdminInviteHref(entry.token)
+    : acceptInviteHref(entry.token);
 }
 
 /** The signed-in adult answered the pre-prompt: their first-sign-in prompts are done on this phone. */

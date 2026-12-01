@@ -13,6 +13,8 @@ export const MeResponse = z.object({
   authUserId: Uuid,
   email: z.string(),
   profile: Profile.nullable(),
+  /** Orgs where the caller holds an active admin role, no MFA check needed (002). */
+  admin: z.object({ orgCount: z.number().int().min(0) }),
 });
 export type MeResponse = z.infer<typeof MeResponse>;
 

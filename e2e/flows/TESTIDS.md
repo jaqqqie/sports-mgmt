@@ -65,6 +65,29 @@ Conventions that are decisions of the tests (change test and screen together):
 (switch), `account-sign-out`, `account-sign-out-everywhere`; `edit-profile-first-name` (focus), `edit-profile-last-name`,
 `edit-profile-phone`, `edit-profile-submit`, errors `edit-profile-first-name-error`, `edit-profile-phone-error`. There is no `edit-profile-email`.
 
+## 002 Admin (org admin with MFA) test ids
+
+Shared by the mobile lanes and the `admin-*` / `a11y-02` flows (plan Appendix B). Tab bar adds `tab-admin` (shown only when `GET /v1/me` `admin.orgCount > 0`).
+
+- Accept admin invite: `admin-accept-sentence` (focus; names inviter, org, league and says the role needs a second sign-in step; the "already an admin" state keeps this id and its text contains "already an admin"), `admin-accept-button`, `admin-decline-button`, `admin-accept-waiting`, `admin-accept-invalid` (text contains "no longer valid", names nothing about the org).
+- MFA setup: `mfa-setup-heading` (focus), `mfa-setup-passkey`, `mfa-setup-totp-link` (authenticator fallback; shown only when the phone cannot save a passkey (e2e mode `unsupported`) or a save failed, FR-009), `mfa-setup-cancel`, `mfa-setup-stop-confirm` ("Stop setting up?" confirm). TOTP: `mfa-totp-heading`, `mfa-totp-open-app`, `mfa-totp-copy-key` (copies the base32 key to the pasteboard), `mfa-totp-code`, `mfa-totp-confirm`.
+- After setup (recovery codes were dropped 2026-12-01; setup ends on the org page): the one-time notifications pre-prompt `admin-push-allow`, `admin-push-later`.
+- Check / recover: `mfa-check-heading` (focus), `mfa-check-passkey`, `mfa-check-code`, `mfa-check-submit`, `mfa-check-error`, `mfa-check-cant-use`, `mfa-check-cancel`; "I can't use Face ID here" (no code entry): `mfa-recover`, `mfa-recover-heading` (focus), `mfa-recover-ask-admin` (ask a co-admin to reset), `mfa-recover-only-admin` (sole admin: the Sports app team), `mfa-recover-back`.
+- Org: `admin-org-list`, `admin-org-row`, `org-name-heading` (focus), `org-league`, `org-admins-card`, `org-admin-row` (one per admin, sorted by first name then last name; flows pick them with `index`), `org-invite-row`, `org-invite-button`, `org-backup-admin-card` (only while the org has exactly one admin and no pending/awaiting invite; "Add a backup admin so you're never locked out.") with `org-backup-admin-invite` (opens the same invite screen as `org-invite-button`), `org-invite-limit`, `org-activity-card`, `org-activity-item`, `org-activity-see-all`, `org-activity-title` (focus).
+- Invite a co-admin: `admin-invite-name` (focus), `admin-invite-kind-email`, `admin-invite-kind-phone`, `admin-invite-contact`, `admin-invite-submit`, `admin-invite-copy-link` (visible on the sent state, after the share sheet closes). Invite row actions (an in-app sheet, not a native action sheet): `org-invite-share-again`, `org-invite-sheet-close`, `org-invite-revoke`, `org-invite-revoke-confirm`.
+- Confirm: `admin-confirm-sentence` (focus; names the accepter and sign-in email), `admin-confirm-button`, `admin-reject-button`. Detail: `admin-detail-name` (focus), `admin-detail-second-step`, `admin-detail-reset`, `admin-detail-reset-confirm`, `admin-detail-remove`, `admin-detail-remove-confirm`, `admin-detail-leave`, `admin-detail-leave-confirm`. Account: `account-admin-notifications-switch`.
+
+Conventions the 002 flows rely on (change flow and screen together):
+
+- Tapping a notice that targets the confirmation opens it directly (after the lock and the MFA check), like 001's confirm notice; Back returns to Activity.
+- The own admin detail always offers `admin-detail-leave`; with one admin the refusal text is "An organization needs at least one admin. Ask the Sports app team for help."
+- "Invited, pending" is the text of an `org-invite-row`; the org limit text contains "up to 10 admins and pending invites".
+- After removal elsewhere the next load shows "You're no longer an admin of <org>." then Kids, and `tab-admin` is gone. After five wrong codes the check shows "Too many tries. Wait a few minutes."
+- Sign-out keeps the e2e software passkey (it models a synced passkey); only `sportsmgmt://e2e/passkey?mode=forget` or a reinstall clears it.
+- Activity wording asserted: "Sports app team invited <name>", "<name> joined as an admin", "<name> set up a second sign-in step" (the signed-in admin sees "You" for their own actions, so Hal reads "You joined as an admin" and "You set up a second sign-in step").
+
+Runner additions: `# RUNNER: xcrun simctl pbpaste -> ADMIN_INVITE_URL` (checks `sportsmgmt://a#t=<43>`; kept in `c.copied`/`ADMIN_INVITE_URL`). `TOTP_URL` is passed to every flow: the runner serves `GET http://127.0.0.1:${E2E_HELPER_PORT:-8788}/totp/<udid>` -> `{"code":"123456"}` from the setup key last copied on that simulator (`_lib/totp.js`; Maestro `http.get` from the simulator is UNCONFIRMED until research S2(b)). `pnpm --filter @sm/e2e e2e:validate` checks flows against the plans offline.
+
 ## Runner contract (for T035)
 
 Each flow is one YAML file, run as segments. A comment line starting `# RUNNER:` is a segment boundary and an instruction.

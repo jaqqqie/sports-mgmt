@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { createRemoteJWKSet } from "jose";
 import { createAuthAdmin } from "./admin/auth-admin.js";
+import { startMaintenance } from "./admin/maintenance.js";
 import { createSweep } from "./admin/sweep.js";
 import { createApp } from "./app.js";
 import { createJwtVerifier } from "./auth/verify-jwt.js";
@@ -71,6 +72,7 @@ const app = createApp({
 const server = serve({ fetch: app.fetch, port: config.port });
 dispatcher.start();
 sweep.start();
+startMaintenance({ sql, logger });
 logger.info({ port: config.port }, "api listening");
 
 async function shutdown(): Promise<void> {

@@ -1,6 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { Tabs } from "expo-router/js-tabs";
 import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { api } from "@/api/client";
+import { queryKeys } from "@/api/keys";
 import { makeStyles, Text, useTheme } from "@/ui";
 
 /**
@@ -54,10 +57,15 @@ const TABS = [
   { name: "kids", title: "Kids", testID: "tab-kids" },
   { name: "activity", title: "Activity", testID: "tab-activity" },
   { name: "account", title: "Account", testID: "tab-account" },
+  { name: "admin", title: "Admin", testID: "tab-admin" },
 ] as const;
 
 export default function TabsLayout() {
   const t = useTheme();
+  // The Admin tab exists only for an admin of at least one org (US1-9); `me` is refetched on app focus and after
+  // an admin invite is accepted or access is lost, so the tab appears and goes without a restart.
+  const me = useQuery({ queryKey: queryKeys.me, queryFn: api.me });
+  const showAdmin = (me.data?.admin.orgCount ?? 0) > 0;
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const labelHeight = Math.ceil(
@@ -95,6 +103,8 @@ export default function TabsLayout() {
           name={name}
           options={{
             title,
+            // `href: null` hides the tab (and its route from the bar) without removing the route.
+            ...(name === "admin" && !showAdmin ? { href: null } : null),
             tabBarAccessibilityLabel: title,
             tabBarButtonTestID: testID,
             tabBarLabel: ({ focused }) => <TabLabel title={title} focused={focused} />,

@@ -9,6 +9,10 @@ export interface FakeAuthImpl extends FakeAuth {
   /** The `supabase.auth` surface. */
   readonly client: Record<string, unknown>;
   markAccountDeleted(): void;
+  /** 002: `setSession` calls (the aal2 tokens handed over after an MFA verify). */
+  readonly sessionsSet: ReadonlyArray<{ accessToken: string; refreshToken: string }>;
+  /** 002: `"stop"` / `"start"` for each stop/startAutoRefresh call, in order. */
+  readonly refreshEvents: ReadonlyArray<"stop" | "start">;
   /** Wires the email of the signed-in account (for the fake session's user). */
   setEmail(email: string): void;
 }
@@ -23,6 +27,8 @@ export function createFakeAuth(): FakeAuthImpl {
   const otpRequests: Array<{ email: string }> = [];
   const verifications: Array<{ email: string; token: string }> = [];
   const signOuts: Array<"local" | "global"> = [];
+  const sessionsSet: Array<{ accessToken: string; refreshToken: string }> = [];
+  const refreshEvents: Array<"stop" | "start"> = [];
   let nextVerify: "invalid" | "expired" | "rate_limited" | null = null;
   let nextSend: "rate_limited" | "network" | null = null;
   let deleted = false;
@@ -48,6 +54,8 @@ export function createFakeAuth(): FakeAuthImpl {
     otpRequests,
     verifications,
     signOuts,
+    sessionsSet,
+    refreshEvents,
     get accountDeleted() {
       return deleted;
     },
@@ -120,8 +128,17 @@ export function createFakeAuth(): FakeAuthImpl {
         listeners.add(listener);
         return { data: { subscription: { unsubscribe: () => listeners.delete(listener) } } };
       },
-      async startAutoRefresh() {},
-      async stopAutoRefresh() {},
+      async setSession(tokens: { access_token: string; refresh_token: string }) {
+        sessionsSet.push({ accessToken: tokens.access_token, refreshToken: tokens.refresh_token });
+        const s = session();
+        return { data: { user: s.user, session: s }, error: null };
+      },
+      async startAutoRefresh() {
+        refreshEvents.push("start");
+      },
+      async stopAutoRefresh() {
+        refreshEvents.push("stop");
+      },
     },
   };
   return impl;

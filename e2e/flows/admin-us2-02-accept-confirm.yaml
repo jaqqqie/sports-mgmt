@@ -1,0 +1,90 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US2-2] co-admin accepts (harness), waits; an admin confirms from Activity after the MFA check; the new admin must set up a second step"
+tags: [admin, us2]
+---
+# Covers: [US2-2] the invitee accepts and waits; every admin is notified; any MFA-checked admin sees the accepter's name
+#   and sign-in email, confirms, and only then is the invitee an admin (who then still has no second step).
+#   The accepter is the harness persona Ida (a second person on the same simulator would need a second sign-in).
+# RUNNER: seed: league HCYFL, org Chargers; Hal (EMAIL, Hal Admin) is its first admin, no second step. Ida (EMAIL2,
+# Ida Admin) is an adult with a profile and no role.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
+- runFlow:
+    file: _lib/enter-code.yaml
+    env:
+      WHO_CODE: ${CODE}
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- tapOn:
+    id: tab-admin
+- runFlow:
+    file: _lib/mfa-passkey-setup.yaml
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+- runFlow:
+    file: _lib/create-admin-invite.yaml
+    env:
+      INVITEE: Ida Admin
+      INVITEE_EMAIL: ${EMAIL2}
+- tapOn:
+    id: admin-invite-copy-link
+# RUNNER: xcrun simctl pbpaste -> ADMIN_INVITE_URL.
+# RUNNER: via the API, as Ida: accept the copied admin link -> state awaiting_confirmation; Ida holds no membership yet.
+- runFlow:
+    file: _lib/sign-out.yaml
+# RUNNER: wait until 60 s have passed since the last code for $EMAIL (same address, max_frequency).
+- runFlow:
+    file: _lib/enter-email.yaml
+    env:
+      WHO_EMAIL: ${EMAIL}
+# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
+- runFlow:
+    file: _lib/enter-code.yaml
+    env:
+      WHO_CODE: ${CODE}
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+# the new session has not passed the check: opening the notice shows the check first, then the confirmation
+- tapOn:
+    id: tab-activity
+- extendedWaitUntil:
+    visible:
+      id: "notice-row-.*"
+    timeout: 15000
+- tapOn:
+    id: "notice-row-.*"
+- runFlow:
+    file: _lib/mfa-check.yaml
+    env:
+      METHOD: passkey
+      TOTP_URL: ${TOTP_URL}
+- extendedWaitUntil:
+    visible:
+      id: admin-confirm-sentence
+    timeout: 15000
+- assertVisible: ".*Ida Admin.*"
+- assertVisible: ".*${EMAIL2}.*"
+- tapOn:
+    id: admin-confirm-button
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+- assertVisible: ".*Ida Admin.*"
+# RUNNER: via the API: Ida is now an active admin of Chargers and has no second step yet (she must set one up first).

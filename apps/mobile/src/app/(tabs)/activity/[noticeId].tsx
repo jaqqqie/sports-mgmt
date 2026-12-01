@@ -52,6 +52,23 @@ export default function NoticeDetail() {
     });
   }, [confirmChildId, confirmInviteId, router]);
 
+  // The same for an admin acceptance: the org page goes under the confirm screen, so Back lands on the org.
+  const adminTarget =
+    fromPush && data?.target.type === "confirm_admin_acceptance" ? data.target : null;
+  const adminRedirected = useRef(false);
+  useEffect(() => {
+    if (!adminTarget || adminRedirected.current) return;
+    adminRedirected.current = true;
+    router.replace({
+      pathname: "/(tabs)/admin/[orgId]",
+      params: { orgId: adminTarget.organizationId },
+    });
+    router.push({
+      pathname: "/(tabs)/admin/[orgId]/confirm/[inviteId]",
+      params: { orgId: adminTarget.organizationId, inviteId: adminTarget.inviteId },
+    });
+  }, [adminTarget, router]);
+
   const missing = isApiError(notice.error, "not_found");
   useEffect(() => {
     if (missing) router.replace("/(tabs)/activity");
@@ -81,6 +98,20 @@ export default function NoticeDetail() {
             />
           ) : null}
           {target?.type === "confirm_acceptance" ? (
+            <Button
+              label="Review and confirm"
+              testID="notice-open-confirm"
+              onPress={() => routes.open(data)}
+            />
+          ) : null}
+          {target?.type === "admin_org" ? (
+            <Button
+              label="Open organization"
+              testID="notice-open-org"
+              onPress={() => routes.open(data)}
+            />
+          ) : null}
+          {target?.type === "confirm_admin_acceptance" ? (
             <Button
               label="Review and confirm"
               testID="notice-open-confirm"

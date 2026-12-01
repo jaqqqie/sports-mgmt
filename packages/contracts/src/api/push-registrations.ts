@@ -16,12 +16,26 @@ export const DeletePushRegistrationQuery = z.object({
   optOut: z.enum(["true", "false"]).transform((v) => v === "true"),
 });
 
-/** POST /v1/consent: the user's "no" on the notifications pre-prompt, recorded without a push token (FR-034). */
-export const RecordConsentRequest = z.object({
-  installationId: Uuid,
-  channel: z.literal("push"),
-  purpose: z.literal("guardian_notices"),
-  granted: z.literal(false),
-  consentWordingVersion: z.literal(PUSH_CONSENT_WORDING_VERSION),
-});
+export const ADMIN_PUSH_CONSENT_WORDING_VERSION = "push.admin_notices.v1";
+
+/**
+ * POST /v1/consent. Guardian purpose: only the user's "no" on the pre-prompt, recorded without a push
+ * token (001 FR-034). Admin purpose (002): yes or no (FR-020).
+ */
+export const RecordConsentRequest = z.discriminatedUnion("purpose", [
+  z.object({
+    installationId: Uuid,
+    channel: z.literal("push"),
+    purpose: z.literal("guardian_notices"),
+    granted: z.literal(false),
+    consentWordingVersion: z.literal(PUSH_CONSENT_WORDING_VERSION),
+  }),
+  z.object({
+    installationId: Uuid,
+    channel: z.literal("push"),
+    purpose: z.literal("admin_notices"),
+    granted: z.boolean(),
+    consentWordingVersion: z.literal(ADMIN_PUSH_CONSENT_WORDING_VERSION),
+  }),
+]);
 export type RecordConsentRequest = z.infer<typeof RecordConsentRequest>;

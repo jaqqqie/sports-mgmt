@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import Kids from "@/app/(tabs)/kids/index";
+import { setGoneNotice } from "@/features/admin/goneNotice";
 import { itIsAccessible, newApi, press } from "../_support";
 import { aliceMe, c1AsAlice, c1AsBob, c2AsAlice, ID } from "../fixtures";
 import { createFakeDevice, renderApp } from "../render";
@@ -90,3 +91,12 @@ describe("errors and offline", () => {
 });
 
 itIsAccessible("[FR-030]", "kids", (v) => renderApp(<Kids />, { ...v, api: aliceApi() }));
+
+describe("[002 nav] removed from an org elsewhere", () => {
+  it("shows the no-longer-an-admin message as text on Kids", async () => {
+    setGoneNotice("You're no longer an admin of Chargers.");
+    const r = await renderApp(<Kids />, { api: aliceApi() });
+    expect(JSON.stringify(r.view.toJSON())).toContain("You're no longer an admin of Chargers.");
+    setGoneNotice(null);
+  });
+});

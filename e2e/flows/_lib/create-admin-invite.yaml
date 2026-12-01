@@ -1,0 +1,51 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (002). Needs env INVITEE (name) and INVITEE_EMAIL. Starts on the org page of an MFA-checked admin; ends on the
+# invite sent state (Copy link is on screen) with the share sheet dismissed.
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-invite-button
+- tapOn:
+    id: org-invite-button
+- tapOn:
+    id: admin-invite-name
+- inputText: ${INVITEE}
+- runFlow:
+    file: dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: admin-invite-kind-email
+- tapOn:
+    id: admin-invite-kind-email
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: admin-invite-contact
+- tapOn:
+    id: admin-invite-contact
+- inputText: ${INVITEE_EMAIL}
+- runFlow:
+    file: dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: admin-invite-submit
+- tapOn:
+    id: admin-invite-submit
+# The system share sheet opens (a manual check, as 001): drag it down, twice (it can still be sliding in on the first drag).
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,62%
+    end: 50%,99%
+    duration: 400
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,62%
+    end: 50%,99%
+    duration: 400
+- extendedWaitUntil:
+    visible:
+      id: admin-invite-copy-link
+    timeout: 10000

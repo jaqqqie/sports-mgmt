@@ -11,12 +11,13 @@ const useStyles = makeStyles((t) => ({
     gap: t.space.sm,
   },
   offline: { backgroundColor: t.color.surfaceRaised, borderColor: t.color.border },
+  info: { backgroundColor: t.color.surfaceRaised, borderColor: t.color.border },
   error: { backgroundColor: t.color.surface, borderColor: t.color.danger },
   actions: { flexDirection: "row" as const, justifyContent: "flex-start" as const },
 }));
 
 export type BannerProps = {
-  kind: "offline" | "error";
+  kind: "offline" | "info" | "error";
   message: string;
   /** Present: a Retry button is shown. */
   onRetry?: () => void;

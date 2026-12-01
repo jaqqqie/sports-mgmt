@@ -7,4 +7,13 @@ export const queryKeys = {
   notices: ["notices"] as const,
   notice: (noticeId: string) => ["notices", noticeId] as const,
   acceptance: (inviteId: string) => ["invites", inviteId, "acceptance"] as const,
+  // 002: MFA status (read by the Admin gate), the caller's orgs, one org and what hangs off it.
+  mfa: ["mfa"] as const,
+  // The list key is not a prefix of any per-org key (and vice versa): touching one never touches the other.
+  adminOrgs: ["admin", "orgs", "list"] as const,
+  org: (orgId: string) => ["admin", "orgs", orgId] as const,
+  orgActivity: (orgId: string) => ["admin", "orgs", orgId, "activity"] as const,
+  adminDetail: (orgId: string, membershipId: string) =>
+    ["admin", "orgs", orgId, "admins", membershipId] as const,
+  adminAcceptance: (inviteId: string) => ["admin", "invites", inviteId, "acceptance"] as const,
 };
