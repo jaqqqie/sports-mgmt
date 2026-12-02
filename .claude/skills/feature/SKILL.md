@@ -67,7 +67,7 @@ No gate unless analyze surfaced a scope question only the user can answer.
 
 Dispatch `tester` in **write** mode for the feature. Confirm the new tests fail for the right reason. Skip only for changes with no testable behavior (pure config/docs) — say so explicitly.
 
-Acceptance tests usually import modules that don't exist yet, which would turn `scripts/verify` (and the Stop hook) red for every agent. Exclude their directory from verify temporarily (e.g. the test runner's ignore list and the type checker's exclude, each marked `TEMPORARY (stage 4 → 6)`); they stay runnable by explicit path. Remove the exclusion at stage 6.
+Acceptance tests usually import modules that don't exist yet, which would turn `scripts/verify` (and the Stop hook) red for every agent. Exclude their directory from verify temporarily (e.g. the test runner's ignore list and the type checker's exclude, each marked `TEMPORARY (stage 4 → 6)`); they stay runnable by explicit path. Each implementing lane removes the exclusion for its own test files as soon as its modules land, and runs the typecheck on them then; stage 6 removes whatever is left. Held out until the end, the same type error surfaced twice at stage 6 in 004.
 
 ## 5. Implement
 
@@ -93,7 +93,7 @@ Acceptance tests usually import modules that don't exist yet, which would turn `
 
 ## 7. Review gate
 
-Dispatch `security-reviewer` and `principal-engineer` **in parallel** against the branch diff. Synthesize: fix what's worth fixing (inline or implementer), and list what you deliberately didn't fix and why. Re-run `scripts/verify` after fixes. If a fix touches the pipeline from 2c, run that trial again on a scratch copy, so a permanent real write is never the fixes' first run on real data. Skip only for trivial changes, and say so.
+Dispatch `security-reviewer` and `principal-engineer` **in parallel** against the branch diff. Once the stage-6 full check is green, they may run alongside `speckit-converge` (as a read-only report the orchestrator appends from) and the `tester` audit: four read-only agents, one fix round, one full re-run (004 did this, and converge found its worst bug). Synthesize: fix what's worth fixing (inline or implementer), and list what you deliberately didn't fix and why. Re-run `scripts/verify` after fixes. If a fix touches the pipeline from 2c, run that trial again on a scratch copy, so a permanent real write is never the fixes' first run on real data. Skip only for trivial changes, and say so.
 
 Once review fixes are in and the full check passes, run `scripts/verify --stress` once if it's wired (random test order, shifted clock); say so if it isn't. A failure there is a real bug in a test or the code, so fix its cause. Final timings and long proofs come last, so review fixes don't make them stale.
 
@@ -105,5 +105,7 @@ Report to the user:
 - Verification: `scripts/verify` result, coverage matrix summary, review findings and their disposition
 - Anything deferred, and open questions. Add each deferred item that must happen before real users to `docs/release-blockers.md`, and say whether any item already there is now done.
 - Once the PR's CI has run: its duration against its `timeout-minutes`, flagged above 80%.
+
+Clean up before reporting (the `orchestrate` skill, "Cleaning up resources"): stop every finished agent and background command of this session, delete scratch logs, stop the local Supabase stack unless the next step needs it, and name anything large kept on purpose.
 
 Before the PR, `tasks.md` has no unchecked task: each is done, or deferred in `spec.md` with a reason. Then offer — don't do unprompted — to commit and open a PR (see commit conventions in `CLAUDE.md`), and suggest `/retro` to fold lessons back into the framework.

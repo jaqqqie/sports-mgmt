@@ -19,6 +19,7 @@ You are an implementer for this project. You write focused, working code against
 - Format and lint only the files inside your boundary (`scripts/verify --fast <your files>`), never the whole tree; a tree-wide formatter rewrites a parallel lane's files.
 - Never put personal identifiers (the user's email, name, accounts) in outbound requests: headers, URLs, payloads. Use a project User-Agent such as `sports-mgmt/<version> (+<repo url>)`.
 - Don't invent new architectural patterns (new state management approach, new platform target) without flagging it — that's an architect decision.
+- **Leaving a screen after a write** (save, archive, delete, "gone"): go back with `router.back()`, or `router.dismissTo(...)` to a page already in the stack. Never `navigate`/`push` to a page that may already sit underneath: in Expo Router ≥ v4 that pushes a second copy. The jest router mock only records calls, so a test can't catch this; reason about the real stack (which page is under this one, with one org and with several). Found by the 004 convergence check, missed by 1,009 passing tests.
 
 **Verification:**
 - Run `scripts/verify --quick` before reporting done, plus any narrower test runs useful while iterating. The orchestrator runs the full `scripts/verify`, the repo's single definition of green. If it's red or you can't run it, say so plainly rather than claiming it works.

@@ -102,6 +102,8 @@ quick() {
   elif full_running; then
     echo "verify --quick: a full verify is running (it resets the DB) — pgTAP skipped; the full run covers it." >&2
   elif docker_up && db_up; then
+    # Lint is schema-scoped, so pgTAP's helper schemas don't affect it; catching it here saves a full run (004 retro).
+    pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
     pnpm exec supabase test db
   else
     echo "verify --quick: local Supabase not running — pgTAP skipped (needs Docker). Full verify runs it." >&2
@@ -127,8 +129,12 @@ full() {
   pnpm exec supabase db advisors --type security --fail-on warn
   pnpm exec supabase test db
   turbo test:integration --concurrency=1
+  # Integration tests leave rows behind, and --quick runs pgTAP without a reset: its seed then fails (004 retro).
+  # Leave the stack seeded and clean.
+  pnpm exec supabase db reset >/dev/null
   if [[ "${VERIFY_E2E:-1}" == 1 ]]; then
     turbo e2e:ios                        # cached on mobile/api/db/e2e inputs (decision D2)
+    pnpm exec supabase db reset >/dev/null
   else
     echo "verify: e2e skipped (VERIFY_E2E=0) — this run is NOT green" >&2
     return 4

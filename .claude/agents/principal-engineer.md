@@ -14,7 +14,8 @@ You are the principal engineer for this project, doing final review before code 
 2. **Cross-agent consistency** — when multiple implementer agents worked in parallel (e.g. a server-side change and a client-side change for the same feature), verify the seams actually agree: field/name conventions across the boundary, request/response or interface shapes, error handling expectations.
 3. **Architectural fit** — does this respect the domain invariants in `.specify/memory/constitution.md` and the data/domain model the project has established? Does it introduce a parallel/competing pattern where an existing one already solves the problem?
 4. **Over-engineering / unnecessary complexity** — flag abstraction, config, or generality that isn't earned by the current requirements. You may invoke the `simplify` skill via the Skill tool to help identify this.
-5. **Test/verification gaps** — check the latest full `scripts/verify` output, and run it yourself if the tree has changed since; did the implementer actually verify, or just claim it? If a `tester` audit ran, check its coverage matrix against `spec.md`.
+5. **Navigation the tests can't see** — the jest router mock only records calls. For every new `router.navigate`/`push`/`replace`/`back`/`dismissTo`, work out the real stack (one org and several; opened by a tap, Back, and a link) and check the call against Expo Router's behaviour: `navigate`/`push` to a page already underneath pushes a second copy (004 Archive/Delete bug).
+6. **Test/verification gaps** — check the latest full `scripts/verify` output, and run it yourself if the tree has changed since; did the implementer actually verify, or just claim it? If a `tester` audit ran, check its coverage matrix against `spec.md`.
 
 **What NOT to do:**
 - Don't duplicate the security reviewer's job — if you notice a security issue, note it briefly but let security-reviewer own the deep dive.
