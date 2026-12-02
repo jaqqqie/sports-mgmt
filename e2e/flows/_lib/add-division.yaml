@@ -1,0 +1,72 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (004). Needs env NAME, BASIS (grade | age), WEIGHT (digits, or empty for none) and four step counts, all
+# given (use 0): FROM_INC, FROM_DEC, TO_INC, TO_DEC. The steppers start where `nextDivisionDefaults` puts them: grade
+# K-1 for the first division, then the next two grades above the highest ("to" = "from" + 1); age 3-4 after switching
+# to age. UNVERIFIED: the -inc/-dec buttons sit inside the adjustable Stepper element (accessible=true), which XCUITest
+# may collapse into one element; if Maestro cannot see them, that is an app-side finding (report, do not work around).
+# Starts on the season page; ends back on it after Save.
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-add-division
+- tapOn:
+    id: season-add-division
+- extendedWaitUntil:
+    visible:
+      id: division-name
+    timeout: 15000
+- tapOn:
+    id: division-name
+- inputText: ${NAME}
+- runFlow:
+    file: dismiss-keyboard.yaml
+- tapOn:
+    id: division-basis-${BASIS}
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-from
+- repeat:
+    times: ${FROM_INC}
+    commands:
+      - tapOn:
+          id: division-from-inc
+- repeat:
+    times: ${FROM_DEC}
+    commands:
+      - tapOn:
+          id: division-from-dec
+- repeat:
+    times: ${TO_INC}
+    commands:
+      - tapOn:
+          id: division-to-inc
+- repeat:
+    times: ${TO_DEC}
+    commands:
+      - tapOn:
+          id: division-to-dec
+- runFlow:
+    when:
+      true: ${WEIGHT != ''}
+    commands:
+      - scrollUntilVisible:
+          centerElement: true
+          element:
+            id: division-weight
+      - tapOn:
+          id: division-weight
+      - inputText: ${WEIGHT}
+      - runFlow:
+          file: dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-save
+- tapOn:
+    id: division-save
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000

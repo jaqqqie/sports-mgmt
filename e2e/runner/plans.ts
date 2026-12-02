@@ -9,6 +9,7 @@ import type { Harness, Persona } from "./harness.ts";
 import type { Mailpit } from "./mailpit.ts";
 import { PLANS_001 } from "./plans-001.ts";
 import { PLANS_002 } from "./plans-002.ts";
+import { PLANS_004 } from "./plans-004.ts";
 
 export interface Ctx {
   h: Harness;
@@ -39,6 +40,12 @@ export interface State {
   adminInvite: { inviteId: string; token: string };
   olga: Persona;
   carla: Persona;
+  // 004 (seasons and divisions)
+  /** Ida's seeded seasons by name, and the divisions of the first of them by name. */
+  seasons: Record<string, string>;
+  divisions: Record<string, string>;
+  /** The second org of a two-org admin (`admin-seasons-us3-02` variant `two-orgs`). */
+  org2Id: string;
 }
 
 export interface Plan {
@@ -114,8 +121,8 @@ export async function biometric(c: Ctx, kind: "match" | "nomatch"): Promise<void
 }
 
 export function planFor(base: string): Plan {
-  // Built on each call: plans-001/002 import this module's helpers, so nothing here may run at import time.
-  const p = { ...PLANS_001, ...PLANS_002 }[base];
+  // Built on each call: plans-001/002/004 import this module's helpers, so nothing here may run at import time.
+  const p = { ...PLANS_001, ...PLANS_002, ...PLANS_004 }[base];
   if (!p) throw new Error(`no runner plan for flow ${base}`);
   return p;
 }

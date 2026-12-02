@@ -111,6 +111,22 @@ code requests for one address now applies only to `us1-04`; the runner waits whe
 Sub-flows live in `_lib/` and take their inputs as `env:` on `runFlow`; the runner must not run `_lib/` as a suite.
 The share sheet is opened and dismissed (tap at `50%,6%`) but never driven (research S2); the in-app Copy link plus `simctl pbpaste` is the checked path.
 
+## 004 Seasons and divisions test ids
+
+Plan Appendix A; shared by the mobile screens and the `admin-seasons-*` / `a11y-03` flows. Every id was grepped in `apps/mobile/src`.
+
+- Org page (Seasons card, above Admins): `org-seasons-card`, `org-seasons-empty` ("No seasons yet"), `org-season-row` (one per season not archived; its text starts with the name and carries sport, dates, status and division count), `org-season-status` (text: "Current", "Upcoming" or "Ended <date>"), `org-season-new`, `org-seasons-archived-row` ("Archived seasons (N)", only when N > 0).
+- Wizard: `season-new-step` ("Step 1 of 2" / "Step 2 of 2"), `season-new-name`, `season-new-sport-<tackle_football|flag_football|cheer>` (radios), `season-new-start`, `season-new-end`, `season-new-asof` (each a date field, below), `season-new-next`, `season-new-cancel`; step 2: `season-new-step2-heading` (focus), `season-new-start-empty`, `season-new-copy` ("Copy <source>'s divisions"), `season-new-copy-choose`, `season-new-copy-source` (one per source while choosing), `season-new-preview` (the "You'll get" card), `season-new-preview-row`, `season-new-back`, `season-new-create`, `season-new-error`; also `season-new-copy-none`, `season-new-source-gone`, `season-new-sport-error`. The discard dialog is 001's `discard-dialog` / `discard-confirm` ("Discard") / `discard-cancel` ("Keep editing"), titled "Discard this season?" in the wizard.
+- Date field (`<id>` is the field, a button named "<label>, <long date>" or "<label>, not set"): `<id>-sheet` (the iOS bottom sheet), `<id>-sheet-title`, `<id>-picker` (the native calendar), `<id>-done`, `<id>-cancel`, `<id>-error`. Used with `season-new-start|end|asof` and `season-edit-start|end|asof`. Android opens the system dialog instead of the sheet (the flows are iOS).
+- Season page: `season-name-heading` (focus), `season-meta`, `season-status`, `season-asof`, `season-archived-banner`, `season-divisions-card`, `season-divisions-empty`, `season-division-row`, `season-add-division`, `season-division-limit` (shown instead of Add at 30), `season-edit`, `season-archive`, `season-archive-dialog` / `season-archive-confirm` / `season-archive-cancel`, `season-restore`, `season-delete`, `season-delete-dialog` / `season-delete-confirm` / `season-delete-cancel`, `season-error`, `season-conflict` (also on the edit form).
+- Edit season: `season-edit-name`, `season-edit-sport-<sport>`, `season-edit-start`, `season-edit-end`, `season-edit-asof` (and their `-error`s), `season-edit-save`, `season-edit-error`.
+- Division form: `division-name`, `division-basis-grade`, `division-basis-age`, steppers `division-from` and `division-to` (each the adjustable element, with `-dec`, `-inc` and `-value`), `division-to-error`, `division-weight`, `division-save`, `division-remove`, `division-remove-dialog` / `division-remove-confirm` / `division-remove-cancel`, `division-error`, `division-conflict`.
+- Archived list: `archived-seasons-title` (focus), `archived-season-row`.
+
+004 flow conventions: Hal (EMAIL, co-admin, no second step) is on the phone and sets his passkey up in the flow; Ida (EMAIL2, harness) seeds and, in the conflict and removed-while-open flows, acts through the admin API (`Harness.createSeason`, `addDivision`, `updateSeasonAs`, `updateDivisionAs`, `seasonCommandAs`, `orgToday`). Calendar days are picked by `_lib/pick-date.yaml`
+from a regex the runner puts in env (`START_LABEL`, `END_LABEL`, ...), built from the org's today; that sub-flow is UNVERIFIED (plan R6, release blocker 1(e)). Steppers are set by `_lib/add-division.yaml` with `-inc` / `-dec` taps: also unverified, since the buttons sit inside an accessible element.
+`admin-seasons-us3-02` runs twice (variants `one-org` and `two-orgs`; env `ORGS`).
+
 ## Runner notes (T035, written while making the flows pass)
 
 - `tsx runner/run.ts` (`pnpm --filter @sm/e2e e2e:ios`) reads each flow, splits it at `# RUNNER:` comments and acts on the

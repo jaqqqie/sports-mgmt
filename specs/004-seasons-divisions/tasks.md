@@ -368,7 +368,7 @@ Automated by `seasons-edit.test.ts`, `sc004-season-events.test.ts`, `season-edit
 ## Phase 6: Polish, e2e (written only), verify, review, docs
 
 - [x] T060 [T-VERIFY] Remove every TEMPORARY (stage 4 → 6) exclusion with exact edits (not a regex). The edits are in `apps/api/vitest.config.ts`, `apps/api/tsconfig.json`, `apps/mobile/jest.config.js` and `apps/mobile/tsconfig.json`. Also confirm `specs/004-seasons-divisions/pending-tests/pgtap/` is empty and delete it, and `git grep "TEMPORARY (T004"` finds nothing. Run `scripts/verify --quick`. → T022, T052, T055, T057, T058
-- [ ] T070 [P] [T-E2E-1] **Waits for PR #4 (003) to merge.** Nothing else waits for it: T071–T082 go ahead without it. Once 003 merges, ask the user to commit the 004 work, then `git merge main` into the branch (not a rebase: a rebase needs a clean tree and, once pushed, a force-push, which the guard blocks), and write the flows on 003's conventions. → T004 (test ids in plan Appendix A), 003 merged
+- [x] T070 [P] [T-E2E-1] **Waits for PR #4 (003) to merge.** Nothing else waits for it: T071–T082 go ahead without it. Once 003 merges, ask the user to commit the 004 work, then `git merge main` into the branch (not a rebase: a rebase needs a clean tree and, once pushed, a force-push, which the guard blocks), and write the flows on 003's conventions. → T004 (test ids in plan Appendix A), 003 merged
   - **003's conventions**: `_lib/start-signed-in.yaml` with `# RUNNER: session link for $EMAIL -> SESSION_LINK`; `e2e/runner/plans-004.ts` exporting `PLANS_004`, imported by `e2e/runner/plans.ts`; `tags: [admin, seasons]`.
   - **Write the 11 flows** in plan §Maestro e2e: `e2e/flows/admin-seasons-us1-01-create-empty.yaml` … `admin-seasons-edge-limit.yaml`, plus `e2e/flows/a11y-03-seasons-tour.yaml`.
   - **Write the subflows** `e2e/flows/_lib/{new-season,add-division,pick-date}.yaml`. `pick-date` taps calendar days by accessibility label: UNVERIFIED (plan R6).
@@ -380,7 +380,7 @@ Automated by `seasons-edit.test.ts`, `sc004-season-events.test.ts`, `season-edit
 - [x] T071 [T-VERIFY] Run the full check without e2e, with no agent running tests beside it. → T060
   - `VERIFY_E2E=0 scripts/verify` must be green apart from its documented exit 4, "e2e skipped — NOT green".
   - Then run `speckit-converge` and the `tester` audit (no UNCOVERED apart from the e2e-only items, recorded as release blocker 1).
-- [ ] T072 [T-VERIFY] The user-approved merge check (Q1), after `main` (with 003) is merged in. → T070, T081
+- [x] T072 [T-VERIFY] The user-approved merge check (Q1), after `main` (with 003) is merged in. → T070, T081
   - `pnpm --filter @sm/e2e e2e:validate` and `pnpm --filter @sm/e2e typecheck` must be green.
   - `VERIFY_E2E=0 scripts/verify` again (003 changed shared test infrastructure), green apart from exit 4.
   - The PR opens only after this.

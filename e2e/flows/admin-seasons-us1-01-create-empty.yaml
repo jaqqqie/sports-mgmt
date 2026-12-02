@@ -1,0 +1,155 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-1..5, SC-002] an admin creates Fall 2027 empty and adds the four HCYFL divisions and an age division"
+tags: [admin, seasons, us1]
+---
+# Covers: [US1-1..5] the org page shows "No seasons yet"; New season, wizard step 1 then step 2 with Start empty; the season page opens with
+#   no divisions; four grade divisions and one age division are added and listed in grade order with their wording; the org page then
+#   lists the season with "5 divisions" and the Activity card records the changes. SC-002 (two taps from the org page to a season) is
+#   timed in the recorded pass.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# The season's dates are relative to the org's today (start about 20 days on, end 90 days later); the runner puts their calendar-day labels in START_LABEL and END_LABEL.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- tapOn:
+    id: tab-admin
+- runFlow:
+    file: _lib/mfa-passkey-setup.yaml
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+- assertVisible:
+    id: org-seasons-empty
+- assertVisible: "No seasons yet"
+- runFlow:
+    file: _lib/new-season.yaml
+    env:
+      NAME: "Fall 2027"
+      SPORT: tackle_football
+      START_LABEL: ${START_LABEL}
+      END_LABEL: ${END_LABEL}
+- assertVisible:
+    id: season-new-start-empty
+- assertVisible:
+    id: season-new-step
+    text: "Step 2 of 2"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-new-create
+- tapOn:
+    id: season-new-create
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 20000
+- assertVisible: "Fall 2027"
+- assertVisible:
+    id: season-divisions-empty
+- assertVisible:
+    id: season-add-division
+- runFlow:
+    file: _lib/add-division.yaml
+    env:
+      NAME: "K–2nd"
+      BASIS: grade
+      FROM_INC: "0"
+      FROM_DEC: "0"
+      TO_INC: "1"
+      TO_DEC: "0"
+      WEIGHT: "75"
+- runFlow:
+    file: _lib/add-division.yaml
+    env:
+      NAME: "3rd–4th"
+      BASIS: grade
+      FROM_INC: "0"
+      FROM_DEC: "0"
+      TO_INC: "0"
+      TO_DEC: "0"
+      WEIGHT: "100"
+- runFlow:
+    file: _lib/add-division.yaml
+    env:
+      NAME: "5th"
+      BASIS: grade
+      FROM_INC: "0"
+      FROM_DEC: "0"
+      TO_INC: "0"
+      TO_DEC: "1"
+      WEIGHT: "120"
+- runFlow:
+    file: _lib/add-division.yaml
+    env:
+      NAME: "6th"
+      BASIS: grade
+      FROM_INC: "0"
+      FROM_DEC: "0"
+      TO_INC: "0"
+      TO_DEC: "1"
+      WEIGHT: "130"
+- runFlow:
+    file: _lib/add-division.yaml
+    env:
+      NAME: "8U"
+      BASIS: age
+      FROM_INC: "4"
+      FROM_DEC: "0"
+      TO_INC: "4"
+      TO_DEC: "0"
+      WEIGHT: ""
+# rows in the season's order: grades by range, then ages
+- assertVisible:
+    id: season-division-row
+    text: "K.2nd.*Grades K.2 · Max 75 lb.*"
+- assertVisible:
+    id: season-division-row
+    text: "3rd.4th.*Grades 3.4 · Max 100 lb.*"
+- assertVisible:
+    id: season-division-row
+    text: "5th.*Grade 5 · Max 120 lb.*"
+- assertVisible:
+    id: season-division-row
+    text: "6th.*Grade 6 · Max 130 lb.*"
+- assertVisible:
+    id: season-division-row
+    text: "8U.*Ages 7.8 · as of Sep 1, .*"
+- assertVisible:
+    id: season-division-row
+    text: "3rd.4th.*"
+    below:
+      id: season-division-row
+      text: "K.2nd.*"
+- assertVisible:
+    id: season-division-row
+    text: "8U.*"
+    below:
+      id: season-division-row
+      text: "6th.*"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: org-seasons-card
+    timeout: 15000
+- assertVisible:
+    id: org-season-row
+    text: "Fall 2027.*Tackle football.*Upcoming.*5 divisions.*"
+- assertNotVisible:
+    id: org-seasons-empty
+- scrollUntilVisible:
+    timeout: 60000
+    speed: 90
+    visibilityPercentage: 20
+    element:
+      id: org-activity-card
+- assertVisible: ".*You created Fall 2027.*"
+- assertVisible: ".*You added 8U to Fall 2027.*"
+# RUNNER: via the API: the org has one season, Fall 2027, with 5 divisions.

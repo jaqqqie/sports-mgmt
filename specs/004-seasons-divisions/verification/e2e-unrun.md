@@ -40,3 +40,6 @@ Simulator and Maestro runs were paused by the user on 2026-12-01. 004 merged on 
 
 - The iOS swipe-back on wizard step 2 (plan R5; fallback `gestureEnabled: false`).
 - Scroll position kept on Back to the season page (jest checks focus only).
+- The division form's range steppers: the `-inc`/`-dec` buttons sit inside an `accessible` adjustable view, which XCUITest may merge into one element. If Maestro can't tap them, that's an app fix (expose the buttons, or drive the adjustable with swipe up/down), not a flow fix.
+- Flow assumptions written blind (T070): iOS calendar day labels ("Tuesday, September 14") and the "Next Month" button in `_lib/pick-date.yaml`; step-2 header Back intercepted to step 1 (`nav-01`); the org list row tappable by name (`us3-02`, `ORGS=two`). `a11y-03` takes screenshots only, so review them by eye.
+

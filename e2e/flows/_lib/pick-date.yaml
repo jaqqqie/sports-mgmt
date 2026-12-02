@@ -1,0 +1,32 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (004). Needs env FIELD (a DateField's testID, e.g. season-new-start) and LABEL (a regex for the day's
+# accessibility label: the runner builds it as "(.*, )?<Month> <d>(,.*)?" from the org's today).
+# UNVERIFIED (plan R6, release blocker 1(e)): no simulator run has driven the iOS inline calendar. Unproven: that its day
+# buttons are exposed to Maestro by a label like "Tuesday, September 14", and that its month button is called
+# "Next Month". Only forward months are tapped, so every date a flow picks lies after the month the calendar opens
+# on. If this cannot drive the calendar, use the e2e text-entry alias (plan R6) and check the real picker by hand.
+# Starts on a form with the field visible; ends on the same form with the sheet closed and the value set.
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: ${FIELD}
+- tapOn:
+    id: ${FIELD}
+- extendedWaitUntil:
+    visible:
+      id: ${FIELD}-sheet
+    timeout: 10000
+- repeat:
+    while:
+      notVisible: ${LABEL}
+    times: 24
+    commands:
+      - tapOn: "Next Month"
+- tapOn: ${LABEL}
+- tapOn:
+    id: ${FIELD}-done
+- extendedWaitUntil:
+    notVisible:
+      id: ${FIELD}-sheet
+    timeout: 10000

@@ -3,7 +3,7 @@
  * `generateLink({type:'magiclink'})` and `verifyOtp({token_hash})` (research S1: no email, no `max_frequency`),
  * then call the API over HTTP like the phone does. Nothing here prints a key, a token or an address.
  */
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { createSoftAuthenticator, type SoftAuthenticator, totpCode } from "@sm/test-authenticator";
 import { createClient } from "@supabase/supabase-js";
@@ -436,6 +436,127 @@ export class Harness {
       [email],
     );
     return r[0]?.id;
+  }
+
+  // ---------- 004: seasons and divisions (through the admin API as an MFA-checked admin, as the app does) ----------
+
+  /** The org's today (`seasons.today` of the org page: `app.org_today`, ADR 0013), as `YYYY-MM-DD`. `p` is an MFA-checked admin. */
+  async orgToday(p: Persona, orgId: string): Promise<string> {
+    const r = await p.get<{ seasons: { today: string } }>(`/v1/admin/orgs/${orgId}`);
+    if (r.status !== 200) throw new Error(`org page answered ${r.status}`);
+    return r.body.seasons.today;
+  }
+
+  /** A season made by `p` (`POST …/seasons` with a client id, optionally copying another season's divisions). */
+  async createSeason(
+    p: Persona,
+    orgId: string,
+    f: {
+      name: string;
+      sport?: "tackle_football" | "flag_football" | "cheer";
+      startDate: string;
+      endDate: string;
+      ageAsOf?: string;
+      copyFromSeasonId?: string;
+    },
+  ): Promise<{ id: string; version: number }> {
+    const r = await p.post<{ id: string; version: number }>(`/v1/admin/orgs/${orgId}/seasons`, {
+      id: randomUUID(),
+      name: f.name,
+      sport: f.sport ?? "tackle_football",
+      startDate: f.startDate,
+      endDate: f.endDate,
+      ageAsOf: f.ageAsOf ?? f.startDate,
+      copyFromSeasonId: f.copyFromSeasonId ?? null,
+    });
+    if (r.status !== 201) throw new Error(`create season answered ${r.status}`);
+    return { id: r.body.id, version: r.body.version };
+  }
+
+  /** A division added by `p` (`POST …/divisions`). Grades are K = 0 … 12; ages 3 … 19. */
+  async addDivision(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    f: {
+      name: string;
+      basis?: "grade" | "age";
+      rangeFrom: number;
+      rangeTo: number;
+      weightLimitLb?: number | null;
+    },
+  ): Promise<{ id: string }> {
+    const id = randomUUID();
+    const r = await p.post(`/v1/admin/orgs/${orgId}/seasons/${seasonId}/divisions`, {
+      id,
+      name: f.name,
+      basis: f.basis ?? "grade",
+      rangeFrom: f.rangeFrom,
+      rangeTo: f.rangeTo,
+      weightLimitLb: f.weightLimitLb ?? null,
+    });
+    if (r.status !== 201) throw new Error(`add division answered ${r.status}`);
+    return { id };
+  }
+
+  private async seasonVersion(p: Persona, orgId: string, seasonId: string): Promise<number> {
+    const r = await p.get<{ version: number }>(`/v1/admin/orgs/${orgId}/seasons/${seasonId}`);
+    if (r.status !== 200) throw new Error(`season read answered ${r.status}`);
+    return r.body.version;
+  }
+
+  /**
+   * `p` (the co-admin) saves a change to the season at its current version: what makes the phone's open form stale
+   * (FR-014). `fields` are the season's step-1 fields (`name`, `endDate`, ...).
+   */
+  async updateSeasonAs(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    fields: Record<string, string>,
+  ): Promise<void> {
+    const expectedVersion = await this.seasonVersion(p, orgId, seasonId);
+    const r = await p.call("PATCH", `/v1/admin/orgs/${orgId}/seasons/${seasonId}`, {
+      ...fields,
+      expectedVersion,
+    });
+    if (r.status !== 200) throw new Error(`season update answered ${r.status}`);
+  }
+
+  /** `p` saves a change to one division (`PATCH …/divisions/{id}`) at its current version (a division conflict). */
+  async updateDivisionAs(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    divisionId: string,
+    fields: Record<string, unknown>,
+  ): Promise<void> {
+    const r = await p.get<{ divisions: { id: string; version: number }[] }>(
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}`,
+    );
+    const d = r.body.divisions?.find((x) => x.id === divisionId);
+    if (r.status !== 200 || !d) throw new Error(`division read answered ${r.status}`);
+    const u = await p.call(
+      "PATCH",
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}/divisions/${divisionId}`,
+      { ...fields, expectedVersion: d.version },
+    );
+    if (u.status !== 200) throw new Error(`division update answered ${u.status}`);
+  }
+
+  /** `p` archives (`archive`) or deletes (`delete`, an empty season only) the season at its current version. */
+  async seasonCommandAs(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    command: "archive" | "delete",
+  ): Promise<void> {
+    const expectedVersion = await this.seasonVersion(p, orgId, seasonId);
+    const r = await p.post(`/v1/admin/orgs/${orgId}/seasons/${seasonId}/${command}`, {
+      expectedVersion,
+    });
+    if (r.status !== 200 && r.status !== 204)
+      throw new Error(`season ${command} answered ${r.status}`);
   }
 }
 

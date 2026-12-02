@@ -1,0 +1,69 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-7] seasons show Current, Upcoming or Ended, current first and newest start first; two can be current"
+tags: [admin, seasons, us1, edge]
+---
+# Covers: [US1-7] and the edge case "two seasons at once": the card lists current seasons first, then upcoming, then ended, newest
+#   start first within each group, and each status is text.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# Seeded relative to the org's today, created out of order: Winter 2026 Flag (ended), Fall Tackle (current, started 20 days ago),
+# Spring Flag (upcoming), Fall Cheer (current, started 10 days ago).
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- tapOn:
+    id: tab-admin
+- runFlow:
+    file: _lib/mfa-passkey-setup.yaml
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+- assertVisible:
+    id: org-seasons-card
+- assertVisible:
+    id: org-season-row
+    text: "Fall Cheer.*Current.*"
+- assertVisible:
+    id: org-season-row
+    text: "Fall Tackle.*Current.*"
+- assertVisible:
+    id: org-season-row
+    text: "Spring Flag.*Upcoming.*"
+- assertVisible:
+    id: org-season-row
+    text: "Winter 2026 Flag.*Ended.*"
+# the order: both current seasons (the newer start first), then the upcoming one, then the ended one
+- assertVisible:
+    id: org-season-row
+    text: "Fall Tackle.*"
+    below:
+      id: org-season-row
+      text: "Fall Cheer.*"
+- assertVisible:
+    id: org-season-row
+    text: "Spring Flag.*"
+    below:
+      id: org-season-row
+      text: "Fall Tackle.*"
+- assertVisible:
+    id: org-season-row
+    text: "Winter 2026 Flag.*"
+    below:
+      id: org-season-row
+      text: "Spring Flag.*"
+- assertVisible:
+    id: org-season-status
+    text: "Current"
+- assertVisible:
+    id: org-season-status
+    text: "Upcoming"
+- assertVisible:
+    id: org-season-status
+    text: "Ended .*"
