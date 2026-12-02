@@ -54,6 +54,13 @@ For anything beyond a trivial change, run `security-reviewer` and `principal-eng
 
 Skip the gate for genuinely trivial changes — a one-line config tweak doesn't need two opus agents reviewing it.
 
+## Cleaning up resources
+
+Nothing you start should outlive its use (the user noticed 14 "running" tasks after 004, 7 of them finished agents):
+- Once an agent's report is in and you won't `SendMessage` it again, stop it with `TaskStop`. Same for a background shell or `Monitor` you no longer read.
+- Before ending a feature (wrap-up, or when the user pauses work), list what's still live (`ListAgents`; your background shells) and stop everything of yours; leave other sessions' work alone.
+- At wrap-up, also: delete this session's scratch logs, stop the local Supabase stack (`pnpm exec supabase stop`) unless the next step needs it, and report anything large you kept on purpose (build caches, worktrees) with its size.
+
 ## Token/cost discipline
 
 - Each subagent's `tools:` list is already least-privilege in its definition — don't grant extra tools ad hoc when spawning; if a task doesn't fit the roster's existing shape, that's a signal to reconsider the task split rather than widen an agent's permissions.
