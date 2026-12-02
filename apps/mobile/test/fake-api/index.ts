@@ -19,6 +19,7 @@ import { installInvites } from "./invites";
 import { emptyMfaWorld, installMfa } from "./mfa";
 import { installNotices } from "./notices";
 import { installPush } from "./push";
+import { createSeasonsFake, installSeasons, type SeasonsFake } from "./seasons";
 
 const AREAS: Array<(t: RouteTable) => void> = [
   installAccount,
@@ -29,10 +30,13 @@ const AREAS: Array<(t: RouteTable) => void> = [
   installMfa,
   installNotices,
   installPush,
+  installSeasons,
 ];
 
 export interface FakeApiImpl extends FakeApi {
   readonly auth: FakeAuthImpl;
+  /** 004: test controls and the request log of the seasons area (`fake-api/seasons.ts`). */
+  readonly seasons: SeasonsFake;
   /** The `fetch` the client uses. */
   handle(
     input: unknown,
@@ -66,6 +70,7 @@ export function createFakeApi(): FakeApiImpl {
     left: number;
   }> = [];
   const auth = createFakeAuth();
+  const seasons = createSeasonsFake(world);
   let offline = false;
   let inFlight = 0;
 
@@ -90,6 +95,7 @@ export function createFakeApi(): FakeApiImpl {
       offline = value;
     },
     auth,
+    seasons,
     get inFlight() {
       return inFlight;
     },
@@ -129,9 +135,20 @@ export function createFakeApi(): FakeApiImpl {
           return reply(fail(409, "profile_required"));
         const found = table.match(method, url.pathname);
         if (!found) return reply(fail(404, "not_found"));
-        return reply(
-          found.handler({ world, params: found.params, query: url.searchParams, body, auth }),
-        );
+        const injected = seasons.intercept(method, url.pathname, body);
+        if (injected === "network") throw new TypeError("Network request failed");
+        if (injected) return reply(injected);
+        const answer = found.handler({
+          world,
+          params: found.params,
+          query: url.searchParams,
+          body,
+          auth,
+        });
+        // The write committed, but the client never hears (the retry-with-the-same-id test).
+        if (seasons.dropAfterCommit(method, url.pathname))
+          throw new TypeError("Network request failed");
+        return reply(answer);
       } finally {
         inFlight -= 1;
       }

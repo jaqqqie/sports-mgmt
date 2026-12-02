@@ -1,4 +1,4 @@
-import { type ApiErrorCode, HTTP_STATUS_BY_ERROR_CODE } from "@sm/contracts";
+import { type ApiErrorCode, type EditConflict, HTTP_STATUS_BY_ERROR_CODE } from "@sm/contracts";
 import type { Context, ErrorHandler, NotFoundHandler } from "hono";
 import type { z } from "zod";
 import { UnauthenticatedError } from "../auth/verify-jwt.js";
@@ -11,11 +11,17 @@ export class ApiProblem extends Error {
   readonly code: ApiErrorCode;
   readonly fields: Record<string, string> | undefined;
   readonly headers: Record<string, string> | undefined;
+  /** 004 `edit_conflict` only: who changed it, when, and the current season page (contracts/api.md FR-014). */
+  readonly conflict: EditConflict | undefined;
 
   constructor(
     status: number,
     code: ApiErrorCode,
-    opts: { fields?: Record<string, string>; headers?: Record<string, string> } = {},
+    opts: {
+      fields?: Record<string, string>;
+      headers?: Record<string, string>;
+      conflict?: EditConflict;
+    } = {},
   ) {
     super(code);
     this.name = "ApiProblem";
@@ -23,9 +29,13 @@ export class ApiProblem extends Error {
     this.code = code;
     this.fields = opts.fields;
     this.headers = opts.headers;
+    this.conflict = opts.conflict;
   }
 
-  static of(code: ApiErrorCode, opts?: { fields?: Record<string, string> }): ApiProblem {
+  static of(
+    code: ApiErrorCode,
+    opts?: { fields?: Record<string, string>; conflict?: EditConflict },
+  ): ApiProblem {
     return new ApiProblem(HTTP_STATUS_BY_ERROR_CODE[code], code, opts);
   }
 }
@@ -59,7 +69,14 @@ export function parseWith<S extends z.ZodType>(schema: S, raw: unknown): z.outpu
 
 export const errorHandler: ErrorHandler = (err, c) => {
   let status: number;
-  let body: { error: { code: ApiErrorCode; message: string; fields?: Record<string, string> } };
+  let body: {
+    error: {
+      code: ApiErrorCode;
+      message: string;
+      fields?: Record<string, string>;
+      conflict?: EditConflict;
+    };
+  };
   let headers: Record<string, string> | undefined;
 
   if (err instanceof ApiProblem) {
@@ -69,6 +86,7 @@ export const errorHandler: ErrorHandler = (err, c) => {
         code: err.code,
         message: ERROR_MESSAGES[err.code],
         ...(err.fields ? { fields: err.fields } : {}),
+        ...(err.conflict ? { conflict: err.conflict } : {}),
       },
     };
     headers = err.headers;

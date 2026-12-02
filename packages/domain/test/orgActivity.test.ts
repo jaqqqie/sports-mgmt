@@ -102,6 +102,14 @@ describe("org activity rendering [FR-022]", () => {
       "admin.mfa_enrolled",
       "admin.mfa_reset",
       "admin.mfa_locked_out",
+      "season.created",
+      "season.updated",
+      "season.archived",
+      "season.restored",
+      "season.deleted",
+      "division.added",
+      "division.updated",
+      "division.removed",
     ];
     for (const action of actions) {
       for (const actor of [hal, { kind: "operator" }, { kind: "system" }] as const) {
@@ -110,5 +118,207 @@ describe("org activity rendering [FR-022]", () => {
       }
     }
     expect(orgActivitySentence({ actor: hal, action: "weird" })).toBe("Hal Ng made a change");
+  });
+});
+
+describe("season and division activity [004 FR-013]", () => {
+  const season = { name: "Fall 2027" };
+  const s = (item: Parameters<typeof orgActivitySentence>[0]) => orgActivitySentence(item);
+
+  it("season.created, plain and copied", () => {
+    expect(s({ actor: hal, action: "season.created", season: { name: "Fall 2027" } })).toBe(
+      "Hal Ng created Fall 2027",
+    );
+    expect(
+      s({
+        actor: hal,
+        action: "season.created",
+        season: { name: "Fall 2028" },
+        copied: { fromName: "Fall 2027", divisionCount: 4 },
+      }),
+    ).toBe("Hal Ng created Fall 2028 (copied 4 divisions from Fall 2027)");
+    expect(
+      s({
+        actor: me,
+        action: "season.created",
+        season: { name: "Fall 2028" },
+        copied: { fromName: "Fall 2027", divisionCount: 1 },
+      }),
+    ).toBe("You created Fall 2028 (copied 1 division from Fall 2027)");
+  });
+
+  it("season.updated, one change", () => {
+    expect(
+      s({
+        actor: hal,
+        action: "season.updated",
+        season: { name: "Fall 2027 Tackle" },
+        changes: [{ field: "name", before: "Fall 2027", after: "Fall 2027 Tackle" }],
+      }),
+    ).toBe("Hal Ng renamed Fall 2027 to Fall 2027 Tackle");
+    expect(
+      s({
+        actor: hal,
+        action: "season.updated",
+        season,
+        changes: [{ field: "endDate", before: "2027-11-14", after: "2027-11-21" }],
+      }),
+    ).toBe("Hal Ng changed Fall 2027's end date from Nov 14, 2027 to Nov 21, 2027");
+    expect(
+      s({
+        actor: hal,
+        action: "season.updated",
+        season,
+        changes: [{ field: "startDate", before: "2027-08-03", after: "2027-08-10" }],
+      }),
+    ).toBe("Hal Ng changed Fall 2027's start date from Aug 3, 2027 to Aug 10, 2027");
+    expect(
+      s({
+        actor: hal,
+        action: "season.updated",
+        season,
+        changes: [{ field: "ageAsOf", before: "2027-09-01", after: "2027-08-01" }],
+      }),
+    ).toBe("Hal Ng changed Fall 2027's “as of” date from Sep 1, 2027 to Aug 1, 2027");
+    expect(
+      s({
+        actor: hal,
+        action: "season.updated",
+        season,
+        changes: [{ field: "sport", before: "tackle_football", after: "flag_football" }],
+      }),
+    ).toBe("Hal Ng changed Fall 2027's sport from Tackle football to Flag football");
+  });
+
+  it("season.updated, several changes", () => {
+    expect(
+      s({
+        actor: hal,
+        action: "season.updated",
+        season,
+        changes: [
+          { field: "startDate", before: "2027-08-03", after: "2027-08-10" },
+          { field: "endDate", before: "2027-11-14", after: "2027-11-21" },
+        ],
+      }),
+    ).toBe("Hal Ng changed Fall 2027's start date and end date");
+    expect(
+      s({
+        actor: hal,
+        action: "season.updated",
+        season: { name: "Fall 2027 Flag" },
+        changes: [
+          { field: "name", before: "Fall 2027", after: "Fall 2027 Flag" },
+          { field: "sport", before: "tackle_football", after: "flag_football" },
+          { field: "endDate", before: "2027-11-14", after: "2027-11-21" },
+        ],
+      }),
+    ).toBe("Hal Ng changed Fall 2027 Flag's name, sport and end date");
+  });
+
+  it("archived, restored, deleted", () => {
+    expect(s({ actor: hal, action: "season.archived", season: { name: "Fall 2026" } })).toBe(
+      "Hal Ng archived Fall 2026",
+    );
+    expect(s({ actor: hal, action: "season.restored", season: { name: "Fall 2026" } })).toBe(
+      "Hal Ng restored Fall 2026",
+    );
+    expect(s({ actor: me, action: "season.deleted", season: { name: "Spring 2027 Flag" } })).toBe(
+      "You deleted Spring 2027 Flag",
+    );
+  });
+
+  it("division.added and removed", () => {
+    expect(s({ actor: hal, action: "division.added", season, division: { name: "3rd–4th" } })).toBe(
+      "Hal Ng added 3rd–4th to Fall 2027",
+    );
+    expect(s({ actor: hal, action: "division.removed", season, division: { name: "5th" } })).toBe(
+      "Hal Ng removed 5th from Fall 2027",
+    );
+  });
+
+  it("division.updated, one change", () => {
+    const base = {
+      actor: { kind: "adult", name: "Marcus Lee", isMe: false },
+      action: "division.updated",
+      season: { name: "Fall 2028" },
+    } as const;
+    expect(
+      s({
+        ...base,
+        division: { name: "5th" },
+        changes: [{ field: "weightLimitLb", before: 120, after: 125 }],
+      }),
+    ).toBe("Marcus Lee changed 5th's weight limit from 120 to 125 lb (Fall 2028)");
+    expect(
+      s({
+        ...base,
+        division: { name: "5th" },
+        changes: [{ field: "weightLimitLb", before: null, after: 125 }],
+      }),
+    ).toBe("Marcus Lee changed 5th's weight limit from no limit to 125 lb (Fall 2028)");
+    expect(
+      s({
+        ...base,
+        division: { name: "5th" },
+        changes: [{ field: "weightLimitLb", before: 120, after: null }],
+      }),
+    ).toBe("Marcus Lee changed 5th's weight limit from 120 lb to no limit (Fall 2028)");
+    expect(
+      s({
+        ...base,
+        division: { name: "3rd–4th" },
+        changes: [
+          {
+            field: "range",
+            before: { basis: "grade", from: 3, to: 4 },
+            after: { basis: "grade", from: 3, to: 5 },
+          },
+        ],
+      }),
+    ).toBe("Marcus Lee changed 3rd–4th's grades from Grades 3–4 to Grades 3–5 (Fall 2028)");
+    expect(
+      s({
+        ...base,
+        division: { name: "8U" },
+        changes: [
+          {
+            field: "range",
+            before: { basis: "age", from: 7, to: 8 },
+            after: { basis: "age", from: 7, to: 9 },
+          },
+        ],
+      }),
+    ).toBe("Marcus Lee changed 8U's ages from Ages 7–8 to Ages 7–9 (Fall 2028)");
+    expect(
+      s({
+        ...base,
+        division: { name: "5th Grade" },
+        changes: [{ field: "name", before: "5th", after: "5th Grade" }],
+      }),
+    ).toBe("Marcus Lee renamed 5th to 5th Grade (Fall 2028)");
+  });
+
+  it("division.updated, several changes", () => {
+    expect(
+      s({
+        actor: { kind: "adult", name: "Marcus Lee", isMe: false },
+        action: "division.updated",
+        season: { name: "Fall 2028" },
+        division: { name: "5th" },
+        changes: [
+          { field: "name", before: "5th Grade", after: "5th" },
+          { field: "weightLimitLb", before: 120, after: 125 },
+        ],
+      }),
+    ).toBe("Marcus Lee changed 5th's name and weight limit (Fall 2028)");
+  });
+
+  it("falls back to plain words when names are missing", () => {
+    expect(s({ actor: hal, action: "season.created" })).toBe("Hal Ng created a season");
+    expect(s({ actor: hal, action: "division.added" })).toBe("Hal Ng added a division to a season");
+    expect(s({ actor: hal, action: "division.removed" })).toBe(
+      "Hal Ng removed a division from a season",
+    );
   });
 });

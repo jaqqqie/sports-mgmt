@@ -9,7 +9,7 @@ import { createFakeDevice } from "./device";
 
 export interface RouterImpl {
   calls: Array<{
-    method: "push" | "replace" | "navigate" | "back" | "dismiss" | "dismissAll";
+    method: "push" | "replace" | "navigate" | "dismissTo" | "back" | "dismiss" | "dismissAll";
     href: string | null;
   }>;
 }

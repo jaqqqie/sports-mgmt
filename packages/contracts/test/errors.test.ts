@@ -9,8 +9,8 @@ import {
 } from "../src/errors.js";
 
 describe("errors", () => {
-  it("SM001..SM021 all mapped", () => {
-    expect(SM_CODES).toHaveLength(21);
+  it("SM001..SM027 all mapped", () => {
+    expect(SM_CODES).toHaveLength(27);
     for (const c of SM_CODES) expect(SM_MAPPING[c]).toBeDefined();
   });
   it("SM mapping statuses agree with public code statuses", () => {
@@ -36,13 +36,44 @@ describe("errors", () => {
     expect(HTTP_STATUS_BY_ERROR_CODE.mfa_invalid).toBe(422);
     expect(API_ERROR_CODES).not.toContain("recovery_code_invalid");
     expect(HTTP_STATUS_BY_ERROR_CODE.mfa_locked).toBe(429);
-    expect(API_ERROR_CODES).toHaveLength(23);
+    expect(API_ERROR_CODES).toHaveLength(29);
+  });
+  it("004 codes map to the contracts/api.md statuses", () => {
+    expect(SM_MAPPING.SM022).toEqual({ name: "edit_conflict", code: "edit_conflict", status: 409 });
+    expect(SM_MAPPING.SM023).toEqual({ name: "gone", code: "gone", status: 410 });
+    expect(SM_MAPPING.SM024).toEqual({ name: "name_taken", code: "name_taken", status: 409 });
+    expect(SM_MAPPING.SM025).toEqual({
+      name: "division_limit",
+      code: "division_limit",
+      status: 409,
+    });
+    expect(SM_MAPPING.SM026).toEqual({
+      name: "season_archived",
+      code: "season_archived",
+      status: 409,
+    });
+    expect(SM_MAPPING.SM027).toEqual({
+      name: "season_not_empty",
+      code: "season_not_empty",
+      status: 409,
+    });
+    for (const c of [
+      "edit_conflict",
+      "name_taken",
+      "division_limit",
+      "season_archived",
+      "season_not_empty",
+    ]) {
+      expect(HTTP_STATUS_BY_ERROR_CODE[c as keyof typeof HTTP_STATUS_BY_ERROR_CODE]).toBe(409);
+    }
+    expect(HTTP_STATUS_BY_ERROR_CODE.gone).toBe(410);
   });
   it("isSmCode", () => {
     expect(isSmCode("SM007")).toBe(true);
     expect(isSmCode("SM016")).toBe(true);
     expect(isSmCode("SM021")).toBe(true);
-    expect(isSmCode("SM022")).toBe(false);
+    expect(isSmCode("SM027")).toBe(true);
+    expect(isSmCode("SM028")).toBe(false);
     expect(isSmCode(7)).toBe(false);
   });
   it("error envelope round-trips", () => {

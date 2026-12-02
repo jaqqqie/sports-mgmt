@@ -19,6 +19,7 @@ import { meRoutes } from "./routes/me.js";
 import { mfaRoutes } from "./routes/mfa.js";
 import { noticesRoutes } from "./routes/notices.js";
 import { pushRegistrationRoutes } from "./routes/push-registrations.js";
+import { seasonsRoutes } from "./routes/seasons.js";
 
 /**
  * The app factory (plan: injected deps; tests build their own). Every `/v1` route runs
@@ -49,6 +50,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   v1.route("/", mfaRoutes(deps));
   v1.route("/", adminInviteRoutes(deps));
   v1.route("/", adminRoutes(deps));
+  v1.route("/", seasonsRoutes(deps));
   app.route("/v1", v1);
 
   return app;

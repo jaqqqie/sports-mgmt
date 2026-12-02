@@ -1,0 +1,42 @@
+# 004: phone checks not yet run
+
+Simulator and Maestro runs were paused by the user on 2026-12-01. 004 merged on `VERIFY_E2E=0 scripts/verify` plus
+`e2e:validate` (user decision Q1). Everything below runs **first** when runs resume; it closes release blocker 16.
+
+## 0. Before anything
+
+- [ ] Rebuild the iOS and Android dev clients: 004 adds the native module `@react-native-community/datetimepicker` 9.2.1 (Expo SDK 58's pin; no config plugin).
+- [ ] Confirm T070's flows exist and `pnpm --filter @sm/e2e e2e:validate` is green (they are written after PR #4 / 003 merges).
+
+## 1. Flows (both phones; `scripts/verify --flows admin-seasons,a11y-03`)
+
+| Flow | Covers | Result |
+|---|---|---|
+| `admin-seasons-us1-01-create-empty` | US1-1..5, SC-002 | |
+| `admin-seasons-us1-02-validation` | US1-6 | |
+| `admin-seasons-us1-03-status-order` | US1-7, two seasons at once | |
+| `admin-seasons-us2-01-copy` | US2-1..4, SC-001 | |
+| `admin-seasons-us3-01-edit-remove` | US3-1..3 | |
+| `admin-seasons-us3-02-archive-restore-delete` | US3-4, US3-5; Archive/Delete return to the org page (one org **and** two orgs) | |
+| `admin-seasons-us3-03-conflict` | US3-6, FR-014 | |
+| `admin-seasons-nav-01-wizard` | step-2 Back keeps entries; Cancel discard; **Admin tab leaves without the discard dialog** | |
+| `admin-seasons-nav-02-removed-while-open` | removed while open → message → Kids; season deleted by a co-admin → back to the org page without a second copy of it | |
+| `admin-seasons-edge-limit` | 30 divisions | |
+| `a11y-03-seasons-tour` | SC-005, dark + largest text | |
+
+## 2. Timings (recorded pass, second run only)
+
+- [ ] SC-001 (copy a season) and SC-002 (reach a season in two taps) into `verification/timings.md`.
+
+## 3. Native date picker, by hand
+
+- [ ] (a) iOS inline calendar in its sheet and the Android dialog: open, select, cancel.
+- [ ] (b) VoiceOver and TalkBack read the label, the value, the "Opens a calendar" hint and the days, and can pick a day.
+- [ ] (c) Largest Dynamic Type / font scale: sheet and calendar not clipped (the sheet scrolls), light and dark.
+- [ ] (d) Phone set to UTC+13 and to UTC−10: the chosen calendar day is stored unchanged.
+- [ ] (e) `_lib/pick-date.yaml` drives the calendar; if not, switch on the e2e text-entry alias (plan R6).
+
+## 4. Also unproven without a device
+
+- The iOS swipe-back on wizard step 2 (plan R5; fallback `gestureEnabled: false`).
+- Scroll position kept on Back to the season page (jest checks focus only).

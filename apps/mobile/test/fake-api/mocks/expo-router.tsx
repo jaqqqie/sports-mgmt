@@ -6,7 +6,7 @@ import { harness, normaliseHref } from "../harness";
 type Href = string | { pathname: string; params?: Record<string, string | undefined> };
 
 const record = (
-  method: "push" | "replace" | "navigate" | "back" | "dismiss" | "dismissAll",
+  method: "push" | "replace" | "navigate" | "dismissTo" | "back" | "dismiss" | "dismissAll",
   href: Href | null,
 ) => {
   harness.router.calls.push({ method, href: href === null ? null : normaliseHref(href) });
@@ -16,7 +16,7 @@ export const router = {
   push: (href: Href) => record("push", href),
   replace: (href: Href) => record("replace", href),
   navigate: (href: Href) => record("navigate", href),
-  dismissTo: (href: Href) => record("navigate", href),
+  dismissTo: (href: Href) => record("dismissTo", href),
   back: () => record("back", null),
   dismiss: () => record("dismiss", null),
   dismissAll: () => record("dismissAll", null),

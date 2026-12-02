@@ -103,7 +103,7 @@ function yearsAgoIso(years: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export async function createWorld(): Promise<World> {
+export async function createWorld(opts: { limiterNow?: () => number } = {}): Promise<World> {
   const stack = readStackEnv();
 
   // The API connects as `api_service` with a password made up for this run and set through the owner URL.
@@ -191,7 +191,7 @@ export async function createWorld(): Promise<World> {
       issuer,
       getKey: createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks.json`)),
     }),
-    limiter: createRateLimiter(),
+    limiter: createRateLimiter(opts.limiterNow ? { now: opts.limiterNow } : {}),
     authAdmin,
     kickDispatcher: () => dispatcher.kick(), // a no-op: the loop is never started in tests
     logWrite,

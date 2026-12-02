@@ -13,27 +13,9 @@ const MONTHS = [
   "Nov",
   "Dec",
 ] as const;
-const MONTHS_LONG = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-] as const;
 
-/** `YYYY-MM-DD` as "April 2, 2016". Read as a calendar date: no time zone shift. */
-export function formatDate(isoDate: string): string {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  const month = MONTHS_LONG[(m ?? 1) - 1];
-  return month && y && d ? `${month} ${d}, ${y}` : isoDate;
-}
+/** `YYYY-MM-DD` as "April 2, 2016" (a calendar date: no time zone shift). Lives in `@sm/domain`; re-exported for callers here. */
+export { formatDate } from "@sm/domain";
 
 /** An instant as "Nov 28, 6:00 PM" in the phone's time zone; the year is added when it is not this year. */
 export function formatWhen(iso: string, now: number = Date.now()): string {

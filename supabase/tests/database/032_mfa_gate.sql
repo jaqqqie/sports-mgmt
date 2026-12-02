@@ -144,7 +144,9 @@ select is(tests.q($$select count(*) from tests.gate_cmds('Chargers', 'lee', 'mia
   '[SC-005] the table below drives 9 admin commands and 9 org reads');
 select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = 'app'::regnamespace and p.prosrc like '%require_org_admin_mfa%'
                          and p.proname not in ('require_org_admin_mfa','org_activity','create_admin_invite','reshare_admin_invite','revoke_admin_invite',
-                                               'get_admin_acceptance','confirm_admin_acceptance','reject_admin_acceptance','remove_admin','leave_org','reset_admin_mfa')$$),
+                                               'get_admin_acceptance','confirm_admin_acceptance','reject_admin_acceptance','remove_admin','leave_org','reset_admin_mfa',
+                                               'create_season','update_season','archive_season','restore_season','delete_season',
+                                               'add_division','update_division','remove_division')$$),
   '<none>', '[SC-005, FR-006] no other app function demands the MFA gate: the table covers every function that does (a new admin command must be added here)');
 select is(tests.qrows($$select n from unnest(array['create_admin_invite','reshare_admin_invite','revoke_admin_invite','get_admin_acceptance',
                            'confirm_admin_acceptance','reject_admin_acceptance','remove_admin','leave_org','reset_admin_mfa']) n
@@ -268,11 +270,11 @@ select is(r.code, '0', format('[US3-4, SC-005] hal''s revoked session reads zero
 select is(r.code, 'none', format('[FR-006, SC-005] control: hal (passkey, fresh): %s succeeds', r.name))
   from tests.gate_run('control', 'hal', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'cmd' order by r.name;
 -- hand computation (data-model 002 §9): hal's fresh orgs {Chargers}: organization 1, league 1; membership of others: ida, kim = 2;
--- admin_invite = admin_invite_v = admin_invite_contact = 5 (hal, ida_o1, kim, lee, mia); audit entries with an org = 16;
+-- admin_invite = admin_invite_v = admin_invite_contact = 5 (hal, ida_o1, kim, lee, mia); audit entries with an org = 16 + 6 season entries (004 seed) = 22;
 -- mfa_factor of others: ida = 1 (kim is no longer a co-admin); adult of others: ida = 1
 select is(r.code, case r.name when 'organization' then '1' when 'league' then '1' when 'membership_of_others' then '2'
                               when 'admin_invite' then '5' when 'admin_invite_v' then '5' when 'admin_invite_contact' then '5'
-                              when 'audit_org_entries' then '16' when 'mfa_factor_of_others' then '1' when 'adult_of_others' then '1' end,
+                              when 'audit_org_entries' then '22' when 'mfa_factor_of_others' then '1' when 'adult_of_others' then '1' end,
           format('[FR-006, SC-005] control: hal reads his organization''s rows: %s', r.name))
   from tests.gate_run('control', 'hal', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'read' order by r.name;
 select is(r.code, 'none', format('[FR-007, SC-005] control: ida (authenticator app, amr method ''totp''): %s succeeds', r.name))
@@ -281,7 +283,7 @@ select is(r.code, 'none', format('[FR-007, SC-005] boundary: a check 7 days - 1 
   from tests.gate_run('boundary_fresh', 'hal', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'cmd' order by r.name;
 select is(r.code, case r.name when 'organization' then '1' when 'league' then '1' when 'membership_of_others' then '2'
                               when 'admin_invite' then '5' when 'admin_invite_v' then '5' when 'admin_invite_contact' then '5'
-                              when 'audit_org_entries' then '16' when 'mfa_factor_of_others' then '1' when 'adult_of_others' then '1' end,
+                              when 'audit_org_entries' then '22' when 'mfa_factor_of_others' then '1' when 'adult_of_others' then '1' end,
           format('[FR-007, SC-005] boundary: a check 7 days - 1 s old reads the organization''s rows: %s', r.name))
   from tests.gate_run('boundary_fresh', 'hal', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'read' order by r.name;
 

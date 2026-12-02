@@ -12,6 +12,7 @@
     "test:unit": "jest --passWithNoTests=false"
   },
   "dependencies": {
+    "@react-native-community/datetimepicker": "9.2.1",
     "@sm/contracts": "workspace:*",
     "@sm/domain": "workspace:*",
     "@sm/test-authenticator": "workspace:*",

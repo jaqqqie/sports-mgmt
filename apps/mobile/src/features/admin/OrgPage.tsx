@@ -5,6 +5,7 @@ import { useFocusWhenReady } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
 import { useOriginBack } from "@/features/notices/useOriginBack";
+import { SeasonsCard } from "@/features/seasons/SeasonsCard";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { Button, Card, Heading, Screen, Text } from "@/ui";
 import { ActivityCard } from "./ActivityCard";
@@ -13,8 +14,9 @@ import { InviteRowActions } from "./InviteRowActions";
 import { useOrg } from "./useAdminQueries";
 
 /**
- * Org page 5A, one scroll (spec "Visual design"): the org's name and league, the Admins card (admins, open
- * invites, "Invite a co-admin"), then the Activity card. While the org has one admin and no open invite, a backup-admin card comes first (FR-011). Used as the Admin root for an admin of one org
+ * Org page 5A, one scroll (spec "Visual design"): the org's name and league, the Seasons card (004, SI-1), the Admins
+ * card (admins, open invites, "Invite a co-admin"), then the Activity card. While the org has one admin and no open
+ * invite, a backup-admin card comes first (FR-011). Used as the Admin root for an admin of one org
  * (`root`: no native header, so it keeps clear of the status bar) and as the pushed `[orgId]` route.
  * Focus: the org name heading. Re-pressing the Admin tab scrolls to the top.
  */
@@ -56,6 +58,23 @@ export function OrgPage({ orgId, root = false }: { orgId: string; root?: boolean
               />
             </Card>
           ) : null}
+          <SeasonsCard
+            seasons={data.seasons}
+            go={{
+              openSeason: (seasonId) =>
+                router.push({
+                  pathname: "/(tabs)/admin/[orgId]/seasons/[seasonId]",
+                  params: { orgId, seasonId },
+                }),
+              newSeason: () =>
+                router.push({ pathname: "/(tabs)/admin/[orgId]/seasons/new", params: { orgId } }),
+              openArchived: () =>
+                router.push({
+                  pathname: "/(tabs)/admin/[orgId]/seasons/archived",
+                  params: { orgId },
+                }),
+            }}
+          />
           <AdminsCard
             org={data}
             go={{

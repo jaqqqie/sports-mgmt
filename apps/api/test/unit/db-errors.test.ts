@@ -40,6 +40,24 @@ describe("SQLSTATE -> HTTP [data-model §6]", () => {
     });
   });
 
+  it("[004 FR-006] SM024 sets fields.name = taken; the other 004 codes carry no fields", () => {
+    expect(mapDbError({ code: "SM024" })).toMatchObject({
+      status: 409,
+      error: { code: "name_taken", fields: { name: "taken" } },
+    });
+    for (const [sm, status, code] of [
+      ["SM022", 409, "edit_conflict"],
+      ["SM023", 410, "gone"],
+      ["SM025", 409, "division_limit"],
+      ["SM026", 409, "season_archived"],
+      ["SM027", 409, "season_not_empty"],
+    ] as const) {
+      const out = mapDbError({ code: sm, message: "x" });
+      expect(out).toMatchObject({ status, error: { code } });
+      expect(out.error.fields).toBeUndefined();
+    }
+  });
+
   it.each(["SM012", "SM013", "SM014"])(
     "%s (a bug: an invariant was hit) is a 500 internal",
     (sm) => {

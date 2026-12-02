@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from "hono";
-import { routePath } from "hono/route";
+import { matchedRoutes } from "hono/route";
 import pino from "pino";
 import { vars } from "../context.js";
 
@@ -11,10 +11,16 @@ export function createLogger(sink: LogSink, level = "info"): pino.Logger {
   return pino({ level }, sink);
 }
 
-/** The route PATTERN (e.g. /v1/children/:childId). An unmatched request never logs its raw path. */
+/**
+ * The route PATTERN (e.g. /v1/children/:childId) of the handler that answers. Hono's matched list
+ * also holds later routes that match but never run (/seasons/:seasonId behind /seasons/archived),
+ * so take the FIRST non-wildcard match: registration order is dispatch order, and a request that a
+ * middleware rejects (401) still names the route it was bound for. Wildcards are middleware only;
+ * an unmatched request never logs its raw path.
+ */
 function routePattern(c: Parameters<MiddlewareHandler>[0]): string {
-  const p = routePath(c, -1);
-  return p === "" || p.endsWith("*") ? "unmatched" : p;
+  const p = matchedRoutes(c).find((r) => !r.path.endsWith("*"))?.path ?? "";
+  return p === "" ? "unmatched" : p;
 }
 
 /**

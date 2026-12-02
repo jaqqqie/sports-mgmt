@@ -10,12 +10,16 @@ import type { Actor, World } from "./_harness.js";
 import {
   addCoAdmin,
   addCoAdminWithMfa,
+  addDivision,
   ageMfaCheck,
   createOrg,
+  createSeason,
+  divisionBody,
   expectError,
   inviteCoAdmin,
   makeFirstAdmin,
   parsed,
+  seasonBody,
   setUpFirstAdmin,
   totpCode,
 } from "./_util.js";
@@ -35,6 +39,9 @@ interface Scene {
   allyMembershipId: string;
   pendingInviteId: string;
   awaitingInviteId: string;
+  /** 004: a season of the org with one division, made by the owner */
+  seasonId: string;
+  divisionId: string;
 }
 /** A fresh org per case (an org holds at most 10 admins plus open invites): owner, a checked ally, two open invites. */
 async function buildScene(): Promise<Scene> {
@@ -49,16 +56,25 @@ async function buildScene(): Promise<Scene> {
   const pending = await inviteCoAdmin(owner, org.orgId, pendingPerson);
   const awaiting = await inviteCoAdmin(owner, org.orgId, awaitingPerson);
   await awaitingPerson.post("/v1/admin-invites/accept", { token: awaiting.token });
+  const season = await createSeason(owner, org.orgId, { name: `Gate ${tag}` });
+  const withDivision = await addDivision(owner, org.orgId, season.id, { name: "Gate div" });
   return {
     orgId: org.orgId,
     owner,
     allyMembershipId: allyAdded.membershipId,
     pendingInviteId: pending.inviteId,
     awaitingInviteId: awaiting.inviteId,
+    seasonId: season.id,
+    divisionId: (withDivision.divisions[0] as { id: string }).id,
   };
 }
 
-type Route = { name: string; method: "GET" | "POST"; path: (s: Scene) => string; body?: unknown };
+type Route = {
+  name: string;
+  method: "GET" | "POST" | "PATCH";
+  path: (s: Scene) => string;
+  body?: unknown;
+};
 const ROUTES: Route[] = [
   { name: "list orgs", method: "GET", path: () => "/v1/admin/orgs" },
   { name: "org page", method: "GET", path: (s) => `/v1/admin/orgs/${s.orgId}` },
@@ -106,6 +122,70 @@ const ROUTES: Route[] = [
     path: (s) => `/v1/admin/invites/${s.awaitingInviteId}/confirm`,
   },
   { name: "reject", method: "POST", path: (s) => `/v1/admin/invites/${s.awaitingInviteId}/reject` },
+  // 004 (FR-011, SC-003): the 11 season routes, with valid bodies so only the gate can refuse them
+  {
+    name: "archived seasons",
+    method: "GET",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/archived`,
+  },
+  {
+    name: "copy sources",
+    method: "GET",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/copy-sources`,
+  },
+  {
+    name: "create season",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons`,
+    body: seasonBody({ name: "Gate Test Season" }),
+  },
+  {
+    name: "season page",
+    method: "GET",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}`,
+  },
+  {
+    name: "edit season",
+    method: "PATCH",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}`,
+    body: { name: "Gate Renamed", expectedVersion: 1 },
+  },
+  {
+    name: "archive season",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}/archive`,
+    body: { expectedVersion: 1 },
+  },
+  {
+    name: "restore season",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}/restore`,
+    body: { expectedVersion: 1 },
+  },
+  {
+    name: "delete season",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}/delete`,
+    body: { expectedVersion: 1 },
+  },
+  {
+    name: "add division",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}/divisions`,
+    body: divisionBody({ name: "Gate Added" }),
+  },
+  {
+    name: "edit division",
+    method: "PATCH",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}/divisions/${s.divisionId}`,
+    body: { name: "Gate Div Renamed", expectedVersion: 1 },
+  },
+  {
+    name: "remove division",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}/divisions/${s.divisionId}/remove`,
+    body: { expectedVersion: 1 },
+  },
 ];
 
 /** What the org looks like to its admins, for "nothing half-applied". */
@@ -125,6 +205,15 @@ async function snapshot(scene: Scene): Promise<string> {
     ),
     await w.sql(
       "select adult_id, status::text from app.mfa_factor where adult_id in (select adult_id from app.membership where organization_id = $1) order by id",
+      [scene.orgId],
+    ),
+    // 004: seasons and divisions exactly as they were
+    await w.sql(
+      "select id, name, version, archived_at from app.season where organization_id = $1 order by id",
+      [scene.orgId],
+    ),
+    await w.sql(
+      "select id, name, version from app.division where organization_id = $1 order by id",
       [scene.orgId],
     ),
   ]);
@@ -238,6 +327,12 @@ describe("[SC-005] an admin without a fresh check is refused on every admin rout
     const scene = await buildScene();
     expect((await scene.owner.get("/v1/admin/orgs")).status).toBe(200);
     expect((await scene.owner.get(`/v1/admin/orgs/${scene.orgId}`)).status).toBe(200);
+    expect(
+      (await scene.owner.get(`/v1/admin/orgs/${scene.orgId}/seasons/${scene.seasonId}`)).status,
+    ).toBe(200);
+    expect((await scene.owner.get(`/v1/admin/orgs/${scene.orgId}/seasons/archived`)).status).toBe(
+      200,
+    );
     expect(
       (await scene.owner.get(`/v1/admin/orgs/${scene.orgId}/admins/${scene.allyMembershipId}`))
         .status,

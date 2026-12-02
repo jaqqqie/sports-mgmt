@@ -1,22 +1,45 @@
 import { usePreventRemove } from "expo-router";
-import { type ReactNode, useCallback, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/ui";
+import { clearLeavingViaTab, isLeavingViaTab } from "./leaveViaTab";
 
 /**
  * Discard confirmation for forms (navigation contract: Add child, Edit child, Invite, Edit my profile):
  * while `dirty`, leaving asks "Discard?" (`discard-dialog`, `discard-confirm`, `discard-cancel`).
  * `markSaved()` before navigating away after a successful save lets that exit through (`repeat()`).
+ * `copy` replaces the dialog's title and message (the new-season wizard asks "Discard this season?").
+ * `intercept` runs first when leaving is attempted: return true when it handled the attempt itself (the wizard's
+ * step 2 goes back to step 1), so neither the dialog nor the exit happens. Tapping the Admin tab leaves without asking (`leaveViaTab.ts`).
  */
-export function useDiscardGuard(dirty: boolean): { dialog: ReactNode; markSaved: () => void } {
+export type DiscardCopy = { title: string; message: string };
+
+export type DiscardOptions = { copy?: DiscardCopy; intercept?: () => boolean };
+
+export function useDiscardGuard(
+  dirty: boolean,
+  { copy, intercept }: DiscardOptions = {},
+): { dialog: ReactNode; markSaved: () => void } {
   const [open, setOpen] = useState(false);
   const pending = useRef<(() => void) | null>(null);
   const saved = useRef(false);
+
+  // A mark left by an earlier screen or test must not skip this guard's dialog (it is also cleared on unmount).
+  useEffect(() => {
+    clearLeavingViaTab();
+    return clearLeavingViaTab;
+  }, []);
 
   usePreventRemove(dirty, ({ repeat }) => {
     if (saved.current) {
       repeat();
       return;
     }
+    if (isLeavingViaTab()) {
+      clearLeavingViaTab();
+      repeat();
+      return;
+    }
+    if (intercept?.()) return;
     pending.current = repeat;
     setOpen(true);
   });
@@ -29,8 +52,8 @@ export function useDiscardGuard(dirty: boolean): { dialog: ReactNode; markSaved:
     <ConfirmDialog
       visible={open}
       testIDPrefix="discard"
-      title="Discard changes?"
-      message="What you typed hasn’t been saved."
+      title={copy?.title ?? "Discard changes?"}
+      message={copy?.message ?? "What you typed hasn’t been saved."}
       confirmLabel="Discard"
       cancelLabel="Keep editing"
       destructive

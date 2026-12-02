@@ -2,6 +2,7 @@ import { z } from "zod";
 import { CursorQuery, IsoDateTime, Name, Uuid } from "./common.js";
 import { InviteContact, TokenRequest } from "./invites.js";
 import { MfaMethod } from "./mfa.js";
+import { DivisionBasis, SeasonsSummary } from "./seasons.js";
 
 // --- Invitee side (no admin role or MFA needed) ---
 
@@ -94,6 +95,14 @@ export const ORG_AUDIT_ACTIONS = [
   "admin.mfa_enrolled",
   "admin.mfa_reset",
   "admin.mfa_locked_out",
+  "season.created",
+  "season.updated",
+  "season.archived",
+  "season.restored",
+  "season.deleted",
+  "division.added",
+  "division.updated",
+  "division.removed",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;
@@ -105,21 +114,45 @@ export const OrgActivityActor = z.discriminatedUnion("kind", [
 ]);
 export type OrgActivityActor = z.infer<typeof OrgActivityActor>;
 
+export const ActivityChangeField = z.enum([
+  "name",
+  "sport",
+  "startDate",
+  "endDate",
+  "ageAsOf",
+  "range",
+  "weightLimitLb",
+]);
+export type ActivityChangeField = z.infer<typeof ActivityChangeField>;
+export const ActivityRange = z.object({
+  basis: DivisionBasis,
+  from: z.number().int(),
+  to: z.number().int(),
+});
+export const ActivityChangeValue = z.union([z.string(), z.number().int(), ActivityRange]);
+export type ActivityChangeValue = z.infer<typeof ActivityChangeValue>;
+
 export const OrgActivityItem = z.object({
   id: z.string(),
   at: IsoDateTime,
   actor: OrgActivityActor,
   action: OrgAuditAction,
   subject: z.object({ name: z.string() }).nullable(),
-  /** Renames only; no contact values or secrets ever. */
+  /** Renames and season/division field changes; no contact values or secrets ever. */
   changes: z.array(
     z.object({
-      field: z.literal("name"),
-      before: z.string().nullable().optional(),
-      after: z.string().nullable().optional(),
+      field: ActivityChangeField,
+      before: ActivityChangeValue.nullable().optional(),
+      after: ActivityChangeValue.nullable().optional(),
     }),
   ),
   method: MfaMethod.nullable(),
+  /** Season and division actions only. */
+  season: z.object({ name: z.string() }).nullable(),
+  /** Division actions only. */
+  division: z.object({ name: z.string() }).nullable(),
+  /** `season.created` by copy only. */
+  copied: z.object({ fromName: z.string(), divisionCount: z.number().int() }).nullable(),
 });
 export type OrgActivityItem = z.infer<typeof OrgActivityItem>;
 
@@ -132,6 +165,7 @@ export const OrgDetail = z.object({
   limits: z.object({ maxAdminsAndInvites: z.number().int(), used: z.number().int() }),
   activity: z.array(OrgActivityItem),
   can: z.object({ invite: z.boolean(), leave: z.boolean() }),
+  seasons: SeasonsSummary,
 });
 export type OrgDetail = z.infer<typeof OrgDetail>;
 

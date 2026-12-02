@@ -10,9 +10,11 @@ import type {
   AdminRow,
   OrgActivityItem,
   OrgDetail,
+  SeasonDetail,
 } from "@sm/contracts";
 import type { FakeWorld } from "../_helpers";
 import { created, fail, noContent, ok, type RouteTable } from "./engine";
+import { DEFAULT_TODAY, seasonsSummary } from "./seasons";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX = 10;
@@ -28,6 +30,10 @@ export interface AdminWorld {
   lookups: Record<string, AdminInviteLookupResponse>;
   /** What `POST /v1/admin-invites/accept` answers for a token that is `valid` (default `awaiting_confirmation`). */
   acceptAnswer?: "admin" | "awaiting_confirmation";
+  /** 004: each org's seasons (with their divisions) by org id (`fake-api/seasons.ts`). Absent: `OrgDetail.seasons` is the fixture's. */
+  seasons?: Record<string, SeasonDetail[]>;
+  /** 004: the orgs' "today" as `YYYY-MM-DD` (default "2027-08-10"); status and "ended" follow it. */
+  today?: string;
 }
 
 export const emptyAdminWorld = (): AdminWorld => ({
@@ -37,13 +43,19 @@ export const emptyAdminWorld = (): AdminWorld => ({
   lookups: {},
 });
 
-/** `limits` and `can` as the service computes them. */
-export function recomputeOrg(org: OrgDetail): OrgDetail {
+/**
+ * `limits`, `can` and `seasons` as the service computes them. `seasons` comes from the world's seasons when the
+ * world has any (`AdminWorld.seasons`), else the fixture's own summary stays.
+ */
+export function recomputeOrg(org: OrgDetail, world?: AdminWorld): OrgDetail {
   const used = org.admins.length + org.openInvites.length;
   return {
     ...org,
     limits: { maxAdminsAndInvites: MAX, used },
     can: { invite: used < MAX, leave: org.admins.length > 1 },
+    seasons: world?.seasons
+      ? seasonsSummary(world.seasons[org.id] ?? [], world.today ?? DEFAULT_TODAY)
+      : org.seasons,
   };
 }
 
@@ -54,7 +66,7 @@ const adminWorld = (world: FakeWorld): AdminWorld => {
 
 function replaceOrg(world: FakeWorld, next: OrgDetail): OrgDetail {
   const w = adminWorld(world);
-  const updated = recomputeOrg(next);
+  const updated = recomputeOrg(next, w);
   w.orgs = w.orgs.map((o) => (o.id === updated.id ? updated : o));
   return updated;
 }
@@ -113,8 +125,9 @@ export function installAdmin(t: RouteTable): void {
   );
 
   t.route("GET", "/v1/admin/orgs/:orgId", ({ world, params }) => {
-    const org = adminWorld(world).orgs.find((o) => o.id === params.orgId);
-    return org ? ok(org) : fail(404, "not_found");
+    const w = adminWorld(world);
+    const org = w.orgs.find((o) => o.id === params.orgId);
+    return org ? ok(recomputeOrg(org, w)) : fail(404, "not_found");
   });
 
   t.route("GET", "/v1/admin/orgs/:orgId/activity", ({ world, params, query }) => {

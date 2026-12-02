@@ -44,7 +44,13 @@ const HEIGHT = { phone: 844, ipad: 1180 } as const;
 function makeRouterSpy(): RouterSpy {
   const calls = harness.router.calls;
   const navigations = () =>
-    calls.filter((c) => c.method === "push" || c.method === "replace" || c.method === "navigate");
+    calls.filter(
+      (c) =>
+        c.method === "push" ||
+        c.method === "replace" ||
+        c.method === "navigate" ||
+        c.method === "dismissTo",
+    );
   return {
     get calls() {
       return calls;

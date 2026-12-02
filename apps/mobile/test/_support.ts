@@ -48,7 +48,10 @@ function freeze(isoDate: string): void {
 export function itIsAccessible(
   tag: string,
   name: string,
-  render: (variant: Pick<RenderAppOptions, "scheme" | "viewport">) => Promise<RenderedApp>,
+  render: (
+    variant: Pick<RenderAppOptions, "scheme" | "viewport" | "fontScale">,
+  ) => Promise<RenderedApp>,
+  options: { fontScale?: number } = {},
 ): void {
   describe(`${tag} ${name} passes expectAccessible`, () => {
     for (const v of VARIANTS as readonly Variant[]) {
@@ -58,6 +61,29 @@ export function itIsAccessible(
       });
     }
   });
+  const { fontScale } = options;
+  if (fontScale !== undefined) {
+    describe(`${tag} ${name} passes expectAccessible at the largest text size (x${fontScale})`, () => {
+      for (const v of VARIANTS as readonly Variant[]) {
+        it(v.label, async () => {
+          const rendered = await render({ scheme: v.scheme, viewport: v.viewport, fontScale });
+          await expectAccessible(rendered);
+        });
+      }
+    });
+  }
+}
+
+/** The largest text size the project's tests use (`ui/choice.test.tsx`, Dynamic Type). */
+export const LARGEST_TEXT = 2;
+
+/** `itIsAccessible` at normal size and at the largest text size (the new season screens, SC-005). */
+export function itIsAccessibleLargest(
+  tag: string,
+  name: string,
+  render: Parameters<typeof itIsAccessible>[2],
+): void {
+  itIsAccessible(tag, name, render, { fontScale: LARGEST_TEXT });
 }
 
 /** Text content of a test instance, flattened. */

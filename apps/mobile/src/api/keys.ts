@@ -15,5 +15,10 @@ export const queryKeys = {
   orgActivity: (orgId: string) => ["admin", "orgs", orgId, "activity"] as const,
   adminDetail: (orgId: string, membershipId: string) =>
     ["admin", "orgs", orgId, "admins", membershipId] as const,
+  // 004: seasons sit under the org key, so 002's `removeQueries({ queryKey: org(orgId) })` drops them too.
+  season: (orgId: string, seasonId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId] as const,
+  archivedSeasons: (orgId: string) => ["admin", "orgs", orgId, "seasons", "archived"] as const,
+  copySources: (orgId: string) => ["admin", "orgs", orgId, "seasons", "copy-sources"] as const,
   adminAcceptance: (inviteId: string) => ["admin", "invites", inviteId, "acceptance"] as const,
 };

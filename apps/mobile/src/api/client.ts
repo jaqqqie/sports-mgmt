@@ -12,6 +12,7 @@ import {
   type CreateInviteRequest,
   CreateInviteResponse,
   type CreateProfileRequest,
+  type EditConflict,
   type HandOffRequest,
   LookupResponse,
   MeResponse,
@@ -34,12 +35,15 @@ export class ApiError extends Error {
   readonly fields: Record<string, string> | undefined;
   /** Set on a 404 for a path under `/v1/children/{childId}`. */
   readonly childId: string | null;
+  /** Set on `409 edit_conflict`: who changed it, when, and the current season (contracts/api.md, FR-014). */
+  readonly conflict: EditConflict | undefined;
 
   constructor(
     status: number,
     code: ApiErrorCode,
     fields?: Record<string, string>,
     childId: string | null = null,
+    conflict?: EditConflict,
   ) {
     super(`API ${status} ${code}`); // never any personal data
     this.name = "ApiError";
@@ -47,6 +51,7 @@ export class ApiError extends Error {
     this.code = code;
     this.fields = fields;
     this.childId = childId;
+    this.conflict = conflict;
   }
 }
 
@@ -152,17 +157,19 @@ export async function request<T = void>(
   }
   let code = codeForStatus(res.status);
   let fields: Record<string, string> | undefined;
+  let conflict: EditConflict | undefined;
   try {
     const parsed = ApiErrorSchema.safeParse(await res.json());
     if (parsed.success) {
       code = parsed.data.error.code;
       fields = parsed.data.error.fields;
+      conflict = parsed.data.error.conflict;
     }
   } catch {
     // not JSON: keep the status-derived code
   }
   const childId = res.status === 404 ? (CHILD_PATH.exec(path)?.[1] ?? null) : null;
-  throw new ApiError(res.status, code, fields, childId);
+  throw new ApiError(res.status, code, fields, childId, conflict);
 }
 
 const enc = encodeURIComponent;

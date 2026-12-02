@@ -8,3 +8,4 @@ export * from "./invites.js";
 export * from "./mfa.js";
 export * from "./notices.js";
 export * from "./push-registrations.js";
+export * from "./seasons.js";

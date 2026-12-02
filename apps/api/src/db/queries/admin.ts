@@ -13,6 +13,7 @@ import {
 import { ApiProblem } from "../../middleware/errors.js";
 import type { Tx } from "../pool.js";
 import { type Cursor, encodeCursor, MICROS_FORMAT } from "./cursor.js";
+import { seasonsSummary } from "./seasons.js";
 
 /** Admins plus open invites per org (FR-018). The database enforces it; the page only reports it. */
 export const MAX_ADMINS_AND_INVITES = 10;
@@ -222,6 +223,7 @@ export async function getOrgDetail(tx: Tx, orgId: string): Promise<OrgDetail | n
     limits: { maxAdminsAndInvites: MAX_ADMINS_AND_INVITES, used },
     activity,
     can: { invite: used < MAX_ADMINS_AND_INVITES, leave: admins.length > 1 },
+    seasons: await seasonsSummary(tx, orgId),
   };
 }
 
@@ -416,8 +418,80 @@ function toActivityItem(r: ActivityRow): OrgActivityItem {
     subject: r.subject_name ? { name: r.subject_name } : null,
     changes: renamed
       ? [{ field: "name", before: asText(r.before?.name), after: asText(r.after?.name) }]
-      : [],
+      : seasonChanges(r),
     method: methodOf(r),
+    ...seasonParts(r),
+  };
+}
+
+// 004 (data-model §3.4, contracts/api.md "Org activity"): season and division entries carry their names and the
+// changed values in the audit payloads.
+
+type ActivityChange = OrgActivityItem["changes"][number];
+type ActivityValue = NonNullable<ActivityChange["after"]>;
+
+const SEASON_CHANGE_FIELDS = new Set(["name", "sport", "startDate", "endDate", "ageAsOf"]);
+const DIVISION_CHANGE_FIELDS = new Set(["name", "range", "weightLimitLb"]);
+const isDivisionBasis = (v: unknown): v is "grade" | "age" => v === "grade" || v === "age";
+
+function plainValue(v: unknown): ActivityValue | null {
+  return typeof v === "string" || (typeof v === "number" && Number.isInteger(v)) ? v : null;
+}
+
+function rangeValue(side: Record<string, unknown> | null): ActivityValue | null {
+  const from = side?.rangeFrom;
+  const to = side?.rangeTo;
+  return isDivisionBasis(side?.basis) && Number.isInteger(from) && Number.isInteger(to)
+    ? { basis: side.basis, from: from as number, to: to as number }
+    : null;
+}
+
+/** `changes` of `season.updated` and `division.updated`, from `after.changedFields`; `basis/rangeFrom/rangeTo` fold into `range`. */
+function seasonChanges(r: ActivityRow): ActivityChange[] {
+  const allowed =
+    r.action === "season.updated"
+      ? SEASON_CHANGE_FIELDS
+      : r.action === "division.updated"
+        ? DIVISION_CHANGE_FIELDS
+        : null;
+  const fields = r.after?.changedFields;
+  if (!allowed || !Array.isArray(fields)) return [];
+  const out: ActivityChange[] = [];
+  for (const f of fields) {
+    if (typeof f !== "string" || !allowed.has(f)) continue;
+    const field = f as ActivityChange["field"];
+    out.push(
+      f === "range"
+        ? { field, before: rangeValue(r.before), after: rangeValue(r.after) }
+        : { field, before: plainValue(r.before?.[f]), after: plainValue(r.after?.[f]) },
+    );
+  }
+  return out;
+}
+
+function seasonParts(r: ActivityRow): Pick<OrgActivityItem, "season" | "division" | "copied"> {
+  const isSeason = r.action.startsWith("season.");
+  const isDivision = r.action.startsWith("division.");
+  if (!isSeason && !isDivision) return { season: null, division: null, copied: null };
+  const seasonName =
+    asText(r.after?.seasonName) ??
+    asText(r.before?.seasonName) ??
+    asText(r.after?.name) ??
+    asText(r.before?.name);
+  const divisionName = isDivision
+    ? (asText(r.after?.divisionName) ?? asText(r.after?.name) ?? asText(r.before?.name))
+    : null;
+  const from = r.action === "season.created" ? r.after?.copiedFrom : null;
+  const copiedFrom = from && typeof from === "object" ? (from as Record<string, unknown>) : null;
+  const fromName = asText(copiedFrom?.name);
+  const count = copiedFrom?.divisionCount;
+  return {
+    season: seasonName === null ? null : { name: seasonName },
+    division: divisionName === null ? null : { name: divisionName },
+    copied:
+      fromName !== null && typeof count === "number" && Number.isInteger(count)
+        ? { fromName, divisionCount: count }
+        : null,
   };
 }
 
