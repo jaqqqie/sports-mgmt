@@ -81,7 +81,72 @@ export const isApi = (t: string) =>
   !/take the link/i.test(t) &&
   !/read the .*code for \$EMAIL/i.test(t);
 
+const APP_SRC = join(dirname(fileURLToPath(import.meta.url)), "../../apps/mobile/src");
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory()
+      ? sourceFiles(join(dir, e.name))
+      : /\.tsx?$/.test(e.name)
+        ? [join(dir, e.name)]
+        : [],
+  );
+}
+
+/** Every string literal in the app's source (quotes and template-literal pieces), for the test-id check. */
+export function appLiterals(): Set<string> {
+  const out = new Set<string>();
+  for (const f of sourceFiles(APP_SRC)) {
+    const text = readFileSync(f, "utf8");
+    for (const m of text.matchAll(/"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`/g)) {
+      const lit = (m[1] ?? m[2] ?? m[3]) as string;
+      for (const piece of lit.split(/\$\{[^}]*\}/)) if (piece) out.add(piece);
+    }
+  }
+  return out;
+}
+
+/**
+ * Test ids a flow selects that the app never renders (005 retro: a flow asserted a hint id no component had, and
+ * only a review caught it). An id is known when it can be assembled from literal pieces of the app's source, the way
+ * components build them (`season-new` + `-name` + `-error`), where a piece ending in `-` (a template such as
+ * `relationship-${value}`) may be followed by data. Ids under `assertNotVisible` (deliberately absent, e.g. retired
+ * ids), and ids with Maestro variables or regex characters, are skipped.
+ */
+export function unknownIds(text: string, literals: Set<string>): string[] {
+  const out: string[] = [];
+  const lines = text.split("\n");
+  for (let li = 0; li < lines.length; li++) {
+    const m = /\bid: *"?([A-Za-z0-9_${}.*-]+)"?/.exec(lines[li] as string);
+    if (!m) continue;
+    const id = m[1] as string;
+    const command = lines
+      .slice(0, li + 1)
+      .reverse()
+      .find((l) => /^\s*- \w/.test(l));
+    if (/assertNotVisible/.test(command ?? "") || /[${}.*]/.test(id)) continue;
+    if (!assembles(id, literals)) out.push(id);
+  }
+  return [...new Set(out)];
+}
+
+function assembles(id: string, literals: Set<string>): boolean {
+  const segs = id.split("-");
+  const n = segs.length;
+  const reach = new Set([0]);
+  for (let i = 0; i < n; i++) {
+    if (!reach.has(i)) continue;
+    for (let j = i + 1; j <= n; j++) {
+      const piece = (i === 0 ? "" : "-") + segs.slice(i, j).join("-");
+      if (literals.has(piece)) reach.add(j);
+      if (j < n && literals.has(`${piece}-`)) for (let k = j + 1; k <= n; k++) reach.add(k);
+    }
+  }
+  return reach.has(n);
+}
+
 function main(): void {
+  const literals = appLiterals();
   let bad = 0;
   const fail = (m: string) => {
     bad++;
@@ -107,6 +172,8 @@ function main(): void {
         fail(`${f}: ${rel} does not exist`);
     }
     for (const p of signInProblems(base, text)) fail(`${f}: ${p}`);
+    for (const id of unknownIds(text, literals))
+      fail(`${f}: selects id "${id}", which no testID in apps/mobile/src renders`);
     const needed = markers(text).filter((m) => !m.seed && isApi(m.text)).length;
     const have = plan?.checks?.length ?? 0;
     if (needed !== have)

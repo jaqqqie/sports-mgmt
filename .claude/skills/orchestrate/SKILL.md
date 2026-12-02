@@ -46,6 +46,7 @@ Once you have a spec (or the task is obvious enough to skip one), split by **ind
 - Wait for a process by its PID (`while kill -0 PID; do sleep 10; done`), never with `pgrep -f "<string>"` inside the same shell command: the loop's own command line contains the string, so it matches itself and never ends.
 - A background job's exit code isn't its result. A wrapper script can swallow a failure, and a watcher can stop early while work is still running. Read the job's actual output or status before reporting.
 - **A second feature session beside a running one** (same checkout): until the first feature is committed, the second session writes spec and plan docs only. That means no code, no branch switching, no Docker, no simulators and no spikes, because `scripts/verify` resets the shared local database and drives the simulators. The second session creates its branch from `main` once the first is merged (or from the committed first branch).
+- **Stage-4 tests go to a `tester`, never into the lane that implements them** (the DB lane included). When speed forces it, that lane shows each new test failing for the right reason before writing the code it tests, and says so in its report. In 005 two DB lanes wrote their own pgTAP: two files were never seen red and three were written after the data they test existed (constitution: tests first).
 - Don't parallelize sequential dependencies (e.g. "define the data model" and "write the code that imports it") — that's one implementer, or two implementers run in sequence, not parallel.
 
 ## Gating before it's "done"

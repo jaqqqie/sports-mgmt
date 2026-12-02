@@ -46,12 +46,14 @@ fingerprint=$(
 )
 [[ "$fingerprint" == "$(cat "$state_dir/last-quick" 2>/dev/null)" ]] && exit 0
 
-if out=$(scripts/verify --quick 2>&1); then
+# No colour (Biome and Turbo paint one character per escape code) and only the tail: in 005 a single
+# format error reached the session as hundreds of escape codes, about 15 times.
+if out=$(NO_COLOR=1 FORCE_COLOR=0 TURBO_COLOR=0 scripts/verify --quick 2>&1); then
   echo "$fingerprint" >"$state_dir/last-quick"
   exit 0
 fi
 
 jq -n --arg r "scripts/verify --quick failing. Fix it before finishing, or if you can't, tell the user exactly what's failing and why.
 
-$(echo "$out" | tail -n 60)" '{decision: "block", reason: $r}'
+$(printf '%s\n' "$out" | sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | tail -n 40)" '{decision: "block", reason: $r}'
 exit 0
