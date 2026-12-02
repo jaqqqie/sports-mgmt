@@ -4,6 +4,7 @@ import {
   compareDivisions,
   compareSeasonsForCard,
   DIVISION_BASES,
+  divisionLimitsLine,
   divisionSummary,
   formatDate,
   formatDateRange,
@@ -345,5 +346,16 @@ describe("nextDivisionDefaults", () => {
   });
   it("defaults to grade", () => {
     expect(nextDivisionDefaults([]).basis).toBe("grade");
+  });
+});
+
+describe("divisionLimitsLine [005]", () => {
+  it("grade with weight, age without", () => {
+    expect(
+      divisionLimitsLine({ basis: "grade", rangeFrom: 3, rangeTo: 4, weightLimitLb: 100 }),
+    ).toBe("Grades 3–4 · Max 100 lb");
+    expect(
+      divisionLimitsLine({ basis: "age", rangeFrom: 7, rangeTo: 8, weightLimitLb: null }),
+    ).toBe("Ages 7–8");
   });
 });

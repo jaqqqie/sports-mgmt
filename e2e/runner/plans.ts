@@ -10,6 +10,7 @@ import type { Mailpit } from "./mailpit.ts";
 import { PLANS_001 } from "./plans-001.ts";
 import { PLANS_002 } from "./plans-002.ts";
 import { PLANS_004 } from "./plans-004.ts";
+import { PLANS_005 } from "./plans-005.ts";
 
 export interface Ctx {
   h: Harness;
@@ -46,6 +47,8 @@ export interface State {
   divisions: Record<string, string>;
   /** The second org of a two-org admin (`admin-seasons-us3-02` variant `two-orgs`). */
   org2Id: string;
+  // 005 (teams): Ida's seeded teams by name (names are unique within the season).
+  teams: Record<string, string>;
 }
 
 export interface Plan {
@@ -121,8 +124,8 @@ export async function biometric(c: Ctx, kind: "match" | "nomatch"): Promise<void
 }
 
 export function planFor(base: string): Plan {
-  // Built on each call: plans-001/002/004 import this module's helpers, so nothing here may run at import time.
-  const p = { ...PLANS_001, ...PLANS_002, ...PLANS_004 }[base];
+  // Built on each call: plans-001/002/004/005 import this module's helpers, so nothing here may run at import time.
+  const p = { ...PLANS_001, ...PLANS_002, ...PLANS_004, ...PLANS_005 }[base];
   if (!p) throw new Error(`no runner plan for flow ${base}`);
   return p;
 }

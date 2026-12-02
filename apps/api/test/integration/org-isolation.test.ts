@@ -11,6 +11,7 @@ import {
   addCoAdmin,
   addCoAdminWithMfa,
   addDivision,
+  addTeam,
   createOrg,
   createSeason,
   divisionBody,
@@ -23,6 +24,7 @@ import {
   parsed,
   seasonBody,
   setUpFirstAdmin,
+  teamBody,
 } from "./_util.js";
 import { createWorld } from "./setup.js";
 
@@ -50,6 +52,9 @@ interface OrgFixture {
   seasonName: string;
   divisionId: string;
   divisionName: string;
+  /** 005: this org's team in that division */
+  teamId: string;
+  teamName: string;
 }
 interface Fixture {
   hal: Actor;
@@ -110,11 +115,16 @@ beforeAll(async () => {
   const mkSeason = async (admin: Actor, orgId: string, tag: string) => {
     const season = await createSeason(admin, orgId, { name: `${tag} Fall 2027` });
     const page = await addDivision(admin, orgId, season.id, { name: `${tag} 5th` });
+    const divisionId = (page.divisions[0] as { id: string }).id;
+    // 005: one team in it (two leagues, three orgs; the same team name would be allowed, the names differ for the text checks)
+    const withTeam = await addTeam(admin, orgId, season.id, divisionId, { name: `${tag} Navy` });
     return {
       seasonId: season.id,
       seasonName: season.name,
-      divisionId: (page.divisions[0] as { id: string }).id,
+      divisionId,
       divisionName: `${tag} 5th`,
+      teamId: (withTeam.divisions[0] as { teams: { id: string }[] }).teams[0]?.id as string,
+      teamName: `${tag} Navy`,
     };
   };
   const s1 = await mkSeason(hal, o1.orgId, "Alpha");
@@ -281,6 +291,40 @@ const SEASON_ROUTES: Route[] = [
     body: { expectedVersion: 1 },
   },
 ];
+// 005 (FR-009, SC-004): the 5 team routes, with valid bodies so only isolation can refuse them
+const TEAM_ROUTES: Route[] = [
+  {
+    name: "add team",
+    method: "POST",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/${o.seasonId}/divisions/${o.divisionId}/teams`,
+    body: teamBody({ name: "Intruder Team" }),
+  },
+  {
+    name: "edit team",
+    method: "PATCH",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/${o.seasonId}/teams/${o.teamId}`,
+    body: { name: "Intruder Team Rename", expectedVersion: 1 },
+  },
+  {
+    name: "archive team",
+    method: "POST",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/${o.seasonId}/teams/${o.teamId}/archive`,
+    body: { expectedVersion: 1 },
+  },
+  {
+    name: "restore team",
+    method: "POST",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/${o.seasonId}/teams/${o.teamId}/restore`,
+    body: { expectedVersion: 1 },
+  },
+  {
+    name: "delete team",
+    method: "POST",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/${o.seasonId}/teams/${o.teamId}/delete`,
+    body: { expectedVersion: 1 },
+  },
+];
+SEASON_ROUTES.push(...TEAM_ROUTES);
 ROUTES.push(...SEASON_ROUTES);
 const UNKNOWN: OrgFixture = {
   orgId: "00000000-0000-4000-8000-0000000000a1",
@@ -293,6 +337,8 @@ const UNKNOWN: OrgFixture = {
   seasonName: "",
   divisionId: "00000000-0000-4000-8000-0000000000a6",
   divisionName: "",
+  teamId: "00000000-0000-4000-8000-0000000000a7",
+  teamName: "",
 };
 
 async function hit(who: Actor, r: Route, o: OrgFixture) {
@@ -314,22 +360,25 @@ describe("[SC-004, FR-023, US2-8] nobody touches an org they are not an active, 
   ];
 
   it("every admin route answers 404 not_found for every foreign org, and the body equals an unknown id's", async () => {
+    // Reads only (every answer is a 404), so the requests for one org run together; the unknown-id
+    // answer is fetched once per caller and route instead of once per foreign org.
     let n = 0;
     for (const [label, who, orgs] of FOREIGN()) {
+      const unknown = await Promise.all(ROUTES.map((r) => hit(who, r, UNKNOWN)));
       for (const o of orgs) {
-        for (const r of ROUTES) {
-          const res = await hit(who, r, o);
+        const answers = await Promise.all(ROUTES.map((r) => hit(who, r, o)));
+        answers.forEach((res, i) => {
+          const r = ROUTES[i] as Route;
           expectError(res, 404, "not_found");
-          const unknown = await hit(who, r, UNKNOWN);
           expect(errorOf(res.body).message, `${label} ${r.name}`).toBe(
-            errorOf(unknown.body).message,
+            errorOf((unknown[i] as typeof res).body).message,
           );
           n++;
-        }
+        });
       }
     }
     expect(n).toBeGreaterThan(200);
-  });
+  }, 60_000);
 
   it("an own org's path with another org's membership or invite id is 404 too (no cross-org id mixing)", async () => {
     // Hal administers O1 only: O2's membership id under O1's path, and O2's invite ids by themselves
@@ -373,6 +422,10 @@ describe("[SC-004, FR-023, US2-8] nobody touches an org they are not an active, 
         ),
         await w.sql(
           "select id, name, version from app.division where organization_id = $1 order by id",
+          [orgId],
+        ),
+        await w.sql(
+          "select id, name, division_id, version, archived_at from app.team where organization_id = $1 order by id",
           [orgId],
         ),
       ]);
@@ -532,7 +585,12 @@ describe("[SC-003, FR-011] seasons and divisions never cross orgs", () => {
         expect(text).not.toContain(x.divisionName);
         expect(text).not.toContain(x.seasonId);
         expect(text).not.toContain(x.divisionId);
+        // 005: no team of another org, by name or id
+        expect(text).not.toContain(x.teamName);
+        expect(text).not.toContain(x.teamId);
       }
+      // ... and their own team is on their own season page
+      expect(JSON.stringify(page.body)).toContain(o.teamName);
     }
   });
 
@@ -549,5 +607,100 @@ describe("[SC-003, FR-011] seasons and divisions never cross orgs", () => {
     expect(activity).not.toContain(f.o2.seasonName);
     expect(activity).not.toContain(f.o3.seasonName);
     expect(JSON.stringify(await orgDetail(f.hal, f.o1.orgId))).not.toContain(f.o2.divisionName);
+  });
+});
+
+describe("[SC-004, FR-009] teams never cross orgs", () => {
+  const teamRoutes = TEAM_ROUTES.filter((r) => r.name !== "add team");
+
+  it("an admin's own org and season with another org's team id is 410 gone on edit, archive, restore and delete, never the other org's data", async () => {
+    // Hal administers O1 only; Ida administers O1 and O3 (two leagues); Dana administers O2.
+    const cases: [string, Actor, OrgFixture, OrgFixture][] = [
+      ["hal O1 path, O2 team (same league)", f.hal, f.o1, f.o2],
+      ["hal O1 path, O3 team (other league)", f.hal, f.o1, f.o3],
+      ["ida O1 path, O3 team (an org she also administers)", f.ida, f.o1, f.o3],
+      ["dana O2 path, O1 team", f.dana, f.o2, f.o1],
+    ];
+    for (const [label, who, path, foreign] of cases)
+      for (const r of teamRoutes) {
+        const res = await hit(who, r, { ...path, teamId: foreign.teamId });
+        expectError(res, 410, "gone");
+        expect(JSON.stringify(res.body), `${label} ${r.name}`).not.toContain(foreign.teamName);
+      }
+  });
+
+  it("adding a team to another org's division, even under the path org's own season, is 410 and creates nothing", async () => {
+    const body = teamBody({ name: "Division Thief" });
+    const own = { ...f.o1, divisionId: f.o2.divisionId };
+    expectError(await hit(f.hal, { ...(TEAM_ROUTES[0] as Route), body }, own), 410, "gone");
+    expect(await w.sql("select 1 from app.team where id = $1", [body.id])).toEqual([]);
+  });
+
+  it("moving an own team into another org's division is 410 gone with fields.divisionId, and the team stays put", async () => {
+    for (const [who, path, foreign] of [
+      [f.hal, f.o1, f.o2],
+      [f.hal, f.o1, f.o3],
+      [f.dana, f.o2, f.o1],
+    ] as [Actor, OrgFixture, OrgFixture][]) {
+      const res = await who.patch(
+        `/v1/admin/orgs/${path.orgId}/seasons/${path.seasonId}/teams/${path.teamId}`,
+        { divisionId: foreign.divisionId, expectedVersion: 1 },
+      );
+      expectError(res, 410, "gone");
+      expect((res.body as { error: { fields?: unknown } }).error.fields).toEqual({
+        divisionId: "gone",
+      });
+      const rows = await w.sql<{ division_id: string; version: number }>(
+        "select division_id, version from app.team where id = $1",
+        [path.teamId],
+      );
+      expect(rows).toEqual([{ division_id: path.divisionId, version: 1 }]);
+    }
+  });
+
+  it("copying teams from another org's season is 410 (the source is not in this org); no season, no divisions, no teams", async () => {
+    const body = seasonBody({
+      name: "Team Thief",
+      copyFromSeasonId: f.o2.seasonId,
+      copyTeams: true,
+    });
+    expectError(await f.hal.post(`/v1/admin/orgs/${f.o1.orgId}/seasons`, body), 410, "gone");
+    expect(await w.sql("select 1 from app.season where id = $1", [body.id])).toEqual([]);
+    expect(
+      await w.sql("select 1 from app.team where organization_id = $1 and name = $2", [
+        f.o1.orgId,
+        f.o2.teamName,
+      ]),
+    ).toEqual([]);
+  });
+
+  it("copy-sources count only the org's own teams (1 each), and no other org's team name is in any response", async () => {
+    for (const [who, o, others] of [
+      [f.hal, f.o1, [f.o2, f.o3]],
+      [f.dana, f.o2, [f.o1, f.o3]],
+      [f.ida, f.o3, [f.o1, f.o2]],
+    ] as [Actor, OrgFixture, OrgFixture[]][]) {
+      const res = await who.get<{ items: { teamCount: number }[] }>(
+        `/v1/admin/orgs/${o.orgId}/seasons/copy-sources`,
+      );
+      expect(res.body.items.map((i) => i.teamCount)).toEqual([1]);
+      for (const x of others) expect(JSON.stringify(res.body)).not.toContain(x.teamName);
+    }
+  });
+
+  it("an admin without a fresh check (jon, O2) is refused 403 mfa_required on every team route of their own org; guardians and outsiders get 404", async () => {
+    for (const r of TEAM_ROUTES) {
+      expectError(await hit(f.jon, r, f.o2), 403, "mfa_required");
+      expectError(await hit(f.olga, r, f.o2), 404, "not_found");
+    }
+  });
+
+  it("the activity of an org names its own teams and never another org's", async () => {
+    const activity = JSON.stringify(
+      (await f.hal.get(`/v1/admin/orgs/${f.o1.orgId}/activity`, { query: { limit: 50 } })).body,
+    );
+    expect(activity).toContain(f.o1.teamName);
+    expect(activity).not.toContain(f.o2.teamName);
+    expect(activity).not.toContain(f.o3.teamName);
   });
 });

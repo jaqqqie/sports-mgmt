@@ -46,7 +46,7 @@ function wizardStart(today: string): string {
 }
 
 /** Env for `_lib/new-season.yaml`: the start and end days of the new season (end is 90 days on) and an end before the start. */
-function wizardDates(c: Ctx, today: string): void {
+export function wizardDates(c: Ctx, today: string): void {
   const start = wizardStart(today);
   c.env.START_LABEL = dayLabel(start);
   c.env.END_LABEL = dayLabel(addDays(start, 90));
@@ -54,7 +54,7 @@ function wizardDates(c: Ctx, today: string): void {
 }
 
 /** League HCYFL and org Chargers; Ida (EMAIL2, MFA set up) is the first admin; Hal (EMAIL, no second step yet) is a co-admin. */
-async function seasonsOrg(c: Ctx): Promise<string> {
+export async function seasonsOrg(c: Ctx): Promise<string> {
   const league = await c.h.createLeague("HCYFL");
   c.s.orgId = await c.h.createOrg(league, "Chargers");
   const ida = await c.h.firstAdmin(c.s.orgId, c.h.email("ida"), IDA, { rpId: c.linksHost });
@@ -78,7 +78,7 @@ const HCYFL = [
 ];
 
 /** "Fall 2027": started 60 days ago, ends in 30 (Current), with the four divisions (`withDivisions` false: none). */
-async function fall2027(c: Ctx, today: string, withDivisions = true): Promise<void> {
+export async function fall2027(c: Ctx, today: string, withDivisions = true): Promise<void> {
   const s = await c.h.createSeason(c.s.ida, c.s.orgId, {
     name: "Fall 2027",
     startDate: addDays(today, -60),

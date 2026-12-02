@@ -45,6 +45,7 @@ export function NewSeasonWizard({ orgId }: { orgId: string }) {
   const [errors, setErrors] = useState<SeasonFieldErrors>({});
   /** undefined: the screen's default (the preselected source); null: Start empty; string: that source. */
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  const [copyTeams, setCopyTeams] = useState(true);
   const [sourceGone, setSourceGone] = useState(false);
   const nameRef = useRef<ComponentRef<typeof TextField>>(null);
   const headingRef = useRef<ComponentRef<typeof Heading>>(null);
@@ -56,6 +57,9 @@ export function NewSeasonWizard({ orgId }: { orgId: string }) {
     picked === null || (picked !== undefined && items.some((s) => s.id === picked))
       ? (picked ?? null)
       : preselectedId;
+
+  const selectedSource = items.find((s) => s.id === selectedId);
+  const copyTeamsShown = selectedSource !== undefined && selectedSource.teamCount > 0;
 
   const dirty = Object.values(values).some((v) => v !== "");
 
@@ -128,6 +132,7 @@ export function NewSeasonWizard({ orgId }: { orgId: string }) {
       endDate: values.endDate,
       ageAsOf: values.ageAsOf,
       copyFromSeasonId: selectedId,
+      copyTeams: copyTeamsShown && copyTeams,
     });
   };
 
@@ -172,6 +177,8 @@ export function NewSeasonWizard({ orgId }: { orgId: string }) {
               onSelect={setPicked}
               ageAsOf={values.ageAsOf}
               sourceGone={sourceGone}
+              copyTeams={copyTeams}
+              onCopyTeamsChange={setCopyTeams}
             />
           ) : null}
           <ActionError error={create.error} testID="season-new-error" onRetry={submit} />

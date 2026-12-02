@@ -1,0 +1,158 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-4] the add form refuses an empty, an over-long and a duplicate team name and says what to fix"
+tags: [admin, teams, us1]
+---
+# Covers: [US1-4] on Add a team an empty name ("Enter a team name."), 41 characters ("Use 40 characters or fewer.") and a name another team of the season
+#   already has, ignoring case, in the same division or another, archived included ("Another team in this season is called ...") each show next to the field and save
+#   nothing; Cancel with text typed asks "Discard this team?"; Keep editing stays, Discard returns to the division page.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# Fall 2027 (harness) has the four HCYFL divisions; 5th has 5th Navy; 3rd-4th has an archived 3rd-4th Gold (and the active 3rd-4th Navy and 3rd-4th White).
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "5th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-add-team
+- tapOn:
+    id: division-add-team
+- extendedWaitUntil:
+    visible:
+      id: team-name
+    timeout: 15000
+- assertVisible:
+    id: team-name-hint
+    text: "Each team in the season needs its own name."
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-save
+- tapOn:
+    id: team-save
+- extendedWaitUntil:
+    visible:
+      id: team-name-error
+    timeout: 15000
+- assertVisible:
+    id: team-name-error
+    text: "Enter a team name."
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-name
+- tapOn:
+    id: team-name
+- inputText: "Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-save
+- tapOn:
+    id: team-save
+- extendedWaitUntil:
+    visible:
+      id: team-name-error
+    timeout: 15000
+- assertVisible:
+    id: team-name-error
+    text: "Use 40 characters or fewer."
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-name
+- tapOn:
+    id: team-name
+- eraseText
+- inputText: "5th navy"
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-save
+- tapOn:
+    id: team-save
+- extendedWaitUntil:
+    visible:
+      id: team-name-error
+    timeout: 15000
+- assertVisible:
+    id: team-name-error
+    text: "Another team in this season is called .*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-name
+- tapOn:
+    id: team-name
+- eraseText
+- inputText: "3rd–4th GOLD"
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-save
+- tapOn:
+    id: team-save
+- extendedWaitUntil:
+    visible:
+      id: team-name-error
+    timeout: 15000
+- assertVisible:
+    id: team-name-error
+    text: "Another team in this season is called .*"
+- tapOn:
+    id: team-new-cancel
+- extendedWaitUntil:
+    visible:
+      id: discard-dialog
+    timeout: 15000
+- assertVisible: "Discard this team?"
+- tapOn:
+    id: discard-cancel
+- extendedWaitUntil:
+    notVisible:
+      id: discard-dialog
+    timeout: 15000
+- assertVisible:
+    id: team-name
+- tapOn:
+    id: team-new-cancel
+- extendedWaitUntil:
+    visible:
+      id: discard-dialog
+    timeout: 15000
+- tapOn:
+    id: discard-confirm
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000
+- assertVisible:
+    id: division-team-row
+    text: "5th Navy"
+- assertNotVisible:
+    id: division-team-row
+    text: "5th navy"
+- assertNotVisible:
+    id: division-team-row
+    text: "3rd.4th GOLD"
+# RUNNER: via the API: no team was added: the season has 3 active teams and the 5th has only 5th Navy.

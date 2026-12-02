@@ -13,9 +13,10 @@
  *   failNext(route, "network" | "mfa_required" | status)   the next request to `route` fails; nothing is committed
  *   commitThenDropResponse(route)                          the next request to `route` commits, the client sees a network error
  *   changeAsOtherAdmin(id, { by, at, patch? })             another admin saved a season or division (bumps its version)
- *   removeAsOtherAdmin(id)                                 another admin deleted the season / removed the division
+ *   removeAsOtherAdmin(id)                                 another admin deleted the season / removed the division / deleted the team
+ *                                                          (changeAsOtherAdmin also takes a team id; `patch.divisionId` moves it)
  *   requests                                               every season request, in order (`route`, `method`, `path`, `body`)
- * `route` is the `seasonsApi` method name.
+ * `route` is the `seasonsApi` method name, or for teams `addTeam` | `updateTeam` | `archiveTeam` | `restoreTeam` | `deleteTeam`.
  */
 import {
   type ApiErrorCode,
@@ -29,9 +30,19 @@ import {
   type SeasonDetail,
   type SeasonsSummary,
   SeasonUpdateRequest,
+  type Team,
+  TeamCreateRequest,
+  TeamUpdateRequest,
   VersionRequest,
 } from "@sm/contracts";
-import { compareDivisions, compareSeasonsForCard, SEASON_LIMITS, seasonStatus } from "@sm/domain";
+import {
+  compareDivisions,
+  compareSeasonsForCard,
+  compareTeamNames,
+  SEASON_LIMITS,
+  seasonStatus,
+  TEAM_LIMITS,
+} from "@sm/domain";
 import type { FakeWorld } from "../_helpers";
 import type { AdminWorld } from "./admin";
 import { created, fail, noContent, ok, type Reply, type RouteTable } from "./engine";
@@ -54,17 +65,52 @@ const meOf = (world: FakeWorld): ChangedBy => ({
   isMe: true,
 });
 const lower = (s: string) => s.toLowerCase();
+const activeCount = (d: Division): number => d.teams.filter((t) => t.archived === null).length;
 
-/** A season as the API answers it: status, `today`, `can`, `limits` and division order recomputed. */
+/** A team's `can` from its own state and the season's (contracts/api.md "Shared shapes"). */
+export function teamCan(team: Pick<Team, "archived">, seasonArchived: boolean): Team["can"] {
+  const open = !seasonArchived && team.archived === null;
+  return {
+    edit: open,
+    archive: open,
+    delete: open,
+    restore: !seasonArchived && team.archived !== null,
+  };
+}
+
+/** A division as the API answers it: teams in name order with their `can`, counts and the division's `can`. */
+export function deriveDivision(division: Division, seasonArchived: boolean): Division {
+  const teams = division.teams
+    .map((t) => ({ ...t, divisionId: division.id, can: teamCan(t, seasonArchived) }))
+    .sort((a, b) => compareTeamNames({ id: a.id, name: a.name }, { id: b.id, name: b.name }));
+  const archivedTeamCount = teams.filter((t) => t.archived !== null).length;
+  return {
+    ...division,
+    teams,
+    teamCount: teams.length - archivedTeamCount,
+    archivedTeamCount,
+    can: {
+      addTeam: !seasonArchived && teams.length < TEAM_LIMITS.maxPerDivision,
+      edit: !seasonArchived,
+      remove: !seasonArchived,
+    },
+  };
+}
+
+/** A season as the API answers it: status, `today`, `can`, `limits`, division and team order, counts recomputed. */
 export function present(season: SeasonDetail, today: string): SeasonDetail {
-  const divisions = [...season.divisions].sort(compareDivisions);
   const archived = season.archived !== null;
+  const divisions = season.divisions.map((d) => deriveDivision(d, archived)).sort(compareDivisions);
   return {
     ...season,
     divisions,
     status: seasonStatus(season.startDate, season.endDate, today),
     today,
-    limits: { maxDivisions: SEASON_LIMITS.maxDivisions },
+    teamCount: divisions.reduce((n, d) => n + d.teamCount, 0),
+    limits: {
+      maxDivisions: SEASON_LIMITS.maxDivisions,
+      maxTeamsPerDivision: TEAM_LIMITS.maxPerDivision,
+    },
     can: {
       edit: !archived,
       addDivision: !archived && divisions.length < SEASON_LIMITS.maxDivisions,
@@ -147,7 +193,12 @@ export type SeasonRoute =
   | "delete"
   | "addDivision"
   | "updateDivision"
-  | "removeDivision";
+  | "removeDivision"
+  | "addTeam"
+  | "updateTeam"
+  | "archiveTeam"
+  | "restoreTeam"
+  | "deleteTeam";
 
 const ROUTE_PATTERNS: Array<[SeasonRoute, string, RegExp]> = [
   ["archived", "GET", /^\/v1\/admin\/orgs\/[^/]+\/seasons\/archived$/],
@@ -165,6 +216,11 @@ const ROUTE_PATTERNS: Array<[SeasonRoute, string, RegExp]> = [
     "POST",
     /^\/v1\/admin\/orgs\/[^/]+\/seasons\/[^/]+\/divisions\/[^/]+\/remove$/,
   ],
+  ["addTeam", "POST", /^\/v1\/admin\/orgs\/[^/]+\/seasons\/[^/]+\/divisions\/[^/]+\/teams$/],
+  ["updateTeam", "PATCH", /^\/v1\/admin\/orgs\/[^/]+\/seasons\/[^/]+\/teams\/[^/]+$/],
+  ["archiveTeam", "POST", /^\/v1\/admin\/orgs\/[^/]+\/seasons\/[^/]+\/teams\/[^/]+\/archive$/],
+  ["restoreTeam", "POST", /^\/v1\/admin\/orgs\/[^/]+\/seasons\/[^/]+\/teams\/[^/]+\/restore$/],
+  ["deleteTeam", "POST", /^\/v1\/admin\/orgs\/[^/]+\/seasons\/[^/]+\/teams\/[^/]+\/delete$/],
 ];
 
 export function seasonRouteOf(method: string, pathname: string): SeasonRoute | null {
@@ -244,8 +300,21 @@ export function createSeasonsFake(world: FakeWorld): SeasonsFake {
           });
           return;
         }
+        for (const d of season.divisions) {
+          const team = d.teams.find((t) => t.id === id);
+          if (!team) continue;
+          // A `divisionId` in the patch moves the team (another admin moved it).
+          const target =
+            d.id === patch.divisionId ? d : season.divisions.find((x) => x.id === patch.divisionId);
+          Object.assign(team, patch, { version: team.version + 1, updatedAt: at, updatedBy: by });
+          if (target && target !== d) {
+            d.teams = d.teams.filter((t) => t.id !== id);
+            target.teams.push(team);
+          }
+          return;
+        }
       }
-      throw new Error(`changeAsOtherAdmin: no season or division ${id}`);
+      throw new Error(`changeAsOtherAdmin: no season, division or team ${id}`);
     },
 
     removeAsOtherAdmin(id) {
@@ -260,8 +329,13 @@ export function createSeasonsFake(world: FakeWorld): SeasonsFake {
           owner.divisions = owner.divisions.filter((d) => d.id !== id);
           return;
         }
+        const home = list.flatMap((x) => x.divisions).find((d) => d.teams.some((t) => t.id === id));
+        if (home) {
+          home.teams = home.teams.filter((t) => t.id !== id);
+          return;
+        }
       }
-      throw new Error(`removeAsOtherAdmin: no season or division ${id}`);
+      throw new Error(`removeAsOtherAdmin: no season, division or team ${id}`);
     },
 
     intercept(method, pathname, body) {
@@ -320,6 +394,11 @@ export function installSeasons(t: RouteTable): void {
     entity.updatedBy = meOf(world);
   };
   const nameTaken = fail(409, "name_taken", { name: "taken" });
+  let teamCounter = 0;
+  const teamId = () => {
+    teamCounter += 1;
+    return `e2000000-0000-4000-8000-${String(teamCounter).padStart(12, "0")}`;
+  };
 
   t.route("GET", "/v1/admin/orgs/:orgId/seasons/archived", ({ world, params }) => {
     const w = adminOf(world);
@@ -345,12 +424,14 @@ export function installSeasons(t: RouteTable): void {
       name: s.name,
       startDate: s.startDate,
       archived: s.archived !== null,
+      teamCount: s.divisions.reduce((n, d) => n + activeCount(d), 0),
       divisions: [...s.divisions].sort(compareDivisions).map((d) => ({
         name: d.name,
         basis: d.basis,
         rangeFrom: d.rangeFrom,
         rangeTo: d.rangeTo,
         weightLimitLb: d.weightLimitLb,
+        teamCount: activeCount(d),
       })),
     }));
     // The most recently started (latest start <= today); if none has started, the latest start; ties by createdAt desc.
@@ -394,10 +475,29 @@ export function installSeasons(t: RouteTable): void {
         createdAt: at,
         updatedAt: at,
         updatedBy: me,
-        divisions: (source?.divisions ?? []).map(
-          (d): Division => ({ ...d, id: divisionId(), version: 1, updatedAt: at, updatedBy: me }),
-        ),
-        limits: { maxDivisions: SEASON_LIMITS.maxDivisions },
+        divisions: (source?.divisions ?? []).map((d): Division => {
+          const id = divisionId();
+          const teams: Team[] = req.copyTeams
+            ? d.teams
+                .filter((t) => t.archived === null)
+                .map((t) => ({
+                  id: teamId(),
+                  name: t.name,
+                  divisionId: id,
+                  archived: null,
+                  version: 1,
+                  updatedAt: at,
+                  updatedBy: me,
+                  can: teamCan({ archived: null }, false),
+                }))
+            : [];
+          return { ...d, id, teams, version: 1, updatedAt: at, updatedBy: me };
+        }),
+        teamCount: 0,
+        limits: {
+          maxDivisions: SEASON_LIMITS.maxDivisions,
+          maxTeamsPerDivision: TEAM_LIMITS.maxPerDivision,
+        },
         can: { edit: true, addDivision: true, archive: true, restore: false, delete: true },
       },
       today,
@@ -488,6 +588,10 @@ export function installSeasons(t: RouteTable): void {
         version: 1,
         updatedAt: nowIso(),
         updatedBy: meOf(world),
+        teams: [],
+        teamCount: 0,
+        archivedTeamCount: 0,
+        can: { addTeam: true, edit: true, remove: true },
       });
       return answer(l, 201);
     },
@@ -530,8 +634,125 @@ export function installSeasons(t: RouteTable): void {
       if (parsed.data.expectedVersion !== division.version)
         return conflictReply(world, l.season, division);
       if (l.season.archived) return fail(409, "season_archived");
+      if (division.teams.length > 0) {
+        return {
+          status: 409,
+          body: {
+            error: {
+              code: "division_not_empty",
+              message: "fake",
+              teamCount: division.teams.length,
+            },
+          },
+        };
+      }
       l.season.divisions = l.season.divisions.filter((d) => d.id !== division.id);
       return answer(l);
     },
   );
+
+  const findTeam = (season: SeasonDetail, id: string | undefined) => {
+    for (const d of season.divisions) {
+      const team = d.teams.find((t) => t.id === id);
+      if (team) return { team, division: d };
+    }
+    return null;
+  };
+  const teamNameTaken = (season: SeasonDetail, name: string, exceptId?: string) =>
+    season.divisions.some((d) =>
+      d.teams.some((t) => t.id !== exceptId && lower(t.name.trim()) === lower(name.trim())),
+    );
+
+  t.route(
+    "POST",
+    "/v1/admin/orgs/:orgId/seasons/:seasonId/divisions/:divisionId/teams",
+    ({ world, params, body }) => {
+      const l = locate(world, params.orgId, params.seasonId);
+      if (isReply(l)) return l;
+      const division = l.season.divisions.find((d) => d.id === params.divisionId);
+      if (!division) return fail(410, "gone");
+      const parsed = TeamCreateRequest.safeParse(body);
+      if (!parsed.success) return validation(parsed.error.issues);
+      const req = parsed.data;
+      if (l.seasons.some((s) => findTeam(s, req.id))) return answer(l); // replay: the season as it is now
+      if (l.season.archived) return fail(409, "season_archived");
+      if (teamNameTaken(l.season, req.name)) return nameTaken;
+      if (division.teams.length >= TEAM_LIMITS.maxPerDivision) return fail(409, "team_limit");
+      division.teams.push({
+        id: req.id,
+        name: req.name,
+        divisionId: division.id,
+        archived: null,
+        version: 1,
+        updatedAt: nowIso(),
+        updatedBy: meOf(world),
+        can: teamCan({ archived: null }, false),
+      });
+      return answer(l, 201);
+    },
+  );
+
+  t.route(
+    "PATCH",
+    "/v1/admin/orgs/:orgId/seasons/:seasonId/teams/:teamId",
+    ({ world, params, body }) => {
+      const l = locate(world, params.orgId, params.seasonId);
+      if (isReply(l)) return l;
+      const found = findTeam(l.season, params.teamId);
+      if (!found) return fail(410, "gone");
+      const parsed = TeamUpdateRequest.safeParse(body);
+      if (!parsed.success) return validation(parsed.error.issues);
+      const { expectedVersion, name, divisionId } = parsed.data;
+      const { team, division } = found;
+      if (expectedVersion !== team.version) return conflictReply(world, l.season, team);
+      if (l.season.archived) return fail(409, "season_archived");
+      if (team.archived) return fail(409, "team_archived");
+      const target =
+        divisionId === undefined ? division : l.season.divisions.find((d) => d.id === divisionId);
+      if (!target) return fail(410, "gone", { divisionId: "gone" });
+      if (name !== undefined && teamNameTaken(l.season, name, team.id)) return nameTaken;
+      if (target !== division && target.teams.length >= TEAM_LIMITS.maxPerDivision)
+        return fail(409, "team_limit");
+      if (name !== undefined) team.name = name;
+      if (target !== division) {
+        division.teams = division.teams.filter((x) => x.id !== team.id);
+        target.teams.push(team);
+        team.divisionId = target.id;
+      }
+      touch(world, team);
+      return answer(l);
+    },
+  );
+
+  for (const action of ["archive", "restore", "delete"] as const) {
+    t.route(
+      "POST",
+      `/v1/admin/orgs/:orgId/seasons/:seasonId/teams/:teamId/${action}`,
+      ({ world, params, body }) => {
+        const l = locate(world, params.orgId, params.seasonId);
+        if (isReply(l)) return l;
+        const found = findTeam(l.season, params.teamId);
+        if (!found) return fail(410, "gone");
+        const parsed = VersionRequest.safeParse(body);
+        if (!parsed.success) return validation(parsed.error.issues);
+        const { team, division } = found;
+        if (parsed.data.expectedVersion !== team.version)
+          return conflictReply(world, l.season, team);
+        if (l.season.archived) return fail(409, "season_archived");
+        if (action === "restore") {
+          if (!team.archived) return fail(422, "validation_failed");
+          team.archived = null;
+        } else {
+          if (team.archived) return fail(409, "team_archived");
+          if (action === "delete") {
+            division.teams = division.teams.filter((x) => x.id !== team.id);
+            return answer(l);
+          }
+          team.archived = { at: nowIso(), by: meOf(world) };
+        }
+        touch(world, team);
+        return answer(l);
+      },
+    );
+  }
 }

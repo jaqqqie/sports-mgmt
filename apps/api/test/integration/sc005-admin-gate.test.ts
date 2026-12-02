@@ -11,6 +11,7 @@ import {
   addCoAdmin,
   addCoAdminWithMfa,
   addDivision,
+  addTeam,
   ageMfaCheck,
   createOrg,
   createSeason,
@@ -21,6 +22,7 @@ import {
   parsed,
   seasonBody,
   setUpFirstAdmin,
+  teamBody,
   totpCode,
 } from "./_util.js";
 import { createWorld, readStackEnv } from "./setup.js";
@@ -42,6 +44,8 @@ interface Scene {
   /** 004: a season of the org with one division, made by the owner */
   seasonId: string;
   divisionId: string;
+  /** 005: a team of that division, made by the owner */
+  teamId: string;
 }
 /** A fresh org per case (an org holds at most 10 admins plus open invites): owner, a checked ally, two open invites. */
 async function buildScene(): Promise<Scene> {
@@ -58,6 +62,8 @@ async function buildScene(): Promise<Scene> {
   await awaitingPerson.post("/v1/admin-invites/accept", { token: awaiting.token });
   const season = await createSeason(owner, org.orgId, { name: `Gate ${tag}` });
   const withDivision = await addDivision(owner, org.orgId, season.id, { name: "Gate div" });
+  const divisionId = (withDivision.divisions[0] as { id: string }).id;
+  const withTeam = await addTeam(owner, org.orgId, season.id, divisionId, { name: "Gate team" });
   return {
     orgId: org.orgId,
     owner,
@@ -65,7 +71,8 @@ async function buildScene(): Promise<Scene> {
     pendingInviteId: pending.inviteId,
     awaitingInviteId: awaiting.inviteId,
     seasonId: season.id,
-    divisionId: (withDivision.divisions[0] as { id: string }).id,
+    divisionId,
+    teamId: (withTeam.divisions[0] as { teams: { id: string }[] }).teams[0]?.id as string,
   };
 }
 
@@ -186,6 +193,37 @@ const ROUTES: Route[] = [
     path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}/divisions/${s.divisionId}/remove`,
     body: { expectedVersion: 1 },
   },
+  // 005 (FR-009, SC-004): the 5 team routes, with valid bodies so only the gate can refuse them
+  {
+    name: "add team",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}/divisions/${s.divisionId}/teams`,
+    body: teamBody({ name: "Gate Added Team" }),
+  },
+  {
+    name: "edit team",
+    method: "PATCH",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}/teams/${s.teamId}`,
+    body: { name: "Gate Team Renamed", expectedVersion: 1 },
+  },
+  {
+    name: "archive team",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}/teams/${s.teamId}/archive`,
+    body: { expectedVersion: 1 },
+  },
+  {
+    name: "restore team",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}/teams/${s.teamId}/restore`,
+    body: { expectedVersion: 1 },
+  },
+  {
+    name: "delete team",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}/teams/${s.teamId}/delete`,
+    body: { expectedVersion: 1 },
+  },
 ];
 
 /** What the org looks like to its admins, for "nothing half-applied". */
@@ -214,6 +252,11 @@ async function snapshot(scene: Scene): Promise<string> {
     ),
     await w.sql(
       "select id, name, version from app.division where organization_id = $1 order by id",
+      [scene.orgId],
+    ),
+    // 005: teams exactly as they were
+    await w.sql(
+      "select id, name, division_id, version, archived_at from app.team where organization_id = $1 order by id",
       [scene.orgId],
     ),
   ]);
@@ -306,6 +349,7 @@ describe("[SC-005] an admin without a fresh check is refused on every admin rout
       });
       expectError(res, 403, "mfa_required");
       expect(JSON.stringify(res.body), r.name).not.toContain(scene.orgId);
+      expect(JSON.stringify(res.body), r.name).not.toContain("Gate team");
     }
     expect(await snapshot(scene), "nothing half-applied").toBe(before);
     // They are still an admin for the tab (no check needed to count the roles) ...
@@ -330,6 +374,16 @@ describe("[SC-005] an admin without a fresh check is refused on every admin rout
     expect(
       (await scene.owner.get(`/v1/admin/orgs/${scene.orgId}/seasons/${scene.seasonId}`)).status,
     ).toBe(200);
+    // 005: a checked admin reads the team on the season page and can write one
+    const page = await scene.owner.get<{ divisions: { teams: { id: string }[] }[] }>(
+      `/v1/admin/orgs/${scene.orgId}/seasons/${scene.seasonId}`,
+    );
+    expect(page.body.divisions[0]?.teams.map((t) => t.id)).toEqual([scene.teamId]);
+    const added = await scene.owner.post(
+      `/v1/admin/orgs/${scene.orgId}/seasons/${scene.seasonId}/divisions/${scene.divisionId}/teams`,
+      teamBody({ name: "Gate Control Team" }),
+    );
+    expect(added.status, JSON.stringify(added.body)).toBe(201);
     expect((await scene.owner.get(`/v1/admin/orgs/${scene.orgId}/seasons/archived`)).status).toBe(
       200,
     );

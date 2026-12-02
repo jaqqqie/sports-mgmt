@@ -418,8 +418,11 @@ function toActivityItem(r: ActivityRow): OrgActivityItem {
     subject: r.subject_name ? { name: r.subject_name } : null,
     changes: renamed
       ? [{ field: "name", before: asText(r.before?.name), after: asText(r.after?.name) }]
-      : seasonChanges(r),
+      : r.action === "team.updated"
+        ? teamChanges(r)
+        : seasonChanges(r),
     method: methodOf(r),
+    ...teamParts(r),
     ...seasonParts(r),
   };
 }
@@ -469,28 +472,67 @@ function seasonChanges(r: ActivityRow): ActivityChange[] {
   return out;
 }
 
+/** `changes` of `team.updated` (005): the name and the division, from `after.changedFields`. */
+function teamChanges(r: ActivityRow): ActivityChange[] {
+  const fields = r.after?.changedFields;
+  if (!Array.isArray(fields)) return [];
+  const out: ActivityChange[] = [];
+  if (fields.includes("name")) {
+    out.push({
+      field: "name",
+      before: plainValue(r.before?.name),
+      after: plainValue(r.after?.name),
+    });
+  }
+  if (fields.includes("division")) {
+    out.push({
+      field: "division",
+      before: plainValue(r.before?.divisionName),
+      after: plainValue(r.after?.divisionName),
+    });
+  }
+  return out;
+}
+
+/** The team's name for the five team actions (005, contracts/api.md "Org activity"); other actions carry none. */
+function teamParts(r: ActivityRow): Pick<OrgActivityItem, "team"> {
+  if (!r.action.startsWith("team.")) return { team: null };
+  const name = asText(r.after?.teamName) ?? asText(r.after?.name) ?? asText(r.before?.name);
+  return { team: name === null ? null : { name } };
+}
+
 function seasonParts(r: ActivityRow): Pick<OrgActivityItem, "season" | "division" | "copied"> {
   const isSeason = r.action.startsWith("season.");
   const isDivision = r.action.startsWith("division.");
-  if (!isSeason && !isDivision) return { season: null, division: null, copied: null };
+  const isTeam = r.action.startsWith("team.");
+  if (!isSeason && !isDivision && !isTeam) return { season: null, division: null, copied: null };
   const seasonName =
     asText(r.after?.seasonName) ??
     asText(r.before?.seasonName) ??
-    asText(r.after?.name) ??
-    asText(r.before?.name);
+    (isTeam ? null : (asText(r.after?.name) ?? asText(r.before?.name)));
   const divisionName = isDivision
     ? (asText(r.after?.divisionName) ?? asText(r.after?.name) ?? asText(r.before?.name))
-    : null;
+    : isTeam
+      ? (asText(r.after?.divisionName) ?? asText(r.before?.divisionName))
+      : null;
   const from = r.action === "season.created" ? r.after?.copiedFrom : null;
   const copiedFrom = from && typeof from === "object" ? (from as Record<string, unknown>) : null;
   const fromName = asText(copiedFrom?.name);
   const count = copiedFrom?.divisionCount;
+  const teamCount = copiedFrom?.teamCount;
   return {
     season: seasonName === null ? null : { name: seasonName },
     division: divisionName === null ? null : { name: divisionName },
     copied:
       fromName !== null && typeof count === "number" && Number.isInteger(count)
-        ? { fromName, divisionCount: count }
+        ? {
+            fromName,
+            divisionCount: count,
+            teamCount:
+              typeof teamCount === "number" && Number.isInteger(teamCount) && teamCount > 0
+                ? teamCount
+                : 0,
+          }
         : null,
   };
 }

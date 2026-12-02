@@ -16,10 +16,12 @@ import { renderApp } from "../render";
 import {
   controls,
   DID,
+  division,
   expectLeavesViaAdminTab,
   expectNoLongerAdmin,
   FALL27_ORDER,
   fullWorld,
+  G,
   loseAdminAccess,
   ORG1,
   removeMeFromOrg,
@@ -29,6 +31,9 @@ import {
   season,
   seasonsPath,
   seasonsWorld,
+  TID,
+  team,
+  teamsWorld,
   thirtyDivisions,
 } from "../seasons-support";
 
@@ -79,6 +84,51 @@ describe("[US1-4] [US1-5] what the page shows", () => {
     expect(r.router.lastHref()).toBe(
       `/(tabs)/admin/${ORG1}/seasons/${SID.fall27}/divisions/${DID(1)}`,
     );
+  });
+
+  it("[FR-005] each division row ends with its team count, and the card says how many teams in how many divisions", async () => {
+    // Fall 2027 (teams world): 3rd-4th holds 3 teams, 5th holds 2, the other three divisions none.
+    const r = await open(SID.fall27, newApi(teamsWorld()));
+    const rows = r.view.getAllByTestId("season-division-row").map((n) => rowText(n as never));
+    const of = (name: string) => rows.find((t) => t.includes(name)) ?? "";
+    expect(of("3rd–4th")).toContain("Max 100 lb · 3 teams");
+    expect(of("5th, ")).toMatch(/· 2 teams/);
+    expect(of("K–2nd")).toMatch(/· No teams/);
+    expect(textOf(r.byTestId("season-teams-line"))).toBe("5 teams in 5 divisions");
+  });
+
+  it("[FR-005] one team in one division reads '1 team in 1 division'; divisions without teams read 'No teams yet'", async () => {
+    const one = season({
+      id: SID.fall27,
+      name: "Fall 2027",
+      divisions: [
+        division({ id: G.g5, name: "5th", teams: [team({ id: TID(4), name: "5th Navy" })] }),
+      ],
+      teamCount: 1,
+    });
+    expect(
+      textOf(
+        (await open(SID.fall27, newApi(seasonsWorld({ org1: [one] })))).byTestId(
+          "season-teams-line",
+        ),
+      ),
+    ).toBe("1 team in 1 division");
+    const none = season({
+      id: SID.fall27,
+      name: "Fall 2027",
+      divisions: [division({ id: G.g5, name: "5th" })],
+    });
+    expect(
+      textOf(
+        (await open(SID.fall27, newApi(seasonsWorld({ org1: [none] })))).byTestId(
+          "season-teams-line",
+        ),
+      ),
+    ).toBe("No teams yet");
+  });
+
+  it("no divisions: 'No divisions yet', and no teams line", async () => {
+    expect((await open(SID.fall28)).queryByTestId("season-teams-line")).toBeNull();
   });
 
   it("no divisions: 'No divisions yet'", async () => {
@@ -221,11 +271,11 @@ describe("[US3-4] [SI-11] an archived season is read-only until restored", () =>
     }
   });
 
-  it("division rows are listed but not tappable", async () => {
+  it("division rows open the division page too (read-only there)", async () => {
     const r = await open(SID.fall26);
     expect(r.view.getAllByTestId("season-division-row")).toHaveLength(2);
     await pressRow(r, "season-division-row", /3rd–4th/);
-    expect(r.router.lastHref()).toBeNull();
+    expect(r.router.lastHref()).toContain(`/seasons/${SID.fall26}/divisions/`);
   });
 
   it("an archived empty season offers Restore only (delete after restoring)", async () => {

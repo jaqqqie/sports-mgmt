@@ -3,6 +3,8 @@ export { Banner, type BannerProps } from "./Banner";
 export { Button, type ButtonProps, type ButtonVariant } from "./Button";
 export { Card } from "./Card";
 export {
+  CheckboxRow,
+  type CheckboxRowProps,
   RadioGroup,
   type RadioGroupProps,
   RadioOption,

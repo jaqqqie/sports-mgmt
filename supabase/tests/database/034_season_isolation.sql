@@ -148,8 +148,8 @@ select is(tests.q_as('olga', $$select (app.org_today(tests.org_id('Chargers'), n
 select is(tests.q_as('hal', $$select count(*) from audit.entry where season_id = tests.season_id('Mustangs', 'Fall 2027') or season_id = tests.season_id('Rams', 'Fall 2027 Cheer')$$), '0',
   '[SC-003, Principle I] hal reads no audit entry of Mustangs'' or Rams'' seasons');
 select is(tests.q_as('ida', $$select count(*) from audit.entry where season_id = tests.season_id('Rams', 'Fall 2027 Cheer')$$) || '/'
-          || tests.q_as('ida', $$select count(*) from audit.entry where season_id = tests.season_id('Mustangs', 'Fall 2027')$$), '2/0',
-  '[SC-003] ida reads the 2 entries of Rams'' season (season.created, division.added) and none of Mustangs''');
+          || tests.q_as('ida', $$select count(*) from audit.entry where season_id = tests.season_id('Mustangs', 'Fall 2027')$$), '3/0',
+  '[SC-003] ida reads the 3 entries of Rams'' season (season.created, division.added, team.added) and none of Mustangs''');
 select is(tests.q_as('dana', $$select count(*) from audit.entry where season_id in (tests.season_id('Chargers', 'Fall 2026'), tests.season_id('Chargers', 'Fall 2027'), tests.season_id('Chargers', 'Spring 2027 Flag'))$$), '0',
   '[SC-003, Principle V] dana, an admin of Mustangs and a guardian, reads no audit entry of Chargers'' seasons');
 select is(tests.q_as('hal_stale', $$select count(*) from audit.entry where season_id is not null$$) || '/' || tests.q_as('alice', $$select count(*) from audit.entry where season_id is not null$$), '0/0',

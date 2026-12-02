@@ -1,0 +1,29 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (005). Needs env NAME. Starts on a division page; taps Add a team, types the name, taps Add team and ends back
+# on the division page (focus returns to Add a team).
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-add-team
+- tapOn:
+    id: division-add-team
+- extendedWaitUntil:
+    visible:
+      id: team-name
+    timeout: 15000
+- tapOn:
+    id: team-name
+- inputText: ${NAME}
+- runFlow:
+    file: dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-save
+- tapOn:
+    id: team-save
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000

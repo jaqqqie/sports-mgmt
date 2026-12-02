@@ -1,0 +1,119 @@
+appId: com.example.sportsmgmt.e2e
+name: "[a11y, SC-007] teams screens in dark mode and at the largest content size: division page, Add team, Edit team, archived list, team view, the refusal dialog"
+tags: [admin, teams, a11y]
+---
+# Covers: [SC-007] / Principle XI: the teams screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE).
+#   Screenshots are kept in the run's debug output for the manual contrast / clipping look. The recorded VoiceOver pass stays release blocker 17 (c).
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# Fall 2027 (harness) has the four HCYFL divisions; 3rd-4th has Navy, Gold and White and an archived 3rd-4th Old; the 5th has 5th Navy and 5th Gold.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- takeScreenshot: a11y-teams-season-page
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "3rd.4th.*"
+- takeScreenshot: a11y-teams-division-page
+- scrollUntilVisible:
+    centerElement: true
+    timeout: 60000
+    speed: 90
+    element:
+      id: division-page-remove
+- takeScreenshot: a11y-teams-division-page-end
+- tapOn:
+    id: division-page-remove
+- extendedWaitUntil:
+    visible:
+      id: division-remove-refused-dialog
+    timeout: 15000
+- takeScreenshot: a11y-teams-remove-refused
+- tapOn:
+    id: division-remove-refused-confirm
+- extendedWaitUntil:
+    notVisible:
+      id: division-remove-refused-dialog
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    timeout: 60000
+    speed: 90
+    element:
+      id: division-add-team
+- tapOn:
+    id: division-add-team
+- extendedWaitUntil:
+    visible:
+      id: team-name
+    timeout: 15000
+- takeScreenshot: a11y-teams-add-team
+- tapOn:
+    id: team-new-cancel
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: "3rd.4th Navy"
+- tapOn:
+    id: division-team-row
+    text: "3rd.4th Navy"
+- extendedWaitUntil:
+    visible:
+      id: team-name
+    timeout: 15000
+- takeScreenshot: a11y-teams-edit-team
+- scrollUntilVisible:
+    centerElement: true
+    timeout: 60000
+    speed: 90
+    element:
+      id: team-delete
+- takeScreenshot: a11y-teams-edit-team-end
+- tapOn: "Back"
+- runFlow:
+    when:
+      visible:
+        id: discard-dialog
+    commands:
+      - tapOn:
+          id: discard-confirm
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    timeout: 60000
+    speed: 90
+    element:
+      id: division-archived-teams-row
+- tapOn:
+    id: division-archived-teams-row
+- extendedWaitUntil:
+    visible:
+      id: archived-teams-title
+    timeout: 15000
+- takeScreenshot: a11y-teams-archived-list
+- tapOn:
+    id: archived-team-row
+- extendedWaitUntil:
+    visible:
+      id: team-view-heading
+    timeout: 15000
+- takeScreenshot: a11y-teams-team-view

@@ -1,6 +1,6 @@
 /**
  * T012 [US1] [US2] [US3] Add / edit division
- * (`@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/new` and `.../divisions/[divisionId]`).
+ * (`@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/new` and `.../divisions/[divisionId]/edit`).
  * US1-4/5/6 (add with grade or age range, validation), US3-2/3 (edit, remove), US3-6 / FR-014 (conflict), FR-009 (30 cap),
  * FR-010 (weight 40-300, optional), FR-008/R9 (Stepper ranges, basis switch resets the range), Edge (retry reuses the id,
  * removed while open), navigation table (focus the name field; discard if changed; Admin tab leaves).
@@ -10,7 +10,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { userEvent } from "@testing-library/react-native";
 import { queryKeys } from "@/api/keys";
-import EditDivision from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]";
+import EditDivision from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/edit";
 import NewDivision from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/new";
 import { formatWhen } from "@/features/common/format";
 import { allText, fill, itIsAccessibleLargest, newApi, press, textOf } from "../_support";
@@ -229,7 +229,7 @@ describe("[US1-6] validation (same rules as the database)", () => {
 });
 
 describe("[US3-2] edit a division", () => {
-  it("focuses the name field; title 'Edit division'; prefilled; Remove offered", async () => {
+  it("focuses the name field; title 'Edit division'; prefilled; no Remove (it moved to the division page)", async () => {
     const r = await editOpen(); // 3rd–4th, grades 3-4, max 100 lb
     expect(r.focus.testID()).toBe("division-name");
     expect(allText(r)).toContain("Edit division");
@@ -240,7 +240,7 @@ describe("[US3-2] edit a division", () => {
     expect(r.byTestId("division-basis-grade").props.accessibilityState).toMatchObject({
       selected: true,
     });
-    expect(r.queryByTestId("division-remove")).not.toBeNull();
+    expect(r.queryByTestId("division-remove")).toBeNull();
   });
 
   it("an age division opens By age", async () => {
@@ -252,7 +252,7 @@ describe("[US3-2] edit a division", () => {
     expect(val(r, "division-to-value")).toBe("8");
   });
 
-  it("Save sends the change with the loaded version and returns to the season page", async () => {
+  it("Save sends the change with the loaded version and returns to the division page it was opened from", async () => {
     const r = await editOpen();
     await press(r, "division-to-inc");
     await clear(r, "division-weight");
@@ -265,7 +265,10 @@ describe("[US3-2] edit a division", () => {
       rangeTo: 5,
       weightLimitLb: 125,
     });
+    // The edit form is stacked on the division page (`divisions/[divisionId]/edit`), so `back()` is the division
+    // page; no href is pushed or dismissed to (that would stack a second copy or skip the page).
     expect(r.router.wentBack()).toBe(true);
+    expect(r.router.calls.map((c) => c.method)).toEqual(["back"]);
   });
 
   it("clearing the weight sends null (no limit)", async () => {
@@ -278,27 +281,6 @@ describe("[US3-2] edit a division", () => {
   it("[SC-003] a division of another org is gone (410): 'This division was removed.'", async () => {
     const r = await editOpen(newApi(fullWorld()), {}, DID(50));
     expect(r.announcements).toContain("This division was removed.");
-  });
-});
-
-describe("[US3-3] remove a division", () => {
-  it("asks 'Remove 3rd–4th from Fall 2027?' and removes with the version only after Remove", async () => {
-    const r = await editOpen();
-    await press(r, "division-remove");
-    expect(allText(r)).toContain("Remove 3rd–4th from Fall 2027?");
-    expect(r.api.callsTo("POST", `${divs()}/${DID(1)}/remove`)).toHaveLength(0);
-    await press(r, "division-remove-confirm");
-    expect(r.api.callsTo("POST", `${divs()}/${DID(1)}/remove`)[0]?.body).toEqual({
-      expectedVersion: 1,
-    });
-    expect(r.router.wentBack()).toBe(true);
-  });
-
-  it("cancelling keeps the division", async () => {
-    const r = await editOpen();
-    await press(r, "division-remove");
-    await press(r, "division-remove-cancel");
-    expect(r.api.callsTo("POST", `${divs()}/${DID(1)}/remove`)).toHaveLength(0);
   });
 });
 
@@ -374,7 +356,9 @@ describe("[Edge] removed while open (410 gone)", () => {
     await fill(r, "division-name", "X");
     await press(r, "division-save");
     expect(r.announcements).toContain("This division was removed.");
-    expect(r.router.wentBack() || r.router.hrefs().includes(SEASON_HREF)).toBe(true);
+    expect(r.router.calls.filter((c) => c.method === "dismissTo").map((c) => c.href)).toEqual([
+      SEASON_HREF,
+    ]);
   });
 });
 

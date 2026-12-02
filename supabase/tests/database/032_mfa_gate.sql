@@ -146,7 +146,8 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                          and p.proname not in ('require_org_admin_mfa','org_activity','create_admin_invite','reshare_admin_invite','revoke_admin_invite',
                                                'get_admin_acceptance','confirm_admin_acceptance','reject_admin_acceptance','remove_admin','leave_org','reset_admin_mfa',
                                                'create_season','update_season','archive_season','restore_season','delete_season',
-                                               'add_division','update_division','remove_division')$$),
+                                               'add_division','update_division','remove_division',
+                                               'add_team','update_team','archive_team','restore_team','delete_team')$$),
   '<none>', '[SC-005, FR-006] no other app function demands the MFA gate: the table covers every function that does (a new admin command must be added here)');
 select is(tests.qrows($$select n from unnest(array['create_admin_invite','reshare_admin_invite','revoke_admin_invite','get_admin_acceptance',
                            'confirm_admin_acceptance','reject_admin_acceptance','remove_admin','leave_org','reset_admin_mfa']) n
@@ -274,7 +275,7 @@ select is(r.code, 'none', format('[FR-006, SC-005] control: hal (passkey, fresh)
 -- mfa_factor of others: ida = 1 (kim is no longer a co-admin); adult of others: ida = 1
 select is(r.code, case r.name when 'organization' then '1' when 'league' then '1' when 'membership_of_others' then '2'
                               when 'admin_invite' then '5' when 'admin_invite_v' then '5' when 'admin_invite_contact' then '5'
-                              when 'audit_org_entries' then '22' when 'mfa_factor_of_others' then '1' when 'adult_of_others' then '1' end,
+                              when 'audit_org_entries' then '27' when 'mfa_factor_of_others' then '1' when 'adult_of_others' then '1' end,
           format('[FR-006, SC-005] control: hal reads his organization''s rows: %s', r.name))
   from tests.gate_run('control', 'hal', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'read' order by r.name;
 select is(r.code, 'none', format('[FR-007, SC-005] control: ida (authenticator app, amr method ''totp''): %s succeeds', r.name))
@@ -283,7 +284,7 @@ select is(r.code, 'none', format('[FR-007, SC-005] boundary: a check 7 days - 1 
   from tests.gate_run('boundary_fresh', 'hal', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'cmd' order by r.name;
 select is(r.code, case r.name when 'organization' then '1' when 'league' then '1' when 'membership_of_others' then '2'
                               when 'admin_invite' then '5' when 'admin_invite_v' then '5' when 'admin_invite_contact' then '5'
-                              when 'audit_org_entries' then '22' when 'mfa_factor_of_others' then '1' when 'adult_of_others' then '1' end,
+                              when 'audit_org_entries' then '27' when 'mfa_factor_of_others' then '1' when 'adult_of_others' then '1' end,
           format('[FR-007, SC-005] boundary: a check 7 days - 1 s old reads the organization''s rows: %s', r.name))
   from tests.gate_run('boundary_fresh', 'hal', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'read' order by r.name;
 

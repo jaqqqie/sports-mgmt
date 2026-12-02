@@ -30,6 +30,9 @@ export const SM_CODES = [
   "SM025",
   "SM026",
   "SM027",
+  "SM028",
+  "SM029",
+  "SM030",
 ] as const;
 export type SmCode = (typeof SM_CODES)[number];
 
@@ -64,6 +67,9 @@ export const API_ERROR_CODES = [
   "division_limit",
   "season_archived",
   "season_not_empty",
+  "team_limit",
+  "division_not_empty",
+  "team_archived",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -99,6 +105,9 @@ export const HTTP_STATUS_BY_ERROR_CODE: Record<ApiErrorCode, number> = {
   division_limit: 409,
   season_archived: 409,
   season_not_empty: 409,
+  team_limit: 409,
+  division_not_empty: 409,
+  team_archived: 409,
 };
 
 export type SmMapping = {
@@ -137,6 +146,9 @@ export const SM_MAPPING: Record<SmCode, SmMapping> = {
   SM025: { name: "division_limit", code: "division_limit", status: 409 },
   SM026: { name: "season_archived", code: "season_archived", status: 409 },
   SM027: { name: "season_not_empty", code: "season_not_empty", status: 409 },
+  SM028: { name: "team_limit", code: "team_limit", status: 409 },
+  SM029: { name: "division_not_empty", code: "division_not_empty", status: 409 },
+  SM030: { name: "team_archived", code: "team_archived", status: 409 },
 };
 
 export function isSmCode(value: unknown): value is SmCode {
@@ -149,6 +161,8 @@ export const ApiErrorSchema = z.object({
     message: z.string(),
     fields: z.record(z.string(), z.string()).optional(),
     conflict: EditConflict.optional(),
+    /** `division_not_empty`: how many teams (archived included) the division still holds. */
+    teamCount: z.number().int().min(1).optional(),
   }),
 });
 export type ApiError = z.infer<typeof ApiErrorSchema>;

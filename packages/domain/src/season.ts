@@ -297,3 +297,10 @@ export function nextDivisionDefaults(
   const from = Math.min(highest + 1, max);
   return { basis, rangeFrom: from, rangeTo: Math.min(from + 1, max) };
 }
+
+/** "Grades 3–4 · Max 100 lb", "Ages 7–8" (no weight limit: the range only; no "as of"). */
+export function divisionLimitsLine(division: DivisionRangeInput): string {
+  const parts = [rangeLabel(division.basis, division.rangeFrom, division.rangeTo)];
+  if (division.weightLimitLb !== null) parts.push(weightLabel(division.weightLimitLb));
+  return parts.join(" · ");
+}

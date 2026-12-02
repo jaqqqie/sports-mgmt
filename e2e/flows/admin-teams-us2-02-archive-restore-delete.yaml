@@ -1,0 +1,194 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US2-4..6] an admin archives a team, restores it from the archived list, and deletes another"
+tags: [admin, teams, us2]
+---
+# Covers: [US2-4..6] Archive team asks "Archive 5th Gold?" and the team leaves the Teams card ("Archived teams (1)" appears); the archived list opens it read-only with
+#   Restore team, which returns it to the Teams card; Delete team asks "Delete 5th White?" and removes it; each step writes an Activity line.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# Fall 2027 (harness) has the four HCYFL divisions; 3rd-4th has Navy, Gold, White; the 5th has 5th Navy, 5th Gold and 5th White.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "5th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: "5th Gold"
+- tapOn:
+    id: division-team-row
+    text: "5th Gold"
+- extendedWaitUntil:
+    visible:
+      id: team-name
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-archive
+- tapOn:
+    id: team-archive
+- extendedWaitUntil:
+    visible:
+      id: team-archive-dialog
+    timeout: 15000
+- assertVisible: "Archive 5th Gold?"
+- tapOn:
+    id: team-archive-confirm
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000
+- assertVisible:
+    id: division-page-notice
+    text: "Archived 5th Gold."
+- assertNotVisible:
+    id: division-team-row
+    text: "5th Gold"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-archived-teams-row
+- assertVisible:
+    id: division-archived-teams-row
+    text: "Archived teams \\(1\\)"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- assertVisible:
+    id: season-division-row
+    text: "5th.*2 teams.*"
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "5th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-archived-teams-row
+- tapOn:
+    id: division-archived-teams-row
+- extendedWaitUntil:
+    visible:
+      id: archived-teams-title
+    timeout: 15000
+- assertVisible:
+    id: archived-team-row
+    text: "5th Gold"
+- tapOn:
+    id: archived-team-row
+    text: "5th Gold"
+- extendedWaitUntil:
+    visible:
+      id: team-view-heading
+    timeout: 15000
+- assertVisible:
+    id: team-view-line
+    text: ".*Archived.*"
+- assertNotVisible:
+    id: team-save
+- assertNotVisible:
+    id: team-delete
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-restore
+- tapOn:
+    id: team-restore
+- extendedWaitUntil:
+    visible:
+      id: archived-teams-title
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: "5th Gold"
+- assertVisible:
+    id: division-team-row
+    text: "5th Gold"
+- assertNotVisible:
+    id: division-archived-teams-row
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: "5th White"
+- tapOn:
+    id: division-team-row
+    text: "5th White"
+- extendedWaitUntil:
+    visible:
+      id: team-name
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-delete
+- tapOn:
+    id: team-delete
+- extendedWaitUntil:
+    visible:
+      id: team-delete-dialog
+    timeout: 15000
+- assertVisible: "Delete 5th White?"
+- assertVisible: ".*can't be undone.*"
+- tapOn:
+    id: team-delete-confirm
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000
+- assertVisible:
+    id: division-page-notice
+    text: "Deleted 5th White."
+- assertNotVisible:
+    id: division-team-row
+    text: "5th White"
+- assertVisible:
+    id: division-team-row
+    text: "5th Navy"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- assertVisible:
+    id: season-division-row
+    text: "5th.*2 teams.*"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: org-seasons-card
+    timeout: 15000
+- scrollUntilVisible:
+    timeout: 60000
+    speed: 90
+    visibilityPercentage: 20
+    element:
+      id: org-activity-card
+- assertVisible: ".*You archived 5th Gold \\(Fall 2027\\).*"
+- assertVisible: ".*You restored 5th Gold \\(Fall 2027\\).*"
+- assertVisible: ".*You deleted 5th White \\(Fall 2027\\).*"
+# RUNNER: via the API: the 5th has 5th Navy and 5th Gold (active) and nothing archived; 5th White is gone.

@@ -23,7 +23,8 @@ export type ConfirmDialogProps = {
   title: string;
   message: string;
   confirmLabel: string;
-  cancelLabel: string;
+  /** Omitted: an OK-only dialog (a refusal). Android back and dismiss still call `onCancel`. */
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   /** The confirm button is red (removing, leaving). */
@@ -60,12 +61,14 @@ function DialogBody({
               onPress={onConfirm}
               testID={`${testIDPrefix}-confirm`}
             />
-            <Button
-              label={cancelLabel}
-              variant="secondary"
-              onPress={onCancel}
-              testID={`${testIDPrefix}-cancel`}
-            />
+            {cancelLabel === undefined ? null : (
+              <Button
+                label={cancelLabel}
+                variant="secondary"
+                onPress={onCancel}
+                testID={`${testIDPrefix}-cancel`}
+              />
+            )}
           </View>
         </Card>
       </View>

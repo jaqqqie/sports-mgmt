@@ -322,3 +322,82 @@ describe("season and division activity [004 FR-013]", () => {
     );
   });
 });
+
+describe("team activity [005 FR-011]", () => {
+  const s = (item: Parameters<typeof orgActivitySentence>[0]) => orgActivitySentence(item);
+  const base = {
+    actor: { kind: "adult", name: "Dana Whitfield", isMe: false },
+    season: { name: "Fall 2027" },
+  } as const;
+  const move = { field: "division", before: "3rd–4th", after: "5th" };
+  const rename = { field: "name", before: "3rd–4th White", after: "5th White" };
+
+  it("added, archived, restored, deleted", () => {
+    expect(
+      s({
+        ...base,
+        action: "team.added",
+        team: { name: "3rd–4th Silver" },
+        division: { name: "3rd–4th" },
+      }),
+    ).toBe("Dana Whitfield added 3rd–4th Silver to 3rd–4th (Fall 2027)");
+    expect(s({ ...base, action: "team.archived", team: { name: "5th Gold" } })).toBe(
+      "Dana Whitfield archived 5th Gold (Fall 2027)",
+    );
+    expect(s({ ...base, action: "team.restored", team: { name: "5th Gold" } })).toBe(
+      "Dana Whitfield restored 5th Gold (Fall 2027)",
+    );
+    expect(s({ ...base, action: "team.deleted", team: { name: "5th White" } })).toBe(
+      "Dana Whitfield deleted 5th White (Fall 2027)",
+    );
+  });
+
+  it("updated: name, division, both", () => {
+    const team = { name: "5th White" };
+    expect(s({ ...base, action: "team.updated", team, changes: [rename] })).toBe(
+      "Dana Whitfield renamed 3rd–4th White to 5th White (Fall 2027)",
+    );
+    expect(
+      s({ ...base, action: "team.updated", team: { name: "3rd–4th White" }, changes: [move] }),
+    ).toBe("Dana Whitfield moved 3rd–4th White from 3rd–4th to 5th (Fall 2027)");
+    expect(s({ ...base, action: "team.updated", team, changes: [rename, move] })).toBe(
+      "Dana Whitfield renamed 3rd–4th White to 5th White and moved it from 3rd–4th to 5th (Fall 2027)",
+    );
+  });
+
+  it("'You' for the caller", () => {
+    expect(
+      s({
+        ...base,
+        actor: { kind: "adult", name: "Dana Whitfield", isMe: true },
+        action: "team.archived",
+        team: { name: "5th Gold" },
+      }),
+    ).toBe("You archived 5th Gold (Fall 2027)");
+  });
+
+  it("fallbacks drop the parenthesis and name the thing plainly", () => {
+    const a = { actor: hal } as const;
+    expect(s({ ...a, action: "team.added" })).toBe("Hal Ng added a team to a division");
+    expect(s({ ...a, action: "team.archived" })).toBe("Hal Ng archived a team");
+    expect(s({ ...a, action: "team.restored" })).toBe("Hal Ng restored a team");
+    expect(s({ ...a, action: "team.deleted" })).toBe("Hal Ng deleted a team");
+    expect(s({ ...a, action: "team.updated" })).toBe("Hal Ng changed a team");
+  });
+
+  it("copied with teams; teamCount 0 or missing keeps the 004 sentence", () => {
+    const c = { actor: hal, action: "season.created", season: { name: "Fall 2028" } } as const;
+    expect(s({ ...c, copied: { fromName: "Fall 2027", divisionCount: 4, teamCount: 8 } })).toBe(
+      "Hal Ng created Fall 2028 (copied 4 divisions and 8 teams from Fall 2027)",
+    );
+    expect(s({ ...c, copied: { fromName: "Fall 2027", divisionCount: 1, teamCount: 1 } })).toBe(
+      "Hal Ng created Fall 2028 (copied 1 division and 1 team from Fall 2027)",
+    );
+    expect(s({ ...c, copied: { fromName: "Fall 2027", divisionCount: 4, teamCount: 0 } })).toBe(
+      "Hal Ng created Fall 2028 (copied 4 divisions from Fall 2027)",
+    );
+    expect(s({ ...c, copied: { fromName: "Fall 2027", divisionCount: 4 } })).toBe(
+      "Hal Ng created Fall 2028 (copied 4 divisions from Fall 2027)",
+    );
+  });
+});

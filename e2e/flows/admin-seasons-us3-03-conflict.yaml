@@ -88,6 +88,16 @@ tags: [admin, seasons, us3, edge]
     text: "5th.*"
 - extendedWaitUntil:
     visible:
+      id: division-page-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-edit
+- tapOn:
+    id: division-edit
+- extendedWaitUntil:
+    visible:
       id: division-name
     timeout: 15000
 - scrollUntilVisible:

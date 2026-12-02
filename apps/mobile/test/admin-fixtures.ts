@@ -76,6 +76,7 @@ export function orgActivityItem(over: Partial<OrgActivityItem> = {}): OrgActivit
     method: null,
     season: null,
     division: null,
+    team: null,
     copied: null,
     ...over,
   };

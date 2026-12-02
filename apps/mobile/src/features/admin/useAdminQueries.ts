@@ -27,12 +27,14 @@ export function handleOrgGone(queryClient: QueryClient, orgId: string): void {
   // Several queries of one screen can each see the 404 (the admin detail and its org page); the first drops
   // the cache, so later ones reuse the name it found instead of falling back to "this organization".
   const name = rememberGoneOrgName(orgId, knownOrgName(queryClient, orgId));
+  const message = `You're no longer an admin of ${name ?? "this organization"}.`;
+  // Said already: the first call dropped the cache, refreshed the lists and left. Doing it again would refetch
+  // the dropped queries of a screen that is still mounted, fail the same way, and call this again, for ever.
+  if (getGoneNotice() === message) return;
   queryClient.removeQueries({ queryKey: queryKeys.org(orgId) });
   void queryClient.invalidateQueries({ queryKey: queryKeys.me });
   void queryClient.invalidateQueries({ queryKey: queryKeys.adminOrgs });
-  const message = `You're no longer an admin of ${name ?? "this organization"}.`;
   router.navigate("/(tabs)/kids");
-  if (getGoneNotice() === message) return; // said already
   setGoneNotice(message);
   announce(message);
 }

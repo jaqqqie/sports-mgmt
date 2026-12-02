@@ -558,6 +558,93 @@ export class Harness {
     if (r.status !== 200 && r.status !== 204)
       throw new Error(`season ${command} answered ${r.status}`);
   }
+
+  /** A team added by `p` (`POST …/divisions/{id}/teams` with a client id, 201; a replay answers 200). */
+  async addTeam(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    divisionId: string,
+    name: string,
+  ): Promise<{ id: string }> {
+    const id = randomUUID();
+    const r = await p.post(
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}/divisions/${divisionId}/teams`,
+      { id, name },
+    );
+    if (r.status !== 201) throw new Error(`add team answered ${r.status}`);
+    return { id };
+  }
+
+  /** The team's current version, read from the season (teams ride inside `SeasonDetail`). */
+  private async teamVersion(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    teamId: string,
+  ): Promise<number> {
+    const r = await p.get<{ divisions: { teams: { id: string; version: number }[] }[] }>(
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}`,
+    );
+    const t = r.body.divisions?.flatMap((d) => d.teams).find((x) => x.id === teamId);
+    if (r.status !== 200 || !t) throw new Error(`team read answered ${r.status}`);
+    return t.version;
+  }
+
+  /**
+   * `p` saves a change to one team (`PATCH …/teams/{id}`: `name` and/or `divisionId`) at its current version, so
+   * a form open on the phone is stale afterwards (a team conflict).
+   */
+  async updateTeamAs(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    teamId: string,
+    fields: { name?: string; divisionId?: string },
+  ): Promise<void> {
+    const expectedVersion = await this.teamVersion(p, orgId, seasonId, teamId);
+    const r = await p.call("PATCH", `/v1/admin/orgs/${orgId}/seasons/${seasonId}/teams/${teamId}`, {
+      ...fields,
+      expectedVersion,
+    });
+    if (r.status !== 200) throw new Error(`team update answered ${r.status}`);
+  }
+
+  /** `p` archives, restores or deletes the team at its current version. */
+  async teamCommandAs(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    teamId: string,
+    command: "archive" | "restore" | "delete",
+  ): Promise<void> {
+    const expectedVersion = await this.teamVersion(p, orgId, seasonId, teamId);
+    const r = await p.post(
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}/teams/${teamId}/${command}`,
+      { expectedVersion },
+    );
+    if (r.status !== 200) throw new Error(`team ${command} answered ${r.status}`);
+  }
+
+  /** `p` removes a division (`POST …/divisions/{id}/remove`) at its current version; it must hold no team. */
+  async removeDivisionAs(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    divisionId: string,
+  ): Promise<void> {
+    const r = await p.get<{ divisions: { id: string; version: number }[] }>(
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}`,
+    );
+    const d = r.body.divisions?.find((x) => x.id === divisionId);
+    if (r.status !== 200 || !d) throw new Error(`division read answered ${r.status}`);
+    const u = await p.post(
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}/divisions/${divisionId}/remove`,
+      { expectedVersion: d.version },
+    );
+    if (u.status !== 200 && u.status !== 204)
+      throw new Error(`division remove answered ${u.status}`);
+  }
 }
 
 /**

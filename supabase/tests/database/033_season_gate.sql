@@ -56,6 +56,13 @@ begin
   perform tests.become_owner();
   case p_scenario
     when 'control' then null;
+    when 'control_empty' then
+      -- 005: the seed gives every Chargers Fall 2027 division a team, and remove_division refuses a division with teams (SM029).
+      -- The control rows that expect remove_division to succeed run on the 3rd–4th division with its teams taken out
+      -- (direct delete with triggers off via session_replication_role; rolled back with the try).
+      set local session_replication_role = replica;
+      delete from app.team where division_id = tests.division_id('Chargers', 'Fall 2027', '3rd–4th');
+      set local session_replication_role = origin;
     when 'reset' then
       perform count(*) from ops.reset_mfa(tests.uid('hal'));
     when 'session_gone' then
@@ -176,13 +183,13 @@ select is(r.code, '0', format('[FR-011, SC-003, 002 US3-4] hal''s revoked sessio
 -- 3. Control: with a fresh check the very same calls go through (the gate is the only thing that stopped them)
 -- ---------------------------------------------------------------------------------------------------------
 select is(r.code, 'none', format('[FR-011, SC-003] control: hal (passkey, fresh): %s succeeds', r.name))
-  from tests.gate_run('control', 'hal', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'cmd' order by r.name;
+  from tests.gate_run('control_empty', 'hal', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'cmd' order by r.name;
 -- hand computation (data-model 004 §9): Chargers holds 3 seasons (Fall 2026, Fall 2027, Spring 2027 Flag) and 4 divisions
 -- (Fall 2026: K–2nd, 3rd–4th; Fall 2027: its 2 copies); a read counts the org's rows only
 select is(r.code, case r.name when 'season' then '3' when 'division' then '4' end, format('[FR-011, SC-003] control: hal reads his organization''s rows: %s', r.name))
   from tests.gate_run('control', 'hal', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'read' order by r.name;
 select is(r.code, 'none', format('[FR-011, SC-003, 002 FR-007] control: ida (authenticator app, an admin of Chargers and Rams): %s succeeds', r.name))
-  from tests.gate_run('control', 'ida', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'cmd' order by r.name;
+  from tests.gate_run('control_empty', 'ida', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'cmd' order by r.name;
 select is(r.code, case r.name when 'season' then '3' when 'division' then '4' end, format('[FR-011, SC-003] control: ida reads Chargers'' rows: %s', r.name))
   from tests.gate_run('control', 'ida', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'read' order by r.name;
 

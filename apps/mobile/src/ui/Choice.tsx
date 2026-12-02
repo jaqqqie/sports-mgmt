@@ -48,6 +48,16 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.color.surface,
     alignSelf: "flex-start" as const,
   },
+  box: {
+    width: t.size.icon,
+    height: t.size.icon,
+    borderRadius: t.radius.sm,
+    borderWidth: t.size.hairline * 2,
+    borderColor: t.color.border,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+  },
+  boxOn: { borderColor: t.color.accent, backgroundColor: t.color.accent },
   knobOn: { alignSelf: "flex-end" as const },
 }));
 
@@ -150,6 +160,62 @@ export function SwitchRow({
       </View>
       <View style={[styles.track, value && styles.trackOn]}>
         <View style={[styles.knob, value && styles.knobOn]} />
+      </View>
+    </Pressable>
+  );
+}
+
+export type CheckboxRowProps = {
+  /** Visible text and accessible name. Required. */
+  label: string;
+  /** Extra line under the label (also the accessibility hint). */
+  description?: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  disabled?: boolean;
+  testID?: string;
+};
+
+/**
+ * A labelled tick box. The whole row is the checkbox (role `checkbox`, `checked` state), so a tap anywhere
+ * toggles; the box shows a tick mark, so the state is not colour alone.
+ */
+export function CheckboxRow({
+  label,
+  description,
+  checked,
+  onChange,
+  disabled = false,
+  testID,
+}: CheckboxRowProps): ReactNode {
+  const styles = useStyles();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityHint={description}
+      accessibilityState={{ checked, disabled }}
+      disabled={disabled}
+      onPress={() => onChange(!checked)}
+      testID={testID}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
+    >
+      <View style={[styles.box, checked && styles.boxOn]}>
+        {checked ? (
+          <Text variant="caption" tone="onAccent" importantForAccessibility="no">
+            {"✓"}
+          </Text>
+        ) : null}
+      </View>
+      <View style={styles.text}>
+        <Text variant="body" importantForAccessibility="no">
+          {label}
+        </Text>
+        {description ? (
+          <Text variant="caption" tone="muted" importantForAccessibility="no">
+            {description}
+          </Text>
+        ) : null}
       </View>
     </Pressable>
   );
