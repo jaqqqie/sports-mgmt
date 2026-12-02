@@ -13,6 +13,7 @@
     "check:release-bundle": "../../scripts/checks/no-e2e-in-release.sh"
   },
   "dependencies": {
+    "@react-native-community/datetimepicker": "9.2.1",
     "@sm/contracts": "workspace:*",
     "@sm/domain": "workspace:*",
     "@sm/test-authenticator": "workspace:*",

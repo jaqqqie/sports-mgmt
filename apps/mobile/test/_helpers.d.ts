@@ -178,11 +178,11 @@ export interface RenderAppOptions {
 /** A navigation attempt recorded from `useRouter()` (expo-router mocked by renderApp). */
 export interface RouterSpy {
   readonly calls: ReadonlyArray<{
-    method: "push" | "replace" | "navigate" | "back" | "dismiss" | "dismissAll";
+    method: "push" | "replace" | "navigate" | "dismissTo" | "back" | "dismiss" | "dismissAll";
     href: string | null;
   }>;
   /**
-   * The last href passed to push/replace/navigate, normalised to `pathname?query` with dynamic
+   * The last href passed to push/replace/navigate/dismissTo, normalised to `pathname?query` with dynamic
    * segments filled in (`{ pathname: "/(tabs)/kids/[childId]", params: { childId: "x" } }` becomes
    * `/(tabs)/kids/x`). null when none. Tests match it with a RegExp on the meaningful part only.
    */

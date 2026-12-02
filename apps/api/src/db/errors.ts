@@ -29,6 +29,12 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   mfa_already_enrolled: "A second sign-in step is already set up.",
   mfa_invalid: "That didn't work. Try again.",
   mfa_locked: "Too many tries. Wait a few minutes.",
+  edit_conflict: "Someone else changed this first.",
+  gone: "This was deleted or removed by another admin.",
+  name_taken: "That name is already used.",
+  division_limit: "A season can have at most 30 divisions.",
+  season_archived: "Restore this season before changing it.",
+  season_not_empty: "Remove this season's divisions before deleting it.",
   internal: "Something went wrong.",
 };
 
@@ -56,5 +62,6 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
     const issue = err.detail === "future" || err.detail === "too_old" ? err.detail : "invalid";
     return problem("invalid_dob", m.status, { dateOfBirth: issue });
   }
+  if (code === "SM024") return problem("name_taken", m.status, { name: "taken" });
   return problem(m.code, m.status);
 }

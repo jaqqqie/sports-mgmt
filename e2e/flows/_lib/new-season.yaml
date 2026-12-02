@@ -1,0 +1,62 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (004). Needs env NAME, SPORT (tackle_football | flag_football | cheer), START_LABEL and END_LABEL (day label
+# regexes, see pick-date.yaml). Starts on the org page of an MFA-checked admin; fills wizard step 1 (the "as of" date
+# keeps its default, Sep 1 of the start's year: the sheet opens on it and Done accepts it) and ends on step 2.
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-season-new
+- tapOn:
+    id: org-season-new
+- extendedWaitUntil:
+    visible:
+      id: season-new-name
+    timeout: 15000
+- tapOn:
+    id: season-new-name
+- inputText: ${NAME}
+- runFlow:
+    file: dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-new-sport-${SPORT}
+- tapOn:
+    id: season-new-sport-${SPORT}
+- runFlow:
+    file: pick-date.yaml
+    env:
+      FIELD: season-new-start
+      LABEL: ${START_LABEL}
+- runFlow:
+    file: pick-date.yaml
+    env:
+      FIELD: season-new-end
+      LABEL: ${END_LABEL}
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-new-asof
+- tapOn:
+    id: season-new-asof
+- extendedWaitUntil:
+    visible:
+      id: season-new-asof-sheet
+    timeout: 10000
+- tapOn:
+    id: season-new-asof-done
+- extendedWaitUntil:
+    notVisible:
+      id: season-new-asof-sheet
+    timeout: 10000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-new-next
+- tapOn:
+    id: season-new-next
+- extendedWaitUntil:
+    visible:
+      id: season-new-step2-heading
+    timeout: 15000

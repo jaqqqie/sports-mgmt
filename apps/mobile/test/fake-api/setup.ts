@@ -21,6 +21,7 @@ jest.mock("expo-local-authentication", () => require("./mocks/expo-local-authent
 });
 jest.mock("expo-notifications", () => require("./mocks/expo-notifications"), { virtual: true });
 jest.mock("expo-clipboard", () => require("./mocks/expo-clipboard"), { virtual: true });
+jest.mock("@react-native-community/datetimepicker", () => require("./mocks/datetimepicker"));
 jest.mock("@/auth/supabase", () => require("./mocks/supabase-auth"));
 
 afterEach(() => {

@@ -423,6 +423,45 @@ begin
   return v;
 end $$;
 
+-- Feature 004 lookups (owner-side reads; SECURITY DEFINER like child_id, since callers are acting as a persona).
+create or replace function tests.season_id(p_org text, p_name text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select s.id into v from app.season s join app.organization o on o.id = s.organization_id
+   where o.name = p_org and s.name = p_name order by s.created_at, s.id limit 1;
+  return v;
+end $$;
+
+create or replace function tests.division_id(p_org text, p_season text, p_name text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select d.id into v from app.division d join app.season s on s.id = d.season_id
+    join app.organization o on o.id = s.organization_id
+   where o.name = p_org and s.name = p_season and d.name = p_name order by d.created_at, d.id limit 1;
+  return v;
+end $$;
+
+create or replace function tests.season_version(p_org text, p_name text) returns int
+language plpgsql security definer set search_path = '' as $$
+declare v int;
+begin
+  select s.version into v from app.season s join app.organization o on o.id = s.organization_id
+   where o.name = p_org and s.name = p_name order by s.created_at, s.id limit 1;
+  return v;
+end $$;
+
+create or replace function tests.division_version(p_org text, p_season text, p_name text) returns int
+language plpgsql security definer set search_path = '' as $$
+declare v int;
+begin
+  select d.version into v from app.division d join app.season s on s.id = d.season_id
+    join app.organization o on o.id = s.organization_id
+   where o.name = p_org and s.name = p_season and d.name = p_name order by d.created_at, d.id limit 1;
+  return v;
+end $$;
+
 -- p_status: 'active' (default), 'removed', 'left'
 create or replace function tests.gship_id(p_child_first text, p_who text, p_status text default 'active') returns uuid
 language plpgsql security definer set search_path = '' as $$
@@ -840,11 +879,50 @@ begin
   perform tests.mark();
 end $$;
 
+-- The 004 world (data-model 004 §9), built only through the season commands as the named admins (fresh `main` sessions).
+-- Chargers: "Fall 2026" (hal, divisions K–2nd and 3rd–4th, then archived), "Fall 2027" (ida, copying Fall 2026),
+-- "Spring 2027 Flag" (hal, no divisions). Mustangs: "Fall 2027" with "8U" (dana). Rams: "Fall 2027 Cheer" with "Mini" (ida).
+-- The en dash in the division names is U+2013.
+create or replace function tests.seed_seasons() returns void
+language plpgsql as $$
+begin
+  perform tests.become_owner();
+
+  perform tests.authenticate_as_adult('hal');
+  perform app.create_season(tests.org_id('Chargers'), tests.uid('season:Chargers:Fall 2026'), 'Fall 2026',
+    'tackle_football', date '2026-08-04', date '2026-11-15', date '2026-09-01', null);
+  perform app.add_division(tests.org_id('Chargers'), tests.uid('season:Chargers:Fall 2026'),
+    tests.uid('division:Chargers:Fall 2026:K–2nd'), 'K–2nd', 'grade', 0, 2, 75);
+  perform app.add_division(tests.org_id('Chargers'), tests.uid('season:Chargers:Fall 2026'),
+    tests.uid('division:Chargers:Fall 2026:3rd–4th'), '3rd–4th', 'grade', 3, 4, 100);
+  perform app.archive_season(tests.org_id('Chargers'), tests.uid('season:Chargers:Fall 2026'), 1);
+  perform app.create_season(tests.org_id('Chargers'), tests.uid('season:Chargers:Spring 2027 Flag'), 'Spring 2027 Flag',
+    'flag_football', date '2027-03-01', date '2027-05-15', date '2026-09-01', null);
+
+  perform tests.authenticate_as_adult('ida');
+  perform app.create_season(tests.org_id('Chargers'), tests.uid('season:Chargers:Fall 2027'), 'Fall 2027',
+    'tackle_football', date '2027-08-03', date '2027-11-14', date '2027-09-01', tests.uid('season:Chargers:Fall 2026'));
+  perform app.create_season(tests.org_id('Rams'), tests.uid('season:Rams:Fall 2027 Cheer'), 'Fall 2027 Cheer',
+    'cheer', date '2027-08-01', date '2027-11-30', date '2027-09-01', null);
+  perform app.add_division(tests.org_id('Rams'), tests.uid('season:Rams:Fall 2027 Cheer'),
+    tests.uid('division:Rams:Fall 2027 Cheer:Mini'), 'Mini', 'age', 5, 7, null);
+
+  perform tests.authenticate_as_adult('dana');
+  perform app.create_season(tests.org_id('Mustangs'), tests.uid('season:Mustangs:Fall 2027'), 'Fall 2027',
+    'tackle_football', date '2027-08-03', date '2027-11-14', date '2027-09-01', null);
+  perform app.add_division(tests.org_id('Mustangs'), tests.uid('season:Mustangs:Fall 2027'),
+    tests.uid('division:Mustangs:Fall 2027:8U'), '8U', 'age', 7, 8, null);
+
+  perform tests.become_owner();
+  perform tests.mark();
+end $$;
+
 create or replace function tests.seed_world() returns void
 language plpgsql as $$
 begin
   perform tests.seed_households();
   perform tests.seed_orgs();
+  perform tests.seed_seasons();
 end $$;
 
 -- The 002 files start with `select tests.seed_world_or_diag();`. The 001 world is seeded first; if only the 002 part
@@ -869,7 +947,15 @@ begin
     perform tests.become_owner();
     return '# 002 SEED FAILED (' || v_state || '): ' || replace(v_msg, E'\n', ' ');
   end;
-  return '# world seeded (001 + 002)';
+  begin
+    perform tests.seed_seasons();
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    v_state := sqlstate;
+    perform tests.become_owner();
+    return '# 004 SEED FAILED (' || v_state || '): ' || replace(v_msg, E'\n', ' ');
+  end;
+  return '# world seeded (001 + 002 + 004)';
 end $$;
 
 ------------------------------------------------------------------------------------------------------------
@@ -884,7 +970,9 @@ language sql immutable as $$
          -- feature 002 (data-model §9)
          (15, 'app.league'), (16, 'app.organization'), (17, 'app.membership'), (18, 'app.admin_invite'),
          (19, 'app.admin_invite_v'), (20, 'app.admin_invite_contact'), (21, 'app.mfa_factor'),
-         (22, 'app.mfa_check'), (23, 'app.mfa_failure')
+         (22, 'app.mfa_check'), (23, 'app.mfa_failure'),
+         -- feature 004 (data-model §9)
+         (24, 'app.season'), (25, 'app.division')
 $$;
 
 truncate tests.matrix;
@@ -942,32 +1030,39 @@ truncate tests.matrix;
 --            O2 = org.created 1 + dana (invite, accepted_direct, mfa_enrolled) 3 + jon (invite, accepted, confirmed) 3 = 7;
 --            O3 = org.created 1 + ida (invite, accepted_direct) 2 + the shared ida mfa_enrolled 1 = 4.
 --            hal 16; ida 16 + 4 - 1 (shared entry) = 19; dana 7 + her 001 child entries (C3 = 4) = 11.
+--  audit.entry, feature 004 (data-model 004 §9, §3.4; the copy-create is ONE entry): O1 gains season.created x3 (Fall 2026,
+--            Spring 2027 Flag, Fall 2027) + division.added x2 + season.archived 1 = 6; O2 gains season.created + division.added = 2;
+--            O3 gains season.created + division.added = 2.  hal 16 + 6 = 22; ida 19 + 6 + 2 = 27; dana 11 + 2 = 13.
+-- Feature 004 columns 24..25 = season | division, from data-model 004 §4 (fresh admin orgs as above) and the §9 table:
+--            O1 has 3 seasons and 4 divisions (Fall 2026 and its 2 copies in Fall 2027), O2 1 and 1, O3 1 and 1.
+--            hal 3/4; ida O1 + O3 = 4/5; dana O2 = 1/1; everyone else 0/0 (no fresh admin role); anon, service_role,
+--            sm_operator, api_service 42501 (no grant). INSERT/UPDATE/DELETE: 42501 for everyone (no DML grant).
 --  notice       = own rows only: 'own_only' for every admin; mia 1 (admin_acceptance_awaiting_confirmation, subject); lee 0.
 insert into tests.matrix (persona, tbl, op, expect)
 select s.persona, t.tbl, 'SELECT', (s.base || s.ext)[t.ord]
   from (values
-    ('alice',         array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden'],     array['0','0','0','0','0','0','0','hidden','hidden']),
-    ('bob',           array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
-    ('gus',           array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
-    ('dana',          array['2','1','1','1','1','2','2','2','own_only','1','1','hidden','11','hidden'],   array['1','1','2','2','2','2','1','hidden','hidden']),
-    ('evan',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
-    ('fay',           array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
-    ('olga',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
-    ('nina',          array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
-    ('alice_revoked', array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
-    ('hal',           array['2','1','0','0','0','0','0','0','own_only','0','0','hidden','16','hidden'],   array['1','1','3','5','5','5','2','hidden','hidden']),
-    ('hal_stale',     array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'],    array['0','0','1','0','0','0','1','hidden','hidden']),
-    ('hal_nocheck',   array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'],    array['0','0','1','0','0','0','1','hidden','hidden']),
-    ('ida',           array['2','1','0','0','0','0','0','0','own_only','0','0','hidden','19','hidden'],   array['2','2','4','6','6','6','2','hidden','hidden']),
-    ('jon',           array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'],    array['0','0','1','0','0','0','0','hidden','hidden']),
-    ('kim',           array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'],    array['0','0','1','0','0','0','1','hidden','hidden']),
-    ('lee',           array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
-    ('mia',           array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden']),
-    ('anon',          array_fill('42501'::text, array[14]), array_fill('42501'::text, array[9])),
-    ('service_role',  array_fill('42501'::text, array[14]), array_fill('42501'::text, array[9])),
-    ('sm_operator',   array_fill('42501'::text, array[14]), array_fill('42501'::text, array[9])),
+    ('alice',         array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden'],     array['0','0','0','0','0','0','0','hidden','hidden','0','0']),
+    ('bob',           array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden','0','0']),
+    ('gus',           array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden','0','0']),
+    ('dana',          array['2','1','1','1','1','2','2','2','own_only','1','1','hidden','13','hidden'],   array['1','1','2','2','2','2','1','hidden','hidden','1','1']),
+    ('evan',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden','0','0']),
+    ('fay',           array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden','0','0']),
+    ('olga',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden','0','0']),
+    ('nina',          array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden','0','0']),
+    ('alice_revoked', array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden','0','0']),
+    ('hal',           array['2','1','0','0','0','0','0','0','own_only','0','0','hidden','22','hidden'],   array['1','1','3','5','5','5','2','hidden','hidden','3','4']),
+    ('hal_stale',     array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'],    array['0','0','1','0','0','0','1','hidden','hidden','0','0']),
+    ('hal_nocheck',   array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'],    array['0','0','1','0','0','0','1','hidden','hidden','0','0']),
+    ('ida',           array['2','1','0','0','0','0','0','0','own_only','0','0','hidden','27','hidden'],   array['2','2','4','6','6','6','2','hidden','hidden','4','5']),
+    ('jon',           array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'],    array['0','0','1','0','0','0','0','hidden','hidden','0','0']),
+    ('kim',           array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'],    array['0','0','1','0','0','0','1','hidden','hidden','0','0']),
+    ('lee',           array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden','0','0']),
+    ('mia',           array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'],           array['0','0','0','0','0','0','0','hidden','hidden','0','0']),
+    ('anon',          array_fill('42501'::text, array[14]), array_fill('42501'::text, array[11])),
+    ('service_role',  array_fill('42501'::text, array[14]), array_fill('42501'::text, array[11])),
+    ('sm_operator',   array_fill('42501'::text, array[14]), array_fill('42501'::text, array[11])),
     ('api_service',   array['42501','42501','42501','42501','42501','42501','42501','42501','42501','allowed','allowed','allowed','42501','42501'],
-                      array_fill('42501'::text, array[9]))
+                      array_fill('42501'::text, array[11]))
   ) as s(persona, base, ext)
   cross join tests.matrix_tables() t;
 

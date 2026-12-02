@@ -10,7 +10,10 @@ import type { Actor, World } from "./_harness.js";
 import {
   addCoAdmin,
   addCoAdminWithMfa,
+  addDivision,
   createOrg,
+  createSeason,
+  divisionBody,
   expectError,
   inviteCoAdmin,
   makeFirstAdmin,
@@ -18,13 +21,17 @@ import {
   noticeKinds,
   orgDetail,
   parsed,
+  seasonBody,
   setUpFirstAdmin,
 } from "./_util.js";
 import { createWorld } from "./setup.js";
 
 let w: World;
 beforeAll(async () => {
-  w = await createWorld();
+  // The route sweeps below send several hundred requests as one adult; the default 120/min limiter would answer 429.
+  // A clock that moves one second per limiter check keeps the limiter in play but out of the way.
+  let t = Date.now();
+  w = await createWorld({ limiterNow: () => (t += 1000) });
 });
 afterAll(async () => {
   await w.close();
@@ -38,6 +45,11 @@ interface OrgFixture {
   membershipId: string;
   pendingInviteId: string;
   awaitingInviteId: string;
+  /** 004: this org's season and its one division */
+  seasonId: string;
+  seasonName: string;
+  divisionId: string;
+  divisionName: string;
 }
 interface Fixture {
   hal: Actor;
@@ -94,6 +106,21 @@ beforeAll(async () => {
   const i2 = await openInvites(dana, o2.orgId, "o2");
   const i3 = await openInvites(ida, o3.orgId, "o3");
 
+  // 004: one season with one division in each org, made by that org's own admin (two leagues, three orgs)
+  const mkSeason = async (admin: Actor, orgId: string, tag: string) => {
+    const season = await createSeason(admin, orgId, { name: `${tag} Fall 2027` });
+    const page = await addDivision(admin, orgId, season.id, { name: `${tag} 5th` });
+    return {
+      seasonId: season.id,
+      seasonName: season.name,
+      divisionId: (page.divisions[0] as { id: string }).id,
+      divisionName: `${tag} 5th`,
+    };
+  };
+  const s1 = await mkSeason(hal, o1.orgId, "Alpha");
+  const s2 = await mkSeason(dana, o2.orgId, "Bravo");
+  const s3 = await mkSeason(ida, o3.orgId, "Charlie");
+
   f = {
     hal,
     ida,
@@ -112,6 +139,7 @@ beforeAll(async () => {
       membershipId: await membershipIdOf(hal, o1.orgId, ida),
       pendingInviteId: i1.pending.inviteId,
       awaitingInviteId: i1.awaiting.inviteId,
+      ...s1,
     },
     o2: {
       orgId: o2.orgId,
@@ -120,6 +148,7 @@ beforeAll(async () => {
       membershipId: await membershipIdOf(dana, o2.orgId, dana),
       pendingInviteId: i2.pending.inviteId,
       awaitingInviteId: i2.awaiting.inviteId,
+      ...s2,
     },
     o3: {
       orgId: o3.orgId,
@@ -128,13 +157,14 @@ beforeAll(async () => {
       membershipId: await membershipIdOf(ida, o3.orgId, ida),
       pendingInviteId: i3.pending.inviteId,
       awaitingInviteId: i3.awaiting.inviteId,
+      ...s3,
     },
   };
 }, 120_000);
 
 type Route = {
   name: string;
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "PATCH";
   path: (o: OrgFixture) => string;
   body?: unknown;
 };
@@ -185,6 +215,73 @@ const ROUTES: Route[] = [
   },
   { name: "reject", method: "POST", path: (o) => `/v1/admin/invites/${o.awaitingInviteId}/reject` },
 ];
+// 004 (FR-011, SC-003): the 11 season routes, with valid bodies so only isolation can refuse them
+const SEASON_ROUTES: Route[] = [
+  {
+    name: "archived seasons",
+    method: "GET",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/archived`,
+  },
+  {
+    name: "copy sources",
+    method: "GET",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/copy-sources`,
+  },
+  {
+    name: "create season",
+    method: "POST",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons`,
+    body: seasonBody({ name: "Intruder Season" }),
+  },
+  {
+    name: "season page",
+    method: "GET",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/${o.seasonId}`,
+  },
+  {
+    name: "edit season",
+    method: "PATCH",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/${o.seasonId}`,
+    body: { name: "Intruder Rename", expectedVersion: 1 },
+  },
+  {
+    name: "archive season",
+    method: "POST",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/${o.seasonId}/archive`,
+    body: { expectedVersion: 1 },
+  },
+  {
+    name: "restore season",
+    method: "POST",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/${o.seasonId}/restore`,
+    body: { expectedVersion: 1 },
+  },
+  {
+    name: "delete season",
+    method: "POST",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/${o.seasonId}/delete`,
+    body: { expectedVersion: 1 },
+  },
+  {
+    name: "add division",
+    method: "POST",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/${o.seasonId}/divisions`,
+    body: divisionBody({ name: "Intruder Division" }),
+  },
+  {
+    name: "edit division",
+    method: "PATCH",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/${o.seasonId}/divisions/${o.divisionId}`,
+    body: { name: "Intruder Division Rename", expectedVersion: 1 },
+  },
+  {
+    name: "remove division",
+    method: "POST",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/seasons/${o.seasonId}/divisions/${o.divisionId}/remove`,
+    body: { expectedVersion: 1 },
+  },
+];
+ROUTES.push(...SEASON_ROUTES);
 const UNKNOWN: OrgFixture = {
   orgId: "00000000-0000-4000-8000-0000000000a1",
   orgName: "",
@@ -192,6 +289,10 @@ const UNKNOWN: OrgFixture = {
   membershipId: "00000000-0000-4000-8000-0000000000a2",
   pendingInviteId: "00000000-0000-4000-8000-0000000000a3",
   awaitingInviteId: "00000000-0000-4000-8000-0000000000a4",
+  seasonId: "00000000-0000-4000-8000-0000000000a5",
+  seasonName: "",
+  divisionId: "00000000-0000-4000-8000-0000000000a6",
+  divisionName: "",
 };
 
 async function hit(who: Actor, r: Route, o: OrgFixture) {
@@ -264,6 +365,14 @@ describe("[SC-004, FR-023, US2-8] nobody touches an org they are not an active, 
         ),
         await w.sql(
           "select count(*)::int as n from audit.entry where organization_ids @> array[$1::uuid]",
+          [orgId],
+        ),
+        await w.sql(
+          "select id, name, version, archived_at from app.season where organization_id = $1 order by id",
+          [orgId],
+        ),
+        await w.sql(
+          "select id, name, version from app.division where organization_id = $1 order by id",
           [orgId],
         ),
       ]);
@@ -359,5 +468,86 @@ describe("[SC-004, FR-023, US2-8] nobody touches an org they are not an active, 
     const x = await w.signIn("iso-lone");
     await makeFirstAdmin(w, x, lone.orgId);
     expectError(await f.hal.get(`/v1/admin/orgs/${lone.orgId}`), 404, "not_found");
+  });
+});
+
+describe("[SC-003, FR-011] seasons and divisions never cross orgs", () => {
+  const ids = (o: OrgFixture) => ({ seasonId: o.seasonId, divisionId: o.divisionId });
+
+  it("an admin's own org path with another org's season or division id is 410 gone (the id is not in this org), never the other org's data", async () => {
+    // Hal administers O1 only; Ida administers O1 and O3 (two leagues); Dana administers O2.
+    const cases: [string, Actor, OrgFixture, OrgFixture][] = [
+      ["hal O1 path, O2 ids (same league)", f.hal, f.o1, f.o2],
+      ["hal O1 path, O3 ids (other league)", f.hal, f.o1, f.o3],
+      ["ida O1 path, O3 ids (an org she also administers)", f.ida, f.o1, f.o3],
+      ["dana O2 path, O1 ids", f.dana, f.o2, f.o1],
+    ];
+    let n = 0;
+    for (const [label, who, path, foreign] of cases) {
+      const mixed: OrgFixture = { ...path, ...ids(foreign) };
+      for (const r of SEASON_ROUTES.filter((x) =>
+        x.path(mixed).includes(`/seasons/${foreign.seasonId}`),
+      )) {
+        const res = await hit(who, r, mixed);
+        expectError(res, 410, "gone");
+        expect(JSON.stringify(res.body), `${label} ${r.name}`).not.toContain(foreign.seasonName);
+        n++;
+      }
+      // a division of the foreign org under the path org's own season is 410 too
+      const half: OrgFixture = { ...path, divisionId: foreign.divisionId };
+      for (const r of SEASON_ROUTES.filter((x) => x.path(half).includes("/divisions/"))) {
+        expectError(await hit(who, r, half), 410, "gone");
+        n++;
+      }
+    }
+    expect(n).toBeGreaterThan(20);
+  });
+
+  it("copying from another org's season is 410 (the source is not in this org) and creates nothing", async () => {
+    const body = seasonBody({ name: "Copy Thief", copyFromSeasonId: f.o2.seasonId });
+    expectError(await f.hal.post(`/v1/admin/orgs/${f.o1.orgId}/seasons`, body), 410, "gone");
+    expect(await w.sql("select 1 from app.season where id = $1", [body.id])).toEqual([]);
+    expect((await orgDetail(f.hal, f.o1.orgId)).seasons.items.map((i) => i.name)).toEqual([
+      f.o1.seasonName,
+    ]);
+  });
+
+  it("each admin reads only their own org's seasons on the org page, in copy-sources and in the archived list", async () => {
+    const own: [Actor, OrgFixture, OrgFixture[]][] = [
+      [f.hal, f.o1, [f.o2, f.o3]],
+      [f.dana, f.o2, [f.o1, f.o3]],
+      [f.ida, f.o3, [f.o1, f.o2]],
+      [f.ida, f.o1, [f.o2, f.o3]],
+    ];
+    for (const [who, o, others] of own) {
+      const d = await orgDetail(who, o.orgId);
+      expect(d.seasons.items.map((i) => i.id)).toEqual([o.seasonId]);
+      const sources = await who.get(`/v1/admin/orgs/${o.orgId}/seasons/copy-sources`);
+      const archived = await who.get(`/v1/admin/orgs/${o.orgId}/seasons/archived`);
+      const page = await who.get(`/v1/admin/orgs/${o.orgId}/seasons/${o.seasonId}`);
+      expect([sources.status, archived.status, page.status]).toEqual([200, 200, 200]);
+      const text = JSON.stringify([d, sources.body, archived.body, page.body]);
+      for (const x of others) {
+        expect(text).not.toContain(x.seasonName);
+        expect(text).not.toContain(x.divisionName);
+        expect(text).not.toContain(x.seasonId);
+        expect(text).not.toContain(x.divisionId);
+      }
+    }
+  });
+
+  it("an admin without a fresh check (jon, O2) is refused 403 mfa_required on every season route of their own org", async () => {
+    for (const r of SEASON_ROUTES) expectError(await hit(f.jon, r, f.o2), 403, "mfa_required");
+  });
+
+  it("guardians and outsiders get nothing: dana's child and olga's child give no access to any org's seasons, and the activity of O1 never names O2's seasons", async () => {
+    for (const r of SEASON_ROUTES) expectError(await hit(f.olga, r, f.o2), 404, "not_found");
+    const activity = JSON.stringify(
+      (await f.hal.get(`/v1/admin/orgs/${f.o1.orgId}/activity`, { query: { limit: 50 } })).body,
+    );
+    expect(activity).toContain(f.o1.seasonName);
+    expect(activity).not.toContain(f.o2.seasonName);
+    expect(activity).not.toContain(f.o3.seasonName);
+    expect(JSON.stringify(await orgDetail(f.hal, f.o1.orgId))).not.toContain(f.o2.divisionName);
   });
 });

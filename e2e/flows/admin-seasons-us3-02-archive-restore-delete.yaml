@@ -1,0 +1,193 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US3-4, US3-5] archive, restore and delete: Archive and Delete return to the org page (one org and two orgs)"
+tags: [admin, seasons, us3]
+---
+# Covers: [US3-4, US3-5] Archive season (after asking) leaves the Seasons card and returns to the org page; "Archived seasons (1)" lists
+#   it and its page is read-only with Restore season; Restore brings it back; a season with divisions offers no Delete; an empty
+#   season is deleted after asking and the app returns to the org page. Variant one-org: the org page is the Admin root. Variant
+#   two-orgs: Hal also administers the Mustangs, the root is the org list and the org page is under it.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# Seasons (harness): Fall 2027 (current, 4 divisions), Fall 2026 (ended, empty), Spring 2027 Flag (ended, empty). ORGS is "one" or "two".
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- tapOn:
+    id: tab-admin
+- runFlow:
+    file: _lib/mfa-passkey-setup.yaml
+- extendedWaitUntil:
+    visible:
+      id: "org-name-heading|admin-org-list"
+    timeout: 15000
+- runFlow:
+    when:
+      true: ${ORGS == 'two'}
+    commands:
+      - tapOn:
+          id: admin-org-row
+          text: "Chargers.*"
+      - extendedWaitUntil:
+          visible:
+            id: org-name-heading
+          timeout: 15000
+# a season with divisions offers Archive but no Delete
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-season-row
+      text: "Fall 2027.*"
+- tapOn:
+    id: org-season-row
+    text: "Fall 2027.*"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-archive
+- assertNotVisible:
+    id: season-delete
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: org-seasons-card
+    timeout: 15000
+# archive Fall 2026: back on the org page, without it, with the archive row
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-season-row
+      text: "Fall 2026.*"
+- tapOn:
+    id: org-season-row
+    text: "Fall 2026.*"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-archive
+- tapOn:
+    id: season-archive
+- assertVisible: "Archive Fall 2026?"
+- tapOn:
+    id: season-archive-confirm
+- extendedWaitUntil:
+    visible:
+      id: org-seasons-card
+    timeout: 20000
+- assertVisible:
+    id: org-name-heading
+- assertNotVisible:
+    id: admin-orgs-title
+- assertNotVisible:
+    id: season-name-heading
+- assertNotVisible:
+    id: org-season-row
+    text: "Fall 2026.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-seasons-archived-row
+- assertVisible: "Archived seasons \\(1\\)"
+# the root has no Back button; under the org list the org page's Back is the list
+- runFlow:
+    when:
+      true: ${ORGS == 'one'}
+    commands:
+      - assertNotVisible: "Back"
+# the archived season is read-only
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-seasons-archived-row
+- tapOn:
+    id: org-seasons-archived-row
+- extendedWaitUntil:
+    visible:
+      id: archived-seasons-title
+    timeout: 15000
+- tapOn:
+    id: archived-season-row
+    text: "Fall 2026.*"
+- extendedWaitUntil:
+    visible:
+      id: season-archived-banner
+    timeout: 15000
+- assertVisible:
+    id: season-restore
+- assertNotVisible:
+    id: season-edit
+- assertNotVisible:
+    id: season-add-division
+- assertNotVisible:
+    id: season-delete
+# restore it
+- tapOn:
+    id: season-restore
+- extendedWaitUntil:
+    notVisible:
+      id: season-archived-banner
+    timeout: 15000
+- assertVisible:
+    id: season-edit
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: archived-seasons-title
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: org-seasons-card
+    timeout: 15000
+- assertVisible:
+    id: org-season-row
+    text: "Fall 2026.*"
+- assertNotVisible:
+    id: org-seasons-archived-row
+# delete the empty Spring 2027 Flag: asks first, then back on the org page without it
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-season-row
+      text: "Spring 2027 Flag.*"
+- tapOn:
+    id: org-season-row
+    text: "Spring 2027 Flag.*"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-delete
+- tapOn:
+    id: season-delete
+- assertVisible: "Delete Spring 2027 Flag?"
+- tapOn:
+    id: season-delete-confirm
+- extendedWaitUntil:
+    visible:
+      id: org-seasons-card
+    timeout: 20000
+- assertVisible:
+    id: org-name-heading
+- assertNotVisible:
+    id: season-name-heading
+- assertNotVisible:
+    id: org-season-row
+    text: "Spring 2027 Flag.*"
+# RUNNER: via the API: the org has Fall 2026 and Fall 2027 and nothing archived.

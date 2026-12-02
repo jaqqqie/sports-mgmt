@@ -11,10 +11,12 @@ export {
   type SwitchRowProps,
 } from "./Choice";
 export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";
+export { DateField, type DateFieldProps } from "./DateField";
 export { IconButton, type IconButtonProps, type IconName } from "./IconButton";
 export { ListItem, type ListItemProps } from "./ListItem";
 export { useStackScreenOptions } from "./navigation";
 export { Screen, type ScreenProps } from "./Screen";
+export { Stepper, type StepperProps } from "./Stepper";
 export {
   Heading,
   type HeadingProps,

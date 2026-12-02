@@ -139,6 +139,25 @@ const M = {
 const ORG = "3f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6b";
 const INV = "4f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6c";
 const MEM = "5f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6d";
+const SEASON = "6f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6e";
+const DIVISION = "7f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6f";
+const SEASON_NAME = "Marker Season Name";
+const DIVISION_NAME = "Marker Division Name";
+const seasonFields = {
+  name: SEASON_NAME,
+  sport: "tackle_football",
+  startDate: "2027-08-03",
+  endDate: "2027-11-14",
+  ageAsOf: "2027-09-01",
+};
+const divisionFields = {
+  name: DIVISION_NAME,
+  basis: "grade",
+  rangeFrom: 3,
+  rangeTo: 4,
+  weightLimitLb: 100,
+};
+const SEASONS = `/v1/admin/orgs/${ORG}/seasons`;
 const code = { factorId: M.factor, challengeId: M.challenge, code: M.totp };
 const passkey = (type: "create" | "request") => ({
   factorId: M.factor,
@@ -189,6 +208,21 @@ const ROUTES: [method: string, path: string, body?: unknown][] = [
   ["POST", `/v1/admin/orgs/${ORG}/admins/${MEM}/remove`],
   ["POST", `/v1/admin/orgs/${ORG}/admins/${MEM}/reset-mfa`],
   ["POST", `/v1/admin/orgs/${ORG}/leave`],
+  ["GET", `${SEASONS}/archived`],
+  ["GET", `${SEASONS}/copy-sources`],
+  ["POST", SEASONS, { ...seasonFields, id: SEASON, copyFromSeasonId: null }],
+  ["GET", `${SEASONS}/${SEASON}`],
+  ["PATCH", `${SEASONS}/${SEASON}`, { ...seasonFields, expectedVersion: 1 }],
+  ["POST", `${SEASONS}/${SEASON}/archive`, { expectedVersion: 1 }],
+  ["POST", `${SEASONS}/${SEASON}/restore`, { expectedVersion: 1 }],
+  ["POST", `${SEASONS}/${SEASON}/delete`, { expectedVersion: 1 }],
+  ["POST", `${SEASONS}/${SEASON}/divisions`, { ...divisionFields, id: DIVISION }],
+  [
+    "PATCH",
+    `${SEASONS}/${SEASON}/divisions/${DIVISION}`,
+    { ...divisionFields, expectedVersion: 1 },
+  ],
+  ["POST", `${SEASONS}/${SEASON}/divisions/${DIVISION}/remove`, { expectedVersion: 1 }],
   [
     "POST",
     "/v1/consent",
@@ -260,7 +294,9 @@ describe("log redaction on the 002 routes [FR-025]", () => {
     const text = lines.join("\n");
     expect(lines.length).toBeGreaterThanOrEqual(ROUTES.length);
     for (const marker of Object.values(M)) expect(text, marker).not.toContain(marker);
-    for (const id of [ORG, INV, MEM]) expect(text).not.toContain(id);
+    for (const id of [ORG, INV, MEM, SEASON, DIVISION]) expect(text).not.toContain(id);
+    // 004: season and division names are not personal data, but request bodies are still never logged.
+    for (const name of [SEASON_NAME, DIVISION_NAME]) expect(text).not.toContain(name);
     const allowed = new Set([...ALLOWED, "v", "name", "upstream"]);
     for (const l of lines)
       for (const key of Object.keys(JSON.parse(l) as object))
@@ -275,5 +311,26 @@ describe("log redaction on the 002 routes [FR-025]", () => {
     });
     const entry = JSON.parse(lines[0] as string) as { route: string };
     expect(entry.route).toBe("/v1/admin/orgs/:orgId/admins/:membershipId/remove");
+  });
+
+  it("logs the route PATTERN of the season routes (004)", async () => {
+    for (const [method, path, pattern] of [
+      ["GET", `${SEASONS}/archived`, "/v1/admin/orgs/:orgId/seasons/archived"],
+      ["GET", `${SEASONS}/copy-sources`, "/v1/admin/orgs/:orgId/seasons/copy-sources"],
+      ["GET", `${SEASONS}/${SEASON}`, "/v1/admin/orgs/:orgId/seasons/:seasonId"],
+      [
+        "POST",
+        `${SEASONS}/${SEASON}/divisions/${DIVISION}/remove`,
+        "/v1/admin/orgs/:orgId/seasons/:seasonId/divisions/:divisionId/remove",
+      ],
+    ] as const) {
+      lines.length = 0;
+      await app.request(path, {
+        method,
+        headers: { Authorization: `Bearer ${M.bearer}`, "content-type": "application/json" },
+        ...(method === "POST" ? { body: JSON.stringify({ expectedVersion: 1 }) } : {}),
+      });
+      expect((JSON.parse(lines[0] as string) as { route: string }).route).toBe(pattern);
+    }
   });
 });

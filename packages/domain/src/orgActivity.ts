@@ -1,3 +1,11 @@
+import {
+  type DivisionBasis,
+  formatShortDate,
+  rangeLabel,
+  SPORT_LABELS,
+  type Sport,
+} from "./season.js";
+
 /**
  * Plain-language rendering of org activity items (002 FR-022). Structurally typed so this package
  * does not depend on the API contracts. Contact values, tokens and secrets are never rendered, even
@@ -8,10 +16,16 @@ export type OrgActivityActorInput =
   | { kind: "operator" }
   | { kind: "system" };
 
+export type OrgActivityChangeValue =
+  | string
+  | number
+  | { basis: DivisionBasis; from: number; to: number }
+  | null;
+
 export type OrgActivityChangeInput = {
   field: string;
-  before?: string | null | undefined;
-  after?: string | null | undefined;
+  before?: OrgActivityChangeValue | undefined;
+  after?: OrgActivityChangeValue | undefined;
 };
 
 export type OrgActivityItemInput = {
@@ -20,6 +34,9 @@ export type OrgActivityItemInput = {
   subject?: { name: string } | null | undefined;
   changes?: readonly OrgActivityChangeInput[] | undefined;
   method?: string | null | undefined;
+  season?: { name: string } | null | undefined;
+  division?: { name: string } | null | undefined;
+  copied?: { fromName: string; divisionCount: number } | null | undefined;
 };
 
 export type OrgActivityContext = {
@@ -75,6 +92,102 @@ function methodPhrase(method: string | null | undefined): string {
 function person(item: OrgActivityItemInput, fallback: string): string {
   const name = item.subject?.name;
   return name ? name : fallback;
+}
+
+const SEASON_FIELD_LABELS: Record<string, string> = {
+  sport: "sport",
+  startDate: "start date",
+  endDate: "end date",
+  ageAsOf: "“as of” date",
+};
+
+function listAnd(parts: readonly string[]): string {
+  if (parts.length <= 1) return parts.join("");
+  return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
+function isRange(v: OrgActivityChangeValue | undefined): v is {
+  basis: DivisionBasis;
+  from: number;
+  to: number;
+} {
+  return typeof v === "object" && v !== null;
+}
+
+function plural(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
+function seasonValue(field: string, v: OrgActivityChangeValue | undefined): string {
+  if (typeof v !== "string") return "none";
+  if (field === "sport") return SPORT_LABELS[v as Sport] ?? v;
+  if (field === "startDate" || field === "endDate" || field === "ageAsOf")
+    return formatShortDate(v);
+  return v;
+}
+
+function seasonUpdated(actor: string, item: OrgActivityItemInput): string {
+  const name = item.season?.name;
+  const changes = item.changes ?? [];
+  const only = changes.length === 1 ? changes[0] : undefined;
+  if (only?.field === "name" && typeof only.after === "string") {
+    return typeof only.before === "string"
+      ? `${actor} renamed ${only.before} to ${only.after}`
+      : `${actor} renamed a season to ${only.after}`;
+  }
+  const possessive = name ? `${name}'s` : "a season's";
+  if (only) {
+    const label = SEASON_FIELD_LABELS[only.field] ?? only.field;
+    return `${actor} changed ${possessive} ${label} from ${seasonValue(only.field, only.before)} to ${seasonValue(only.field, only.after)}`;
+  }
+  if (changes.length === 0) return `${actor} changed ${name ?? "a season"}`;
+  const labels = changes.map((c) =>
+    c.field === "name" ? "name" : (SEASON_FIELD_LABELS[c.field] ?? c.field),
+  );
+  return `${actor} changed ${possessive} ${listAnd(labels)}`;
+}
+
+function weightPhrase(
+  before: OrgActivityChangeValue | undefined,
+  after: OrgActivityChangeValue | undefined,
+) {
+  const b = typeof before === "number" ? before : null;
+  const a = typeof after === "number" ? after : null;
+  if (b !== null && a !== null) return `from ${b} to ${a} lb`;
+  if (b === null && a !== null) return `from no limit to ${a} lb`;
+  if (b !== null) return `from ${b} lb to no limit`;
+  return "";
+}
+
+function divisionUpdated(actor: string, item: OrgActivityItemInput): string {
+  const where = item.season?.name ? ` (${item.season.name})` : "";
+  const name = item.division?.name;
+  const changes = item.changes ?? [];
+  const only = changes.length === 1 ? changes[0] : undefined;
+  if (only?.field === "name" && typeof only.after === "string") {
+    return typeof only.before === "string"
+      ? `${actor} renamed ${only.before} to ${only.after}${where}`
+      : `${actor} renamed a division to ${only.after}${where}`;
+  }
+  const possessive = name ? `${name}'s` : "a division's";
+  const label = (c: OrgActivityChangeInput): string => {
+    if (c.field === "weightLimitLb") return "weight limit";
+    if (c.field === "range") {
+      const r = isRange(c.after) ? c.after : isRange(c.before) ? c.before : null;
+      return r ? (r.basis === "grade" ? "grades" : "ages") : "range";
+    }
+    return c.field;
+  };
+  if (only?.field === "weightLimitLb") {
+    return `${actor} changed ${possessive} weight limit ${weightPhrase(only.before, only.after)}${where}`;
+  }
+  if (only?.field === "range" && isRange(only.before) && isRange(only.after)) {
+    const from = rangeLabel(only.before.basis, only.before.from, only.before.to);
+    const to = rangeLabel(only.after.basis, only.after.from, only.after.to);
+    return `${actor} changed ${possessive} ${label(only)} from ${from} to ${to}${where}`;
+  }
+  if (changes.length === 0) return `${actor} changed ${name ?? "a division"}${where}`;
+  return `${actor} changed ${possessive} ${listAnd(changes.map(label))}${where}`;
 }
 
 /** One sentence per event. The subject of MFA events is the adult the event concerns. */
@@ -139,6 +252,27 @@ export function orgActivitySentence(
           : `${actor} reset an admin’s second sign-in step`;
     case "admin.mfa_locked_out":
       return `${actor} was locked out of Admin for a few minutes after too many wrong tries`;
+    case "season.created": {
+      const name = item.season?.name ?? "a season";
+      const copied = item.copied
+        ? ` (copied ${plural(item.copied.divisionCount, "division")} from ${item.copied.fromName})`
+        : "";
+      return `${actor} created ${name}${copied}`;
+    }
+    case "season.updated":
+      return seasonUpdated(actor, item);
+    case "season.archived":
+      return `${actor} archived ${item.season?.name ?? "a season"}`;
+    case "season.restored":
+      return `${actor} restored ${item.season?.name ?? "a season"}`;
+    case "season.deleted":
+      return `${actor} deleted ${item.season?.name ?? "a season"}`;
+    case "division.added":
+      return `${actor} added ${item.division?.name ?? "a division"} to ${item.season?.name ?? "a season"}`;
+    case "division.updated":
+      return divisionUpdated(actor, item);
+    case "division.removed":
+      return `${actor} removed ${item.division?.name ?? "a division"} from ${item.season?.name ?? "a season"}`;
     default:
       return `${actor} made a change`;
   }

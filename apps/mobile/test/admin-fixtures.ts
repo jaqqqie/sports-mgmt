@@ -15,6 +15,7 @@ import type {
 import { userEvent } from "@testing-library/react-native";
 import type { FakeWorld } from "./_helpers";
 import { type AdminWorld, recomputeOrg } from "./fake-api/admin";
+import { DEFAULT_TODAY } from "./fake-api/seasons";
 import { aliceMe, notice } from "./fixtures";
 
 export const AID = {
@@ -73,6 +74,9 @@ export function orgActivityItem(over: Partial<OrgActivityItem> = {}): OrgActivit
     subject: { name: "Dee Park" },
     changes: [],
     method: null,
+    season: null,
+    division: null,
+    copied: null,
     ...over,
   };
 }
@@ -109,6 +113,13 @@ export function orgActivityFeed(count = 7): OrgActivityItem[] {
   return all.slice(0, count);
 }
 
+/** An org with no seasons, as of the fake API's default today (`DEFAULT_TODAY`, 2027-08-10). */
+export const emptySeasons = (): OrgDetail["seasons"] => ({
+  today: DEFAULT_TODAY,
+  items: [],
+  archivedCount: 0,
+});
+
 /** The Chargers as Alice sees them: two admins, no open invites, five activity items on the page. */
 export function chargers(over: Partial<OrgDetail> = {}): OrgDetail {
   return recomputeOrg({
@@ -120,6 +131,7 @@ export function chargers(over: Partial<OrgDetail> = {}): OrgDetail {
     limits: { maxAdminsAndInvites: 10, used: 2 },
     activity: orgActivityFeed(5),
     can: { invite: true, leave: true },
+    seasons: emptySeasons(),
     ...over,
   });
 }
@@ -134,6 +146,7 @@ export function colts(): OrgDetail {
     limits: { maxAdminsAndInvites: 10, used: 1 },
     activity: [],
     can: { invite: true, leave: false },
+    seasons: emptySeasons(),
   });
 }
 

@@ -1,15 +1,20 @@
 /** Small shared helpers for the integration tests. Pure functions, no I/O. */
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
   AdminInviteAcceptResponse,
   AdminInviteCreateResponse,
   ApiErrorSchema,
+  type DivisionCreateRequest,
   MfaChallengeResponse,
   MfaEnrollResponse,
   type MfaKind,
   MfaVerifyResponse,
   NoticesResponse,
+  OrgActivityResponse,
   OrgDetail,
+  type SeasonCreateRequest,
+  SeasonDetail,
+  type SeasonUpdateRequest,
 } from "@sm/contracts";
 import { SoftAuthenticator, totpCode } from "@sm/test-authenticator";
 import { expect } from "vitest";
@@ -430,4 +435,150 @@ export async function refreshStatus(refreshToken: string): Promise<number> {
     body: JSON.stringify({ refresh_token: refreshToken }),
   });
   return res.status;
+}
+
+// ===================================================================================================================
+// 004: seasons and divisions over HTTP, as an MFA-checked admin (contracts/api.md). Every helper asserts the success
+// status, so a test that is about a refusal calls `actor.post(...)` itself.
+// ===================================================================================================================
+
+/** A fresh org with one MFA-checked first admin (`tag` makes the sign-in label unique). */
+export async function newAdminOrg(
+  w: World,
+  tag: string,
+  opts: { orgName?: string } = {},
+): Promise<{ org: Org; admin: Actor; mfa: MfaSetup }> {
+  const org = await createOrg(w, opts.orgName === undefined ? {} : { orgName: opts.orgName });
+  const admin = await w.signIn(`${tag}-${letters(4)}`);
+  const mfa = await setUpFirstAdmin(w, admin, org.orgId);
+  return { org, admin, mfa };
+}
+
+/** `iso` plus `days` calendar days, as `YYYY-MM-DD` (UTC arithmetic on a date-only value: no zone involved). */
+export function shiftIso(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The org's today (America/Chicago, ADR 0013) as the API reports it on the org page. */
+export async function orgToday(admin: Actor, orgId: string): Promise<string> {
+  return (await orgDetail(admin, orgId)).seasons.today;
+}
+
+/** A valid create body; `over` replaces fields. The id is new unless given (a retry reuses it). */
+export function seasonBody(over: Partial<SeasonCreateRequest> = {}): SeasonCreateRequest {
+  return {
+    id: randomUUID(),
+    name: `Season ${letters(6)}`,
+    sport: "tackle_football",
+    startDate: "2027-08-03",
+    endDate: "2027-11-14",
+    ageAsOf: "2027-09-01",
+    copyFromSeasonId: null,
+    ...over,
+  };
+}
+
+/** A valid division body (grade 3 to 4, 100 lb); `over` replaces fields. */
+export function divisionBody(over: Partial<DivisionCreateRequest> = {}): DivisionCreateRequest {
+  return {
+    id: randomUUID(),
+    name: `Div ${letters(5)}`,
+    basis: "grade",
+    rangeFrom: 3,
+    rangeTo: 4,
+    weightLimitLb: 100,
+    ...over,
+  };
+}
+
+/** The four HCYFL grade divisions of the spec's US1 independent test (K-2 75 lb, 3rd-4th 100, 5th 120, 6th 130). */
+export const HCYFL_DIVISIONS = [
+  { name: "K-2nd", rangeFrom: 0, rangeTo: 2, weightLimitLb: 75 },
+  { name: "3rd-4th", rangeFrom: 3, rangeTo: 4, weightLimitLb: 100 },
+  { name: "5th", rangeFrom: 5, rangeTo: 5, weightLimitLb: 120 },
+  { name: "6th", rangeFrom: 6, rangeTo: 6, weightLimitLb: 130 },
+] as const;
+
+/** POST /v1/admin/orgs/:orgId/seasons; asserts 201 and returns the parsed `SeasonDetail`. */
+export async function createSeason(
+  admin: Actor,
+  orgId: string,
+  over: Partial<SeasonCreateRequest> = {},
+): Promise<SeasonDetail> {
+  return parsed(
+    await admin.post(`/v1/admin/orgs/${orgId}/seasons`, seasonBody(over)),
+    201,
+    SeasonDetail,
+  );
+}
+
+/** POST .../divisions; asserts 201 and returns the whole season page. */
+export async function addDivision(
+  admin: Actor,
+  orgId: string,
+  seasonId: string,
+  over: Partial<DivisionCreateRequest> = {},
+): Promise<SeasonDetail> {
+  return parsed(
+    await admin.post(`/v1/admin/orgs/${orgId}/seasons/${seasonId}/divisions`, divisionBody(over)),
+    201,
+    SeasonDetail,
+  );
+}
+
+/** The four HCYFL divisions, added one by one; returns the last season page. */
+export async function addHcyflDivisions(
+  admin: Actor,
+  orgId: string,
+  seasonId: string,
+): Promise<SeasonDetail> {
+  let last: SeasonDetail | undefined;
+  for (const d of HCYFL_DIVISIONS)
+    last = await addDivision(admin, orgId, seasonId, { ...d, basis: "grade" });
+  return last as SeasonDetail;
+}
+
+export async function seasonDetail(
+  admin: Actor,
+  orgId: string,
+  seasonId: string,
+): Promise<SeasonDetail> {
+  return parsed(await admin.get(`/v1/admin/orgs/${orgId}/seasons/${seasonId}`), 200, SeasonDetail);
+}
+
+/** PATCH a season as `admin`; asserts 200. `expectedVersion` defaults to the season's current version. */
+export async function updateSeasonAs(
+  admin: Actor,
+  orgId: string,
+  seasonId: string,
+  patch: Omit<SeasonUpdateRequest, "expectedVersion">,
+  expectedVersion?: number,
+): Promise<SeasonDetail> {
+  const version = expectedVersion ?? (await seasonDetail(admin, orgId, seasonId)).version;
+  return parsed(
+    await admin.patch(`/v1/admin/orgs/${orgId}/seasons/${seasonId}`, {
+      ...patch,
+      expectedVersion: version,
+    }),
+    200,
+    SeasonDetail,
+  );
+}
+
+/** The id of the division called `name` on a season page (fails the test when it is not there). */
+export function divisionIdOf(season: SeasonDetail, name: string): string {
+  const row = season.divisions.find((d) => d.name === name);
+  expect(row, `division ${name} is on the season page`).toBeDefined();
+  return (row as { id: string }).id;
+}
+
+/** `GET …/activity` as `admin`, newest first (up to 50). */
+export async function orgActivityItems(admin: Actor, orgId: string) {
+  return parsed(
+    await admin.get(`/v1/admin/orgs/${orgId}/activity`, { query: { limit: 50 } }),
+    200,
+    OrgActivityResponse,
+  ).items;
 }

@@ -4,18 +4,22 @@ import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
+import { markLeavingViaTab } from "@/features/common/leaveViaTab";
 import { makeStyles, Text, useTheme } from "@/ui";
 
 /**
  * Tab bar (spec "Navigation and focus contract", spikes S2/S3; decision recorded here):
  *  - `Tabs` from `expo-router/js-tabs`. Re-pressing the current tab pops its stack to the root, and a
  *    second press scrolls to the top: that is react-navigation's own behaviour plus `useScrollToTop(ref)`
- *    in each root list screen. There is no custom tab-press code.
+ *    in each root list screen. The only custom tab-press code is the Admin listener below.
  *  - The JS tab bar's default labels ignore Dynamic Type (spike S2), so every label is the themed `Text`
  *    primitive, which scales. Native tabs (`expo-router/native-tabs`) were not evaluated: the JS bar
  *    keeps tab testIDs and one code path on iOS and Android. The focused tab is marked by an underline
  *    as well as colour, so it is not colour alone. UNVERIFIED on a device: the bar's own height at the
  *    largest content size (the Maestro dark / large-text pass checks it).
+ *  - The one custom piece: tapping Admin while an Admin form is open discards it without the "Discard?" dialog
+ *    (spec: the tab tap counts as leaving), so the `admin` tab's `tabPress` listener marks it (`leaveViaTab.ts`).
+ *    Switching to another tab removes no screen, so it never asks and the stack is kept.
  *  - Labels only, no icons (an icon without a label is not accessible; three labels fit).
  */
 const useStyles = makeStyles((t) => ({
@@ -101,6 +105,7 @@ export default function TabsLayout() {
         <Tabs.Screen
           key={name}
           name={name}
+          {...(name === "admin" ? { listeners: { tabPress: markLeavingViaTab } } : null)}
           options={{
             title,
             // `href: null` hides the tab (and its route from the bar) without removing the route.

@@ -1,0 +1,203 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-6] a form that cannot be saved says what to fix next to the field and saves nothing"
+tags: [admin, seasons, us1, edge]
+---
+# Covers: [US1-6] an empty step 1 names each missing field; an end date before the start date, a division name already used in the
+#   season, a grade "to" below "from" and an age "to" below "from" are each refused next to the field.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# Fall 2027 (harness) already has a division called 5th. START_LABEL is a day, BAD_END_LABEL a day 3 days earlier in the same month.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- tapOn:
+    id: tab-admin
+- runFlow:
+    file: _lib/mfa-passkey-setup.yaml
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+# step 1, nothing entered
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-season-new
+- tapOn:
+    id: org-season-new
+- extendedWaitUntil:
+    visible:
+      id: season-new-next
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-new-next
+- tapOn:
+    id: season-new-next
+- assertVisible:
+    id: season-new-name-error
+- assertVisible: "Enter a season name."
+- assertVisible: "Choose a sport."
+- assertVisible:
+    id: season-new-start-error
+- assertVisible:
+    id: season-new-end-error
+- assertVisible:
+    id: season-new-asof-error
+- assertVisible:
+    id: season-new-step
+    text: "Step 1 of 2"
+# an end date before the start date
+- tapOn:
+    id: season-new-name
+- inputText: Fall 2029
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-new-sport-cheer
+- tapOn:
+    id: season-new-sport-cheer
+- runFlow:
+    file: _lib/pick-date.yaml
+    env:
+      FIELD: season-new-start
+      LABEL: ${START_LABEL}
+- runFlow:
+    file: _lib/pick-date.yaml
+    env:
+      FIELD: season-new-end
+      LABEL: ${BAD_END_LABEL}
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-new-asof
+- tapOn:
+    id: season-new-asof
+- tapOn:
+    id: season-new-asof-done
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-new-next
+- tapOn:
+    id: season-new-next
+- assertVisible:
+    id: season-new-end-error
+- assertVisible: ".*can't be before the start date.*"
+- assertVisible:
+    id: season-new-step
+    text: "Step 1 of 2"
+# leave the wizard: something was typed, so it asks
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-new-cancel
+- tapOn:
+    id: season-new-cancel
+- tapOn:
+    id: discard-confirm
+- extendedWaitUntil:
+    visible:
+      id: org-seasons-card
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-season-row
+      text: "Fall 2027.*"
+- tapOn:
+    id: org-season-row
+    text: "Fall 2027.*"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+# a division name already used in the season (the form is filled inline: the add-division sub-flow waits for a save)
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-add-division
+- tapOn:
+    id: season-add-division
+- extendedWaitUntil:
+    visible:
+      id: division-name
+    timeout: 15000
+- tapOn:
+    id: division-name
+- inputText: "5th"
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-save
+- tapOn:
+    id: division-save
+- extendedWaitUntil:
+    visible: ".*Another division in this season is called 5th.*"
+    timeout: 15000
+# a grade "to" below "from" (the form opens on grades 6-7, above the 5th: two steps down puts "to" at 5)
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-to-dec
+- tapOn:
+    id: division-to-dec
+- tapOn:
+    id: division-to-dec
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-save
+- tapOn:
+    id: division-save
+- extendedWaitUntil:
+    visible:
+      id: division-to-error
+    timeout: 10000
+- assertVisible: ".*grade can't be below.*"
+# an age "to" below "from" (ages open on 3-4: "from" up twice puts it at 5 with "to" at 4)
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-basis-age
+- tapOn:
+    id: division-basis-age
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-from-inc
+- tapOn:
+    id: division-from-inc
+- tapOn:
+    id: division-from-inc
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-save
+- tapOn:
+    id: division-save
+- extendedWaitUntil:
+    visible:
+      id: division-to-error
+    timeout: 10000
+- assertVisible: ".*age can't be below.*"
+# leave without saving
+- tapOn: "Back"
+- tapOn:
+    id: discard-confirm
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+# RUNNER: via the API: no season was added by the refused wizard and the season still has only its one division.

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EditConflict } from "./api/seasons.js";
 
 /** DB error codes raised by the database layer (data-model.md §6). */
 export const SM_CODES = [
@@ -23,6 +24,12 @@ export const SM_CODES = [
   "SM019",
   "SM020",
   "SM021",
+  "SM022",
+  "SM023",
+  "SM024",
+  "SM025",
+  "SM026",
+  "SM027",
 ] as const;
 export type SmCode = (typeof SM_CODES)[number];
 
@@ -51,6 +58,12 @@ export const API_ERROR_CODES = [
   "mfa_already_enrolled",
   "mfa_invalid",
   "mfa_locked",
+  "edit_conflict",
+  "gone",
+  "name_taken",
+  "division_limit",
+  "season_archived",
+  "season_not_empty",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -80,6 +93,12 @@ export const HTTP_STATUS_BY_ERROR_CODE: Record<ApiErrorCode, number> = {
   mfa_already_enrolled: 409,
   mfa_invalid: 422,
   mfa_locked: 429,
+  edit_conflict: 409,
+  gone: 410,
+  name_taken: 409,
+  division_limit: 409,
+  season_archived: 409,
+  season_not_empty: 409,
 };
 
 export type SmMapping = {
@@ -112,6 +131,12 @@ export const SM_MAPPING: Record<SmCode, SmMapping> = {
   SM019: { name: "not_admin", code: "not_admin", status: 403 },
   SM020: { name: "mfa_already_enrolled", code: "mfa_already_enrolled", status: 409 },
   SM021: { name: "org_admin_invariant", code: "internal", status: 500 },
+  SM022: { name: "edit_conflict", code: "edit_conflict", status: 409 },
+  SM023: { name: "gone", code: "gone", status: 410 },
+  SM024: { name: "name_taken", code: "name_taken", status: 409 },
+  SM025: { name: "division_limit", code: "division_limit", status: 409 },
+  SM026: { name: "season_archived", code: "season_archived", status: 409 },
+  SM027: { name: "season_not_empty", code: "season_not_empty", status: 409 },
 };
 
 export function isSmCode(value: unknown): value is SmCode {
@@ -123,6 +148,7 @@ export const ApiErrorSchema = z.object({
     code: ApiErrorCodeSchema,
     message: z.string(),
     fields: z.record(z.string(), z.string()).optional(),
+    conflict: EditConflict.optional(),
   }),
 });
 export type ApiError = z.infer<typeof ApiErrorSchema>;
