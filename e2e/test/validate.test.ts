@@ -1,7 +1,7 @@
 /** Tests for the sign-in rules in validate.ts: `pnpm --filter @sm/e2e exec tsx --test test/validate.test.ts`. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { REAL_SIGN_IN, signInProblems } from "../runner/validate.ts";
+import { REAL_SIGN_IN, signInProblems, unknownIds } from "../runner/validate.ts";
 
 const head = "appId: x\nname: y\n---\n";
 const EMAIL = "- runFlow:\n    file: _lib/enter-email.yaml\n";
@@ -37,4 +37,28 @@ test("a session link marker without start-signed-in or switch-user fails", () =>
 
 test("REAL_SIGN_IN names the 13 sign-in flows", () => {
   assert.equal(REAL_SIGN_IN.length, 13);
+});
+
+// The test-id check (005 retro): literals as `appLiterals()` collects them from apps/mobile/src.
+const LIT = new Set([
+  "season-new",
+  "-name",
+  "-error",
+  "relationship-",
+  "season-new-copy-teams",
+  "-confirm",
+]);
+
+test("an id the app never renders is reported (005: the copy-teams hint)", () => {
+  const flow = `${head}- assertVisible:\n    id: season-new-copy-teams-hint\n`;
+  assert.deepEqual(unknownIds(flow, LIT), ["season-new-copy-teams-hint"]);
+});
+
+test("ids assembled from template pieces are known", () => {
+  const flow = `${head}- assertVisible:\n    id: season-new-name-error\n- tapOn:\n    id: relationship-mother\n`;
+  assert.deepEqual(unknownIds(flow, LIT), []);
+});
+
+test("an id under assertNotVisible is not checked (retired ids)", () => {
+  assert.deepEqual(unknownIds(`${head}- assertNotVisible:\n    id: division-remove\n`, LIT), []);
 });

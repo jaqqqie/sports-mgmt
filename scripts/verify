@@ -38,6 +38,17 @@ docker_up() { docker info >/dev/null 2>&1; }
 FULL_LOCK=node_modules/.cache/verify-full.pid
 full_running() { [[ -f $FULL_LOCK ]] && kill -0 "$(cat "$FULL_LOCK")" 2>/dev/null; }
 db_up() { pnpm exec supabase status >/dev/null 2>&1; }
+# Written by apps/api/test/integration/global-lock.ts while an API integration run is using the DB (005 retro).
+INTEG_LOCK=node_modules/.cache/verify-integration.pid
+integration_running() { [[ -f $INTEG_LOCK ]] && kill -0 "$(cat "$INTEG_LOCK")" 2>/dev/null; }
+# Leagues left in the local DB (seed.sql creates none; pgTAP rolls its own back): integration, e2e or local dev
+# data. pgTAP's world seed then fails and reports ~1,000 false failures (004 and 005 retros). Prints the count.
+db_leftover_leagues() {
+  local url
+  url=$(pnpm exec supabase status -o json 2>/dev/null | jq -r '.DB_URL // empty') || return 1
+  [[ -n $url ]] || return 1
+  psql "$url" -tAXc "select count(*) from app.league" 2>/dev/null
+}
 # Kong bind-mounts the single file supabase/templates/magic_link.html. A git branch switch replaces the file,
 # the mount keeps the deleted copy, Kong answers 404 and Auth falls back to its default link-only email, so
 # every e2e sign-in fails on "no 6-digit code" (2026-11-30). Restart the stack when the mount is stale.
@@ -101,6 +112,10 @@ quick() {
     echo "verify --quick: no pgTAP files yet — pgTAP skipped." >&2
   elif full_running; then
     echo "verify --quick: a full verify is running (it resets the DB) — pgTAP skipped; the full run covers it." >&2
+  elif integration_running; then
+    echo "verify --quick: an API integration run is using the local DB — pgTAP skipped (it would read that run's data)." >&2
+  elif docker_up && db_up && [[ "$(db_leftover_leagues)" =~ ^[1-9] ]]; then
+    echo "verify --quick: the local DB holds leftover data ($(db_leftover_leagues) leagues) — pgTAP skipped; it only runs on a clean DB. Run \`pnpm exec supabase db reset\` (wipes local data) or the full verify." >&2
   elif docker_up && db_up; then
     # Lint is schema-scoped, so pgTAP's helper schemas don't affect it; catching it here saves a full run (004 retro).
     pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
