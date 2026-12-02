@@ -36,7 +36,11 @@ export type OrgActivityItemInput = {
   method?: string | null | undefined;
   season?: { name: string } | null | undefined;
   division?: { name: string } | null | undefined;
-  copied?: { fromName: string; divisionCount: number } | null | undefined;
+  team?: { name: string } | null | undefined;
+  copied?:
+    | { fromName: string; divisionCount: number; teamCount?: number | undefined }
+    | null
+    | undefined;
 };
 
 export type OrgActivityContext = {
@@ -190,6 +194,33 @@ function divisionUpdated(actor: string, item: OrgActivityItemInput): string {
   return `${actor} changed ${possessive} ${listAnd(changes.map(label))}${where}`;
 }
 
+function seasonWhere(item: OrgActivityItemInput): string {
+  return item.season?.name ? ` (${item.season.name})` : "";
+}
+
+function str(v: OrgActivityChangeValue | undefined): string | null {
+  return typeof v === "string" && v !== "" ? v : null;
+}
+
+function teamUpdated(actor: string, item: OrgActivityItemInput, where: string): string {
+  const team = item.team?.name ?? "a team";
+  const changes = item.changes ?? [];
+  const name = changes.find((c) => c.field === "name");
+  const division = changes.find((c) => c.field === "division");
+  const newName = str(name?.after);
+  const oldName = str(name?.before) ?? team;
+  const from = str(division?.before);
+  const to = str(division?.after);
+  const move =
+    to !== null ? ` from ${from ?? "a division"} to ${to}` : from !== null ? ` from ${from}` : "";
+  if (newName !== null && division) {
+    return `${actor} renamed ${oldName} to ${newName} and moved it${move}${where}`;
+  }
+  if (newName !== null) return `${actor} renamed ${oldName} to ${newName}${where}`;
+  if (division) return `${actor} moved ${team}${move}${where}`;
+  return `${actor} changed ${team}${where}`;
+}
+
 /** One sentence per event. The subject of MFA events is the adult the event concerns. */
 export function orgActivitySentence(
   item: OrgActivityItemInput,
@@ -254,8 +285,11 @@ export function orgActivitySentence(
       return `${actor} was locked out of Admin for a few minutes after too many wrong tries`;
     case "season.created": {
       const name = item.season?.name ?? "a season";
+      const teamCount = item.copied?.teamCount ?? 0;
       const copied = item.copied
-        ? ` (copied ${plural(item.copied.divisionCount, "division")} from ${item.copied.fromName})`
+        ? ` (copied ${plural(item.copied.divisionCount, "division")}${
+            teamCount > 0 ? ` and ${plural(teamCount, "team")}` : ""
+          } from ${item.copied.fromName})`
         : "";
       return `${actor} created ${name}${copied}`;
     }
@@ -273,6 +307,16 @@ export function orgActivitySentence(
       return divisionUpdated(actor, item);
     case "division.removed":
       return `${actor} removed ${item.division?.name ?? "a division"} from ${item.season?.name ?? "a season"}`;
+    case "team.added":
+      return `${actor} added ${item.team?.name ?? "a team"} to ${item.division?.name ?? "a division"}${seasonWhere(item)}`;
+    case "team.updated":
+      return teamUpdated(actor, item, seasonWhere(item));
+    case "team.archived":
+      return `${actor} archived ${item.team?.name ?? "a team"}${seasonWhere(item)}`;
+    case "team.restored":
+      return `${actor} restored ${item.team?.name ?? "a team"}${seasonWhere(item)}`;
+    case "team.deleted":
+      return `${actor} deleted ${item.team?.name ?? "a team"}${seasonWhere(item)}`;
     default:
       return `${actor} made a change`;
   }

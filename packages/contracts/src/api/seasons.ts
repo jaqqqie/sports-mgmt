@@ -3,6 +3,7 @@ import {
   isCalendarDate,
   SEASON_LIMITS,
   SPORTS,
+  TEAM_LIMITS,
   validateDivisionFields,
 } from "@sm/domain";
 import { z } from "zod";
@@ -19,6 +20,8 @@ export type SeasonStatus = z.infer<typeof SeasonStatus>;
 
 export const SeasonParams = z.object({ orgId: Uuid, seasonId: Uuid });
 export const DivisionParams = z.object({ orgId: Uuid, seasonId: Uuid, divisionId: Uuid });
+
+export const TeamParams = z.object({ orgId: Uuid, seasonId: Uuid, teamId: Uuid });
 
 export const ChangedBy = z.object({ name: z.string(), isMe: z.boolean() });
 export type ChangedBy = z.infer<typeof ChangedBy>;
@@ -47,6 +50,25 @@ export type SeasonsSummary = z.infer<typeof SeasonsSummary>;
 export const ArchivedSeasonsResponse = z.object({ items: z.array(SeasonCard) });
 export type ArchivedSeasonsResponse = z.infer<typeof ArchivedSeasonsResponse>;
 
+export const Team = z.object({
+  id: Uuid,
+  name: z.string(),
+  divisionId: Uuid,
+  archived: z.object({ at: IsoDateTime, by: ChangedBy.nullable() }).nullable(),
+  version: z.number().int().min(1),
+  updatedAt: IsoDateTime,
+  updatedBy: ChangedBy.nullable(),
+  can: z.object({
+    /** Rename and move: !seasonArchived && !archived. */
+    edit: z.boolean(),
+    archive: z.boolean(),
+    /** FR-004: restore first, so false while archived. */
+    delete: z.boolean(),
+    restore: z.boolean(),
+  }),
+});
+export type Team = z.infer<typeof Team>;
+
 export const Division = z.object({
   id: Uuid,
   name: z.string(),
@@ -58,6 +80,17 @@ export const Division = z.object({
   version: z.number().int().min(1),
   updatedAt: IsoDateTime,
   updatedBy: ChangedBy.nullable(),
+  /** Active and archived, natural name order (compareTeamNames), then id. */
+  teams: z.array(Team),
+  /** Active teams. */
+  teamCount: z.number().int().min(0),
+  archivedTeamCount: z.number().int().min(0),
+  can: z.object({
+    /** !seasonArchived && teams.length < 20 (archived included). */
+    addTeam: z.boolean(),
+    edit: z.boolean(),
+    remove: z.boolean(),
+  }),
 });
 export type Division = z.infer<typeof Division>;
 
@@ -80,7 +113,9 @@ export const SeasonDetail = z.object({
   updatedBy: ChangedBy.nullable(),
   /** FR-008 order: grade by rangeFrom, then age by rangeFrom, then name (case-insensitive), then id. */
   divisions: z.array(Division),
-  limits: z.object({ maxDivisions: z.number().int() }),
+  /** Active teams in the season. */
+  teamCount: z.number().int().min(0),
+  limits: z.object({ maxDivisions: z.number().int(), maxTeamsPerDivision: z.number().int() }),
   can: z.object({
     edit: z.boolean(),
     addDivision: z.boolean(),
@@ -103,6 +138,8 @@ export const CopySource = z.object({
   name: z.string(),
   startDate: IsoDate,
   archived: z.boolean(),
+  /** Active teams of the source (archived ones aren't copied). */
+  teamCount: z.number().int().min(0),
   divisions: z.array(
     Division.pick({
       name: true,
@@ -110,7 +147,7 @@ export const CopySource = z.object({
       rangeFrom: true,
       rangeTo: true,
       weightLimitLb: true,
-    }),
+    }).extend({ teamCount: z.number().int().min(0) }),
   ),
 });
 export type CopySource = z.infer<typeof CopySource>;
@@ -141,7 +178,11 @@ export const SeasonCreateRequest = SeasonFields.extend({
   /** Made by the app when the wizard opens; the same id on every retry. */
   id: Uuid,
   copyFromSeasonId: Uuid.nullable(),
+  copyTeams: z.boolean().default(false),
 }).superRefine((v, ctx) => {
+  if (v.copyTeams && v.copyFromSeasonId === null) {
+    ctx.addIssue({ code: "custom", path: ["copyTeams"], message: "needs_copy_source" });
+  }
   if (v.endDate < v.startDate) {
     ctx.addIssue({ code: "custom", path: ["endDate"], message: "end_before_start" });
   }
@@ -217,3 +258,21 @@ export const DivisionUpdateRequest = DivisionFields.partial()
     }
   });
 export type DivisionUpdateRequest = z.infer<typeof DivisionUpdateRequest>;
+
+export const TeamCreateRequest = z.object({
+  /** Made when the Add team form opens; the same id on every retry. */
+  id: Uuid,
+  name: z.string().trim().min(1).max(TEAM_LIMITS.nameMax),
+});
+export type TeamCreateRequest = z.infer<typeof TeamCreateRequest>;
+
+export const TeamUpdateRequest = z
+  .object({
+    expectedVersion: z.number().int().min(1),
+    name: z.string().trim().min(1).max(TEAM_LIMITS.nameMax).optional(),
+    divisionId: Uuid.optional(),
+  })
+  .refine((v) => v.name !== undefined || v.divisionId !== undefined, {
+    message: "at_least_one_field",
+  });
+export type TeamUpdateRequest = z.infer<typeof TeamUpdateRequest>;

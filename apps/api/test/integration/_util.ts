@@ -15,6 +15,7 @@ import {
   type SeasonCreateRequest,
   SeasonDetail,
   type SeasonUpdateRequest,
+  type TeamCreateRequest,
 } from "@sm/contracts";
 import { SoftAuthenticator, totpCode } from "@sm/test-authenticator";
 import { expect } from "vitest";
@@ -466,8 +467,12 @@ export async function orgToday(admin: Actor, orgId: string): Promise<string> {
   return (await orgDetail(admin, orgId)).seasons.today;
 }
 
-/** A valid create body; `over` replaces fields. The id is new unless given (a retry reuses it). */
+/**
+ * A valid create body; `over` replaces fields. The id is new unless given (a retry reuses it). `copyTeams` (005) is
+ * false unless given, so 004's tests keep copying divisions only.
+ */
 export function seasonBody(over: Partial<SeasonCreateRequest> = {}): SeasonCreateRequest {
+  const { copyTeams = false, ...rest } = over;
   return {
     id: randomUUID(),
     name: `Season ${letters(6)}`,
@@ -476,7 +481,8 @@ export function seasonBody(over: Partial<SeasonCreateRequest> = {}): SeasonCreat
     endDate: "2027-11-14",
     ageAsOf: "2027-09-01",
     copyFromSeasonId: null,
-    ...over,
+    copyTeams,
+    ...rest,
   };
 }
 
@@ -491,6 +497,29 @@ export function divisionBody(over: Partial<DivisionCreateRequest> = {}): Divisio
     weightLimitLb: 100,
     ...over,
   };
+}
+
+/** A valid team body (a new id and a letters-only name); `over` replaces fields. The id is reused on a retry. */
+export function teamBody(over: Partial<TeamCreateRequest> = {}): TeamCreateRequest {
+  return { id: randomUUID(), name: `Team ${letters(5)}`, ...over };
+}
+
+/** POST .../divisions/:divisionId/teams (005); asserts 201 and returns the whole season page. */
+export async function addTeam(
+  admin: Actor,
+  orgId: string,
+  seasonId: string,
+  divisionId: string,
+  over: Partial<TeamCreateRequest> = {},
+): Promise<SeasonDetail> {
+  return parsed(
+    await admin.post(
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}/divisions/${divisionId}/teams`,
+      teamBody(over),
+    ),
+    201,
+    SeasonDetail,
+  );
 }
 
 /** The four HCYFL grade divisions of the spec's US1 independent test (K-2 75 lb, 3rd-4th 100, 5th 120, 6th 130). */
@@ -581,4 +610,11 @@ export async function orgActivityItems(admin: Actor, orgId: string) {
     200,
     OrgActivityResponse,
   ).items;
+}
+
+/** The id of the team called `name` (any division, archived included) on a season page. */
+export function teamIdOf(season: SeasonDetail, name: string): string {
+  const row = season.divisions.flatMap((d) => d.teams).find((t) => t.name === name);
+  expect(row, `team ${name} is on the season page`).toBeDefined();
+  return (row as { id: string }).id;
 }

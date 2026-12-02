@@ -63,3 +63,31 @@ export function useInitialFocus(
 ): void {
   useFocusWhenReady(ref, true, options);
 }
+
+/**
+ * Focus on return (005 research R7): the screen remembers which control opened the view above it and, when it is
+ * focused again (not the first time), moves focus back to that control. When the opener is gone (a moved,
+ * archived or deleted team: its ref is null) or none was remembered, focus goes to `fallbackRef` (read at that
+ * moment, so a target that appeared meanwhile, such as a page notice, can be the fallback). Returns `remember`:
+ * each opener calls `remember(ref)` just before navigating.
+ */
+export function useReturnFocus(
+  fallbackRef: RefObject<FocusTarget>,
+): (opener: RefObject<FocusTarget>) => void {
+  const rememberedRef = useRef<RefObject<FocusTarget> | null>(null);
+  const seenRef = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!seenRef.current) {
+        seenRef.current = true; // opened, not returned to: useFocusWhenReady owns that
+        return;
+      }
+      const target = rememberedRef.current?.current ?? fallbackRef.current;
+      rememberedRef.current = null;
+      focusNode(target);
+    }, [fallbackRef]),
+  );
+  return useCallback((opener: RefObject<FocusTarget>) => {
+    rememberedRef.current = opener;
+  }, []);
+}

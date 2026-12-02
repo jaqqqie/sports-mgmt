@@ -9,8 +9,16 @@ import type {
   SeasonDetail,
   SeasonsSummary,
   Sport,
+  Team,
 } from "@sm/contracts";
-import { compareDivisions, compareSeasonsForCard, SEASON_LIMITS, seasonStatus } from "@sm/domain";
+import {
+  compareDivisions,
+  compareSeasonsForCard,
+  compareTeamNames,
+  SEASON_LIMITS,
+  seasonStatus,
+  TEAM_LIMITS,
+} from "@sm/domain";
 import { ApiProblem } from "../../middleware/errors.js";
 import type { Tx } from "../pool.js";
 
@@ -120,6 +128,7 @@ interface CopySourceRow {
     rangeFrom: number;
     rangeTo: number;
     weightLimitLb: number | null;
+    teamCount: number;
   }[];
 }
 
@@ -134,7 +143,9 @@ export async function copySources(tx: Tx, orgId: string): Promise<CopySourcesRes
     select s.id, s.name, s.start_date::text, s.created_at, (s.archived_at is not null) as archived,
            (select json_agg(json_build_object('id', d.id, 'name', d.name, 'basis', d.basis,
                                               'rangeFrom', d.range_from, 'rangeTo', d.range_to,
-                                              'weightLimitLb', d.weight_limit_lb))
+                                              'weightLimitLb', d.weight_limit_lb,
+                                              'teamCount', (select count(*) from app.team t
+                                                             where t.division_id = d.id and t.archived_at is null)))
               from app.division d where d.season_id = s.id) as divisions
       from app.season s
      where s.organization_id = ${orgId}::uuid
@@ -145,12 +156,14 @@ export async function copySources(tx: Tx, orgId: string): Promise<CopySourcesRes
     name: r.name,
     startDate: r.start_date,
     archived: r.archived,
+    teamCount: r.divisions.reduce((n, d) => n + d.teamCount, 0),
     divisions: [...r.divisions].sort(compareDivisions).map((d) => ({
       name: d.name,
       basis: d.basis,
       rangeFrom: d.rangeFrom,
       rangeTo: d.rangeTo,
       weightLimitLb: d.weightLimitLb,
+      teamCount: d.teamCount,
     })),
   }));
   const newestFirst = (a: CopySourceRow, b: CopySourceRow) =>
@@ -201,6 +214,19 @@ interface DivisionRow {
   updated_by_me: boolean;
 }
 
+interface TeamRow {
+  id: string;
+  name: string;
+  division_id: string;
+  archived_at: Date | null;
+  archived_by_name: string | null;
+  archived_by_me: boolean;
+  version: number;
+  updated_at: Date;
+  updated_by_name: string | null;
+  updated_by_me: boolean;
+}
+
 const changedBy = (name: string | null, isMe: boolean) => (name === null ? null : { name, isMe });
 
 /**
@@ -245,20 +271,73 @@ export async function getSeasonDetail(
            (d.updated_by_adult_id = authz.current_adult_id()) as updated_by_me
       from app.division d
      where d.season_id = ${seasonId}::uuid and d.organization_id = ${orgId}::uuid`;
+  const teamRows = await tx<TeamRow[]>`
+    select t.id, t.name, t.division_id, t.archived_at,
+           coalesce((select a.first_name || ' ' || a.last_name from app.adult a where a.id = t.archived_by_adult_id),
+                    (select e.actor_display_name from audit.entry e
+                      where e.team_id = t.id and e.action = 'team.archived'
+                        and e.actor_adult_id = t.archived_by_adult_id
+                      order by e.id desc limit 1)) as archived_by_name,
+           (t.archived_by_adult_id is not null and t.archived_by_adult_id = authz.current_adult_id()) as archived_by_me,
+           t.version, t.updated_at,
+           coalesce((select a.first_name || ' ' || a.last_name from app.adult a where a.id = t.updated_by_adult_id),
+                    (select e.actor_display_name from audit.entry e
+                      where e.team_id = t.id and e.actor_adult_id = t.updated_by_adult_id
+                      order by e.id desc limit 1)) as updated_by_name,
+           (t.updated_by_adult_id = authz.current_adult_id()) as updated_by_me
+      from app.team t
+     where t.season_id = ${seasonId}::uuid and t.organization_id = ${orgId}::uuid`;
+  const seasonArchived = s.archived_at !== null;
+  const teamsByDivision = new Map<string, Team[]>();
+  for (const t of teamRows) {
+    const isArchived = t.archived_at !== null;
+    const team: Team = {
+      id: t.id,
+      name: t.name,
+      divisionId: t.division_id,
+      archived: t.archived_at
+        ? { at: t.archived_at.toISOString(), by: changedBy(t.archived_by_name, t.archived_by_me) }
+        : null,
+      version: t.version,
+      updatedAt: t.updated_at.toISOString(),
+      updatedBy: changedBy(t.updated_by_name, t.updated_by_me),
+      can: {
+        edit: !seasonArchived && !isArchived,
+        archive: !seasonArchived && !isArchived,
+        delete: !seasonArchived && !isArchived,
+        restore: !seasonArchived && isArchived,
+      },
+    };
+    const list = teamsByDivision.get(t.division_id);
+    if (list) list.push(team);
+    else teamsByDivision.set(t.division_id, [team]);
+  }
   const divisions: Division[] = divisionRows
-    .map((d) => ({
-      id: d.id,
-      name: d.name,
-      basis: d.basis,
-      rangeFrom: d.range_from,
-      rangeTo: d.range_to,
-      weightLimitLb: d.weight_limit_lb,
-      version: d.version,
-      updatedAt: d.updated_at.toISOString(),
-      updatedBy: changedBy(d.updated_by_name, d.updated_by_me),
-    }))
+    .map((d) => {
+      const teams = (teamsByDivision.get(d.id) ?? []).sort(compareTeamNames);
+      const archivedTeamCount = teams.filter((t) => t.archived !== null).length;
+      return {
+        id: d.id,
+        name: d.name,
+        basis: d.basis,
+        rangeFrom: d.range_from,
+        rangeTo: d.range_to,
+        weightLimitLb: d.weight_limit_lb,
+        version: d.version,
+        updatedAt: d.updated_at.toISOString(),
+        updatedBy: changedBy(d.updated_by_name, d.updated_by_me),
+        teams,
+        teamCount: teams.length - archivedTeamCount,
+        archivedTeamCount,
+        can: {
+          addTeam: !seasonArchived && teams.length < TEAM_LIMITS.maxPerDivision,
+          edit: !seasonArchived,
+          remove: !seasonArchived,
+        },
+      };
+    })
     .sort(compareDivisions);
-  const archived = s.archived_at !== null;
+  const archived = seasonArchived;
   const { maxDivisions } = SEASON_LIMITS;
   return {
     id: s.id,
@@ -282,7 +361,8 @@ export async function getSeasonDetail(
     updatedAt: s.updated_at.toISOString(),
     updatedBy: changedBy(s.updated_by_name, s.updated_by_me),
     divisions,
-    limits: { maxDivisions },
+    teamCount: divisions.reduce((n, d) => n + d.teamCount, 0),
+    limits: { maxDivisions, maxTeamsPerDivision: TEAM_LIMITS.maxPerDivision },
     can: {
       edit: !archived,
       addDivision: !archived && divisions.length < maxDivisions,
@@ -304,25 +384,35 @@ export async function seasonDetailOrGone(
   return detail;
 }
 
+export type ConflictTarget =
+  | { kind: "season" }
+  | { kind: "division"; id: string }
+  | { kind: "team"; id: string };
+
 /**
- * The body of `409 edit_conflict` (FR-014): who last changed the thing and when (the division's, for a division
- * edit or removal), and the whole season page as it is now. Null when the season (or the division) is gone, which
- * the route answers with `410 gone`. Runs in a second transaction, after the command's aborted.
+ * The body of `409 edit_conflict` (FR-014): who last changed the thing and when (the division's or the team's, for
+ * their edits), and the whole season page as it is now. Null when the season, division or team is gone, which the
+ * route answers with `410 gone`. Runs in a second transaction, after the command's aborted.
  */
 export async function conflictFor(
   tx: Tx,
   orgId: string,
   seasonId: string,
-  divisionId: string | null,
+  target: ConflictTarget,
 ): Promise<EditConflict | null> {
   const current = await getSeasonDetail(tx, orgId, seasonId);
   if (!current) return null;
-  if (divisionId === null) {
+  if (target.kind === "season") {
     return { changedBy: current.updatedBy, changedAt: current.updatedAt, current };
   }
-  const division = current.divisions.find((d) => d.id === divisionId);
-  if (!division) return null;
-  return { changedBy: division.updatedBy, changedAt: division.updatedAt, current };
+  if (target.kind === "division") {
+    const division = current.divisions.find((d) => d.id === target.id);
+    if (!division) return null;
+    return { changedBy: division.updatedBy, changedAt: division.updatedAt, current };
+  }
+  const team = current.divisions.flatMap((d) => d.teams).find((t) => t.id === target.id);
+  if (!team) return null;
+  return { changedBy: team.updatedBy, changedAt: team.updatedAt, current };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -341,13 +431,13 @@ export interface SeasonFieldsInput {
 export async function createSeason(
   tx: Tx,
   orgId: string,
-  input: SeasonFieldsInput & { id: string; copyFromSeasonId: string | null },
+  input: SeasonFieldsInput & { id: string; copyFromSeasonId: string | null; copyTeams: boolean },
 ): Promise<{ replayed: boolean }> {
   const rows = await tx<{ replayed: boolean }[]>`
     select replayed from app.create_season(
       ${orgId}::uuid, ${input.id}::uuid, ${input.name}, ${input.sport}::app.sport,
       ${input.startDate}::date, ${input.endDate}::date, ${input.ageAsOf}::date,
-      ${input.copyFromSeasonId}::uuid)`;
+      ${input.copyFromSeasonId}::uuid, ${input.copyTeams}::boolean)`;
   return { replayed: rows[0]?.replayed === true };
 }
 

@@ -15,6 +15,7 @@ import {
   type SeasonFieldName,
   type SeasonIssue,
   SPORT_LABELS,
+  teamCountLabel,
 } from "@sm/domain";
 import { formatWhen } from "../common/format";
 
@@ -53,6 +54,8 @@ export const STEP2 = {
   startEmpty: "Start empty",
   copy: (sourceName: string): string => `Copy ${sourceName}'s divisions`,
   chooseAnother: "Choose another season",
+  copyTeams: (n: number): string => `Also copy team names (${teamCountLabel(n)})`,
+  copyTeamsHint: "Names only. Archived teams aren't copied.",
   archivedMark: "Archived",
   youllGet: "You'll get",
   noneToCopy: "No divisions to copy",
@@ -91,7 +94,7 @@ export function seasonFieldError(field: SeasonFieldName, issue: SeasonIssue): st
 }
 
 /** The phone-local calendar day of an instant as `YYYY-MM-DD`. */
-function localDay(iso: string): string {
+export function localDay(iso: string): string {
   const d = new Date(iso);
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const dd = String(d.getDate()).padStart(2, "0");

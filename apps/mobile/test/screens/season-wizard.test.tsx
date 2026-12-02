@@ -4,6 +4,7 @@
  * (same id on every retry), SI-3 (Copy preselected), navigation table (step-1 focus on the name field with the keyboard;
  * step 2 focus on the heading; Back keeps entries; Cancel asks "Discard this season?" only when typed; Admin tab tap
  * leaves without asking), Edge: name_taken returns to step 1, source deleted meanwhile.
+ * T052 [US4] copy team names: FR-008, SI-6 (season-new-copy-teams).
  * Ids (Appendix A): season-new-{step,name,sport-<s>,start,end,asof,next,cancel,step2-heading,start-empty,copy,copy-choose,
  * copy-source,preview,preview-row,create,error}, <date id>-{sheet,done,cancel}, discard-{dialog,confirm,cancel}, banner-retry.
  */
@@ -16,7 +17,10 @@ import { markLeavingViaTab } from "@/features/common/leaveViaTab";
 import { allText, fill, itIsAccessibleLargest, newApi, press, textOf } from "../_support";
 import { renderApp } from "../render";
 import {
+  archivedTeam,
   controls,
+  DID,
+  division,
   expectLeavesViaAdminTab,
   expectNoLongerAdmin,
   FALL27_ORDER,
@@ -28,8 +32,11 @@ import {
   rowText,
   SEASONS,
   SID,
+  season,
   seasonsPath,
   seasonsWorld,
+  TID,
+  teamsOf,
 } from "../seasons-support";
 
 type R = Awaited<ReturnType<typeof open>>;
@@ -264,6 +271,180 @@ describe("[US2-1] [SI-3] step 2 with source seasons: Copy is preselected", () =>
     expect(allText(r)).not.toContain("Colts");
   });
 });
+
+/** Fall 2027 with 3 + 2 active teams (and 1 archived) in two divisions, an archived Fall 2026 with 1, Spring 2027 with none. */
+const teamsWorld = () =>
+  seasonsWorld({
+    org1: [
+      season({
+        id: SID.fall27,
+        name: "Fall 2027",
+        divisions: [
+          division({ id: DID(1), name: "3rd–4th", teams: teamsOf(3, 1000) }),
+          division({
+            id: DID(2),
+            name: "K–2nd",
+            rangeFrom: 0,
+            rangeTo: 2,
+            teams: [...teamsOf(2, 1100), archivedTeam({ id: TID(1200), name: "Zeta" })],
+          }),
+        ],
+      }),
+      season({
+        id: SID.spring27,
+        name: "Spring 2027 Flag",
+        sport: "flag_football",
+        startDate: "2027-02-01",
+        endDate: "2027-05-15",
+        divisions: [division({ id: DID(20), name: "1st–2nd", rangeFrom: 1, rangeTo: 2 })],
+      }),
+      season({
+        id: SID.fall26,
+        name: "Fall 2026",
+        startDate: "2026-08-04",
+        endDate: "2026-11-15",
+        archived: { at: "2026-11-20T12:00:00.000Z", by: null },
+        divisions: [division({ id: DID(30), name: "3rd–4th", teams: teamsOf(1, 1300) })],
+      }),
+    ],
+  });
+const checkbox = (r: R) => r.queryByTestId("season-new-copy-teams");
+const pickSource = async (r: R, name: RegExp) => {
+  await press(r, "season-new-copy-choose");
+  const n = r.view
+    .getAllByTestId("season-new-copy-source")
+    .find((x) => name.test(rowText(x as never)));
+  await userEvent.press(n as never);
+  await r.settle();
+};
+
+describe("[US4] [FR-008] also copy team names", () => {
+  it("shows for a source with active teams: ticked, labelled with its count, with the hint", async () => {
+    const r = await open(newApi(teamsWorld()));
+    await toStep2(r);
+    const box = r.byTestId("season-new-copy-teams");
+    expect(box.props.accessibilityLabel).toBe("Also copy team names (5 teams)");
+    expect(box.props.accessibilityHint).toBe("Names only. Archived teams aren't copied.");
+    expect(box.props.accessibilityState).toMatchObject({ checked: true });
+  });
+
+  it("is hidden for Start empty and for a source with no active teams", async () => {
+    const r = await open(newApi(teamsWorld()));
+    await toStep2(r);
+    await press(r, "season-new-start-empty");
+    expect(checkbox(r)).toBeNull();
+    await press(r, "season-new-copy");
+    expect(checkbox(r)).not.toBeNull();
+    await pickSource(r, /Spring 2027/);
+    expect(checkbox(r)).toBeNull();
+    const none = await open(newApi(fullWorld()));
+    await toStep2(none);
+    expect(checkbox(none)).toBeNull();
+  });
+
+  it("uses '1 team' for a source with one", async () => {
+    const r = await open(newApi(teamsWorld()));
+    await toStep2(r);
+    await pickSource(r, /Fall 2026/);
+    expect(r.byTestId("season-new-copy-teams").props.accessibilityLabel).toBe(
+      "Also copy team names (1 team)",
+    );
+  });
+
+  it("the 'You'll get' rows show each division's team count while ticked, not when unticked", async () => {
+    const r = await open(newApi(teamsWorld()));
+    await toStep2(r);
+    const rows = () =>
+      r.view.getAllByTestId("season-new-preview-row").map((x) => rowText(x as never));
+    expect(rows()[0]).toContain("K–2nd");
+    expect(rows()[0]).toContain("2 teams");
+    expect(rows()[1]).toContain("3 teams");
+    await press(r, "season-new-copy-teams");
+    expect(rows().join("")).not.toMatch(/teams?\b/);
+  });
+
+  it("ticked: Create sends copyTeams true and the new season has the active teams", async () => {
+    const r = await open(newApi(teamsWorld()));
+    await toStep2(r);
+    await press(r, "season-new-create");
+    const [body] = createBodies(r);
+    expect(body?.copyTeams).toBe(true);
+    const created = r.queryClient.getQueryData(queryKeys.season(ORG1, body?.id as string)) as {
+      teamCount: number;
+    };
+    expect(created.teamCount).toBe(5);
+  });
+
+  it("unticked: Create sends copyTeams false", async () => {
+    const r = await open(newApi(teamsWorld()));
+    await toStep2(r);
+    await press(r, "season-new-copy-teams");
+    expect(r.byTestId("season-new-copy-teams").props.accessibilityState).toMatchObject({
+      checked: false,
+    });
+    await press(r, "season-new-create");
+    expect(createBodies(r)[0]?.copyTeams).toBe(false);
+  });
+
+  it("[SI-6] the choice is kept when another source is picked", async () => {
+    const r = await open(newApi(teamsWorld()));
+    await toStep2(r);
+    await press(r, "season-new-copy-teams"); // unticked
+    await pickSource(r, /Fall 2026/);
+    expect(r.byTestId("season-new-copy-teams").props.accessibilityState).toMatchObject({
+      checked: false,
+    });
+    await press(r, "season-new-copy-teams"); // ticked
+    await pickSource(r, /Fall 2027/);
+    expect(r.byTestId("season-new-copy-teams").props.accessibilityState).toMatchObject({
+      checked: true,
+    });
+  });
+
+  it("[SI-6] a ticked choice is sent false when the chosen source has no teams or Start empty is chosen", async () => {
+    const r = await open(newApi(teamsWorld()));
+    await toStep2(r);
+    await pickSource(r, /Spring 2027/);
+    await press(r, "season-new-create");
+    expect(createBodies(r)[0]?.copyTeams).toBe(false);
+    const e = await open(newApi(teamsWorld()));
+    await toStep2(e);
+    await press(e, "season-new-start-empty");
+    await press(e, "season-new-create");
+    expect(createBodies(e)[0]?.copyTeams).toBe(false);
+  });
+
+  it("an org with no source sends copyTeams false", async () => {
+    const r = await open(newApi(seasonsWorld()));
+    await toStep2(r);
+    await press(r, "season-new-create");
+    expect(createBodies(r)[0]?.copyTeams).toBe(false);
+  });
+
+  it("the retry after a lost answer sends the same id and copyTeams", async () => {
+    const api = newApi(teamsWorld());
+    const r = await open(api);
+    await toStep2(r);
+    await press(r, "season-new-copy-teams"); // unticked
+    controls(api).commitThenDropResponse("create");
+    await press(r, "season-new-create");
+    await press(r, "banner-retry");
+    const bodies = createBodies(r);
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]?.id).toBe(bodies[0]?.id);
+    expect(bodies.map((b) => b.copyTeams)).toEqual([false, false]);
+  });
+});
+
+itIsAccessibleLargest(
+  "[SC-005] [Constitution XI]",
+  "wizard step 2 with the copy-teams checkbox",
+  async (v) => {
+    const r = await open(newApi(teamsWorld()), v);
+    await toStep2(r);
+    return r;
+  },
+);
 
 describe("[Edge] retry after a lost answer sends the same id", () => {
   it("the create commits, the client sees a network error, Retry sends the same id and opens the season", async () => {

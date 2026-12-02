@@ -113,8 +113,8 @@ select is(tests.qrows_as('dana', $$select first_name from app.adult$$), tests.sr
 select is(tests.q_as('dana', $$select count(*) from audit.entry where organization_ids && array[tests.org_id('Chargers'), tests.org_id('Rams')]$$), '0',
   '[SC-004] dana reads no audit entry of Chargers or Rams');
 select is(tests.q_as('dana', $$select count(*) from audit.entry where organization_ids && array[tests.org_id('Mustangs')]$$) || '/'
-          || tests.q_as('dana', $$select count(*) from audit.entry where child_id is not null$$), '9/4',
-  '[FR-022, SC-004] dana reads Mustangs'' 9 entries (7 + 2 season entries of the 004 seed) and, as a guardian, C3''s 4 entries, each by its own rule');
+          || tests.q_as('dana', $$select count(*) from audit.entry where child_id is not null$$), '10/4',
+  '[FR-022, SC-004] dana reads Mustangs'' 10 entries (7 + 2 season entries of the 004 seed + 1 team entry of the 005 seed) and, as a guardian, C3''s 4 entries, each by its own rule');
 select is(tests.err_as('dana', $$select app.create_admin_invite(tests.org_id('Chargers'), 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
   '[SC-004] dana cannot invite to Chargers');
 select is(tests.err_as('dana', $$select app.remove_admin(tests.membership_id('hal', 'Chargers'))$$), 'SM001', '[SC-004] ... nor remove hal');
@@ -137,7 +137,7 @@ select is(tests.q_as('ida', $$select (select count(*) from app.organization) || 
   '[FR-005] the same holds for ida, an admin of two organizations');
 select is(tests.q_as('hal', $$select count(*) from audit.entry where child_id is not null$$) || '/' || tests.q_as('hal', $$select count(*) from app.notice where child_id is not null$$)
           || '/' || tests.q_as('hal', $$select count(*) from audit.entry$$),
-  '0/0/23', '[FR-005] hal reads no audit entry or notice about any child (of his 23 audit entries, all are Chargers'' org entries: the 22 of the seed plus ida''s invite "y" made in section 3)');
+  '0/0/28', '[FR-005] hal reads no audit entry or notice about any child (of his 28 audit entries, all are Chargers'' org entries: the 27 of the seed plus ida''s invite "y" made in section 3)');
 select is(tests.err_as('hal', $$select app.update_child(tests.child_id('C1'), '{"firstName":"Hacked"}'::jsonb)$$), 'SM001', '[FR-005] hal cannot change a child');
 select is(tests.err_as('hal', $$select app.create_invite(tests.child_id('C1'), 'x', 'other', 'email', 'x@invite.example.test', tests.token_hash('x'))$$), 'SM001',
   '[FR-005] hal cannot invite a guardian for a child');

@@ -40,15 +40,18 @@ export const useRootNavigationState = () => ({ key: "test" });
  */
 export function useFocusEffect(callback: () => (() => void) | undefined) {
   const [returns, setReturns] = useState(0);
+  const [focused, setFocused] = useState(harness.focused);
   useEffect(() => {
     const onReturn = () => setReturns((n) => n + 1);
     harness.refocusListeners.add(onReturn);
+    harness.focusListeners.add(setFocused);
     return () => {
       harness.refocusListeners.delete(onReturn);
+      harness.focusListeners.delete(setFocused);
     };
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `returns` re-runs the effect on a simulated return
-  useEffect(() => callback(), [callback, returns]);
+  useEffect(() => (focused ? callback() : undefined), [callback, returns, focused]);
 }
 
 export function useScrollToTop() {}
@@ -61,7 +64,7 @@ export function useNavigation() {
     canGoBack: () => true,
     dispatch: (action: { type: string; payload?: unknown }) => void harness.dispatched.push(action),
     getParent: () => undefined,
-    isFocused: () => true,
+    isFocused: () => harness.focused,
     getState: () => ({
       routes: Array.from({ length: harness.stackRoutes }, (_, i) => ({ key: `r${i}` })),
     }),

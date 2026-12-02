@@ -1,4 +1,10 @@
-import { compareDivisions, divisionSummary, statusLabel } from "@sm/domain";
+import {
+  compareDivisions,
+  divisionSummary,
+  seasonTeamsLine,
+  statusLabel,
+  teamCountLabel,
+} from "@sm/domain";
 import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, useRef } from "react";
 import { useFocusWhenReady } from "@/a11y/focus";
@@ -12,7 +18,7 @@ import { formatDateRange, PAGE, SPORT_LABELS } from "./wording";
 /**
  * The season page (US1-4/5, FR-008, FR-009, SI-11): name heading, sport and dates, status as text, "Grades and
  * ages as of ...", then the divisions in FR-008 order and Add a division (hidden while archived; at the cap
- * replaced by the limit text). Rows open the division form, except on an archived season (read-only).
+ * replaced by the limit text). Rows open the division page (archived seasons too); the Divisions card starts with the team count line.
  * `useSeason` turns a 410 into "This season was deleted." and the org page. Focus: the name heading.
  * Edit/Archive/Restore/Delete live in `SeasonActions`.
  */
@@ -55,35 +61,30 @@ export function SeasonPage({ orgId, seasonId }: { orgId: string; seasonId: strin
           </Text>
           <Card testID="season-divisions-card">
             <Heading level="heading">{PAGE.divisions}</Heading>
+            {divisions.length > 0 ? (
+              <Text tone="muted" testID="season-teams-line">
+                {seasonTeamsLine(s.teamCount, divisions.length)}
+              </Text>
+            ) : null}
             {divisions.length === 0 ? (
               <Text tone="muted" testID="season-divisions-empty">
                 {PAGE.noDivisions}
               </Text>
             ) : (
-              <>
-                {divisions.map((d) => {
-                  const row = {
-                    testID: "season-division-row",
-                    title: d.name,
-                    subtitle: divisionSummary(d, s.ageAsOf),
-                  };
-                  return archived ? (
-                    <ListItem key={d.id} {...row} />
-                  ) : (
-                    <ListItem
-                      key={d.id}
-                      {...row}
-                      onPress={() =>
-                        router.push({
-                          pathname:
-                            "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]",
-                          params: { orgId, seasonId, divisionId: d.id },
-                        })
-                      }
-                    />
-                  );
-                })}
-              </>
+              divisions.map((d) => (
+                <ListItem
+                  key={d.id}
+                  testID="season-division-row"
+                  title={d.name}
+                  subtitle={`${divisionSummary(d, s.ageAsOf)} · ${teamCountLabel(d.teamCount)}`}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]",
+                      params: { orgId, seasonId, divisionId: d.id },
+                    })
+                  }
+                />
+              ))
             )}
             {archived ? null : s.can.addDivision ? (
               <Button

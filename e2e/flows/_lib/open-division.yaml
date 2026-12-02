@@ -1,0 +1,16 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (005). Needs env DIVISION (a text regex, e.g. "3rd.4th.*"). Starts on a season page; taps the division's row
+# (it opens the division page, not the edit form) and ends on the division page.
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: ${DIVISION}
+- tapOn:
+    id: season-division-row
+    text: ${DIVISION}
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000

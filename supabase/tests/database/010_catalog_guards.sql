@@ -9,7 +9,7 @@
 -- else is expected to fail until migrations 01-10 exist. Each check goes through tests.q / tests.qrows so a
 -- missing object fails one test instead of aborting the file.
 begin;
-select plan(143);
+select plan(156);
 
 select tests.seed_world_or_diag();   -- not needed by the catalog checks; keeps every file on the same world
 
@@ -24,8 +24,8 @@ select tables_are('app',
   array['adult','adult_private','child','child_sensitive','guardianship','guardian_invite',
         'guardian_invite_contact','notice','push_registration','consent_event','push_outbox',
         'league','organization','membership','admin_invite','admin_invite_contact',
-        'mfa_factor','mfa_check','mfa_failure','season','division'],
-  '[FR-001, FR-005, FR-009, data-model 002 §3, 004 §3] app holds exactly the twenty-one tables of the 001 + 002 + 004 data models');
+        'mfa_factor','mfa_check','mfa_failure','season','division','team'],
+  '[FR-001, FR-005, FR-009, data-model 002 §3, 004 §3, 005 §3] app holds exactly the twenty-two tables of the 001 + 002 + 004 + 005 data models');
 select has_schema('ops', '[FR-003, data-model 002 §1] schema ops (operator functions) exists');
 select tables_are('ops', array[]::name[], '[data-model 002 §1] ops holds functions only, no tables');
 select tables_are('audit', array['entry','entry_sensitive'],
@@ -64,24 +64,24 @@ select enum_has_labels('app', 'division_basis', array['grade','age'], '[FR-007, 
 -- 2. Principle I: RLS on, no DML grants
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-                     where n.nspname in ('app','audit') and c.relkind in ('r','p') and c.relrowsecurity$$), '23',
-  '[Principle I, FR-023] row-level security is enabled on all 23 tables in app and audit (no table exempt, season and division included)');
+                     where n.nspname in ('app','audit') and c.relkind in ('r','p') and c.relrowsecurity$$), '24',
+  '[Principle I, FR-023] row-level security is enabled on all 24 tables in app and audit (no table exempt, season, division and team included)');
 
 select is(tests.q($$select count(*) filter (where has_table_privilege(r.rolname, c.oid, p.priv)) || ' of ' || count(*)
                       from pg_class c join pg_namespace n on n.oid = c.relnamespace
                       cross join (values ('anon'),('authenticated'),('service_role')) r(rolname)
                       cross join (values ('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE')) p(priv)
                      where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$),
-  '0 of 300',
-  '[data-model §1, §5.2] anon, authenticated and service_role hold no INSERT/UPDATE/DELETE/TRUNCATE on any of the 25 relations (3 roles x 25 x 4)');
+  '0 of 312',
+  '[data-model §1, §5.2] anon, authenticated and service_role hold no INSERT/UPDATE/DELETE/TRUNCATE on any of the 26 relations (3 roles x 26 x 4)');
 
 select is(tests.q($$select count(*) filter (where has_any_column_privilege(r.rolname, c.oid, p.priv)) || ' of ' || count(*)
                       from pg_class c join pg_namespace n on n.oid = c.relnamespace
                       cross join (values ('anon'),('authenticated'),('service_role')) r(rolname)
                       cross join (values ('INSERT'),('UPDATE')) p(priv)
                      where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$),
-  '0 of 150',
-  '[data-model §5.2] no column-level INSERT/UPDATE grant either (3 roles x 25 x 2)');
+  '0 of 156',
+  '[data-model §5.2] no column-level INSERT/UPDATE grant either (3 roles x 26 x 2)');
 
 select is(tests.q($$select string_agg(n.nspname || '.' || c.relname || ':' || p.priv, ',' order by n.nspname, c.relname, p.priv)
                       from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -96,8 +96,8 @@ select is(tests.q($$select count(*) filter (where has_table_privilege(r.rolname,
                              || ' of ' || count(*)
                       from pg_class c join pg_namespace n on n.oid = c.relnamespace
                       cross join (values ('service_role')) r(rolname)
-                     where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$), '0 of 25',
-  '[data-model §1] service_role has no grant on any of the 25 relations in app/audit (it only calls the Auth Admin API)');
+                     where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$), '0 of 26',
+  '[data-model §1] service_role has no grant on any of the 26 relations in app/audit (it only calls the Auth Admin API)');
 
 select is(tests.q($$select has_schema_privilege('authenticated','app','USAGE') and has_schema_privilege('authenticated','authz','USAGE')
                        and has_schema_privilege('authenticated','audit','USAGE')$$), 'true',
@@ -187,6 +187,13 @@ select is(tests.q($$select count(*) filter (where not p.prosecdef or p.provolati
                          and p.proname in ('create_season','update_season','archive_season','restore_season','delete_season',
                                            'add_division','update_division','remove_division')$$), '0/8',
   '[data-model 004 §6.2] the eight season and division commands are SECURITY DEFINER and volatile');
+select is(tests.q($$select count(*) filter (where not p.prosecdef or p.provolatile <> 'v') || '/' || count(*)
+                      from pg_proc p where p.pronamespace = 'app'::regnamespace
+                       and p.proname in ('add_team','update_team','archive_team','restore_team','delete_team')$$), '0/5',
+  '[data-model 005 §6.2] the five team commands are SECURITY DEFINER and volatile');
+select is(tests.q($$select count(*) || '/' || max(p.pronargs) || '/' || max(p.pronargdefaults) || '/' || bool_and(pg_get_function_arguments(p.oid) ~ 'p_copy_teams boolean DEFAULT false')
+                      from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'create_season'$$), '1/9/1/true',
+  '[data-model 005 §6.2] app.create_season has exactly one overload: nine arguments, the last a boolean with a default (the eight-argument form still resolves)');
 select is(tests.q($$select p.provolatile::text || '/' || p.prosecdef::text || '/' || coalesce((select option_value from pg_options_to_table(p.proconfig) where option_name = 'search_path'), '-')
                       from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'org_today'$$), 's/true/""',
   '[data-model 004 §6.2, ADR 0013] app.org_today is STABLE SECURITY DEFINER with search_path = '''' (not in the volatile list: it is a read)');
@@ -206,6 +213,8 @@ select is(tests.qrows($$select n from unnest(array['me','create_adult_profile','
                            'notify_subject_orgs_admins','subject_org_ids','notice_purpose','assert_org_admins',
                            'enforce_admin_invite_transition','enforce_admin_limit',
                            'create_season','update_season','archive_season','restore_season','delete_season','add_division','update_division','remove_division','org_today',
+                           'add_team','update_team','archive_team','restore_team','delete_team',
+                           'team_in_org','write_team_audit','enforce_team_limit','enforce_team_open',
                            'org_time_zone','valid_label','season_in_org','division_in_org','write_season_audit','season_fields_json','division_fields_json',
                            'assert_season_dates','assert_division_fields','enforce_division_limit','enforce_season_frozen','enforce_division_season_open','bump_version']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = n)$$), '<none>',
@@ -240,10 +249,11 @@ select is(tests.qrows($$select n from unnest(array['me','create_adult_profile','
                            'lookup_admin_invite','accept_admin_invite','decline_admin_invite','create_admin_invite','reshare_admin_invite',
                            'revoke_admin_invite','get_admin_acceptance','confirm_admin_acceptance','reject_admin_acceptance','remove_admin',
                            'leave_org','reset_admin_mfa','my_mfa_status','record_consent_for',
-                           'create_season','update_season','archive_season','restore_season','delete_season','add_division','update_division','remove_division','org_today']) n
+                           'create_season','update_season','archive_season','restore_season','delete_season','add_division','update_division','remove_division','org_today',
+                           'add_team','update_team','archive_team','restore_team','delete_team']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = n
                                              and has_function_privilege('authenticated', p.oid, 'EXECUTE'))$$), '<none>',
-  '[data-model §6.2, 002 §6.2, 004 §6.2] authenticated can execute every app command function (the 21 of 001, the 14 of 002, the 8 of 004 and org_today)');
+  '[data-model §6.2, 002 §6.2, 004 §6.2] authenticated can execute every app command function (the 21 of 001, the 14 of 002, the 8 of 004, org_today and the 5 of 005)');
 select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = 'app'::regnamespace
                            and has_function_privilege('authenticated', p.oid, 'EXECUTE')
                            and p.proname not in ('me','create_adult_profile','update_adult_profile','create_child','update_child',
@@ -253,7 +263,8 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                               'lookup_admin_invite','accept_admin_invite','decline_admin_invite','create_admin_invite','reshare_admin_invite',
                               'revoke_admin_invite','get_admin_acceptance','confirm_admin_acceptance','reject_admin_acceptance','remove_admin',
                               'leave_org','reset_admin_mfa','my_mfa_status','record_consent_for','admin_invite_awaiting_for_me',
-                              'create_season','update_season','archive_season','restore_season','delete_season','add_division','update_division','remove_division','org_today')$$), '<none>',
+                              'create_season','update_season','archive_season','restore_season','delete_season','add_division','update_division','remove_division','org_today',
+                              'add_team','update_team','archive_team','restore_team','delete_team')$$), '<none>',
   '[FR-006, data-model 002 §6.2] authenticated can execute nothing else in app: no attestation function, no helper (app.org_activity is the one optional read; invite_effective_status is the pure helper from 001)');
 select is(tests.q($$select count(*) filter (where not has_function_privilege('authenticated', p.oid, 'EXECUTE')) || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'authz'::regnamespace$$), '0/15',
@@ -292,11 +303,12 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                                              'assert_org_admins','enforce_admin_invite_transition','enforce_admin_limit',
                                              'org_time_zone','valid_label','season_in_org','division_in_org','write_season_audit',
                                              'season_fields_json','division_fields_json','assert_season_dates','assert_division_fields',
-                                             'enforce_division_limit','enforce_season_frozen','enforce_division_season_open','bump_version')
+                                             'enforce_division_limit','enforce_season_frozen','enforce_division_season_open','bump_version',
+                                             'team_in_org','write_team_audit','enforce_team_limit','enforce_team_open')
                            and (has_function_privilege('authenticated', p.oid, 'EXECUTE') or has_function_privilege('api_service', p.oid, 'EXECUTE')
                                 or has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('service_role', p.oid, 'EXECUTE')
                                 or has_function_privilege('sm_operator', p.oid, 'EXECUTE'))$$), '<none>',
-  '[data-model 002 §6.1, 004 §6.1] the internal helpers and trigger functions are granted to no role (definer commands call them as owner)');
+  '[data-model 002 §6.1, 004 §6.1, 005 §6.1] the internal helpers and trigger functions are granted to no role (definer commands call them as owner)');
 select is(tests.q($$select count(*) filter (where has_function_privilege('service_role', p.oid, 'EXECUTE')) || '/' || (count(*) >= 30)
                       from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('app','authz')$$), '0/true',
   '[data-model §1] service_role cannot execute any app or authz function');
@@ -325,8 +337,8 @@ select is(tests.q($$select count(*) filter (where has_table_privilege('sm_operat
                            || ' of ' || count(*)
                       from pg_class c join pg_namespace n on n.oid = c.relnamespace
                       cross join (values ('SELECT'),('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE')) p(priv)
-                     where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$), '0 of 125',
-  '[data-model 002 §1] sm_operator holds no privilege of any kind on the 25 relations in app/audit (25 x 5)');
+                     where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$), '0 of 130',
+  '[data-model 002 §1] sm_operator holds no privilege of any kind on the 26 relations in app/audit (26 x 5)');
 select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = 'ops'::regnamespace
                            and (not has_function_privilege('sm_operator', p.oid, 'EXECUTE')
                                 or has_function_privilege('authenticated', p.oid, 'EXECUTE') or has_function_privilege('api_service', p.oid, 'EXECUTE')
@@ -376,6 +388,15 @@ select columns_are('app', 'division',
 select is(tests.q($$select string_agg(column_name || ':' || udt_name, ',' order by column_name) from information_schema.columns
                      where table_schema = 'audit' and table_name = 'entry' and column_name in ('season_id','division_id')$$),
   'division_id:uuid,season_id:uuid', '[FR-012, data-model 004 §3.3] audit.entry gains season_id and division_id (no foreign keys)');
+select columns_are('app', 'team',
+  array['id','organization_id','season_id','division_id','name','archived_at','archived_by_adult_id','created_by_adult_id','created_at',
+        'updated_by_adult_id','updated_at','version'],
+  '[FR-001, FR-004, data-model 005 §3.2] app.team: name, its division, season and org, archive state, who and when, version');
+select is(tests.q($$select string_agg(column_name || ':' || udt_name, ',' order by column_name) from information_schema.columns
+                     where table_schema = 'audit' and table_name = 'entry' and column_name = 'team_id'$$)
+          || '/' || tests.q($$select count(*) from pg_constraint where contype = 'f' and conrelid = 'audit.entry'::regclass
+                               and conkey @> array[(select attnum from pg_attribute where attrelid = 'audit.entry'::regclass and attname = 'team_id')]$$),
+  'team_id:uuid/0', '[FR-010, data-model 005 §3.3] audit.entry gains team_id (uuid, no foreign key: Principle IV)');
 select is(tests.q($$select string_agg(column_name || ':' || data_type, ',' order by column_name) from information_schema.columns
                      where table_schema = 'app' and table_name = 'notice' and column_name in ('organization_id','admin_invite_id')$$),
   'admin_invite_id:uuid,organization_id:uuid', '[data-model 002 §3.10] app.notice gains organization_id and admin_invite_id');
@@ -412,6 +433,27 @@ select has_index('app', 'season', 'season_by_org', '[data-model 004 §3.1] index
 select has_index('app', 'division', 'division_name_per_season', '[Edge Cases, data-model 004 §3.2] unique index of division names per season');
 select has_index('app', 'division', 'division_by_org', '[data-model 004 §3.2] index of divisions by org');
 select has_index('audit', 'entry', 'audit_entry_by_season', '[FR-014, data-model 004 §3.3] audit.entry index by season');
+select has_index('app', 'team', 'team_name_per_season', '[FR-001, data-model 005 §3.2] unique index of team names per season');
+select has_index('app', 'team', 'team_by_division', '[data-model 005 §3.2] index of teams by division');
+select has_index('app', 'team', 'team_by_org', '[data-model 005 §3.2] index of teams by org');
+select has_index('audit', 'entry', 'audit_entry_by_team', '[FR-010, data-model 005 §3.3] audit.entry index by team');
+select is(tests.q($$select indexdef ~* 'unique index .* on app\.team .*\(season_id, lower\(name\)\)' from pg_indexes
+                     where indexname = 'team_name_per_season'$$), 'true',
+  '[FR-001, data-model 005 §5.1] team_name_per_season is UNIQUE on (season_id, lower(name)), archived teams included');
+select is(tests.q($$select pg_get_constraintdef(oid) from pg_constraint where conrelid = 'app.division'::regclass and conname = 'division_id_season_org_key'$$),
+  'UNIQUE (id, season_id, organization_id)', '[data-model 005 §3.1] division_id_season_org_key is UNIQUE on (id, season_id, organization_id)');
+select is(tests.q($$select pg_get_constraintdef(oid) || '/' || confdeltype::text from pg_constraint
+                     where conrelid = 'app.team'::regclass and contype = 'f' and confrelid = 'app.division'::regclass$$),
+  'FOREIGN KEY (division_id, season_id, organization_id) REFERENCES app.division(id, season_id, organization_id) ON DELETE RESTRICT/r',
+  '[FR-007, data-model 005 §3.2] the team FK is (division_id, season_id, organization_id) to app.division with ON DELETE RESTRICT');
+select is(tests.q($$select count(*) from unnest(array['team.added','team.updated','team.archived','team.restored','team.deleted']) a
+                     where exists (select 1 from pg_constraint c where c.conrelid = 'audit.entry'::regclass and c.contype = 'c'
+                                    and pg_get_constraintdef(c.oid) like '%''' || a || '''%')$$), '5',
+  '[FR-010, data-model 005 §3.4] the audit action check lists all 5 team actions (the 004 check above stays)');
+select is(tests.qrows($$select c.relname from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
+                         where n.nspname = 'app' and t.tgfoid = 'audit.require_entry()'::regprocedure and not t.tgisinternal
+                           and c.relname = 'team'$$),
+  'team', '[Principle IV, data-model 005 §5.7] the audit-coverage trigger is on team');
 select is(tests.q($$select indexdef ~* 'unique index .* on app\.season .*\(organization_id, lower\(name\)\)' from pg_indexes
                      where indexname = 'season_name_per_org'$$), 'true',
   '[Edge Cases, data-model 004 §5.1] season_name_per_org is UNIQUE on (organization_id, lower(name)), archived seasons included');
@@ -488,22 +530,22 @@ select is(tests.q($$select count(*) from pg_class where relnamespace = 'public':
   'GUARD [ADR 0001] the public schema holds no tables or views (the Data API must never expose data)');
 select hasnt_extension('pg_graphql', 'GUARD [ADR 0001] pg_graphql is absent');
 
-select is(tests.q($$select count(*) from pg_tables where schemaname in ('app','audit')$$), '23',
-  '[Principle I] there are 23 tables in app and audit (the matrix below must cover each)');
+select is(tests.q($$select count(*) from pg_tables where schemaname in ('app','audit')$$), '24',
+  '[Principle I] there are 24 tables in app and audit (the matrix below must cover each)');
 select is(tests.q($$select count(*) filter (where (select count(distinct m.op) from tests.matrix m where m.tbl = t.schemaname || '.' || t.tablename) < 4)
                          || '/' || count(*) from pg_tables t where t.schemaname in ('app','audit')$$),
-  '0/23',
+  '0/24',
   '[Principle I, plan 010] every app/audit table has matrix rows for SELECT, INSERT, UPDATE and DELETE (a new table without a row fails here)');
 select is(tests.q($$select count(*) filter (where not exists (select 1 from tests.matrix m where m.tbl = t.schemaname || '.' || t.tablename and m.persona = 'alice'))
                          || '/' || count(*) from pg_tables t where t.schemaname in ('app','audit')$$),
-  '0/23', '[Principle I] each table is in the matrix for the persona alice');
+  '0/24', '[Principle I] each table is in the matrix for the persona alice');
 select is(tests.q($$select count(*) filter (where not exists (select 1 from tests.matrix m where m.tbl = t.schemaname || '.' || t.tablename and m.persona = p.persona))
                          || '/' || count(*) from pg_tables t cross join (values ('hal'),('ida'),('dana'),('kim'),('sm_operator')) p(persona)
                         where t.schemaname in ('app','audit')$$),
-  '0/115', '[Principle I, SC-004] each table is in the matrix for the 002 personas hal, ida, dana, kim and sm_operator too (5 x 23)');
+  '0/120', '[Principle I, SC-004] each table is in the matrix for the 002 personas hal, ida, dana, kim and sm_operator too (5 x 24)');
 select is(tests.q($$select count(*) from tests.matrix_tables() mt where not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
                                 where n.nspname || '.' || c.relname = mt.tbl)$$), '0',
-  '[Principle I] every relation the matrix names exists (23 tables and 2 views, no stale name)');
+  '[Principle I] every relation the matrix names exists (24 tables and 2 views, no stale name)');
 
 select * from finish();
 rollback;

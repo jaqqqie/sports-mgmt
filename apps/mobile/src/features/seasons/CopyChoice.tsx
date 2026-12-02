@@ -1,9 +1,18 @@
 import type { CopySource } from "@sm/contracts";
-import { divisionSummary } from "@sm/domain";
+import { divisionSummary, teamCountLabel } from "@sm/domain";
 import { useState } from "react";
 import { View } from "react-native";
 import { AlertText } from "@/features/common/errors";
-import { Button, Card, Heading, makeStyles, RadioGroup, RadioOption, Text } from "@/ui";
+import {
+  Button,
+  Card,
+  CheckboxRow,
+  Heading,
+  makeStyles,
+  RadioGroup,
+  RadioOption,
+  Text,
+} from "@/ui";
 import { STEP2 } from "./wording";
 
 const useStyles = makeStyles((t) => ({
@@ -24,6 +33,9 @@ export type CopyChoiceProps = {
   ageAsOf: string;
   /** "That season was deleted. Choose again." after a 410 from the source. */
   sourceGone?: boolean;
+  /** One "also copy team names" choice, kept across source changes (SI-6). */
+  copyTeams: boolean;
+  onCopyTeamsChange: (next: boolean) => void;
 };
 
 const sourceLabel = (s: CopySource): string =>
@@ -41,6 +53,8 @@ export function CopyChoice({
   onSelect,
   ageAsOf,
   sourceGone,
+  copyTeams,
+  onCopyTeamsChange,
 }: CopyChoiceProps) {
   const styles = useStyles();
   const [choosing, setChoosing] = useState(false);
@@ -113,6 +127,15 @@ export function CopyChoice({
           </View>
         </RadioGroup>
       ) : null}
+      {selected && selected.teamCount > 0 ? (
+        <CheckboxRow
+          testID="season-new-copy-teams"
+          label={STEP2.copyTeams(selected.teamCount)}
+          description={STEP2.copyTeamsHint}
+          checked={copyTeams}
+          onChange={onCopyTeamsChange}
+        />
+      ) : null}
       {selected ? (
         <Card testID="season-new-preview">
           <Heading level="heading">{STEP2.youllGet}</Heading>
@@ -120,7 +143,9 @@ export function CopyChoice({
             <View key={d.name} testID="season-new-preview-row" style={styles.row}>
               <Text>{d.name}</Text>
               <Text tone="muted" variant="caption">
-                {divisionSummary(d, ageAsOf)}
+                {copyTeams && selected.teamCount > 0
+                  ? `${divisionSummary(d, ageAsOf)} · ${teamCountLabel(d.teamCount)}`
+                  : divisionSummary(d, ageAsOf)}
               </Text>
             </View>
           ))}

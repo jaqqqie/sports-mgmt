@@ -1,0 +1,104 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-1..3, SC-001, SC-003] an admin opens a division, sees it has no teams, and adds two teams listed in name order"
+tags: [admin, teams, us1]
+---
+# Covers: [US1-1..3] the season page shows each division's team count and the total line; a division row opens the division page (heading, range and
+#   weight, season and "as of", the Teams card with "No teams yet"); Add a team adds "3rd–4th Silver" and "3rd–4th Navy" and the page lists them in name
+#   order; the season page counts them; the Activity card records each add. SC-001 (add a team) and SC-003 (counts on the season page) are timed in the recorded pass.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# Fall 2027 (harness) has the four HCYFL divisions and no teams.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- assertVisible: "No teams yet"
+- assertVisible:
+    id: season-teams-line
+    text: "No teams yet"
+- assertVisible:
+    id: season-division-row
+    text: "3rd.4th.*Grades 3.4 · Max 100 lb.*No teams.*"
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "3rd.4th.*"
+- assertVisible:
+    id: division-page-heading
+    text: "3rd.4th"
+- assertVisible:
+    id: division-page-limits
+    text: "Grades 3.4 · Max 100 lb"
+- assertVisible:
+    id: division-page-season
+    text: "Fall 2027 · grades as of Sep 1, .*"
+- assertVisible:
+    id: division-teams-heading
+- assertVisible:
+    id: division-teams-empty
+    text: "No teams yet"
+- assertVisible:
+    id: division-add-team
+- assertVisible:
+    id: division-edit
+- assertVisible:
+    id: division-page-remove
+- runFlow:
+    file: _lib/add-team.yaml
+    env:
+      NAME: "3rd–4th Silver"
+- assertVisible:
+    id: division-team-row
+    text: "3rd.4th Silver"
+- assertNotVisible:
+    id: division-teams-empty
+- runFlow:
+    file: _lib/add-team.yaml
+    env:
+      NAME: "3rd–4th Navy"
+- assertVisible:
+    id: division-team-row
+    text: "3rd.4th Navy"
+- assertVisible:
+    id: division-team-row
+    below:
+      id: division-team-row
+      text: "3rd.4th Navy"
+    text: "3rd.4th Silver"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- assertVisible:
+    id: season-division-row
+    text: "3rd.4th.*Grades 3.4 · Max 100 lb.*2 teams.*"
+- assertVisible:
+    id: season-division-row
+    text: "K.2nd.*No teams.*"
+- assertVisible:
+    id: season-teams-line
+    text: "2 teams in 4 divisions"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: org-seasons-card
+    timeout: 15000
+- scrollUntilVisible:
+    timeout: 60000
+    speed: 90
+    visibilityPercentage: 20
+    element:
+      id: org-activity-card
+- assertVisible: ".*You added 3rd.4th Silver to 3rd.4th \\(Fall 2027\\).*"
+- assertVisible: ".*You added 3rd.4th Navy to 3rd.4th \\(Fall 2027\\).*"
+# RUNNER: via the API: 3rd-4th has the two teams 3rd-4th Navy and 3rd-4th Silver and the season has 2 teams.

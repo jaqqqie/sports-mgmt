@@ -2,7 +2,12 @@ import { type ApiErrorCode, isSmCode, SM_MAPPING } from "@sm/contracts";
 
 export interface MappedError {
   status: number;
-  error: { code: ApiErrorCode; message: string; fields?: Record<string, string> };
+  error: {
+    code: ApiErrorCode;
+    message: string;
+    fields?: Record<string, string>;
+    teamCount?: number;
+  };
 }
 
 /** Developer text per public code. Fixed strings: never the database message (FR-029, FR-028). */
@@ -35,6 +40,9 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   division_limit: "A season can have at most 30 divisions.",
   season_archived: "Restore this season before changing it.",
   season_not_empty: "Remove this season's divisions before deleting it.",
+  team_limit: "A division can have at most 20 teams.",
+  division_not_empty: "Move or delete this division's teams before removing it.",
+  team_archived: "Restore this team before changing it.",
   internal: "Something went wrong.",
 };
 
@@ -61,6 +69,15 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
   if (code === "SM006") {
     const issue = err.detail === "future" || err.detail === "too_old" ? err.detail : "invalid";
     return problem("invalid_dob", m.status, { dateOfBirth: issue });
+  }
+  // A move whose target division is gone: the same 410, with the field the app marks.
+  if (code === "SM023" && err.detail === "divisionId") {
+    return problem("gone", m.status, { divisionId: "gone" });
+  }
+  if (code === "SM029") {
+    const base = problem("division_not_empty", m.status);
+    const n = err.detail !== undefined && /^[0-9]+$/.test(err.detail) ? Number(err.detail) : 0;
+    return n >= 1 ? { ...base, error: { ...base.error, teamCount: n } } : base;
   }
   if (code === "SM024") return problem("name_taken", m.status, { name: "taken" });
   return problem(m.code, m.status);

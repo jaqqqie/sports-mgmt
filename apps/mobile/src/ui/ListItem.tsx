@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode, Ref } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "./Text";
 import { makeStyles } from "./theme";
@@ -32,6 +32,8 @@ export type ListItemProps = {
   /** Show a chevron on pressable rows (default true). */
   chevron?: boolean;
   testID?: string;
+  /** Reaches the row's Pressable (only when `onPress` is set), so a screen can return focus to it (`useReturnFocus`). */
+  ref?: Ref<ComponentRef<typeof Pressable>>;
 };
 
 export function ListItem({
@@ -43,6 +45,7 @@ export function ListItem({
   trailing,
   chevron = true,
   testID,
+  ref,
 }: ListItemProps) {
   const styles = useStyles();
   const label = accessibilityLabel ?? (subtitle ? `${title}, ${subtitle}` : title);
@@ -74,6 +77,7 @@ export function ListItem({
   }
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}

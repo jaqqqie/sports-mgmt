@@ -31,6 +31,9 @@ export interface Harness {
   refocusListeners: Set<() => void>;
   /** How many routes the screen's stack holds (`useNavigation().getState()`); a screen opened across tabs can be alone in it. */
   stackRoutes: number;
+  /** Whether the rendered screen is the focused one (`setScreenFocused` simulates a screen stacked on top). */
+  focused: boolean;
+  focusListeners: Set<(focused: boolean) => void>;
   /** Actions the screen dispatched on its own navigation (`useNavigation().dispatch`). */
   dispatched: { type: string; payload?: unknown }[];
 }
@@ -44,6 +47,8 @@ export const harness: Harness = {
   nav: { left: false },
   refocusListeners: new Set(),
   stackRoutes: 2,
+  focused: true,
+  focusListeners: new Set(),
   dispatched: [],
 };
 

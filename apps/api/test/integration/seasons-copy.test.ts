@@ -79,9 +79,11 @@ describe("[US2-1] copy-sources: which seasons can be copied, and which is presel
     expect(r.preselectedId).toBe(archived.id);
     // the divisions of a source come in FR-008 order with only the copied fields
     const oldItem = r.items.find((i) => i.id === old.id);
-    expect(oldItem?.divisions).toEqual(HCYFL_DIVISIONS.map((d) => ({ ...d, basis: "grade" })));
+    expect(oldItem?.divisions).toEqual(
+      HCYFL_DIVISIONS.map((d) => ({ ...d, basis: "grade", teamCount: 0 })),
+    );
     expect(Object.keys(oldItem?.divisions[0] ?? {}).sort()).toEqual(
-      ["basis", "name", "rangeFrom", "rangeTo", "weightLimitLb"].sort(),
+      ["basis", "name", "rangeFrom", "rangeTo", "teamCount", "weightLimitLb"].sort(),
     );
   });
 
@@ -238,7 +240,7 @@ describe("[US2-3, FR-012] copiedFrom is the source row (live name); the audit en
     const created = (await orgActivityItems(admin, org.orgId)).find(
       (i) => i.action === "season.created" && i.season?.name === "Fall 2028",
     );
-    expect(created?.copied).toEqual({ fromName: "Fall 2027", divisionCount: 1 });
+    expect(created?.copied).toEqual({ fromName: "Fall 2027", divisionCount: 1, teamCount: 0 });
   });
 });
 
@@ -258,7 +260,7 @@ describe("[US2-4, FR-012, SC-004] one audit entry for a copy, not one per divisi
     const items = await orgActivityItems(admin, org.orgId);
     const copied = items.filter((i) => i.action === "season.created" && i.copied !== null);
     expect(copied).toHaveLength(1);
-    expect(copied[0]?.copied).toEqual({ fromName: "Fall 2027", divisionCount: 4 });
+    expect(copied[0]?.copied).toEqual({ fromName: "Fall 2027", divisionCount: 4, teamCount: 0 });
     expect(copied[0]?.season).toEqual({ name: "Fall 2028" });
     expect(copied[0]?.actor).toEqual({
       kind: "adult",

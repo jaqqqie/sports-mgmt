@@ -141,6 +141,8 @@ const INV = "4f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6c";
 const MEM = "5f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6d";
 const SEASON = "6f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6e";
 const DIVISION = "7f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6f";
+const TEAM = "8f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a70";
+const TEAM_NAME = "Marker Team Name";
 const SEASON_NAME = "Marker Season Name";
 const DIVISION_NAME = "Marker Division Name";
 const seasonFields = {
@@ -223,6 +225,15 @@ const ROUTES: [method: string, path: string, body?: unknown][] = [
     { ...divisionFields, expectedVersion: 1 },
   ],
   ["POST", `${SEASONS}/${SEASON}/divisions/${DIVISION}/remove`, { expectedVersion: 1 }],
+  ["POST", `${SEASONS}/${SEASON}/divisions/${DIVISION}/teams`, { id: TEAM, name: TEAM_NAME }],
+  [
+    "PATCH",
+    `${SEASONS}/${SEASON}/teams/${TEAM}`,
+    { expectedVersion: 1, name: TEAM_NAME, divisionId: DIVISION },
+  ],
+  ["POST", `${SEASONS}/${SEASON}/teams/${TEAM}/archive`, { expectedVersion: 1 }],
+  ["POST", `${SEASONS}/${SEASON}/teams/${TEAM}/restore`, { expectedVersion: 1 }],
+  ["POST", `${SEASONS}/${SEASON}/teams/${TEAM}/delete`, { expectedVersion: 1 }],
   [
     "POST",
     "/v1/consent",
@@ -294,9 +305,9 @@ describe("log redaction on the 002 routes [FR-025]", () => {
     const text = lines.join("\n");
     expect(lines.length).toBeGreaterThanOrEqual(ROUTES.length);
     for (const marker of Object.values(M)) expect(text, marker).not.toContain(marker);
-    for (const id of [ORG, INV, MEM, SEASON, DIVISION]) expect(text).not.toContain(id);
+    for (const id of [ORG, INV, MEM, SEASON, DIVISION, TEAM]) expect(text).not.toContain(id);
     // 004: season and division names are not personal data, but request bodies are still never logged.
-    for (const name of [SEASON_NAME, DIVISION_NAME]) expect(text).not.toContain(name);
+    for (const name of [SEASON_NAME, DIVISION_NAME, TEAM_NAME]) expect(text).not.toContain(name);
     const allowed = new Set([...ALLOWED, "v", "name", "upstream"]);
     for (const l of lines)
       for (const key of Object.keys(JSON.parse(l) as object))
@@ -323,12 +334,27 @@ describe("log redaction on the 002 routes [FR-025]", () => {
         `${SEASONS}/${SEASON}/divisions/${DIVISION}/remove`,
         "/v1/admin/orgs/:orgId/seasons/:seasonId/divisions/:divisionId/remove",
       ],
+      [
+        "POST",
+        `${SEASONS}/${SEASON}/divisions/${DIVISION}/teams`,
+        "/v1/admin/orgs/:orgId/seasons/:seasonId/divisions/:divisionId/teams",
+      ],
+      [
+        "PATCH",
+        `${SEASONS}/${SEASON}/teams/${TEAM}`,
+        "/v1/admin/orgs/:orgId/seasons/:seasonId/teams/:teamId",
+      ],
+      [
+        "POST",
+        `${SEASONS}/${SEASON}/teams/${TEAM}/delete`,
+        "/v1/admin/orgs/:orgId/seasons/:seasonId/teams/:teamId/delete",
+      ],
     ] as const) {
       lines.length = 0;
       await app.request(path, {
         method,
         headers: { Authorization: `Bearer ${M.bearer}`, "content-type": "application/json" },
-        ...(method === "POST" ? { body: JSON.stringify({ expectedVersion: 1 }) } : {}),
+        ...(method === "GET" ? {} : { body: JSON.stringify({ expectedVersion: 1 }) }),
       });
       expect((JSON.parse(lines[0] as string) as { route: string }).route).toBe(pattern);
     }

@@ -1,0 +1,186 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-5, FR-002, FR-004] at 20 teams (archived included) the division explains the limit; a move into it is refused; an archived season is read-only"
+tags: [admin, teams, edge]
+---
+# Covers: [US1-5] the 5th has 19 active teams and 1 archived: Add a team is replaced by "A division can have up to 20 teams, archived ones included."; moving a team into the
+#   5th is refused with "5th already has 20 teams. Choose another division."; Edge Cases "archived season": Fall 2026 (archived) has a division with an active and an archived
+#   team; its division page has no Add a team, Edit division or Remove division, lists "Archived teams (1)", and both team rows open read-only without Restore team.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# Fall 2027 (harness): 3rd-4th has 3rd-4th Navy; the 5th has 20 teams (5th T01..T20, T20 archived). The archived Fall 2026 has a 5th with Old Active and Old Archived (archived).
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "5th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-limit
+- assertVisible:
+    id: division-team-limit
+    text: "A division can have up to 20 teams, archived ones included."
+- assertNotVisible:
+    id: division-add-team
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-archived-teams-row
+- assertVisible:
+    id: division-archived-teams-row
+    text: "Archived teams \\(1\\)"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- assertVisible:
+    id: season-division-row
+    text: "5th.*19 teams.*"
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "3rd.4th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: "3rd.4th Navy"
+- tapOn:
+    id: division-team-row
+    text: "3rd.4th Navy"
+- extendedWaitUntil:
+    visible:
+      id: team-name
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-division-option
+      text: "5th"
+- tapOn:
+    id: team-division-option
+    text: "5th"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-save
+- tapOn:
+    id: team-save
+- assertVisible: ".*5th already has 20 teams.*Choose another division.*"
+- assertVisible:
+    id: team-name
+- tapOn: "Back"
+- runFlow:
+    when:
+      visible:
+        id: discard-dialog
+    commands:
+      - tapOn:
+          id: discard-confirm
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000
+- assertVisible:
+    id: division-team-row
+    text: "3rd.4th Navy"
+# RUNNER: via the API: 3rd-4th Navy is still the only team of 3rd-4th (the refused move wrote nothing).
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: org-seasons-card
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-seasons-archived-row
+- tapOn:
+    id: org-seasons-archived-row
+- extendedWaitUntil:
+    visible:
+      id: archived-seasons-title
+    timeout: 15000
+- tapOn:
+    id: archived-season-row
+- extendedWaitUntil:
+    visible:
+      id: season-archived-banner
+    timeout: 15000
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "5th.*"
+- assertNotVisible:
+    id: division-add-team
+- assertNotVisible:
+    id: division-edit
+- assertNotVisible:
+    id: division-page-remove
+- assertVisible:
+    id: division-team-row
+    text: "Old Active"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-archived-teams-row
+- assertVisible:
+    id: division-archived-teams-row
+    text: "Archived teams \\(1\\)"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: "Old Active"
+- tapOn:
+    id: division-team-row
+    text: "Old Active"
+- extendedWaitUntil:
+    visible:
+      id: team-view-heading
+    timeout: 15000
+- assertNotVisible:
+    id: team-restore
+- assertNotVisible:
+    id: team-save
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-archived-teams-row
+- tapOn:
+    id: division-archived-teams-row
+- extendedWaitUntil:
+    visible:
+      id: archived-teams-title
+    timeout: 15000
+- tapOn:
+    id: archived-team-row
+    text: "Old Archived"
+- extendedWaitUntil:
+    visible:
+      id: team-view-heading
+    timeout: 15000
+- assertNotVisible:
+    id: team-restore

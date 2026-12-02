@@ -1,0 +1,173 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US4-1..4, SC-002] a new season copies last season's divisions and its team names; the old season is unchanged"
+tags: [admin, teams, us4]
+---
+# Covers: [US4-1..4] step 2 shows "Also copy team names (8 teams)" ticked with "Names only. Archived teams aren't copied." and the preview's team counts; the new season has
+#   four divisions and the 8 teams, none archived; renaming a Fall 2028 team leaves Fall 2027's alone; one Activity line says "copied 4 divisions and 8 teams".
+#   SC-002 (copy a season with its teams) is timed in the recorded pass.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# Fall 2027 (harness) has the four HCYFL divisions and 8 active teams (3rd-4th 3, 5th 2, K-2nd 2, 6th 1) and an archived K-2nd Old. START_LABEL/END_LABEL: days for Fall 2028.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: org-seasons-card
+    timeout: 15000
+- runFlow:
+    file: _lib/new-season.yaml
+    env:
+      NAME: "Fall 2028"
+      SPORT: tackle_football
+      START_LABEL: ${START_LABEL}
+      END_LABEL: ${END_LABEL}
+- assertVisible: "Copy Fall 2027's divisions"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-new-copy-teams
+- assertVisible:
+    id: season-new-copy-teams
+    text: "Also copy team names \\(8 teams\\).*"
+- assertVisible:
+    id: season-new-preview-row
+    text: "3rd.4th.*3 teams.*"
+- assertVisible:
+    id: season-new-preview-row
+    text: "6th.*1 team.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-new-create
+- tapOn:
+    id: season-new-create
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 20000
+- assertVisible: "Fall 2028"
+- assertVisible:
+    id: season-teams-line
+    text: "8 teams in 4 divisions"
+- assertVisible:
+    id: season-division-row
+    text: "5th.*2 teams.*"
+- assertVisible:
+    id: season-division-row
+    text: "3rd.4th.*3 teams.*"
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "K.2nd.*"
+- assertVisible:
+    id: division-team-row
+    text: "K.2nd Red"
+- assertVisible:
+    id: division-team-row
+    text: "K.2nd Blue"
+- assertNotVisible:
+    id: division-team-row
+    text: "K.2nd Old"
+- assertNotVisible:
+    id: division-archived-teams-row
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "5th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: "5th Gold"
+- tapOn:
+    id: division-team-row
+    text: "5th Gold"
+- extendedWaitUntil:
+    visible:
+      id: team-name
+    timeout: 15000
+- tapOn:
+    id: team-name
+- eraseText
+- inputText: "5th Gold Two"
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-save
+- tapOn:
+    id: team-save
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000
+- assertVisible:
+    id: division-team-row
+    text: "5th Gold Two"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: org-seasons-card
+    timeout: 15000
+- scrollUntilVisible:
+    timeout: 60000
+    speed: 90
+    visibilityPercentage: 20
+    element:
+      id: org-activity-card
+- assertVisible: ".*You created Fall 2028 \\(copied 4 divisions and 8 teams from Fall 2027\\).*"
+- scrollUntilVisible:
+    direction: UP
+    timeout: 60000
+    speed: 90
+    element:
+      id: org-seasons-card
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-season-row
+      text: "Fall 2027.*"
+- tapOn:
+    id: org-season-row
+    text: "Fall 2027.*"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- assertVisible:
+    id: season-teams-line
+    text: "8 teams in 4 divisions"
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "5th.*"
+- assertVisible:
+    id: division-team-row
+    text: "5th Gold"
+- assertNotVisible:
+    id: division-team-row
+    text: "5th Gold Two"
+# RUNNER: via the API: Fall 2027 still has its 8 teams; Fall 2028 has 8 teams, its 5th lists 5th Gold Two and 5th Navy, and no archived team.

@@ -1,0 +1,77 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US2-7, FR-012] a stale team save is refused with who changed it, and nothing is overwritten"
+tags: [admin, teams, us2, edge]
+---
+# Covers: [US2-7, FR-012] Hal has Edit team open on 5th Navy; Ida renames it; Hal's save is refused with "Ida Admin changed this a moment ago. Here's what's saved now."
+#   and the form shows the saved name; leaving the form saves nothing.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# Fall 2027 (harness) has the four HCYFL divisions; 3rd-4th has the teams 3rd-4th Navy, 3rd-4th Gold and 3rd-4th White, the 5th has 5th Navy and 5th Gold, K-2nd and 6th have none.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "5th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: "5th Navy"
+- tapOn:
+    id: division-team-row
+    text: "5th Navy"
+- extendedWaitUntil:
+    visible:
+      id: team-name
+    timeout: 15000
+- tapOn:
+    id: team-name
+- inputText: " Blue"
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+# RUNNER: via the API, as Ida: rename 5th Navy to 5th Navy Two (the team changes under Hal's open form).
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-save
+- tapOn:
+    id: team-save
+- extendedWaitUntil:
+    visible:
+      id: team-conflict
+    timeout: 20000
+- assertVisible: ".*Ida Admin changed this a moment ago.*Here's what's saved now.*"
+- assertVisible:
+    id: team-name
+    text: "5th Navy Two"
+- tapOn: "Back"
+- runFlow:
+    when:
+      visible:
+        id: discard-dialog
+    commands:
+      - tapOn:
+          id: discard-confirm
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000
+- assertVisible:
+    id: division-team-row
+    text: "5th Navy Two"
+- assertNotVisible:
+    id: division-team-row
+    text: "5th Navy Blue"
+# RUNNER: via the API: the 5th has 5th Gold and 5th Navy Two (Hal's refused save wrote nothing).

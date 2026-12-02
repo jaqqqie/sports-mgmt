@@ -20,6 +20,7 @@ import {
   CreateInviteRequest,
   CreateInviteResponse,
   CreateProfileRequest,
+  Division,
   DivisionCreateRequest,
   DivisionUpdateRequest,
   EditConflict,
@@ -47,6 +48,10 @@ import {
   SeasonDetail,
   SeasonsSummary,
   SeasonUpdateRequest,
+  Team,
+  TeamCreateRequest,
+  TeamParams,
+  TeamUpdateRequest,
   UpdateChildRequest,
   UpdateMeRequest,
   VersionRequest,
@@ -482,6 +487,7 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
     method: null,
     season: null,
     division: null,
+    team: null,
     copied: null,
   };
   it("invite lookup states", () => {
@@ -527,7 +533,7 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
   it("org activity: only org audit actions; actors", () => {
     const r = { items: [activity], nextCursor: null };
     expect(OrgActivityResponse.parse(r)).toEqual(r);
-    expect(ORG_AUDIT_ACTIONS).toHaveLength(27);
+    expect(ORG_AUDIT_ACTIONS).toHaveLength(32);
     expect(
       OrgActivityResponse.safeParse({
         items: [{ ...activity, action: "child.updated" }],
@@ -585,6 +591,16 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
 
 describe("seasons and divisions [004]", () => {
   const by = { name: "Marcus Lee", isMe: false };
+  const team = {
+    id: u(43),
+    name: "3rd–4th Navy",
+    divisionId: u(41),
+    archived: null,
+    version: 1,
+    updatedAt: at,
+    updatedBy: by,
+    can: { edit: true, archive: true, delete: true, restore: false },
+  };
   const division = {
     id: u(41),
     name: "3rd–4th",
@@ -595,6 +611,10 @@ describe("seasons and divisions [004]", () => {
     version: 1,
     updatedAt: at,
     updatedBy: by,
+    teams: [team],
+    teamCount: 1,
+    archivedTeamCount: 0,
+    can: { addTeam: true, edit: true, remove: true },
   };
   const detail = {
     id: u(40),
@@ -613,7 +633,8 @@ describe("seasons and divisions [004]", () => {
     updatedAt: at,
     updatedBy: null,
     divisions: [division],
-    limits: { maxDivisions: 30 },
+    teamCount: 1,
+    limits: { maxDivisions: 30, maxTeamsPerDivision: 20 },
     can: { edit: true, addDivision: true, archive: true, restore: false, delete: false },
   };
   const card = {
@@ -644,7 +665,17 @@ describe("seasons and divisions [004]", () => {
       name: "Fall 2026",
       startDate: "2026-08-04",
       archived: true,
-      divisions: [{ name: "K–2nd", basis: "grade", rangeFrom: 0, rangeTo: 2, weightLimitLb: 75 }],
+      teamCount: 3,
+      divisions: [
+        {
+          name: "K–2nd",
+          basis: "grade",
+          rangeFrom: 0,
+          rangeTo: 2,
+          weightLimitLb: 75,
+          teamCount: 3,
+        },
+      ],
     };
     const r = { items: [src], preselectedId: u(42) };
     expect(CopySourcesResponse.parse(r)).toEqual(r);
@@ -666,6 +697,7 @@ describe("seasons and divisions [004]", () => {
     endDate: "2027-11-14",
     ageAsOf: "2027-09-01",
     copyFromSeasonId: null,
+    copyTeams: false,
   };
   it("season create request: trims, checks dates and end >= start", () => {
     expect(SeasonCreateRequest.parse(create).name).toBe("Fall 2027");
@@ -690,6 +722,46 @@ describe("seasons and divisions [004]", () => {
     }
     const { copyFromSeasonId: _omit, ...noCopy } = create;
     expect(SeasonCreateRequest.safeParse(noCopy).success).toBe(false);
+  });
+
+  it("copyTeams defaults to false and needs a copy source", () => {
+    const { copyTeams: _omit, ...noFlag } = create;
+    expect(SeasonCreateRequest.parse(noFlag).copyTeams).toBe(false);
+    expect(
+      SeasonCreateRequest.safeParse({ ...create, copyFromSeasonId: u(42), copyTeams: true })
+        .success,
+    ).toBe(true);
+    const r = SeasonCreateRequest.safeParse({ ...create, copyTeams: true });
+    expect(r.success).toBe(false);
+    if (!r.success) {
+      expect(r.error.issues[0]).toMatchObject({
+        path: ["copyTeams"],
+        message: "needs_copy_source",
+      });
+    }
+  });
+
+  it("team shapes and requests", () => {
+    expect(TeamParams.parse({ orgId: u(20), seasonId: u(40), teamId: u(43) }).teamId).toBe(u(43));
+    expect(Team.parse(team)).toEqual(team);
+    const archived = { ...team, archived: { at, by }, can: { ...team.can, restore: true } };
+    expect(Team.parse(archived)).toEqual(archived);
+    expect(Team.safeParse({ ...team, version: 0 }).success).toBe(false);
+    expect(Division.safeParse({ ...division, teams: undefined }).success).toBe(false);
+    expect(TeamCreateRequest.parse({ id: u(43), name: "  Navy " }).name).toBe("Navy");
+    expect(TeamCreateRequest.safeParse({ id: u(43), name: "   " }).success).toBe(false);
+    expect(TeamCreateRequest.safeParse({ id: u(43), name: "x".repeat(40) }).success).toBe(true);
+    expect(TeamCreateRequest.safeParse({ id: u(43), name: "x".repeat(41) }).success).toBe(false);
+    expect(TeamCreateRequest.safeParse({ id: "x", name: "Navy" }).success).toBe(false);
+    expect(TeamUpdateRequest.safeParse({ expectedVersion: 1, name: "Navy" }).success).toBe(true);
+    expect(TeamUpdateRequest.safeParse({ expectedVersion: 1, divisionId: u(41) }).success).toBe(
+      true,
+    );
+    expect(TeamUpdateRequest.safeParse({ expectedVersion: 1 }).success).toBe(false);
+    expect(TeamUpdateRequest.safeParse({ name: "Navy" }).success).toBe(false);
+    expect(TeamUpdateRequest.safeParse({ expectedVersion: 1, name: "x".repeat(41) }).success).toBe(
+      false,
+    );
   });
 
   it("season update and version requests", () => {
@@ -787,6 +859,7 @@ describe("org activity with seasons [004]", () => {
     method: null,
     season: { name: "Fall 2028" },
     division: { name: "5th" },
+    team: null,
     copied: null,
   };
   it("accepts the new actions, field changes and range values", () => {
@@ -823,13 +896,22 @@ describe("org activity with seasons [004]", () => {
         action: "season.created",
         division: null,
         changes: [],
-        copied: { fromName: "Fall 2027", divisionCount: 4 },
+        copied: { fromName: "Fall 2027", divisionCount: 4, teamCount: 8 },
+      },
+      {
+        ...base,
+        action: "team.updated",
+        team: { name: "5th White" },
+        changes: [
+          { field: "name", before: "3rd White", after: "5th White" },
+          { field: "division", before: "3rd", after: "5th" },
+        ],
       },
     ];
     for (const item of items) {
       expect(OrgActivityResponse.parse({ items: [item], nextCursor: null }).items[0]).toEqual(item);
     }
-    for (const action of ORG_AUDIT_ACTIONS.slice(-8)) {
+    for (const action of ORG_AUDIT_ACTIONS.slice(-13)) {
       expect(
         OrgActivityResponse.safeParse({
           items: [{ ...base, action, changes: [] }],
@@ -838,7 +920,11 @@ describe("org activity with seasons [004]", () => {
       ).toBe(true);
     }
   });
-  it("rejects unknown fields and missing season/division/copied", () => {
+  it("rejects unknown fields and missing season/division/team/copied", () => {
+    const { team: _t, ...noTeam } = { ...base, action: "team.added", changes: [] };
+    expect(OrgActivityResponse.safeParse({ items: [noTeam], nextCursor: null }).success).toBe(
+      false,
+    );
     const bad = {
       ...base,
       action: "division.updated",

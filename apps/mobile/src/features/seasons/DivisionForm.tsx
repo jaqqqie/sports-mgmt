@@ -17,16 +17,7 @@ import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { ActionError, AlertText, LoadError } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
-import {
-  Button,
-  ConfirmDialog,
-  Heading,
-  RadioGroup,
-  RadioOption,
-  Screen,
-  Stepper,
-  TextField,
-} from "@/ui";
+import { Button, Heading, RadioGroup, RadioOption, Screen, Stepper, TextField } from "@/ui";
 import { ConflictBanner } from "./ConflictBanner";
 import { seasonsApi } from "./seasonsApi";
 import { useSeason, useSeasonCache, useSeasonFailure } from "./useSeasonQueries";
@@ -66,17 +57,25 @@ function parseWeight(text: string): number | null {
   return /^\d+$/.test(t) ? Number(t) : Number.NaN;
 }
 
+/** The division is gone: the page under this form is gone too, so leave to the season page. */
+function toSeasonPage(router: ReturnType<typeof useRouter>, orgId: string, seasonId: string) {
+  router.dismissTo({
+    pathname: "/(tabs)/admin/[orgId]/seasons/[seasonId]",
+    params: { orgId, seasonId },
+  });
+}
+
 /**
  * Add a division (no `divisionId`) or edit one (US1-4/5/6, US2): name, basis (By grade / By age), From and To
  * steppers, optional weight limit. Add starts from `nextDivisionDefaults` and POSTs with an id that stays the same
  * for every retry of this form; edit is prefilled and PATCHes with the loaded `expectedVersion`. Focus: the name
  * field with the keyboard. Leaving with changes asks "Discard changes?".
  *
- * Edit also offers Remove division (asks first). `409 edit_conflict`: the cache takes the current season, the body
+ * Remove division lives on the division page (005). Saving an edit goes back to that page. `409 edit_conflict`: the cache takes the current season, the body
  * remounts on it (keyed by `conflictSeq`) and the banner says who changed it and when. The body works from a
  * snapshot of the season and division taken when the form opened (and replaced on a conflict), so a background
  * refetch never replaces what the admin typed. `410`: "This
- * division was removed." and back to the season page.
+ * division was removed." and `dismissTo` the season page.
  */
 export function DivisionForm({
   orgId,
@@ -101,7 +100,7 @@ export function DivisionForm({
     // Another admin removed it (or it was never this season's): say so and return to the season page.
     announced.current = true;
     announce(DIVISION_FORM.removed);
-    queueMicrotask(() => router.back());
+    queueMicrotask(() => toSeasonPage(router, orgId, seasonId));
   }
 
   return (
@@ -168,7 +167,6 @@ function DivisionFormBody({
   const [version] = useState(division?.version ?? 0);
   const [issues, setIssues] = useState<DivisionFieldIssues>({});
   const [nameTaken, setNameTaken] = useState<string | null>(null);
-  const [removing, setRemoving] = useState(false);
   const nameRef = useRef<ComponentRef<typeof TextField>>(null);
   useFocusWhenReady(nameRef, true, { keyboard: true });
 
@@ -211,7 +209,6 @@ function DivisionFormBody({
   });
 
   const failed = (error: unknown) => {
-    setRemoving(false);
     if (isApiError(error, "gone")) void goneDivision();
     else if (isApiError(error, "edit_conflict") && error.conflict) {
       onConflict(error.conflict);
@@ -219,28 +216,13 @@ function DivisionFormBody({
     } else onFailure(error);
   };
 
-  const remove = useMutation({
-    mutationFn: () => {
-      if (!division) throw new Error("no division to remove");
-      return seasonsApi.removeDivision(orgId, season.id, division.id, version);
-    },
-    onSuccess: async (updated) => {
-      markSaved();
-      setRemoving(false);
-      await cache.changed(updated);
-      router.back();
-    },
-    onError: failed,
-  });
-
   /** A 410 may mean the season or the division; the season refetch tells which (the season's own 410 is handled by `useSeason`). */
   const goneDivision = async () => {
     try {
       const fresh = await seasonsApi.season(orgId, season.id);
-      void cache.changed(fresh);
-      announce(DIVISION_FORM.removed);
       markSaved();
-      router.back();
+      // The season without the division: the form's `missing` branch announces it and leaves.
+      void cache.changed(fresh);
     } catch (error) {
       onFailure(error);
     }
@@ -276,7 +258,7 @@ function DivisionFormBody({
   const format = values.basis === "grade" ? gradeLabel : String;
   const others = season.divisions.filter((d) => d.id !== division?.id);
   const nameError = nameTaken !== null ? DIVISION_ERRORS.nameTaken(nameTaken) : text("name");
-  const raw = save.error ?? remove.error;
+  const raw = save.error;
   const actionError =
     isApiError(raw, "name_taken") || isApiError(raw, "edit_conflict") ? null : raw;
 
@@ -360,27 +342,6 @@ function DivisionFormBody({
         loading={save.isPending}
         onPress={submit}
       />
-      {division ? (
-        <>
-          <Button
-            variant="danger"
-            label={DIVISION_FORM.remove}
-            testID="division-remove"
-            onPress={() => setRemoving(true)}
-          />
-          <ConfirmDialog
-            visible={removing}
-            testIDPrefix="division-remove"
-            title={DIVISION_FORM.removeConfirm.title(division.name, season.name)}
-            message={DIVISION_FORM.removeConfirm.message}
-            confirmLabel={DIVISION_FORM.removeConfirm.confirm}
-            cancelLabel="Cancel"
-            destructive
-            onConfirm={() => remove.mutate()}
-            onCancel={() => setRemoving(false)}
-          />
-        </>
-      ) : null}
       {discard}
     </>
   );

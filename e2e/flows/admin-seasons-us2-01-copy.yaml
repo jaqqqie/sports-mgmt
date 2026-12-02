@@ -3,8 +3,8 @@ name: "[US2-1..4, SC-001] a new season copies last season's divisions and leaves
 tags: [admin, seasons, us2]
 ---
 # Covers: [US2-1..4] step 2 preselects Copy Fall 2027's divisions and previews them ("You'll get"); the new season has the same four
-#   divisions; one org activity entry names the source season; changing a division in Fall 2028 leaves Fall 2027's alone. SC-001 (copy a
-#   season) is timed in the recorded pass.
+#   divisions (the source has no team, so no team-names checkbox); one org activity entry names the source season; changing a division in Fall 2028
+#   (row -> division page -> Edit division, 005) leaves Fall 2027's alone. SC-001 (copy a season) is timed in the recorded pass.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
 # (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
 # Fall 2027 (harness) has the four HCYFL divisions (K-2nd 75 lb, 3rd-4th 100, 5th 120, 6th 130). START_LABEL/END_LABEL: days for Fall 2028.
@@ -34,6 +34,9 @@ tags: [admin, seasons, us2]
       END_LABEL: ${END_LABEL}
 # step 2: Copy is preselected and previews the four divisions
 - assertVisible: "Copy Fall 2027's divisions"
+# no team in the source: the team-names checkbox is not offered
+- assertNotVisible:
+    id: season-new-copy-teams
 - assertVisible:
     id: season-new-preview
 - assertVisible:
@@ -107,6 +110,16 @@ tags: [admin, seasons, us2]
     text: "5th.*"
 - extendedWaitUntil:
     visible:
+      id: division-page-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-edit
+- tapOn:
+    id: division-edit
+- extendedWaitUntil:
+    visible:
       id: division-name
     timeout: 15000
 - scrollUntilVisible:
@@ -125,6 +138,14 @@ tags: [admin, seasons, us2]
       id: division-save
 - tapOn:
     id: division-save
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000
+- assertVisible:
+    id: division-page-limits
+    text: "Grade 5 · Max 125 lb"
+- tapOn: "Back"
 - extendedWaitUntil:
     visible:
       id: season-name-heading

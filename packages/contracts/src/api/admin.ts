@@ -103,6 +103,11 @@ export const ORG_AUDIT_ACTIONS = [
   "division.added",
   "division.updated",
   "division.removed",
+  "team.added",
+  "team.updated",
+  "team.archived",
+  "team.restored",
+  "team.deleted",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;
@@ -122,6 +127,7 @@ export const ActivityChangeField = z.enum([
   "ageAsOf",
   "range",
   "weightLimitLb",
+  "division",
 ]);
 export type ActivityChangeField = z.infer<typeof ActivityChangeField>;
 export const ActivityRange = z.object({
@@ -147,12 +153,20 @@ export const OrgActivityItem = z.object({
     }),
   ),
   method: MfaMethod.nullable(),
-  /** Season and division actions only. */
+  /** Season, division and team actions. */
   season: z.object({ name: z.string() }).nullable(),
   /** Division actions only. */
   division: z.object({ name: z.string() }).nullable(),
-  /** `season.created` by copy only. */
-  copied: z.object({ fromName: z.string(), divisionCount: z.number().int() }).nullable(),
+  /** Team actions only. */
+  team: z.object({ name: z.string() }).nullable(),
+  /** `season.created` by copy only; `teamCount` is 0 when divisions only. */
+  copied: z
+    .object({
+      fromName: z.string(),
+      divisionCount: z.number().int(),
+      teamCount: z.number().int().min(0),
+    })
+    .nullable(),
 });
 export type OrgActivityItem = z.infer<typeof OrgActivityItem>;
 

@@ -10,7 +10,7 @@
  * Fixtures are built here (typed by `@sm/contracts`) so this file needs nothing from `admin-fixtures.ts`
  * beyond what 002 already exports.
  */
-import type { Division, SeasonDetail } from "@sm/contracts";
+import type { Division, SeasonDetail, Team } from "@sm/contracts";
 import { seasonStatus } from "@sm/domain";
 import { act } from "@testing-library/react-native";
 import { queryKeys } from "@/api/keys";
@@ -20,6 +20,7 @@ import type { FakeApi, RenderedApp } from "./_helpers";
 import { expect, press } from "./_support";
 import { AID, adminWorld, chargers, colts } from "./admin-fixtures";
 import type { AdminWorld } from "./fake-api/admin";
+import { deriveDivision, teamCan } from "./fake-api/seasons";
 
 export const TODAY = "2027-08-10";
 export const ORG1 = AID.org1;
@@ -40,17 +41,55 @@ export const DID = (n: number) => `d1000000-0000-4000-8000-${String(n).padStart(
 
 const AT = "2027-08-01T15:04:05.000Z";
 
-export function division(over: Partial<Division> & Pick<Division, "id" | "name">): Division {
-  return {
-    basis: "grade",
-    rangeFrom: 3,
-    rangeTo: 4,
-    weightLimitLb: null,
+/** Ids for teams: `TID(n)`. */
+export const TID = (n: number) => `e1000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+/**
+ * A team as the API answers it. `divisionId` is filled in by `division()` when the team is passed in its `teams`;
+ * `can` follows `archived` (the season's archive state is applied by `season()`).
+ */
+export function team(over: Partial<Team> & Pick<Team, "id" | "name">): Team {
+  const base = {
+    divisionId: "",
+    archived: null,
     version: 1,
     updatedAt: AT,
     updatedBy: null,
     ...over,
   };
+  return { ...base, can: over.can ?? teamCan(base, false) };
+}
+
+/** An archived team (`archived.at` 2027-08-05, by nobody known unless given). */
+export const archivedTeam = (over: Partial<Team> & Pick<Team, "id" | "name">): Team =>
+  team({ archived: { at: "2027-08-05T15:00:00.000Z", by: null }, ...over });
+
+/** `n` active teams named "Team 1" .. "Team n" with ids `TID(first + i)`. */
+export const teamsOf = (n: number, first = 1000): Team[] =>
+  Array.from({ length: n }, (_, i) => team({ id: TID(first + i), name: `Team ${i + 1}` }));
+
+/**
+ * A division as the API answers it: `teams` (default none) get this division's id, name order and `can`; `teamCount`,
+ * `archivedTeamCount` and `can` follow from them (the season's archived state applies in `season()`).
+ */
+export function division(over: Partial<Division> & Pick<Division, "id" | "name">): Division {
+  return deriveDivision(
+    {
+      basis: "grade",
+      rangeFrom: 3,
+      rangeTo: 4,
+      weightLimitLb: null,
+      version: 1,
+      updatedAt: AT,
+      updatedBy: null,
+      teams: [],
+      teamCount: 0,
+      archivedTeamCount: 0,
+      can: { addTeam: true, edit: true, remove: true },
+      ...over,
+    },
+    false,
+  );
 }
 
 /** Fall 2027's divisions, deliberately NOT in FR-008 order (grade by start, then age; ties by name, case-insensitive). */
@@ -87,11 +126,15 @@ export function season(
     updatedAt: AT,
     updatedBy: null,
     divisions: [] as Division[],
-    limits: { maxDivisions: 30 },
+    teamCount: 0,
+    limits: { maxDivisions: 30, maxTeamsPerDivision: 20 },
     ...over,
   };
+  const divisions = base.divisions.map((d) => deriveDivision(d, base.archived !== null));
   return {
     ...base,
+    divisions,
+    teamCount: divisions.reduce((n, d) => n + d.teamCount, 0),
     status: seasonStatus(base.startDate, base.endDate, today),
     today,
     can: {
@@ -226,14 +269,19 @@ export interface SeasonsControls {
       | "delete"
       | "addDivision"
       | "updateDivision"
-      | "removeDivision",
+      | "removeDivision"
+      | "addTeam"
+      | "updateTeam"
+      | "archiveTeam"
+      | "restoreTeam"
+      | "deleteTeam",
   ): void;
-  /** Another admin saved a season or division: bumps its version, sets updatedBy/updatedAt (`by: null` = unknown), applies `patch` to its fields. */
+  /** Another admin saved a season, division or team (a team id with `patch.divisionId` moves it): bumps its version, sets updatedBy/updatedAt (`by: null` = unknown), applies `patch` to its fields. */
   changeAsOtherAdmin(
     id: string,
     o: { by: { name: string; isMe: boolean } | null; at: string; patch?: Record<string, unknown> },
   ): void;
-  /** Another admin deleted the season / removed the division: later requests for it answer 410 gone. */
+  /** Another admin deleted the season / removed the division / deleted the team: later requests for it answer 410 gone. */
   removeAsOtherAdmin(id: string): void;
 }
 export const controls = (api: FakeApi): SeasonsControls =>
@@ -333,3 +381,94 @@ export function expectNoLongerAdmin(r: RenderedApp): void {
   expect(getGoneNotice()).toBe(NO_LONGER_ADMIN);
   setGoneNotice(null);
 }
+
+/* ---- teams fixtures shared by the division page, team form and archived teams tests (005) ---- */
+
+export const G = {
+  k2: DID(2),
+  g34: DID(1),
+  g5: DID(3),
+  g6: DID(4),
+  u7: DID(5),
+  arch: DID(30),
+  colts: DID(50),
+};
+
+export const archivedAt = {
+  at: "2027-11-02T12:00:00.000Z",
+  by: { name: "Alice Rivera", isMe: true },
+};
+
+export const div = (
+  over: Partial<Division> & Pick<Division, "id" | "name">,
+  teams: Team[],
+): Division => division({ ...over, teams });
+
+export const fall27 = (extra: Partial<Record<keyof typeof G, Team[]>> = {}): SeasonDetail => {
+  const divisions = [
+    div({ id: G.k2, name: "K–2nd", rangeFrom: 0, rangeTo: 2 }, extra.k2 ?? []),
+    // Seeded out of name order on purpose: the page must list Gold, Navy, White (FR-005).
+    div(
+      { id: G.g34, name: "3rd–4th", rangeFrom: 3, rangeTo: 4, weightLimitLb: 100 },
+      extra.g34 ?? [
+        team({ id: TID(1), name: "3rd–4th Navy", divisionId: G.g34 }),
+        team({ id: TID(2), name: "3rd–4th Gold", divisionId: G.g34 }),
+        team({ id: TID(3), name: "3rd–4th White", divisionId: G.g34 }),
+      ],
+    ),
+    div(
+      { id: G.g5, name: "5th", rangeFrom: 5, rangeTo: 5 },
+      extra.g5 ?? [
+        team({ id: TID(4), name: "5th Navy", divisionId: G.g5 }),
+        team({ id: TID(5), name: "5th Gold", divisionId: G.g5 }),
+      ],
+    ),
+    div({ id: G.g6, name: "6th", rangeFrom: 6, rangeTo: 6 }, extra.g6 ?? []),
+    div({ id: G.u7, name: "7U", basis: "age", rangeFrom: 7, rangeTo: 8 }, extra.u7 ?? []),
+  ];
+  return season({
+    id: SID.fall27,
+    name: "Fall 2027",
+    divisions,
+    teamCount: divisions.reduce((n, d) => n + d.teamCount, 0),
+  });
+};
+
+/** Archived Fall 2026: one active and one archived team; everything read-only. */
+export const fall26 = (): SeasonDetail => {
+  const divisions = [
+    div({ id: G.arch, name: "3rd–4th", rangeFrom: 3, rangeTo: 4 }, [
+      team({ id: TID(30), name: "Fall26 Navy", divisionId: G.arch }),
+      team({ id: TID(31), name: "Fall26 Old", divisionId: G.arch, archived: archivedAt }),
+    ]),
+  ];
+  return season({
+    id: SID.fall26,
+    name: "Fall 2026",
+    archived: { at: "2026-11-20T12:00:00.000Z", by: null },
+    divisions,
+    teamCount: 1,
+  });
+};
+
+export const coltsSeason = (): SeasonDetail =>
+  season({
+    id: SID.coltsFall27,
+    organizationId: ORG2,
+    name: "Colts Fall 2027",
+    divisions: [
+      div({ id: G.colts, name: "Colts 3rd–4th" }, [
+        team({ id: TID(50), name: "Colts Navy", divisionId: G.colts }),
+      ]),
+    ],
+    teamCount: 1,
+  });
+
+export const teamsWorld = (s: SeasonDetail = fall27()) =>
+  seasonsWorld({ org1: [s, fall26()], org2: [coltsSeason()] });
+
+export const SEASON_HREF = `/(tabs)/admin/${ORG1}/seasons/${SID.fall27}`;
+export const divHref = (id: string, seasonId: string = SID.fall27) =>
+  `/(tabs)/admin/${ORG1}/seasons/${seasonId}/divisions/${id}`;
+export const dismissTos = (r: RenderedApp) =>
+  r.router.calls.filter((c) => c.method === "dismissTo").map((c) => c.href);

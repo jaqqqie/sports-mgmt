@@ -192,6 +192,7 @@ export const renderApp: RenderApp = async (element: ReactElement, options = {}) 
   harness.prevent.length = 0;
   harness.nav.left = false;
   harness.stackRoutes = 2;
+  harness.focused = true;
   harness.dispatched.length = 0;
   installDeviceSpies(device, announcements, fontScale, viewport);
 
@@ -265,5 +266,13 @@ export const renderApp: RenderApp = async (element: ReactElement, options = {}) 
   await settle();
   return rendered;
 };
+
+/** Simulates another screen being pushed over (false) or popped off (true) the rendered one. */
+export async function setScreenFocused(focused: boolean): Promise<void> {
+  harness.focused = focused;
+  await act(async () => {
+    for (const l of harness.focusListeners) l(focused);
+  });
+}
 
 export { normaliseHref };
