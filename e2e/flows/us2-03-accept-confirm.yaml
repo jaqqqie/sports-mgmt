@@ -3,39 +3,19 @@ name: "[US2-3] accept, wait for confirmation, then the managing guardian confirm
 tags: [us2]
 ---
 # RUNNER: seed Alice (EMAIL2, managing) with child Sam; harness creates a pending invite for "Carlos Mendez"
-# (grandparent, intended contact carlos.invited@example.test); INVITE_URL = custom-scheme link. EMAIL = fresh address (the
-# accepter, will be named Carla Mendes). Actors take turns on one simulator.
-- launchApp:
-    clearState: true
-    clearKeychain: true
-# wait until the app is up (session loaded, first-launch check done) before the link arrives, so a slow cold start
-# cannot lose it; the phone's own cold-start path (link opens a freshly installed app) is covered by a unit test
-- extendedWaitUntil:
-    visible:
-      id: sign-in-email
-    timeout: 30000
+# (grandparent, intended contact carlos.invited@example.test); INVITE_URL = custom-scheme link. EMAIL = a seeded adult with a profile (the
+# accepter, Carla Mendes). Actors take turns on one simulator.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
 - openLink: ${INVITE_URL}
 - runFlow:
     when:
       visible: "Open"
     commands:
       - tapOn: "Open"
-- runFlow:
-    file: _lib/enter-email.yaml
-    env:
-      WHO_EMAIL: ${EMAIL}
-# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
-- runFlow:
-    file: _lib/enter-code.yaml
-    env:
-      WHO_CODE: ${CODE}
-- runFlow:
-    file: _lib/profile.yaml
-    env:
-      FIRST: Carla
-      LAST: Mendes
-- runFlow:
-    file: _lib/skip-onboarding.yaml
 - extendedWaitUntil:
     visible:
       id: accept-sentence
@@ -58,18 +38,11 @@ tags: [us2]
 # RUNNER: via the API, as Carla: GET the child must be 404 (no access before confirmation).
 - runFlow:
     file: _lib/sign-out.yaml
+# RUNNER: session link for $EMAIL2 -> SESSION_LINK
 - runFlow:
-    file: _lib/enter-email.yaml
+    file: _lib/switch-user.yaml
     env:
-      WHO_EMAIL: ${EMAIL2}
-# RUNNER: read the code for $EMAIL2 from Mailpit -> CODE2.
-- runFlow:
-    file: _lib/enter-code.yaml
-    env:
-      WHO_CODE: ${CODE2}
-# a later sign-in on this phone meets the notifications pre-prompt again (T079)
-- runFlow:
-    file: _lib/skip-onboarding.yaml
+      LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
       id: kids-title

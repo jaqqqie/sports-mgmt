@@ -313,6 +313,12 @@ export class SoftAuthenticator {
   }
 }
 
+/** Lets the release-bundle check prove the software authenticator is (or is not) in a bundle; used once so it survives tree-shaking. */
+export const SOFT_AUTHENTICATOR_MARKER = "SOFT_AUTHENTICATOR_v1";
+
 export function createSoftAuthenticator(opts: SoftAuthenticatorOptions): SoftAuthenticator {
-  return new SoftAuthenticator(opts);
+  const authenticator = new SoftAuthenticator(opts);
+  // A real use of the string, so a minifier cannot drop it.
+  Object.defineProperty(authenticator, "marker", { value: SOFT_AUTHENTICATOR_MARKER });
+  return authenticator;
 }

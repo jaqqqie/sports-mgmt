@@ -1,0 +1,18 @@
+// Which module the e2e-swapped specifiers resolve to (research R10, contracts/tooling.md C1). Kept apart from
+// metro.config.js so a unit test can check the table without starting Metro. Test-only code (the software
+// authenticator, the session link) must never be in a non-e2e bundle: only variant `e2e` gets the first file.
+const path = require("node:path");
+
+const TABLE = {
+  "@/mfa/passkey/impl": { dir: ["mfa", "passkey"], e2e: "software", other: "native" },
+  "@/e2e/session-link": { dir: ["e2e"], e2e: "session-link.e2e", other: "session-link" },
+};
+
+/** Absolute path (no extension) for the specifier in this variant, or null when it is not an aliased one. */
+function resolveE2eAlias(moduleName, variant) {
+  const entry = Object.hasOwn(TABLE, moduleName) ? TABLE[moduleName] : undefined;
+  if (!entry) return null;
+  return path.join(__dirname, "src", ...entry.dir, variant === "e2e" ? entry.e2e : entry.other);
+}
+
+module.exports = { resolveE2eAlias };

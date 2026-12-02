@@ -6,20 +6,11 @@ tags: [admin, us2]
 #   told who removed her; the remaining admin sees the change in Activity.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
 # (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
-- launchApp:
-    clearState: true
-    clearKeychain: true
+# RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
-    file: _lib/enter-email.yaml
+    file: _lib/start-signed-in.yaml
     env:
-      WHO_EMAIL: ${EMAIL}
-# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
-- runFlow:
-    file: _lib/enter-code.yaml
-    env:
-      WHO_CODE: ${CODE}
-- runFlow:
-    file: _lib/skip-onboarding.yaml
+      LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
       id: kids-title

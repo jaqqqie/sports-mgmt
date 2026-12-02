@@ -1,0 +1,13 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (003). Needs env LINK: the session link the runner minted (`# RUNNER: session link for $EMAIL -> SESSION_LINK`,
+# passed as `LINK: ${SESSION_LINK}`). Starts anywhere; ends on the first screen of a signed-in phone (Kids). The link marks the phone as onboarded, so there is no biometric offer or
+# notifications pre-prompt. No "Open" confirmation is tapped: iOS 26.5 shows none for a custom scheme (spike S2).
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- openLink: ${LINK}
+- extendedWaitUntil:
+    visible:
+      id: "kids-title|kids-empty"
+    timeout: 20000
