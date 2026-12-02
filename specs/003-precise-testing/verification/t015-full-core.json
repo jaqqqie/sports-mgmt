@@ -1,0 +1,574 @@
+{
+  "timings": {
+    "dbResetSecs": 13,
+    "buildWarmSecs": 19,
+    "pass:light-iphone15": 5193,
+    "pass:light-se": 902,
+    "pass:dark-iphone15": 247,
+    "pass:xxxl-se": 301,
+    "pass:ipad": 145,
+    "totalSecs": 6835
+  },
+  "results": [
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-edge-already-admin",
+      "ok": true,
+      "attempts": 1,
+      "secs": 43
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-edge-limit",
+      "ok": true,
+      "attempts": 1,
+      "secs": 54
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-nav-01-notice-to-confirm",
+      "ok": true,
+      "attempts": 1,
+      "secs": 163
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-nav-02-removed-while-open",
+      "ok": true,
+      "attempts": 1,
+      "secs": 103
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us1-01-first-admin-passkey",
+      "ok": true,
+      "attempts": 1,
+      "secs": 214
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us1-02-totp-fallback",
+      "ok": true,
+      "attempts": 1,
+      "secs": 193
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us1-03-mfa-check",
+      "ok": true,
+      "attempts": 1,
+      "secs": 100
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us1-04-guardian-unaffected",
+      "ok": true,
+      "attempts": 1,
+      "secs": 100
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us1-05-gate-before-admin",
+      "ok": true,
+      "attempts": 1,
+      "secs": 69
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us2-01-invite-coadmin",
+      "ok": true,
+      "attempts": 1,
+      "secs": 98
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us2-02-accept-confirm",
+      "ok": true,
+      "attempts": 2,
+      "secs": 252
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us2-03-revoke-reshare",
+      "ok": true,
+      "attempts": 2,
+      "secs": 223
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us2-04-invalid-link[revoked]",
+      "ok": true,
+      "attempts": 1,
+      "secs": 53
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us2-04-invalid-link[declined]",
+      "ok": true,
+      "attempts": 1,
+      "secs": 48
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us2-04-invalid-link[accepted]",
+      "ok": true,
+      "attempts": 1,
+      "secs": 46
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us2-04-invalid-link[expired]",
+      "ok": true,
+      "attempts": 1,
+      "secs": 44
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us2-05-remove",
+      "ok": true,
+      "attempts": 1,
+      "secs": 47
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us2-06-leave",
+      "ok": true,
+      "attempts": 1,
+      "secs": 44
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us2-07-last-admin",
+      "ok": true,
+      "attempts": 1,
+      "secs": 40
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us3-02-coadmin-reset",
+      "ok": true,
+      "attempts": 1,
+      "secs": 77
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "admin-us3-03-lockout",
+      "ok": true,
+      "attempts": 1,
+      "secs": 146
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "edge-already-guardian",
+      "ok": true,
+      "attempts": 1,
+      "secs": 40
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "edge-code-back",
+      "ok": true,
+      "attempts": 1,
+      "secs": 54
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "edge-limit",
+      "ok": true,
+      "attempts": 1,
+      "secs": 51
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "edge-signout-everywhere",
+      "ok": true,
+      "attempts": 1,
+      "secs": 128
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "nav-01-activity-child-back",
+      "ok": true,
+      "attempts": 1,
+      "secs": 47
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "nav-02-notice-back",
+      "ok": true,
+      "attempts": 1,
+      "secs": 43
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "nav-03-child-back-to-kids",
+      "ok": true,
+      "attempts": 1,
+      "secs": 60
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "nav-04-tab-switch-keeps-stack",
+      "ok": true,
+      "attempts": 1,
+      "secs": 59
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us1-01-signin-code",
+      "ok": true,
+      "attempts": 1,
+      "secs": 76
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us1-02-magic-link",
+      "ok": true,
+      "attempts": 1,
+      "secs": 81
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us1-03-biometric-lock",
+      "ok": true,
+      "attempts": 1,
+      "secs": 194
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us1-04-biometric-fallback",
+      "ok": true,
+      "attempts": 1,
+      "secs": 248
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us1-05-add-child",
+      "ok": true,
+      "attempts": 1,
+      "secs": 115
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us1-06-dob-invalid",
+      "ok": true,
+      "attempts": 1,
+      "secs": 158
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us1-07-age-gate",
+      "ok": true,
+      "attempts": 1,
+      "secs": 110
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us2-01-invite-share",
+      "ok": true,
+      "attempts": 1,
+      "secs": 99
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us2-02-link-signed-out",
+      "ok": true,
+      "attempts": 1,
+      "secs": 92
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us2-03-accept-confirm",
+      "ok": true,
+      "attempts": 1,
+      "secs": 132
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us2-04-reject",
+      "ok": true,
+      "attempts": 1,
+      "secs": 93
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us2-05-decline",
+      "ok": true,
+      "attempts": 1,
+      "secs": 79
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us2-06-invalid-link[revoked]",
+      "ok": true,
+      "attempts": 1,
+      "secs": 47
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us2-06-invalid-link[declined]",
+      "ok": true,
+      "attempts": 1,
+      "secs": 48
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us2-06-invalid-link[confirmed]",
+      "ok": true,
+      "attempts": 1,
+      "secs": 43
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us2-06-invalid-link[expired]",
+      "ok": true,
+      "attempts": 1,
+      "secs": 40
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us2-07-revoke",
+      "ok": true,
+      "attempts": 1,
+      "secs": 108
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us2-08-share-again",
+      "ok": true,
+      "attempts": 2,
+      "secs": 247
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us2-09-coedit",
+      "ok": true,
+      "attempts": 1,
+      "secs": 142
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us2-10-non-managing",
+      "ok": true,
+      "attempts": 1,
+      "secs": 30
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us3-01-remove",
+      "ok": true,
+      "attempts": 1,
+      "secs": 38
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us3-02-removed-view",
+      "ok": true,
+      "attempts": 1,
+      "secs": 50
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us3-03-handoff",
+      "ok": true,
+      "attempts": 1,
+      "secs": 82
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us3-04-leave",
+      "ok": true,
+      "attempts": 1,
+      "secs": 48
+    },
+    {
+      "pass": "light-iphone15",
+      "device": "iPhone 15",
+      "flow": "us3-05-managing-leave",
+      "ok": true,
+      "attempts": 1,
+      "secs": 69
+    },
+    {
+      "pass": "light-se",
+      "device": "iPhone SE (3rd generation)",
+      "flow": "admin-us1-01-first-admin-passkey",
+      "ok": true,
+      "attempts": 1,
+      "secs": 115
+    },
+    {
+      "pass": "light-se",
+      "device": "iPhone SE (3rd generation)",
+      "flow": "admin-us2-02-accept-confirm",
+      "ok": true,
+      "attempts": 2,
+      "secs": 163
+    },
+    {
+      "pass": "light-se",
+      "device": "iPhone SE (3rd generation)",
+      "flow": "admin-us3-02-coadmin-reset",
+      "ok": true,
+      "attempts": 1,
+      "secs": 71
+    },
+    {
+      "pass": "light-se",
+      "device": "iPhone SE (3rd generation)",
+      "flow": "nav-03-child-back-to-kids",
+      "ok": true,
+      "attempts": 1,
+      "secs": 34
+    },
+    {
+      "pass": "light-se",
+      "device": "iPhone SE (3rd generation)",
+      "flow": "nav-04-tab-switch-keeps-stack",
+      "ok": true,
+      "attempts": 1,
+      "secs": 41
+    },
+    {
+      "pass": "light-se",
+      "device": "iPhone SE (3rd generation)",
+      "flow": "us1-01-signin-code",
+      "ok": true,
+      "attempts": 1,
+      "secs": 48
+    },
+    {
+      "pass": "light-se",
+      "device": "iPhone SE (3rd generation)",
+      "flow": "us1-05-add-child",
+      "ok": true,
+      "attempts": 1,
+      "secs": 82
+    },
+    {
+      "pass": "light-se",
+      "device": "iPhone SE (3rd generation)",
+      "flow": "us2-01-invite-share",
+      "ok": true,
+      "attempts": 1,
+      "secs": 78
+    },
+    {
+      "pass": "light-se",
+      "device": "iPhone SE (3rd generation)",
+      "flow": "us2-03-accept-confirm",
+      "ok": true,
+      "attempts": 1,
+      "secs": 83
+    },
+    {
+      "pass": "light-se",
+      "device": "iPhone SE (3rd generation)",
+      "flow": "us3-01-remove",
+      "ok": true,
+      "attempts": 1,
+      "secs": 34
+    },
+    {
+      "pass": "light-se",
+      "device": "iPhone SE (3rd generation)",
+      "flow": "us3-03-handoff",
+      "ok": true,
+      "attempts": 1,
+      "secs": 76
+    },
+    {
+      "pass": "dark-iphone15",
+      "device": "iPhone 15",
+      "flow": "a11y-01-tour",
+      "ok": true,
+      "attempts": 1,
+      "secs": 83
+    },
+    {
+      "pass": "dark-iphone15",
+      "device": "iPhone 15",
+      "flow": "a11y-02-admin-tour",
+      "ok": true,
+      "attempts": 1,
+      "secs": 70
+    },
+    {
+      "pass": "xxxl-se",
+      "device": "iPhone SE (3rd generation)",
+      "flow": "a11y-01-tour",
+      "ok": true,
+      "attempts": 1,
+      "secs": 97
+    },
+    {
+      "pass": "xxxl-se",
+      "device": "iPhone SE (3rd generation)",
+      "flow": "a11y-02-admin-tour",
+      "ok": true,
+      "attempts": 1,
+      "secs": 138
+    },
+    {
+      "pass": "ipad",
+      "device": "iPad (A16)",
+      "flow": "ipad-01-smoke",
+      "ok": true,
+      "attempts": 1,
+      "secs": 68
+    }
+  ]
+}

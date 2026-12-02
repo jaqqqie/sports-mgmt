@@ -31,9 +31,10 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Harness, rand, type StackEnv, startTotpHelper } from "./harness.ts";
+import { Harness, Persona, rand, type StackEnv, startTotpHelper } from "./harness.ts";
 import { Mailpit } from "./mailpit.ts";
 import { type Ctx, planFor, type State } from "./plans.ts";
+import { SESSION_MARKER } from "./validate.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "");
 const FLOWS = join(ROOT, "e2e/flows");
@@ -331,9 +332,12 @@ type Act =
   | { t: "wait60" }
   | { t: "paste"; v: "INVITE_URL" | "INVITE_URL_NEW" | "ADMIN_INVITE_URL" }
   | { t: "bio"; kind: "match" | "nomatch" }
+  | { t: "session"; who: 1 | 2; lock: boolean }
   | { t: "api" };
 
 function classify(text: string): Act {
+  if (SESSION_MARKER.test(text))
+    return { t: "session", who: /for \$EMAIL2/.test(text) ? 2 : 1, lock: /lock on/i.test(text) };
   if (/simctl pbpaste/i.test(text) && /ADMIN_INVITE_URL/.test(text))
     return { t: "paste", v: "ADMIN_INVITE_URL" };
   if (/simctl pbpaste/i.test(text))
@@ -379,7 +383,33 @@ async function maestro(
     });
   });
   closeSync(fd);
+  if (env.SESSION_LINK) scrubSessionToken(tag);
   return { ok: code === 0, secs: secs(t0) };
+}
+
+/** Maestro echoes the resolved `openLink` URL into its log and debug output: blank the refresh token there. */
+function scrubSessionToken(tag?: string): void {
+  const walk = (p: string): string[] => {
+    try {
+      return readdirSync(p, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? walk(join(p, e.name)) : [join(p, e.name)],
+      );
+    } catch {
+      return []; // not a directory
+    }
+  };
+  const files =
+    tag === undefined ? walk(LOGS) : [join(LOGS, `${tag}.log`), ...walk(join(LOGS, tag))];
+  for (const f of files) {
+    if (/\.(png|jpe?g|gif|mp4|mov)$/i.test(f)) continue; // screenshots and recordings hold no link text
+    try {
+      const text = readFileSync(f, "utf8");
+      const out = text.replace(/(e2e\/session\?rt=)[A-Za-z0-9_-]+/g, "$1<redacted>");
+      if (out !== text) writeFileSync(f, out);
+    } catch {
+      // unreadable: nothing to scrub
+    }
+  }
 }
 
 function workdir(udid: string): string {
@@ -422,6 +452,8 @@ async function runFlow(
   for (let attempt = 1; attempt <= attempts; attempt++) {
     const tag = `${pass.id}__${name.replace(/[^a-z0-9-]/gi, "_")}__a${attempt}`;
     rmSync(join(LOGS, `${tag}.log`), { force: true });
+    // Maestro adds a "-N" folder per run when the debug folder exists; keep only this attempt's output.
+    rmSync(join(LOGS, tag), { recursive: true, force: true });
     const plan = planFor(base);
     const c: Ctx = {
       h,
@@ -466,9 +498,19 @@ async function runFlow(
             note = `segment ${segNo}`;
             break;
           }
-        } else if (!part.seed) {
+        } else if (!part.seed || classify(part.text).t === "session") {
           const act = classify(part.text);
           switch (act.t) {
+            case "session": {
+              const addr = act.who === 2 ? c.env.EMAIL2 : c.env.EMAIL;
+              const who = Object.values(c.s).find(
+                (v): v is Persona => v instanceof Persona && v.email === addr,
+              );
+              if (!who) throw new Error("session link: the plan has no persona for that address");
+              // Handed to Maestro through its env only; no log line carries it.
+              c.env.SESSION_LINK = await h.sessionLink(who, { lock: act.lock });
+              break;
+            }
             case "code": {
               const addr = act.who === 2 ? c.env.EMAIL2 : c.env.EMAIL;
               if (!addr) throw new Error("flow needs an address the plan did not set");
@@ -785,11 +827,25 @@ function dir0(): string {
   return dirname(fileURLToPath(import.meta.url));
 }
 
-main().then(
-  (code) => process.exit(code),
-  (e) => {
-    console.error(`e2e runner error: ${(e as Error).message}`);
+// The refresh token must not outlive an aborted run: scrub every log on a throw and on SIGINT/SIGTERM too.
+for (const [sig, code] of [
+  ["SIGINT", 130],
+  ["SIGTERM", 143],
+] as const)
+  process.on(sig, () => {
     shutdownAll();
-    process.exit(2);
-  },
-);
+    scrubSessionToken();
+    process.exit(code);
+  });
+
+main()
+  .then(
+    (code) => code,
+    (e) => {
+      console.error(`e2e runner error: ${(e as Error).message}`);
+      shutdownAll();
+      return 2;
+    },
+  )
+  .finally(scrubSessionToken)
+  .then((code) => process.exit(code));

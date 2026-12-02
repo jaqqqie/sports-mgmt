@@ -2,6 +2,7 @@ import { parseIncomingUrl, toInternalPath } from "@sm/contracts";
 import Constants from "expo-constants";
 import { deleteSecure, ensureFreshInstall, setSecure } from "@/auth/secure-storage";
 import { APP_SCHEME } from "@/config";
+import { handleE2eSessionLink } from "@/e2e/session-link";
 
 /**
  * The e2e-only link `sportsmgmt://e2e/passkey?mode=unsupported|supported|forget` (contracts/links.md): handled
@@ -32,6 +33,7 @@ function handleE2ePasskeyLink(path: string): boolean {
  */
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
   try {
+    if (handleE2eSessionLink(path)) return "/";
     if (handleE2ePasskeyLink(path)) return "/";
     const host = process.env.EXPO_PUBLIC_LINKS_HOST;
     if (!host) return "/";

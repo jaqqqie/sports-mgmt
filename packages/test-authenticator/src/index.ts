@@ -8,6 +8,7 @@ export {
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
   type RegistrationResponseJSON,
+  SOFT_AUTHENTICATOR_MARKER,
   SoftAuthenticator,
   type SoftAuthenticatorOptions,
   type SoftAuthenticatorState,

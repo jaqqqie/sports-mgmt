@@ -1,6 +1,12 @@
 /** T034: `+native-intent` maps incoming URLs to internal routes (contracts/links.md). */
-import { afterEach, describe, expect, it } from "@jest/globals";
+import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { redirectSystemPath } from "@/app/+native-intent";
+
+jest.mock("@/auth/supabase", () => ({
+  getAuth: () => {
+    throw new Error("auth must not be touched");
+  },
+}));
 
 const TOKEN = "Tok3nForNativeIntentTests_".padEnd(43, "x"); // exactly 43 chars (test/fixtures INVITE_TOKEN has 44)
 const HASH = "a".repeat(64);
@@ -57,5 +63,13 @@ describe("without a configured links host", () => {
   it("goes home instead of throwing", () => {
     delete process.env.EXPO_PUBLIC_LINKS_HOST;
     expect(go(`sportsmgmt://i#t=${TOKEN}`)).toBe("/");
+  });
+});
+
+describe("e2e session link in a non-e2e bundle", () => {
+  it("routes home without touching auth", () => {
+    expect(
+      go("sportsmgmt://e2e/session?rt=refreshtoken123&uid=11111111-2222-4333-8444-555555555555"),
+    ).toBe("/");
   });
 });

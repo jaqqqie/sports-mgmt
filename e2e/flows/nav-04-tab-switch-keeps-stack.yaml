@@ -4,20 +4,11 @@ tags: [nav]
 ---
 # RUNNER: same seed as nav-01: Alice (EMAIL, managing) and Bob (guardian) of child Sam Rivera; Bob edits Sam 15 times, so the
 # child profile has enough activity to scroll on the small phone. (Bob's edits rename Sam, so the child is opened by row id.)
-- launchApp:
-    clearState: true
-    clearKeychain: true
+# RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
-    file: _lib/enter-email.yaml
+    file: _lib/start-signed-in.yaml
     env:
-      WHO_EMAIL: ${EMAIL}
-# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
-- runFlow:
-    file: _lib/enter-code.yaml
-    env:
-      WHO_CODE: ${CODE}
-- runFlow:
-    file: _lib/skip-onboarding.yaml
+      LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
       id: kids-title

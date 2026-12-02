@@ -2,13 +2,13 @@
 // (NodeNext style: `./activity.js` is `activity.ts`). Jest maps those in jest.config.js; Metro needs the same,
 // or a Release bundle fails with "Unable to resolve module ./activity.js" (found by the e2e build, T035).
 const { getDefaultConfig } = require("expo/metro-config");
-const { passkeyImplPath } = require("./metro.passkey-alias");
+const { resolveE2eAlias } = require("./metro.e2e-alias");
 
 const config = getDefaultConfig(__dirname);
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
-  // `@/mfa/passkey/impl` is the software authenticator in the e2e build and the OS passkey sheet otherwise.
-  const impl = passkeyImplPath(moduleName, process.env.APP_VARIANT);
+  // `@/mfa/passkey/impl` and `@/e2e/session-link` are the test-only modules in the e2e build and the real/no-op ones otherwise.
+  const impl = resolveE2eAlias(moduleName, process.env.APP_VARIANT);
   if (impl) return context.resolveRequest(context, impl, platform);
   const fromWorkspacePackage = /[\\/]packages[\\/][^\\/]+[\\/]src[\\/]/.test(
     context.originModulePath,
