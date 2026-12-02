@@ -97,15 +97,16 @@ first segment launches with `clearState`; later segments never relaunch unless t
 Instructions that are not between two commands (the first lines of a flow) describe the **seed** the runner/harness creates
 before launch. Env passed with `-e`:
 
-| Env                            | Meaning                                                                                                                                 |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `EMAIL`, `CODE`                | the primary actor's address and the 6-digit code read from Mailpit (newest message for that address)                                    |
-| `EMAIL2`, `CODE2`              | the second actor (flows with two people share one simulator and take turns)                                                             |
-| `MAGIC_LINK`                   | `sportsmgmt://auth/confirm#th=<hash>` rewritten from the Mailpit email                                                                  |
-| `INVITE_URL`, `INVITE_URL_NEW` | invite link rewritten to the custom scheme (`sportsmgmt://i#t=<token>`); `INVITE_URL_NEW` only in `us2-08` (the link after Share again) |
+| Env                            | Meaning                                                                                                                                                                                                   |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EMAIL`, `CODE`                | the primary actor's address and the 6-digit code read from Mailpit (newest message for that address)                                                                                                      |
+| `EMAIL2`, `CODE2`              | the second actor (flows with two people share one simulator and take turns)                                                                                                                               |
+| `MAGIC_LINK`                   | `sportsmgmt://auth/confirm#th=<hash>` rewritten from the Mailpit email                                                                                                                                    |
+| `SESSION_LINK`                 | `sportsmgmt://e2e/session?rt=<refresh token>&uid=<uuid>[&lock=1]`, minted by `# RUNNER: session link for $EMAIL[2] -> SESSION_LINK` (add `lock on` for the biometric lock); only the e2e build handles it |
+| `INVITE_URL`, `INVITE_URL_NEW` | invite link rewritten to the custom scheme (`sportsmgmt://i#t=<token>`); `INVITE_URL_NEW` only in `us2-08` (the link after Share again)                                                                   |
 
-Extra env beyond the four the orchestrator listed: `EMAIL2`, `CODE2`, `INVITE_URL_NEW`. Same-address re-sign-in needs a 60 s gap
-(`max_frequency`); the runner waits where a comment says so. Biometric events are sent with
+Extra env beyond the four the orchestrator listed: `EMAIL2`, `CODE2`, `INVITE_URL_NEW`. The 60 s gap (`max_frequency`) between two
+code requests for one address now applies only to `us1-04`; the runner waits where a comment says so. Biometric events are sent with
 `xcrun simctl spawn <udid> notifyutil -p com.apple.BiometricKit_Sim.pearl.match` (or `.nomatch`) after the prompt is on screen.
 Sub-flows live in `_lib/` and take their inputs as `env:` on `runFlow`; the runner must not run `_lib/` as a suite.
 The share sheet is opened and dismissed (tap at `50%,6%`) but never driven (research S2); the in-app Copy link plus `simctl pbpaste` is the checked path.
@@ -118,9 +119,18 @@ The share sheet is opened and dismissed (tap at `50%,6%`) but never driven (rese
   (`notifyutil`; NON-MATCH is followed by a Maestro tap on the system sheet's "Cancel"), anything else ("via the API",
   "with the admin API") runs the next check listed for that flow in `runner/plans.ts`. The seed of each flow is also in
   `plans.ts`. `us2-06` runs four times (`revoked`, `declined`, `confirmed`, `expired`).
-- Face ID is enrolled only for `us1-01`, `us1-03`, `us1-04` (the others must not meet the biometric offer).
+- Starting signed in (003): a flow outside `REAL_SIGN_IN` (list in `runner/validate.ts`) begins with the seed marker, then
+  `# RUNNER: session link for $EMAIL -> SESSION_LINK` (in seed position it still runs, after the plan's seed), then
+  `runFlow: _lib/start-signed-in.yaml` with `env: LINK: ${SESSION_LINK}`. That launches with a clean state, opens the link
+  and waits for Kids; the link also marks the phone onboarded, so no biometric offer or
+  notifications pre-prompt follows and `skip-onboarding.yaml` is not needed. A second user on the same phone:
+  `_lib/sign-out.yaml`, a new session-link marker for `$EMAIL2`, then `_lib/switch-user.yaml` (no `launchApp`). The
+  link carries a live refresh token: the runner passes it to Maestro by env only, logs nothing, and blanks it in
+  Maestro's log files. Flows in `REAL_SIGN_IN` keep `enter-email.yaml` and `enter-code.yaml`. No "Open" dialog appears
+  on iOS 26.5 (spike S2), so there is no tap for it.
+- Face ID is enrolled only for `us1-01`, `us1-03`, `us1-04`, `admin-nav-01` (the others must not meet the biometric offer).
 - The first sign-in on a phone is followed by the biometric offer (when enrolled) and the notifications pre-prompt (once per
-  phone, plan §Sign-in), so every flow that signs a seeded adult in runs `_lib/skip-onboarding.yaml` after the code.
+  phone, plan §Sign-in), so only the `REAL_SIGN_IN` flows that sign a seeded adult in run `_lib/skip-onboarding.yaml` after the code (the others start from the session link).
 - Keyboards: `hideKeyboard` fails on iOS for the number pad, the punctuation pad and "next" keys, and the keyboard covers the
   fields below it on the small phone. Forms are filled with the keyboard down before each field
   (`_lib/dismiss-keyboard.yaml`: a tap in the empty left margin, which the scroll view treats as a tap outside).

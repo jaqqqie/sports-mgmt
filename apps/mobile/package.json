@@ -9,7 +9,8 @@
     "android": "expo run:android",
     "typecheck": "tsc --noEmit -p .",
     "lint": "eslint --config eslint.config.mjs --max-warnings 0 src",
-    "test:unit": "jest --passWithNoTests=false"
+    "test:unit": "jest --passWithNoTests=false",
+    "check:release-bundle": "../../scripts/checks/no-e2e-in-release.sh"
   },
   "dependencies": {
     "@sm/contracts": "workspace:*",

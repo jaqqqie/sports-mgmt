@@ -3,21 +3,11 @@ name: "[US3-4] a non-managing guardian leaves and loses access"
 tags: [us3]
 ---
 # RUNNER: seed Alice (managing) and Bob (EMAIL, guardian) of child Sam Rivera via the API.
-- launchApp:
-    clearState: true
-    clearKeychain: true
+# RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
-    file: _lib/enter-email.yaml
+    file: _lib/start-signed-in.yaml
     env:
-      WHO_EMAIL: ${EMAIL}
-# RUNNER: read the code for $EMAIL from Mailpit -> CODE.
-- runFlow:
-    file: _lib/enter-code.yaml
-    env:
-      WHO_CODE: ${CODE}
-# first sign-in on this phone: skip the biometric offer and the notifications pre-prompt (once per phone, plan §Sign-in)
-- runFlow:
-    file: _lib/skip-onboarding.yaml
+      LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
       id: kids-title

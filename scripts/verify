@@ -87,6 +87,7 @@ static_checks() {
   scripts/checks/no-secrets-in-mobile.sh
   scripts/checks/no-tracking-sdks.sh
   scripts/checks/test-emails.sh
+  pnpm --filter @sm/e2e e2e:validate   # flow/plan consistency, and each flow signs in the right way (REAL_SIGN_IN)
 }
 
 quick() {
@@ -115,6 +116,7 @@ full() {
   docker_up || die "Docker daemon not running — start Docker Desktop (open -a Docker). Full verify needs the local Supabase stack."
   static_checks
   turbo typecheck lint test:unit build
+  turbo @sm/mobile#check:release-bundle   # no e2e shortcut or soft authenticator in a release bundle (FR-001)
   # stdout carries keys and the DB password when not a TTY (spike S1): never let it reach logs.
   templates_fresh
   db_up || "${SB_START[@]}" >/dev/null

@@ -6,7 +6,8 @@
   "scripts": {
     "e2e:ios": "tsx runner/run.ts",
     "e2e:validate": "tsx runner/validate.ts",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "test:unit": "tsx --test test/validate.test.ts"
   },
   "dependencies": {
     "@sm/mobile": "workspace:*",

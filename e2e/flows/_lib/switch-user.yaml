@@ -1,0 +1,9 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (003). Needs env LINK (as start-signed-in.yaml). Starts on the sign-in screen after sign-out.yaml; signs the
+# other user in on the same phone without clearing its state, and ends on the same screen as start-signed-in.yaml.
+- openLink: ${LINK}
+- extendedWaitUntil:
+    visible:
+      id: "kids-title|kids-empty"
+    timeout: 20000

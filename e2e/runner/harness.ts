@@ -101,15 +101,16 @@ export class Harness {
     await this.owner.end({ timeout: 5 });
   }
 
-  /** A unique `@example.test` address: the 60 s resend limit is per address (research S1). */
+  /** A unique `@example.test` address: the phone's own code request after a harness `generateLink` for the same address gets a 429 for 60 s (spike S1a). */
   email(label: string): string {
     return `${label.toLowerCase().replace(/[^a-z0-9-]/g, "-")}-${rand(3)}@example.test`;
   }
 
   /**
    * A new auth.sessions row for `email` (creates the user if missing). Returns the access token.
-   * Auth refuses a second link for the same user within 60 s ("you can only request this after N seconds", 429):
-   * wait that long and try again.
+   * A second harness `generateLink` is not limited (spike S1a); the retry below only covers an unexpected 429
+   * ("you can only request this after N seconds"). What the limit does hit is the phone's own `signInWithOtp` for
+   * the same address within 60 s of a harness `generateLink`.
    */
   async newSession(email: string): Promise<{ userId: string; accessToken: string }> {
     for (let attempt = 0; ; attempt++) {
@@ -126,6 +127,50 @@ export class Harness {
       if (v.error || !v.data.session) throw new Error("verifyOtp failed");
       return { userId: v.data.session.user.id, accessToken: v.data.session.access_token };
     }
+  }
+
+  /** One random password per persona, set on first use; never logged, never leaves this process. */
+  private readonly passwords = new Map<string, string>();
+
+  /**
+   * A fresh phone session for `p` by password grant (research S1: no email, no rate limit hit). Returns only the
+   * refresh token, which the app's session link redeems; callers must not log it.
+   */
+  async phoneSession(p: Persona): Promise<{ refreshToken: string }> {
+    if (p.authenticator)
+      throw new Error(
+        `phoneSession: ${p.email} is MFA-enrolled; a session link would end its aal2 session (setting the password deletes all sessions and the phone signs in at aal1)`,
+      );
+    let password = this.passwords.get(p.userId);
+    if (!password) {
+      password = `${rand(24)}Aa1!`;
+      const u = await this.admin.auth.admin.updateUserById(p.userId, { password });
+      if (u.error) throw new Error("setting the persona password failed");
+      this.passwords.set(p.userId, password);
+      // Setting the password deletes all of the persona's sessions (a 401 on the next API check), so sign it
+      // back in for the harness's own token, apart from the phone's. This is aal1: fine for personas without MFA.
+      const own = await createClient(
+        this.stack.apiUrl,
+        this.stack.publishableKey,
+        authOptions,
+      ).auth.signInWithPassword({
+        email: p.email,
+        password,
+      });
+      if (own.error || !own.data.session)
+        throw new Error("password sign-in for the persona failed");
+      p.token = own.data.session.access_token;
+    }
+    const anon = createClient(this.stack.apiUrl, this.stack.publishableKey, authOptions);
+    const r = await anon.auth.signInWithPassword({ email: p.email, password });
+    if (r.error || !r.data.session) throw new Error("password sign-in failed");
+    return { refreshToken: r.data.session.refresh_token };
+  }
+
+  /** The e2e build's session link for `p` (tooling contract C1). Contains a live refresh token: never log it. */
+  async sessionLink(p: Persona, opts: { lock?: boolean } = {}): Promise<string> {
+    const { refreshToken } = await this.phoneSession(p);
+    return `sportsmgmt://e2e/session?rt=${refreshToken}&uid=${p.userId}${opts.lock ? "&lock=1" : ""}`;
   }
 
   /** An adult with a profile (default) or without one. */

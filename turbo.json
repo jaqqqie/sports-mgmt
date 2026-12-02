@@ -19,6 +19,18 @@
     "test:integration": {
       "cache": false
     },
+    "@sm/mobile#check:release-bundle": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/mobile/src/**",
+        "$TURBO_ROOT$/apps/mobile/app.config.ts",
+        "$TURBO_ROOT$/apps/mobile/metro*.js",
+        "$TURBO_ROOT$/apps/mobile/.env*",
+        "$TURBO_ROOT$/packages/*/src/**",
+        "$TURBO_ROOT$/scripts/checks/no-e2e-in-release.sh"
+      ],
+      "outputs": []
+    },
     "e2e:ios": {
       "dependsOn": ["@sm/mobile#typecheck", "@sm/api#build"],
       "env": ["E2E_ALL"],
