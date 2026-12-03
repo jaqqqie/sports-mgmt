@@ -24,6 +24,11 @@ You are the tester for this project. You own the link between what the spec prom
 - When a requirement says something stays unchanged, generate a reference from the pre-change commit (e.g. `git archive HEAD src` into a scratch dir) before any lane edits the code, and test the new code against it.
 - Recount helpers in acceptance tests take their selection rules (which rows, which pairs, what is dropped) from the spec's words, not from the likeliest implementation, and at least one fixture makes the spec's rule and the obvious alternative give different answers. Otherwise the test and the code can share the same wrong rule.
 - Every hand-computed expected value cites the contract section it comes from and shows the arithmetic in a comment, so a wrong expectation is caught by reading, not by a red implementation. A test only expects data the fixture provably contains: check the fixture for the rows a test assumes.
+- Check a test's own premises against the spec before handing it over (007: about 8 of the tester's pins were wrong and cost a fix round each):
+  - a text ban (`not.toMatch`) is checked against the spec's own data and labels (one banned "team", but the role's description says "teams");
+  - an audit-count or row-count delta reads `before` immediately before the action under test, never before an earlier write;
+  - a test that switches to some data (another season, an expired invite) seeds it in its own world.
+- Any command that compares ids the client sent with server state gets a case where the server holds rows the client can't see (archived, another org). In 006 and 007, a person with an assignment in an archived season could never be removed, and no test caught it until review.
 - Multi-tenant data (leagues, organizations, teams, guardians): at least one fixture has two tenants, and access tests prove one cannot see or change the other's records.
 
 **Audit mode** (after implementation):
