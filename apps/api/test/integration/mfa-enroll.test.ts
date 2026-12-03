@@ -56,7 +56,7 @@ describe("GET /v1/mfa [US1-3, US1-9]", () => {
     expect(s.adminOrgCount).toBe(0);
     expect(s.factor).toBeNull();
     const me = await olga.get<{ admin: { orgCount: number } }>("/v1/me");
-    expect(me.body.admin).toEqual({ orgCount: 0 });
+    expect(me.body.admin).toEqual({ orgCount: 0, receivesUpdates: false });
   });
 
   it("needs a token and a profile", async () => {

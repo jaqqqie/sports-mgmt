@@ -148,7 +148,7 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                                                'create_season','update_season','archive_season','restore_season','delete_season',
                                                'add_division','update_division','remove_division',
                                                'add_team','update_team','archive_team','restore_team','delete_team',
-                                               'assign_staff','set_staff_position','unassign_staff','remove_staff','step_down')$$),
+                                               'assign_staff','set_staff_position','unassign_staff','remove_staff','step_down','remove_person_from_staff')$$),
   '<none>', '[SC-005, FR-006] no other app function demands the MFA gate: the table covers every function that does (a new admin command must be added here)');
 select is(tests.qrows($$select n from unnest(array['create_admin_invite','reshare_admin_invite','revoke_admin_invite','get_admin_acceptance',
                            'confirm_admin_acceptance','reject_admin_acceptance','remove_admin','leave_org','reset_admin_mfa']) n

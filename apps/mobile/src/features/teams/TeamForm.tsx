@@ -254,9 +254,9 @@ function TeamFormBody({
       if (error.fields?.divisionId) void targetGone();
       else if (team) void goneTeam();
       else void goneDivision();
-    } else if (isApiError(error, "edit_conflict") && error.conflict) {
-      onConflict(error.conflict);
-      cache.conflicted(error.conflict);
+    } else if (isApiError(error, "edit_conflict") && error.editConflict) {
+      onConflict(error.editConflict);
+      cache.conflicted(error.editConflict);
     } else onFailure(error);
   };
 

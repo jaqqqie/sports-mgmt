@@ -42,7 +42,7 @@ describe("[FR-019] the numbers behind the Admin and Teams tabs", () => {
     const sw = await staffWorld(w, "mt-coach");
     const c = await coachUser(w, sw.admin, sw, sw.team[T34N] as string, "head", "mt-c");
     expect(await me(c.coach)).toEqual({
-      admin: { orgCount: 0 },
+      admin: { orgCount: 0, receivesUpdates: false },
       teams: { count: 1, memberOrgCount: 1 },
     });
     await assignStaff(
@@ -54,7 +54,7 @@ describe("[FR-019] the numbers behind the Admin and Teams tabs", () => {
       "assistant",
     );
     expect(await me(c.coach)).toEqual({
-      admin: { orgCount: 0 },
+      admin: { orgCount: 0, receivesUpdates: false },
       teams: { count: 2, memberOrgCount: 1 },
     });
   });
@@ -62,7 +62,7 @@ describe("[FR-019] the numbers behind the Admin and Teams tabs", () => {
   it("an admin only: the Admin tab, no Teams tab", async () => {
     const sw = await staffWorld(w, "mt-admin");
     expect(await me(sw.admin)).toEqual({
-      admin: { orgCount: 1 },
+      admin: { orgCount: 1, receivesUpdates: true },
       teams: { count: 0, memberOrgCount: 0 },
     });
   });
@@ -72,7 +72,7 @@ describe("[FR-019] the numbers behind the Admin and Teams tabs", () => {
     const marcus = await w.signIn("mt-marcus");
     await addCoAdminWithMfa(sw.admin, sw.org.orgId, marcus);
     expect(await me(marcus)).toEqual({
-      admin: { orgCount: 1 },
+      admin: { orgCount: 1, receivesUpdates: true },
       teams: { count: 0, memberOrgCount: 0 },
     });
     await assignStaff(
@@ -84,7 +84,7 @@ describe("[FR-019] the numbers behind the Admin and Teams tabs", () => {
       "head",
     );
     expect(await me(marcus)).toEqual({
-      admin: { orgCount: 1 },
+      admin: { orgCount: 1, receivesUpdates: true },
       teams: { count: 1, memberOrgCount: 1 },
     });
   });
@@ -100,7 +100,7 @@ describe("[FR-019] the numbers behind the Admin and Teams tabs", () => {
       { expectedVersion: 1 },
     );
     expect(await me(idle.coach)).toEqual({
-      admin: { orgCount: 0 },
+      admin: { orgCount: 0, receivesUpdates: false },
       teams: { count: 0, memberOrgCount: 1 },
     });
     const res = await sw.admin.post(
@@ -110,7 +110,7 @@ describe("[FR-019] the numbers behind the Admin and Teams tabs", () => {
     expect(res.status, JSON.stringify(res.body)).toBe(204);
     for (const p of [gone.coach, phone2])
       expect(await me(p)).toEqual({
-        admin: { orgCount: 0 },
+        admin: { orgCount: 0, receivesUpdates: false },
         teams: { count: 0, memberOrgCount: 0 },
       });
   });
@@ -122,7 +122,7 @@ describe("[FR-019] the numbers behind the Admin and Teams tabs", () => {
     const guardianOnly = await w.signIn("mt-guardian");
     await w.createChild(guardianOnly);
     expect(await me(guardianOnly)).toEqual({
-      admin: { orgCount: 0 },
+      admin: { orgCount: 0, receivesUpdates: false },
       teams: { count: 0, memberOrgCount: 0 },
     });
     const inv = await inviteCoach(b.admin, b.org.orgId, b.team[T34N] as string, c.coach, {
@@ -133,7 +133,7 @@ describe("[FR-019] the numbers behind the Admin and Teams tabs", () => {
     expect((await me(c.coach)).teams).toEqual({ count: 1, memberOrgCount: 1 }); // accepted, still waiting
     expect((await b.admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`)).status).toBe(200);
     expect(await me(c.coach)).toEqual({
-      admin: { orgCount: 0 },
+      admin: { orgCount: 0, receivesUpdates: false },
       teams: { count: 2, memberOrgCount: 2 },
     });
   });

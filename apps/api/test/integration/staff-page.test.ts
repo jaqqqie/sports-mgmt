@@ -11,6 +11,7 @@ import { type RolesResponse, StaffSummary } from "@sm/contracts";
 import { staffRowText } from "@sm/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { World } from "./_harness.js";
+import { K2N, officeWorld, REGISTRAR_DESCRIPTION, TREASURER_DESCRIPTION } from "./_office.js";
 import {
   addCoAdminWithMfa,
   assignStaff,
@@ -325,5 +326,103 @@ describe("[US4-1, US4-2] the spec's example world", () => {
         (x) => x.adultId === luis.coach.userId,
       )?.assignments,
     ).toHaveLength(1);
+  });
+});
+
+// ===================================================================================================================
+// 007 (specs/007-office-staff, T030): office staff on the Staff page, the roles list, the 100-person limit and the org row.
+// Example staff: Priya Natarajan (registrar and assistant on K–2nd Navy), Tom Becker (treasurer), Jordan Ellis (pending registrar invite).
+// ===================================================================================================================
+describe("[US3, FR-010, FR-006] office staff on the Staff page", () => {
+  it("lists Priya with both roles, Tom, and Jordan's invite as a registrar; org-wide roles do not depend on the season", async () => {
+    const sw = await officeWorld(w, "sp7-page");
+    const o = sw.org.orgId;
+    const page = await staffPageOf(sw.admin, o);
+    const priya = page.people.find((p) => p.adultId === sw.priya.actor.userId);
+    expect(priya?.memberships.map((m) => m.roleKey).sort()).toEqual(["coach", "registrar"]);
+    expect(priya?.assignments.map((a) => [a.teamName, a.position])).toEqual([[K2N, "assistant"]]);
+    const tom = page.people.find((p) => p.adultId === sw.tom.actor.userId);
+    expect(tom?.memberships.map((m) => m.roleKey)).toEqual(["treasurer"]);
+    expect(tom?.assignments).toEqual([]);
+    expect(page.invites).toHaveLength(1);
+    expect(page.invites[0]).toMatchObject({
+      inviteId: sw.jordan.inviteId,
+      inviteeName: "Jordan Ellis",
+      roleKey: "registrar",
+      position: null,
+      status: "pending",
+      team: null,
+    });
+    // another season: Priya's registrar role, Tom and Jordan are the same; her team assignment is not this season's
+    const spring = await season(sw.admin, o, "Spring 2028", "2028-02-01", "2028-05-01");
+    const other = await staffPageOf(sw.admin, o, spring.id);
+    expect(other.seasonId).toBe(spring.id);
+    expect(other.invites.map((i) => i.inviteId)).toEqual([sw.jordan.inviteId]);
+    const priyaOther = other.people.find((p) => p.adultId === sw.priya.actor.userId);
+    expect(priyaOther?.memberships.map((m) => m.roleKey).sort()).toEqual(["coach", "registrar"]);
+    expect(priyaOther?.assignments).toEqual([]);
+    expect(
+      other.people
+        .find((p) => p.adultId === sw.tom.actor.userId)
+        ?.memberships.map((m) => m.roleKey),
+    ).toEqual(["treasurer"]);
+  });
+
+  it("[FR-006, analyze C6] limits.used counts every non-admin membership and open invite: Priya's two, Tom's one and Jordan's invite = 4", async () => {
+    const sw = await officeWorld(w, "sp7-limit");
+    const page = await staffPageOf(sw.admin, sw.org.orgId);
+    // hand count: priya registrar 1 + priya coach 1 + tom treasurer 1 + jordan's pending registrar invite 1 (the admin's own admin membership is not staff)
+    expect(page.limits).toEqual({ maxStaffAndInvites: 100, used: 4, maxPerTeam: 6 });
+    expect(page.can.invite).toBe(true);
+  });
+
+  it("[US3-5] the org page's Staff row still counts coaches only: Priya's coach role, no registrar, no treasurer, no office invite", async () => {
+    const sw = await officeWorld(w, "sp7-row");
+    const detail = await orgDetail(sw.admin, sw.org.orgId);
+    // hand count: coaches = Priya's one coach membership (no coach invites); teams without = 8 teams - K–2nd Navy (covered by Priya) = 7
+    expect(detail.staff).toEqual({
+      seasonId: sw.seasonId,
+      seasonName: "Fall 2027",
+      roleKey: "coach",
+      count: 1,
+      teamsWithout: 7,
+      teamCount: 8,
+    });
+    // the Admins card is admins only: office staff are not in it
+    expect(detail.admins.map((a) => a.adultId)).toEqual([sw.admin.userId]);
+    expect(detail.openInvites).toEqual([]);
+  });
+
+  it("[FR-001, US1-1] GET /v1/roles lists Admin, Registrar, Treasurer, Coach in the roles' order, with label, plural label, description and scope from the data", async () => {
+    const sw = await officeWorld(w, "sp7-roles");
+    const roles = (await sw.admin.get<RolesResponse>("/v1/roles")).body.roles;
+    const ours = roles.filter((r) =>
+      ["org_admin", "registrar", "treasurer", "coach"].includes(r.key),
+    );
+    expect(ours.map((r) => r.key)).toEqual(["org_admin", "registrar", "treasurer", "coach"]);
+    expect(ours.find((r) => r.key === "registrar")).toMatchObject({
+      label: "Registrar",
+      pluralLabel: "Registrars",
+      description: REGISTRAR_DESCRIPTION,
+      needsMfa: true,
+      scope: "org",
+      invitable: true,
+      isAdmin: false,
+      positions: null,
+      retired: false,
+      permissions: ["season_setup.read"],
+    });
+    expect(ours.find((r) => r.key === "treasurer")).toMatchObject({
+      label: "Treasurer",
+      pluralLabel: "Treasurers",
+      description: TREASURER_DESCRIPTION,
+      needsMfa: true,
+      scope: "org",
+      invitable: true,
+      isAdmin: false,
+      permissions: ["season_setup.read"],
+    });
+    // every signed-in adult can read the definitions (research F15)
+    expect((await sw.tom.actor.get("/v1/roles")).status).toBe(200);
   });
 });

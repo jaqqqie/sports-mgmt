@@ -50,7 +50,7 @@ describe("push payload [FR-024]", () => {
     expect(PushMessage.safeParse({ ...base, body: "Sam was updated" }).success).toBe(false);
   });
   it("accepts each constant body in PUSH_BODIES and nothing else", () => {
-    expect(PUSH_BODIES).toHaveLength(7);
+    expect(PUSH_BODIES).toHaveLength(8);
     for (const body of PUSH_BODIES) {
       expect(PushMessage.safeParse({ ...base, body }).success).toBe(true);
     }
@@ -64,7 +64,11 @@ describe("push payload [FR-024]", () => {
       "staff_unassigned",
       "staff_removed",
       "staff_invite_rejected",
+      "staff_role_removed",
     ]);
+    expect(STAFF_PUSH_BODIES.staff_role_removed).toBe(
+      "Your staff role changed. Open the app to see it.",
+    );
     for (const body of Object.values(STAFF_PUSH_BODIES)) expect(body).not.toMatch(/[{}$]/);
   });
   it("pushBodyFor: a staff kind gets its body, every other kind the constant", () => {

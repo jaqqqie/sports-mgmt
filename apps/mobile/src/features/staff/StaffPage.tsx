@@ -30,7 +30,15 @@ import {
 import { useStaffNotice } from "./staffNotice";
 import { useRoles } from "./useRoles";
 import { useStaffPage } from "./useStaff";
-import { personTeamsLine, positionLabel, STAFF, TEAM_PAGE, teamsWithout } from "./wording";
+import {
+  officeRowText,
+  personTeamsLine,
+  positionLabel,
+  STAFF,
+  TEAM_PAGE,
+  teamRowSuffix,
+  teamsWithout,
+} from "./wording";
 
 type Holder = { current: unknown };
 type Mode = "role" | "team";
@@ -304,16 +312,20 @@ function RoleSection({
       ) : null}
       {people.map((p) => {
         const h = holder(`person-${p.adultId}`);
-        const line = personTeamsLine(
-          {
-            memberships: p.memberships.filter((m) => m.roleKey === role.key),
-            assignments: p.assignments.filter((a) => a.roleKey === role.key),
-          },
-          roles,
-        );
-        const alsoAdmin = p.memberships.some(
-          (m) => roles.find((r) => r.key === m.roleKey)?.isAdmin === true,
-        );
+        // An org-wide role's row says what else the person is (007); a team role's row lists its teams, then any org-wide roles.
+        const orgWide = role.scope === "org";
+        const line = orgWide
+          ? officeRowText(p, role, roles)
+          : personTeamsLine(
+              {
+                memberships: p.memberships.filter((m) => m.roleKey === role.key),
+                assignments: p.assignments.filter((a) => a.roleKey === role.key),
+              },
+              roles,
+            ) + teamRowSuffix(p, roles);
+        const alsoAdmin =
+          !orgWide &&
+          p.memberships.some((m) => roles.find((r) => r.key === m.roleKey)?.isAdmin === true);
         return (
           <ListItem
             key={p.adultId}

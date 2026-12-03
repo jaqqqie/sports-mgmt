@@ -10,8 +10,8 @@ import type { Persona } from "./harness.ts";
 import { assert, type Ctx, type Plan } from "./plans.ts";
 import { fall2027, seasonsOrg } from "./plans-004.ts";
 
-const TH = "3rd–4th";
-const K2 = "K–2nd";
+export const TH = "3rd–4th";
+export const K2 = "K–2nd";
 
 const NAMES = {
   luis: { first: "Luis", last: "Ortega" },
@@ -22,8 +22,8 @@ const NAMES = {
 } as const;
 type Who = keyof typeof NAMES;
 
-const seasonId = (c: Ctx) => c.s.seasons["Fall 2027"] as string;
-const team = (c: Ctx, name: string) => c.s.teams[name] as string;
+export const seasonId = (c: Ctx) => c.s.seasons["Fall 2027"] as string;
+export const team = (c: Ctx, name: string) => c.s.teams[name] as string;
 
 /** A harness adult with a profile and no role, kept in `c.s.people[who]`. */
 async function person(c: Ctx, who: Who): Promise<Persona> {
@@ -36,7 +36,7 @@ async function person(c: Ctx, who: Who): Promise<Persona> {
  * League HCYFL, org Chargers, Ida (EMAIL2, MFA set up) and Hal (EMAIL, co-admin) as `seasonsOrg`, then Fall 2027 with
  * the spec's eight teams: K–2nd Navy and Gold, 3rd–4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. No coaches.
  */
-async function staffWorld(c: Ctx): Promise<void> {
+export async function staffWorld(c: Ctx): Promise<void> {
   const today = await seasonsOrg(c);
   c.s.teams = {};
   c.s.people = {};
@@ -218,6 +218,7 @@ export const PLANS_006: Record<string, Plan> = {
     },
     checks: [
       async (c) => {
+        // memberOrgCount (007): orgs where I hold an active non-admin role, team-scoped or org-wide. Ray has none left.
         const me = await c.s.coach.get<{ teams: { count: number; memberOrgCount: number } }>(
           "/v1/me",
         );

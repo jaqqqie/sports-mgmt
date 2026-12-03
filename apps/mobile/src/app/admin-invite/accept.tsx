@@ -52,10 +52,13 @@ const CLOSED: Record<Closed, { testID: string; title: string; body: string }> = 
 function ClosedView({
   kind,
   teamName,
+  heldRoleLabel,
   onClose,
 }: {
   kind: Closed;
   teamName?: string | undefined;
+  /** The label of the role already held, when the lookup or the invite says which (US1-7). */
+  heldRoleLabel?: string | undefined;
   onClose: () => void;
 }) {
   const ref = useRef<ComponentRef<typeof Heading>>(null);
@@ -64,7 +67,11 @@ function ClosedView({
   return (
     <>
       <Heading ref={ref} testID={testID}>
-        {kind === "already_on_team" && teamName ? ACCEPT.alreadyOnTeam(teamName) : title}
+        {kind === "already_on_team" && teamName
+          ? ACCEPT.alreadyOnTeam(teamName)
+          : kind === "already" && heldRoleLabel
+            ? ACCEPT.alreadyHeld(heldRoleLabel)
+            : title}
       </Heading>
       <Text tone="muted">{body}</Text>
       <Button label="Close" testID="admin-accept-close" onPress={onClose} />
@@ -96,6 +103,10 @@ async function asksForAlerts(invite: Valid): Promise<boolean> {
   if (!adult) return false;
   return (await getAdultSecure(ADULT_KEYS.staffPushPromptAnswered, adult)) !== "true";
 }
+
+/** An org-wide role's ask says nothing about teams (007 R8); a team role keeps 006's. */
+const alertsVariant = (invite: Valid): "invite" | "invite_org" =>
+  invite.role.scope === "org" ? "invite_org" : "invite";
 
 /** Who invited you, to be an admin of what (FR-015), then Accept or Decline. */
 function InvitationView({
@@ -141,6 +152,8 @@ function InvitationView({
     ? `${who} invited you to be an admin of ${invite.orgName} (${invite.leagueName}).`
     : `${who} invited you to join ${invite.orgName} (${invite.leagueName}).`;
   const team = invite.team;
+  // An org-wide role that isn't the admin role (007): its description is on the role line.
+  const orgWide = !invite.role.isAdmin && invite.role.scope === "org";
   // "Coach: head coach of 3rd–4th White (Fall 2027)"; a role with no position reads "a team manager on 3rd–4th White".
   const roleLine = team
     ? ACCEPT.roleLine(
@@ -150,7 +163,9 @@ function InvitationView({
           : teamPlace(invite.role.label.toLowerCase(), null, team.name),
         team.seasonName,
       )
-    : invite.role.label;
+    : orgWide
+      ? ACCEPT.roleLineOrg(invite.role.label, invite.role.description)
+      : invite.role.label;
   const confirmFirst = "An admin of the organization confirms it’s you first.";
 
   return (
@@ -163,13 +178,15 @@ function InvitationView({
       </Heading>
       {invite.role.isAdmin ? null : <Text testID="admin-accept-role-line">{roleLine}</Text>}
       <Text tone="muted" testID="admin-accept-mfa-line">
-        {invite.role.needsMfa
-          ? invite.needsConfirmation
-            ? `${confirmFirst} Then you set up a second sign-in step, with Face ID or an authenticator app, before you see anything.`
-            : "You set up a second sign-in step next, with Face ID or an authenticator app, before you see anything."
-          : invite.needsConfirmation
-            ? `${confirmFirst} ${ACCEPT.noSecondStep}`
-            : ACCEPT.noSecondStep}
+        {invite.role.needsMfa && orgWide
+          ? ACCEPT.orgWideSecondStep
+          : invite.role.needsMfa
+            ? invite.needsConfirmation
+              ? `${confirmFirst} Then you set up a second sign-in step, with Face ID or an authenticator app, before you see anything.`
+              : "You set up a second sign-in step next, with Face ID or an authenticator app, before you see anything."
+            : invite.needsConfirmation
+              ? `${confirmFirst} ${ACCEPT.noSecondStep}`
+              : ACCEPT.noSecondStep}
       </Text>
       <View style={styles.actions}>
         <Button
@@ -255,6 +272,9 @@ export default function AcceptAdminInvite() {
   }, [alreadyAdmin, closeInvite]);
 
   const teamName = data?.state === "valid" ? data.team?.name : undefined;
+  // "You're already a registrar of this organization": the invite's role, from the lookup (already held) or the preview.
+  const heldRoleLabel =
+    data?.state === "valid" || data?.state === "already_admin" ? data.role?.label : undefined;
   // What the invite is for, from its role's definition: the words on this screen follow it (`isAdmin`, `needsMfa`, `label`).
   const role: RoleFacts | null =
     data?.state === "valid"
@@ -270,11 +290,22 @@ export default function AcceptAdminInvite() {
     return (
       <>
         <Stack.Screen options={{ title: "Invitation" }} />
-        <StaffNotificationsPrompt variant="invite" onDone={() => setOutcome("waiting")} />
+        <StaffNotificationsPrompt
+          variant={data?.state === "valid" ? alertsVariant(data) : "invite"}
+          onDone={() => setOutcome("waiting")}
+        />
       </>
     );
-  } else if (outcome) body = <ClosedView kind={outcome} teamName={teamName} onClose={close} />;
-  else if (data?.state === "valid") {
+  } else if (outcome) {
+    body = (
+      <ClosedView
+        kind={outcome}
+        teamName={teamName}
+        heldRoleLabel={heldRoleLabel}
+        onClose={close}
+      />
+    );
+  } else if (data?.state === "valid") {
     body = (
       <InvitationView
         invite={data}
@@ -293,7 +324,7 @@ export default function AcceptAdminInvite() {
           : data.state === "already_on_team"
             ? "already_on_team"
             : "invalid";
-    body = <ClosedView kind={kind} onClose={close} />;
+    body = <ClosedView kind={kind} heldRoleLabel={heldRoleLabel} onClose={close} />;
   }
 
   return (

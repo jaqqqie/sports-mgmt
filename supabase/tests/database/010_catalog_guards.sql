@@ -45,8 +45,8 @@ select enum_has_labels('app', 'notice_kind',
         'admin_invite_sent','admin_invite_revoked','admin_invite_declined','admin_acceptance_awaiting_confirmation',
         'admin_acceptance_confirmed','admin_acceptance_rejected','admin_joined','admin_removed','admin_left',
         'admin_restored','admin_mfa_enrolled','admin_mfa_reset','admin_mfa_locked_out','org_renamed','league_renamed',
-        'staff_confirmed','staff_assigned','staff_position_changed','staff_unassigned','staff_removed','staff_invite_rejected'],
-  '[FR-019, FR-024, 006 §3.8] enum notice_kind lists every notice event, the 001 ones, the fifteen admin/org ones (002 data-model §2) and the six staff ones (006)');
+        'staff_confirmed','staff_assigned','staff_position_changed','staff_unassigned','staff_removed','staff_invite_rejected','staff_role_removed'],
+  '[FR-019, FR-024, 006 §3.8] enum notice_kind lists every notice event, the 001 ones, the fifteen admin/org ones (002 data-model §2) and the seven staff ones (006 + 007 staff_role_removed)');
 select enum_has_labels('app', 'notice_audience', array['managing','guardian','subject','admin'], '[data-model 002 §2] enum notice_audience gains admin');
 select enum_has_labels('app', 'push_platform', array['ios','android'], '[data-model §2] enum push_platform');
 select enum_has_labels('app', 'push_status',
@@ -178,8 +178,8 @@ select is(tests.q($$select count(*) filter (where not p.prosecdef or p.provolati
   '[data-model 002 §6.2] the eleven admin and consent writers are SECURITY DEFINER and volatile');
 select is(tests.q($$select count(*) filter (where not p.prosecdef or p.provolatile <> 'v') || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'app'::regnamespace
-                         and p.proname in ('assign_staff','set_staff_position','unassign_staff','remove_staff','step_down')$$), '0/5',
-  '[data-model 006 §7.3] the five staff commands are SECURITY DEFINER and volatile');
+                         and p.proname in ('assign_staff','set_staff_position','unassign_staff','remove_staff','remove_person_from_staff','step_down')$$), '0/6',
+  '[data-model 006 §7.3] the six staff commands (006 five + 007 remove_person_from_staff) are SECURITY DEFINER and volatile');
 select is(tests.q($$select count(*) filter (where not p.prosecdef or p.provolatile <> 's') || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'app'::regnamespace
                          and p.proname in ('my_coached_teams','my_team_people')$$), '0/2',
@@ -273,7 +273,7 @@ select is(tests.qrows($$select n from unnest(array['me','create_adult_profile','
                            'leave_org','reset_admin_mfa','my_mfa_status','record_consent_for',
                            'create_season','update_season','archive_season','restore_season','delete_season','add_division','update_division','remove_division','org_today',
                            'add_team','update_team','archive_team','restore_team','delete_team',
-                           'assign_staff','set_staff_position','unassign_staff','remove_staff','step_down','my_coached_teams','my_team_people','role_is_admin']) n
+                           'assign_staff','set_staff_position','unassign_staff','remove_staff','remove_person_from_staff','step_down','my_coached_teams','my_team_people','role_is_admin']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = n
                                              and has_function_privilege('authenticated', p.oid, 'EXECUTE'))$$), '<none>',
   '[data-model §6.2, 002 §6.2, 004 §6.2] authenticated can execute every app command function (the 21 of 001, the 14 of 002, the 8 of 004, org_today and the 5 of 005)');
@@ -288,7 +288,7 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                               'leave_org','reset_admin_mfa','my_mfa_status','record_consent_for','admin_invite_awaiting_for_me',
                               'create_season','update_season','archive_season','restore_season','delete_season','add_division','update_division','remove_division','org_today',
                               'add_team','update_team','archive_team','restore_team','delete_team',
-                              'assign_staff','set_staff_position','unassign_staff','remove_staff','step_down','my_coached_teams','my_team_people','role_is_admin')$$), '<none>',
+                              'assign_staff','set_staff_position','unassign_staff','remove_staff','remove_person_from_staff','step_down','my_coached_teams','my_team_people','role_is_admin')$$), '<none>',
   '[FR-006, data-model 002 §6.2] authenticated can execute nothing else in app: no attestation function, no helper (app.org_activity is the one optional read; invite_effective_status is the pure helper from 001)');
 select is(tests.q($$select count(*) filter (where not has_function_privilege('authenticated', p.oid, 'EXECUTE')) || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'authz'::regnamespace$$), '0/19',

@@ -188,7 +188,8 @@ export const ApiErrorSchema = z.object({
     code: ApiErrorCodeSchema,
     message: z.string(),
     fields: z.record(z.string(), z.string()).optional(),
-    conflict: EditConflict.optional(),
+    /** 007: `current` is omitted on the two staff removals (no season to show); season and team edits still send it. */
+    conflict: EditConflict.extend({ current: EditConflict.shape.current.optional() }).optional(),
     /** `division_not_empty`: how many teams (archived included) the division still holds. */
     teamCount: z.number().int().min(1).optional(),
     /** `team_has_staff`: how many people and open invites the team still has. */

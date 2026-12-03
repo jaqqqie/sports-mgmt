@@ -1,8 +1,8 @@
 # 0015. Roles and permissions as data; every access check names a permission
 
-- Status: Proposed
+- Status: Accepted (2026-12-03: built and merged with 006 in PR #9; the 007 amendment below takes effect when 007 merges)
 - Date: 2026-12-02
-- Feature: specs/006-staff-roles
+- Feature: specs/006-staff-roles; amended by specs/007-office-staff (see "Amendment" at the end)
 - Extends: [0002](0002-tenancy-and-authorization-model.md), [0010](0010-scopes-and-admin-memberships.md) (amended by 006 to point here), [0011](0011-admin-mfa.md)
 
 ## Context
@@ -71,6 +71,17 @@ The role-shaped functions (`my_admin_org_ids*`, `my_co_admin_adult_ids`, `is_org
 - **Adding a permission** is a migration (enum label and row) plus the policies and screens that use it.
 - **Every new org-data table** gets a policy naming the permission it needs, a row in the isolation matrix (0003), and commands that start with `app.require_permission`.
 - **Giving any role `staff.manage` makes it an admin role.** 006b and later slices must not grant it to a role that shouldn't count toward the 10-admin limit and the last-admin rule.
-- **The Admin tab's MFA gate** (002) still asks every Admin-area user for MFA. A non-MFA role with an admin-area permission (a possible registrar in 006b) needs that gate to depend on the permissions held. 006b decides this.
+- **The Admin tab's MFA gate** (002) still asks every Admin-area user for MFA. A non-MFA role with an admin-area permission (a possible registrar in 006b) needs that gate to depend on the permissions held. 006b decides this. *Settled by 007, below.*
+
+## Amendment (2026-12-03, specs/007-office-staff)
+
+- **Admin-area permissions need MFA.** `app.permission` gets `check (area <> 'admin' or needs_mfa)`. 006's deferred trigger already makes a role holding an MFA permission need MFA. So every role that reaches the Admin tab needs MFA, and the gate's "always ask for MFA" is correct by construction. The gate keeps 002's rule, with no permission lookup.
+- **Registrar and treasurer** are role rows (`ops.define_role` in migration 51): org scope, `needs_mfa`, invitable, holding only `season_setup.read`. No permission was added for them. `registrations.*` and `payments.*` come with their tables, because an enum label can't be dropped once added.
+- **Admin updates go to admin roles only.** The gate's one-time admin-updates prompt and Account's toggle show only when `me.admin.receivesUpdates` is true (I hold a role with `staff.manage`).
+- **If a role without MFA ever needs the Admin tab** (a registrar without MFA, if the partners choose it), it needs:
+  1. a new permission with `area = 'admin'` and `needs_mfa = false`, which means dropping this CHECK, and
+  2. a gate that asks for MFA only when a held admin-area permission needs it (`me.admin.needsMfa`).
+
+  Both together are a product change with their own ADR amendment.
 - **RLS cost**: each policy now joins membership, role_permission and permission once per statement. The cost is unmeasured in 006's plan and measured in its verification.
 - **Identifiers keep 002's names**: invites for any role still live in `app.admin_invite` with `admin_invite.*` audit actions. History can't be renamed (Principle IV); comments and this ADR explain it.

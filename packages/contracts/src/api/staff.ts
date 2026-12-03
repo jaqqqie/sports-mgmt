@@ -141,11 +141,25 @@ export const StaffMember = z.object({
   firstName: z.string(),
   lastName: z.string(),
   isMe: z.boolean(),
-  memberships: z.array(z.object({ membershipId: Uuid, roleKey: z.string(), since: IsoDateTime })),
+  memberships: z.array(
+    z.object({
+      membershipId: Uuid,
+      roleKey: z.string(),
+      since: IsoDateTime,
+      /** 007: null unless the role needs MFA and the caller holds admin_mfa.manage in the org. */
+      secondStep: z.enum(["set_up", "not_set_up"]).nullable(),
+    }),
+  ),
   /** Non-archived seasons where they have an active assignment. */
   seasons: z.array(z.object({ season: StaffSeason, assignments: z.array(StaffAssignment) })),
-  /** removeFromStaff: staff.manage && has a non-admin membership. */
-  can: z.object({ removeFromStaff: z.boolean() }),
+  can: z.object({
+    /** staff.manage && at least one non-admin membership (006). */
+    removeFromStaff: z.boolean(),
+    /** 007: staff.manage && at least two non-admin memberships: each role card shows Remove as <role>. */
+    removeRole: z.boolean(),
+    /** 007: admin_mfa.manage && not me && some membership's secondStep === "set_up". */
+    resetSecondStep: z.boolean(),
+  }),
 });
 export type StaffMember = z.infer<typeof StaffMember>;
 
@@ -188,6 +202,13 @@ export const RemoveFromStaffRequest = z.object({
   expectedAssignmentIds: z.array(Uuid),
 });
 export type RemoveFromStaffRequest = z.infer<typeof RemoveFromStaffRequest>;
+
+/** 007: remove a person from staff (all their non-admin roles); the ids are what the confirmation named. */
+export const RemovePersonFromStaffRequest = z.object({
+  expectedMembershipIds: z.array(Uuid).min(1).max(20),
+  expectedAssignmentIds: z.array(Uuid).max(200),
+});
+export type RemovePersonFromStaffRequest = z.infer<typeof RemovePersonFromStaffRequest>;
 
 /** `TeamParams` plus the assignment (spelled out: `seasons.ts` imports this file). */
 export const StaffAssignmentParams = z.object({

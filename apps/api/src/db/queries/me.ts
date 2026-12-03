@@ -12,6 +12,7 @@ interface MeRow {
   admin_org_count: number;
   team_count: number;
   member_org_count: number;
+  receives_updates: boolean;
 }
 
 /**
@@ -25,8 +26,12 @@ export async function getMe(tx: Tx): Promise<MeResponse | null> {
            (select count(*)::int from authz.my_admin_area_org_ids()) as admin_org_count,
            (select count(*)::int from authz.my_team_ids_with('own_teams.read'::app.permission_key)) as team_count,
            (select count(distinct m.organization_id)::int
-              from app.membership m join app.role r on r.key = m.role
-             where m.adult_id = authz.current_adult_id() and m.status = 'active' and r.scope = 'team') as member_org_count
+              from app.membership m
+             where m.adult_id = authz.current_adult_id() and m.status = 'active'
+               and not app.role_is_admin(m.role)) as member_org_count,
+           exists (select 1 from app.membership m
+                    where m.adult_id = authz.current_adult_id() and m.status = 'active'
+                      and app.role_is_admin(m.role)) as receives_updates
       from app.me() m`;
   const row = rows[0];
   if (!row) return null;
@@ -45,7 +50,11 @@ export async function getMe(tx: Tx): Promise<MeResponse | null> {
     authUserId: row.auth_user_id,
     email: row.email,
     profile,
-    admin: { orgCount: row.has_profile ? row.admin_org_count : 0 },
+    admin: {
+      orgCount: row.has_profile ? row.admin_org_count : 0,
+      // 007: admin updates go only to people holding an admin role (one that can manage staff), not to office staff.
+      receivesUpdates: row.has_profile && row.receives_updates,
+    },
     teams: {
       count: row.has_profile ? row.team_count : 0,
       memberOrgCount: row.has_profile ? row.member_org_count : 0,

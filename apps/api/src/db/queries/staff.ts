@@ -316,6 +316,9 @@ interface PersonMembershipRow {
   role_key: string;
   started_at: Date;
   is_admin: boolean;
+  needs_mfa: boolean;
+  /** Only read when the caller holds `admin_mfa.manage` here (`mfa_factor` RLS); else null. */
+  has_factor: boolean | null;
 }
 
 async function membershipRows(
@@ -324,10 +327,18 @@ async function membershipRows(
   adultId: string | null,
 ): Promise<PersonMembershipRow[]> {
   const only = adultId ? tx`and m.adult_id = ${adultId}::uuid` : tx``;
+  // 007 (data-model §4): the second-step status is read in the caller's transaction, so `mfa_factor` RLS applies
+  // on top of this check; no definer function. Only the person page asks for it.
+  const canManageMfa = adultId
+    ? tx`authz.has_permission(${orgId}::uuid, 'admin_mfa.manage'::app.permission_key)`
+    : tx`false`;
   return tx<PersonMembershipRow[]>`
     select m.id as membership_id, m.adult_id, a.first_name, a.last_name,
            (m.adult_id = authz.current_adult_id()) as is_me, m.role as role_key, m.started_at,
-           app.role_is_admin(m.role) as is_admin
+           app.role_is_admin(m.role) as is_admin, r.needs_mfa,
+           case when ${canManageMfa}
+                then exists (select 1 from app.mfa_factor f where f.adult_id = m.adult_id and f.status = 'active')
+           end as has_factor
       from app.membership m
       join app.adult a on a.id = m.adult_id
       join app.role r on r.key = m.role
@@ -409,6 +420,8 @@ export async function staffMember(
   );
   const manage = await tx<{ usable: boolean }[]>`
     select authz.has_permission(${orgId}::uuid, 'staff.manage'::app.permission_key) as usable`;
+  const canManage = manage[0]?.usable === true;
+  const nonAdmin = memberships.filter((m) => !m.is_admin).length;
   const seasonsOut = seasons
     .map((season) => ({
       season,
@@ -424,9 +437,17 @@ export async function staffMember(
       membershipId: m.membership_id,
       roleKey: m.role_key,
       since: m.started_at.toISOString(),
+      secondStep:
+        !m.needs_mfa || m.has_factor === null ? null : m.has_factor ? "set_up" : "not_set_up",
     })),
     seasons: seasonsOut,
-    can: { removeFromStaff: manage[0]?.usable === true && memberships.some((m) => !m.is_admin) },
+    can: {
+      removeFromStaff: canManage && nonAdmin >= 1,
+      // 007: each role card offers Remove as <role> only while there is another role to keep.
+      removeRole: canManage && nonAdmin >= 2,
+      resetSecondStep:
+        !first.is_me && memberships.some((m) => m.needs_mfa && m.has_factor === true),
+    },
   };
 }
 
@@ -492,4 +513,57 @@ export async function removeFromStaff(
   expectedAssignmentIds: string[],
 ): Promise<void> {
   await tx`select app.remove_staff(${orgId}::uuid, ${membershipId}::uuid, ${expectedAssignmentIds}::uuid[])`;
+}
+
+/**
+ * 007: ends every non-admin membership and assignment of one person in one entry. SM022 (the sets differ from what
+ * the admin saw) and SM023 (none left) come back as database errors; the route maps them.
+ */
+export async function removePersonFromStaff(
+  tx: Tx,
+  orgId: string,
+  adultId: string,
+  expected: { expectedMembershipIds: string[]; expectedAssignmentIds: string[] },
+): Promise<void> {
+  await tx`select app.remove_person_from_staff(
+    ${orgId}::uuid, ${adultId}::uuid, ${expected.expectedMembershipIds}::uuid[], ${expected.expectedAssignmentIds}::uuid[])`;
+}
+
+/**
+ * Who last changed this person's roles or teams in the org, and when (ADR 0014): the newest staff-change entry
+ * about them there (`staff.*`, or `admin_invite.confirmed`), never MFA or invite-lifecycle entries.
+ * Read in a second transaction after SM022 aborted the first. Null when no entry names them.
+ */
+export async function lastChangeToPerson(
+  tx: Tx,
+  orgId: string,
+  adultId: string,
+): Promise<{ changedBy: { name: string; isMe: boolean } | null; changedAt: string } | null> {
+  const rows = await tx<{ occurred_at: Date; name: string | null; is_me: boolean }[]>`
+    select e.occurred_at,
+           coalesce((select a.first_name || ' ' || a.last_name from app.adult a where a.id = e.actor_adult_id),
+                    e.actor_display_name) as name,
+           (e.actor_adult_id = authz.current_adult_id()) as is_me
+      from audit.entry e
+     where e.organization_ids @> array[${orgId}::uuid] and e.subject_adult_id = ${adultId}::uuid
+       and e.actor_kind = 'adult'
+       and (e.action like 'staff.%' or e.action = 'admin_invite.confirmed')
+     order by e.id desc limit 1`;
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    changedBy: r.name === null ? null : { name: r.name, isMe: r.is_me },
+    changedAt: r.occurred_at.toISOString(),
+  };
+}
+
+/** The person a membership belongs to, for the conflict lookup; null when unknown here. */
+export async function membershipAdult(
+  tx: Tx,
+  orgId: string,
+  membershipId: string,
+): Promise<string | null> {
+  const rows = await tx<{ adult_id: string }[]>`
+    select adult_id from app.membership where id = ${membershipId}::uuid and organization_id = ${orgId}::uuid`;
+  return rows[0]?.adult_id ?? null;
 }

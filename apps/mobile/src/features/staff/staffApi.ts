@@ -1,5 +1,6 @@
 import {
   type RemoveFromStaffRequest,
+  type RemovePersonFromStaffRequest,
   RolesResponse,
   SeasonDetail,
   type StaffAssignRequest,
@@ -17,7 +18,7 @@ const team = (orgId: string, seasonId: string, teamId: string) =>
 /**
  * The 006 staff endpoints (contracts/api.md "Staff routes"), beside `adminApi` and `teamsApi`. Staff writes on a team are
  * addressed under the season, like 005's team routes, and answer the whole `SeasonDetail` (`useStaffCache(orgId).changed`);
- * a `409 edit_conflict` carries `conflict` (with `current`) except on `removeFromStaff`, whose caller refetches the person.
+ * a `409 edit_conflict` carries `conflict` (with `current`) except on the two removals, whose caller refetches the person.
  * Invites are `adminApi.createInvite` (its body carries `roleKey`, `teamId`, `position`).
  */
 export const staffApi = {
@@ -52,10 +53,14 @@ export const staffApi = {
       body: { expectedVersion },
       response: SeasonDetail,
     }),
-  removeFromStaff: (orgId: string, membershipId: string, expectedAssignmentIds: string[]) => {
+  /** Remove as <role>: ends one membership (006's route, 007's "Remove as"). */
+  removeRole: (orgId: string, membershipId: string, expectedAssignmentIds: string[]) => {
     const body: RemoveFromStaffRequest = { expectedAssignmentIds };
     return request("POST", `${org(orgId)}/memberships/${enc(membershipId)}/remove-from-staff`, {
       body,
     });
   },
+  /** Remove from staff: every non-admin membership and assignment in one write (007). */
+  removePersonFromStaff: (orgId: string, adultId: string, body: RemovePersonFromStaffRequest) =>
+    request("POST", `${org(orgId)}/people/${enc(adultId)}/remove-from-staff`, { body }),
 };

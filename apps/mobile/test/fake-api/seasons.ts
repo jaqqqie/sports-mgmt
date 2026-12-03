@@ -71,21 +71,57 @@ const lower = (s: string) => s.toLowerCase();
 const activeCount = (d: Division): number => d.teams.filter((t) => t.archived === null).length;
 
 /** A team's `can` from its own state and the season's (contracts/api.md "Shared shapes"). */
-export function teamCan(team: Pick<Team, "archived">, seasonArchived: boolean): Team["can"] {
+export function teamCan(
+  team: Pick<Team, "archived">,
+  seasonArchived: boolean,
+  grants: Grants = ALL_GRANTS,
+): Team["can"] {
   const open = !seasonArchived && team.archived === null;
   return {
-    edit: open,
-    archive: open,
-    delete: open,
-    restore: !seasonArchived && team.archived !== null,
-    addStaff: open,
+    edit: open && grants.manage,
+    archive: open && grants.manage,
+    delete: open && grants.manage,
+    restore: !seasonArchived && team.archived !== null && grants.manage,
+    addStaff: open && grants.staffManage,
   };
 }
 
+/** What the caller's permissions in the org change in a season's answer (007): `can.*` follow `season_setup.manage`, `staff` follows `staff.read`. */
+export interface Grants {
+  manage: boolean;
+  staffRead: boolean;
+  staffManage: boolean;
+}
+export const ALL_GRANTS: Grants = { manage: true, staffRead: true, staffManage: true };
+export const grantsOf = (perms: readonly string[] | undefined): Grants =>
+  perms
+    ? {
+        manage: perms.includes("season_setup.manage"),
+        staffRead: perms.includes("staff.read"),
+        staffManage: perms.includes("staff.manage"),
+      }
+    : ALL_GRANTS;
+/** The permissions the caller holds in the org a season belongs to (all of them when the season is in no org of the world). */
+export function grantsFor(w: AdminWorld, season: SeasonDetail): Grants {
+  for (const [orgId, list] of Object.entries(w.seasons ?? {})) {
+    if (list.includes(season)) return grantsOf(w.orgs.find((o) => o.id === orgId)?.permissions);
+  }
+  return ALL_GRANTS;
+}
+
 /** A division as the API answers it: teams in name order with their `can`, counts and the division's `can`. */
-export function deriveDivision(division: Division, seasonArchived: boolean): Division {
+export function deriveDivision(
+  division: Division,
+  seasonArchived: boolean,
+  grants: Grants = ALL_GRANTS,
+): Division {
   const teams = division.teams
-    .map((t) => ({ ...t, divisionId: division.id, can: teamCan(t, seasonArchived) }))
+    .map((t) => ({
+      ...t,
+      divisionId: division.id,
+      staff: grants.staffRead ? t.staff : null,
+      can: teamCan(t, seasonArchived, grants),
+    }))
     .sort((a, b) => compareTeamNames({ id: a.id, name: a.name }, { id: b.id, name: b.name }));
   const archivedTeamCount = teams.filter((t) => t.archived !== null).length;
   return {
@@ -94,17 +130,23 @@ export function deriveDivision(division: Division, seasonArchived: boolean): Div
     teamCount: teams.length - archivedTeamCount,
     archivedTeamCount,
     can: {
-      addTeam: !seasonArchived && teams.length < TEAM_LIMITS.maxPerDivision,
-      edit: !seasonArchived,
-      remove: !seasonArchived,
+      addTeam: grants.manage && !seasonArchived && teams.length < TEAM_LIMITS.maxPerDivision,
+      edit: grants.manage && !seasonArchived,
+      remove: grants.manage && !seasonArchived,
     },
   };
 }
 
 /** A season as the API answers it: status, `today`, `can`, `limits`, division and team order, counts recomputed. */
-export function present(season: SeasonDetail, today: string): SeasonDetail {
+export function present(
+  season: SeasonDetail,
+  today: string,
+  grants: Grants = ALL_GRANTS,
+): SeasonDetail {
   const archived = season.archived !== null;
-  const divisions = season.divisions.map((d) => deriveDivision(d, archived)).sort(compareDivisions);
+  const divisions = season.divisions
+    .map((d) => deriveDivision(d, archived, grants))
+    .sort(compareDivisions);
   return {
     ...season,
     divisions,
@@ -117,11 +159,11 @@ export function present(season: SeasonDetail, today: string): SeasonDetail {
       maxStaffPerTeam: STAFF_LIMITS.maxPerTeam,
     },
     can: {
-      edit: !archived,
-      addDivision: !archived && divisions.length < SEASON_LIMITS.maxDivisions,
-      archive: !archived,
-      restore: archived,
-      delete: !archived && divisions.length === 0,
+      edit: grants.manage && !archived,
+      addDivision: grants.manage && !archived && divisions.length < SEASON_LIMITS.maxDivisions,
+      archive: grants.manage && !archived,
+      restore: grants.manage && archived,
+      delete: grants.manage && !archived && divisions.length === 0,
     },
   };
 }
@@ -172,7 +214,7 @@ export function conflictReply(
         conflict: {
           changedBy: who.updatedBy,
           changedAt: who.updatedAt,
-          current: present(season, todayOf(adminOf(world))),
+          current: present(season, todayOf(adminOf(world)), grantsFor(adminOf(world), season)),
         },
       },
     },
@@ -386,7 +428,7 @@ export function createSeasonsFake(world: FakeWorld): SeasonsFake {
         ? {
             changedBy: null,
             changedAt: nowIso(),
-            current: present(season, todayOf(adminOf(world))),
+            current: present(season, todayOf(adminOf(world)), grantsFor(adminOf(world), season)),
           }
         : undefined;
     },
@@ -432,7 +474,7 @@ export function installSeasons(t: RouteTable): void {
   };
   const isReply = (x: Located | Reply): x is Reply => "status" in x;
   const answer = (l: Located, status: 200 | 201 = 200): Reply => {
-    const body = present(l.season, l.today);
+    const body = present(l.season, l.today, grantsFor(l.w, l.season));
     return status === 201 ? created(body) : ok(body);
   };
   const touch = (

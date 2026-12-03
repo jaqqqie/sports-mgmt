@@ -44,3 +44,8 @@
 - The RP ID is the links domain: choosing the real domain (decision D1) must happen before real admins enrol, because changing it orphans every passkey.
 - Hosted projects must enable WebAuthn and TOTP MFA and set the RP settings in the dashboard (release blocker; plan availability unverified).
 - Treasurer (004) and league admin (005) reuse this unchanged through `app.role_requires_mfa`.
+
+## Amendment (2026-12-03, specs/007-office-staff)
+
+- **One factor per person serves every club.** Registrar and treasurer need the second step too (007). A person's factor serves every org where they hold a role that needs MFA, so any of those orgs' admins with `admin_mfa.manage` may reset it (unchanged from 002, where an admin of two orgs already worked so), and the reset signs the person out everywhere.
+- **The acting admin's name stays in the acting org.** MFA notices and activity in an org where the acting admin never held a membership read "An admin of another organization reset the second sign-in step for Tom Becker". The other orgs are still told, so their audit trail of who lost access stays complete (`app.notify_subject_orgs_admins`, migration 55; the org activity query). User ruling on the 007 security review.

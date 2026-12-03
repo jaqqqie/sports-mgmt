@@ -178,9 +178,12 @@ export function CoachSheet({
   };
   const failed = (error: unknown) => {
     setConfirm(null);
-    if (isApiError(error, "edit_conflict") && error.conflict) {
-      setConflict({ changedBy: error.conflict.changedBy, changedAt: error.conflict.changedAt });
-      cache.conflicted(error.conflict);
+    if (isApiError(error, "edit_conflict") && error.editConflict) {
+      setConflict({
+        changedBy: error.editConflict.changedBy,
+        changedAt: error.editConflict.changedAt,
+      });
+      cache.conflicted(error.editConflict);
     } else if (isApiError(error, "gone")) {
       const text = SHEET_TEXT.gone(name);
       postTeamNotice(team.id, text);

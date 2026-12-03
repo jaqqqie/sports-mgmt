@@ -91,7 +91,14 @@ const world = () => {
       fall26(),
     ],
     org2: [coltsSeason()],
-    chargersOver: { permissions: ["season_setup.read", "staff.read", "staff.manage"] as never },
+    chargersOver: {
+      permissions: [
+        "season_setup.read",
+        "season_setup.manage",
+        "staff.read",
+        "staff.manage",
+      ] as never,
+    },
   });
   return {
     ...w,

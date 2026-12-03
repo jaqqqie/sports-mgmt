@@ -3,7 +3,7 @@
 -- 'guardian_notices'; the dispatcher checks the purpose of the notice it is about to send. Source: data-model 002 §2,
 -- §3.11 (notice_purpose), §6.3 (record_consent_for, replaced dispatch_claim); 001 §3.10, §3.11; contracts/push.md.
 begin;
-select plan(73);
+select plan(74);
 
 select tests.seed_world_or_diag();
 select tests.err($$delete from app.push_outbox$$);   -- the seed queued admin notices for dana's phone; start from an empty queue
@@ -13,7 +13,7 @@ select tests.err($$delete from app.push_outbox$$);   -- the seed queued admin no
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select p.provolatile::text from pg_proc p where p.oid = 'app.notice_purpose(app.notice_kind)'::regprocedure$$), 'i',
   '[data-model 002 §6.1] app.notice_purpose is immutable');
-select is(tests.q($$select count(*) from unnest(enum_range(null::app.notice_kind))$$), '33', '[FR-019, 006 §2] 33 notice kinds: 12 from 001, 15 admin or org kinds and 6 staff kinds');
+select is(tests.q($$select count(*) from unnest(enum_range(null::app.notice_kind))$$), '34', '[FR-019, 006 §2, 007] 34 notice kinds: 12 from 001, 15 admin or org kinds and 7 staff kinds');
 select is(app_purpose, case when k ~ '^admin_' or k in ('org_renamed', 'league_renamed') then 'admin_notices' when k ~ '^staff_' then 'staff_notices' else 'guardian_notices' end,
           format('[FR-020, Principle VII] notice kind %s belongs to purpose %s', k, case when k ~ '^admin_' or k in ('org_renamed', 'league_renamed') then 'admin_notices' when k ~ '^staff_' then 'staff_notices' else 'guardian_notices' end))
   from (select k::text as k, tests.q(format('select app.notice_purpose(%L::app.notice_kind)::text', k)) as app_purpose

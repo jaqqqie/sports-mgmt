@@ -3,6 +3,7 @@ import {
   OrgIdParams,
   PersonParams,
   RemoveFromStaffRequest,
+  RemovePersonFromStaffRequest,
   StaffAssignmentParams,
   StaffAssignRequest,
   StaffPositionRequest,
@@ -19,6 +20,7 @@ import {
   assignStaff,
   listRoles,
   removeFromStaff,
+  removePersonFromStaff,
   requireAssignmentOnTeam,
   setStaffPosition,
   staffMember,
@@ -28,7 +30,7 @@ import {
 import { requireTeamInSeason } from "../db/queries/teams.js";
 import type { AppDeps } from "../deps.js";
 import { ApiProblem, parseJson, parseWith } from "../middleware/errors.js";
-import { withConflict } from "./withConflict.js";
+import { withConflict, withPersonConflict } from "./withConflict.js";
 
 /**
  * contracts/api.md "Staff routes". Reads open `staff.read`; writes open `staff.manage`; the commands repeat the gate
@@ -132,13 +134,28 @@ export function staffRoutes(deps: AppDeps): Hono<AppEnv> {
     return c.json(detail);
   });
 
-  // No season in the path, so a stale list of teams is a plain `409 edit_conflict` and the app refetches the person.
+  // 007 (plan Q3): this is now "Remove as": it ends ONE role membership, and its assignments, and nothing else.
+  // No season in the path, so a stale list of teams is `409 edit_conflict` with who and when (ADR 0014); the app
+  // refetches the person.
   app.post("/admin/orgs/:orgId/memberships/:membershipId/remove-from-staff", async (c) => {
     const { orgId, membershipId } = parseWith(MembershipParams, c.req.param());
     const { expectedAssignmentIds } = await parseJson(c, RemoveFromStaffRequest);
-    await asCaller(deps.sql, c, async (tx) => {
+    await withPersonConflict(deps, c, { orgId, adultId: null, membershipId }, async (tx) => {
       await requirePermission(tx, orgId, "staff.manage");
       await removeFromStaff(tx, orgId, membershipId, expectedAssignmentIds);
+    });
+    deps.kickDispatcher();
+    return c.body(null, 204);
+  });
+
+  // 007: "Remove from staff" over every non-admin role of the person, in one entry and one notice. 410 when there
+  // is none left (SM023), 409 when the roles or teams differ from what the admin saw (SM022).
+  app.post("/admin/orgs/:orgId/people/:adultId/remove-from-staff", async (c) => {
+    const { orgId, adultId } = parseWith(PersonParams, c.req.param());
+    const body = await parseJson(c, RemovePersonFromStaffRequest);
+    await withPersonConflict(deps, c, { orgId, adultId }, async (tx) => {
+      await requirePermission(tx, orgId, "staff.manage");
+      await removePersonFromStaff(tx, orgId, adultId, body);
     });
     deps.kickDispatcher();
     return c.body(null, 204);

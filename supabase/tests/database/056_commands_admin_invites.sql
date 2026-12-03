@@ -60,7 +60,7 @@ select is(tests.err_as('hal_nocheck', $$select app.create_admin_invite(tests.org
 -- 2. lookup_admin_invite (FR-014, FR-015, US1-1, US2-4)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select pg_get_function_result('app.lookup_admin_invite(bytea)'::regprocedure)$$),
-  'TABLE(state text, invite_id uuid, inviter_kind app.admin_inviter_kind, inviter_first_name text, org_name text, league_name text, needs_confirmation boolean, role_key text, role_label text, role_needs_mfa boolean, team_name text, season_name text, position_label text)',
+  'TABLE(state text, invite_id uuid, inviter_kind app.admin_inviter_kind, inviter_first_name text, org_name text, league_name text, needs_confirmation boolean, role_key text, role_label text, role_needs_mfa boolean, role_is_admin boolean, team_name text, season_name text, position_label text)',
   '[FR-015, 006 §7.3] lookup returns who invited, the org name, the league name, whether a confirmation follows, and the invited role with its team and position labels: nothing else');
 select tests.err($$select ops.create_org(tests.league_id('HCYFL'), 'Fresh')$$);
 select tests.err($$select tests.op_invite('Fresh', 'fa')$$);

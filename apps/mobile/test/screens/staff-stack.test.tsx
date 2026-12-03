@@ -116,7 +116,8 @@ const world = () => {
     },
   };
 };
-const removePath = `/v1/admin/orgs/${ORG1}/memberships/${MEM}/remove-from-staff`;
+// 007: Remove from staff is the person route (the membership route is now Remove as).
+const removePath = `/v1/admin/orgs/${ORG1}/people/${KENDRA}/remove-from-staff`;
 
 /** The route params a recorded href stands for (the path ids are in the href, the rest in its query). */
 function teamParams(href: string): Record<string, string> {

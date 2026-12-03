@@ -49,6 +49,7 @@ import {
   SeasonDetail,
   SeasonsSummary,
   SeasonUpdateRequest,
+  STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION,
   STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION,
   STAFF_PUSH_CONSENT_WORDING_VERSION,
   Team,
@@ -100,7 +101,7 @@ describe("account [FR-006]", () => {
       authUserId: u(1),
       email: "a@b.co",
       profile: null,
-      admin: { orgCount: 0 },
+      admin: { orgCount: 0, receivesUpdates: false },
       teams: { count: 0, memberOrgCount: 0 },
     };
     expect(MeResponse.parse(a)).toEqual(a);
@@ -279,7 +280,7 @@ describe("notices [FR-024] [FR-025]", () => {
     ).toBe(true);
   });
   it("002: kinds, admin audience, new params and targets", () => {
-    expect(NOTICE_KINDS).toHaveLength(33);
+    expect(NOTICE_KINDS).toHaveLength(34);
     expect(NOTICE_KINDS.slice(12)[0]).toBe("admin_invite_sent");
     expect(NOTICE_KINDS.slice(26, 27)).toEqual(["league_renamed"]);
     expect(NOTICE_KINDS.slice(27)).toEqual([
@@ -289,6 +290,7 @@ describe("notices [FR-024] [FR-025]", () => {
       "staff_unassigned",
       "staff_removed",
       "staff_invite_rejected",
+      "staff_role_removed",
     ]);
     const a = {
       ...n,
@@ -335,6 +337,12 @@ describe("notices [FR-024] [FR-025]", () => {
       target: { type: "my_team", teamId: u(7) },
     };
     expect(NoticeItem.parse(k)).toEqual(k);
+    const office = {
+      ...k,
+      kind: "staff_removed",
+      params: { actorName: "Dana Whitfield", orgName: "Chargers", roleLabel: null, needsMfa: true },
+    };
+    expect(NoticeItem.parse(office)).toEqual(office);
     const m = { ...k, kind: "staff_unassigned", target: { type: "my_teams" } };
     expect(NoticeItem.parse(m)).toEqual(m);
     expect(NoticeItem.safeParse({ ...k, target: { type: "my_team" } }).success).toBe(false);
@@ -392,6 +400,7 @@ describe("push registrations and health", () => {
   it("006: staff_notices consent accepts both wording versions, yes or no", () => {
     expect(STAFF_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.v1");
     expect(STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite.v1");
+    expect(STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite_org.v1");
     const base = {
       installationId: u(1),
       channel: "push",
@@ -401,6 +410,7 @@ describe("push registrations and health", () => {
     for (const consentWordingVersion of [
       STAFF_PUSH_CONSENT_WORDING_VERSION,
       STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION,
+      STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION,
     ]) {
       for (const granted of [true, false]) {
         const r = { ...base, granted, consentWordingVersion };
@@ -572,7 +582,14 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
       orgName: "Chargers",
       leagueName: "HCYFL",
       needsConfirmation: false,
-      role: { key: "org_admin", label: "Admin", needsMfa: true, isAdmin: true },
+      role: {
+        key: "org_admin",
+        label: "Admin",
+        description: "Runs the organization.",
+        needsMfa: true,
+        isAdmin: true,
+        scope: "org",
+      },
       team: null,
     };
     expect(AdminInviteLookupResponse.parse(v)).toEqual(v);
@@ -581,6 +598,15 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
     for (const state of ["invalid", "already_admin", "own_invite", "already_on_team"]) {
       expect(AdminInviteLookupResponse.parse({ state })).toEqual({ state });
     }
+    const held = {
+      state: "already_admin",
+      role: { key: "registrar", label: "Registrar", isAdmin: false },
+    };
+    expect(AdminInviteLookupResponse.parse(held)).toEqual(held);
+    expect(
+      AdminInviteLookupResponse.safeParse({ state: "already_admin", role: { key: "registrar" } })
+        .success,
+    ).toBe(false);
     expect(AdminInviteLookupResponse.safeParse({ state: "other" }).success).toBe(false);
   });
   it("invite lookup 'valid' carries the role and team (006)", () => {
@@ -591,13 +617,27 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
       orgName: "Chargers",
       leagueName: "HCYFL",
       needsConfirmation: true,
-      role: { key: "coach", label: "Coach", needsMfa: false, isAdmin: false },
+      role: {
+        key: "coach",
+        label: "Coach",
+        description: "Coaches a team.",
+        needsMfa: false,
+        isAdmin: false,
+        scope: "team",
+      },
       team: { name: "3rd–4th White", seasonName: "Fall 2027", positionLabel: "Head coach" },
     };
     expect(AdminInviteLookupResponse.parse(v)).toEqual(v);
     const admin = {
       ...v,
-      role: { key: "org_admin", label: "Admin", needsMfa: true, isAdmin: true },
+      role: {
+        key: "org_admin",
+        label: "Admin",
+        description: "Runs the organization.",
+        needsMfa: true,
+        isAdmin: true,
+        scope: "org",
+      },
       team: null,
     };
     expect(AdminInviteLookupResponse.parse(admin)).toEqual(admin);
@@ -644,17 +684,40 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
     const { permissions: _p, ...noPermissions } = org;
     expect(OrgsResponse.safeParse({ orgs: [noPermissions] }).success).toBe(false);
   });
+  it("org activity: staff carries roles[] and teams[].roleKey (007)", () => {
+    const staff = {
+      role: { key: "coach", label: "Coach" },
+      position: null,
+      swappedWith: null,
+      teams: [{ name: "K–2nd Navy", roleKey: "coach" }],
+      roles: [
+        { key: "registrar", label: "Registrar", scope: "org" },
+        { key: "coach", label: "Coach", scope: "team" },
+      ],
+      noTeam: false,
+      isAdminRole: false,
+      hasPositions: true,
+      scope: "team",
+    };
+    const item = { ...activity, action: "staff.removed", staff };
+    const r = { items: [item], nextCursor: null };
+    expect(OrgActivityResponse.parse(r)).toEqual(r);
+    const { roles: _r, ...old } = staff;
+    const o = { items: [{ ...item, staff: { ...old, teams: [{ name: "A" }] } }], nextCursor: null };
+    expect(OrgActivityResponse.parse(o)).toEqual(o);
+  });
   it("org activity: only org audit actions; actors", () => {
     const r = { items: [activity], nextCursor: null };
     expect(OrgActivityResponse.parse(r)).toEqual(r);
-    expect(ORG_AUDIT_ACTIONS).toHaveLength(38);
-    expect(ORG_AUDIT_ACTIONS.slice(-6)).toEqual([
+    expect(ORG_AUDIT_ACTIONS).toHaveLength(39);
+    expect(ORG_AUDIT_ACTIONS.slice(-7)).toEqual([
       "admin_invite.closed_already_on_team",
       "staff.assigned",
       "staff.position_changed",
       "staff.unassigned",
       "staff.stepped_down",
       "staff.removed",
+      "staff.role_removed",
     ]);
     expect(
       OrgActivityResponse.safeParse({
@@ -662,7 +725,11 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
         nextCursor: null,
       }).success,
     ).toBe(false);
-    for (const actor of [{ kind: "adult", name: "Hal Ng", isMe: false }, { kind: "system" }]) {
+    for (const actor of [
+      { kind: "adult", name: "Hal Ng", isMe: false },
+      { kind: "system" },
+      { kind: "elsewhere" },
+    ]) {
       expect(
         OrgActivityResponse.safeParse({ items: [{ ...activity, actor }], nextCursor: null })
           .success,
@@ -860,11 +927,16 @@ describe("seasons and divisions [004]", () => {
     expect(CopySourcesResponse.parse({ items: [], preselectedId: null }).items).toEqual([]);
   });
 
-  it("edit conflict carries the current season; the changer may be unknown", () => {
+  it("edit conflict carries the current season; the changer may be unknown", async () => {
+    const { ApiErrorSchema } = await import("../src/errors.js");
     const c = { changedBy: by, changedAt: at, current: detail };
     expect(EditConflict.parse(c)).toEqual(c);
     expect(EditConflict.safeParse({ ...c, changedBy: null }).success).toBe(true);
     expect(EditConflict.safeParse({ ...c, current: undefined }).success).toBe(false);
+    // 007: on the error envelope the two staff removals omit `current` (no season to show).
+    const bare = { changedBy: by, changedAt: at };
+    const e = { error: { code: "edit_conflict", message: "x", conflict: bare } };
+    expect(ApiErrorSchema.parse(e)).toEqual(e);
   });
 
   const create = {

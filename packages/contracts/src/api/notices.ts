@@ -37,6 +37,7 @@ export const NOTICE_KINDS = [
   "staff_unassigned",
   "staff_removed",
   "staff_invite_rejected",
+  "staff_role_removed",
 ] as const;
 export const NoticeKind = z.enum(NOTICE_KINDS);
 export type NoticeKind = z.infer<typeof NoticeKind>;
@@ -57,7 +58,8 @@ export const NoticeParams = z.strictObject({
   newName: z.string().optional(),
   method: MfaMethod.optional(),
   actorKind: z.enum(["adult", "operator"]).optional(),
-  roleLabel: z.string().optional(),
+  /** `null` on `staff_removed` from Remove from staff (several roles, no single label). */
+  roleLabel: z.string().nullable().optional(),
   teamName: z.string().optional(),
   seasonName: z.string().optional(),
   positionLabel: z.string().optional(),
@@ -65,6 +67,12 @@ export const NoticeParams = z.strictObject({
   position: TeamPosition.nullable().optional(),
   /** True when the notice is about the admin role. Absent on older notices: 002's sentence. */
   isAdminRole: z.boolean().optional(),
+  /** 007: on `staff_confirmed`, whether the role needs a second sign-in step. */
+  needsMfa: z.boolean().optional(),
+  /** 007: true when the acting admin never belonged to the recipient's org; `actorName` is then absent. */
+  actorElsewhere: z.boolean().optional(),
+  /** 007: on an org-wide `staff_confirmed`, "org". Absent on 006's team notices. */
+  scope: z.enum(["org", "team"]).optional(),
 });
 export type NoticeParams = z.infer<typeof NoticeParams>;
 

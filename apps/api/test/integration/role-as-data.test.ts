@@ -202,9 +202,12 @@ describe("[SC-005, FR-008] an org-scoped role with an admin-area permission: mat
     const season = `/v1/admin/orgs/${o}/seasons/${sw.seasonId}`;
     // not enrolled yet: the permission needs the second step -> 403, never data
     expectError(await viewer.get(season), 403, "mfa_required");
-    expect((await viewer.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount).toBe(
-      1,
-    );
+    const me = (
+      await viewer.get<{ admin: { orgCount: number; receivesUpdates: boolean } }>("/v1/me")
+    ).body;
+    expect(me.admin.orgCount).toBe(1);
+    // 007: a non-admin role never receives admin updates, whatever its permissions
+    expect(me.admin.receivesUpdates).toBe(false);
     await enrollMfa(viewer);
     expect((await viewer.get(season)).status).toBe(200);
     const detail = await orgDetail(viewer, o);
@@ -363,7 +366,7 @@ describe("[FR-004, US5-3] a role holding a permission that needs MFA must need M
     expect(await w.sql("select 1 from app.role where key = $1", [key])).toEqual([]);
   });
 
-  it("org admin and treasurer must always need MFA, whatever permissions they hold (constitution), pinned before treasurer exists", async () => {
+  it("org admin and treasurer must always need MFA, whatever permissions they hold (constitution, 007: treasurer exists)", async () => {
     await refused(() =>
       defineTestRole(w, {
         key: "org_admin",
@@ -375,17 +378,10 @@ describe("[FR-004, US5-3] a role holding a permission that needs MFA must need M
         permissions: [],
       }),
     );
-    await refused(() =>
-      defineTestRole(w, {
-        key: "treasurer",
-        label: "Treasurer",
-        pluralLabel: "Treasurers",
-        description: "x",
-        scope: "org",
-        needsMfa: false,
-        permissions: [],
-      }),
-    );
+    // The treasurer is a real row now: the pin is an UPDATE of that row, which the role definition check refuses
+    // because the role holds season_setup.read (an admin-area permission). `define_role` is not used: with no
+    // permissions it would rewrite the real treasurer for every later test.
+    await refused(() => w.sql("update app.role set needs_mfa = false where key = 'treasurer'"));
     expect(await w.sql("select 1 from app.role where key = 'treasurer' and not needs_mfa")).toEqual(
       [],
     );

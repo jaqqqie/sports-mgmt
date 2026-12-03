@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useReducer, useState } from "react";
 import { ActivityIndicator } from "react-native";
+import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { ADULT_KEYS, getAdultSecure } from "@/auth/secure-storage";
 import { currentAdultId } from "@/auth/session";
@@ -58,8 +59,11 @@ export function AdminGate({ children }: { children: ReactNode }) {
     queryFn: mfaApi.status,
     retry: retryTransient,
   });
+  const me = useQuery({ queryKey: queryKeys.me, queryFn: api.me, retry: retryTransient });
   const state = gateStateFor({
-    status: status.data,
+    // Until `me` is read the gate can't tell whether to ask the admin-updates prompt: it stays loading.
+    status: me.data ? status.data : undefined,
+    receivesUpdates: me.data?.admin.receivesUpdates ?? false,
     promptAnswered: flags ? flags.promptAnswered : null,
     now,
   });
@@ -85,12 +89,15 @@ export function AdminGate({ children }: { children: ReactNode }) {
 
   switch (state.name) {
     case "loading":
-      if (status.isError) {
+      if (status.isError || me.isError) {
         return (
           <Screen scroll testID="admin-gate-error">
             <StatusBarSpacer />
             <Heading level="display">Admin</Heading>
-            <LoadError error={status.error} onRetry={() => void status.refetch()} />
+            <LoadError
+              error={status.error ?? me.error}
+              onRetry={() => void Promise.all([status.refetch(), me.refetch()])}
+            />
           </Screen>
         );
       }

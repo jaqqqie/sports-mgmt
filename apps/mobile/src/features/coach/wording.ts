@@ -54,6 +54,12 @@ export const INVITE_ALERTS_PROMPT = {
   body: "We'll tell you on this phone when an admin confirms you, adds you to a team, changes your position or removes you. Alerts never include names or team names. You can turn them off in Account.",
 } as const;
 
+/** The alerts ask right after Accept of an org-wide role (wording version `push.staff_notices.invite_org.v1`, 007): no teams. */
+export const INVITE_ORG_ALERTS_PROMPT = {
+  title: "Want a heads-up when an admin confirms you?",
+  body: "We'll tell you on this phone when an admin confirms you or removes you. Alerts never include names. You can turn them off in Account.",
+} as const;
+
 /** The alerts ask on the first Teams-tab open (wording version `push.staff_notices.v1`). */
 export const TEAMS_PROMPT = {
   title: "Get alerts about your teams?",

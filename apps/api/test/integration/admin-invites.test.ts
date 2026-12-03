@@ -65,7 +65,14 @@ describe("the operator's first-admin invite [US1-1, US1-2, FR-015]", () => {
       orgName: org.orgName,
       leagueName: org.leagueName,
       needsConfirmation: false,
-      role: { key: "org_admin", label: "Admin", needsMfa: true, isAdmin: true },
+      role: {
+        key: "org_admin",
+        label: "Admin",
+        description: "Everything: seasons, teams, people and settings. Needs the Face ID step.",
+        needsMfa: true,
+        isAdmin: true,
+        scope: "org",
+      },
       team: null,
     });
   });
@@ -223,7 +230,14 @@ describe("a co-admin invite, invitee side [US2-2, FR-015, FR-016]", () => {
       orgName: org.orgName,
       leagueName: org.leagueName,
       needsConfirmation: true,
-      role: { key: "org_admin", label: "Admin", needsMfa: true, isAdmin: true },
+      role: {
+        key: "org_admin",
+        label: "Admin",
+        description: "Everything: seasons, teams, people and settings. Needs the Face ID step.",
+        needsMfa: true,
+        isAdmin: true,
+        scope: "org",
+      },
       team: null,
     });
     const res = await bea.post("/v1/admin-invites/accept", { token: inv.token });
@@ -272,7 +286,10 @@ describe("a co-admin invite, invitee side [US2-2, FR-015, FR-016]", () => {
     const bea = await w.signIn("ai-co-4");
     await addCoAdmin(admin, org.orgId, bea);
     const again = await inviteCoAdmin(admin, org.orgId, bea);
-    expect(await lookup(bea, again.token)).toEqual({ state: "already_admin" });
+    expect(await lookup(bea, again.token)).toEqual({
+      state: "already_admin",
+      role: { key: "org_admin", label: "Admin", isAdmin: true },
+    });
     const res = await bea.post("/v1/admin-invites/accept", { token: again.token });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ state: "already_admin" });

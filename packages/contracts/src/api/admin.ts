@@ -30,15 +30,22 @@ export const AdminInviteLookupResponse = z.discriminatedUnion("state", [
     role: z.object({
       key: z.string(),
       label: z.string(),
+      /** 007: the role definition's description (data), shown on the accept screen. */
+      description: z.string(),
       needsMfa: z.boolean(),
       isAdmin: z.boolean(),
+      scope: z.enum(["org", "team"]),
     }),
     team: z
       .object({ name: z.string(), seasonName: z.string(), positionLabel: z.string().nullable() })
       .nullable(),
   }),
   z.object({ state: z.literal("invalid") }),
-  z.object({ state: z.literal("already_admin") }),
+  /** 007: `role` names what they already hold; absent keeps the admin wording. */
+  z.object({
+    state: z.literal("already_admin"),
+    role: z.object({ key: z.string(), label: z.string(), isAdmin: z.boolean() }).optional(),
+  }),
   z.object({ state: z.literal("own_invite") }),
   z.object({ state: z.literal("already_on_team") }),
 ]);
@@ -120,6 +127,7 @@ export const ORG_AUDIT_ACTIONS = [
   "staff.unassigned",
   "staff.stepped_down",
   "staff.removed",
+  "staff.role_removed",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;
@@ -128,6 +136,8 @@ export const OrgActivityActor = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("adult"), name: z.string(), isMe: z.boolean() }),
   z.object({ kind: z.literal("operator") }),
   z.object({ kind: z.literal("system") }),
+  /** 007: an admin who never belonged to this org (a cross-org MFA reset); their name stays in their own org. */
+  z.object({ kind: z.literal("elsewhere") }),
 ]);
 export type OrgActivityActor = z.infer<typeof OrgActivityActor>;
 
@@ -191,7 +201,11 @@ export const OrgActivityItem = z.object({
         })
         .nullable(),
       /** `staff.removed` only; else `[]`. */
-      teams: z.array(z.object({ name: z.string() })),
+      teams: z.array(z.object({ name: z.string(), roleKey: z.string().optional() })),
+      /** 007: the roles a `staff.removed` entry ended, in role order; absent on 006 entries. */
+      roles: z
+        .array(z.object({ key: z.string(), label: z.string(), scope: z.enum(["org", "team"]) }))
+        .optional(),
       /** `admin_invite.confirmed` with the team archived. */
       noTeam: z.boolean(),
       isAdminRole: z.boolean(),

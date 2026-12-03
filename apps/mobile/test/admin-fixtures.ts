@@ -45,7 +45,10 @@ export const ADMIN_PERMISSIONS = [
   "admin_mfa.manage",
 ] as const satisfies readonly PermissionKey[];
 
-export const adminMe = (orgCount = 1): MeResponse => ({ ...aliceMe, admin: { orgCount } });
+export const adminMe = (orgCount = 1): MeResponse => ({
+  ...aliceMe,
+  admin: { orgCount, receivesUpdates: orgCount > 0 },
+});
 
 export const aliceRow: AdminRow = {
   membershipId: AID.mAlice,

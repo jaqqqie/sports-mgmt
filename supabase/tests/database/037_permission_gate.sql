@@ -3,6 +3,9 @@
 -- TABLE-DRIVEN like 032/033/035: every command of data-model 006 §7.2 and §7.3, aimed at Chargers (O1), tried by each state of the caller,
 -- each try in its own rolled-back sub-transaction. Plus the catalog pins (no role key in a policy or an authz function; the old functions gone).
 -- The world is tests.seed_world_or_diag() including tests.seed_staff() (data-model 006 §11; helper block in pending-tests/pgtap/README.md).
+-- 007 (T022, specs/007-office-staff research R12, FR-001, FR-003, SC-004): section F adds the registrar (priya) and treasurer (tom) rows to the matrix, from
+--   tests.seed_office_or_diag() (00001_helpers.sql): both hold only season_setup.read, so every command is SM001 whatever their check, and their reads are exactly
+--   season setup after a fresh check. The catalog pin on role literals widens from authz to the app and ops function bodies.
 --
 -- Result of one try: 'pass' = the gate let it through (the command ran or was refused LATER, by an SMxxx rule other than SM001/SM016),
 -- 'SM001' / 'SM016' = refused by the gate, anything else (42883 missing function, 42501, ...) is reported as it is, so a missing 006 object is red.
@@ -11,9 +14,10 @@
 --   luis (coach O1)                 SM001 for every admin command
 --   dana (admin of O2, aimed at O1) SM001;  kim (removed admin), alice (guardian) SM001
 begin;
-select plan(33);
+select plan(53);
 
 select tests.seed_world_or_diag();
+select tests.seed_office_or_diag();
 
 -- (name, permission, sql). Targets exist in the world and are valid for hal.
 create function tests.g37_cmds() returns table (name text, perm text, sql text) language sql as $f$
@@ -200,6 +204,50 @@ select is(tests.q($$select count(*) from pg_proc where pronamespace = 'app'::reg
                       and (has_function_privilege('authenticated', oid, 'EXECUTE') or has_function_privilege('anon', oid, 'EXECUTE') or has_function_privilege('api_service', oid, 'EXECUTE'))$$),
   '0', '[§7.1] require_permission is granted to no role');
 select is(tests.q($$select has_function_privilege('authenticated', 'app.role_is_admin(text)', 'EXECUTE')::text$$), 'true', '[§5] app.role_is_admin(text) is executable by authenticated');
+
+-- ---------------------------------------------------------------------------------------------------------
+-- F. 007: office staff (registrar priya, treasurer tom) in the matrix; the role-literal scan widens (R12)
+-- ---------------------------------------------------------------------------------------------------------
+select is(tests.q($$select count(*) from tests.g37_cmds()$$), '26', 'machinery: still the same 26 commands (072 runs 007''s own list, with remove_person_from_staff, for every office persona)');
+select is(tests.q($$select string_agg(role_key || ':' || permission_key::text, ',' order by role_key) from app.role_permission where role_key in ('registrar', 'treasurer')$$), 'registrar:season_setup.read,treasurer:season_setup.read',
+  '[FR-001, FR-002] the registrar and treasurer roles hold exactly one permission each: season_setup.read');
+select is(tests.q($$select app.role_is_admin('registrar')::text || '/' || app.role_is_admin('treasurer')::text || '/' || app.role_is_admin('org_admin')::text || '/' || app.role_is_admin('coach')::text$$), 'false/false/true/false',
+  '[FR-001, ADR 0015] neither office role is an admin role (they cannot manage staff); org_admin is, coach is not');
+select is(tests.q($$select count(*) from app.permission where area = 'admin' and not needs_mfa$$), '0', '[FR-003] every permission used in the Admin tab (area admin) needs MFA');
+select is(tests.q($$select count(*) from pg_constraint where conrelid = 'app.permission'::regclass and conname = 'permission_admin_area_needs_mfa' and contype = 'c'$$), '1',
+  '[FR-003, R2] the database enforces it: the CHECK permission_admin_area_needs_mfa exists (024 tests its two refusals)');
+select is(tests.q($$select count(*) from app.role where key in ('registrar', 'treasurer') and needs_mfa and scope = 'org' and invitable and retired_at is null$$), '2', '[FR-001] both roles are org-wide, invitable, need MFA');
+select is(tests.q($$select string_agg(key, ',' order by sort_order) from app.role$$), 'org_admin,registrar,treasurer,coach', '[FR-001] the roles'' order: Admin, Registrar, Treasurer, Coach (sort_order 10, 12, 14, 20)');
+-- tom: a factor, no check passed yet; priya: no factor at all
+select is(tests.g37_run('tom', 'SM001'), 'ok', '[FR-001, SC-003] tom (treasurer of O1, factor but no check): every command is SM001: he holds none of their permissions (not SM016)');
+select is(tests.g37_run('priya', 'SM001'), 'ok', '[FR-001, SC-003] priya (registrar and assistant coach of O1, no factor): every command is SM001');
+select is(tests.q_as('tom', 'select tests.g37_reads()'),
+  replace(replace(replace(tests.g37_expect('N'), 'membership_others:N', 'membership_others:Y'), 'adult_others:N', 'adult_others:Y'), 'mfa_factor_others:N', 'mfa_factor_others:Y'),
+  '[FR-004, SC-003] tom before the check reads none of them, except his own membership, adult and factor rows (the "others" probes exclude hal, not him)');
+select is(tests.q_as('priya', 'select tests.g37_reads()'),
+  replace(replace(replace(tests.g37_expect('N'), 'membership_others:N', 'membership_others:Y'), 'adult_others:N', 'adult_others:Y'), 'team_assignment:N', 'team_assignment:Y'),
+  '[FR-004, US2-3] priya before the check: only her own rows, and her own coach assignment (own_teams.read needs no MFA); no season setup yet');
+select is(tests.err($$select tests.enroll_mfa('priya')$$) || '/' || tests.err($$select tests.pass_mfa('tom')$$) || '/' || tests.err($$select tests.pass_mfa('priya')$$), 'none/none/none', 'machinery: priya sets up her second step; tom and priya pass the check');
+select is(tests.g37_run('tom', 'SM001'), 'ok', '[FR-001, SC-003] tom after a fresh check: every command is still SM001: the check adds read access, never write');
+select is(tests.g37_run('priya', 'SM001'), 'ok', '[FR-001, SC-003] priya after a fresh check: every command is still SM001');
+select is(tests.q_as('tom', 'select tests.g37_reads()'),
+  replace(replace(replace(replace(replace(replace(replace(replace(tests.g37_expect('N'), 'membership_others:N', 'membership_others:Y'), 'adult_others:N', 'adult_others:Y'), 'mfa_factor_others:N', 'mfa_factor_others:Y'),
+    'league:N', 'league:Y'), 'organization:N', 'organization:Y'), 'season:N', 'season:Y'), 'division:N', 'division:Y'), 'team:N', 'team:Y'),
+  '[FR-004, SC-003] tom after the check reads the league and org, seasons, divisions and teams, and nothing else (admin_invite, contacts, audit, other adults'' MFA all N)');
+select is(tests.q_as('priya', 'select tests.g37_reads()'),
+  replace(replace(replace(replace(replace(replace(replace(replace(replace(tests.g37_expect('N'), 'membership_others:N', 'membership_others:Y'), 'adult_others:N', 'adult_others:Y'), 'mfa_factor_others:N', 'mfa_factor_others:Y'),
+    'league:N', 'league:Y'), 'organization:N', 'organization:Y'), 'season:N', 'season:Y'), 'division:N', 'division:Y'), 'team:N', 'team:Y'), 'team_assignment:N', 'team_assignment:Y'),
+  '[FR-004, US2-3] priya after the check: the same plus her own assignment: holding two roles gives the two together and nothing more');
+select is(tests.q_as('tom', $$select (select count(*) from app.membership where adult_id <> tests.uid('tom') and organization_id = tests.org_id('Chargers'))
+                              + (select count(*) from app.admin_invite_contact) + (select count(*) from app.mfa_factor where adult_id <> tests.uid('tom'))$$), '0',
+  '[FR-004, Principle II] no co-staff membership, no invitee contact and nobody else''s second step, over three orgs');
+select is(tests.q($$select count(*) from pg_proc where pronamespace in ('app'::regnamespace, 'ops'::regnamespace) and proname not in ('define_role', 'retire_role')
+                      and prosrc ~ '''(org_admin|coach|treasurer|registrar)'''$$), '0',
+  '[FR-001, SC-004, R12] no app or ops function body contains a quoted role key (ops.rename_league was the last: migration 54)');
+select is(tests.q($$select count(*) from pg_policies where schemaname in ('app', 'audit', 'ops', 'authz') and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ~ '(org_admin|coach|treasurer|registrar)'$$), '0',
+  '[FR-001, SC-004] and no policy of any schema names one');
+select is(tests.q($$select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'remove_person_from_staff'
+                      and p.prosrc ~ 'require_permission\([^;]*''staff\.manage'''$$), '1', '[FR-013, §3.2] remove_person_from_staff asks require_permission(..., ''staff.manage'')');
 
 select * from finish();
 rollback;

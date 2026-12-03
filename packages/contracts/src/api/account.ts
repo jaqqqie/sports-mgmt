@@ -14,9 +14,17 @@ export const MeResponse = z.object({
   email: z.string(),
   profile: Profile.nullable(),
   /** Orgs in the caller's Admin area, no MFA check needed (002; research R4). */
-  admin: z.object({ orgCount: z.number().int().min(0) }),
-  /** 006: `count` = my active team assignments with own_teams.read; `memberOrgCount` = orgs where I hold a team-scoped role. */
-  teams: z.object({ count: z.number().int().min(0), memberOrgCount: z.number().int().min(0) }),
+  admin: z.object({
+    orgCount: z.number().int().min(0),
+    /** 007: I hold an active membership in an admin role (one that can manage staff) in some org. Admin updates go only to these. */
+    receivesUpdates: z.boolean(),
+  }),
+  /** 006: `count` = my active team assignments with own_teams.read. */
+  teams: z.object({
+    count: z.number().int().min(0),
+    /** 007: orgs where I hold an active NON-ADMIN role (team or org-wide). Was: team-scoped roles only. Drives Account's Staff notices toggle. */
+    memberOrgCount: z.number().int().min(0),
+  }),
 });
 export type MeResponse = z.infer<typeof MeResponse>;
 

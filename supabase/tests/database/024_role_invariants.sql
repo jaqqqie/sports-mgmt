@@ -4,7 +4,7 @@
 -- Builds its own org (names outside the §11 seed), so it passes before and after tests.seed_staff() exists.
 -- Every statement that touches an 006 object goes through tests.q / tests.err, so one missing object fails one test.
 begin;
-select plan(54);
+select plan(57);
 
 create function tests.w024() returns void language plpgsql as $f$
 declare v_l uuid;
@@ -73,7 +73,7 @@ select is(tests.err($$select tests.w024()$$), 'none', 'fixture: org Lions 024, a
 -- ---------------------------------------------------------------------------------------------------------
 -- A. The seed and the fixed permission list (FR-001, FR-002)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.q($$select count(*) from app.role$$), '2', '[FR-001] the seed defines exactly two roles');
+select is(tests.q($$select count(*) from app.role$$), '4', '[FR-001, 007] the seed defines exactly four roles (org_admin, coach, registrar, treasurer)');
 select is(tests.q($$select concat_ws('|', key, label, plural_label, description, needs_mfa::text, scope, invitable::text, coalesce(head_label, '-'),
                                    coalesce(assistant_label, '-'), sort_order, (retired_at is null)::text) from app.role where key = 'org_admin'$$),
   'org_admin|Admin|Admins|Everything: seasons, teams, people and settings. Needs the Face ID step.|true|org|true|-|-|10|true',
@@ -120,14 +120,20 @@ select is(tests.t24(tests.dr('spy', false, 'org', '{own_teams.read,staff.manage}
 select is(tests.t24(tests.dr('lowteam', true, 'team', '{season_setup.read}')), 'SM031', '[FR-001, §6.1, research R5] a team-scoped role holding an admin-area permission is refused (SM031)');
 select is(tests.t24(tests.dr('lowteam', false, 'team', '{own_teams.read}')), 'none', '[§6.1] control: a team-scoped role with own_teams.read is accepted');
 select is(tests.t24(tests.dr('treasurer', false, 'org', '{}')), '23514', '[FR-004, constitution] a role keyed treasurer must need MFA (named pin) even before it exists (define_role)');
-select is(tests.t24($$insert into app.role (key, label, plural_label, description, needs_mfa, scope) values ('treasurer', 'T', 'Ts', 'x', false, 'org')$$), '23514',
-  '[FR-004] ... direct insert too (23514)');
+select is(tests.t24($$update app.role set needs_mfa = false where key = 'treasurer'$$), '23514',
+  '[FR-004, 007] ... direct update of the existing treasurer row too (23514)');
+select is(tests.t24($$update app.role set needs_mfa = false where key = 'registrar'$$), 'SM031',
+  '[007 G5, FR-004] the registrar holds an MFA permission (season_setup.read): it cannot stop needing MFA (SM031 at commit)');
+select is(tests.t24($$insert into app.permission (key, description, needs_mfa, area) values ('own_teams.read', 'x', false, 'admin')$$), '23514',
+  '[007 §2] an admin-area permission must need MFA (permission_admin_area_needs_mfa)');
+select is(tests.t24($$update app.permission set needs_mfa = false where key = 'season_setup.read'$$), '23514',
+  '[007 §2] season_setup.read (admin area) cannot stop needing MFA');
 select is(tests.t24($$update app.role set needs_mfa = false where key = 'org_admin'$$), '23514', '[FR-004, constitution] org_admin can never stop needing MFA (23514)');
 select is(tests.t24(tests.dr('treasurer', true, 'org', '{}')), 'none', '[FR-004] control: treasurer with needs_mfa is accepted');
 select is(tests.t24($$update app.permission set needs_mfa = true where key = 'own_teams.read'$$), 'SM031',
   '[FR-004, §6.1] making own_teams.read need MFA while coach does not is refused at commit (SM031)');
-select is(tests.t24($$update app.permission set needs_mfa = false where key = 'staff.read'$$), 'none', '[FR-004] control: relaxing a permission under an MFA role is fine');
-select is(tests.t24($$update app.permission set area = 'admin' where key = 'own_teams.read'$$), 'SM031', '[§6.1] moving own_teams.read to the admin area while coach (team scope) holds it is refused');
+select is(tests.t24($$update app.permission set needs_mfa = false where key = 'own_teams.read'$$), 'none', '[FR-004, 007] control: relaxing a teams-area permission under an MFA role is fine (admin-area ones are pinned by the CHECK)');
+select is(tests.t24($$update app.permission set area = 'admin', needs_mfa = true where key = 'own_teams.read'$$), 'SM031', '[§6.1] moving own_teams.read to the admin area while coach (team scope) holds it is refused');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- C. Keys and references (FR-006: never deleted while referenced)

@@ -84,6 +84,7 @@ export function OrgPage({ orgId, root = false }: { orgId: string; root?: boolean
           {can("season_setup.read") ? (
             <SeasonsCard
               seasons={data.seasons}
+              canCreate={can("season_setup.manage")}
               go={{
                 openSeason: (seasonId) =>
                   router.push({

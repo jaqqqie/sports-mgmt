@@ -134,8 +134,9 @@ function world(
 }
 const open = (adultId = RAY, api = newApi(world()), extra: Record<string, unknown> = {}) =>
   renderApp(<StaffMemberPage />, { api, params: { orgId: ORG1, adultId }, ...extra });
-const removePath = (membershipId: string) =>
-  `/v1/admin/orgs/${ORG1}/memberships/${membershipId}/remove-from-staff`;
+// 007: Remove from staff is the person route (the membership route is now Remove as).
+const removePath = (adultId: string) =>
+  `/v1/admin/orgs/${ORG1}/people/${adultId}/remove-from-staff`;
 const dismissTos = (r: RenderedApp) =>
   r.router.calls.filter((c) => c.method === "dismissTo").map((c) => c.href);
 
@@ -194,7 +195,7 @@ describe("[US2-6] Remove from staff", () => {
     expect(r.queryByTestId("staff-member-remove-dialog")).not.toBeNull();
     expect(allText(r)).toContain("Remove Ray Dawson from staff?");
     expect(allText(r)).toContain("Ray Dawson comes off 3rd–4th Gold and 5th Navy.");
-    expect(r.api.callsTo("POST", removePath(MEM_RAY))).toHaveLength(0);
+    expect(r.api.callsTo("POST", removePath(RAY))).toHaveLength(0);
   });
 
   it("Cancel closes the dialog and sends nothing", async () => {
@@ -215,10 +216,12 @@ describe("[US2-6] Remove from staff", () => {
     const r = await open();
     await press(r, "staff-member-remove");
     await press(r, "staff-member-remove-confirm");
-    const body = r.api.callsTo("POST", removePath(MEM_RAY))[0]?.body as {
+    const body = r.api.callsTo("POST", removePath(RAY))[0]?.body as {
       expectedAssignmentIds: string[];
+      expectedMembershipIds: string[];
     };
     expect([...body.expectedAssignmentIds].sort()).toEqual([ASSIGN(3), ASSIGN(4)]);
+    expect(body.expectedMembershipIds).toEqual([MEM_RAY]);
     expect(dismissTos(r)).toEqual([STAFF_HREF]);
     expect(r.announcements).toContain("Removed Ray Dawson from staff.");
   });
@@ -227,8 +230,10 @@ describe("[US2-6] Remove from staff", () => {
     const r = await open(MARCUS);
     await press(r, "staff-member-remove");
     await press(r, "staff-member-remove-confirm");
-    expect(r.api.callsTo("POST", removePath(MEM_MARCUS_COACH))).toHaveLength(1);
-    expect(r.api.callsTo("POST", removePath(MEM_MARCUS_ADMIN))).toHaveLength(0);
+    const calls = r.api.callsTo("POST", removePath(MARCUS));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.body).toMatchObject({ expectedMembershipIds: [MEM_MARCUS_COACH] });
+    expect(JSON.stringify(calls[0]?.body)).not.toContain(MEM_MARCUS_ADMIN);
   });
 
   it("[FR-022] 409 edit_conflict (his teams changed meanwhile) refetches the person and reopens the dialog with the new list", async () => {
@@ -239,7 +244,7 @@ describe("[US2-6] Remove from staff", () => {
     // Another admin takes him off 5th Navy before he is removed.
     const ray = w.admin.staff[ORG1]?.people.find((p) => p.adultId === RAY);
     if (ray) ray.assignments = ray.assignments.filter((a) => a.teamId !== TID(4));
-    api.fail("POST", removePath(MEM_RAY), { status: 409, code: "edit_conflict" });
+    api.fail("POST", removePath(RAY), { status: 409, code: "edit_conflict" });
     const reads = api.callsTo("GET", /\/people\//).length;
     await press(r, "staff-member-remove-confirm");
     expect(api.callsTo("GET", /\/people\//).length).toBeGreaterThan(reads);
@@ -251,7 +256,7 @@ describe("[US2-6] Remove from staff", () => {
   it("410: 'Ray Dawson is no longer on staff.' and back to the Staff page", async () => {
     const api = newApi(world());
     const r = await open(RAY, api);
-    api.fail("POST", removePath(MEM_RAY), { status: 410, code: "gone" });
+    api.fail("POST", removePath(RAY), { status: 410, code: "gone" });
     await press(r, "staff-member-remove");
     await press(r, "staff-member-remove-confirm");
     expect(r.announcements).toContain("Ray Dawson is no longer on staff.");
@@ -261,7 +266,7 @@ describe("[US2-6] Remove from staff", () => {
   it("a failed request shows staff-member-error and stays", async () => {
     const api = newApi(world());
     const r = await open(RAY, api);
-    api.fail("POST", removePath(MEM_RAY), { status: 500, code: "internal" });
+    api.fail("POST", removePath(RAY), { status: 500, code: "internal" });
     await press(r, "staff-member-remove");
     await press(r, "staff-member-remove-confirm");
     expect(r.queryByTestId("staff-member-error")).not.toBeNull();

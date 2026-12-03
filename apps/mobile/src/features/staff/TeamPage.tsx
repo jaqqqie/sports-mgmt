@@ -98,7 +98,11 @@ export function TeamPage({
   });
   const remember = useReturnFocus(fallback.current as RefObject<unknown>);
 
-  const editable = s !== undefined && s.archived === null;
+  // Edit team (and what it reaches) needs one of the team's own edit rights: office staff read the page and have none (007 FR-005).
+  const editable =
+    s !== undefined &&
+    s.archived === null &&
+    (team?.can.edit === true || team?.can.archive === true || team?.can.delete === true);
   const manage = team?.can.addStaff === true;
   const staff = team?.staff ?? null;
   const cards =
