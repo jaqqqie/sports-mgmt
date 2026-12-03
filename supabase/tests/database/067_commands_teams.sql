@@ -264,7 +264,7 @@ select is(tests.audit_delta_as('pia', tests.dt('tn', 3)), '1/0/team.deleted', '[
 select is(tests.q(format($$select count(*) from app.team where id = %s$$, tests.u_('tn'))), '0', '[FR-004] the team is gone');
 select is(tests.ae('team.deleted', $$jsonb_build_object('b', e.before, 'a', e.after, 'div', e.division_id = tests.uid('s067:db1'), 't', e.team_id = tests.uid('s067:tn'))$$)::jsonb,
   jsonb_build_object('b', jsonb_build_object('seasonName', 'Beta 067', 'divisionId', tests.uid('s067:db1'), 'divisionName', 'Beta One',
-                                            'teamId', tests.uid('s067:tn'), 'name', 'Navy'),
+                                            'teamId', tests.uid('s067:tn'), 'name', 'Navy', 'endedStaffCount', 0),
                      'a', null, 'div', true, 't', true),
   '[FR-010, §3.4] team.deleted: before has every field, after null; the entry carries the team and its division');
 select is(tests.err_as('pia', tests.dt('tn', 3)), 'SM023', '[§6.2] deleting it again: gone (SM023)');

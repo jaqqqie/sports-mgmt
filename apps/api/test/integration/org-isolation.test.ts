@@ -4,6 +4,7 @@
  * changes anything of an org they are not an active, MFA-checked admin of, and a foreign id looks exactly like an
  * unknown id. Tests-first: routes/admin*.ts and the 002 migrations do not exist yet.
  */
+import { randomUUID } from "node:crypto";
 import { OrgsResponse } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
@@ -12,6 +13,7 @@ import {
   addCoAdminWithMfa,
   addDivision,
   addTeam,
+  coachUser,
   createOrg,
   createSeason,
   divisionBody,
@@ -25,6 +27,7 @@ import {
   seasonBody,
   setUpFirstAdmin,
   teamBody,
+  teamStaffUrl,
 } from "./_util.js";
 import { createWorld } from "./setup.js";
 
@@ -32,8 +35,10 @@ let w: World;
 beforeAll(async () => {
   // The route sweeps below send several hundred requests as one adult; the default 120/min limiter would answer 429.
   // A clock that moves one second per limiter check keeps the limiter in play but out of the way.
+  // Invite create is 20 a day: move the clock a day per limiter check.
+  const DAY_MS = 24 * 60 * 60 * 1000;
   let t = Date.now();
-  w = await createWorld({ limiterNow: () => (t += 1000) });
+  w = await createWorld({ limiterNow: () => (t += DAY_MS) });
 });
 afterAll(async () => {
   await w.close();
@@ -55,6 +60,13 @@ interface OrgFixture {
   /** 005: this org's team in that division */
   teamId: string;
   teamName: string;
+  /**
+   * 006: targets of the staff routes. Placeholders here (a refusal never looks them up); the coach describe below
+   * replaces them with a real coach's ids.
+   */
+  staffAssignmentId: string;
+  staffAdultId: string;
+  staffMembershipId: string;
 }
 interface Fixture {
   hal: Actor;
@@ -72,6 +84,12 @@ interface Fixture {
   o3: OrgFixture;
 }
 let f: Fixture;
+
+const staffPlaceholders = () => ({
+  staffAssignmentId: randomUUID(),
+  staffAdultId: randomUUID(),
+  staffMembershipId: randomUUID(),
+});
 
 async function openInvites(admin: Actor, orgId: string, tag: string) {
   const pendingPerson = await w.signIn(`iso-pend-${tag}`);
@@ -150,6 +168,7 @@ beforeAll(async () => {
       pendingInviteId: i1.pending.inviteId,
       awaitingInviteId: i1.awaiting.inviteId,
       ...s1,
+      ...staffPlaceholders(),
     },
     o2: {
       orgId: o2.orgId,
@@ -159,6 +178,7 @@ beforeAll(async () => {
       pendingInviteId: i2.pending.inviteId,
       awaitingInviteId: i2.awaiting.inviteId,
       ...s2,
+      ...staffPlaceholders(),
     },
     o3: {
       orgId: o3.orgId,
@@ -168,6 +188,7 @@ beforeAll(async () => {
       pendingInviteId: i3.pending.inviteId,
       awaitingInviteId: i3.awaiting.inviteId,
       ...s3,
+      ...staffPlaceholders(),
     },
   };
 }, 120_000);
@@ -326,6 +347,58 @@ const TEAM_ROUTES: Route[] = [
 ];
 SEASON_ROUTES.push(...TEAM_ROUTES);
 ROUTES.push(...SEASON_ROUTES);
+// 006 (SC-004, FR-007): the staff routes and a coach invite, with valid bodies so only isolation can refuse them
+const STAFF_ROUTES: Route[] = [
+  {
+    name: "create coach invite",
+    method: "POST",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/invites`,
+    body: {
+      id: "00000000-0000-4000-8000-0000000000e1",
+      inviteeName: "Intruder",
+      contact: { kind: "email", value: "intruder@example.test" },
+      roleKey: "coach",
+      teamId: "00000000-0000-4000-8000-0000000000e2",
+      position: "assistant",
+    },
+  },
+  { name: "staff page", method: "GET", path: (o) => `/v1/admin/orgs/${o.orgId}/staff` },
+  {
+    name: "person page",
+    method: "GET",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/people/${o.staffAdultId}`,
+  },
+  {
+    name: "assign staff",
+    method: "POST",
+    path: (o) => teamStaffUrl(o.orgId, o.seasonId, o.teamId),
+    body: {
+      id: "00000000-0000-4000-8000-0000000000e3",
+      adultId: "00000000-0000-4000-8000-0000000000e4",
+      roleKey: "coach",
+      position: "assistant",
+    },
+  },
+  {
+    name: "change position",
+    method: "POST",
+    path: (o) => `${teamStaffUrl(o.orgId, o.seasonId, o.teamId)}/${o.staffAssignmentId}/position`,
+    body: { expectedVersion: 1, position: "assistant", expectedHeadAssignmentId: null },
+  },
+  {
+    name: "remove from team",
+    method: "POST",
+    path: (o) => `${teamStaffUrl(o.orgId, o.seasonId, o.teamId)}/${o.staffAssignmentId}/remove`,
+    body: { expectedVersion: 1 },
+  },
+  {
+    name: "remove from staff",
+    method: "POST",
+    path: (o) => `/v1/admin/orgs/${o.orgId}/memberships/${o.staffMembershipId}/remove-from-staff`,
+    body: { expectedAssignmentIds: [] },
+  },
+];
+ROUTES.push(...STAFF_ROUTES);
 const UNKNOWN: OrgFixture = {
   orgId: "00000000-0000-4000-8000-0000000000a1",
   orgName: "",
@@ -339,6 +412,9 @@ const UNKNOWN: OrgFixture = {
   divisionName: "",
   teamId: "00000000-0000-4000-8000-0000000000a7",
   teamName: "",
+  staffAssignmentId: "00000000-0000-4000-8000-0000000000a8",
+  staffAdultId: "00000000-0000-4000-8000-0000000000a9",
+  staffMembershipId: "00000000-0000-4000-8000-0000000000aa",
 };
 
 async function hit(who: Actor, r: Route, o: OrgFixture) {
@@ -431,7 +507,7 @@ describe("[SC-004, FR-023, US2-8] nobody touches an org they are not an active, 
       ]);
     const before = [await snap(f.o1.orgId), await snap(f.o2.orgId), await snap(f.o3.orgId)];
     for (const [, who, orgs] of FOREIGN())
-      for (const o of orgs) for (const r of ROUTES) await hit(who, r, o);
+      for (const o of orgs) await Promise.all(ROUTES.map((r) => hit(who, r, o))); // every answer is a refusal: one org's routes can run together
     expect([await snap(f.o1.orgId), await snap(f.o2.orgId), await snap(f.o3.orgId)]).toEqual(
       before,
     );
@@ -702,5 +778,107 @@ describe("[SC-004, FR-009] teams never cross orgs", () => {
     expect(activity).toContain(f.o1.teamName);
     expect(activity).not.toContain(f.o2.teamName);
     expect(activity).not.toContain(f.o3.teamName);
+  });
+});
+
+describe("[SC-004, FR-007, FR-009, US3-5] a coach touches no org route, in any org, their own included", () => {
+  interface CoachFx {
+    who: Actor;
+    own: OrgFixture;
+  }
+  let coaches: CoachFx[];
+  let real: Record<string, OrgFixture>;
+
+  beforeAll(async () => {
+    const mk = async (admin: Actor, o: OrgFixture, tag: string) => {
+      const c = await coachUser(
+        w,
+        admin,
+        { org: { orgId: o.orgId } as never, seasonId: o.seasonId },
+        o.teamId,
+        "head",
+        `iso-coach-${tag}`,
+      );
+      return {
+        who: c.coach,
+        own: {
+          ...o,
+          staffAssignmentId: c.assignmentId,
+          staffAdultId: c.coach.userId,
+          staffMembershipId: c.membershipId,
+        },
+      };
+    };
+    coaches = [await mk(f.hal, f.o1, "o1"), await mk(f.dana, f.o2, "o2")];
+    real = { [f.o1.orgId]: (coaches[0] as CoachFx).own, [f.o2.orgId]: (coaches[1] as CoachFx).own };
+  }, 60_000);
+
+  const rows = async () =>
+    JSON.stringify([
+      await w.sql(
+        "select id, membership_id, position::text, status::text, version from app.team_assignment order by id",
+      ),
+      await w.sql("select id, adult_id, role, status::text from app.membership order by id"),
+    ]);
+
+  it("every route is 404 not_found for every org with the body of an unknown id, and no assignment or membership changes", async () => {
+    // Only this file's orgs change, but the whole-table snapshot is taken between two quiet moments of this file.
+    const before = await rows();
+    let n = 0;
+    for (const { who, own } of coaches) {
+      const unknown = await Promise.all(ROUTES.map((r) => hit(who, r, UNKNOWN)));
+      for (const o of [f.o1, f.o2, f.o3]) {
+        const target = o.orgId === own.orgId ? own : o; // real staff ids in their own org
+        const answers = await Promise.all(ROUTES.map((r) => hit(who, r, target)));
+        answers.forEach((res, i) => {
+          const r = ROUTES[i] as Route;
+          if (r.name === "org page" || r.name === "list orgs") {
+            // (the list route is not in ROUTES; the org page is an org route like the rest)
+          }
+          expectError(res, 404, "not_found");
+          expect(errorOf(res.body).message, r.name).toBe(
+            errorOf((unknown[i] as typeof res).body).message,
+          );
+          n++;
+        });
+      }
+    }
+    expect(n).toBeGreaterThan(200);
+    expect(await rows()).toBe(before);
+  }, 120_000);
+
+  it("the Admin list is empty, the second step is not theirs, and they hold no admin tab", async () => {
+    for (const { who } of coaches) {
+      expect(parsed(await who.get("/v1/admin/orgs"), 200, OrgsResponse).orgs).toEqual([]);
+      expectError(await who.post("/v1/mfa/challenge"), 403, "not_admin");
+      expect((await who.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount).toBe(
+        0,
+      );
+    }
+  });
+
+  it("a coach opens only their own team: another team of the same org and the other orgs' teams are 404", async () => {
+    const [c1, c2] = coaches as [CoachFx, CoachFx];
+    expect((await c1.who.get(`/v1/teams/${f.o1.teamId}`)).status).toBe(200);
+    expect((await c2.who.get(`/v1/teams/${f.o2.teamId}`)).status).toBe(200);
+    for (const id of [f.o2.teamId, f.o3.teamId])
+      expectError(await c1.who.get(`/v1/teams/${id}`), 404, "not_found");
+    for (const id of [f.o1.teamId, f.o3.teamId])
+      expectError(await c2.who.get(`/v1/teams/${id}`), 404, "not_found");
+  });
+
+  it("an admin without a fresh check (jon, O2) is 403 mfa_required on every staff route; an outsider (olga) gets 404", async () => {
+    for (const r of STAFF_ROUTES) {
+      expectError(await hit(f.jon, r, f.o2), 403, "mfa_required");
+      expectError(await hit(f.olga, r, f.o2), 404, "not_found");
+    }
+  });
+
+  it("the staff page of an org names only that org's people", async () => {
+    const page = await f.hal.get(`/v1/admin/orgs/${f.o1.orgId}/staff`);
+    expect(page.status).toBe(200);
+    const text = JSON.stringify(page.body);
+    expect(text).toContain((real[f.o1.orgId] as OrgFixture).staffAdultId);
+    expect(text).not.toContain((real[f.o2.orgId] as OrgFixture).staffAdultId);
   });
 });

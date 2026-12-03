@@ -18,12 +18,38 @@ interface Row {
   confirmable: boolean;
   is_org_admin: boolean;
   admin_confirmable: boolean;
+  team_id: string | null;
+  in_my_team: boolean;
+  my_teams_count: number;
+}
+
+/** 006 staff kinds: their target is a team of mine or the Teams tab, computed now (contracts/api.md "Notices"). */
+const MY_TEAM_KINDS: ReadonlySet<string> = new Set([
+  "staff_confirmed",
+  "staff_assigned",
+  "staff_position_changed",
+]);
+const STAFF_KINDS: ReadonlySet<string> = new Set([
+  ...MY_TEAM_KINDS,
+  "staff_unassigned",
+  "staff_removed",
+  "staff_invite_rejected",
+]);
+
+function staffTarget(r: Row): NoticeItem["target"] {
+  if (MY_TEAM_KINDS.has(r.kind) && r.team_id && r.in_my_team)
+    return { type: "my_team", teamId: r.team_id };
+  if ((MY_TEAM_KINDS.has(r.kind) || r.kind === "staff_unassigned") && r.my_teams_count > 0)
+    return { type: "my_teams" };
+  return { type: "none" };
 }
 
 function toItem(r: Row): NoticeItem {
   // The target is computed now, so a notice about a child I lost opens nothing (spec: navigation, last bullet).
   let target: NoticeItem["target"] = { type: "none" };
-  if (r.confirmable && r.invite_id) target = { type: "confirm_acceptance", inviteId: r.invite_id };
+  if (STAFF_KINDS.has(r.kind)) target = staffTarget(r);
+  else if (r.confirmable && r.invite_id)
+    target = { type: "confirm_acceptance", inviteId: r.invite_id };
   else if (r.admin_confirmable && r.organization_id && r.admin_invite_id)
     target = {
       type: "confirm_admin_acceptance",
@@ -59,13 +85,17 @@ const columns = (tx: Tx) => tx`
      and exists (select 1 from app.guardian_invite_v i
                   where i.id = n.invite_id and i.effective_status = 'awaiting_confirmation'), false) as confirmable,
   -- Admin targets (contracts/api.md Notices): still an active admin, no MFA needed to compute it.
-  coalesce(n.organization_id in (select authz.my_admin_org_ids()), false) as is_org_admin,
+  coalesce(n.organization_id in (select authz.my_admin_area_org_ids()), false) as is_org_admin,
   -- app.admin_invite_awaiting_for_me needs no MFA: true only for an active admin of the invite's org while it awaits.
   coalesce(n.kind = 'admin_acceptance_awaiting_confirmation' and n.audience = 'admin'
      and n.admin_invite_id is not null
-     and n.organization_id in (select authz.my_admin_org_ids())
+     and n.organization_id in (select authz.my_org_ids_holding('staff.manage'::app.permission_key))
      and app.admin_invite_awaiting_for_me(n.admin_invite_id),
-     false) as admin_confirmable`;
+     false) as admin_confirmable,
+  -- 006: the staff notice's team, and whether I may still open it (a team of mine now, ended or archived: no).
+  n.team_id,
+  coalesce(n.team_id in (select authz.my_team_ids_with('own_teams.read'::app.permission_key)), false) as in_my_team,
+  (select count(*)::int from authz.my_team_ids_with('own_teams.read'::app.permission_key)) as my_teams_count`;
 
 export async function listNotices(
   tx: Tx,

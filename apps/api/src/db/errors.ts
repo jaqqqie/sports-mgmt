@@ -7,6 +7,7 @@ export interface MappedError {
     message: string;
     fields?: Record<string, string>;
     teamCount?: number;
+    staffCount?: number;
   };
 }
 
@@ -43,6 +44,12 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   team_limit: "A division can have at most 20 teams.",
   division_not_empty: "Move or delete this division's teams before removing it.",
   team_archived: "Restore this team before changing it.",
+  team_has_staff: "Remove this team's staff first, or archive it.",
+  staff_limit: "An organization can have up to 100 staff and pending staff invites.",
+  team_staff_limit: "A team can have up to 6 people in this role, pending invites included.",
+  position_taken: "Someone already holds that position.",
+  role_retired: "That role is no longer offered.",
+  already_on_team: "They are already on this team.",
   internal: "Something went wrong.",
 };
 
@@ -70,14 +77,26 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
     const issue = err.detail === "future" || err.detail === "too_old" ? err.detail : "invalid";
     return problem("invalid_dob", m.status, { dateOfBirth: issue });
   }
-  // A move whose target division is gone: the same 410, with the field the app marks.
-  if (code === "SM023" && err.detail === "divisionId") {
-    return problem("gone", m.status, { divisionId: "gone" });
+  // A move target, a person picked or an invite's team that is gone: the same 410, with the field the app marks.
+  if (
+    code === "SM023" &&
+    (err.detail === "divisionId" || err.detail === "adultId" || err.detail === "teamId")
+  ) {
+    return problem("gone", m.status, { [err.detail]: "gone" });
+  }
+  if (code === "SM032") {
+    const base = problem("team_has_staff", m.status);
+    const n = err.detail !== undefined && /^[0-9]+$/.test(err.detail) ? Number(err.detail) : 0;
+    return n >= 1 ? { ...base, error: { ...base.error, staffCount: n } } : base;
   }
   if (code === "SM029") {
     const base = problem("division_not_empty", m.status);
     const n = err.detail !== undefined && /^[0-9]+$/.test(err.detail) ? Number(err.detail) : 0;
     return n >= 1 ? { ...base, error: { ...base.error, teamCount: n } } : base;
+  }
+  // No invitable, live, org-scoped role holds staff.manage: an invite with no roleKey has nothing to default to.
+  if (code === "SM009" && err.detail === "no_default_role") {
+    return problem("validation_failed", m.status, { roleKey: "unavailable" });
   }
   if (code === "SM024") return problem("name_taken", m.status, { name: "taken" });
   return problem(m.code, m.status);

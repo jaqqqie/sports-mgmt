@@ -57,7 +57,7 @@ export function team(over: Partial<Team> & Pick<Team, "id" | "name">): Team {
     updatedBy: null,
     ...over,
   };
-  return { ...base, can: over.can ?? teamCan(base, false) };
+  return { ...base, can: over.can ?? teamCan(base, false), staff: over.staff ?? null };
 }
 
 /** An archived team (`archived.at` 2027-08-05, by nobody known unless given). */
@@ -127,7 +127,7 @@ export function season(
     updatedBy: null,
     divisions: [] as Division[],
     teamCount: 0,
-    limits: { maxDivisions: 30, maxTeamsPerDivision: 20 },
+    limits: { maxDivisions: 30, maxTeamsPerDivision: 20, maxStaffPerTeam: 6 },
     ...over,
   };
   const divisions = base.divisions.map((d) => deriveDivision(d, base.archived !== null));
@@ -274,7 +274,11 @@ export interface SeasonsControls {
       | "updateTeam"
       | "archiveTeam"
       | "restoreTeam"
-      | "deleteTeam",
+      | "deleteTeam"
+      | "createInvite"
+      | "assignStaff"
+      | "positionStaff"
+      | "unassignStaff",
   ): void;
   /** Another admin saved a season, division or team (a team id with `patch.divisionId` moves it): bumps its version, sets updatedBy/updatedAt (`by: null` = unknown), applies `patch` to its fields. */
   changeAsOtherAdmin(

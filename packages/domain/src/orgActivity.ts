@@ -5,6 +5,7 @@ import {
   SPORT_LABELS,
   type Sport,
 } from "./season.js";
+import { type StaffPositionKey, withArticle } from "./staff.js";
 
 /**
  * Plain-language rendering of org activity items (002 FR-022). Structurally typed so this package
@@ -28,6 +29,19 @@ export type OrgActivityChangeInput = {
   after?: OrgActivityChangeValue | undefined;
 };
 
+export type OrgActivityStaffInput = {
+  role: { key: string; label: string };
+  position: { key: StaffPositionKey; label: string } | null;
+  swappedWith: { name: string; position: { key: StaffPositionKey; label: string } } | null;
+  teams: readonly { name: string }[];
+  noTeam: boolean;
+  isAdminRole: boolean;
+  /** The role has positions (head and assistant labels): read from role data, never from its name. */
+  hasPositions: boolean;
+  /** From role data: an org-scoped role is held for the whole organization and never names a team. */
+  scope: "org" | "team";
+};
+
 export type OrgActivityItemInput = {
   actor: OrgActivityActorInput;
   action: string;
@@ -37,6 +51,8 @@ export type OrgActivityItemInput = {
   season?: { name: string } | null | undefined;
   division?: { name: string } | null | undefined;
   team?: { name: string } | null | undefined;
+  /** Staff events and invites of a non-admin role (006); `null`/absent reads as the admin role. */
+  staff?: OrgActivityStaffInput | null | undefined;
   copied?:
     | { fromName: string; divisionCount: number; teamCount?: number | undefined }
     | null
@@ -221,6 +237,75 @@ function teamUpdated(actor: string, item: OrgActivityItemInput, where: string): 
   return `${actor} changed ${team}${where}`;
 }
 
+/** The staff part when the item is about a non-admin role; else null (002's sentences apply). */
+function teamRole(item: OrgActivityItemInput): OrgActivityStaffInput | null {
+  return item.staff && !item.staff.isAdminRole ? item.staff : null;
+}
+
+/** "admin" for 002's invites; otherwise the role's noun ("coach"). */
+function roleNoun(item: OrgActivityItemInput): string {
+  const st = teamRole(item);
+  return st ? st.role.label.toLowerCase() : "admin";
+}
+
+/** `positionLabel.toLowerCase()`, or the role label when the role has no positions. */
+function positionOf(st: OrgActivityStaffInput): string {
+  return (st.position?.label ?? st.role.label).toLowerCase();
+}
+
+/** "head coach of 3rd–4th White (Fall 2027)"; an org-scoped role has no place: just "registrar". */
+function placeIn(item: OrgActivityItemInput, st: OrgActivityStaffInput): string {
+  if (st.scope === "org") return positionOf(st);
+  return `${positionOf(st)} of ${item.team?.name ?? "a team"}${seasonWhere(item)}`;
+}
+
+/** Staff sentences (006); `null` when this action isn't one of them. */
+function staffSentence(
+  actor: string,
+  item: OrgActivityItemInput,
+  st: OrgActivityStaffInput,
+): string | null {
+  const name = item.subject?.name;
+  const target = name ?? "someone";
+  switch (item.action) {
+    case "admin_invite.created":
+      return `${actor} invited ${target} to be ${placeIn(item, st)}`;
+    case "admin_invite.accepted":
+      return `${actor} accepted the invite to be ${placeIn(item, st)} and is waiting for confirmation`;
+    case "admin_invite.confirmed":
+      if (st.scope === "org") return `${name ?? "Someone"} joined as ${placeIn(item, st)}`;
+      return st.noTeam
+        ? `${name ?? "Someone"} joined as ${withArticle(st.role.label.toLowerCase())}`
+        : `${name ?? "Someone"} joined as ${placeIn(item, st)}`;
+    case "admin_invite.rejected":
+      return `${actor} declined to add ${target} as ${placeIn(item, st)}`;
+    case "admin_invite.closed_already_on_team":
+      return `${actor} opened ${withArticle(roleNoun(item))} invite for ${item.team?.name ?? "a team"} and was already on the team`;
+    case "staff.assigned":
+      return `${actor} added ${target} as ${placeIn(item, st)}`;
+    case "staff.position_changed": {
+      const tail = st.swappedWith
+        ? `; ${st.swappedWith.name} is now ${withArticle(st.swappedWith.position.label.toLowerCase())}`
+        : "";
+      return `${actor} made ${target} ${placeIn(item, st)}${tail}`;
+    }
+    case "staff.unassigned":
+      return `${actor} removed ${target} from ${item.team?.name ?? "a team"}${seasonWhere(item)}`;
+    case "staff.stepped_down":
+      return `${actor} stepped down from ${item.team?.name ?? "a team"}${seasonWhere(item)}`;
+    case "staff.removed": {
+      if (st.scope === "org") {
+        return `${actor} removed ${target} from staff (was ${st.role.label.toLowerCase()})`;
+      }
+      if (st.teams.length === 0) return `${actor} removed ${target} from staff`;
+      // The role's own word: "(was coach of A and B)", "(was team manager of A)".
+      return `${actor} removed ${target} from staff (was ${st.role.label.toLowerCase()} of ${listAnd(st.teams.map((t) => t.name))})`;
+    }
+    default:
+      return null;
+  }
+}
+
 /** One sentence per event. The subject of MFA events is the adult the event concerns. */
 export function orgActivitySentence(
   item: OrgActivityItemInput,
@@ -228,6 +313,12 @@ export function orgActivitySentence(
 ): string {
   const actor = who(item.actor);
   const org = orgRef(ctx);
+  const st = item.staff ?? null;
+  if (st && (!st.isAdminRole || item.action.startsWith("staff."))) {
+    const text = staffSentence(actor, item, st);
+    if (text !== null) return text;
+  }
+  const noun = roleNoun(item);
   switch (item.action) {
     case "league.created":
       return `${actor} created the league`;
@@ -242,13 +333,15 @@ export function orgActivitySentence(
         ? `${actor} invited ${item.subject.name} to be an admin`
         : `${actor} invited an admin`;
     case "admin_invite.link_reissued":
-      return `${actor} shared an admin invite link again`;
+      return `${actor} shared ${withArticle(noun)} invite link again`;
     case "admin_invite.revoked":
       return item.subject
-        ? `${actor} cancelled the admin invite for ${item.subject.name}`
-        : `${actor} cancelled an admin invite`;
+        ? `${actor} cancelled the ${noun} invite for ${item.subject.name}`
+        : `${actor} cancelled ${withArticle(noun)} invite`;
     case "admin_invite.declined":
-      return `${actor} declined an admin invite`;
+      return `${actor} declined ${withArticle(noun)} invite`;
+    case "admin_invite.closed_already_on_team":
+      return `${actor} opened ${withArticle(noun)} invite and was already on the team`;
     case "admin_invite.accepted":
       return `${actor} accepted an admin invite and is waiting for confirmation`;
     case "admin_invite.accepted_direct":

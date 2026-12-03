@@ -8,6 +8,27 @@ import { useSeasonCache, useSeasonFailure } from "@/features/seasons/useSeasonQu
 import { TEAM_GONE } from "./wording";
 
 const SEASON_PAGE = "/(tabs)/admin/[orgId]/seasons/[seasonId]" as const;
+const DIVISION_PAGE = "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]" as const;
+
+/**
+ * Where a screen of a removed team goes (006 plan "Conflicts and gone"): the team page itself (`"back"`) is the one on
+ * top of the division page, so `back()` lands there; Edit team and the read-only view sit above the team page, which
+ * is gone too, so they `dismissTo` the division page (SI-14). A division that is gone too always means the season page.
+ */
+export type LeaveTo = "back" | "division";
+
+function leave(
+  router: ReturnType<typeof useRouter>,
+  to: LeaveTo,
+  divisionStillThere: boolean,
+  orgId: string,
+  seasonId: string,
+  divisionId: string,
+): void {
+  if (!divisionStillThere) router.dismissTo({ pathname: SEASON_PAGE, params: { orgId, seasonId } });
+  else if (to === "back") router.back();
+  else router.dismissTo({ pathname: DIVISION_PAGE, params: { orgId, seasonId, divisionId } });
+}
 
 export function findTeam(season: SeasonDetail, teamId: string): Team | undefined {
   for (const d of season.divisions) {
@@ -28,6 +49,7 @@ export function useTeamGone(
   divisionId: string,
   markSaved?: () => void,
   leaving?: { current: boolean },
+  to: LeaveTo = "division",
 ): () => Promise<void> {
   const router = useRouter();
   const cache = useSeasonCache(orgId);
@@ -39,8 +61,14 @@ export function useTeamGone(
       if (leaving) leaving.current = true; // the vanished-team watcher must not announce it a second time
       void cache.changed(fresh);
       announce(TEAM_GONE);
-      if (fresh.divisions.some((d) => d.id === divisionId)) router.back();
-      else router.dismissTo({ pathname: SEASON_PAGE, params: { orgId, seasonId } });
+      leave(
+        router,
+        to,
+        fresh.divisions.some((d) => d.id === divisionId),
+        orgId,
+        seasonId,
+        divisionId,
+      );
     } catch (error) {
       markSaved?.();
       onFailure(error);
@@ -60,10 +88,15 @@ export function useTeamVanished(args: {
   divisionStillThere: boolean;
   orgId: string;
   seasonId: string;
+  /** The route's division (the division page under the team page). */
+  divisionId: string;
   markSaved?: () => void;
   leaving?: { current: boolean };
+  to?: LeaveTo;
 }): void {
-  const { loaded, present, divisionStillThere, orgId, seasonId, markSaved, leaving } = args;
+  const { loaded, present, divisionStillThere, orgId, seasonId, divisionId, markSaved, leaving } =
+    args;
+  const to = args.to ?? "division";
   const router = useRouter();
   const focused = useIsScreenFocused();
   const handled = useRef(false);
@@ -72,7 +105,18 @@ export function useTeamVanished(args: {
     handled.current = true;
     markSaved?.();
     announce(TEAM_GONE);
-    if (divisionStillThere) router.back();
-    else router.dismissTo({ pathname: SEASON_PAGE, params: { orgId, seasonId } });
-  }, [loaded, present, focused, divisionStillThere, orgId, seasonId, markSaved, leaving, router]);
+    leave(router, to, divisionStillThere, orgId, seasonId, divisionId);
+  }, [
+    loaded,
+    present,
+    focused,
+    divisionStillThere,
+    orgId,
+    seasonId,
+    divisionId,
+    markSaved,
+    leaving,
+    router,
+    to,
+  ]);
 }

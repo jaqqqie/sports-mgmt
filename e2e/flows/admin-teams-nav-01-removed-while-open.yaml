@@ -35,6 +35,12 @@ tags: [admin, teams, nav, edge]
     text: "3rd.4th Gold"
 - extendedWaitUntil:
     visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn:
+    id: team-page-edit
+- extendedWaitUntil:
+    visible:
       id: team-name
     timeout: 15000
 - tapOn:
@@ -71,6 +77,12 @@ tags: [admin, teams, nav, edge]
 - tapOn:
     id: division-team-row
     text: "3rd.4th Navy"
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn:
+    id: team-page-edit
 - extendedWaitUntil:
     visible:
       id: team-name
@@ -116,13 +128,19 @@ tags: [admin, teams, nav, edge]
       id: team-save
 - tapOn:
     id: team-save
+# Saving goes back to the team page (006), now in the 5th; Back returns to the 3rd-4th division page.
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- assertVisible:
+    id: team-page-division
+    text: "5th.*"
+- tapOn: "Back"
 - extendedWaitUntil:
     visible:
       id: division-page-heading
     timeout: 15000
-- assertVisible:
-    id: division-page-notice
-    text: "Moved 3rd.4th Navy to 5th."
 - assertNotVisible:
     id: division-team-row
     text: "3rd.4th Navy"

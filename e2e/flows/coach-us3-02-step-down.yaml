@@ -1,0 +1,54 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US3-4, SI-16] a coach steps down from their team: confirm, back to Teams with the notice and the empty state; they stay on staff"
+tags: [coach, staff, us3]
+---
+# Covers: [US3-4] Step down from this team asks "Step down from 3rd–4th Navy?" / "You stay on staff at Chargers. An admin can add you back."; confirming returns to Teams with "You stepped down from 3rd–4th Navy."
+#   and, with no team left, "You're not on a team right now. An admin of Chargers can add you to one." (SI-16: the Teams tab stays until the next load); the org activity reads "Luis Ortega stepped down from
+#   3rd–4th Navy (Fall 2027)" (checked via the API: the coach has no Activity card).
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its first admin and Hal (Hal Admin) a co-admin. Fall 2027 (harness) has the four HCYFL divisions and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White,
+# 5th Navy and Gold, 6th Navy. Luis Ortega (EMAIL, a coach) is head coach and Kendra Price assistant of 3rd-4th Navy; he coaches no other team.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-teams.yaml
+- tapOn:
+    id: my-teams-row
+    text: "3rd.4th Navy, .*"
+- extendedWaitUntil:
+    visible:
+      id: coach-team-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: coach-team-step-down
+- tapOn:
+    id: coach-team-step-down
+- extendedWaitUntil:
+    visible:
+      id: coach-team-step-down-dialog
+    timeout: 15000
+- assertVisible: ".*Step down from 3rd.4th Navy\\?.*"
+- assertVisible: ".*You stay on staff at Chargers. An admin can add you back.*"
+- tapOn:
+    id: coach-team-step-down-confirm
+- extendedWaitUntil:
+    visible:
+      id: my-teams-heading
+    timeout: 20000
+- assertVisible:
+    id: my-teams-notice
+    text: "You stepped down from 3rd.4th Navy."
+- assertVisible:
+    id: my-teams-empty
+    text: "You're not on a team right now. An admin of Chargers can add you to one."
+- assertNotVisible:
+    id: my-teams-row
+# RUNNER: via the API: Luis is off 3rd-4th Navy (Kendra stays), has no team and one coach membership, is still on the Staff page, and the org activity has his step-down.

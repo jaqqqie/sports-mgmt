@@ -5,6 +5,7 @@ import type { ScrollView } from "react-native";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { signOut } from "@/auth/session";
+import { ACCOUNT } from "@/features/coach/wording";
 import { failureBanner } from "@/features/common/errors";
 import {
   biometricsAvailable,
@@ -18,9 +19,11 @@ import {
   disablePush,
   enablePush,
   getAdminNoticesConsent,
+  getStaffNoticesConsent,
   isGuardianNoticesOn,
   isPushAvailable,
   recordAdminNoticesConsent,
+  recordStaffNoticesConsent,
   unregisterAllPhones,
   unregisterThisPhone,
 } from "@/push/registration";
@@ -46,7 +49,9 @@ export default function Account() {
   const [biometricAvailable, setBiometricAvailable] = useState(true);
   const [pushOn, setPushOn] = useState(false);
   const [adminNoticesOn, setAdminNoticesOn] = useState(false);
+  const [staffNoticesOn, setStaffNoticesOn] = useState(false);
   const isAdmin = (me.data?.admin.orgCount ?? 0) > 0;
+  const isStaff = (me.data?.teams.memberOrgCount ?? 0) > 0;
   const [message, setMessage] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
   const pushAvailable = isPushAvailable();
@@ -77,6 +82,42 @@ export default function Account() {
       alive = false;
     };
   }, [isAdmin]);
+
+  // Staff notices consent (FR-025): this phone's latest choice, read only for someone on staff in an org.
+  useEffect(() => {
+    if (!isStaff) return;
+    let alive = true;
+    void getStaffNoticesConsent().then((on) => {
+      if (alive) setStaffNoticesOn(on);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [isStaff]);
+
+  const toggleStaffNotices = async (next: boolean) => {
+    setMessage(null);
+    setBusy(true);
+    try {
+      const nowOn = await recordStaffNoticesConsent(next);
+      if (next && !nowOn) {
+        setMessage({
+          kind: "error",
+          message:
+            "Notifications are off for this app in your phone's Settings. Turn them on there, then try again.",
+        });
+      } else setStaffNoticesOn(next);
+    } catch (error) {
+      const banner = failureBanner(error);
+      setMessage({
+        ...banner,
+        message: banner.kind === "offline" ? banner.message : "We couldn't change that. Try again.",
+        retry: () => void toggleStaffNotices(next),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const toggleAdminNotices = async (next: boolean) => {
     setMessage(null);
@@ -249,6 +290,16 @@ export default function Account() {
             value={adminNoticesOn}
             disabled={busy || !pushAvailable}
             onValueChange={(next) => void toggleAdminNotices(next)}
+          />
+        ) : null}
+        {isStaff ? (
+          <SwitchRow
+            testID="account-staff-notifications-switch"
+            label={ACCOUNT.staffNotices}
+            description={pushAvailable ? ACCOUNT.staffNoticesHint : "Not available in this build."}
+            value={staffNoticesOn}
+            disabled={busy || !pushAvailable}
+            onValueChange={(next) => void toggleStaffNotices(next)}
           />
         ) : null}
       </Card>

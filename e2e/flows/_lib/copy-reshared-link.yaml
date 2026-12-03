@@ -1,0 +1,42 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (006). Needs env ROW (the pending invite row's test id: staff-invite-row on the Staff page, team-staff-row on a team
+# page) and ROW_TEXT (its text regex). Starts on that page; opens the invite row's sheet, taps Share again (the share sheet
+# opens and is dragged down), taps Copy link (the new link is on the pasteboard: the caller's `# RUNNER: xcrun simctl pbpaste ->
+# ADMIN_INVITE_URL` marker reads it) and closes the sheet. A coach invite link has the admin link's shape (sportsmgmt://a#t=<token>).
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: ${ROW}
+      text: ${ROW_TEXT}
+- tapOn:
+    id: ${ROW}
+    text: ${ROW_TEXT}
+- extendedWaitUntil:
+    visible:
+      id: org-invite-sheet
+    timeout: 15000
+- tapOn:
+    id: org-invite-share-again
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,62%
+    end: 50%,99%
+    duration: 400
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,62%
+    end: 50%,99%
+    duration: 400
+- extendedWaitUntil:
+    visible:
+      id: admin-invite-copy-link
+    timeout: 15000
+- tapOn:
+    id: admin-invite-copy-link
+- tapOn:
+    id: org-invite-sheet-close
+- extendedWaitUntil:
+    notVisible:
+      id: org-invite-sheet
+    timeout: 15000

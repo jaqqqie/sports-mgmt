@@ -90,6 +90,46 @@ describe("SQLSTATE -> HTTP [data-model §6]", () => {
     }
   });
 
+  it("[006] SM032 carries the staff count; SM033-SM037 are plain 409s; SM031 and SM038 are 500 backstops", () => {
+    expect(mapDbError({ code: "SM032", detail: "4" })).toMatchObject({
+      status: 409,
+      error: { code: "team_has_staff", staffCount: 4 },
+    });
+    expect(mapDbError({ code: "SM032", detail: "4" }).error).toSatisfy(
+      (e: unknown) => ApiErrorSchema.safeParse({ error: e }).success,
+    );
+    for (const detail of [undefined, "", "0", "-1", "abc", "2.5"]) {
+      const out = mapDbError({ code: "SM032", ...(detail === undefined ? {} : { detail }) });
+      expect(out).toMatchObject({ status: 409, error: { code: "team_has_staff" } });
+      expect(out.error.staffCount).toBeUndefined();
+    }
+    for (const [sm, code] of [
+      ["SM033", "staff_limit"],
+      ["SM034", "team_staff_limit"],
+      ["SM035", "position_taken"],
+      ["SM036", "role_retired"],
+      ["SM037", "already_on_team"],
+    ] as const) {
+      const out = mapDbError({ code: sm, message: "x" });
+      expect(out).toMatchObject({ status: 409, error: { code } });
+      expect(out.error.fields).toBeUndefined();
+    }
+    for (const sm of ["SM031", "SM038"]) {
+      expect(mapDbError({ code: sm })).toMatchObject({ status: 500, error: { code: "internal" } });
+    }
+  });
+
+  it("[006] SM023 names the person or the team that is gone (fields.adultId, fields.teamId)", () => {
+    expect(mapDbError({ code: "SM023", detail: "adultId" })).toMatchObject({
+      status: 410,
+      error: { code: "gone", fields: { adultId: "gone" } },
+    });
+    expect(mapDbError({ code: "SM023", detail: "teamId" })).toMatchObject({
+      status: 410,
+      error: { code: "gone", fields: { teamId: "gone" } },
+    });
+  });
+
   it.each(["SM012", "SM013", "SM014"])(
     "%s (a bug: an invariant was hit) is a 500 internal",
     (sm) => {

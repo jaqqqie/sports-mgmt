@@ -11,13 +11,25 @@ import type {
   OrgActivityItem,
   OrgDetail,
   SeasonDetail,
+  StaffInviteRow,
+  StaffPerson,
+  TeamStaffEntry,
 } from "@sm/contracts";
+import { STAFF_LIMITS, withArticle } from "@sm/domain";
 import type { FakeWorld } from "../_helpers";
 import { created, fail, noContent, ok, type RouteTable } from "./engine";
-import { DEFAULT_TODAY, seasonsSummary } from "./seasons";
+import { DEFAULT_TODAY, findTeam, listOf, seasonsSummary } from "./seasons";
+import { isAdminRole, roleOf, sortStaff, staffOf } from "./staff";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX = 10;
+
+/** 006: an org's staff as the Staff page lists them (`fake-api/staff.ts`). */
+export interface StaffWorld {
+  people: StaffPerson[];
+  /** Open invites of non-admin roles. */
+  invites: StaffInviteRow[];
+}
 
 export interface AdminWorld {
   /** The orgs the caller is an admin of (as the service shows them). `can` and `limits` are recomputed on write. */
@@ -34,6 +46,8 @@ export interface AdminWorld {
   seasons?: Record<string, SeasonDetail[]>;
   /** 004: the orgs' "today" as `YYYY-MM-DD` (default "2027-08-10"); status and "ended" follow it. */
   today?: string;
+  /** 006: each org's staff by org id (`GET …/staff`, `GET …/people/{id}`, the staff invites). Absent: none. */
+  staff?: Record<string, StaffWorld>;
 }
 
 export const emptyAdminWorld = (): AdminWorld => ({
@@ -71,6 +85,16 @@ function replaceOrg(world: FakeWorld, next: OrgDetail): OrgDetail {
   return updated;
 }
 
+/** A staff invite (non-admin role) by id, with the org it belongs to. */
+function findStaffInvite(world: FakeWorld, inviteId: string | undefined) {
+  const w = adminWorld(world);
+  for (const org of w.orgs) {
+    const invite = staffOf(w, org.id).invites.find((i) => i.inviteId === inviteId);
+    if (invite) return { org, invite };
+  }
+  return null;
+}
+
 function findInvite(world: FakeWorld, inviteId: string | undefined) {
   for (const org of adminWorld(world).orgs) {
     const invite = org.openInvites.find((i) => i.inviteId === inviteId);
@@ -91,7 +115,16 @@ export function installAdmin(t: RouteTable): void {
   // --- invitee side ---
   t.route("POST", "/v1/admin-invites/lookup", ({ world, body }) => {
     const token = (body as { token?: string } | undefined)?.token ?? "";
-    return ok(adminWorld(world).lookups[token] ?? { state: "invalid" });
+    const found = adminWorld(world).lookups[token];
+    // A "valid" lookup may omit `role` and `team` (002's shape): the invite is then an admin invite with no team.
+    if (found?.state === "valid") {
+      const defaults = {
+        role: { key: "org_admin", label: "Admin", needsMfa: true, isAdmin: true },
+        team: null,
+      };
+      return ok(Object.assign(defaults, found));
+    }
+    return ok(found ?? { state: "invalid" });
   });
 
   t.route("POST", "/v1/admin-invites/accept", ({ world, body }) => {
@@ -104,6 +137,7 @@ export function installAdmin(t: RouteTable): void {
       });
     }
     if (found?.state === "already_admin") return ok({ state: "already_admin" });
+    if (found?.state === "already_on_team") return ok({ state: "already_on_team" });
     if (found?.state === "own_invite") return fail(409, "cannot_accept_own_invite");
     return fail(410, "invite_invalid");
   });
@@ -120,7 +154,7 @@ export function installAdmin(t: RouteTable): void {
     ok({
       orgs: [...adminWorld(world).orgs]
         .sort((a, b) => a.name.localeCompare(b.name))
-        .map((o) => ({ id: o.id, name: o.name, league: o.league })),
+        .map((o) => ({ id: o.id, name: o.name, league: o.league, permissions: o.permissions })),
     }),
   );
 
@@ -142,12 +176,98 @@ export function installAdmin(t: RouteTable): void {
   });
 
   t.route("POST", "/v1/admin/orgs/:orgId/invites", ({ world, params, body }) => {
-    const org = adminWorld(world).orgs.find((o) => o.id === params.orgId);
+    const w = adminWorld(world);
+    const org = w.orgs.find((o) => o.id === params.orgId);
     if (!org) return fail(404, "not_found");
+    const req = body as {
+      id?: string;
+      inviteeName: string;
+      roleKey?: string;
+      teamId?: string;
+      position?: "head" | "assistant";
+    };
+    const role = req.roleKey ? roleOf(world, req.roleKey) : undefined;
+    // A role that isn't an admin role (known from `FakeWorld.roles`) is a staff invite; no role, or an admin role, is 002's.
+    if (role && !role.isAdmin) {
+      const staff = staffOf(w, org.id);
+      const replayed = staff.invites.find((i) => i.inviteId === req.id);
+      if (replayed)
+        return ok({ invite: replayed, inviteUrl: null, shareMessage: null, replayed: true });
+      const used =
+        staff.people.reduce(
+          (n, p) => n + p.memberships.filter((m) => !isAdminRole(world, m.roleKey)).length,
+          0,
+        ) + staff.invites.length;
+      if (used >= STAFF_LIMITS.maxStaffAndInvites) return fail(409, "staff_limit");
+      if (role.retired) return fail(409, "role_retired");
+      let team: StaffInviteRow["team"] = null;
+      let placed: { staff: TeamStaffEntry[]; set: (s: TeamStaffEntry[]) => void } | null = null;
+      if (req.teamId) {
+        for (const season of listOf(w, org.id)) {
+          const found = findTeam(season, req.teamId);
+          if (!found) continue;
+          if (season.archived) return fail(409, "season_archived");
+          if (found.team.archived) return fail(409, "team_archived");
+          team = { id: found.team.id, name: found.team.name, seasonId: season.id };
+          placed = {
+            staff: found.team.staff ?? [],
+            set: (s) => {
+              found.team.staff = s;
+            },
+          };
+        }
+        if (!team || !placed) return fail(410, "gone", { teamId: "gone" });
+        const sameRole = placed.staff.filter((e) => e.roleKey === role.key);
+        if (req.position === "head" && sameRole.some((e) => e.position === "head"))
+          return fail(409, "position_taken");
+        if (sameRole.length >= STAFF_LIMITS.maxPerTeam) return fail(409, "team_staff_limit");
+      }
+      const invite: StaffInviteRow = {
+        inviteId: req.id ?? `ad${String(counter + 1).padStart(6, "0")}-0000-4000-8000-0000000000aa`,
+        inviteeName: req.inviteeName,
+        status: "pending",
+        expiresAt: new Date(Date.now() + WEEK_MS).toISOString(),
+        inviterName:
+          `${world.me.profile?.firstName ?? ""} ${world.me.profile?.lastName ?? ""}`.trim(),
+        roleKey: role.key,
+        team,
+        position: req.position ?? null,
+      };
+      staff.invites = [...staff.invites, invite];
+      placed?.set(
+        sortStaff([
+          ...placed.staff,
+          {
+            kind: "invite",
+            inviteId: invite.inviteId,
+            inviteeName: invite.inviteeName,
+            roleKey: role.key,
+            position: invite.position,
+            status: "pending",
+            expiresAt: invite.expiresAt,
+          },
+        ]),
+      );
+      const url = mint();
+      return created({
+        invite,
+        inviteUrl: url,
+        shareMessage: `${world.me.profile?.firstName ?? "Someone"} invited you to be ${withArticle(role.label.toLowerCase())} on Sports Mgmt. Open this link on your phone: ${url}`,
+        replayed: false,
+      });
+    }
+    const existing = org.openInvites.find((i) => i.inviteId === req.id);
+    if (existing) {
+      return ok({
+        invite: { ...existing, roleKey: req.roleKey ?? "", team: null, position: null },
+        inviteUrl: null,
+        shareMessage: null,
+        replayed: true,
+      });
+    }
     if (org.admins.length + org.openInvites.length >= MAX) return fail(409, "admin_limit");
-    const req = body as { inviteeName: string };
     const invite: AdminInviteRow = {
-      inviteId: `ad${String(counter + 1).padStart(6, "0")}-0000-4000-8000-0000000000aa`,
+      inviteId: req.id ?? `ad${String(counter + 1).padStart(6, "0")}-0000-4000-8000-0000000000aa`,
       inviteeName: req.inviteeName,
       status: "pending",
       expiresAt: new Date(Date.now() + WEEK_MS).toISOString(),
@@ -156,22 +276,50 @@ export function installAdmin(t: RouteTable): void {
     };
     const url = mint();
     replaceOrg(world, { ...org, openInvites: [...org.openInvites, invite] });
-    return created({ invite, inviteUrl: url, shareMessage: shareMessage(world, url) });
+    return created({
+      invite: {
+        ...invite,
+        roleKey: req.roleKey ?? world.roles?.find((r) => r.isAdmin)?.key ?? "",
+        team: null,
+        position: null,
+      },
+      inviteUrl: url,
+      shareMessage: shareMessage(world, url),
+      replayed: false,
+    });
   });
 
   t.route("POST", "/v1/admin/invites/:inviteId/reshare", ({ world, params }) => {
-    const found = findInvite(world, params.inviteId);
+    const staffInvite = findStaffInvite(world, params.inviteId);
+    const found = findInvite(world, params.inviteId) ?? staffInvite;
     if (!found) return fail(410, "invite_invalid");
     if (found.invite.status !== "pending") return fail(410, "invite_invalid");
     const url = mint();
+    const label = staffInvite ? roleOf(world, staffInvite.invite.roleKey)?.label : undefined;
     return ok({
       inviteUrl: url,
-      shareMessage: shareMessage(world, url),
+      shareMessage: label
+        ? `${world.me.profile?.firstName ?? "Someone"} invited you to be ${withArticle(label.toLowerCase())} on Sports Mgmt. Open this link on your phone: ${url}`
+        : shareMessage(world, url),
       expiresAt: new Date(Date.now() + WEEK_MS).toISOString(),
     });
   });
 
   t.route("POST", "/v1/admin/invites/:inviteId/revoke", ({ world, params }) => {
+    const staffInvite = findStaffInvite(world, params.inviteId);
+    if (staffInvite) {
+      const w = adminWorld(world);
+      staffOf(w, staffInvite.org.id).invites = staffOf(w, staffInvite.org.id).invites.filter(
+        (i) => i.inviteId !== params.inviteId,
+      );
+      for (const season of listOf(w, staffInvite.org.id))
+        for (const d of season.divisions)
+          for (const team of d.teams)
+            team.staff =
+              team.staff?.filter((e) => !(e.kind === "invite" && e.inviteId === params.inviteId)) ??
+              null;
+      return noContent();
+    }
     const found = findInvite(world, params.inviteId);
     if (!found) return fail(410, "invite_invalid");
     replaceOrg(world, {

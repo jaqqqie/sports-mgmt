@@ -6,14 +6,31 @@
  * sign-in step follows), FR-027 (row "Accept admin invite": focus the invitation sentence; close goes to Kids).
  * Ids: admin-accept-sentence (focus), admin-accept-button, admin-decline-button, admin-accept-waiting,
  * admin-accept-invalid, admin-accept-already, admin-accept-own, admin-accept-close.
+ * 006 (US1, D19, FR-013): admin-accept-role-line, admin-accept-mfa-line, admin-accept-already-on-team; the staff-alerts ask
+ * right after Accept (invite-notifications-*) for a non-admin role, only when push is available and this adult hasn't answered.
  */
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { queryKeys } from "@/api/keys";
 import AcceptAdminInvite from "@/app/admin-invite/accept";
-import { allText, itIsAccessible, newApi, press } from "../_support";
+import { ADULT_KEYS } from "@/auth/secure-storage";
+import { allText, itIsAccessible, itIsAccessibleLargest, newApi, press } from "../_support";
 import { ADMIN_TOKEN, AID, adminMe } from "../admin-fixtures";
+import { harness } from "../fake-api/harness";
 import { aliceMe } from "../fixtures";
 import { createFakeDevice, renderApp } from "../render";
+
+let mockAppVariant = "dev";
+jest.mock("expo-constants", () => ({
+  __esModule: true,
+  default: {
+    get expoConfig() {
+      return { extra: { appVariant: mockAppVariant } };
+    },
+  },
+}));
+
+const ALICE = "00000000-0000-4000-8000-0000000000a1";
+const answeredKey = `${ADULT_KEYS.staffPushPromptAnswered}.${ALICE}`;
 
 const operatorInvite = {
   state: "valid",
@@ -27,6 +44,12 @@ const coAdminInvite = {
   ...operatorInvite,
   inviter: { kind: "adult", firstName: "Hal" },
   needsConfirmation: true,
+} as const;
+/** A team role: no second step, an admin confirms first. Role words are data (the label and position label come from the lookup). */
+const coachInvite = {
+  ...coAdminInvite,
+  role: { key: "coach", label: "Coach", needsMfa: false, isAdmin: false },
+  team: { name: "3rd–4th White", seasonName: "Fall 2027", positionLabel: "Head coach" },
 } as const;
 const world = (lookup: unknown = operatorInvite) =>
   newApi({
@@ -157,3 +180,193 @@ itIsAccessible("[FR-026] [SC-007]", "accept admin invite", (v) => open(world(), 
 itIsAccessible("[FR-026] [SC-007]", "accept admin invite, co-admin", (v) =>
   open(world(coAdminInvite), v),
 );
+
+describe("[US1-6] a team-role invite", () => {
+  it("names the role, position, team and season, and says no second sign-in step is needed", async () => {
+    const r = await open(world(coachInvite));
+    expect(JSON.stringify(r.byTestId("admin-accept-sentence").children)).toMatch(
+      /Hal invited you to join Boerne Youth Chargers/,
+    );
+    expect(JSON.stringify(r.byTestId("admin-accept-role-line").children)).toContain(
+      "Coach: head coach of 3rd–4th White (Fall 2027)",
+    );
+    expect(JSON.stringify(r.byTestId("admin-accept-mfa-line").children)).toContain(
+      "No second sign-in step is needed.",
+    );
+    expect(allText(r)).not.toMatch(/Face ID/);
+  });
+
+  it("a role with no position reads 'a team manager on …'", async () => {
+    const r = await open(
+      world({
+        ...coachInvite,
+        role: { key: "team_manager", label: "Team manager", needsMfa: false, isAdmin: false },
+        team: { name: "3rd–4th White", seasonName: "Fall 2027", positionLabel: null },
+      }),
+    );
+    expect(JSON.stringify(r.byTestId("admin-accept-role-line").children)).toContain(
+      "Team manager: a team manager on 3rd–4th White (Fall 2027)",
+    );
+  });
+
+  it("an admin invite has no role line and keeps 002's second-step line", async () => {
+    const r = await open(world(coAdminInvite));
+    expect(r.queryByTestId("admin-accept-role-line")).toBeNull();
+    expect(JSON.stringify(r.byTestId("admin-accept-mfa-line").children)).toMatch(
+      /second sign-in step/,
+    );
+  });
+
+  it("already on the team (lookup): says so, nothing changed, no Accept", async () => {
+    const r = await open(world({ state: "already_on_team" }));
+    expect(JSON.stringify(r.byTestId("admin-accept-already-on-team").children)).toContain(
+      "You're already on this team",
+    );
+    expect(allText(r)).toContain("Nothing changed. You can find it under Teams.");
+    expect(r.queryByTestId("admin-accept-button")).toBeNull();
+  });
+
+  it("already on the team (answer to Accept): names the team", async () => {
+    // Added to the team by another admin between the lookup and the tap: Accept answers already_on_team.
+    const lookups: Record<string, unknown> = { [ADMIN_TOKEN]: coachInvite };
+    const r = await open(
+      newApi({
+        me: aliceMe,
+        admin: { orgs: [], activity: {}, acceptances: {}, lookups: lookups as never },
+      }),
+    );
+    lookups[ADMIN_TOKEN] = { state: "already_on_team" };
+    await press(r, "admin-accept-button");
+    expect(JSON.stringify(r.byTestId("admin-accept-already-on-team").children)).toContain(
+      "You're already on 3rd–4th White",
+    );
+  });
+});
+
+describe("[D19] the staff-alerts ask right after Accept", () => {
+  it("shows the invite prompt before the waiting state; 'Not now' records a no (invite wording) and shows the wait", async () => {
+    const r = await open(world(coachInvite));
+    await press(r, "admin-accept-button");
+    expect(r.queryByTestId("invite-notifications-prompt")).not.toBeNull();
+    expect(r.queryByTestId("admin-accept-waiting")).toBeNull();
+    expect(r.focus.testID()).toBe("invite-notifications-heading");
+    expect(allText(r)).toContain("Want a heads-up when an admin confirms you?");
+    await press(r, "invite-notifications-not-now");
+    expect(r.api.callsTo("POST", "/v1/consent")[0]?.body).toMatchObject({
+      purpose: "staff_notices",
+      granted: false,
+      consentWordingVersion: "push.staff_notices.invite.v1",
+    });
+    expect(r.queryByTestId("admin-accept-waiting")).not.toBeNull();
+  });
+
+  it("'Turn on alerts' registers this phone, records the yes, and marks it answered for the Teams tab", async () => {
+    const device = createFakeDevice();
+    const r = await open(world(coachInvite), { device });
+    await press(r, "admin-accept-button");
+    await press(r, "invite-notifications-allow");
+    expect(r.api.callsTo("POST", "/v1/consent")[0]?.body).toMatchObject({
+      purpose: "staff_notices",
+      granted: true,
+      consentWordingVersion: "push.staff_notices.invite.v1",
+    });
+    expect(device.secureStore.get(answeredKey)).toBe("true");
+    expect(r.queryByTestId("admin-accept-waiting")).not.toBeNull();
+  });
+
+  it("an admin role is not asked (the Admin gate asks for its own notices)", async () => {
+    const r = await open(world(coAdminInvite));
+    await press(r, "admin-accept-button");
+    expect(r.queryByTestId("invite-notifications-prompt")).toBeNull();
+    expect(r.queryByTestId("admin-accept-waiting")).not.toBeNull();
+  });
+
+  it("already answered on this phone (here or on the Teams tab): straight to the wait", async () => {
+    const device = createFakeDevice();
+    device.secureStore.set(answeredKey, "true");
+    const r = await open(world(coachInvite), { device });
+    await press(r, "admin-accept-button");
+    expect(r.queryByTestId("invite-notifications-prompt")).toBeNull();
+    expect(r.queryByTestId("admin-accept-waiting")).not.toBeNull();
+  });
+
+  it("push not available on this build: no ask", async () => {
+    mockAppVariant = "personal";
+    try {
+      const r = await open(world(coachInvite));
+      await press(r, "admin-accept-button");
+      expect(r.queryByTestId("invite-notifications-prompt")).toBeNull();
+      expect(r.queryByTestId("admin-accept-waiting")).not.toBeNull();
+    } finally {
+      mockAppVariant = "dev";
+    }
+  });
+});
+
+itIsAccessible("[FR-026] [SC-007]", "accept a coach invite", (v) => open(world(coachInvite), v));
+itIsAccessible("[FR-026] [SC-007]", "the staff-alerts ask after Accept", async (v) => {
+  const r = await open(world(coachInvite), v);
+  await press(r, "admin-accept-button");
+  return r;
+});
+
+describe("[006 fix 2] the wording follows the invite's role (isAdmin, needsMfa, label)", () => {
+  /** Answer the alerts ask (if shown) so the waiting state appears. */
+  const acceptAndWait = async (r: Awaited<ReturnType<typeof open>>) => {
+    await press(r, "admin-accept-button");
+    if (r.queryByTestId("invite-notifications-not-now"))
+      await press(r, "invite-notifications-not-now");
+  };
+
+  it("a coach waits as 'not a coach yet' with no second sign-in step promised", async () => {
+    const r = await open(world(coachInvite));
+    await acceptAndWait(r);
+    const text = allText(r);
+    expect(text).toContain("Waiting for an admin to confirm");
+    expect(text).toContain(
+      "You’re not a coach yet. You’ll get a notice in Activity once an admin of the organization confirms it’s you.",
+    );
+    expect(text).not.toMatch(/admin yet|second sign-in/i);
+  });
+
+  it("a role that needs a second step (not an admin) says so and still doesn't call them an admin", async () => {
+    const r = await open(
+      world({
+        ...coachInvite,
+        role: { key: "scorer", label: "Scorekeeper", needsMfa: true, isAdmin: false },
+      }),
+    );
+    await acceptAndWait(r);
+    expect(allText(r)).toContain(
+      "You’re not a scorekeeper yet. You’ll get a notice in Activity once an admin of the organization confirms it’s you, and then you’ll set up your second sign-in step.",
+    );
+  });
+
+  it("an admin keeps 002's words exactly", async () => {
+    const r = await open(world(coAdminInvite));
+    await acceptAndWait(r);
+    expect(allText(r)).toContain(
+      "You’re not an admin yet. You’ll get a notice in Activity once an admin of the organization confirms it’s you, and then you’ll set up your second sign-in step.",
+    );
+  });
+
+  it("the header title: 'Admin invitation' for an admin invite, 'Invitation' for any other role", async () => {
+    await open(world(coAdminInvite));
+    expect(harness.title).toBe("Admin invitation");
+    await open(world(coachInvite));
+    expect(harness.title).toBe("Invitation");
+  });
+});
+
+itIsAccessibleLargest("[FR-026] [SC-007]", "accept a coach invite", (v) =>
+  open(world(coachInvite), v),
+);
+itIsAccessibleLargest("[FR-026] [SC-007]", "accept an admin invite, co-admin", (v) =>
+  open(world(coAdminInvite), v),
+);
+itIsAccessibleLargest("[FR-026] [SC-007]", "a coach waiting for an admin to confirm", async (v) => {
+  const r = await open(world(coachInvite), { ...v });
+  await press(r, "admin-accept-button");
+  await press(r, "invite-notifications-not-now");
+  return r;
+});

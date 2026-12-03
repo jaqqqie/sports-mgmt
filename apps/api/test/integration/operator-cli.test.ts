@@ -499,7 +499,7 @@ describe("the CLI's own hygiene [Principle II, FR-025]", () => {
       for (const q of [
         "select 1 from app.adult limit 1",
         "select 1 from audit.entry limit 1",
-        "select authz.is_org_admin(null)",
+        "select authz.has_permission(null, 'staff.read')",
         "select app.my_mfa_status()",
       ])
         await expect(sql.unsafe(q), q).rejects.toMatchObject({ code: "42501" });

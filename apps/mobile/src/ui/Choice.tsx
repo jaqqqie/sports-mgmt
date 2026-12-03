@@ -88,27 +88,49 @@ export type RadioOptionProps = {
   label: string;
   selected: boolean;
   onPress: () => void;
+  /** Extra line under the label; read with it ("<label>, <caption>"). */
+  caption?: string;
+  /** Read after the name, not shown (a role's plain-language description). */
+  hint?: string;
+  disabled?: boolean;
   testID?: string;
 };
 
 /** One option of a single-choice group: a radio (role `radio`, `checked` state), at least 44 pt tall. */
-export function RadioOption({ label, selected, onPress, testID }: RadioOptionProps): ReactNode {
+export function RadioOption({
+  label,
+  selected,
+  onPress,
+  caption,
+  hint,
+  disabled = false,
+  testID,
+}: RadioOptionProps): ReactNode {
   const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityLabel={label}
-      accessibilityState={{ selected, checked: selected }}
+      accessibilityLabel={caption ? `${label}, ${caption}` : label}
+      accessibilityHint={hint}
+      accessibilityState={{ selected, checked: selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
     >
       <View style={[styles.radio, selected && styles.radioOn]}>
         {selected ? <View style={styles.dot} /> : null}
       </View>
-      <Text variant="body" importantForAccessibility="no">
-        {label}
-      </Text>
+      <View style={styles.text}>
+        <Text variant="body" importantForAccessibility="no">
+          {label}
+        </Text>
+        {caption ? (
+          <Text variant="caption" tone="muted" importantForAccessibility="no">
+            {caption}
+          </Text>
+        ) : null}
+      </View>
     </Pressable>
   );
 }

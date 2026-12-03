@@ -142,6 +142,8 @@ const MEM = "5f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6d";
 const SEASON = "6f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6e";
 const DIVISION = "7f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6f";
 const TEAM = "8f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a70";
+const ADULT = "9f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a71";
+const ASSIGNMENT = "af1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a72";
 const TEAM_NAME = "Marker Team Name";
 const SEASON_NAME = "Marker Season Name";
 const DIVISION_NAME = "Marker Division Name";
@@ -160,6 +162,7 @@ const divisionFields = {
   weightLimitLb: 100,
 };
 const SEASONS = `/v1/admin/orgs/${ORG}/seasons`;
+const TEAM_STAFF = `${SEASONS}/${SEASON}/teams/${TEAM}/staff`;
 const code = { factorId: M.factor, challengeId: M.challenge, code: M.totp };
 const passkey = (type: "create" | "request") => ({
   factorId: M.factor,
@@ -245,6 +248,53 @@ const ROUTES: [method: string, path: string, body?: unknown][] = [
       consentWordingVersion: "push.admin_notices.v1",
     },
   ],
+  // 006: staff and coach routes, and the staff-notices consent
+  [
+    "POST",
+    "/v1/consent",
+    {
+      installationId: "6f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6e",
+      channel: "push",
+      purpose: "staff_notices",
+      granted: true,
+      consentWordingVersion: "push.staff_notices.invite.v1",
+    },
+  ],
+  [
+    "POST",
+    `/v1/admin/orgs/${ORG}/invites`,
+    {
+      id: INV,
+      inviteeName: M.name,
+      contact: { kind: "email", value: M.email },
+      roleKey: "marker_role",
+      teamId: TEAM,
+      position: "head",
+    },
+  ],
+  ["POST", `/v1/admin/invites/${INV}/confirm`, { position: "assistant" }],
+  ["GET", "/v1/roles"],
+  ["GET", `/v1/admin/orgs/${ORG}/staff?seasonId=${SEASON}`],
+  ["GET", `/v1/admin/orgs/${ORG}/people/${ADULT}`],
+  [
+    "POST",
+    TEAM_STAFF,
+    { id: ASSIGNMENT, adultId: ADULT, roleKey: "marker_role", position: "assistant" },
+  ],
+  [
+    "POST",
+    `${TEAM_STAFF}/${ASSIGNMENT}/position`,
+    { expectedVersion: 1, position: "head", expectedHeadAssignmentId: null },
+  ],
+  ["POST", `${TEAM_STAFF}/${ASSIGNMENT}/remove`, { expectedVersion: 1 }],
+  [
+    "POST",
+    `/v1/admin/orgs/${ORG}/memberships/${MEM}/remove-from-staff`,
+    { expectedAssignmentIds: [ASSIGNMENT] },
+  ],
+  ["GET", "/v1/teams"],
+  ["GET", `/v1/teams/${TEAM}`],
+  ["POST", `/v1/teams/${TEAM}/step-down`, { assignmentId: ASSIGNMENT, expectedVersion: 1 }],
 ];
 
 describe("log redaction on the 002 routes [FR-025]", () => {
@@ -305,7 +355,9 @@ describe("log redaction on the 002 routes [FR-025]", () => {
     const text = lines.join("\n");
     expect(lines.length).toBeGreaterThanOrEqual(ROUTES.length);
     for (const marker of Object.values(M)) expect(text, marker).not.toContain(marker);
-    for (const id of [ORG, INV, MEM, SEASON, DIVISION, TEAM]) expect(text).not.toContain(id);
+    for (const id of [ORG, INV, MEM, SEASON, DIVISION, TEAM, ADULT, ASSIGNMENT])
+      expect(text).not.toContain(id);
+    expect(text).not.toContain("marker_role");
     // 004: season and division names are not personal data, but request bodies are still never logged.
     for (const name of [SEASON_NAME, DIVISION_NAME, TEAM_NAME]) expect(text).not.toContain(name);
     const allowed = new Set([...ALLOWED, "v", "name", "upstream"]);

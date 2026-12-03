@@ -18,9 +18,14 @@ export const DeletePushRegistrationQuery = z.object({
 
 export const ADMIN_PUSH_CONSENT_WORDING_VERSION = "push.admin_notices.v1";
 
+export const STAFF_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.v1";
+/** Asked on the invite acceptance screen (D19). */
+export const STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.invite.v1";
+
 /**
  * POST /v1/consent. Guardian purpose: only the user's "no" on the pre-prompt, recorded without a push
- * token (001 FR-034). Admin purpose (002): yes or no (FR-020).
+ * token (001 FR-034). Admin purpose (002): yes or no (FR-020). Staff purpose (006): yes or no, with either
+ * wording version.
  */
 export const RecordConsentRequest = z.discriminatedUnion("purpose", [
   z.object({
@@ -36,6 +41,16 @@ export const RecordConsentRequest = z.discriminatedUnion("purpose", [
     purpose: z.literal("admin_notices"),
     granted: z.boolean(),
     consentWordingVersion: z.literal(ADMIN_PUSH_CONSENT_WORDING_VERSION),
+  }),
+  z.object({
+    installationId: Uuid,
+    channel: z.literal("push"),
+    purpose: z.literal("staff_notices"),
+    granted: z.boolean(),
+    consentWordingVersion: z.enum([
+      STAFF_PUSH_CONSENT_WORDING_VERSION,
+      STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION,
+    ]),
   }),
 ]);
 export type RecordConsentRequest = z.infer<typeof RecordConsentRequest>;

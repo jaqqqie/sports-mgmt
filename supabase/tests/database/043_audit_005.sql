@@ -86,14 +86,14 @@ $f$;
 -- 1. The seed's own entries (data-model 005 §9 hand count: O1 = team.added x4 + team.archived 1 = 5, O2 = 1, O3 = 1)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.qrows($$select o.name || ':' || e.action || ':' || count(*) from audit.entry e join app.organization o on o.id = e.organization_ids[1]
-                         where e.team_id is not null group by o.name, e.action$$),
+                         where e.team_id is not null and e.action like 'team.%' group by o.name, e.action$$),
   tests.srt('Chargers:team.added:4', 'Chargers:team.archived:1', 'Mustangs:team.added:1', 'Rams:team.added:1'),
-  '[FR-010, SC-005, §9] the seed wrote: Chargers 4 team.added + 1 team.archived (= 5); Mustangs 1; Rams 1');
+  '[FR-010, SC-005, §9] (006: team.* entries only, the staff entries are counted in 044) the seed wrote: Chargers 4 team.added + 1 team.archived (= 5); Mustangs 1; Rams 1');
 select is(tests.q($$select count(*) from audit.entry where action = 'team.added' and team_id = tests.team_id('Chargers', 'Fall 2027', '3rd–4th White')$$)
           || '/' || tests.q($$select count(*) from audit.entry where action = 'season.created' and season_id = tests.season_id('Chargers', 'Fall 2027')$$), '1/1',
   '[SC-005, §3.4] White has its own team.added entry; the season''s copy-create is still its single season.created entry');
-select is(tests.q($$select count(*) from audit.entry where team_id is not null and (division_id is null or season_id is null)$$) || '/'
-          || tests.q($$select count(*) from audit.entry where team_id is not null and (child_id is not null or subject_adult_id is not null or membership_id is not null or invite_id is not null)$$),
+select is(tests.q($$select count(*) from audit.entry where team_id is not null and action like 'team.%' and (division_id is null or season_id is null)$$) || '/'
+          || tests.q($$select count(*) from audit.entry where team_id is not null and action like 'team.%' and (child_id is not null or subject_adult_id is not null or membership_id is not null or invite_id is not null)$$),
   '0/0', '[FR-010, §3.4] every team entry carries season_id, division_id and team_id, and no family or membership reference');
 
 -- ---------------------------------------------------------------------------------------------------------
@@ -170,7 +170,7 @@ select is(tests.qrows($$select recipient || ':' || kind from tests.new_notices()
   '[FR-011, §3.4] ... nor any notice at all');
 select is(tests.qrows($$select recipient || ':' || status from tests.new_outbox()$$) || '/' || tests.q($$select count(*) from audit.entry where team_id = tests.uid('au5:t1')$$), '<none>/7',
   '[FR-011, §3.4] ... nor any push outbox row');
-select is(tests.q($$select count(*) from audit.entry_sensitive s join audit.entry e on e.id = s.entry_id where e.team_id is not null$$), '0',
+select is(tests.q($$select count(*) from audit.entry_sensitive s join audit.entry e on e.id = s.entry_id where e.team_id is not null and e.action like 'team.%'$$), '0',
   '[FR-011, §3.4] ... nor any entry_sensitive row');
 
 -- ---------------------------------------------------------------------------------------------------------
@@ -211,8 +211,8 @@ select is(tests.payload_is('team.restored', 'au5:t1', 'before', $$jsonb_build_ob
           || tests.payload_is('team.restored', 'au5:t1', 'after', $$jsonb_build_object('archived', false, 'seasonName', 'Fall 2027', 'divisionName', 'K–2nd', 'teamName', 'Audit Three')$$), 'true/true',
   '[§3.4] team.restored: before {archived: true}, after {archived: false, seasonName, divisionName, teamName}');
 select is(tests.payload_is('team.deleted', 'au5:t1', 'before', $$jsonb_build_object('seasonName', 'Fall 2027', 'divisionId', tests.division_id('Chargers', 'Fall 2027', 'K–2nd'),
-            'divisionName', 'K–2nd', 'teamId', tests.uid('au5:t1'), 'name', 'Audit Three')$$) || '/' || tests.payload_null('team.deleted', 'au5:t1', 'after'), 'true/null',
-  '[§3.4, Principle IV] team.deleted: before keeps every field (the row is gone), after is null');
+            'divisionName', 'K–2nd', 'teamId', tests.uid('au5:t1'), 'name', 'Audit Three', 'endedStaffCount', 0)$$) || '/' || tests.payload_null('team.deleted', 'au5:t1', 'after'), 'true/null',
+  '[§3.4, Principle IV] team.deleted: before keeps every field (the row is gone; 006 adds endedStaffCount), after is null');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 5. Who can read the entries (002's audit policy, unchanged): fresh admins of the org only

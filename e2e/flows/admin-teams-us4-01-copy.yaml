@@ -101,6 +101,12 @@ tags: [admin, teams, us4]
     text: "5th Gold"
 - extendedWaitUntil:
     visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn:
+    id: team-page-edit
+- extendedWaitUntil:
+    visible:
       id: team-name
     timeout: 15000
 - tapOn:
@@ -115,6 +121,12 @@ tags: [admin, teams, us4]
       id: team-save
 - tapOn:
     id: team-save
+# Saving goes back to the team page (006); Back returns to the division page.
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn: "Back"
 - extendedWaitUntil:
     visible:
       id: division-page-heading

@@ -63,6 +63,12 @@ tags: [admin, teams, edge]
     text: "3rd.4th Navy"
 - extendedWaitUntil:
     visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn:
+    id: team-page-edit
+- extendedWaitUntil:
+    visible:
       id: team-name
     timeout: 15000
 - scrollUntilVisible:
@@ -90,6 +96,12 @@ tags: [admin, teams, edge]
     commands:
       - tapOn:
           id: discard-confirm
+# Edit team's Back returns to the team page (006), and Back again to the division page.
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn: "Back"
 - extendedWaitUntil:
     visible:
       id: division-page-heading
@@ -154,12 +166,25 @@ tags: [admin, teams, edge]
     text: "Old Active"
 - extendedWaitUntil:
     visible:
+      id: team-page-heading
+    timeout: 15000
+- assertNotVisible:
+    id: team-staff-add
+- tapOn:
+    id: team-page-edit
+- extendedWaitUntil:
+    visible:
       id: team-view-heading
     timeout: 15000
 - assertNotVisible:
     id: team-restore
 - assertNotVisible:
     id: team-save
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
@@ -178,6 +203,14 @@ tags: [admin, teams, edge]
 - tapOn:
     id: archived-team-row
     text: "Old Archived"
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- assertNotVisible:
+    id: team-staff-add
+- tapOn:
+    id: team-page-edit
 - extendedWaitUntil:
     visible:
       id: team-view-heading

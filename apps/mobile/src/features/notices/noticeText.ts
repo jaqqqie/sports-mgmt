@@ -1,5 +1,5 @@
 import type { NoticeItem } from "@sm/contracts";
-import { FIELD_LABELS, possessive, relationshipLabel } from "@sm/domain";
+import { FIELD_LABELS, possessive, relationshipLabel, withArticle } from "@sm/domain";
 
 /** "first name and date of birth": names of changed fields only, never values (FR-027). */
 function fieldList(fields: readonly string[] | undefined): string {
@@ -37,6 +37,77 @@ function renamedSentence(noun: string, n: NoticeItem): string {
   return `${actor} renamed the ${noun}.`;
 }
 
+const lower = (s: string): string => s.toLowerCase();
+
+/** The role's own word for the invite ("coach"), only when the notice is about a role other than the admin role. */
+function otherRole(n: NoticeItem): string | null {
+  const label = n.params.roleLabel;
+  return label && n.params.isAdminRole === false ? lower(label) : null;
+}
+
+/** " (Fall 2027)", or nothing when the notice carries no season. */
+const inSeason = (n: NoticeItem): string =>
+  n.params.seasonName ? ` (${n.params.seasonName})` : "";
+
+/**
+ * Where a person is, in the contracts' phrase rule ("Staff notices"): a head position reads "head coach of 5th Navy", any other
+ * position "an assistant on 3rd–4th Navy", and a role with no positions "a team manager on 3rd–4th Navy". The notice carries the
+ * position's key (`position`), never read from the label.
+ */
+function placeOn(n: NoticeItem): string {
+  const team = n.params.teamName ?? "a team";
+  const position = n.params.positionLabel;
+  if (!position) return `${withArticle(lower(n.params.roleLabel ?? "staff"))} on ${team}`;
+  return n.params.position === "head"
+    ? `${lower(position)} of ${team}`
+    : `${withArticle(lower(position))} on ${team}`;
+}
+
+/** The six `staff_*` kinds: always for the person themselves (`audience: "subject"`). */
+function staffSentence(n: NoticeItem): string {
+  const actor = n.params.actorName ?? "Someone";
+  const org = n.params.orgName ?? "an organization";
+  const role = lower(n.params.roleLabel ?? "staff");
+  switch (n.kind) {
+    case "staff_confirmed":
+      return n.params.teamName
+        ? `${actor} confirmed you as ${placeOn(n)}${inSeason(n)}.`
+        : `${actor} confirmed you as ${withArticle(role)} of ${org}. You're not on a team yet.`;
+    case "staff_assigned":
+      return `${actor} added you as ${placeOn(n)}${inSeason(n)}.`;
+    case "staff_position_changed":
+      return `You're now ${placeOn(n)}${inSeason(n)}.`;
+    case "staff_unassigned":
+      return `${actor} removed you from ${n.params.teamName ?? "a team"}${inSeason(n)}. You're still on staff at ${org}.`;
+    case "staff_removed":
+      return `${actor} removed you from the staff of ${org}.`;
+    default:
+      return `Your ${role} invite for ${org} wasn't confirmed.`;
+  }
+}
+
+/** The 002 admin-side kinds about a team role (contracts "Admin-side notices"), or null to use 002's sentence. */
+function staffRoleAdminSentence(n: NoticeItem, subject: string, org: string): string | null {
+  const role = otherRole(n);
+  if (!role) return null;
+  switch (n.kind) {
+    case "admin_invite_sent":
+      return `${adminActor(n)} invited ${subject} to be ${n.params.teamName ? `${placeOn(n)}${inSeason(n)}` : withArticle(role)}.`;
+    case "admin_invite_revoked":
+      return `${adminActor(n)} cancelled the ${role} invite for ${subject}.`;
+    case "admin_invite_declined":
+      return `${n.params.subjectName ?? n.params.actorName ?? "Someone"} declined the ${role} invite for ${org}.`;
+    case "admin_acceptance_awaiting_confirmation":
+      return `${adminActor(n)} accepted the ${role} invite for ${org}. Confirm that it’s the person who was invited.`;
+    case "admin_acceptance_confirmed":
+      return `${subject} is now ${n.params.teamName ? `${placeOn(n)}${inSeason(n)}` : `${withArticle(role)} of ${org}`}.`;
+    case "admin_acceptance_rejected":
+      return `${possessive(subject)} ${role} invite for ${org} wasn’t confirmed.`;
+    default:
+      return null;
+  }
+}
+
 /**
  * The notice as one plain sentence (FR-024), built from the names the notice carries (snapshots, so a
  * removed guardian can still read theirs, FR-025). `audience` says who the reader is:
@@ -48,6 +119,8 @@ export function noticeSentence(n: NoticeItem): string {
   const child = n.params.childFirstName ?? "the child";
   const forYou = n.audience === "subject";
   const org = n.params.orgName ?? "an organization";
+  const forRole = staffRoleAdminSentence(n, subject, org);
+  if (forRole) return forRole;
   switch (n.kind) {
     case "child_updated": {
       const fields = fieldList(n.params.changedFields);
@@ -131,6 +204,13 @@ export function noticeSentence(n: NoticeItem): string {
       return renamedSentence("organization", n);
     case "league_renamed":
       return renamedSentence("league", n);
+    case "staff_confirmed":
+    case "staff_assigned":
+    case "staff_position_changed":
+    case "staff_unassigned":
+    case "staff_removed":
+    case "staff_invite_rejected":
+      return staffSentence(n);
     case "possible_duplicate_child":
       return `${child} may be a duplicate of a child you already added: same name and date of birth. Merging comes later.`;
   }
@@ -143,6 +223,9 @@ export function noticeNote(n: NoticeItem): string | null {
   }
   if (n.kind === "admin_removed" && n.audience === "subject") {
     return "If you think this is a mistake, ask another admin of the organization to invite you again.";
+  }
+  if (n.kind === "staff_removed") {
+    return "If you think this is a mistake, ask an admin of the organization.";
   }
   return null;
 }

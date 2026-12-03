@@ -1,0 +1,118 @@
+appId: com.example.sportsmgmt.e2e
+name: "[Edge: deleting a team] Delete team on a team with coaches is refused with OK only; an archived team's page is read-only"
+tags: [admin, staff, edge]
+---
+# Covers: [Edge "Deleting a team"] Edit team's Delete on 3rd–4th Navy (Luis Ortega is head coach) shows "3rd–4th Navy still has coaches" / "Remove 3rd–4th Navy's coaches first, or archive it." with OK only (no delete
+#   confirmation, no request) and the team stays; [SI-14] 5th Gold is archived with Ray Dawson recorded: its team page, opened from the Archived teams list, shows the coach row but no Add a coach and no sheet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL divisions and the
+# teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Luis Ortega is head coach of 3rd-4th Navy. Ray Dawson was head coach of 5th Gold, which is archived.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "3rd.4th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: "3rd.4th Navy"
+- tapOn:
+    id: division-team-row
+    text: "3rd.4th Navy"
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn:
+    id: team-page-edit
+- extendedWaitUntil:
+    visible:
+      id: team-name
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-delete
+- tapOn:
+    id: team-delete
+- extendedWaitUntil:
+    visible:
+      id: team-delete-refused-dialog
+    timeout: 15000
+- assertVisible: ".*3rd.4th Navy still has coaches.*"
+- assertVisible: ".*Remove 3rd.4th Navy's coaches first, or archive it.*"
+- assertNotVisible:
+    id: team-delete-dialog
+- tapOn:
+    id: team-delete-refused-confirm
+- extendedWaitUntil:
+    notVisible:
+      id: team-delete-refused-dialog
+    timeout: 15000
+- assertVisible:
+    id: team-name
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- assertVisible:
+    id: team-staff-row
+    text: "Luis Ortega · Head coach"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000
+- assertVisible:
+    id: division-team-row
+    text: "3rd.4th Navy"
+# RUNNER: via the API: 3rd-4th Navy still exists and Luis Ortega is still its head coach.
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "5th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-archived-teams-row
+- tapOn:
+    id: division-archived-teams-row
+- extendedWaitUntil:
+    visible:
+      id: archived-teams-title
+    timeout: 15000
+- tapOn:
+    id: archived-team-row
+    text: "5th Gold"
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- assertVisible:
+    id: team-staff-row
+    text: "Ray Dawson · Head coach"
+- assertNotVisible:
+    id: team-staff-add
+- tapOn:
+    id: team-staff-row
+    text: "Ray Dawson · Head coach"
+- assertNotVisible:
+    id: staff-sheet

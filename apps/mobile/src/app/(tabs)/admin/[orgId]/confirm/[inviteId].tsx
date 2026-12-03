@@ -10,6 +10,9 @@ import { useAdminFailure, useAdminQueryFailure } from "@/features/admin/useAdmin
 import { ActionError, LoadError, retryTransient } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
 import { useOriginBack } from "@/features/notices/useOriginBack";
+import { useRoles } from "@/features/staff/useRoles";
+import { useStaffCache } from "@/features/staff/useStaff";
+import { CONFIRM, INVITE_STEP2, teamPlace } from "@/features/staff/wording";
 import { Button, Heading, makeStyles, Screen, Text } from "@/ui";
 
 const useStyles = makeStyles((t) => ({ actions: { gap: t.space.sm } }));
@@ -26,6 +29,8 @@ export default function ConfirmAdminAcceptance() {
   const orgId = useStringParam("orgId");
   const inviteId = useStringParam("inviteId");
   const originBack = useOriginBack(orgId, "index");
+  const staffCache = useStaffCache(orgId);
+  const { roleOf } = useRoles();
   const onFailure = useAdminFailure(orgId);
   const [expired, setExpired] = useState(false);
 
@@ -46,15 +51,24 @@ export default function ConfirmAdminAcceptance() {
   const toOrg = () => router.dismissTo({ pathname: "/(tabs)/admin/[orgId]", params: { orgId } });
 
   const refresh = () => {
+    // A staff invite also changes the Staff page, the team's staff and the seasons' team rows.
+    void staffCache.staleStaff();
+    void queryClient.invalidateQueries({ queryKey: [...queryKeys.org(orgId), "seasons"] });
     void queryClient.invalidateQueries({ queryKey: queryKeys.orgActivity(orgId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.notices });
   };
   const onError = (e: unknown) => {
     if (isApiError(e, "invite_invalid")) setExpired(true);
-    else onFailure(e);
+    else if (isApiError(e, "position_taken")) {
+      // Taken between load and tap: the refetched acceptance shows the head-taken state.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminAcceptance(inviteId) });
+    } else if (isApiError(e, "already_on_team") || isApiError(e, "role_retired")) {
+      // Said under the sentence (reject only); nothing to do here.
+    } else onFailure(e);
   };
   const confirm = useMutation({
-    mutationFn: () => adminApi.confirmInvite(inviteId),
+    mutationFn: (override?: "assistant") =>
+      adminApi.confirmInvite(inviteId, override ? { position: override } : undefined),
     onSuccess: (org) => {
       queryClient.setQueryData(queryKeys.org(org.id), org);
       refresh();
@@ -73,15 +87,42 @@ export default function ConfirmAdminAcceptance() {
   });
 
   const a = acceptance.data;
+  const roleDef = a ? roleOf(a.role.key) : undefined;
+  const accepter = a ? `${a.accepter.firstName} ${a.accepter.lastName}` : "";
+  const place =
+    a?.team != null
+      ? teamPlace(
+          (a.position?.label ?? a.role.label).toLowerCase(),
+          a.position?.key ?? null,
+          a.team.name,
+        )
+      : "";
   const sentence = a
-    ? `${a.accepter.firstName} ${a.accepter.lastName} (${a.accepter.email}) accepted the admin invite for ${a.inviteeName}, sent to ${a.intendedContact.value}.`
+    ? `${accepter} (${a.accepter.email}) accepted the ${a.role.label.toLowerCase()} invite for ${a.inviteeName}, sent to ${a.intendedContact.value}.${
+        a.team?.usable ? ` ${CONFIRM.willJoin(accepter, place, a.team.seasonName)}` : ""
+      }`
     : "";
   const busy = confirm.isPending || reject.isPending;
+  const blocked = isApiError(confirm.error, "already_on_team")
+    ? CONFIRM.alreadyOnTeam(accepter, a?.team?.name ?? "")
+    : isApiError(confirm.error, "role_retired")
+      ? INVITE_STEP2.retired(a?.role.label ?? "")
+      : null;
+  const noTeam = a?.team != null && !a.team.usable ? CONFIRM.noTeam(a.team.name, accepter) : null;
+  const headTaken =
+    a?.team?.usable && a.position && !a.position.available
+      ? CONFIRM.headTaken(a.position.currentHeadName ?? "Someone", a.team.name, a.position.label)
+      : null;
+  // The assistant place's own label comes from the role's definition; without it the way out is to reject.
+  const assistantLabel = roleDef?.positions?.assistant ?? null;
+  const role = roleDef
+    ? { label: roleDef.label, isAdmin: roleDef.isAdmin, needsMfa: roleDef.needsMfa }
+    : null;
 
   return (
     <Screen scroll>
-      <Stack.Screen options={{ title: "Confirm admin", ...originBack }} />
-      <Heading>Confirm new admin</Heading>
+      <Stack.Screen options={{ title: CONFIRM.title(role), ...originBack }} />
+      <Heading>{CONFIRM.heading(role)}</Heading>
       {acceptance.isError && !gone ? (
         <LoadError error={acceptance.error} onRetry={() => void acceptance.refetch()} />
       ) : null}
@@ -96,18 +137,37 @@ export default function ConfirmAdminAcceptance() {
           <Text ref={sentenceRef} testID="admin-confirm-sentence">
             {sentence}
           </Text>
+          {blocked ? (
+            <Text testID="admin-confirm-blocked">{blocked}</Text>
+          ) : noTeam ? (
+            <Text testID="admin-confirm-no-team">{noTeam}</Text>
+          ) : headTaken ? (
+            <Text testID="admin-confirm-head-taken">{headTaken}</Text>
+          ) : null}
           <Text tone="muted">
-            Only confirm if this is the person who was meant to be invited. They become an admin of{" "}
-            {a.organization.name} once you do, and set up their own second sign-in step.
+            Only confirm if this is the person who was meant to be invited.{" "}
+            {CONFIRM.consequence(a.organization.name, role)}
           </Text>
           <View style={styles.actions}>
-            <Button
-              label="Confirm"
-              testID="admin-confirm-button"
-              loading={confirm.isPending}
-              disabled={busy}
-              onPress={() => confirm.mutate()}
-            />
+            {blocked ? null : headTaken ? (
+              assistantLabel === null ? null : (
+                <Button
+                  label={CONFIRM.asAssistant(assistantLabel)}
+                  testID="admin-confirm-as-assistant"
+                  loading={confirm.isPending}
+                  disabled={busy}
+                  onPress={() => confirm.mutate("assistant")}
+                />
+              )
+            ) : (
+              <Button
+                label="Confirm"
+                testID="admin-confirm-button"
+                loading={confirm.isPending}
+                disabled={busy}
+                onPress={() => confirm.mutate(undefined)}
+              />
+            )}
             <Button
               variant="secondary"
               label="That’s not who I invited"
@@ -118,9 +178,9 @@ export default function ConfirmAdminAcceptance() {
             />
           </View>
           <ActionError
-            error={confirm.error}
+            error={blocked || isApiError(confirm.error, "position_taken") ? null : confirm.error}
             testID="admin-confirm-error"
-            onRetry={() => confirm.mutate()}
+            onRetry={() => confirm.mutate(confirm.variables)}
           />
           <ActionError
             error={reject.error}

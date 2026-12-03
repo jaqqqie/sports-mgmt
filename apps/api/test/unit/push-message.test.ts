@@ -5,7 +5,14 @@
  * Interface: buildPushMessage({ to: string; noticeId: string; title: string }): PushMessage
  *   Throws on an invalid noticeId (not a uuid) or an empty token/title. Any other property of the input is ignored.
  */
-import { PUSH_BODY, PushMessage } from "@sm/contracts";
+import {
+  NOTICE_KINDS,
+  PUSH_BODIES,
+  PUSH_BODY,
+  PushMessage,
+  pushBodyFor,
+  STAFF_PUSH_BODIES,
+} from "@sm/contracts";
 import { describe, expect, it } from "vitest";
 import { buildPushMessage } from "../../src/push/build-message.js";
 
@@ -14,7 +21,12 @@ const TOKEN = "ExponentPushToken[abcDEF123_-xyz]";
 
 describe("push message [FR-024, contracts/push.md]", () => {
   it("is exactly the contract message", () => {
-    const msg = buildPushMessage({ to: TOKEN, noticeId: NOTICE, title: "Sports" });
+    const msg = buildPushMessage({
+      to: TOKEN,
+      noticeId: NOTICE,
+      title: "Sports",
+      kind: "child_updated",
+    });
     expect(msg).toEqual({
       to: TOKEN,
       title: "Sports",
@@ -43,6 +55,7 @@ describe("push message [FR-024, contracts/push.md]", () => {
       to: TOKEN,
       noticeId: NOTICE,
       title: "Sports",
+      kind: "child_updated",
       ...personal,
     } as never);
     const text = JSON.stringify(msg);
@@ -61,19 +74,28 @@ describe("push message [FR-024, contracts/push.md]", () => {
   });
 
   it("has no subtitle, badge, categoryId or mutableContent in this slice", () => {
-    const msg = buildPushMessage({ to: TOKEN, noticeId: NOTICE, title: "Sports" }) as Record<
-      string,
-      unknown
-    >;
+    const msg = buildPushMessage({
+      to: TOKEN,
+      noticeId: NOTICE,
+      title: "Sports",
+      kind: "child_updated",
+    }) as Record<string, unknown>;
     for (const key of ["subtitle", "badge", "categoryId", "mutableContent"])
       expect(key in msg).toBe(false);
   });
 
   it("refuses a bad notice id or an empty token", () => {
     expect(() =>
-      buildPushMessage({ to: TOKEN, noticeId: "not-a-uuid", title: "Sports" }),
+      buildPushMessage({
+        to: TOKEN,
+        noticeId: "not-a-uuid",
+        title: "Sports",
+        kind: "child_updated",
+      }),
     ).toThrow();
-    expect(() => buildPushMessage({ to: "", noticeId: NOTICE, title: "Sports" })).toThrow();
+    expect(() =>
+      buildPushMessage({ to: "", noticeId: NOTICE, title: "Sports", kind: "child_updated" }),
+    ).toThrow();
   });
 
   it("[FR-019, contracts/push.md] an admin notice (admin_removed) yields the same strict message, with no names", () => {
@@ -111,5 +133,32 @@ describe("push message [FR-024, contracts/push.md]", () => {
     ])
       expect(text).not.toContain(v);
     expect(Object.keys(msg.data).sort()).toEqual(["noticeId", "v"]);
+  });
+
+  it("[006 Q2, ADR 0008] the body is chosen by notice kind from a fixed list; the rest of the message is unchanged", () => {
+    for (const kind of NOTICE_KINDS) {
+      const msg = buildPushMessage({ to: TOKEN, noticeId: NOTICE, title: "Sports", kind });
+      expect(msg.body).toBe(pushBodyFor(kind));
+      expect(PUSH_BODIES).toContain(msg.body);
+      expect(PushMessage.safeParse(msg).success).toBe(true);
+      expect(msg.data).toEqual({ v: 1, noticeId: NOTICE });
+      expect(msg.body).toBe(
+        kind in STAFF_PUSH_BODIES
+          ? STAFF_PUSH_BODIES[kind as keyof typeof STAFF_PUSH_BODIES]
+          : PUSH_BODY,
+      );
+    }
+  });
+
+  it("[006] a message with any other body is refused by the schema", () => {
+    const msg = buildPushMessage({
+      to: TOKEN,
+      noticeId: NOTICE,
+      title: "Sports",
+      kind: "staff_assigned",
+    });
+    expect(PushMessage.safeParse({ ...msg, body: "Dana added you to 3rd-4th Navy." }).success).toBe(
+      false,
+    );
   });
 });

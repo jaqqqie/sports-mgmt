@@ -9,7 +9,8 @@ export type AdminsCardNav = {
   openAdmin: (row: AdminRow) => void;
   /** A pending invite opens its action sheet; an accepted one opens the confirm screen. */
   openInvite: (invite: AdminInviteRow) => void;
-  invite: () => void;
+  /** Absent when the org offers no admin role to invite (the button is then hidden). */
+  invite?: (() => void) | undefined;
 };
 
 /** First name, then last name (the list order the flows rely on). */
@@ -34,6 +35,7 @@ function inviteSubtitle(invite: AdminInviteRow): string {
 /** The Admins card of org page 5A: admins, the invites still open, and the invite button with its limit. */
 export function AdminsCard({ org, go }: { org: OrgDetail; go: AdminsCardNav }) {
   const styles = useStyles();
+  const canManage = org.permissions.includes("staff.manage");
   const atLimit = !org.can.invite;
   return (
     <Card testID="org-admins-card">
@@ -63,13 +65,15 @@ export function AdminsCard({ org, go }: { org: OrgDetail; go: AdminsCardNav }) {
           />
         ))}
       </View>
-      <Button
-        label="Invite a co-admin"
-        testID="org-invite-button"
-        disabled={atLimit}
-        onPress={go.invite}
-      />
-      {atLimit ? (
+      {canManage && go.invite ? (
+        <Button
+          label="Invite a co-admin"
+          testID="org-invite-button"
+          disabled={atLimit}
+          onPress={go.invite}
+        />
+      ) : null}
+      {canManage && go.invite && atLimit ? (
         <Text variant="caption" tone="muted" testID="org-invite-limit">
           {`An organization can have up to ${org.limits.maxAdminsAndInvites} admins and pending invites.`}
         </Text>

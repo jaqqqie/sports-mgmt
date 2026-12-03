@@ -53,6 +53,7 @@ export const aliceMe: MeResponse = {
     ageConfirmedAt: "2026-11-01T10:00:00.000Z",
   },
   admin: { orgCount: 0 },
+  teams: { count: 0, memberOrgCount: 0 },
 };
 
 export const newUserMe: MeResponse = {
@@ -60,6 +61,7 @@ export const newUserMe: MeResponse = {
   email: "new.parent@example.test",
   profile: null,
   admin: { orgCount: 0 },
+  teams: { count: 0, memberOrgCount: 0 },
 };
 
 const alice = (relationship: GuardianView["relationship"], isMe: boolean): GuardianView => ({

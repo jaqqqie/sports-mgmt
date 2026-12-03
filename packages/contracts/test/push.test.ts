@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { PUSH_BODY, PushData, PushMessage } from "../src/push.js";
+import { NOTICE_KINDS } from "../src/api/notices.js";
+import {
+  PUSH_BODIES,
+  PUSH_BODY,
+  PushData,
+  PushMessage,
+  pushBodyFor,
+  STAFF_PUSH_BODIES,
+} from "../src/push.js";
 
 const id = "3f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6b";
 const base = {
@@ -40,5 +48,31 @@ describe("push payload [FR-024]", () => {
   );
   it("rejects an interpolated body", () => {
     expect(PushMessage.safeParse({ ...base, body: "Sam was updated" }).success).toBe(false);
+  });
+  it("accepts each constant body in PUSH_BODIES and nothing else", () => {
+    expect(PUSH_BODIES).toHaveLength(7);
+    for (const body of PUSH_BODIES) {
+      expect(PushMessage.safeParse({ ...base, body }).success).toBe(true);
+    }
+    expect(PushMessage.safeParse({ ...base, body: "You have a new update" }).success).toBe(false);
+  });
+  it("staff bodies carry no names, org, team or position", () => {
+    expect(Object.keys(STAFF_PUSH_BODIES)).toEqual([
+      "staff_confirmed",
+      "staff_assigned",
+      "staff_position_changed",
+      "staff_unassigned",
+      "staff_removed",
+      "staff_invite_rejected",
+    ]);
+    for (const body of Object.values(STAFF_PUSH_BODIES)) expect(body).not.toMatch(/[{}$]/);
+  });
+  it("pushBodyFor: a staff kind gets its body, every other kind the constant", () => {
+    for (const kind of NOTICE_KINDS) {
+      const staff = kind in STAFF_PUSH_BODIES;
+      expect(pushBodyFor(kind)).toBe(
+        staff ? STAFF_PUSH_BODIES[kind as keyof typeof STAFF_PUSH_BODIES] : PUSH_BODY,
+      );
+    }
   });
 });

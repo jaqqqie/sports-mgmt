@@ -11,8 +11,8 @@ import { ARCHIVED_TEAMS } from "./wording";
 type RowRef = RefObject<ComponentRef<typeof View> | null>;
 
 /**
- * A division's archived teams (US2-5): name order, the team's name only on each row; a row opens the read-only
- * team view. Focus: the title, and back from a view focuses the row that opened it (research R7). A division that
+ * A division's archived teams (US2-5): name order, the team's name only on each row; a row opens the team page
+ * (read-only: no Add a coach; Edit team leads to Restore team). Focus: the title, and back from a view focuses the row that opened it (research R7). A division that
  * is not in the season is `useDivision`'s: "This division was removed." and the season page.
  */
 export function ArchivedTeams({

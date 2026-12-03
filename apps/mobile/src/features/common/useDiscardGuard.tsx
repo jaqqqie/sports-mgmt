@@ -6,6 +6,7 @@ import { clearLeavingViaTab, isLeavingViaTab } from "./leaveViaTab";
 /**
  * Discard confirmation for forms (navigation contract: Add child, Edit child, Invite, Edit my profile):
  * while `dirty`, leaving asks "Discard?" (`discard-dialog`, `discard-confirm`, `discard-cancel`).
+ * `ask(leave)` is for a Cancel button: it opens the same dialog and runs `leave` when the user confirms (Discard).
  * `markSaved()` before navigating away after a successful save lets that exit through (`repeat()`).
  * `copy` replaces the dialog's title and message (the new-season wizard asks "Discard this season?").
  * `intercept` runs first when leaving is attempted: return true when it handled the attempt itself (the wizard's
@@ -18,7 +19,7 @@ export type DiscardOptions = { copy?: DiscardCopy; intercept?: () => boolean };
 export function useDiscardGuard(
   dirty: boolean,
   { copy, intercept }: DiscardOptions = {},
-): { dialog: ReactNode; markSaved: () => void } {
+): { dialog: ReactNode; markSaved: () => void; ask: (leave: () => void) => void } {
   const [open, setOpen] = useState(false);
   const pending = useRef<(() => void) | null>(null);
   const saved = useRef(false);
@@ -48,6 +49,11 @@ export function useDiscardGuard(
     saved.current = true;
   }, []);
 
+  const ask = useCallback((leave: () => void) => {
+    pending.current = leave;
+    setOpen(true);
+  }, []);
+
   const dialog = (
     <ConfirmDialog
       visible={open}
@@ -69,5 +75,5 @@ export function useDiscardGuard(
       }}
     />
   );
-  return { dialog, markSaved };
+  return { dialog, markSaved, ask };
 }

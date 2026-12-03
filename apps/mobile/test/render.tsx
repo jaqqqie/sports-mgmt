@@ -13,6 +13,7 @@ import { setFocusObserver } from "@/a11y/focus";
 import { createQueryClient, wireFocusManager } from "@/api/query-client";
 import { SessionProvider } from "@/auth/session";
 import { setGoneNotice } from "@/features/admin/goneNotice";
+import { resetInviteDrafts } from "@/features/staff/inviteDraft";
 import { ThemeProvider } from "@/ui";
 import type {
   FakeDevice,
@@ -194,6 +195,9 @@ export const renderApp: RenderApp = async (element: ReactElement, options = {}) 
   harness.stackRoutes = 2;
   harness.focused = true;
   harness.dispatched.length = 0;
+  harness.title = null;
+  harness.tabRepress.clear();
+  harness.scrollRefs.clear();
   installDeviceSpies(device, announcements, fontScale, viewport);
 
   const originalFetch = globalThis.fetch;
@@ -224,6 +228,7 @@ export const renderApp: RenderApp = async (element: ReactElement, options = {}) 
     unwire();
     queryClient.clear();
     setGoneNotice(null);
+    resetInviteDrafts();
   });
 
   const frame = { x: 0, y: 0, width: WIDTH[viewport], height: HEIGHT[viewport] };

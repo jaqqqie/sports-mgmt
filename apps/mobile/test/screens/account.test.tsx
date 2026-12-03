@@ -140,3 +140,27 @@ describe("[FR-020] [FR-034] guardian switch with admin notices on (T063)", () =>
     expect(checked(r2.byTestId("account-notifications"))).toBe(false);
   });
 });
+
+describe("[FR-025] team notifications switch (T055)", () => {
+  const staffMe = { ...aliceMe, teams: { count: 1, memberOrgCount: 1 } };
+
+  it("is not shown while the caller is on staff in no org", async () => {
+    const r = await open();
+    expect(r.queryByTestId("account-staff-notifications-switch")).toBeNull();
+  });
+
+  it("is shown for staff, 'Team notifications on this phone', off until they turn it on", async () => {
+    const device = createFakeDevice();
+    device.push.permission = "granted";
+    const a = newApi({ me: staffMe });
+    const r = await open(device, a);
+    expect(allText(r)).toContain("Team notifications on this phone");
+    expect(checked(r.byTestId("account-staff-notifications-switch"))).toBe(false);
+    await press(r, "account-staff-notifications-switch");
+    expect(a.callsTo("POST", "/v1/consent").at(-1)?.body).toMatchObject({
+      purpose: "staff_notices",
+      granted: true,
+    });
+    expect(checked(r.byTestId("account-staff-notifications-switch"))).toBe(true);
+  });
+});

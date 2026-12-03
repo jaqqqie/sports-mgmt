@@ -9,8 +9,8 @@ import {
 } from "../src/errors.js";
 
 describe("errors", () => {
-  it("SM001..SM030 all mapped", () => {
-    expect(SM_CODES).toHaveLength(30);
+  it("SM001..SM038 all mapped", () => {
+    expect(SM_CODES).toHaveLength(38);
     for (const c of SM_CODES) expect(SM_MAPPING[c]).toBeDefined();
   });
   it("SM mapping statuses agree with public code statuses", () => {
@@ -36,7 +36,7 @@ describe("errors", () => {
     expect(HTTP_STATUS_BY_ERROR_CODE.mfa_invalid).toBe(422);
     expect(API_ERROR_CODES).not.toContain("recovery_code_invalid");
     expect(HTTP_STATUS_BY_ERROR_CODE.mfa_locked).toBe(429);
-    expect(API_ERROR_CODES).toHaveLength(32);
+    expect(API_ERROR_CODES).toHaveLength(38);
   });
   it("004 codes map to the contracts/api.md statuses", () => {
     expect(SM_MAPPING.SM022).toEqual({ name: "edit_conflict", code: "edit_conflict", status: 409 });
@@ -80,6 +80,31 @@ describe("errors", () => {
       expect(HTTP_STATUS_BY_ERROR_CODE[c]).toBe(409);
     }
   });
+  it("006 codes map to the contracts/api.md statuses", () => {
+    expect(SM_MAPPING.SM031).toEqual({
+      name: "role_definition_invalid",
+      code: "internal",
+      status: 500,
+    });
+    expect(SM_MAPPING.SM038).toEqual({ name: "staff_invariant", code: "internal", status: 500 });
+    const pairs = [
+      ["SM032", "team_has_staff"],
+      ["SM033", "staff_limit"],
+      ["SM034", "team_staff_limit"],
+      ["SM035", "position_taken"],
+      ["SM036", "role_retired"],
+      ["SM037", "already_on_team"],
+    ] as const;
+    for (const [sm, code] of pairs) {
+      expect(SM_MAPPING[sm]).toEqual({ name: code, code, status: 409 });
+      expect(HTTP_STATUS_BY_ERROR_CODE[code]).toBe(409);
+    }
+  });
+  it("team_has_staff carries a staff count of at least 1", () => {
+    const e = { error: { code: "team_has_staff", message: "x", staffCount: 2 } };
+    expect(ApiErrorSchema.parse(e)).toEqual(e);
+    expect(ApiErrorSchema.safeParse({ error: { ...e.error, staffCount: 0 } }).success).toBe(false);
+  });
   it("division_not_empty carries a team count of at least 1", () => {
     const e = { error: { code: "division_not_empty", message: "x", teamCount: 3 } };
     expect(ApiErrorSchema.parse(e)).toEqual(e);
@@ -91,7 +116,9 @@ describe("errors", () => {
     expect(isSmCode("SM021")).toBe(true);
     expect(isSmCode("SM027")).toBe(true);
     expect(isSmCode("SM030")).toBe(true);
-    expect(isSmCode("SM031")).toBe(false);
+    expect(isSmCode("SM031")).toBe(true);
+    expect(isSmCode("SM038")).toBe(true);
+    expect(isSmCode("SM039")).toBe(false);
     expect(isSmCode(7)).toBe(false);
   });
   it("error envelope round-trips", () => {

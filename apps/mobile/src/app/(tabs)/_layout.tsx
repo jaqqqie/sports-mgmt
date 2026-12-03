@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { useRouter, useSegments } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
+import { useEffect } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/api/client";
@@ -20,6 +22,8 @@ import { makeStyles, Text, useTheme } from "@/ui";
  *  - The one custom piece: tapping Admin while an Admin form is open discards it without the "Discard?" dialog
  *    (spec: the tab tap counts as leaving), so the `admin` tab's `tabPress` listener marks it (`leaveViaTab.ts`).
  *    Switching to another tab removes no screen, so it never asks and the stack is kept.
+ *  - The `teams` tab (after Kids) shows while `me.teams.count > 0`; the default tab-press behaviour applies. If it is the
+ *    focused tab when it goes, the app lands on Kids.
  *  - Labels only, no icons (an icon without a label is not accessible; three labels fit).
  */
 const useStyles = makeStyles((t) => ({
@@ -59,6 +63,7 @@ const TAB_LABEL_MAX_FONT_SCALE = 2;
 
 const TABS = [
   { name: "kids", title: "Kids", testID: "tab-kids" },
+  { name: "teams", title: "Teams", testID: "tab-teams" },
   { name: "activity", title: "Activity", testID: "tab-activity" },
   { name: "account", title: "Account", testID: "tab-account" },
   { name: "admin", title: "Admin", testID: "tab-admin" },
@@ -70,6 +75,16 @@ export default function TabsLayout() {
   // an admin invite is accepted or access is lost, so the tab appears and goes without a restart.
   const me = useQuery({ queryKey: queryKeys.me, queryFn: api.me });
   const showAdmin = (me.data?.admin.orgCount ?? 0) > 0;
+  // The Teams tab exists for an adult with at least one team (FR-019); like Admin it comes and goes with `me`.
+  const showTeams = (me.data?.teams.count ?? 0) > 0;
+  const router = useRouter();
+  const segments: readonly string[] = useSegments();
+  const onTeams = segments[1] === "teams";
+  const meLoaded = me.data !== undefined;
+  // A coach who loses their last team while on Teams lands on Kids (spec "Navigation"); on another tab nothing moves.
+  useEffect(() => {
+    if (meLoaded && !showTeams && onTeams) router.replace("/(tabs)/kids");
+  }, [meLoaded, showTeams, onTeams, router]);
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const labelHeight = Math.ceil(
@@ -109,7 +124,9 @@ export default function TabsLayout() {
           options={{
             title,
             // `href: null` hides the tab (and its route from the bar) without removing the route.
-            ...(name === "admin" && !showAdmin ? { href: null } : null),
+            ...((name === "admin" && !showAdmin) || (name === "teams" && !showTeams)
+              ? { href: null }
+              : null),
             tabBarAccessibilityLabel: title,
             tabBarButtonTestID: testID,
             tabBarLabel: ({ focused }) => <TabLabel title={title} focused={focused} />,

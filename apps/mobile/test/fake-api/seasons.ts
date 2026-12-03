@@ -16,7 +16,8 @@
  *   removeAsOtherAdmin(id)                                 another admin deleted the season / removed the division / deleted the team
  *                                                          (changeAsOtherAdmin also takes a team id; `patch.divisionId` moves it)
  *   requests                                               every season request, in order (`route`, `method`, `path`, `body`)
- * `route` is the `seasonsApi` method name, or for teams `addTeam` | `updateTeam` | `archiveTeam` | `restoreTeam` | `deleteTeam`.
+ * `route` is the `seasonsApi` method name, or for teams `addTeam` | `updateTeam` | `archiveTeam` | `restoreTeam` | `deleteTeam`,
+ * or (006) `createInvite` | `assignStaff` | `positionStaff` | `unassignStaff`.
  */
 import {
   type ApiErrorCode,
@@ -25,6 +26,7 @@ import {
   type Division,
   DivisionCreateRequest,
   DivisionUpdateRequest,
+  type EditConflict,
   type SeasonCard,
   SeasonCreateRequest,
   type SeasonDetail,
@@ -40,6 +42,7 @@ import {
   compareSeasonsForCard,
   compareTeamNames,
   SEASON_LIMITS,
+  STAFF_LIMITS,
   seasonStatus,
   TEAM_LIMITS,
 } from "@sm/domain";
@@ -49,18 +52,18 @@ import { created, fail, noContent, ok, type Reply, type RouteTable } from "./eng
 
 export const DEFAULT_TODAY = "2027-08-10";
 
-const adminOf = (world: FakeWorld): AdminWorld => {
+export const adminOf = (world: FakeWorld): AdminWorld => {
   world.admin ??= { orgs: [], activity: {}, acceptances: {}, lookups: {} };
   return world.admin;
 };
-const todayOf = (w: AdminWorld): string => w.today ?? DEFAULT_TODAY;
-const listOf = (w: AdminWorld, orgId: string): SeasonDetail[] => {
+export const todayOf = (w: AdminWorld): string => w.today ?? DEFAULT_TODAY;
+export const listOf = (w: AdminWorld, orgId: string): SeasonDetail[] => {
   w.seasons ??= {};
   w.seasons[orgId] ??= [];
   return w.seasons[orgId] as SeasonDetail[];
 };
-const nowIso = (): string => new Date(Date.now()).toISOString();
-const meOf = (world: FakeWorld): ChangedBy => ({
+export const nowIso = (): string => new Date(Date.now()).toISOString();
+export const meOf = (world: FakeWorld): ChangedBy => ({
   name: `${world.me.profile?.firstName ?? ""} ${world.me.profile?.lastName ?? ""}`.trim(),
   isMe: true,
 });
@@ -75,6 +78,7 @@ export function teamCan(team: Pick<Team, "archived">, seasonArchived: boolean): 
     archive: open,
     delete: open,
     restore: !seasonArchived && team.archived !== null,
+    addStaff: open,
   };
 }
 
@@ -110,6 +114,7 @@ export function present(season: SeasonDetail, today: string): SeasonDetail {
     limits: {
       maxDivisions: SEASON_LIMITS.maxDivisions,
       maxTeamsPerDivision: TEAM_LIMITS.maxPerDivision,
+      maxStaffPerTeam: STAFF_LIMITS.maxPerTeam,
     },
     can: {
       edit: !archived,
@@ -143,7 +148,7 @@ export function seasonsSummary(seasons: readonly SeasonDetail[], today: string):
   };
 }
 
-const byStartDescThenName = (
+export const byStartDescThenName = (
   a: { startDate: string; name: string },
   b: { startDate: string; name: string },
 ) =>
@@ -153,7 +158,7 @@ const byStartDescThenName = (
       ? -1
       : lower(a.name).localeCompare(lower(b.name));
 
-function conflictReply(
+export function conflictReply(
   world: FakeWorld,
   season: SeasonDetail,
   who: { updatedBy: ChangedBy | null; updatedAt: string },
@@ -174,7 +179,9 @@ function conflictReply(
   };
 }
 
-const validation = (issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>): Reply => {
+export const validation = (
+  issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>,
+): Reply => {
   const fields: Record<string, string> = {};
   for (const i of issues) fields[String(i.path[0] ?? "body")] = i.message || "invalid";
   return fail(422, "validation_failed", fields);
@@ -198,7 +205,11 @@ export type SeasonRoute =
   | "updateTeam"
   | "archiveTeam"
   | "restoreTeam"
-  | "deleteTeam";
+  | "deleteTeam"
+  | "createInvite"
+  | "assignStaff"
+  | "positionStaff"
+  | "unassignStaff";
 
 const ROUTE_PATTERNS: Array<[SeasonRoute, string, RegExp]> = [
   ["archived", "GET", /^\/v1\/admin\/orgs\/[^/]+\/seasons\/archived$/],
@@ -221,6 +232,19 @@ const ROUTE_PATTERNS: Array<[SeasonRoute, string, RegExp]> = [
   ["archiveTeam", "POST", /^\/v1\/admin\/orgs\/[^/]+\/seasons\/[^/]+\/teams\/[^/]+\/archive$/],
   ["restoreTeam", "POST", /^\/v1\/admin\/orgs\/[^/]+\/seasons\/[^/]+\/teams\/[^/]+\/restore$/],
   ["deleteTeam", "POST", /^\/v1\/admin\/orgs\/[^/]+\/seasons\/[^/]+\/teams\/[^/]+\/delete$/],
+  // 006 (`fake-api/staff.ts`, `fake-api/admin.ts`): the invite create and the team-staff writes share these controls.
+  ["createInvite", "POST", /^\/v1\/admin\/orgs\/[^/]+\/invites$/],
+  ["assignStaff", "POST", /^\/v1\/admin\/orgs\/[^/]+\/seasons\/[^/]+\/teams\/[^/]+\/staff$/],
+  [
+    "positionStaff",
+    "POST",
+    /^\/v1\/admin\/orgs\/[^/]+\/seasons\/[^/]+\/teams\/[^/]+\/staff\/[^/]+\/position$/,
+  ],
+  [
+    "unassignStaff",
+    "POST",
+    /^\/v1\/admin\/orgs\/[^/]+\/seasons\/[^/]+\/teams\/[^/]+\/staff\/[^/]+\/remove$/,
+  ],
 ];
 
 export function seasonRouteOf(method: string, pathname: string): SeasonRoute | null {
@@ -250,6 +274,11 @@ export interface SeasonsFake {
   intercept(method: string, pathname: string, body: unknown): Reply | "network" | null;
   /** Called after the handler ran: true when the client must see a network error instead of the answer. */
   dropAfterCommit(method: string, pathname: string): boolean;
+  /**
+   * The `conflict` body for a `409 edit_conflict` a test raised with `api.fail` on a season-scoped path: who changed it
+   * (unknown), when, and the whole season as it is in the world. Undefined for any other path.
+   */
+  conflictFor(pathname: string): EditConflict | undefined;
 }
 
 const CODE_BY_STATUS = (status: number): ApiErrorCode =>
@@ -350,6 +379,18 @@ export function createSeasonsFake(world: FakeWorld): SeasonsFake {
       return fail(status, hit.kind === "mfa_required" ? "mfa_required" : CODE_BY_STATUS(status));
     },
 
+    conflictFor(pathname) {
+      const m = /^\/v1\/admin\/orgs\/([^/]+)\/seasons\/([^/]+)\//.exec(pathname);
+      const season = m && listOf(adminOf(world), m[1] as string).find((s) => s.id === m[2]);
+      return season
+        ? {
+            changedBy: null,
+            changedAt: nowIso(),
+            current: present(season, todayOf(adminOf(world))),
+          }
+        : undefined;
+    },
+
     dropAfterCommit(method, pathname) {
       const route = seasonRouteOf(method, pathname);
       const at = route ? drops.indexOf(route) : -1;
@@ -359,6 +400,15 @@ export function createSeasonsFake(world: FakeWorld): SeasonsFake {
     },
   };
 }
+
+/** The team (and its division) in a season, or null. */
+export const findTeam = (season: SeasonDetail, id: string | undefined) => {
+  for (const d of season.divisions) {
+    const team = d.teams.find((t) => t.id === id);
+    if (team) return { team, division: d };
+  }
+  return null;
+};
 
 export function installSeasons(t: RouteTable): void {
   let counter = 0;
@@ -489,6 +539,7 @@ export function installSeasons(t: RouteTable): void {
                   updatedAt: at,
                   updatedBy: me,
                   can: teamCan({ archived: null }, false),
+                  staff: [],
                 }))
             : [];
           return { ...d, id, teams, version: 1, updatedAt: at, updatedBy: me };
@@ -497,6 +548,7 @@ export function installSeasons(t: RouteTable): void {
         limits: {
           maxDivisions: SEASON_LIMITS.maxDivisions,
           maxTeamsPerDivision: TEAM_LIMITS.maxPerDivision,
+          maxStaffPerTeam: STAFF_LIMITS.maxPerTeam,
         },
         can: { edit: true, addDivision: true, archive: true, restore: false, delete: true },
       },
@@ -651,13 +703,6 @@ export function installSeasons(t: RouteTable): void {
     },
   );
 
-  const findTeam = (season: SeasonDetail, id: string | undefined) => {
-    for (const d of season.divisions) {
-      const team = d.teams.find((t) => t.id === id);
-      if (team) return { team, division: d };
-    }
-    return null;
-  };
   const teamNameTaken = (season: SeasonDetail, name: string, exceptId?: string) =>
     season.divisions.some((d) =>
       d.teams.some((t) => t.id !== exceptId && lower(t.name.trim()) === lower(name.trim())),
@@ -687,6 +732,7 @@ export function installSeasons(t: RouteTable): void {
         updatedAt: nowIso(),
         updatedBy: meOf(world),
         can: teamCan({ archived: null }, false),
+        staff: [],
       });
       return answer(l, 201);
     },

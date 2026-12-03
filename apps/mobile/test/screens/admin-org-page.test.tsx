@@ -11,7 +11,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { queryKeys } from "@/api/keys";
 import OrgPage from "@/app/(tabs)/admin/[orgId]/index";
-import { allText, itIsAccessible, newApi, press } from "../_support";
+import { allText, itIsAccessible, newApi, press, textOf } from "../_support";
 import {
   AID,
   adminMe,
@@ -26,6 +26,7 @@ import {
   rowByLabel,
 } from "../admin-fixtures";
 import { createFakeDevice, renderApp } from "../render";
+import { role } from "../staff-support";
 
 const api = (org = chargers()) => newApi(adminWorld([org, colts()]));
 const open = (a = api(), extra: Record<string, unknown> = {}) =>
@@ -96,7 +97,51 @@ describe("[US2-1] [FR-018] invite a co-admin", () => {
   it("the button opens the invite screen", async () => {
     const r = await open();
     await press(r, "org-invite-button");
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/${AID.org1}/invite`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/admin/${AID.org1}/invite?roleKey=org_admin`);
+  });
+
+  it("[006] sends the key of the invitable org-scoped admin role from the role data, not a built-in one", async () => {
+    const siteAdmin = role({
+      key: "site_admin",
+      label: "Site admin",
+      scope: "org",
+      isAdmin: true,
+      needsMfa: true,
+      permissions: ["staff.manage", "staff.read"],
+    });
+    const coach = role({ key: "coach", label: "Coach", scope: "team", isAdmin: false });
+    const retiredAdmin = role({
+      key: "old_admin",
+      label: "Old admin",
+      scope: "org",
+      isAdmin: true,
+      retired: true,
+    });
+    const orgRole = role({ key: "treasurer", label: "Treasurer", scope: "org", isAdmin: false });
+    const a = newApi({
+      ...adminWorld([chargers(), colts()]),
+      roles: [retiredAdmin, orgRole, coach, siteAdmin],
+    });
+    const r = await open(a);
+    await press(r, "org-invite-button");
+    expect(r.router.lastHref()).toBe(`/(tabs)/admin/${AID.org1}/invite?roleKey=site_admin`);
+  });
+
+  it("[006] with no invitable admin role the invite buttons are hidden (the server is not left to guess)", async () => {
+    const retiredAdmin = role({
+      key: "old_admin",
+      label: "Old admin",
+      scope: "org",
+      isAdmin: true,
+      retired: true,
+    });
+    const a = newApi({
+      ...adminWorld([chargers({ admins: [aliceRow] }), colts()]),
+      roles: [retiredAdmin],
+    });
+    const r = await open(a);
+    expect(r.queryByTestId("org-invite-button")).toBeNull();
+    expect(r.queryByTestId("org-backup-admin-card")).toBeNull();
   });
 
   it("at 10 admins plus invites the button is disabled and the limit is explained", async () => {
@@ -137,7 +182,7 @@ describe("[US1-5] [FR-011] backup admin card", () => {
   it("'Invite an admin' opens the invite screen", async () => {
     const r = await open(soleAdmin());
     await press(r, "org-backup-admin-invite");
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/${AID.org1}/invite`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/admin/${AID.org1}/invite?roleKey=org_admin`);
   });
 });
 
@@ -272,6 +317,66 @@ describe("[US2-5] removed while open, and the gate", () => {
     a.setOffline(false);
     await press(r, "banner-retry");
     expect(r.queryByTestId("org-name-heading")).not.toBeNull();
+  });
+});
+
+describe("[FR-003] [US4-1] cards by permission, and the Staff row", () => {
+  const COACH = role({
+    key: "coach",
+    label: "Coach",
+    pluralLabel: "Coaches",
+    positions: { head: "Head coach", assistant: "Assistant" },
+    sortOrder: 20,
+  });
+  const withRoles = (org: ReturnType<typeof chargers>) =>
+    newApi({ ...adminWorld([org, colts()]), roles: [COACH] });
+  const READ_ONLY = ["season_setup.read", "staff.read"] as const;
+
+  it("shows every card to an admin holding every permission", async () => {
+    const r = await open();
+    for (const id of ["org-seasons-card", "org-admins-card", "org-activity-card"]) {
+      expect(r.queryByTestId(id)).not.toBeNull();
+    }
+  });
+
+  it("hides each card without its permission, whatever the person's role is called", async () => {
+    const r = await open(api(chargers({ permissions: ["season_setup.read"] })));
+    expect(r.queryByTestId("org-seasons-card")).not.toBeNull();
+    expect(r.queryByTestId("org-admins-card")).toBeNull();
+    expect(r.queryByTestId("org-activity-card")).toBeNull();
+    expect(r.queryByTestId("org-backup-admin-card")).toBeNull();
+    const r2 = await open(api(chargers({ permissions: ["activity.read"] })));
+    expect(r2.queryByTestId("org-seasons-card")).toBeNull();
+    expect(r2.queryByTestId("org-activity-card")).not.toBeNull();
+  });
+
+  it("without staff.manage the Admins card has no invite button and the backup card is hidden", async () => {
+    const r = await open(api(chargers({ admins: [aliceRow], permissions: [...READ_ONLY] })));
+    expect(r.queryByTestId("org-admins-card")).not.toBeNull();
+    expect(r.queryByTestId("org-invite-button")).toBeNull();
+    expect(r.queryByTestId("org-backup-admin-card")).toBeNull();
+  });
+
+  it("shows the Staff row with the summary text and opens the Staff page", async () => {
+    const staff = {
+      seasonId: AID.org1,
+      seasonName: "Fall 2027",
+      roleKey: "coach",
+      count: 5,
+      teamsWithout: 3,
+      teamCount: 8,
+    };
+    const r = await open(withRoles(chargers({ staff })));
+    expect(textOf(r.byTestId("org-staff-row"))).toContain(
+      "Staff · 5 coaches, 3 teams without a coach",
+    );
+    await press(r, "org-staff-row");
+    expect(r.router.lastHref()).toBe(`/(tabs)/admin/${AID.org1}/staff`);
+  });
+
+  it("has no Staff row when the service sends no staff summary", async () => {
+    const r = await open(withRoles(chargers({ staff: null })));
+    expect(r.queryByTestId("org-staff-row")).toBeNull();
   });
 });
 

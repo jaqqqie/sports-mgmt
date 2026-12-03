@@ -76,6 +76,7 @@ export const errorHandler: ErrorHandler = (err, c) => {
       fields?: Record<string, string>;
       conflict?: EditConflict;
       teamCount?: number;
+      staffCount?: number;
     };
   };
   let headers: Record<string, string> | undefined;

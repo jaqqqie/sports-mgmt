@@ -14,23 +14,27 @@ import { emptyAdminWorld, installAdmin } from "./admin";
 import { createFakeAuth, type FakeAuthImpl } from "./auth";
 import { installChildren } from "./children";
 import { installChildrenCreate } from "./children-create";
+import { installCoach } from "./coach";
 import { createRouteTable, fail, type Reply, type RouteTable } from "./engine";
 import { installInvites } from "./invites";
 import { emptyMfaWorld, installMfa } from "./mfa";
 import { installNotices } from "./notices";
 import { installPush } from "./push";
 import { createSeasonsFake, installSeasons, type SeasonsFake } from "./seasons";
+import { installStaff } from "./staff";
 
 const AREAS: Array<(t: RouteTable) => void> = [
   installAccount,
   installAdmin,
   installChildren,
   installChildrenCreate,
+  installCoach,
   installInvites,
   installMfa,
   installNotices,
   installPush,
   installSeasons,
+  installStaff,
 ];
 
 export interface FakeApiImpl extends FakeApi {
@@ -117,6 +121,9 @@ export function createFakeApi(): FakeApiImpl {
         if (hit) {
           hit.left -= 1;
           if (hit.failure === "network") throw new TypeError("Network request failed");
+          // A raised `edit_conflict` on a season path carries what the real API sends: the whole season as it is.
+          const conflict =
+            hit.failure.code === "edit_conflict" ? seasons.conflictFor(url.pathname) : undefined;
           return reply({
             status: hit.failure.status,
             body: {
@@ -124,6 +131,7 @@ export function createFakeApi(): FakeApiImpl {
                 code: hit.failure.code,
                 message: "fake",
                 ...(hit.failure.fields ? { fields: hit.failure.fields } : null),
+                ...(conflict ? { conflict } : null),
               },
             },
           });

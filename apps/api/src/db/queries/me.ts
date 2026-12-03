@@ -10,6 +10,8 @@ interface MeRow {
   phone_e164: string | null;
   age_confirmed_at: Date | null;
   admin_org_count: number;
+  team_count: number;
+  member_org_count: number;
 }
 
 /**
@@ -20,7 +22,11 @@ export async function getMe(tx: Tx): Promise<MeResponse | null> {
   const rows = await tx<MeRow[]>`
     select authz.current_auth_user_id() as auth_user_id, m.email, m.has_profile, m.first_name, m.last_name,
            m.phone_e164, (select p.age_confirmed_at from app.adult_private p limit 1) as age_confirmed_at,
-           (select count(*)::int from authz.my_admin_org_ids()) as admin_org_count
+           (select count(*)::int from authz.my_admin_area_org_ids()) as admin_org_count,
+           (select count(*)::int from authz.my_team_ids_with('own_teams.read'::app.permission_key)) as team_count,
+           (select count(distinct m.organization_id)::int
+              from app.membership m join app.role r on r.key = m.role
+             where m.adult_id = authz.current_adult_id() and m.status = 'active' and r.scope = 'team') as member_org_count
       from app.me() m`;
   const row = rows[0];
   if (!row) return null;
@@ -33,12 +39,17 @@ export async function getMe(tx: Tx): Promise<MeResponse | null> {
       ageConfirmedAt: (row.age_confirmed_at ?? new Date(0)).toISOString(),
     };
   }
-  // The Admin tab shows iff this is above zero; no MFA check needed to count the roles, no org names (contracts/api.md).
+  // The Admin tab shows iff `admin.orgCount` is above zero (orgs where I hold an admin-area permission), the Teams
+  // tab iff `teams.count` is; no MFA check, no org names (contracts/api.md, research R4).
   return {
     authUserId: row.auth_user_id,
     email: row.email,
     profile,
     admin: { orgCount: row.has_profile ? row.admin_org_count : 0 },
+    teams: {
+      count: row.has_profile ? row.team_count : 0,
+      memberOrgCount: row.has_profile ? row.member_org_count : 0,
+    },
   };
 }
 

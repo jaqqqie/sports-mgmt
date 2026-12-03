@@ -1,4 +1,4 @@
-import type { PushMessage } from "@sm/contracts";
+import type { NoticeKind, PushMessage } from "@sm/contracts";
 import type { Logger } from "pino";
 import type { Sql, Tx } from "../db/pool.js";
 import { buildPushMessage } from "./build-message.js";
@@ -35,6 +35,7 @@ interface Claimed {
   outbox_id: string;
   expo_push_token: string;
   notice_id: string;
+  notice_kind: NoticeKind;
   consent_granted: boolean;
 }
 
@@ -102,7 +103,12 @@ export function createDispatcher(deps: {
       try {
         toSend.push({
           row,
-          message: buildPushMessage({ to: row.expo_push_token, noticeId: row.notice_id, title }),
+          message: buildPushMessage({
+            to: row.expo_push_token,
+            noticeId: row.notice_id,
+            title,
+            kind: row.notice_kind,
+          }),
         });
       } catch {
         invalid.push(row);
@@ -141,7 +147,8 @@ export function createDispatcher(deps: {
   async function pass(): Promise<void> {
     for (let i = 0; i < MAX_BATCHES_PER_PASS; i++) {
       const claimed = await sql<Claimed[]>`
-        select outbox_id::text as outbox_id, expo_push_token, notice_id::text as notice_id, consent_granted
+        select outbox_id::text as outbox_id, expo_push_token, notice_id::text as notice_id, notice_kind::text as notice_kind,
+               consent_granted
           from app.dispatch_claim(${BATCH})`;
       if (claimed.length > 0) await sendBatch(claimed);
       if (claimed.length < BATCH) break;

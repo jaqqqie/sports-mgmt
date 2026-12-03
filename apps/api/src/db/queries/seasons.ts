@@ -16,11 +16,14 @@ import {
   compareSeasonsForCard,
   compareTeamNames,
   SEASON_LIMITS,
+  STAFF_LIMITS,
   seasonStatus,
   TEAM_LIMITS,
 } from "@sm/domain";
 import { ApiProblem } from "../../middleware/errors.js";
 import type { Tx } from "../pool.js";
+import { permissionsIn } from "./authz.js";
+import { teamStaff } from "./staff.js";
 
 /**
  * Seasons and divisions (004, contracts/api.md). Reads are plain SELECTs under RLS (a season is visible only to the
@@ -288,6 +291,11 @@ export async function getSeasonDetail(
       from app.team t
      where t.season_id = ${seasonId}::uuid and t.organization_id = ${orgId}::uuid`;
   const seasonArchived = s.archived_at !== null;
+  // Permissions fold into every `can` flag (contracts/api.md): the app never has to know which role grants what.
+  const perms = await permissionsIn(tx, orgId);
+  const mayManage = perms.includes("season_setup.manage");
+  const mayManageStaff = perms.includes("staff.manage");
+  const staffByTeam = perms.includes("staff.read") ? await teamStaff(tx, orgId, seasonId) : null;
   const teamsByDivision = new Map<string, Team[]>();
   for (const t of teamRows) {
     const isArchived = t.archived_at !== null;
@@ -302,11 +310,13 @@ export async function getSeasonDetail(
       updatedAt: t.updated_at.toISOString(),
       updatedBy: changedBy(t.updated_by_name, t.updated_by_me),
       can: {
-        edit: !seasonArchived && !isArchived,
-        archive: !seasonArchived && !isArchived,
-        delete: !seasonArchived && !isArchived,
-        restore: !seasonArchived && isArchived,
+        edit: mayManage && !seasonArchived && !isArchived,
+        archive: mayManage && !seasonArchived && !isArchived,
+        delete: mayManage && !seasonArchived && !isArchived,
+        restore: mayManage && !seasonArchived && isArchived,
+        addStaff: mayManageStaff && !seasonArchived && !isArchived,
       },
+      staff: staffByTeam === null ? null : (staffByTeam.get(t.id) ?? []),
     };
     const list = teamsByDivision.get(t.division_id);
     if (list) list.push(team);
@@ -330,9 +340,9 @@ export async function getSeasonDetail(
         teamCount: teams.length - archivedTeamCount,
         archivedTeamCount,
         can: {
-          addTeam: !seasonArchived && teams.length < TEAM_LIMITS.maxPerDivision,
-          edit: !seasonArchived,
-          remove: !seasonArchived,
+          addTeam: mayManage && !seasonArchived && teams.length < TEAM_LIMITS.maxPerDivision,
+          edit: mayManage && !seasonArchived,
+          remove: mayManage && !seasonArchived,
         },
       };
     })
@@ -362,13 +372,17 @@ export async function getSeasonDetail(
     updatedBy: changedBy(s.updated_by_name, s.updated_by_me),
     divisions,
     teamCount: divisions.reduce((n, d) => n + d.teamCount, 0),
-    limits: { maxDivisions, maxTeamsPerDivision: TEAM_LIMITS.maxPerDivision },
+    limits: {
+      maxDivisions,
+      maxTeamsPerDivision: TEAM_LIMITS.maxPerDivision,
+      maxStaffPerTeam: STAFF_LIMITS.maxPerTeam,
+    },
     can: {
-      edit: !archived,
-      addDivision: !archived && divisions.length < maxDivisions,
-      archive: !archived,
-      restore: archived,
-      delete: !archived && divisions.length === 0,
+      edit: mayManage && !archived,
+      addDivision: mayManage && !archived && divisions.length < maxDivisions,
+      archive: mayManage && !archived,
+      restore: mayManage && archived,
+      delete: mayManage && !archived && divisions.length === 0,
     },
   };
 }
@@ -387,7 +401,8 @@ export async function seasonDetailOrGone(
 export type ConflictTarget =
   | { kind: "season" }
   | { kind: "division"; id: string }
-  | { kind: "team"; id: string };
+  | { kind: "team"; id: string }
+  | { kind: "staff"; teamId: string; assignmentId: string };
 
 /**
  * The body of `409 edit_conflict` (FR-014): who last changed the thing and when (the division's or the team's, for
@@ -410,9 +425,25 @@ export async function conflictFor(
     if (!division) return null;
     return { changedBy: division.updatedBy, changedAt: division.updatedAt, current };
   }
-  const team = current.divisions.flatMap((d) => d.teams).find((t) => t.id === target.id);
+  if (target.kind === "team") {
+    const team = current.divisions.flatMap((d) => d.teams).find((t) => t.id === target.id);
+    if (!team) return null;
+    return { changedBy: team.updatedBy, changedAt: team.updatedAt, current };
+  }
+  // A staff change: the newest update among the target assignment and the head of its role on the team (FR-022).
+  const team = current.divisions.flatMap((d) => d.teams).find((t) => t.id === target.teamId);
   if (!team) return null;
-  return { changedBy: team.updatedBy, changedAt: team.updatedAt, current };
+  const members = (team.staff ?? []).flatMap((e) => (e.kind === "member" ? [e] : []));
+  const mine = members.find((m) => m.assignmentId === target.assignmentId);
+  const heads = members.filter(
+    (m) => m.position === "head" && (!mine || m.roleKey === mine.roleKey),
+  );
+  const newest = [...(mine ? [mine] : []), ...heads].sort((a, b) =>
+    a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0,
+  )[0];
+  return newest
+    ? { changedBy: newest.updatedBy, changedAt: newest.updatedAt, current }
+    : { changedBy: team.updatedBy, changedAt: team.updatedAt, current };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

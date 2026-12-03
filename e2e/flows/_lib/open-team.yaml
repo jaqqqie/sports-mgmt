@@ -1,0 +1,34 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (006). Needs env SEASON (a text regex, e.g. "Fall 2027.*"), DIVISION (e.g. "3rd.4th.*") and TEAM (the team row's
+# text, e.g. "3rd.4th White"). Starts on the org page of an admin who has passed the second step (the caller did the Admin
+# tab and `mfa-passkey-setup.yaml`, or `open-staff.yaml`, first); opens the season, the division and the team row, which opens
+# the team page (006: Edit team is under it), and ends on the team page.
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-season-row
+      text: ${SEASON}
+- tapOn:
+    id: org-season-row
+    text: ${SEASON}
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- runFlow:
+    file: open-division.yaml
+    env:
+      DIVISION: ${DIVISION}
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: ${TEAM}
+- tapOn:
+    id: division-team-row
+    text: ${TEAM}
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000

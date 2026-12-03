@@ -2,8 +2,8 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-1..3] an admin renames a team and moves it to another division; one activity line names both"
 tags: [admin, teams, us2]
 ---
-# Covers: [US2-1..3] tapping a team opens Edit team with its name and the Division choice (the season's divisions, the current one selected); renaming 3rd–4th White to
-#   5th White and moving it to the 5th saves, returns to the division page it came from, which no longer lists it and shows "Moved 5th White to 5th."; the 5th lists it;
+# Covers: [US2-1..3] tapping a team opens the team page (006) and its Edit team opens the form with its name and the Division choice (the season's divisions, the current one selected); renaming 3rd–4th White to
+#   5th White and moving it to the 5th saves and returns to the team page, then Back to the division page it came from, which no longer lists it; the 5th lists it;
 #   the season page counts follow; one Activity line names the rename and the move.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
 # (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
@@ -33,6 +33,12 @@ tags: [admin, teams, us2]
 - tapOn:
     id: division-team-row
     text: "3rd.4th White"
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn:
+    id: team-page-edit
 - extendedWaitUntil:
     visible:
       id: team-name
@@ -68,13 +74,22 @@ tags: [admin, teams, us2]
       id: team-save
 - tapOn:
     id: team-save
+# Saving goes back to the team page (006), now named 5th White and in the 5th; Back returns to the division page it came from.
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- assertVisible:
+    id: team-page-heading
+    text: "5th White"
+- assertVisible:
+    id: team-page-division
+    text: "5th.*"
+- tapOn: "Back"
 - extendedWaitUntil:
     visible:
       id: division-page-heading
     timeout: 15000
-- assertVisible:
-    id: division-page-notice
-    text: "Moved 5th White to 5th."
 - assertNotVisible:
     id: division-team-row
     text: "3rd.4th White"

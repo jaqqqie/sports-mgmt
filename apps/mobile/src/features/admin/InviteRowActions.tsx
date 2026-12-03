@@ -1,12 +1,15 @@
-import type { AdminInviteRow } from "@sm/contracts";
+import type { AdminInviteRow, StaffInviteRow } from "@sm/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { type ComponentRef, useRef, useState } from "react";
-import { Modal, Share, View } from "react-native";
+import { Modal, View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { queryKeys } from "@/api/keys";
 import { ActionError } from "@/features/common/errors";
 import { formatWhen } from "@/features/common/format";
+import { shareInviteMessage } from "@/features/staff/shareInvite";
+import { useRoles } from "@/features/staff/useRoles";
+import { useStaffCache } from "@/features/staff/useStaff";
 import { Button, Card, Heading, makeStyles, Text } from "@/ui";
 import { adminApi } from "./adminApi";
 import { useAdminFailure } from "./useAdminQueries";
@@ -25,14 +28,11 @@ const useStyles = makeStyles((t) => ({
 
 const INVALID = { invite_invalid: "This invite is no longer pending." } as const;
 
-/** Opens the system share sheet. Dismissing it is not an error. */
-async function shareMessage(message: string): Promise<void> {
-  try {
-    await Share.share({ message });
-  } catch {
-    // the sheet could not open; the in-app Copy link still works
-  }
-}
+/** An invite whose inviter isn't known (a team's staff list doesn't carry it): the sheet leaves the "Invited by" part out. */
+type UnknownInviter = Omit<AdminInviteRow, "inviterName"> & { inviterName?: undefined };
+
+/** An open invite as the sheet shows it: a staff invite also says which team and place it is for. */
+export type SheetInvite = AdminInviteRow | StaffInviteRow | UnknownInviter;
 
 function SheetBody({
   orgId,
@@ -40,20 +40,36 @@ function SheetBody({
   onClose,
 }: {
   orgId: string;
-  invite: AdminInviteRow;
+  invite: SheetInvite;
   onClose: () => void;
 }) {
   const styles = useStyles();
   const queryClient = useQueryClient();
   const onFailure = useAdminFailure(orgId);
+  const staffCache = useStaffCache(orgId);
+  const { roleOf } = useRoles();
   const titleRef = useRef<ComponentRef<typeof Text>>(null);
   useInitialFocus(titleRef);
   const [confirming, setConfirming] = useState(false);
   const [fresh, setFresh] = useState<{ url: string; expiresAt: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const refreshOrg = () =>
-    queryClient.invalidateQueries({ queryKey: queryKeys.org(orgId), exact: true });
+  // "3rd–4th White · Head coach": the place a staff invite is for (the position's own label, from the role's data).
+  const staff = "team" in invite && invite.team ? invite : null;
+  const placeLabel =
+    staff?.position && staff.roleKey
+      ? roleOf(staff.roleKey)?.positions?.[staff.position]
+      : undefined;
+  const teamLine = staff?.team
+    ? placeLabel
+      ? `${staff.team.name} · ${placeLabel}`
+      : staff.team.name
+    : null;
+
+  const refreshOrg = () => {
+    void staffCache.inviteChanged(staff?.team?.seasonId);
+    return queryClient.invalidateQueries({ queryKey: queryKeys.org(orgId), exact: true });
+  };
 
   const reshare = useMutation({
     mutationFn: () => adminApi.reshareInvite(invite.inviteId),
@@ -61,7 +77,7 @@ function SheetBody({
       setFresh({ url: res.inviteUrl, expiresAt: res.expiresAt });
       setCopied(false);
       void refreshOrg();
-      await shareMessage(res.shareMessage);
+      await shareInviteMessage(res.shareMessage);
     },
     onError: onFailure,
   });
@@ -112,10 +128,11 @@ function SheetBody({
           ) : (
             <>
               <Heading level="heading">{`Invite for ${invite.inviteeName}`}</Heading>
+              {teamLine ? <Text testID="org-invite-team-line">{teamLine}</Text> : null}
               <Text ref={titleRef} tone="muted">
                 {fresh
                   ? `New link ready. The old link no longer works. It works until ${formatWhen(fresh.expiresAt)}.`
-                  : `Invited by ${invite.inviterName}. The link works until ${formatWhen(invite.expiresAt)}.`}
+                  : `${invite.inviterName ? `Invited by ${invite.inviterName}. ` : ""}The link works until ${formatWhen(invite.expiresAt)}.`}
               </Text>
               <View style={styles.actions}>
                 <Button
@@ -186,7 +203,7 @@ export function InviteRowActions({
   onClose,
 }: {
   orgId: string;
-  invite: AdminInviteRow | null;
+  invite: SheetInvite | null;
   onClose: () => void;
 }) {
   if (!invite) return null;

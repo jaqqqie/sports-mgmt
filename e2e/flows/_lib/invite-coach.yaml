@@ -1,0 +1,61 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (006). Needs env INVITEE (name), INVITEE_EMAIL, TEAM (the team option's text regex, e.g. "3rd.4th White, No coach";
+# empty when the team is already chosen because the flow came from a team page) and POSITION (head | assistant). Starts on
+# Invite step 2 (the name field is on screen); fills it, taps Create invite link and drags the share sheet down (opening it is
+# a manual check, as 001). The app then goes back to the opener (Staff page or team page): the caller waits for its notice.
+- tapOn:
+    id: staff-invite-name
+- inputText: ${INVITEE}
+- runFlow:
+    file: dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: admin-invite-kind-email
+- tapOn:
+    id: admin-invite-kind-email
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: admin-invite-contact
+- tapOn:
+    id: admin-invite-contact
+- inputText: ${INVITEE_EMAIL}
+- runFlow:
+    file: dismiss-keyboard.yaml
+- runFlow:
+    when:
+      true: ${TEAM != ''}
+    commands:
+      - scrollUntilVisible:
+          centerElement: true
+          element:
+            id: staff-invite-team-option
+            text: ${TEAM}
+      - tapOn:
+          id: staff-invite-team-option
+          text: ${TEAM}
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-invite-position-${POSITION}
+- tapOn:
+    id: staff-invite-position-${POSITION}
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-invite-submit
+- tapOn:
+    id: staff-invite-submit
+# The system share sheet opens: drag it down, twice (it can still be sliding in on the first drag).
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,62%
+    end: 50%,99%
+    duration: 400
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,62%
+    end: 50%,99%
+    duration: 400

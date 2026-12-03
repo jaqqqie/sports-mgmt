@@ -118,6 +118,27 @@ export default function NoticeDetail() {
               onPress={() => routes.open(data)}
             />
           ) : null}
+          {target?.type === "my_team" ? (
+            <Button
+              label="Open team"
+              testID="notice-open-team"
+              // `dismissTo`, not `push`: it switches to the Teams tab and pops to a team page already in that stack,
+              // so repeated opens leave one page, not a pile of copies with an extra Back each.
+              onPress={() =>
+                router.dismissTo({
+                  pathname: "/(tabs)/teams/[teamId]",
+                  params: { teamId: target.teamId },
+                })
+              }
+            />
+          ) : null}
+          {target?.type === "my_teams" ? (
+            <Button
+              label="Open my teams"
+              testID="notice-open-teams"
+              onPress={() => router.dismissTo("/(tabs)/teams")}
+            />
+          ) : null}
         </>
       ) : null}
     </Screen>

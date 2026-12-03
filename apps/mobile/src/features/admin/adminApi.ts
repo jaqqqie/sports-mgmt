@@ -1,5 +1,6 @@
 import {
   AdminAcceptance,
+  type AdminConfirmRequest,
   AdminDetail,
   AdminInviteAcceptResponse,
   type AdminInviteCreateRequest,
@@ -57,8 +58,12 @@ export const adminApi = {
   revokeInvite: (inviteId: string) => request("POST", `/v1/admin/invites/${enc(inviteId)}/revoke`),
   acceptance: (inviteId: string) =>
     request("GET", `/v1/admin/invites/${enc(inviteId)}/acceptance`, { response: AdminAcceptance }),
-  confirmInvite: (inviteId: string) =>
-    request("POST", `/v1/admin/invites/${enc(inviteId)}/confirm`, { response: OrgDetail }),
+  /** `body.position: "assistant"` is the FR-014 override when the head place filled after the invite was accepted. */
+  confirmInvite: (inviteId: string, body?: AdminConfirmRequest) =>
+    request("POST", `/v1/admin/invites/${enc(inviteId)}/confirm`, {
+      ...(body ? { body } : {}),
+      response: OrgDetail,
+    }),
   rejectInvite: (inviteId: string) => request("POST", `/v1/admin/invites/${enc(inviteId)}/reject`),
 
   adminDetail: (orgId: string, membershipId: string) =>

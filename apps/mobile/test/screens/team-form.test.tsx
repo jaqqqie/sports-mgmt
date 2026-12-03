@@ -19,9 +19,10 @@ import type { SeasonDetail } from "@sm/contracts";
 import { fireEvent, userEvent } from "@testing-library/react-native";
 import { Text } from "react-native";
 import { queryKeys } from "@/api/keys";
-import EditTeam from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]";
+import EditTeam from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/edit";
 import NewTeam from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/new";
 import { formatWhen } from "@/features/common/format";
+import { useTeamNotice } from "@/features/staff/teamNotice";
 import { useDivisionNotice } from "@/features/teams/divisionNotice";
 import type { RenderedApp } from "../_helpers";
 import { allText, fill, itIsAccessibleLargest, newApi, press, textOf } from "../_support";
@@ -33,6 +34,7 @@ import {
   DID,
   dismissTos,
   div,
+  divHref,
   expectLeavesViaAdminTab,
   expectNoLongerAdmin,
   fall26,
@@ -48,6 +50,7 @@ import {
   TID,
   team,
 } from "../seasons-support";
+import { role, teamStaffEntry } from "../staff-support";
 
 /* ---- local fixtures (Fall 2027 with teams; Fall 2026 archived; Colts as the second tenant) ---- */
 
@@ -88,10 +91,19 @@ const addOpen = (
   seasonId: string = SID.fall27,
 ) => renderApp(<NewTeam />, { api, params: { orgId: ORG1, seasonId, divisionId }, ...extra });
 
-/** Shows what Edit team posts for the division page to show (`postDivisionNotice`), through the public hook. */
-function NoticeProbe({ divisionId }: { divisionId: string }) {
+/**
+ * Shows what Edit team posts, through the public hooks: for the division page ("Deleted ...", `postDivisionNotice`) and,
+ * since 006 (D-I1), for the team page it returns to ("Moved ...", "Archived ...", `postTeamNotice`).
+ */
+function NoticeProbe({ divisionId, teamId }: { divisionId: string; teamId: string }) {
   const notice = useDivisionNotice(divisionId) as unknown;
-  return <Text testID="notice-probe">{typeof notice === "string" ? notice : ""}</Text>;
+  const teamNotice = useTeamNotice(teamId) as unknown;
+  return (
+    <>
+      <Text testID="notice-probe">{typeof notice === "string" ? notice : ""}</Text>
+      <Text testID="team-notice-probe">{typeof teamNotice === "string" ? teamNotice : ""}</Text>
+    </>
+  );
 }
 
 /** Edit team 3rd–4th White (TID 3) from the 3rd–4th division page, unless told otherwise. */
@@ -104,7 +116,7 @@ const editOpen = (
   renderApp(
     <>
       <EditTeam />
-      <NoticeProbe divisionId={divisionId} />
+      <NoticeProbe divisionId={divisionId} teamId={TID(teamId)} />
     </>,
     {
       api,
@@ -117,7 +129,10 @@ const posts = (r: RenderedApp, divisionId?: string) =>
   r.api.callsTo("POST", addPath(divisionId)).map((c) => c.body as Record<string, unknown>);
 const patches = (r: RenderedApp, id = 3) =>
   r.api.callsTo("PATCH", teamPath(id)).map((c) => c.body as Record<string, unknown>);
+/** The division page's notice. */
 const notice = (r: RenderedApp) => textOf(r.byTestId("notice-probe"));
+/** The team page's notice. */
+const teamNotice = (r: RenderedApp) => textOf(r.byTestId("team-notice-probe"));
 const cachedSeason = (r: RenderedApp, seasonId: string = SID.fall27) =>
   r.queryClient.getQueryData(queryKeys.season(ORG1, seasonId)) as SeasonDetail;
 const teamsOf = (r: RenderedApp, divisionId: string) =>
@@ -391,10 +406,11 @@ describe("[US2-2] [US2-3] [FR-003] rename, move, or both in one save", () => {
     expect(r.router.wentBack()).toBe(true);
     expect(dismissTos(r)).toEqual([]);
     expect(notice(r)).toBe("");
+    expect(teamNotice(r)).toBe("");
     expect(teamsOf(r, G.g34)).toContain("3rd–4th Platinum");
   });
 
-  it("move only: one PATCH with divisionId; back; 'Moved 3rd–4th White to 5th.' is announced and posted for the division page", async () => {
+  it("move only: one PATCH with divisionId; back to the team page; 'Moved 3rd–4th White to 5th.' is announced and posted for the team page", async () => {
     const r = await editOpen();
     await pickDivision(r, "5th");
     expect(selectedOption(r)).toEqual(["5th"]);
@@ -402,7 +418,8 @@ describe("[US2-2] [US2-3] [FR-003] rename, move, or both in one save", () => {
     expect(patches(r)).toEqual([{ expectedVersion: 1, divisionId: G.g5 }]);
     expect(r.router.wentBack()).toBe(true);
     expect(r.announcements).toContain("Moved 3rd–4th White to 5th.");
-    expect(notice(r)).toBe("Moved 3rd–4th White to 5th.");
+    expect(teamNotice(r)).toBe("Moved 3rd–4th White to 5th.");
+    expect(notice(r)).toBe("");
     expect(teamsOf(r, G.g34)).not.toContain("3rd–4th White");
     expect(teamsOf(r, G.g5)).toContain("3rd–4th White");
   });
@@ -415,7 +432,7 @@ describe("[US2-2] [US2-3] [FR-003] rename, move, or both in one save", () => {
     await press(r, "team-save");
     expect(patches(r)).toEqual([{ expectedVersion: 1, name: "5th White", divisionId: G.g5 }]);
     expect(r.announcements).toContain("Moved 5th White to 5th.");
-    expect(notice(r)).toBe("Moved 5th White to 5th.");
+    expect(teamNotice(r)).toBe("Moved 5th White to 5th.");
     expect(r.router.wentBack()).toBe(true);
   });
 
@@ -516,7 +533,7 @@ describe("[US2-2] [US2-3] [FR-003] rename, move, or both in one save", () => {
 describe("[US2-4] [FR-004] archive", () => {
   const open5Gold = (api = newApi(teamsWorld())) => editOpen(api, {}, 5, G.g5);
 
-  it("asks 'Archive 5th Gold?'; Archive posts the version, goes back (not dismissTo) and posts 'Archived 5th Gold.'", async () => {
+  it("asks 'Archive 5th Gold?'; Archive posts the version, goes back (not dismissTo) to the team page and posts 'Archived 5th Gold.' there", async () => {
     const r = await open5Gold();
     await press(r, "team-archive");
     expect(r.queryByTestId("team-archive-dialog")).not.toBeNull();
@@ -528,7 +545,8 @@ describe("[US2-4] [FR-004] archive", () => {
     expect(r.router.wentBack()).toBe(true);
     expect(dismissTos(r)).toEqual([]);
     expect(r.announcements).toContain("Archived 5th Gold.");
-    expect(notice(r)).toBe("Archived 5th Gold.");
+    expect(teamNotice(r)).toBe("Archived 5th Gold.");
+    expect(notice(r)).toBe("");
     const archived = cachedSeason(r).divisions.find((d) => d.id === G.g5);
     expect(archived?.teamCount).toBe(1);
     expect(archived?.archivedTeamCount).toBe(1);
@@ -558,7 +576,7 @@ describe("[US2-4] [FR-004] archive", () => {
 describe("[US2-6] [FR-004] delete", () => {
   const open5Navy = (api = newApi(teamsWorld())) => editOpen(api, {}, 4, G.g5);
 
-  it("asks 'Delete 5th Navy?' / 'This can't be undone.'; Delete posts the version, goes back and posts 'Deleted 5th Navy.'", async () => {
+  it("asks 'Delete 5th Navy?' / 'This can't be undone.'; Delete posts the version, `dismissTo` the division page (the team page is gone too) and posts 'Deleted 5th Navy.'", async () => {
     const r = await open5Navy();
     await press(r, "team-delete");
     expect(r.queryByTestId("team-delete-dialog")).not.toBeNull();
@@ -567,8 +585,8 @@ describe("[US2-6] [FR-004] delete", () => {
     expect(r.api.callsTo("POST", teamPath(4, "delete"))).toHaveLength(0);
     await press(r, "team-delete-confirm");
     expect(r.api.callsTo("POST", teamPath(4, "delete"))[0]?.body).toEqual({ expectedVersion: 1 });
-    expect(r.router.wentBack()).toBe(true);
-    expect(dismissTos(r)).toEqual([]);
+    expect(r.router.wentBack()).toBe(false);
+    expect(dismissTos(r)).toEqual([divHref(G.g5)]);
     expect(r.announcements).toContain("Deleted 5th Navy.");
     expect(notice(r)).toBe("Deleted 5th Navy.");
     expect(teamsOf(r, G.g5)).toEqual(["5th Gold"]);
@@ -583,8 +601,85 @@ describe("[US2-6] [FR-004] delete", () => {
   });
 });
 
+describe("[US2-6] [FR-004] delete is refused while the team has coaches (006, spec Edge 'Deleting a team')", () => {
+  const COACH = role({
+    key: "coach",
+    label: "Coach",
+    pluralLabel: "Coaches",
+    positions: { head: "Head coach", assistant: "Assistant" },
+    permissions: ["own_teams.read"],
+  });
+  const coachOn = (position: "head" | "assistant" = "head") =>
+    teamStaffEntry({
+      kind: "member",
+      firstName: "Luis",
+      lastName: "Ortega",
+      roleKey: "coach",
+      position,
+    });
+  const pendingInvite = () =>
+    teamStaffEntry({
+      kind: "invite",
+      inviteeName: "Ashley Moore",
+      roleKey: "coach",
+      position: "assistant",
+    });
+  const withStaff = (staff: ReturnType<typeof coachOn | typeof pendingInvite>[]) => {
+    const s = fall27({
+      g5: [
+        team({ id: TID(4), name: "5th Navy", divisionId: G.g5, staff }),
+        team({ id: TID(5), name: "5th Gold", divisionId: G.g5 }),
+      ],
+    });
+    return { ...teamsWorld(s), roles: [COACH] };
+  };
+  const dialog = "team-delete-refused-dialog";
+
+  it("a team with a coach: Delete shows the OK-only refusal and sends nothing", async () => {
+    const r = await editOpen(newApi(withStaff([coachOn()])), {}, 4, G.g5);
+    await press(r, "team-delete");
+    expect(r.queryByTestId(dialog)).not.toBeNull();
+    expect(r.queryByTestId("team-delete-dialog")).toBeNull(); // not asked 'Delete 5th Navy?'
+    expect(allText(r)).toContain("5th Navy still has coaches");
+    expect(allText(r)).toContain("Remove 5th Navy's coaches first, or archive it.");
+    expect(r.queryByTestId("team-delete-refused-cancel")).toBeNull(); // OK only
+    expect(r.api.callsTo("POST", teamPath(4, "delete"))).toHaveLength(0);
+    await press(r, "team-delete-refused-confirm");
+    expect(r.queryByTestId(dialog)).toBeNull();
+    expect(r.api.callsTo("POST", teamPath(4, "delete"))).toHaveLength(0);
+    expect(r.router.wentBack()).toBe(false);
+    expect(dismissTos(r)).toEqual([]);
+  });
+
+  it("a pending coach invite counts too", async () => {
+    const r = await editOpen(newApi(withStaff([pendingInvite()])), {}, 4, G.g5);
+    await press(r, "team-delete");
+    expect(r.queryByTestId(dialog)).not.toBeNull();
+    expect(r.api.callsTo("POST", teamPath(4, "delete"))).toHaveLength(0);
+  });
+
+  it("a team with no coach is asked as before", async () => {
+    const r = await editOpen(newApi(withStaff([coachOn()])), {}, 5, G.g5);
+    await press(r, "team-delete");
+    expect(r.queryByTestId("team-delete-dialog")).not.toBeNull();
+    expect(r.queryByTestId(dialog)).toBeNull();
+  });
+
+  it("[team_has_staff] a coach added meanwhile: the API's refusal shows the same dialog, nothing is deleted", async () => {
+    const api = newApi(withStaff([]));
+    const r = await editOpen(api, {}, 4, G.g5);
+    api.fail("POST", teamPath(4, "delete"), { status: 409, code: "team_has_staff" });
+    await press(r, "team-delete");
+    await press(r, "team-delete-confirm");
+    expect(r.queryByTestId(dialog)).not.toBeNull();
+    expect(r.queryByTestId("team-error")).toBeNull();
+    expect(r.router.wentBack()).toBe(false);
+    expect(dismissTos(r)).toEqual([]);
+  });
+});
+
 describe("[Edge] the team or its division is removed by someone else while the form is open (410 gone)", () => {
-  it("Save after the team was deleted: 'This team was removed.' and back to the division page", async () => {
+  it("Save after the team was deleted: 'This team was removed.' and `dismissTo` the division page (the team page under it is gone too)", async () => {
     const api = newApi(teamsWorld());
     const r = await editOpen(api);
     controls(api).removeAsOtherAdmin(TID(3));
@@ -592,8 +687,8 @@ describe("[Edge] the team or its division is removed by someone else while the f
     await fill(r, "team-name", "Aces");
     await press(r, "team-save");
     expect(r.announcements).toContain("This team was removed.");
-    expect(r.router.wentBack()).toBe(true);
-    expect(dismissTos(r)).toEqual([]);
+    expect(r.router.wentBack()).toBe(false);
+    expect(dismissTos(r)).toEqual([divHref(G.g34)]);
   });
 
   it("Save after the team's division was removed too: the season page, past the division page", async () => {
@@ -607,7 +702,7 @@ describe("[Edge] the team or its division is removed by someone else while the f
     expect(dismissTos(r)).toEqual([SEASON_HREF]);
   });
 
-  it("[converge 7] deleted by someone else while open, seen on a refetch: announced, back, typing untouched", async () => {
+  it("[converge 7] deleted by someone else while open, seen on a refetch: announced, `dismissTo` the division page, typing untouched", async () => {
     const api = newApi(teamsWorld());
     const r = await editOpen(api);
     await clear(r, "team-name");
@@ -616,8 +711,8 @@ describe("[Edge] the team or its division is removed by someone else while the f
     await r.queryClient.refetchQueries({ queryKey: queryKeys.season(ORG1, SID.fall27) });
     await r.settle();
     expect(r.announcements.filter((a) => a === "This team was removed.")).toHaveLength(1);
-    expect(r.router.wentBack()).toBe(true);
-    expect(dismissTos(r)).toEqual([]);
+    expect(r.router.wentBack()).toBe(false);
+    expect(dismissTos(r)).toEqual([divHref(G.g34)]);
     expect(r.byTestId("team-name").props.value).toBe("Aces");
   });
 
@@ -637,7 +732,8 @@ describe("[Edge] the team or its division is removed by someone else while the f
     await press(r, "team-delete");
     await press(r, "team-delete-confirm");
     expect(r.announcements).not.toContain("This team was removed.");
-    expect(r.router.calls.filter((c) => c.method === "back")).toHaveLength(1);
+    expect(r.router.calls.filter((c) => c.method === "dismissTo")).toHaveLength(1);
+    expect(r.router.calls.filter((c) => c.method === "back")).toHaveLength(0);
   });
 
   it("Archive after the team was deleted does the same", async () => {
@@ -647,7 +743,7 @@ describe("[Edge] the team or its division is removed by someone else while the f
     await press(r, "team-archive");
     await press(r, "team-archive-confirm");
     expect(r.announcements).toContain("This team was removed.");
-    expect(r.router.wentBack()).toBe(true);
+    expect(dismissTos(r)).toEqual([divHref(G.g34)]);
   });
 
   it("[SC-004] a team id of another org: nothing of org 2 is shown, and it reads as removed", async () => {

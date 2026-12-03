@@ -4,6 +4,8 @@
  * open the org page / the confirm screen (the MFA gate applies there); a notice about an org the caller no
  * longer administers (target none) opens nothing beyond the notice. Back from an org page opened from
  * Activity returns to Activity.
+ * 006: with a `roleLabel` other than Admin the admin-side kinds name the role and team (contracts "Admin-side notices");
+ * with no role label, or "Admin", 002's sentences are unchanged.
  */
 import { describe, expect, it } from "@jest/globals";
 import { NOTICE_KINDS, type NoticeItem } from "@sm/contracts";
@@ -16,7 +18,11 @@ import { AID, adminNotice, adminWorld, chargers } from "../admin-fixtures";
 import { aliceMe, notice } from "../fixtures";
 import { renderApp } from "../render";
 
-const ADMIN_KINDS = NOTICE_KINDS.slice(NOTICE_KINDS.indexOf("admin_invite_sent"));
+// The 15 admin kinds end at league_renamed; 006 appends the staff kinds after them.
+const ADMIN_KINDS = NOTICE_KINDS.slice(
+  NOTICE_KINDS.indexOf("admin_invite_sent"),
+  NOTICE_KINDS.indexOf("league_renamed") + 1,
+);
 const full = {
   actorName: "Hal Okafor",
   subjectName: "Dee Park",
@@ -26,6 +32,59 @@ const full = {
   newName: "New Name",
   method: "passkey",
 } as const;
+
+const COACH = {
+  actorName: "Dana Whitfield",
+  subjectName: "Ashley Moore",
+  orgName: "Boerne Youth Chargers",
+  roleLabel: "Coach",
+  teamName: "3rd–4th White",
+  seasonName: "Fall 2027",
+  positionLabel: "Head coach",
+  position: "head",
+  isAdminRole: false,
+} as const;
+
+describe("[US1] admin-side notices about a team role", () => {
+  const say = (kind: NoticeItem["kind"], params: NoticeItem["params"] = COACH) =>
+    noticeSentence(adminNotice({ kind, audience: "admin", params }));
+
+  it.each([
+    [
+      "admin_invite_sent",
+      "Dana Whitfield invited Ashley Moore to be head coach of 3rd–4th White (Fall 2027).",
+    ],
+    ["admin_invite_revoked", "Dana Whitfield cancelled the coach invite for Ashley Moore."],
+    ["admin_invite_declined", "Ashley Moore declined the coach invite for Boerne Youth Chargers."],
+    [
+      "admin_acceptance_awaiting_confirmation",
+      "Dana Whitfield accepted the coach invite for Boerne Youth Chargers. Confirm that it’s the person who was invited.",
+    ],
+    ["admin_acceptance_confirmed", "Ashley Moore is now head coach of 3rd–4th White (Fall 2027)."],
+    [
+      "admin_acceptance_rejected",
+      "Ashley Moore’s coach invite for Boerne Youth Chargers wasn’t confirmed.",
+    ],
+  ] as const)("%s", (kind, sentence) => {
+    expect(say(kind)).toBe(sentence);
+  });
+
+  it("an assistant place and a role with no positions read as the contracts' phrase rule", () => {
+    expect(
+      say("admin_invite_sent", { ...COACH, positionLabel: "Assistant", position: "assistant" }),
+    ).toBe("Dana Whitfield invited Ashley Moore to be an assistant on 3rd–4th White (Fall 2027).");
+    const { positionLabel: _p, position: _q, ...noPosition } = COACH;
+    expect(say("admin_acceptance_confirmed", { ...noPosition, roleLabel: "Team manager" })).toBe(
+      "Ashley Moore is now a team manager on 3rd–4th White (Fall 2027).",
+    );
+  });
+
+  it("the Admin role keeps 002's sentences", () => {
+    expect(say("admin_invite_sent", { ...full, roleLabel: "Admin", isAdminRole: true })).toBe(
+      "Hal Okafor invited Dee Park to be an admin of Boerne Youth Chargers.",
+    );
+  });
+});
 
 describe("[FR-019] every admin kind reads as a sentence", () => {
   it("there are 15 new kinds", () => {

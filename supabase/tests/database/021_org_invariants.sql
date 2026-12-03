@@ -28,24 +28,24 @@ select is(tests.deferred_err($$update app.league set updated_at = now() where id
 -- B. At least one active admin (FR-017, data-model 002 §5.2). Rams has one admin (ida); Chargers has hal and ida.
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.deferred_err($$update app.membership set status = 'removed', ended_at = now(), ended_by_kind = 'adult', ended_by_adult_id = tests.uid('hal')
-                                where id = tests.membership_id('ida', 'Rams')$$), 'SM021',
+                                where id = (select tests.membership_id('ida', 'Rams'))$$), 'SM021',
   '[FR-017] taking the only admin of Rams away (removed) fails at commit with SM021');
 select is(tests.deferred_err($$update app.membership set status = 'left', ended_at = now(), ended_by_kind = 'adult', ended_by_adult_id = tests.uid('ida')
-                                where id = tests.membership_id('ida', 'Rams')$$), 'SM021',
+                                where id = (select tests.membership_id('ida', 'Rams'))$$), 'SM021',
   '[FR-017] the only admin leaving (left) fails at commit with SM021');
 select is(tests.deferred_err($$update app.membership set status = 'removed', ended_at = now(), ended_by_kind = 'adult', ended_by_adult_id = tests.uid('hal')
-                                where organization_id = tests.org_id('Chargers') and status = 'active'$$), 'SM021',
+                                where organization_id = tests.org_id('Chargers') and status = 'active' and role = 'org_admin'$$), 'SM021',
   '[FR-017] taking away both admins of Chargers in one transaction fails at commit with SM021');
 select is(tests.deferred_err($$update app.membership set status = 'removed', ended_at = now(), ended_by_kind = 'adult', ended_by_adult_id = tests.uid('hal')
-                                where id = tests.membership_id('ida', 'Chargers')$$), 'none',
+                                where id = (select tests.membership_id('ida', 'Chargers'))$$), 'none',
   '[FR-012] removing one of two admins is fine (hal remains)');
-select is(tests.q($$select count(*) from app.membership where organization_id = tests.org_id('Chargers') and status = 'active'$$), '1',
+select is(tests.q($$select count(*) from app.membership where organization_id = tests.org_id('Chargers') and status = 'active' and role = 'org_admin'$$), '1',
   '[FR-017] ... and that change committed within the transaction: hal is the only active admin of Chargers now');
 select is(tests.deferred_err($$update app.membership set status = 'removed', ended_at = now(), ended_by_kind = 'adult', ended_by_adult_id = tests.uid('hal')
-                                where id = tests.membership_id('hal', 'Chargers')$$), 'SM021',
+                                where id = (select tests.membership_id('hal', 'Chargers'))$$), 'SM021',
   '[FR-017] ... so taking hal away next is refused: no matter how many steps, the last admin stays');
 select tests.err($$update app.membership set status = 'active', ended_at = null, ended_by_kind = null, ended_by_adult_id = null
-                    where id = tests.membership_id('ida', 'Chargers', 'removed')$$);
+                    where id = (select tests.membership_id('ida', 'Chargers', 'removed'))$$);
 select is(tests.deferred_err($$with l as (insert into app.league (name) values ('Fresh League') returning id)
                                 insert into app.organization (league_id, name) select id, 'Fresh Org' from l$$), 'none',
   '[FR-003, data-model 002 §5.2] a new organization with no admin yet is fine: the trigger fires only on a status change away from active');
@@ -60,17 +60,17 @@ select is(tests.err($$insert into app.organization (league_id, name) values (gen
 select is(tests.err($$delete from app.league where id = tests.league_id('Hill Country')$$), '23503', '[FR-001] a league with organizations cannot be deleted (restrict)');
 select is(tests.err($$delete from app.organization where id = tests.org_id('Mustangs')$$), '23503', '[FR-005] an organization with memberships cannot be deleted (restrict)');
 
-select is(tests.err($$update app.membership set status = 'removed' where id = tests.membership_id('hal', 'Chargers')$$), '23514',
+select is(tests.err($$update app.membership set status = 'removed' where id = (select tests.membership_id('hal', 'Chargers'))$$), '23514',
   '[data-model 002 §3.3] check: status active <=> ended_at is null (removed without ended_at)');
-select is(tests.err($$update app.membership set ended_at = now() where id = tests.membership_id('hal', 'Chargers')$$), '23514',
+select is(tests.err($$update app.membership set ended_at = now() where id = (select tests.membership_id('hal', 'Chargers'))$$), '23514',
   '[data-model 002 §3.3] check: status active <=> ended_at is null (active with ended_at)');
-select is(tests.err($$update app.membership set status = 'removed', ended_at = now() where id = tests.membership_id('hal', 'Chargers')$$), '23514',
+select is(tests.err($$update app.membership set status = 'removed', ended_at = now() where id = (select tests.membership_id('hal', 'Chargers'))$$), '23514',
   '[data-model 002 §3.3] check: status active <=> ended_by_kind is null (removed without who)');
 select is(tests.err($$insert into app.membership (organization_id, adult_id) values (tests.org_id('Mustangs'), tests.uid('dana'))$$), '23505',
   '[FR-005] an adult has at most one active org_admin membership per organization');
 select is(tests.err($$insert into app.membership (organization_id, adult_id) values (gen_random_uuid(), tests.uid('olga'))$$), '23503',
   '[FR-005] a membership belongs to an organization that exists');
-select is(tests.q($$select role::text || '/' || status::text from app.membership where id = tests.membership_id('dana', 'Mustangs')$$), 'org_admin/active',
+select is(tests.q($$select role::text || '/' || status::text from app.membership where id = (select tests.membership_id('dana', 'Mustangs'))$$), 'org_admin/active',
   '[FR-005] role and status are org_admin and active as the invite created them');
 
 select is(tests.err($$insert into app.admin_invite (organization_id, inviter_kind, invitee_name, token_hash)
@@ -183,12 +183,12 @@ select tests.err(format($$select tests.make_admin_invite('Rams', 'ida', 'l%s')$$
 select tests.authenticate_as_adult('ida');
 select is(tests.q($$select count(*) from app.admin_invite where organization_id = tests.org_id('Rams') and status = 'pending' and invitee_name ~ '^l[0-9]+$'$$), '9',
   '[FR-018] nine open invites fit next to the one admin (10 units)');
-select is(tests.err($$select app.create_admin_invite(tests.org_id('Rams'), 'l10', 'email', 'l10@invite.example.test', tests.admin_token('l10'))$$), 'SM017',
+select is(tests.err($$select app.create_admin_invite(tests.org_id('Rams'), null::uuid, 'l10', 'email', 'l10@invite.example.test', tests.admin_token('l10'))$$), 'SM017',
   '[FR-018] the 11th unit is refused with SM017');
 select tests.become_owner();
 select tests.err($$update app.admin_invite set expires_at = now() - interval '1 minute' where id = tests.admin_invite_id('l9')$$);
 select tests.authenticate_as_adult('ida');
-select is(tests.err($$select app.create_admin_invite(tests.org_id('Rams'), 'l10', 'email', 'l10@invite.example.test', tests.admin_token('l10'))$$), 'none',
+select is(tests.err($$select app.create_admin_invite(tests.org_id('Rams'), null::uuid, 'l10', 'email', 'l10@invite.example.test', tests.admin_token('l10'))$$), 'none',
   '[FR-018, §3.4] an expired invite does not count: the invite fits again');
 select tests.authenticate_as_adult('olga');
 select is(tests.err($$select app.accept_admin_invite(tests.admin_token('l1'))$$), 'none',
@@ -197,7 +197,7 @@ select tests.authenticate_as_adult('ida');
 select is(tests.err($$select app.confirm_admin_acceptance(tests.admin_invite_id('l1'))$$), 'none',
   '[FR-018] confirming at the limit is net zero (one unit moves from invite to admin): no SM017');
 select tests.become_owner();
-select is(tests.q($$select (select count(*) from app.membership where organization_id = tests.org_id('Rams') and status = 'active')
+select is(tests.q($$select (select count(*) from app.membership where organization_id = tests.org_id('Rams') and status = 'active' and role = 'org_admin')
                            + (select count(*) from app.admin_invite_v where organization_id = tests.org_id('Rams')
                                 and effective_status in ('pending','awaiting_confirmation'))$$), '10',
   '[FR-018] units after the confirmation: 2 admins + l2..l8 and l10 (8 invites) = 10; expired l9 and confirmed l1 are not open');
@@ -246,15 +246,15 @@ select is(tests.q($$select string_agg(status::text, ',' order by status::text) f
 -- H. Last-resort rules and names (run last: they change what the lookups above would find)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.deferred_err($$update app.membership set status = 'removed', ended_at = now(), ended_by_kind = 'adult', ended_by_adult_id = tests.uid('hal')
-                                where organization_id = tests.org_id('Rams') and status = 'active'$$), 'SM021',
+                                where organization_id = tests.org_id('Rams') and status = 'active' and role = 'org_admin'$$), 'SM021',
   '[FR-017] Rams now has two admins (ida, olga); taking both away without the operator marker fails with SM021');
 select tests.err($$select set_config('app.actor', 'operator', true)$$);
 select is(tests.deferred_err($$update app.membership set status = 'removed', ended_at = now(), ended_by_kind = 'operator'
-                                where organization_id = tests.org_id('Rams') and status = 'active'$$), 'none',
+                                where organization_id = tests.org_id('Rams') and status = 'active' and role = 'org_admin'$$), 'none',
   '[FR-004, FR-017] the operator may take the last admins away: app.actor = operator, session user a member of sm_operator, role none');
 select tests.err($$select set_config('app.actor', '', true)$$);
 select is(tests.deferred_err($$update app.membership set status = 'removed', ended_at = now(), ended_by_kind = 'operator'
-                                where organization_id = tests.org_id('Chargers') and status = 'active'$$), 'SM021',
+                                where organization_id = tests.org_id('Chargers') and status = 'active' and role = 'org_admin'$$), 'SM021',
   '[FR-017] ... but once the marker is cleared the invariant bites again (Chargers keeps its admins)');
 select is(tests.err($$insert into app.league (name) values ('HCYFL')$$), 'none', '[FR-001] league names need not be unique');
 select is(tests.err($$insert into app.organization (league_id, name) values (tests.league_id('Hill Country'), 'Chargers')$$), 'none',

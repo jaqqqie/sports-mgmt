@@ -117,14 +117,14 @@ select is(tests.q($$select count(*) from tests.gate_cmds('Chargers', 'Fall 2027'
 select is(tests.qrows($$select n from unnest(array['create_season','update_season','archive_season','restore_season','delete_season',
                            'add_division','update_division','remove_division']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = n
-                                             and p.prosrc like '%require_org_admin_mfa%')$$), '<none>',
-  '[FR-011, SC-003, data-model 004 §6.2] each of the eight commands starts with app.require_org_admin_mfa (and each exists)');
+                                             and p.prosrc like '%app.require_permission(p_org, %season_setup.manage%)%')$$), '<none>',
+  '[FR-011, SC-003, data-model 004 §6.2, 006 §7.2] each of the eight commands starts with app.require_permission(p_org, ''season_setup.manage'') (and each exists)');
 select is(tests.qrows($$select c.relname from pg_policy pol join pg_class c on c.oid = pol.polrelid
                          where c.relname in ('season', 'division') and c.relnamespace = 'app'::regnamespace
-                           and pg_get_expr(pol.polqual, pol.polrelid) !~ 'my_admin_org_ids_mfa'$$)
+                           and pg_get_expr(pol.polqual, pol.polrelid) !~ 'my_org_ids_with'$$)
           || '/' || tests.q($$select count(*) from pg_policy pol join pg_class c on c.oid = pol.polrelid
                                where c.relname in ('season', 'division') and c.relnamespace = 'app'::regnamespace$$), '<none>/2',
-  '[FR-011, SC-003, data-model 004 §4] season and division each have exactly one policy, built from authz.my_admin_org_ids_mfa (no clause without the check)');
+  '[FR-011, SC-003, data-model 004 §4] season and division each have exactly one policy, built from authz.my_org_ids_with (season_setup.read; no clause without the check)');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 1. Refused: SM016 for the admin whose check is not fresh; reads are empty
