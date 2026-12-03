@@ -186,7 +186,7 @@ select is(tests.q($$select count(*) from app.membership where adult_id = tests.u
 select is(tests.ae69('admin_invite.confirmed', $$(e.after -> 'membershipReused')::text || '/' || (e.after ->> 'assignmentId' is not null)$$), 'true/true', '[§8] the entry says membershipReused');
 -- already on the team: lookup, accept
 select is(tests.err_as('ana', tests.ci('ic3', 'p1_a', 'coach', 'c', 'assistant')), 'none', 'machinery: an invite for p1 to Gamma again');
-select is(tests.q_as('p1', tests.lk('p1_a')), 'already_on_team/-/-/-/-/-/-/-', '[§7.3] lookup: state already_on_team');
+select is(tests.q_as('p1', tests.lk('p1_a')), 'already_on_team/coach/Coach/false/-/-/-/-', '[§7.3, 007] lookup: state already_on_team carries the invite''s role (key, label, needs MFA), nothing else');
 select is(tests.q_as('p1', $$select app.accept_admin_invite(tests.admin_token('p1_a'))$$), 'already_on_team', '[Edge Cases, §7.3] accepting while already on the team closes the invite: already_on_team');
 select is(tests.q($$select status::text || '/' || close_reason from app.admin_invite where invitee_name = 'p1_a'$$), 'revoked/already_on_team', '[§3.5] closed with the new reason');
 -- SM037 at confirm
@@ -321,14 +321,14 @@ select is(tests.err_as('ana', $$select app.archive_team(tests.org_id('Lions 069'
 select is(tests.err_as('p4', format('select app.step_down(%L::uuid, %s)', tests.q('select ' || tests.aid69('p4', 'd')), tests.q('select ' || tests.av69('p4', 'd')))), 'SM030', '[§7.3] stepping down from an archived team: SM030');
 -- remove_staff
 select is(tests.err_as('ana', format('select app.remove_staff(tests.org_id(''Lions 069''), %s, null)', tests.mid69('cal', 'coach'))), 'SM009', '[§7.3] a null expected set (SM009)');
-select is(tests.err_as('ana', format('select app.remove_staff(tests.org_id(''Lions 069''), %s, array[%s])', tests.mid69('cal', 'coach'), tests.aid69('cal', 'a'))), 'SM022', '[FR-022, §7.3] a set that misses one of his assignments (SM022)');
+select is(tests.err_as('ana', format('select app.remove_staff(tests.org_id(''Lions 069''), %s, array[]::uuid[])', tests.mid69('cal', 'coach'))), 'SM022', '[FR-022, §7.3, 007 T057] a set that misses one of his VISIBLE assignments (Alpha; Hotel is archived, so it is not compared) (SM022)');
 select is(tests.err_as('ana', format('select app.remove_staff(tests.org_id(''Lions 069''), %s, array[]::uuid[])', tests.mid69('cal', 'org_admin'))), 'SM015', '[FR-017, §7.3] remove_staff on an admin membership: SM015 not_eligible_target');
 select is(tests.err_as('ana', format('select app.remove_staff(tests.org_id(''Lions 069''), gen_random_uuid(), array[]::uuid[])')), 'SM023', '[§7.3] an unknown membership (SM023)');
 select is(tests.err_as('ben', format('select app.remove_staff(tests.org_id(''Tigers 069''), %s, array[]::uuid[])', tests.mid69('cal', 'coach'))), 'SM023', '[Principle I] another org''s membership with the caller''s org: SM023');
 select is(tests.err_as('p1', format('select app.remove_staff(tests.org_id(''Lions 069''), %s, array[]::uuid[])', tests.mid69('p2', 'coach'))), 'SM001', '[FR-007] a coach cannot remove staff: SM001');
 select is(tests.err_as('ana', format('select app.remove_admin(%s)', tests.mid69('p2', 'coach'))), 'SM015', '[§7.2, spec Edge Cases] remove_admin on a coach membership: SM015');
-select is(tests.err_as('ana', format('select app.remove_staff(tests.org_id(''Lions 069''), %s, array[%s, %s])', tests.mid69('cal', 'coach'), tests.aid69('cal', 'h'), tests.aid69('cal', 'a'))), 'none',
-  '[FR-017] the set is compared as a set (any order), and an archived team''s assignment is ended too (left_staff)');
+select is(tests.err_as('ana', format('select app.remove_staff(tests.org_id(''Lions 069''), %s, array[%s])', tests.mid69('cal', 'coach'), tests.aid69('cal', 'a'))), 'none',
+  '[FR-017, 007 T057] only the visible assignments (Alpha) are compared; Hotel is archived and is ended too (left_staff)');
 select is(tests.q($$select string_agg(status::text || ':' || ended_reason::text, ',' order by team_id) from app.team_assignment a where adult_id = tests.uid('cal') and role_key = 'coach'$$),
   (select string_agg('ended:left_staff', ',') from generate_series(1, 2)), '[FR-017, §6.3] both assignments ended as left_staff');
 select is(tests.q($$select status::text from app.membership where adult_id = tests.uid('cal') and role = 'coach'$$), 'removed', '[FR-017] the coach membership ended');

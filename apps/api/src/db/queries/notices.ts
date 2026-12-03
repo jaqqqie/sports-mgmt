@@ -33,6 +33,7 @@ const STAFF_KINDS: ReadonlySet<string> = new Set([
   ...MY_TEAM_KINDS,
   "staff_unassigned",
   "staff_removed",
+  "staff_role_removed",
   "staff_invite_rejected",
 ]);
 

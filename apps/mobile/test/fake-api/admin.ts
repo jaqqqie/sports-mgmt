@@ -25,8 +25,15 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX = 10;
 
 /** 006: an org's staff as the Staff page lists them (`fake-api/staff.ts`). */
+export type StaffWorldMembership = StaffPerson["memberships"][number] & {
+  /** 007: shown on the staff member page only to a caller who holds `admin_mfa.manage` (default null). */
+  secondStep?: "set_up" | "not_set_up" | null;
+};
+export type StaffWorldPerson = Omit<StaffPerson, "memberships"> & {
+  memberships: StaffWorldMembership[];
+};
 export interface StaffWorld {
-  people: StaffPerson[];
+  people: StaffWorldPerson[];
   /** Open invites of non-admin roles. */
   invites: StaffInviteRow[];
 }
@@ -122,7 +129,11 @@ export function installAdmin(t: RouteTable): void {
         role: { key: "org_admin", label: "Admin", needsMfa: true, isAdmin: true },
         team: null,
       };
-      return ok(Object.assign(defaults, found));
+      const merged = Object.assign(defaults, found);
+      // 007 added `description` and `scope` to the role; older fixtures omit them (scope follows the team).
+      const given: Partial<typeof merged.role> = merged.role;
+      const role = { description: "", scope: merged.team ? "team" : "org", ...given };
+      return ok({ ...merged, role });
     }
     return ok(found ?? { state: "invalid" });
   });
@@ -397,13 +408,26 @@ export function installAdmin(t: RouteTable): void {
   });
 
   t.route("POST", "/v1/admin/orgs/:orgId/admins/:membershipId/reset-mfa", ({ world, params }) => {
-    const org = adminWorld(world).orgs.find((o) => o.id === params.orgId);
-    const row = org?.admins.find((a) => a.membershipId === params.membershipId);
-    if (!org || !row) return fail(404, "not_found");
-    replaceOrg(world, {
-      ...org,
-      admins: org.admins.map((a) => (a === row ? { ...a, secondStep: "not_set_up" as const } : a)),
-    });
+    const w = adminWorld(world);
+    const org = w.orgs.find((o) => o.id === params.orgId);
+    if (!org) return fail(404, "not_found");
+    const row = org.admins.find((a) => a.membershipId === params.membershipId);
+    if (row) {
+      replaceOrg(world, {
+        ...org,
+        admins: org.admins.map((a) =>
+          a === row ? { ...a, secondStep: "not_set_up" as const } : a,
+        ),
+      });
+      return noContent();
+    }
+    // 007: any membership of the org whose role needs the second step (a registrar's or treasurer's).
+    const held = w.staff?.[org.id]?.people
+      .flatMap((p) => p.memberships)
+      .find((m) => m.membershipId === params.membershipId);
+    const needsStep = world.roles?.find(({ key }) => key === held?.roleKey)?.needsMfa === true;
+    if (!held || !needsStep) return fail(404, "not_found");
+    held.secondStep = "not_set_up";
     return noContent();
   });
 
@@ -413,7 +437,10 @@ export function installAdmin(t: RouteTable): void {
     if (!org) return fail(404, "not_found");
     if (org.admins.length <= 1) return fail(409, "last_admin");
     w.orgs = w.orgs.filter((o) => o.id !== org.id);
-    world.me = { ...world.me, admin: { orgCount: w.orgs.length } };
+    world.me = {
+      ...world.me,
+      admin: { orgCount: w.orgs.length, receivesUpdates: world.me.admin.receivesUpdates },
+    };
     return noContent();
   });
 }

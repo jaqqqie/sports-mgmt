@@ -122,8 +122,16 @@ export function createFakeApi(): FakeApiImpl {
           hit.left -= 1;
           if (hit.failure === "network") throw new TypeError("Network request failed");
           // A raised `edit_conflict` on a season path carries what the real API sends: the whole season as it is.
+          // On the two staff removals (007) it carries who changed the person's roles or teams and when, and no `current`.
           const conflict =
-            hit.failure.code === "edit_conflict" ? seasons.conflictFor(url.pathname) : undefined;
+            hit.failure.code !== "edit_conflict"
+              ? undefined
+              : /\/remove-from-staff$/.test(url.pathname)
+                ? {
+                    changedBy: { name: "Marcus Reyes", isMe: false },
+                    changedAt: new Date(Date.now()).toISOString(),
+                  }
+                : seasons.conflictFor(url.pathname);
           return reply({
             status: hit.failure.status,
             body: {

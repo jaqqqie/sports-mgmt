@@ -6,7 +6,12 @@ import { AlertText } from "@/features/common/errors";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { recordStaffNoticesConsent } from "@/push/registration";
 import { Button, Heading, Screen, Text } from "@/ui";
-import { ALERTS_PROMPT, INVITE_ALERTS_PROMPT, TEAMS_PROMPT } from "./wording";
+import {
+  ALERTS_PROMPT,
+  INVITE_ALERTS_PROMPT,
+  INVITE_ORG_ALERTS_PROMPT,
+  TEAMS_PROMPT,
+} from "./wording";
 
 /** Remember on this phone that this adult has answered, yes or no (asked once per adult per phone; plan D19). */
 async function markAnswered(): Promise<void> {
@@ -16,12 +21,20 @@ async function markAnswered(): Promise<void> {
 
 const COPY = {
   invite: { ...INVITE_ALERTS_PROMPT, allow: TEAMS_PROMPT.allow, notNow: TEAMS_PROMPT.notNow },
+  invite_org: {
+    ...INVITE_ORG_ALERTS_PROMPT,
+    allow: TEAMS_PROMPT.allow,
+    notNow: TEAMS_PROMPT.notNow,
+  },
   teams: TEAMS_PROMPT,
 } as const;
 
+/** Test ids: both invite variants are "the ask after Accept". */
+const ID_PREFIX = { invite: "invite", invite_org: "invite", teams: "teams" } as const;
+
 /**
  * The staff-alerts ask (FR-025, Principle VII; plan D19), one component in two places. Variant `invite` is shown on the
- * acceptance screen right after a coach invitee taps Accept (wording `push.staff_notices.invite.v1`); variant `teams` is
+ * acceptance screen right after a coach invitee taps Accept (wording `push.staff_notices.invite.v1`; `invite_org` after an org-wide role's Accept, `push.staff_notices.invite_org.v1`, no teams); variant `teams` is
  * the fallback on the first Teams-tab open (`push.staff_notices.v1`). Says what is sent before the phone's own permission
  * is asked, then records the answer under purpose `staff_notices`. Either answer marks the adult as asked on this phone
  * (`ADULT_KEYS.staffPushPromptAnswered`) and calls `onDone`; a failed "Turn on alerts" stays here with an error so the
@@ -31,7 +44,7 @@ export function StaffNotificationsPrompt({
   variant,
   onDone,
 }: {
-  variant: "invite" | "teams";
+  variant: "invite" | "invite_org" | "teams";
   onDone: () => void;
 }) {
   const headingRef = useRef(null);
@@ -39,6 +52,7 @@ export function StaffNotificationsPrompt({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const copy = COPY[variant];
+  const prefix = ID_PREFIX[variant];
 
   const finish = async () => {
     await markAnswered();
@@ -69,26 +83,26 @@ export function StaffNotificationsPrompt({
   };
 
   return (
-    <Screen scroll testID={`${variant}-notifications-prompt`}>
+    <Screen scroll testID={`${prefix}-notifications-prompt`}>
       <StatusBarSpacer />
-      <Heading ref={headingRef} testID={`${variant}-notifications-heading`} level="display">
+      <Heading ref={headingRef} testID={`${prefix}-notifications-heading`} level="display">
         {copy.title}
       </Heading>
       <Text variant="body">{copy.body}</Text>
       {failed ? (
-        <AlertText message={ALERTS_PROMPT.failed} testID={`${variant}-notifications-error`} />
+        <AlertText message={ALERTS_PROMPT.failed} testID={`${prefix}-notifications-error`} />
       ) : null}
       <Button
         label={copy.allow}
         onPress={() => void allow()}
         loading={busy}
-        testID={`${variant}-notifications-allow`}
+        testID={`${prefix}-notifications-allow`}
       />
       <Button
         label={copy.notNow}
         variant="secondary"
         onPress={() => void later()}
-        testID={`${variant}-notifications-not-now`}
+        testID={`${prefix}-notifications-not-now`}
       />
     </Screen>
   );

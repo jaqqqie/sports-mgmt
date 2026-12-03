@@ -1,0 +1,211 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-1..7, SC-001] an admin invites a registrar from the Staff page, the invitee accepts and gets no admin-updates ask, the admin confirms, and the registrar sets up the second step and sees the club's seasons"
+tags: [admin, staff, office, us1]
+---
+# Covers: [US1-1..3] Invite staff step 1 offers Registrar (with its description) and step 2 is titled "Invite a registrar" (name, email; no season or team); Create invite link opens the share sheet (dragged down, as 001), Done
+#   returns to the Staff page and the Registrars card shows "Jordan Ellis · invite pending"; [US1-4] the invitee opens the link and sees "Registrar: <description>" and "This role needs a second sign-in step. After an admin confirms you, you'll set it
+#   up on this phone.", accepts, answers the alerts ask ("Want a heads-up when an admin confirms you?") with Not now and waits ("You're not a registrar yet"); [US1-5] the admin confirms from Activity and the Registrars card shows
+#   Jordan; [US1-6] the registrar opens Admin, sets up the second sign-in step, is NOT asked about admin updates and lands on the org page with the Seasons card. Independent test US1, SC-001 (timed in the recorded pass).
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL divisions
+# and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy; no coaches. Jordan (EMAIL2, Jordan Ellis) is an adult with a profile and no role.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-staff.yaml
+- tapOn:
+    id: staff-invite
+- extendedWaitUntil:
+    visible:
+      id: staff-invite-step1-title
+    timeout: 15000
+- assertVisible:
+    id: staff-invite-role-option
+    text: "Registrar.*"
+- tapOn:
+    id: staff-invite-role-option
+    text: "Registrar.*"
+- tapOn:
+    id: staff-invite-next
+- extendedWaitUntil:
+    visible:
+      id: admin-invite-name
+    timeout: 15000
+- assertVisible: "Invite a registrar"
+- tapOn:
+    id: admin-invite-name
+- inputText: Jordan Ellis
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: admin-invite-kind-email
+- tapOn:
+    id: admin-invite-kind-email
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: admin-invite-contact
+- tapOn:
+    id: admin-invite-contact
+- inputText: ${EMAIL2}
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: admin-invite-submit
+- tapOn:
+    id: admin-invite-submit
+# The system share sheet opens (a manual check, as 001): drag it down, twice (it can still be sliding in on the first drag).
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,62%
+    end: 50%,99%
+    duration: 400
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,62%
+    end: 50%,99%
+    duration: 400
+- extendedWaitUntil:
+    visible:
+      id: admin-invite-done
+    timeout: 20000
+- tapOn:
+    id: admin-invite-done
+- extendedWaitUntil:
+    visible:
+      id: staff-heading
+    timeout: 15000
+- assertVisible:
+    id: staff-section
+    text: "Registrars"
+- assertVisible:
+    id: staff-invite-row
+    text: ".*Jordan Ellis · invite pending.*"
+- runFlow:
+    file: _lib/copy-reshared-link.yaml
+    env:
+      ROW: staff-invite-row
+      ROW_TEXT: ".*Jordan Ellis.*"
+# RUNNER: xcrun simctl pbpaste -> ADMIN_INVITE_URL (the copied registrar link has the admin link's shape: sportsmgmt://a#t=<43 characters>).
+- runFlow:
+    file: _lib/sign-out.yaml
+# RUNNER: session link for $EMAIL2 -> SESSION_LINK
+- runFlow:
+    file: _lib/switch-user.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/operator-invite.yaml
+    env:
+      LINK: ${ADMIN_INVITE_URL}
+- extendedWaitUntil:
+    visible:
+      id: admin-accept-sentence
+    timeout: 20000
+- assertVisible:
+    id: admin-accept-sentence
+    text: ".*invited you to join Boerne Youth Chargers.*"
+- assertVisible:
+    id: admin-accept-role-line
+    text: "Registrar: .*"
+- assertVisible:
+    id: admin-accept-mfa-line
+    text: ".*This role needs a second sign-in step.*"
+- tapOn:
+    id: admin-accept-button
+- extendedWaitUntil:
+    visible:
+      id: "invite-notifications-heading|admin-accept-waiting"
+    timeout: 20000
+- runFlow:
+    when:
+      visible:
+        id: invite-notifications-heading
+    commands:
+      - assertVisible: "Want a heads-up when an admin confirms you\\?"
+      - tapOn:
+          id: invite-notifications-not-now
+- extendedWaitUntil:
+    visible:
+      id: admin-accept-waiting
+    timeout: 15000
+- runFlow:
+    file: _lib/sign-out.yaml
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/switch-user.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+# the new session has not passed the second step: opening the notice shows the check first, then the confirmation
+- tapOn:
+    id: tab-activity
+- extendedWaitUntil:
+    visible:
+      id: "notice-row-.*"
+    timeout: 15000
+- tapOn:
+    id: "notice-row-.*"
+- runFlow:
+    file: _lib/mfa-check.yaml
+    env:
+      METHOD: passkey
+      TOTP_URL: ${TOTP_URL}
+- extendedWaitUntil:
+    visible:
+      id: admin-confirm-sentence
+    timeout: 15000
+- tapOn:
+    id: admin-confirm-button
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+- runFlow:
+    file: _lib/sign-out.yaml
+# RUNNER: session link for $EMAIL2 -> SESSION_LINK
+- runFlow:
+    file: _lib/switch-user.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+# the registrar has the Admin tab, no Teams tab; Admin asks for the second step, then opens with no admin-updates ask
+- assertVisible:
+    id: tab-admin
+- assertNotVisible:
+    id: tab-teams
+- tapOn:
+    id: tab-admin
+- runFlow:
+    file: _lib/mfa-passkey-setup.yaml
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+- assertNotVisible:
+    id: admin-push-later
+- assertVisible:
+    id: org-seasons-card
+- assertNotVisible:
+    id: org-season-new
+# RUNNER: via the API: Jordan is an active registrar, his invite is closed, and his phone's /v1/me has the Admin tab, no admin updates, no teams and staff notices for one org.

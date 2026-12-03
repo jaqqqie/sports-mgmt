@@ -1,0 +1,119 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US4-1..4] an admin removes a person as one role (Remove as registrar), stays on their page, then removes them from staff"
+tags: [admin, staff, office, us4]
+---
+# Covers: [US4-1] the staff member page of Priya Natarajan shows a card per role ("Registrar" with its description and "Second sign-in step not set up yet"; "Coach" with K–2nd Navy · Assistant) and Remove as on each;
+#   [US4-2, US4-3] "Remove as registrar" asks "Remove Priya Natarajan as registrar?" / "Priya Natarajan stays a coach."; confirming stays on the page, announces
+#   "Removed Priya Natarajan as registrar." and the page then has only the Coach card and no Remove as; [US4-4] Remove from staff then asks "Remove Priya Natarajan from staff?" / "Priya Natarajan comes off K–2nd Navy." and returns to the
+#   Staff page with "Removed Priya Natarajan from staff."; the org page's Activity card says "removed Priya Natarajan as registrar" and "removed Priya Natarajan from staff (was coach of K–2nd Navy)".
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL divisions
+# and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Priya Natarajan is a registrar and assistant coach of K-2nd Navy; Tom Becker is a treasurer.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-staff.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-person-row
+      text: "Priya Natarajan, .*Also a coach.*"
+- tapOn:
+    id: staff-person-row
+    text: "Priya Natarajan, .*Also a coach.*"
+- extendedWaitUntil:
+    visible:
+      id: staff-member-name
+    timeout: 15000
+- assertVisible:
+    id: staff-member-name
+    text: "Priya Natarajan"
+- assertVisible:
+    id: staff-member-roles
+    text: "Registrar · Coach"
+- assertVisible:
+    id: staff-member-role-heading
+    text: "Registrar"
+- assertVisible:
+    id: staff-member-role-heading
+    text: "Coach"
+- assertVisible:
+    id: staff-member-second-step
+    text: "Second sign-in step not set up yet"
+- assertVisible:
+    id: staff-member-team-row
+    text: ".*K.2nd Navy.*Assistant.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-member-remove-as
+      text: "Remove as registrar"
+- tapOn:
+    id: staff-member-remove-as
+    text: "Remove as registrar"
+- extendedWaitUntil:
+    visible:
+      id: staff-member-remove-as-dialog
+    timeout: 15000
+- assertVisible: ".*Remove Priya Natarajan as registrar\\?.*"
+- assertVisible: ".*Priya Natarajan stays a coach\\..*"
+- tapOn:
+    id: staff-member-remove-as-confirm
+- extendedWaitUntil:
+    notVisible:
+      id: staff-member-remove-as-dialog
+    timeout: 20000
+# the page stays: only the Coach card is left, with no Remove as
+- assertVisible:
+    id: staff-member-name
+    text: "Priya Natarajan"
+- assertVisible:
+    id: staff-member-roles
+    text: "Coach"
+- assertNotVisible:
+    id: staff-member-remove-as
+# RUNNER: via the API: Priya is still a coach and still assistant on K-2nd Navy; her registrar membership has ended.
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-member-remove
+- tapOn:
+    id: staff-member-remove
+- extendedWaitUntil:
+    visible:
+      id: staff-member-remove-dialog
+    timeout: 15000
+- assertVisible: ".*Remove Priya Natarajan from staff\\?.*"
+- assertVisible: ".*Priya Natarajan comes off K.2nd Navy\\..*"
+- tapOn:
+    id: staff-member-remove-confirm
+- extendedWaitUntil:
+    visible:
+      id: staff-notice
+    timeout: 20000
+- assertVisible:
+    id: staff-notice
+    text: "Removed Priya Natarajan from staff."
+- assertNotVisible:
+    id: staff-person-row
+    text: "Priya Natarajan, .*"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+- scrollUntilVisible:
+    timeout: 60000
+    speed: 90
+    visibilityPercentage: 20
+    element:
+      id: org-activity-card
+- assertVisible: ".*You removed Priya Natarajan as registrar.*"
+- assertVisible: ".*You removed Priya Natarajan from staff \\(was coach of K.2nd Navy\\).*"
+# RUNNER: via the API: Priya is off the Staff page and holds no membership; Tom Becker is untouched.

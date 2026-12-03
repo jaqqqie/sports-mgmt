@@ -8,6 +8,7 @@ const base = (over: Partial<GateInput> = {}): GateInput => ({
   status: mfaStatus({ factor: "passkey", fresh: true }),
   promptAnswered: true,
   now: NOW,
+  receivesUpdates: true,
   ...over,
 });
 

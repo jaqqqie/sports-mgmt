@@ -28,6 +28,11 @@ import {
 import { getAccessToken, refreshAccessToken, sessionExpired } from "@/auth/session";
 import { getConfig } from "@/config";
 
+/** `EditConflict` whose `current` may be absent (007's staff removals). */
+export type ApiConflict = Omit<EditConflict, "current"> & {
+  current?: EditConflict["current"] | undefined;
+};
+
 /** The API answered with an error (contracts/api.md "Errors"). */
 export class ApiError extends Error {
   readonly status: number;
@@ -35,8 +40,11 @@ export class ApiError extends Error {
   readonly fields: Record<string, string> | undefined;
   /** Set on a 404 for a path under `/v1/children/{childId}`. */
   readonly childId: string | null;
-  /** Set on `409 edit_conflict`: who changed it, when, and the current season (contracts/api.md, FR-014). */
-  readonly conflict: EditConflict | undefined;
+  /**
+   * Set on `409 edit_conflict`: who changed it, when, and (season and team edits only) the current season (contracts/api.md,
+   * FR-014). The two staff removals (007) send no `current`: their callers refetch.
+   */
+  readonly conflict: ApiConflict | undefined;
   /** Set on `409 division_not_empty`: how many teams (archived included) the division holds. */
   readonly teamCount: number | undefined;
   /** Set on `409 team_has_staff`: how many staff and open staff invites the team holds. */
@@ -47,7 +55,7 @@ export class ApiError extends Error {
     code: ApiErrorCode,
     fields?: Record<string, string>,
     childId: string | null = null,
-    conflict?: EditConflict,
+    conflict?: ApiConflict,
     teamCount?: number,
     staffCount?: number,
   ) {
@@ -60,6 +68,12 @@ export class ApiError extends Error {
     this.conflict = conflict;
     this.teamCount = teamCount;
     this.staffCount = staffCount;
+  }
+
+  /** The conflict only when it carries `current`: what season and team edits re-render from. */
+  get editConflict(): EditConflict | undefined {
+    const c = this.conflict;
+    return c?.current ? { ...c, current: c.current } : undefined;
   }
 }
 
@@ -165,7 +179,7 @@ export async function request<T = void>(
   }
   let code = codeForStatus(res.status);
   let fields: Record<string, string> | undefined;
-  let conflict: EditConflict | undefined;
+  let conflict: ApiConflict | undefined;
   let teamCount: number | undefined;
   let staffCount: number | undefined;
   try {

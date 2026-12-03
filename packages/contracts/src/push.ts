@@ -12,6 +12,7 @@ export const STAFF_PUSH_BODIES = {
   staff_unassigned: "You've been taken off a team. Open the app to see it.",
   staff_removed: "Your staff role changed. Open the app to see it.",
   staff_invite_rejected: "An invite you accepted wasn't confirmed. Open the app to see it.",
+  staff_role_removed: "Your staff role changed. Open the app to see it.",
 } as const;
 export const PUSH_BODIES = [PUSH_BODY, ...Object.values(STAFF_PUSH_BODIES)] as const;
 

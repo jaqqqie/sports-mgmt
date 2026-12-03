@@ -50,7 +50,8 @@ export default function Account() {
   const [pushOn, setPushOn] = useState(false);
   const [adminNoticesOn, setAdminNoticesOn] = useState(false);
   const [staffNoticesOn, setStaffNoticesOn] = useState(false);
-  const isAdmin = (me.data?.admin.orgCount ?? 0) > 0;
+  // Admin updates go only to admin roles (007 FR-009): `receivesUpdates`, not the org count (a registrar has one too).
+  const isAdmin = me.data?.admin.receivesUpdates === true;
   const isStaff = (me.data?.teams.memberOrgCount ?? 0) > 0;
   const [message, setMessage] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);

@@ -5,6 +5,12 @@ import { UnauthenticatedError } from "../auth/verify-jwt.js";
 import { vars } from "../context.js";
 import { ERROR_MESSAGES, mapDbError } from "../db/errors.js";
 
+/**
+ * `error.conflict`. 004 sends the current season page; 007's staff removals send only who and when (contracts/api.md
+ * §2: `current` is omitted and the app refetches the person).
+ */
+export type ConflictInfo = Omit<EditConflict, "current"> & { current?: EditConflict["current"] };
+
 /** A response the code means to send: `{ error: { code, message, fields? } }` (contracts/api.md Errors). */
 export class ApiProblem extends Error {
   readonly status: number;
@@ -12,7 +18,7 @@ export class ApiProblem extends Error {
   readonly fields: Record<string, string> | undefined;
   readonly headers: Record<string, string> | undefined;
   /** 004 `edit_conflict` only: who changed it, when, and the current season page (contracts/api.md FR-014). */
-  readonly conflict: EditConflict | undefined;
+  readonly conflict: ConflictInfo | undefined;
 
   constructor(
     status: number,
@@ -20,7 +26,7 @@ export class ApiProblem extends Error {
     opts: {
       fields?: Record<string, string>;
       headers?: Record<string, string>;
-      conflict?: EditConflict;
+      conflict?: ConflictInfo;
     } = {},
   ) {
     super(code);
@@ -34,7 +40,7 @@ export class ApiProblem extends Error {
 
   static of(
     code: ApiErrorCode,
-    opts?: { fields?: Record<string, string>; conflict?: EditConflict },
+    opts?: { fields?: Record<string, string>; conflict?: ConflictInfo },
   ): ApiProblem {
     return new ApiProblem(HTTP_STATUS_BY_ERROR_CODE[code], code, opts);
   }
@@ -74,7 +80,7 @@ export const errorHandler: ErrorHandler = (err, c) => {
       code: ApiErrorCode;
       message: string;
       fields?: Record<string, string>;
-      conflict?: EditConflict;
+      conflict?: ConflictInfo;
       teamCount?: number;
       staffCount?: number;
     };

@@ -14,6 +14,11 @@ export type RoleWords = {
   pluralLabel: string;
   isAdmin?: boolean | undefined;
   positions: { head: string; assistant: string } | null;
+  /**
+   * From role data (007), never from a key: "org" = held for the whole organization, "team" = per team.
+   * Typed `string` so plain role-data objects (whose literals widen) fit; only "org" is tested.
+   */
+  scope?: string | undefined;
 };
 
 function lower(s: string): string {
@@ -180,6 +185,45 @@ export type MyTeamCaptionInput = {
 export function myTeamCaption(row: MyTeamCaptionInput): string {
   const who = row.position?.label ?? row.role.label;
   return row.others.length === 0 ? who : `${who} · with ${listAnd(row.others.map((o) => o.name))}`;
+}
+
+// --- 007: office roles (org-wide, non-admin) ---
+
+function heldInOrder(
+  memberships: readonly { roleKey: string }[],
+  roles: readonly RoleWords[],
+): RoleWords[] {
+  return roles.filter((r) => memberships.some((m) => m.roleKey === r.key));
+}
+
+/**
+ * The subtitle of a person's row in an org-wide role's card: "Also a treasurer and a coach · also an
+ * admin" (other non-admin roles first, then admin), "Also an admin", or the card's own label when
+ * there is nothing else. Other roles come in the roles' order and read from their labels.
+ */
+export function officeRowText(
+  person: { memberships: readonly { roleKey: string }[] },
+  role: RoleWords,
+  roles: readonly RoleWords[],
+): string {
+  const others = heldInOrder(person.memberships, roles).filter((r) => r.key !== role.key);
+  const nonAdmin = others.filter((r) => !r.isAdmin).map((r) => withArticle(lower(r.label)));
+  const hasAdmin = others.some((r) => r.isAdmin);
+  const parts: string[] = [];
+  if (nonAdmin.length > 0) parts.push(`Also ${listAnd(nonAdmin)}`);
+  if (hasAdmin) parts.push(nonAdmin.length > 0 ? "also an admin" : "Also an admin");
+  return parts.length > 0 ? parts.join(" · ") : role.label;
+}
+
+/** What a team-role row appends: "" or " · also registrar and treasurer" (the person's org-wide non-admin roles). */
+export function teamRowSuffix(
+  person: { memberships: readonly { roleKey: string }[] },
+  roles: readonly RoleWords[],
+): string {
+  const office = heldInOrder(person.memberships, roles).filter(
+    (r) => r.scope === "org" && !r.isAdmin,
+  );
+  return office.length === 0 ? "" : ` · also ${listAnd(office.map((r) => lower(r.label)))}`;
 }
 
 /** SI-20: what the confirmation names. */

@@ -38,6 +38,8 @@ interface LookupRow {
   role_label: string | null;
   role_needs_mfa: boolean | null;
   role_is_admin: boolean | null;
+  role_description: string | null;
+  role_scope: string | null;
   team_name: string | null;
   season_name: string | null;
   position_label: string | null;
@@ -49,7 +51,9 @@ export async function lookupAdminInvite(
   tokenHash: Buffer,
 ): Promise<AdminInviteLookupResponse> {
   const rows = await tx<LookupRow[]>`
-    select l.*, app.role_is_admin(l.role_key) as role_is_admin from app.lookup_admin_invite(${tokenHash}::bytea) l`;
+    select l.*, x.description as role_description, x.scope::text as role_scope
+      from app.lookup_admin_invite(${tokenHash}::bytea) l
+      left join app.role x on x.key = l.role_key`;
   const r = rows[0];
   if (
     r?.state === "valid" &&
@@ -58,7 +62,9 @@ export async function lookupAdminInvite(
     r.league_name !== null &&
     r.needs_confirmation !== null &&
     r.role_key !== null &&
-    r.role_label !== null
+    r.role_label !== null &&
+    r.role_description !== null &&
+    r.role_scope !== null
   ) {
     const inviter =
       r.inviter_kind === "operator"
@@ -74,8 +80,10 @@ export async function lookupAdminInvite(
       role: {
         key: r.role_key,
         label: r.role_label,
+        description: r.role_description,
         needsMfa: r.role_needs_mfa === true,
         isAdmin: r.role_is_admin === true,
+        scope: r.role_scope === "org" ? "org" : "team",
       },
       team:
         r.team_name !== null && r.season_name !== null
@@ -83,7 +91,15 @@ export async function lookupAdminInvite(
           : null,
     };
   }
-  if (r?.state === "already_admin") return { state: "already_admin" };
+  // 007: names the role they already hold when the lookup returns it, so the screen reads "already a registrar".
+  if (r?.state === "already_admin") {
+    return r.role_key !== null && r.role_label !== null
+      ? {
+          state: "already_admin",
+          role: { key: r.role_key, label: r.role_label, isAdmin: r.role_is_admin === true },
+        }
+      : { state: "already_admin" };
+  }
   if (r?.state === "already_on_team") return { state: "already_on_team" };
   if (r?.state === "own_invite") return { state: "own_invite" };
   return { state: "invalid" };
@@ -449,6 +465,12 @@ interface ActivityRow {
   role_has_positions: boolean | null;
   role_is_admin: boolean | null;
   role_scope: "org" | "team" | null;
+  /** Every role's scope by key: a 007 `staff.removed` entry's `roles[]` snapshots hold only key and label. */
+  role_scopes: Record<string, string> | null;
+  /** 007: `admin_invite.closed_already_admin` holds no role snapshot; the invite's role, when it is not an admin role. */
+  invite_role: { key: string; label: string } | null;
+  /** 007: an `admin.mfa_*` entry whose acting adult never held a membership in this org (a cross-org reset). */
+  actor_elsewhere: boolean;
 }
 
 const KNOWN_ACTIONS: ReadonlySet<string> = new Set(ORG_AUDIT_ACTIONS);
@@ -477,9 +499,11 @@ function toActivityItem(r: ActivityRow): OrgActivityItem {
     actor:
       r.actor_kind === "operator"
         ? { kind: "operator" }
-        : r.actor_kind === "system"
-          ? { kind: "system" }
-          : { kind: "adult", name: r.actor_display_name ?? "", isMe: r.is_me },
+        : r.actor_elsewhere
+          ? { kind: "elsewhere" }
+          : r.actor_kind === "system"
+            ? { kind: "system" }
+            : { kind: "adult", name: r.actor_display_name ?? "", isMe: r.is_me },
     action: r.action as OrgActivityItem["action"],
     subject: r.subject_name ? { name: r.subject_name } : null,
     changes: renamed
@@ -521,6 +545,17 @@ function labelled(v: unknown): { key: string; label: string } | null {
     : null;
 }
 
+/** 007: the roles a `staff.removed` entry ended (`after.roles`, in role order); empty for 006's single `role`. */
+function rolesOf(r: ActivityRow): { key: string; label: string; scope: "org" | "team" }[] {
+  if (r.action !== "staff.removed" || !Array.isArray(r.after?.roles)) return [];
+  return r.after.roles.flatMap((x: unknown) => {
+    const l = labelled(x);
+    return l === null
+      ? []
+      : [{ ...l, scope: r.role_scopes?.[l.key] === "org" ? ("org" as const) : ("team" as const) }];
+  });
+}
+
 function positionOf(v: unknown): { key: TeamPosition; label: string } | null {
   const p = labelled(v);
   return p && isPositionKey(p.key) ? { key: p.key, label: p.label } : null;
@@ -533,14 +568,19 @@ function positionOf(v: unknown): { key: TeamPosition; label: string } | null {
  * at write time (history survives a role edit, FR-006) with the current definition as the fallback for older entries.
  */
 function staffParts(r: ActivityRow): OrgActivityItem["staff"] {
-  const role = labelled(r.after?.role) ?? labelled(r.before?.role);
+  const roles = rolesOf(r);
+  const role =
+    labelled(r.after?.role) ?? labelled(r.before?.role) ?? roles[0] ?? labelled(r.invite_role);
   if (role === null) return null;
   const swap = r.after?.swappedWith;
   const swapped =
     swap && typeof swap === "object" ? (swap as { name?: unknown; position?: unknown }) : null;
   const swappedPosition = swapped ? positionOf(swapped.position) : null;
   const removed =
-    r.action === "staff.removed" && Array.isArray(r.after?.teams) ? r.after.teams : [];
+    (r.action === "staff.removed" || r.action === "staff.role_removed") &&
+    Array.isArray(r.after?.teams)
+      ? r.after.teams
+      : [];
   return {
     role,
     position: positionOf(r.after?.position),
@@ -548,14 +588,19 @@ function staffParts(r: ActivityRow): OrgActivityItem["staff"] {
       swapped && typeof swapped.name === "string" && swappedPosition
         ? { name: swapped.name, position: swappedPosition }
         : null,
+    // 007: `roleKey` says which of `roles` a team belongs to (a 007 entry's teams carry their role).
     teams: removed.flatMap((t) => {
-      const name = t && typeof t === "object" ? asText((t as { name?: unknown }).name) : null;
-      return name === null ? [] : [{ name }];
+      const o = t && typeof t === "object" ? (t as { name?: unknown; role?: unknown }) : null;
+      const name = o ? asText(o.name) : null;
+      if (name === null) return [];
+      const roleKey = labelled(o?.role)?.key;
+      return [roleKey === undefined ? { name } : { name, roleKey }];
     }),
+    roles,
     noTeam: r.action === "admin_invite.confirmed" && r.after?.teamArchived === true,
     isAdminRole: r.role_is_admin === true,
     hasPositions: r.role_has_positions === true,
-    scope: r.role_scope === "org" ? "org" : "team",
+    scope: (r.role_scope ?? r.role_scopes?.[role.key]) === "org" ? "org" : "team",
   };
 }
 
@@ -704,7 +749,15 @@ export async function listOrgActivity(
                where x.key = coalesce(e.after -> 'role' ->> 'key', e.before -> 'role' ->> 'key'))) as role_is_admin,
            coalesce(e.after -> 'role' ->> 'scope', e.before -> 'role' ->> 'scope',
              (select x.scope::text from app.role x
-               where x.key = coalesce(e.after -> 'role' ->> 'key', e.before -> 'role' ->> 'key'))) as role_scope
+               where x.key = coalesce(e.after -> 'role' ->> 'key', e.before -> 'role' ->> 'key'))) as role_scope,
+           (select jsonb_object_agg(x.key, x.scope::text) from app.role x) as role_scopes,
+           (select jsonb_build_object('key', x.key, 'label', x.label)
+              from app.admin_invite_v i join app.role x on x.key = i.role
+             where i.id = e.invite_id and e.action = 'admin_invite.closed_already_admin'
+               and not app.role_is_admin(x.key)) as invite_role,
+           (e.action in ('admin.mfa_enrolled', 'admin.mfa_reset', 'admin.mfa_locked_out') and e.actor_kind = 'adult' and e.actor_adult_id is not null
+            and not exists (select 1 from app.membership m
+                             where m.organization_id = ${orgId}::uuid and m.adult_id = e.actor_adult_id)) as actor_elsewhere
       from audit.entry e
      where e.organization_ids @> array[${orgId}::uuid] ${after}
      order by e.occurred_at desc, e.id desc

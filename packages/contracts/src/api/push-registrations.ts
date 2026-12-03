@@ -21,6 +21,8 @@ export const ADMIN_PUSH_CONSENT_WORDING_VERSION = "push.admin_notices.v1";
 export const STAFF_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.v1";
 /** Asked on the invite acceptance screen (D19). */
 export const STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.invite.v1";
+/** 007: asked on accepting an org-wide non-admin role (registrar, treasurer). */
+export const STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.invite_org.v1";
 
 /**
  * POST /v1/consent. Guardian purpose: only the user's "no" on the pre-prompt, recorded without a push
@@ -50,6 +52,7 @@ export const RecordConsentRequest = z.discriminatedUnion("purpose", [
     consentWordingVersion: z.enum([
       STAFF_PUSH_CONSENT_WORDING_VERSION,
       STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION,
+      STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION,
     ]),
   }),
 ]);

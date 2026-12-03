@@ -52,7 +52,7 @@ export const aliceMe: MeResponse = {
     phone: PHONE_E164,
     ageConfirmedAt: "2026-11-01T10:00:00.000Z",
   },
-  admin: { orgCount: 0 },
+  admin: { orgCount: 0, receivesUpdates: false },
   teams: { count: 0, memberOrgCount: 0 },
 };
 
@@ -60,7 +60,7 @@ export const newUserMe: MeResponse = {
   authUserId: "00000000-0000-4000-8000-0000000000ff",
   email: "new.parent@example.test",
   profile: null,
-  admin: { orgCount: 0 },
+  admin: { orgCount: 0, receivesUpdates: false },
   teams: { count: 0, memberOrgCount: 0 },
 };
 

@@ -7,6 +7,7 @@ import {
   PermissionKey,
   PersonParams,
   RemoveFromStaffRequest,
+  RemovePersonFromStaffRequest,
   RoleDefinition,
   RolesResponse,
   StaffAssignmentParams,
@@ -160,11 +161,45 @@ describe("staff page, person page and summary", () => {
       firstName: "Luis",
       lastName: "Ortega",
       isMe: true,
-      memberships: [{ membershipId: u(60), roleKey: "coach", since: at }],
+      memberships: [{ membershipId: u(60), roleKey: "coach", since: at, secondStep: null }],
       seasons: [{ season, assignments: [assignment] }],
-      can: { removeFromStaff: true },
+      can: { removeFromStaff: true, removeRole: false, resetSecondStep: false },
     };
     expect(StaffMember.parse(m)).toEqual(m);
+    const office = {
+      ...m,
+      memberships: [
+        { membershipId: u(60), roleKey: "registrar", since: at, secondStep: "set_up" },
+        { membershipId: u(61), roleKey: "treasurer", since: at, secondStep: "not_set_up" },
+      ],
+      can: { removeFromStaff: true, removeRole: true, resetSecondStep: true },
+    };
+    expect(StaffMember.parse(office)).toEqual(office);
+    const bad = { ...m, memberships: [{ ...m.memberships[0], secondStep: "maybe" }] };
+    expect(StaffMember.safeParse(bad).success).toBe(false);
+    expect(
+      StaffMember.safeParse({
+        ...m,
+        memberships: [{ membershipId: u(60), roleKey: "coach", since: at }],
+      }).success,
+    ).toBe(false);
+    expect(StaffMember.safeParse({ ...m, can: { removeFromStaff: true } }).success).toBe(false);
+  });
+  it("RemovePersonFromStaffRequest: 1-20 memberships, up to 200 assignments", () => {
+    const ok = { expectedMembershipIds: [u(60)], expectedAssignmentIds: [] };
+    expect(RemovePersonFromStaffRequest.parse(ok)).toEqual(ok);
+    expect(
+      RemovePersonFromStaffRequest.safeParse({ ...ok, expectedMembershipIds: [] }).success,
+    ).toBe(false);
+    expect(
+      RemovePersonFromStaffRequest.safeParse({
+        ...ok,
+        expectedMembershipIds: Array.from({ length: 21 }, (_, i) => u(i + 1)),
+      }).success,
+    ).toBe(false);
+    expect(RemovePersonFromStaffRequest.safeParse({ expectedMembershipIds: [u(60)] }).success).toBe(
+      false,
+    );
   });
   it("StaffSummary: counts and nulls", () => {
     const s = {

@@ -9,8 +9,12 @@ function fieldList(fields: readonly string[] | undefined): string {
   return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
 }
 
-/** Who did it: the operator is "The Sports app team" (FR-015). */
+/**
+ * Who did it: the operator is "The Sports app team" (FR-015); an admin of another club, whose name stays in their own
+ * club, is "An admin of another organization" (007, one person's second step serves every club they hold a role in).
+ */
 function adminActor(n: NoticeItem): string {
+  if (n.params.actorElsewhere === true) return "An admin of another organization";
   if (n.params.actorKind === "operator") return "The Sports app team";
   return n.params.actorName ?? "Someone";
 }
@@ -63,16 +67,25 @@ function placeOn(n: NoticeItem): string {
     : `${withArticle(lower(position))} on ${team}`;
 }
 
-/** The six `staff_*` kinds: always for the person themselves (`audience: "subject"`). */
+/** The seven `staff_*` kinds: always for the person themselves (`audience: "subject"`). */
 function staffSentence(n: NoticeItem): string {
   const actor = n.params.actorName ?? "Someone";
   const org = n.params.orgName ?? "an organization";
   const role = lower(n.params.roleLabel ?? "staff");
   switch (n.kind) {
     case "staff_confirmed":
-      return n.params.teamName
-        ? `${actor} confirmed you as ${placeOn(n)}${inSeason(n)}.`
-        : `${actor} confirmed you as ${withArticle(role)} of ${org}. You're not on a team yet.`;
+      if (n.params.teamName) return `${actor} confirmed you as ${placeOn(n)}${inSeason(n)}.`;
+      // An org-wide role (007) says so with `scope`; a team role confirmed before any assignment (006) reads as before.
+      if (n.params.scope === "org") {
+        const next =
+          n.params.needsMfa === true
+            ? " You'll set up your second sign-in step next time you open Admin."
+            : "";
+        return `${actor} confirmed you as ${role} of ${org}.${next}`;
+      }
+      return `${actor} confirmed you as ${withArticle(role)} of ${org}. You're not on a team yet.`;
+    case "staff_role_removed":
+      return `${actor} removed you as ${role} of ${org}.`;
     case "staff_assigned":
       return `${actor} added you as ${placeOn(n)}${inSeason(n)}.`;
     case "staff_position_changed":
@@ -209,6 +222,7 @@ export function noticeSentence(n: NoticeItem): string {
     case "staff_position_changed":
     case "staff_unassigned":
     case "staff_removed":
+    case "staff_role_removed":
     case "staff_invite_rejected":
       return staffSentence(n);
     case "possible_duplicate_child":

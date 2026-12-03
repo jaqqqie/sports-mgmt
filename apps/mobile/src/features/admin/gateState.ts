@@ -5,6 +5,11 @@ export type GateInput = {
   status: MfaStatus | undefined;
   /** The one-time admin notifications pre-prompt was answered (FR-020). null = not read yet. */
   promptAnswered: boolean | null;
+  /**
+   * `me.admin.receivesUpdates`: I hold an admin role somewhere. Only then is the one-time admin-updates prompt asked
+   * (007 FR-009): a registrar or treasurer gets no admin updates, so the prompt would promise notices that never come.
+   */
+  receivesUpdates: boolean;
   /** Date.now(), so a lock that has ended is ignored. */
   now: number;
 };
@@ -34,6 +39,6 @@ export function gateStateFor(input: GateInput): GateState {
       lockedUntil: locked ? status.lockedUntil : null,
     };
   }
-  if (!input.promptAnswered) return { name: "prompt" };
+  if (input.receivesUpdates && !input.promptAnswered) return { name: "prompt" };
   return { name: "open" };
 }

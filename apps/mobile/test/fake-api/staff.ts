@@ -13,6 +13,7 @@
 import {
   type OrgDetail,
   RemoveFromStaffRequest,
+  RemovePersonFromStaffRequest,
   type RoleDefinition,
   type SeasonDetail,
   type StaffAssignment,
@@ -33,6 +34,7 @@ import {
   byStartDescThenName,
   conflictReply,
   findTeam,
+  grantsFor,
   listOf,
   meOf,
   nowIso,
@@ -87,6 +89,37 @@ function mirror(world: FakeWorld, orgId: string, assignment: StaffAssignment, ad
     assignment,
   ];
 }
+
+/** Takes the person off every team in the org for the roles `roleMatches` accepts (`Team.staff` stays null where the world has none). */
+function dropFromTeams(
+  w: AdminWorld,
+  orgId: string,
+  adultId: string,
+  roleMatches: (roleKey: string) => boolean,
+): void {
+  for (const season of listOf(w, orgId)) {
+    for (const d of season.divisions) {
+      for (const team of d.teams) {
+        team.staff =
+          team.staff?.filter(
+            (e) => !(e.kind === "member" && e.adultId === adultId && roleMatches(e.roleKey)),
+          ) ?? null;
+      }
+    }
+  }
+}
+
+/** The 409 of the two removals: who changed the person's roles or teams and when, no `current` (the app refetches). */
+const removalConflict = (): Reply => ({
+  status: 409,
+  body: {
+    error: {
+      code: "edit_conflict",
+      message: "fake",
+      conflict: { changedBy: { name: "Marcus Reyes", isMe: false }, changedAt: nowIso() },
+    },
+  },
+});
 
 export function installStaff(t: RouteTable): void {
   t.route("GET", "/v1/roles", ({ world }) => ok({ roles: world.roles ?? [] }));
@@ -162,17 +195,27 @@ export function installStaff(t: RouteTable): void {
         };
       })
       .filter((s) => s.assignments.length > 0);
+    const mayManage = org.permissions.includes("staff.manage");
+    const seesSecondStep = org.permissions.includes("admin_mfa.manage");
+    const memberships = person.memberships.map((m) => ({
+      membershipId: m.membershipId,
+      roleKey: m.roleKey,
+      since: MEMBERSHIP_SINCE,
+      secondStep: seesSecondStep ? (m.secondStep ?? null) : null,
+    }));
+    const nonAdmin = memberships.filter((m) => !isAdminRole(world, m.roleKey)).length;
     const member: StaffMember = {
       adultId: person.adultId,
       firstName: person.firstName,
       lastName: person.lastName,
       isMe: person.isMe,
-      memberships: person.memberships.map((m) => ({ ...m, since: MEMBERSHIP_SINCE })),
+      memberships,
       seasons,
       can: {
-        removeFromStaff:
-          org.permissions.includes("staff.manage") &&
-          person.memberships.some((m) => !isAdminRole(world, m.roleKey)),
+        removeFromStaff: mayManage && nonAdmin > 0,
+        removeRole: mayManage && nonAdmin >= 2,
+        resetSecondStep:
+          seesSecondStep && !person.isMe && memberships.some((m) => m.secondStep === "set_up"),
       },
     };
     return ok(member);
@@ -198,26 +241,51 @@ export function installStaff(t: RouteTable): void {
         .map((a) => a.assignmentId)
         .sort();
       const expected = [...parsed.data.expectedAssignmentIds].sort();
-      if (actual.join() !== expected.join()) return fail(409, "edit_conflict"); // no `current`: the app refetches
-      for (const season of listOf(w, params.orgId as string)) {
-        for (const d of season.divisions) {
-          for (const team of d.teams) {
-            team.staff =
-              team.staff?.filter(
-                (e) =>
-                  !(
-                    e.kind === "member" &&
-                    e.adultId === person.adultId &&
-                    e.roleKey === membership.roleKey
-                  ),
-              ) ?? null;
-          }
-        }
-      }
+      if (actual.join() !== expected.join()) return removalConflict();
+      dropFromTeams(
+        w,
+        params.orgId as string,
+        person.adultId,
+        (roleKey) => roleKey === membership.roleKey,
+      );
       person.assignments = person.assignments.filter((a) => a.roleKey !== membership.roleKey);
       person.memberships = person.memberships.filter(
         (m) => m.membershipId !== membership.membershipId,
       );
+      if (person.memberships.length === 0) staff.people = staff.people.filter((p) => p !== person);
+      return noContent();
+    },
+  );
+
+  // 007: Remove from staff, over every non-admin role at once.
+  t.route(
+    "POST",
+    "/v1/admin/orgs/:orgId/people/:adultId/remove-from-staff",
+    ({ world, params, body }) => {
+      const w = adminOf(world);
+      if (!w.orgs.some((o) => o.id === params.orgId)) return fail(404, "not_found");
+      const parsed = RemovePersonFromStaffRequest.safeParse(body);
+      if (!parsed.success) return validation(parsed.error.issues);
+      const staff = staffOf(w, params.orgId as string);
+      const person = staff.people.find((p) => p.adultId === params.adultId);
+      const held = person?.memberships.filter((m) => !isAdminRole(world, m.roleKey)) ?? [];
+      if (!person || held.length === 0) return fail(410, "gone");
+      const sameIds = (a: readonly string[], b: readonly string[]) =>
+        [...a].sort().join() === [...b].sort().join();
+      if (
+        !sameIds(
+          held.map((m) => m.membershipId),
+          parsed.data.expectedMembershipIds,
+        ) ||
+        !sameIds(
+          person.assignments.map((a) => a.assignmentId),
+          parsed.data.expectedAssignmentIds,
+        )
+      )
+        return removalConflict();
+      dropFromTeams(w, params.orgId as string, person.adultId, () => true);
+      person.assignments = [];
+      person.memberships = person.memberships.filter((m) => isAdminRole(world, m.roleKey));
       if (person.memberships.length === 0) staff.people = staff.people.filter((p) => p !== person);
       return noContent();
     },
@@ -246,7 +314,7 @@ export function installStaff(t: RouteTable): void {
   const isReply = (x: Located | Reply): x is Reply => "status" in x;
   const answer = (l: Located, status: 200 | 201 = 200): Reply => ({
     status,
-    body: present(l.season, l.today),
+    body: present(l.season, l.today, grantsFor(l.w, l.season)),
   });
   const entries = (l: Located): TeamStaffEntry[] => {
     l.team.staff ??= [];

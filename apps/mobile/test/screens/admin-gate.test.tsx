@@ -8,6 +8,7 @@ import { ADULT_KEYS } from "@/auth/secure-storage";
 import { AdminGate } from "@/features/admin/AdminGate";
 import { LockGate } from "@/lock/LockGate";
 import { allText, biometricKey, fill, newApi, press } from "../_support";
+import { adminMe } from "../admin-fixtures";
 import { emptyMfaWorld, mfaStatus } from "../fake-api/mfa";
 import { fakePasskey } from "../fake-api/mocks/passkey-impl";
 import { createFakeDevice, renderApp } from "../render";
@@ -25,7 +26,7 @@ const open = async (
 ) => {
   const device = createFakeDevice();
   if (answered) device.secureStore.set(key(ADULT_KEYS.adminPushPromptAnswered), "true");
-  const api = newApi({ mfa: { ...emptyMfaWorld(), status, ...world } });
+  const api = newApi({ me: adminMe(1), mfa: { ...emptyMfaWorld(), status, ...world } });
   const r = await renderApp(<AdminGate>{ORG}</AdminGate>, { api, device });
   return { r, api, device };
 };
@@ -113,7 +114,7 @@ describe("[US1-6] the check", () => {
 
   it("an offline status load shows the offline banner with Retry, never the stack", async () => {
     const device = createFakeDevice();
-    const api = newApi({ mfa: emptyMfaWorld() });
+    const api = newApi({ me: adminMe(1), mfa: emptyMfaWorld() });
     api.setOffline(true);
     const r = await renderApp(<AdminGate>{ORG}</AdminGate>, { api, device });
     expect(allText(r)).toContain("You're offline");
@@ -163,7 +164,10 @@ describe("[FR-007] biometric unlock is not the second step", () => {
     device.secureStore.set(biometricKey(ADULT), "true"); // 001's app lock is on
     device.secureStore.set(key(ADULT_KEYS.adminPushPromptAnswered), "true");
     // Empty biometrics queue: the first authenticateAsync (the unlock prompt) succeeds.
-    const api = newApi({ mfa: { ...emptyMfaWorld(), status: mfaStatus({ factor: "passkey" }) } });
+    const api = newApi({
+      me: adminMe(1),
+      mfa: { ...emptyMfaWorld(), status: mfaStatus({ factor: "passkey" }) },
+    });
     const r = await renderApp(
       <LockGate>
         <AdminGate>{ORG}</AdminGate>
@@ -184,6 +188,7 @@ describe("[FR-027] leaving and returning to the Admin tab", () => {
     const device = createFakeDevice();
     device.secureStore.set(key(ADULT_KEYS.adminPushPromptAnswered), "true");
     const api = newApi({
+      me: adminMe(1),
       mfa: { ...emptyMfaWorld(), status: mfaStatus({ factor: "passkey", fresh: true }) },
     });
     const r = await renderApp(<AdminGate>{ORG}</AdminGate>, { api, device });

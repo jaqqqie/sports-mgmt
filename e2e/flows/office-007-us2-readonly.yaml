@@ -1,0 +1,85 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US2-1..4, FR-004, FR-005, SC-003] a registrar sets up the second step, sees the club's seasons read-only, and finds no staff, activity or write controls"
+tags: [admin, staff, office, us2]
+---
+# Covers: [US2-1] a registrar opens Admin, sets up the second sign-in step (no admin-updates ask) and lands on the org page with the Seasons card only: no Staff row, Admins, Activity or backup-admin cards; [US2-2] the Seasons card has no
+#   New season button and its season rows open the season page, which has no add-division, edit, archive or delete controls; [US2-3] a division page has no add-team or edit controls and a team page has no Coaches card and no Edit
+#   team. Read-only everywhere. Independent test US2, SC-003 (the isolation proofs are the API and pgTAP tests).
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin. Fall 2027 (harness) has the four HCYFL divisions and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold,
+# 6th Navy. Priya Natarajan (EMAIL) is an adult with a profile and an active registrar membership in Chargers, and no second step yet.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- assertVisible:
+    id: tab-admin
+- assertNotVisible:
+    id: tab-teams
+- tapOn:
+    id: tab-admin
+- runFlow:
+    file: _lib/mfa-passkey-setup.yaml
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+- assertNotVisible:
+    id: admin-push-later
+- assertVisible:
+    id: org-seasons-card
+- assertNotVisible:
+    id: org-season-new
+- assertNotVisible:
+    id: org-staff-row
+- assertNotVisible:
+    id: org-admins-card
+- assertNotVisible:
+    id: org-activity-card
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-season-row
+      text: "Fall 2027.*"
+- tapOn:
+    id: org-season-row
+    text: "Fall 2027.*"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- assertNotVisible:
+    id: season-add-division
+- assertNotVisible:
+    id: season-archive
+- assertNotVisible:
+    id: season-delete
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "3rd.4th.*"
+- assertNotVisible:
+    id: division-add-team
+- assertNotVisible:
+    id: division-edit
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: "3rd.4th Navy"
+- tapOn:
+    id: division-team-row
+    text: "3rd.4th Navy"
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- assertNotVisible:
+    id: team-page-edit
+- assertNotVisible:
+    id: team-staff-row
+# RUNNER: via the API: Priya reads season setup only (permissions: season_setup.read, no staff summary), creating a season is refused and the Staff page is not hers.

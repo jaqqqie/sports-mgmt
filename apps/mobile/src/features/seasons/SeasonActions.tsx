@@ -41,9 +41,12 @@ export function SeasonActions({ orgId, season }: { orgId: string; season: Season
   const toOrg = () => router.back();
   const failed = (error: unknown) => {
     setAsking(null);
-    if (isApiError(error, "edit_conflict") && error.conflict) {
-      setConflict({ changedBy: error.conflict.changedBy, changedAt: error.conflict.changedAt });
-      cache.conflicted(error.conflict);
+    if (isApiError(error, "edit_conflict") && error.editConflict) {
+      setConflict({
+        changedBy: error.editConflict.changedBy,
+        changedAt: error.editConflict.changedAt,
+      });
+      cache.conflicted(error.editConflict);
     } else if (isApiError(error, "season_archived") || isApiError(error, "season_not_empty")) {
       // The page was stale (a co-admin archived it or added divisions): show what is there now.
       void queryClient.invalidateQueries({ queryKey: queryKeys.season(orgId, season.id) });

@@ -5,6 +5,7 @@
  */
 import {
   myTeamCaption,
+  officeRowText,
   personRolesLine,
   personTeamsLine,
   pickStaffSeason,
@@ -12,12 +13,14 @@ import {
   removeFromStaffMessage,
   STAFF_LIMITS,
   staffRowText,
+  teamRowSuffix,
   teamsWithout,
   withArticle,
 } from "@sm/domain";
 
 export {
   myTeamCaption,
+  officeRowText,
   personRolesLine,
   personTeamsLine,
   pickStaffSeason,
@@ -25,11 +28,17 @@ export {
   removeFromStaffMessage,
   STAFF_LIMITS,
   staffRowText,
+  teamRowSuffix,
   teamsWithout,
   withArticle,
 };
 
 const lower = (s: string): string => s.toLowerCase();
+/** "A" · "A and B" · "A, B and C". */
+const joinAnd = (parts: readonly string[]): string =>
+  parts.length <= 1
+    ? parts.join("")
+    : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 /** "a coach", "an assistant" from a role or position label. */
 const a = (label: string): string => withArticle(lower(label));
 /** "Luis Ortega" -> "Luis". */
@@ -177,6 +186,33 @@ export const MEMBER = {
   remove: "Remove from staff",
   removeTitle: (name: string): string => `Remove ${name} from staff?`,
   removeConfirm: "Remove",
+  /** 007 "Remove as <role>" on a role card. */
+  removeAs: (label: string): string => `Remove as ${lower(label)}`,
+  removeAsTitle: (name: string, label: string): string => `Remove ${name} as ${lower(label)}?`,
+  /** `teams` are the teams this role holds; `staying` the labels of the other non-admin roles, in the roles' order. */
+  removeAsMessage: (name: string, teams: readonly string[], staying: readonly string[]): string => {
+    const stays = `stays ${joinAnd(staying.map(a))}`;
+    return teams.length === 0
+      ? `${name} ${stays}.`
+      : `${name} comes off ${joinAnd(teams)} and ${stays}.`;
+  },
+  removeAsConfirm: "Remove",
+  removedAs: (name: string, label: string): string => `Removed ${name} as ${lower(label)}.`,
+  noLongerRole: (name: string, label: string): string => `${name} is no longer ${a(label)}.`,
+  /** Remove from staff over several roles: the teams first, then the org-wide roles (one role: `removeFromStaffMessage`). */
+  removeAllMessage: (
+    name: string,
+    teams: readonly string[],
+    orgRoles: readonly string[],
+  ): string => {
+    const stops = orgRoles.length > 0 ? `stops being ${joinAnd(orgRoles.map(a))}` : "";
+    if (teams.length === 0) return `${name} ${stops}.`;
+    const off = `comes off ${joinAnd(teams)}`;
+    return `${name} ${off}${stops ? ` and ${stops}` : ""}.`;
+  },
+  secondStepSet: "Second sign-in step set up",
+  secondStepNotSet: "Second sign-in step not set up yet",
+  reset: "Reset second sign-in step",
 } as const;
 
 /** The OK-only dialog when deleting a team that still has staff (`plural` is the role's plural label). */
@@ -211,7 +247,15 @@ export const ACCEPT = {
   },
   roleLine: (label: string, place: string, season: string): string =>
     `${label}: ${place} (${season})`,
+  /** An org-wide role (007): "Registrar: <description>". */
+  roleLineOrg: (label: string, description: string): string => `${label}: ${description}`,
   noSecondStep: "No second sign-in step is needed.",
+  /** An org-wide role that needs the step (007): an admin confirms first, then the person sets it up on this phone. */
+  orgWideSecondStep:
+    "This role needs a second sign-in step. After an admin confirms you, you'll set it up on this phone.",
+  /** The invite's role is already held (US1-7), from its label; the admin role keeps 002's "an admin". */
+  alreadyHeld: (label: string): string =>
+    `You’re already ${withArticle(lower(label))} of this organization`,
   alreadyOnTeam: (team: string): string => `You're already on ${team}`,
   alreadyOnTeamBody: "Nothing changed. You can find it under Teams.",
 } as const;

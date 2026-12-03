@@ -1,7 +1,8 @@
 import { asCaller } from "../db/as-user.js";
 import type { Tx } from "../db/pool.js";
-import { requireAdminArea } from "../db/queries/authz.js";
+import { requireAdminArea, requirePermission } from "../db/queries/authz.js";
 import { type ConflictTarget, conflictFor } from "../db/queries/seasons.js";
+import { lastChangeToPerson, membershipAdult } from "../db/queries/staff.js";
 import type { AppDeps } from "../deps.js";
 import { ApiProblem } from "../middleware/errors.js";
 
@@ -30,5 +31,36 @@ export async function withConflict<T>(
     });
     if (!conflict) throw ApiProblem.of("gone");
     throw ApiProblem.of(positionTaken ? "position_taken" : "edit_conflict", { conflict });
+  }
+}
+
+/**
+ * 007 staff removals (FR-014): SM022 means the person's roles or teams changed since the admin looked. The answer is
+ * `409 edit_conflict` with who changed it and when, read in a second transaction (ADR 0014); no `current`, the app
+ * refetches the person. `adultId` is null on the per-membership route, which finds the person from the membership.
+ */
+export async function withPersonConflict<T>(
+  deps: AppDeps,
+  c: Parameters<typeof asCaller>[1],
+  ids: { orgId: string; adultId: string | null; membershipId?: string },
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  try {
+    return await asCaller(deps.sql, c, fn);
+  } catch (err) {
+    if ((err as { code?: string } | null)?.code !== "SM022") throw err;
+    const conflict = await asCaller(deps.sql, c, async (tx) => {
+      await requirePermission(tx, ids.orgId, "staff.read");
+      const adultId =
+        ids.adultId ??
+        (ids.membershipId ? await membershipAdult(tx, ids.orgId, ids.membershipId) : null);
+      return adultId ? lastChangeToPerson(tx, ids.orgId, adultId) : null;
+    });
+    throw ApiProblem.of("edit_conflict", {
+      conflict: {
+        changedBy: conflict?.changedBy ?? null,
+        changedAt: conflict?.changedAt ?? new Date().toISOString(),
+      },
+    });
   }
 }

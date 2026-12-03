@@ -67,9 +67,12 @@ export function TeamView({
     },
     onError: (error) => {
       if (isApiError(error, "gone")) void goneTeam();
-      else if (isApiError(error, "edit_conflict") && error.conflict) {
-        setConflict({ changedBy: error.conflict.changedBy, changedAt: error.conflict.changedAt });
-        cache.conflicted(error.conflict);
+      else if (isApiError(error, "edit_conflict") && error.editConflict) {
+        setConflict({
+          changedBy: error.editConflict.changedBy,
+          changedAt: error.editConflict.changedAt,
+        });
+        cache.conflicted(error.editConflict);
       } else onFailure(error);
     },
   });

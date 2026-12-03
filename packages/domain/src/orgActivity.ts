@@ -15,7 +15,8 @@ import { type StaffPositionKey, withArticle } from "./staff.js";
 export type OrgActivityActorInput =
   | { kind: "adult"; name: string; isMe: boolean }
   | { kind: "operator" }
-  | { kind: "system" };
+  | { kind: "system" }
+  | { kind: "elsewhere" };
 
 export type OrgActivityChangeValue =
   | string
@@ -33,7 +34,10 @@ export type OrgActivityStaffInput = {
   role: { key: string; label: string };
   position: { key: StaffPositionKey; label: string } | null;
   swappedWith: { name: string; position: { key: StaffPositionKey; label: string } } | null;
-  teams: readonly { name: string }[];
+  /** `roleKey` (007) says which of `roles` a team belongs to; absent (006 entries) means the single role. */
+  teams: readonly { name: string; roleKey?: string | undefined }[];
+  /** 007: the roles a `staff.removed` entry ended, in role order. Absent or empty: the 006 single `role`. */
+  roles?: readonly { key: string; label: string; scope: "org" | "team" }[] | undefined;
   noTeam: boolean;
   isAdminRole: boolean;
   /** The role has positions (head and assistant labels): read from role data, never from its name. */
@@ -73,6 +77,8 @@ function who(actor: OrgActivityActorInput): string {
       return "The app";
     case "operator":
       return OPERATOR_NAME;
+    case "elsewhere":
+      return "An admin of another organization";
     case "adult":
       return actor.isMe ? "You" : actor.name;
   }
@@ -259,6 +265,34 @@ function placeIn(item: OrgActivityItemInput, st: OrgActivityStaffInput): string 
   return `${positionOf(st)} of ${item.team?.name ?? "a team"}${seasonWhere(item)}`;
 }
 
+/** "A, and B" / "A, B, and C": the roles a person was removed from (a part may itself hold "and"). */
+function joinRoles(parts: readonly string[]): string {
+  if (parts.length <= 1) return parts.join("");
+  return `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
+}
+
+/** `staff.removed` with `roles[]` (007); each team belongs to its own role. */
+function rolesRemoved(
+  actor: string,
+  target: string,
+  st: OrgActivityStaffInput,
+  roles: NonNullable<OrgActivityStaffInput["roles"]>,
+): string {
+  const only = roles.length === 1;
+  // One role: exactly 006's line (a team role with no teams is bare).
+  const first = roles[0];
+  if (first && only && first.scope === "team" && st.teams.length === 0) {
+    return `${actor} removed ${target} from staff`;
+  }
+  const parts = roles.map((r) => {
+    const word = r.label.toLowerCase();
+    if (r.scope === "org") return word;
+    const teams = st.teams.filter((t) => only || t.roleKey === r.key);
+    return teams.length === 0 ? word : `${word} of ${listAnd(teams.map((t) => t.name))}`;
+  });
+  return `${actor} removed ${target} from staff (was ${joinRoles(parts)})`;
+}
+
 /** Staff sentences (006); `null` when this action isn't one of them. */
 function staffSentence(
   actor: string,
@@ -293,7 +327,20 @@ function staffSentence(
       return `${actor} removed ${target} from ${item.team?.name ?? "a team"}${seasonWhere(item)}`;
     case "staff.stepped_down":
       return `${actor} stepped down from ${item.team?.name ?? "a team"}${seasonWhere(item)}`;
+    case "admin_invite.closed_already_admin":
+      // A non-admin org-wide role (registrar, treasurer); everything else keeps 002's admin sentence.
+      return st.scope === "org"
+        ? `${actor} opened ${withArticle(roleNoun(item))} invite and was already ${withArticle(roleNoun(item))}`
+        : null;
+    case "staff.role_removed": {
+      const role = st.role.label.toLowerCase();
+      if (st.scope === "org" || st.teams.length === 0) {
+        return `${actor} removed ${target} as ${role}`;
+      }
+      return `${actor} removed ${target} as ${role} (was ${role} of ${listAnd(st.teams.map((t) => t.name))})`;
+    }
     case "staff.removed": {
+      if (st.roles && st.roles.length > 0) return rolesRemoved(actor, target, st, st.roles);
       if (st.scope === "org") {
         return `${actor} removed ${target} from staff (was ${st.role.label.toLowerCase()})`;
       }

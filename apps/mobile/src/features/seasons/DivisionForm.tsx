@@ -210,9 +210,9 @@ function DivisionFormBody({
 
   const failed = (error: unknown) => {
     if (isApiError(error, "gone")) void goneDivision();
-    else if (isApiError(error, "edit_conflict") && error.conflict) {
-      onConflict(error.conflict);
-      cache.conflicted(error.conflict);
+    else if (isApiError(error, "edit_conflict") && error.editConflict) {
+      onConflict(error.editConflict);
+      cache.conflicted(error.editConflict);
     } else onFailure(error);
   };
 

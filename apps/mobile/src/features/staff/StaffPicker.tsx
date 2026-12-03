@@ -150,7 +150,7 @@ export function StaffPicker({
       if (isApiError(error, "position_taken")) {
         setTaken(true);
         setPosition(null);
-        if (error.conflict) cache.conflicted(error.conflict);
+        if (error.editConflict) cache.conflicted(error.editConflict);
         else void queryClient.invalidateQueries({ queryKey: queryKeys.season(orgId, seasonId) });
         void cache.staleStaff();
       } else if (isApiError(error, "already_on_team")) {

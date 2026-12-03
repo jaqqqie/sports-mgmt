@@ -1,4 +1,3 @@
-import { possessive } from "@sm/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
@@ -8,6 +7,7 @@ import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { adminApi } from "@/features/admin/adminApi";
+import { ResetSecondStepDialog } from "@/features/admin/ResetSecondStepDialog";
 import { useAdminFailure, useOrg } from "@/features/admin/useAdminQueries";
 import { ActionError, LoadError, retryTransient } from "@/features/common/errors";
 import { initialsOf } from "@/features/common/format";
@@ -167,14 +167,10 @@ export default function AdminDetail() {
             testID="admin-detail-error"
             byCode={ERRORS}
           />
-          <ConfirmDialog
+          <ResetSecondStepDialog
             visible={asking === "reset"}
+            first={first}
             testIDPrefix="admin-detail-reset"
-            title={`Reset ${possessive(first)} second sign-in step?`}
-            message={`${first}’s Face ID or authenticator is removed. They set up a new second sign-in step the next time they open Admin. You get no access to their account.`}
-            confirmLabel="Reset"
-            cancelLabel="Cancel"
-            destructive
             onConfirm={() => reset.mutate()}
             onCancel={() => setAsking(null)}
           />
