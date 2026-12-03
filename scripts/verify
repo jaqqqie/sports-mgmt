@@ -49,6 +49,18 @@ db_leftover_leagues() {
   [[ -n $url ]] || return 1
   psql "$url" -tAXc "select count(*) from app.league" 2>/dev/null
 }
+# The local DB's newest applied migration version, when it is behind the branch's newest migration file; empty
+# otherwise. A DB left at an older branch's migrations fails pgTAP on missing functions, which reads like a code
+# bug (006: the DB sat at migration 29 while the branch had 49, and lanes chased "missing add_team").
+db_behind() {
+  local url applied newest
+  url=$(pnpm exec supabase status -o json 2>/dev/null | jq -r '.DB_URL // empty') || return 0
+  [[ -n $url ]] || return 0
+  applied=$(psql "$url" -tAXc "select coalesce(max(version), '0') from supabase_migrations.schema_migrations" 2>/dev/null) || return 0
+  newest=$(basename "$(ls supabase/migrations/*.sql | tail -1)" | cut -d_ -f1)
+  [[ -n $applied && "$applied" < "$newest" ]] && echo "$applied (branch newest $newest)"
+  return 0
+}
 # Kong bind-mounts the single file supabase/templates/magic_link.html. A git branch switch replaces the file,
 # the mount keeps the deleted copy, Kong answers 404 and Auth falls back to its default link-only email, so
 # every e2e sign-in fails on "no 6-digit code" (2026-11-30). Restart the stack when the mount is stale.
@@ -97,6 +109,7 @@ static_checks() {
   if [[ ${#migs[@]} -gt 0 ]]; then scripts/checks/sql-static.sh "${migs[@]}"; fi
   scripts/checks/no-secrets-in-mobile.sh
   scripts/checks/no-tracking-sdks.sh
+  scripts/checks/no-role-literals.sh   # roles are data: no role key/label in server or shared code (006 retro)
   scripts/checks/test-emails.sh
   pnpm --filter @sm/e2e e2e:validate   # flow/plan consistency, and each flow signs in the right way (REAL_SIGN_IN)
 }
@@ -114,6 +127,8 @@ quick() {
     echo "verify --quick: a full verify is running (it resets the DB) — pgTAP skipped; the full run covers it." >&2
   elif integration_running; then
     echo "verify --quick: an API integration run is using the local DB — pgTAP skipped (it would read that run's data)." >&2
+  elif docker_up && db_up && [[ -n "$(db_behind)" ]]; then
+    echo "verify --quick: the local DB is behind this branch's migrations (applied $(db_behind)) — pgTAP skipped. Run \`pnpm exec supabase db reset\` (wipes local data) or the full verify." >&2
   elif docker_up && db_up && [[ "$(db_leftover_leagues)" =~ ^[1-9] ]]; then
     echo "verify --quick: the local DB holds leftover data ($(db_leftover_leagues) leagues) — pgTAP skipped; it only runs on a clean DB. Run \`pnpm exec supabase db reset\` (wipes local data) or the full verify." >&2
   elif docker_up && db_up; then

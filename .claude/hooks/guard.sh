@@ -70,6 +70,14 @@ case "$tool" in
       block "git stash moves other agents' uncommitted work out from under them. Commit, or ask the user."
     grep -qE -- '--no-verify' <<<"$cmd" &&
       block "--no-verify skips the repo's checks. Fix the failure instead."
+
+    # A wait loop on `pgrep -f <pattern>` matches its own command line (which contains the pattern),
+    # so it never ends; only the user can kill it (002 and 006 retros: loops left running for hours).
+    # A bracketed pattern (`[s]cripts/verify`) doesn't match itself, so it is allowed.
+    unquoted=$(tr -d "\"'" <<<"$cmd")
+    # Only `pgrep` as the loop's own condition (`until ! pgrep -f x; do`), so prose that mentions both words passes.
+    grep -qE '(^|[;&|({[:space:]])(until|while)[[:space:]]+(![[:space:]]+)?pgrep([[:space:]]+-[a-zA-Z]+)*[[:space:]]+-[a-zA-Z]*f[a-zA-Z]*([[:space:]]+-[a-zA-Z]+)*[[:space:]]+[^[[:space:]-]' <<<"$unquoted" &&
+      block "wait loop on 'pgrep -f <pattern>' matches itself and never ends. Use a bracketed pattern ('[s]cripts/verify'), wait on a PID (while kill -0 PID), or run the command in the background and wait for its completion notice."
     ;;
 esac
 
