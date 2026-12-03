@@ -662,13 +662,16 @@ begin
 end $$;
 
 -- p_status: 'active' (default), 'removed', 'left'. The newest row of that status.
+-- 006: where id = tests.membership_id(...) in an UPDATE is evaluated per row (volatile), so after the first row changes status it can pick
+-- the adult's other row (ida holds two in Chargers): wrap it as (select tests.membership_id(...)) there, which is evaluated once.
 create or replace function tests.membership_id(p_who text, p_org text, p_status text default 'active') returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare v uuid;
 begin
   select m.id into v from app.membership m
    where m.adult_id = tests.uid(p_who) and m.organization_id = tests.org_id(p_org) and m.status::text = p_status
-   order by m.started_at desc, m.id limit 1;
+   -- 006: an adult can hold two roles in one org (ida is admin and coach of Chargers); the admin row is the one 002's tests mean
+   order by (m.role = 'org_admin') desc, m.started_at desc, m.id limit 1;
   return v;
 end $$;
 
@@ -724,11 +727,12 @@ language plpgsql as $$
 declare v_id uuid;
 begin
   perform tests.authenticate_as_adult(p_by);
-  v_id := app.create_admin_invite(
-    tests.org_id(p_org), p_label, p_kind::app.contact_kind,
+  -- 006: the invite id comes second (null = no replay protection, as 002's callers) and the call returns (invite_id, replayed)
+  select r.invite_id into v_id from app.create_admin_invite(
+    tests.org_id(p_org), null::uuid, p_label, p_kind::app.contact_kind,
     case when p_kind = 'phone' then '+1415556' || lpad((abs(hashtext(p_label)) % 10000)::text, 4, '0')
          else p_label || '@invite.example.test' end,
-    tests.admin_token(p_label));
+    tests.admin_token(p_label)) r;
   return v_id;
 end $$;
 
@@ -967,6 +971,103 @@ begin
   return v;
 end $$;
 
+-- ===== BEGIN 006 helpers (T010 -> T022) =====
+-- Owner-side lookups. p_status: 'active' (default) or 'ended'.
+create or replace function tests.assignment_id(p_who text, p_org text, p_season text, p_team text, p_status text default 'active') returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select a.id into v from app.team_assignment a
+   where a.adult_id = tests.uid(p_who) and a.team_id = tests.team_id(p_org, p_season, p_team) and a.status::text = p_status
+   order by a.created_at desc, a.id limit 1;
+  return v;
+end $$;
+
+create or replace function tests.assignment_version(p_who text, p_org text, p_season text, p_team text, p_status text default 'active') returns int
+language plpgsql security definer set search_path = '' as $$
+declare v int;
+begin
+  select a.version into v from app.team_assignment a
+   where a.adult_id = tests.uid(p_who) and a.team_id = tests.team_id(p_org, p_season, p_team) and a.status::text = p_status
+   order by a.created_at desc, a.id limit 1;
+  return v;
+end $$;
+
+-- Staff invite made by the admin p_by (fresh `main` session). p_team null for org roles. Returns the invite id (client-chosen, deterministic).
+-- The invitee_name is p_label; the raw token never appears: tests.admin_token(p_label) is what the API would store.
+create or replace function tests.make_staff_invite(p_org text, p_by text, p_label text, p_role text, p_team uuid, p_position text default null,
+                                                   p_kind text default 'email') returns uuid
+language plpgsql as $$
+declare v_id uuid := tests.uid('staff-invite:' || p_label);
+begin
+  perform tests.authenticate_as_adult(p_by);
+  perform app.create_admin_invite(tests.org_id(p_org), v_id, p_label, p_kind::app.contact_kind,
+    case when p_kind = 'phone' then '+1415556' || lpad((abs(hashtext(p_label)) % 10000)::text, 4, '0')
+         else 'i' || md5(p_label) || '@invite.example.test' end,
+    tests.admin_token(p_label), p_role, p_team, p_position::app.team_position);
+  return v_id;
+end $$;
+
+-- invite -> accept (p_who) -> confirm (p_by). Returns the invite id.
+create or replace function tests.add_staff(p_org text, p_by text, p_who text, p_role text, p_team uuid, p_position text default null,
+                                           p_label text default null) returns uuid
+language plpgsql as $$
+declare v_label text := coalesce(p_label, p_who); v_inv uuid;
+begin
+  v_inv := tests.make_staff_invite(p_org, p_by, v_label, p_role, p_team, p_position);
+  perform tests.authenticate_as_adult(p_who);
+  perform app.accept_admin_invite(tests.admin_token(v_label));
+  perform tests.authenticate_as_adult(p_by);
+  perform app.confirm_admin_acceptance(v_inv);
+  perform tests.become_owner();
+  return v_inv;
+end $$;
+
+-- The 006 world (data-model §11): called by tests.seed_world() after tests.seed_teams(), and as a fifth stage of
+-- tests.seed_world_or_diag() ('# 006 SEED FAILED (...)'). Built only through the public commands.
+create or replace function tests.seed_staff() returns void
+language plpgsql as $$
+declare w text; v_a uuid;
+begin
+  perform tests.become_owner();
+  foreach w in array array['luis', 'kendra', 'ray', 'cody', 'rex'] loop
+    perform tests.make_user(w);
+    perform tests._ensure_session(w, 'main');
+  end loop;
+  perform tests.profile('luis',   'Luis',   'Ortega', '+14155550121');
+  perform tests.profile('kendra', 'Kendra', 'Price',  '+14155550122');
+  perform tests.profile('ray',    'Ray',    'Dawson', '+14155550123');
+  perform tests.profile('cody',   'Cody',   'Webb',   '+14155550124');
+  perform tests.profile('rex',    'Rex',    'Hale',   '+14155550125');
+
+  perform tests.add_staff('Chargers', 'hal', 'luis',   'coach', tests.team_id('Chargers', 'Fall 2027', '3rd–4th Navy'), 'head');
+  perform tests.add_staff('Chargers', 'hal', 'kendra', 'coach', tests.team_id('Chargers', 'Fall 2027', '3rd–4th Navy'), 'assistant');
+  perform tests.add_staff('Chargers', 'hal', 'ray',    'coach', tests.team_id('Chargers', 'Fall 2027', '3rd–4th Gold'), 'head');
+  perform tests.add_staff('Rams',     'ida', 'ray',    'coach', tests.team_id('Rams', 'Fall 2027 Cheer', 'Mini Stars'), 'head', 'ray_rams');
+
+  perform tests.add_staff('Mustangs', 'dana', 'cody', 'coach', tests.team_id('Mustangs', 'Fall 2027', '8U Navy'), 'assistant');
+  perform tests.authenticate_as_adult('dana');
+  perform app.unassign_staff(tests.org_id('Mustangs'), tests.assignment_id('cody', 'Mustangs', 'Fall 2027', '8U Navy'),
+                             tests.assignment_version('cody', 'Mustangs', 'Fall 2027', '8U Navy'));
+
+  perform tests.add_staff('Chargers', 'hal', 'rex', 'coach', tests.team_id('Chargers', 'Fall 2027', 'K–2nd Navy'), 'head');
+  perform tests.authenticate_as_adult('hal');
+  perform app.remove_staff(tests.org_id('Chargers'), tests.membership_id('rex', 'Chargers'),
+                           array[tests.assignment_id('rex', 'Chargers', 'Fall 2027', 'K–2nd Navy')]);
+
+  -- Marcus-style: ida (admin of O1 and O3) is also an assistant coach of O1 K-2nd Navy
+  perform tests.authenticate_as_adult('hal');
+  perform app.assign_staff(tests.org_id('Chargers'), tests.uid('seed:ida-assign'), tests.team_id('Chargers', 'Fall 2027', 'K–2nd Navy'),
+                           tests.uid('ida'), 'coach', 'assistant');
+
+  -- Ashley Moore: no account, pending invite as assistant on 3rd-4th Gold
+  perform tests.make_staff_invite('Chargers', 'hal', 'Ashley Moore', 'coach', tests.team_id('Chargers', 'Fall 2027', '3rd–4th Gold'), 'assistant', 'phone');
+
+  perform tests.become_owner();
+  perform tests.mark();
+end $$;
+-- ===== END 006 helpers =====
+
 create or replace function tests.seed_world() returns void
 language plpgsql as $$
 begin
@@ -974,6 +1075,7 @@ begin
   perform tests.seed_orgs();
   perform tests.seed_seasons();
   perform tests.seed_teams();
+  perform tests.seed_staff();
 end $$;
 
 -- The 002 files start with `select tests.seed_world_or_diag();`. The 001 world is seeded first; if only the 002 part
@@ -1014,7 +1116,15 @@ begin
     perform tests.become_owner();
     return '# 005 SEED FAILED (' || v_state || '): ' || replace(v_msg, E'\n', ' ');
   end;
-  return '# world seeded (001 + 002 + 004 + 005)';
+  begin
+    perform tests.seed_staff();
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    v_state := sqlstate;
+    perform tests.become_owner();
+    return '# 006 SEED FAILED (' || v_state || '): ' || replace(v_msg, E'\n', ' ');
+  end;
+  return '# world seeded (001 + 002 + 004 + 005 + 006)';
 end $$;
 
 ------------------------------------------------------------------------------------------------------------
@@ -1033,7 +1143,9 @@ language sql immutable as $$
          -- feature 004 (data-model §9)
          (24, 'app.season'), (25, 'app.division'),
          -- feature 005 (data-model 005 §9)
-         (26, 'app.team')
+         (26, 'app.team'),
+         -- feature 006 (data-model 006 §11)
+         (27, 'app.permission'), (28, 'app.role'), (29, 'app.role_permission'), (30, 'app.team_assignment')
 $$;
 
 truncate tests.matrix;
@@ -1102,32 +1214,45 @@ truncate tests.matrix;
 --            hal 22 + 5 = 27; ida 27 + 5 + 1 = 33; dana 13 + 1 = 14.  Column 26 = app.team (RLS shows archived teams too):
 --            O1 has 4 teams (K-2nd Navy, 3rd-4th Navy/Gold/White[archived]), O2 1, O3 1.  hal 4; ida O1 + O3 = 5; dana 1;
 --            everyone else 0; anon, service_role, sm_operator, api_service 42501. INSERT/UPDATE/DELETE: 42501 for everyone.
+-- Feature 006 (data-model 006 §11 "Hand counts"): five personas (luis, kendra, ray, cody, rex) and 30 relations.
+--            Existing cells that change: app.membership hal 8, ida 10, dana 3 (coach memberships, ida's second row in O1); admin_invite
+--            (= _v = _contact) hal 10, ida 12, dana 3; app.adult hal 5, ida 5, dana 3 (staff names); audit.entry hal 27+15 = 42,
+--            ida 33+15+3 = 51, dana 14+4 = 18.  The coach personas: adult/adult_private 1 (self), notice luis 1, kendra 1, ray 2, cody 2,
+--            rex 2, membership own rows (luis 1, kendra 1, ray 2, cody 1, rex 1), everything else 0 or hidden.
+--            Columns 27..30 = permission | role | role_permission | team_assignment: every persona with a session reads 7 | 2 | 8;
+--            team_assignment hal 5, ida 6, dana 1, luis 1, kendra 1, ray 2, others 0; anon, service_role, sm_operator, api_service 42501.
+--            3120 cells = 26 personas x 30 relations x 4 operations.
 --  notice       = own rows only: 'own_only' for every admin; mia 1 (admin_acceptance_awaiting_confirmation, subject); lee 0.
 insert into tests.matrix (persona, tbl, op, expect)
 select s.persona, t.tbl, 'SELECT', (s.base || s.ext)[t.ord]
   from (values
-    ('alice',        array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0']),
-    ('bob',          array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0']),
-    ('gus',          array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0']),
-    ('dana',         array['2','1','1','1','1','2','2','2','own_only','1','1','hidden','14','hidden'], array['1','1','2','2','2','2','1','hidden','hidden','1','1','1']),
-    ('evan',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0']),
-    ('fay',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0']),
-    ('olga',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0']),
-    ('nina',         array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0']),
-    ('alice_revoked',array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0']),
-    ('hal',          array['2','1','0','0','0','0','0','0','own_only','0','0','hidden','27','hidden'], array['1','1','3','5','5','5','2','hidden','hidden','3','4','4']),
-    ('hal_stale',    array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0']),
-    ('hal_nocheck',  array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0']),
-    ('ida',          array['2','1','0','0','0','0','0','0','own_only','0','0','hidden','33','hidden'], array['2','2','4','6','6','6','2','hidden','hidden','4','5','5']),
-    ('jon',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0']),
-    ('kim',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0']),
-    ('lee',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0']),
-    ('mia',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0']),
-    ('anon',          array_fill('42501'::text, array[14]), array_fill('42501'::text, array[12])),
-    ('service_role',  array_fill('42501'::text, array[14]), array_fill('42501'::text, array[12])),
-    ('sm_operator',   array_fill('42501'::text, array[14]), array_fill('42501'::text, array[12])),
+    ('alice',        array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','2','8','0']),
+    ('bob',          array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','2','8','0']),
+    ('gus',          array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','2','8','0']),
+    ('dana',         array['3','1','1','1','1','2','2','2','own_only','1','1','hidden','18','hidden'], array['1','1','3','3','3','3','1','hidden','hidden','1','1','1','7','2','8','1']),
+    ('evan',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','2','8','0']),
+    ('fay',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','2','8','0']),
+    ('olga',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','2','8','0']),
+    ('nina',         array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','2','8','0']),
+    ('alice_revoked',array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','2','8','0']),
+    ('hal',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','42','hidden'], array['1','1','8','10','10','10','2','hidden','hidden','3','4','4','7','2','8','5']),
+    ('hal_stale',    array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','7','2','8','0']),
+    ('hal_nocheck',  array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','7','2','8','0']),
+    ('ida',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','51','hidden'], array['2','2','10','12','12','12','2','hidden','hidden','4','5','5','7','2','8','6']),
+    ('jon',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','7','2','8','0']),
+    ('kim',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','7','2','8','0']),
+    ('lee',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','2','8','0']),
+    ('mia',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','2','8','0']),
+    ('luis',         array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','7','2','8','1']),
+    ('kendra',       array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','7','2','8','1']),
+    ('ray',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','2','0','0','0','0','hidden','hidden','0','0','0','7','2','8','2']),
+    ('cody',         array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','7','2','8','0']),
+    ('rex',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','7','2','8','0']),
+    ('anon',          array_fill('42501'::text, array[14]), array_fill('42501'::text, array[16])),
+    ('service_role',  array_fill('42501'::text, array[14]), array_fill('42501'::text, array[16])),
+    ('sm_operator',   array_fill('42501'::text, array[14]), array_fill('42501'::text, array[16])),
     ('api_service',   array['42501','42501','42501','42501','42501','42501','42501','42501','42501','allowed','allowed','allowed','42501','42501'],
-                      array_fill('42501'::text, array[12]))
+                      array_fill('42501'::text, array[16]))
   ) as s(persona, base, ext)
   cross join tests.matrix_tables() t;
 

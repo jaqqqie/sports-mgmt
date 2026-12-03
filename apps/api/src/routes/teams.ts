@@ -8,7 +8,7 @@ import {
 import { Hono } from "hono";
 import type { AppEnv } from "../context.js";
 import { asCaller } from "../db/as-user.js";
-import { requireOrgAdminMfa } from "../db/queries/admin.js";
+import { requirePermission } from "../db/queries/authz.js";
 import {
   requireDivisionInSeason,
   requireSeasonInOrg,
@@ -27,7 +27,7 @@ import { parseJson, parseWith } from "../middleware/errors.js";
 import { withConflict } from "./withConflict.js";
 
 /**
- * contracts/api.md (005) "Teams". Same order as the season routes: 002's gate, then the ids in the path (410), then
+ * contracts/api.md (005) "Teams". Same order as the season routes: the `season_setup.manage` gate, then the ids in the path (410), then
  * the command, which repeats the gate and decides every rule (the move target included) under the org lock.
  * Every body is the whole `SeasonDetail`.
  */
@@ -39,7 +39,7 @@ export function teamsRoutes(deps: AppDeps): Hono<AppEnv> {
     const { orgId, seasonId, divisionId } = parseWith(DivisionParams, c.req.param());
     const body = await parseJson(c, TeamCreateRequest);
     const out = await asCaller(deps.sql, c, async (tx) => {
-      await requireOrgAdminMfa(tx, orgId);
+      await requirePermission(tx, orgId, "season_setup.manage");
       await requireSeasonInOrg(tx, orgId, seasonId);
       await requireDivisionInSeason(tx, orgId, seasonId, divisionId);
       const { replayed } = await addTeam(tx, orgId, divisionId, body);
@@ -57,7 +57,7 @@ export function teamsRoutes(deps: AppDeps): Hono<AppEnv> {
       { orgId, seasonId },
       { kind: "team", id: teamId },
       async (tx) => {
-        await requireOrgAdminMfa(tx, orgId);
+        await requirePermission(tx, orgId, "season_setup.manage");
         await requireSeasonInOrg(tx, orgId, seasonId);
         await requireTeamInSeason(tx, orgId, seasonId, teamId);
         await updateTeam(tx, orgId, teamId, expectedVersion, patch);
@@ -81,7 +81,7 @@ export function teamsRoutes(deps: AppDeps): Hono<AppEnv> {
         { orgId, seasonId },
         { kind: "team", id: teamId },
         async (tx) => {
-          await requireOrgAdminMfa(tx, orgId);
+          await requirePermission(tx, orgId, "season_setup.manage");
           await requireSeasonInOrg(tx, orgId, seasonId);
           await requireTeamInSeason(tx, orgId, seasonId, teamId);
           await run(tx, orgId, teamId, expectedVersion);

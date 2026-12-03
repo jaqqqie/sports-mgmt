@@ -9,10 +9,11 @@ import { findTeam } from "@/features/teams/teamLookup";
 import { TEAM_GONE } from "@/features/teams/wording";
 
 /**
- * One team (005, US2): the edit form for an active team in an open season, the read-only view otherwise (an
+ * Edit team (005, US2, moved under the team page in 006): the edit form for an active team in an open season, the read-only view otherwise (an
  * archived team, or any team of an archived season). Which one is decided once, when the season first loads, so a
  * background refetch never swaps the form for the view under the admin's typing. A team that is not in the season
- * (removed, or another org's) is "This team was removed." and back.
+ * (removed, or another org's) is "This team was removed.", and `dismissTo` the division page, because the team page
+ * under this screen is gone too (the season page when the division is gone as well).
  */
 export default function TeamRoute() {
   const orgId = useStringParam("orgId");
@@ -29,7 +30,19 @@ export default function TeamRoute() {
     else if (!announced.current) {
       announced.current = true;
       announce(TEAM_GONE);
-      queueMicrotask(() => router.back());
+      queueMicrotask(() => {
+        if (s.divisions.some((d) => d.id === divisionId)) {
+          router.dismissTo({
+            pathname: "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]",
+            params: { orgId, seasonId, divisionId },
+          });
+        } else {
+          router.dismissTo({
+            pathname: "/(tabs)/admin/[orgId]/seasons/[seasonId]",
+            params: { orgId, seasonId },
+          });
+        }
+      });
     }
   }
   if (mode === "form") {

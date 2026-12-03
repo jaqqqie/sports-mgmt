@@ -645,6 +645,218 @@ export class Harness {
     if (u.status !== 200 && u.status !== 204)
       throw new Error(`division remove answered ${u.status}`);
   }
+
+  // ---------- 006: staff and coaches (through the admin API as an MFA-checked admin, as the app does) ----------
+
+  /** A staff invite made by `p` (`POST …/invites` with a role, and for a team role the team and position). */
+  async inviteStaff(
+    p: Persona,
+    orgId: string,
+    f: { name: string; email: string; roleKey?: string; teamId?: string; position?: StaffPosition },
+  ): Promise<{ inviteId: string; token: string; url: string }> {
+    const r = await p.post<{ invite: { inviteId: string }; inviteUrl: string }>(
+      `/v1/admin/orgs/${orgId}/invites`,
+      {
+        id: randomUUID(),
+        inviteeName: f.name,
+        contact: { kind: "email", value: f.email },
+        roleKey: f.roleKey ?? COACH_ROLE,
+        ...(f.teamId ? { teamId: f.teamId } : {}),
+        ...(f.position ? { position: f.position } : {}),
+      },
+    );
+    if (r.status !== 201) throw new Error(`staff invite answered ${r.status}`);
+    return {
+      inviteId: r.body.invite.inviteId,
+      token: this.adminTokenOf(r.body.inviteUrl),
+      url: r.body.inviteUrl,
+    };
+  }
+
+  /** The invitee accepts a staff invite (by its link) and `by` confirms it (`position` "assistant" is FR-014's override). */
+  async confirmStaffInvite(
+    by: Persona,
+    invite: { inviteId: string },
+    position?: "assistant",
+  ): Promise<void> {
+    const k = await by.post(
+      `/v1/admin/invites/${invite.inviteId}/confirm`,
+      position ? { position } : undefined,
+    );
+    if (k.status !== 200) throw new Error(`staff confirm answered ${k.status}`);
+  }
+
+  /** `invitee` becomes a coach: `by` invites (to `teamId` in `position`, when given), `invitee` accepts, `by` confirms. */
+  async addCoach(
+    orgId: string,
+    by: Persona,
+    invitee: Persona,
+    f: { teamId?: string; position?: StaffPosition } = {},
+  ): Promise<void> {
+    const inv = await this.inviteStaff(by, orgId, {
+      name: `${invitee.firstName} ${invitee.lastName}`,
+      email: invitee.email,
+      ...f,
+    });
+    const state = await this.acceptAdminInvite(invitee, inv.token);
+    if (state !== "awaiting_confirmation") throw new Error(`coach accept answered ${state}`);
+    await this.confirmStaffInvite(by, inv);
+  }
+
+  /** The season as the admin API shows it, with each team's staff (null without `staff.read`). */
+  async seasonStaff(p: Persona, orgId: string, seasonId: string): Promise<SeasonStaffView> {
+    const r = await p.get<SeasonStaffView>(`/v1/admin/orgs/${orgId}/seasons/${seasonId}`);
+    if (r.status !== 200) throw new Error(`season read answered ${r.status}`);
+    return r.body;
+  }
+
+  /** One team's staff entries (members and invites) from the season. */
+  async teamStaff(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    teamId: string,
+  ): Promise<StaffEntryView[]> {
+    const s = await this.seasonStaff(p, orgId, seasonId);
+    const t = s.divisions.flatMap((d) => d.teams).find((x) => x.id === teamId);
+    if (!t) throw new Error("team not found in the season");
+    return t.staff ?? [];
+  }
+
+  /** `p` puts an existing staff member on a team (`POST …/teams/{id}/staff`, no invite: FR-008). */
+  async assignStaffAs(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    teamId: string,
+    adult: Persona,
+    position: StaffPosition | null,
+    roleKey = COACH_ROLE,
+  ): Promise<void> {
+    const r = await p.post(`/v1/admin/orgs/${orgId}/seasons/${seasonId}/teams/${teamId}/staff`, {
+      id: randomUUID(),
+      adultId: adult.userId,
+      roleKey,
+      position,
+    });
+    if (r.status !== 201 && r.status !== 200) throw new Error(`assign staff answered ${r.status}`);
+  }
+
+  private async memberEntry(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    teamId: string,
+    adult: Persona,
+  ) {
+    const entries = await this.teamStaff(p, orgId, seasonId, teamId);
+    const e = entries.find((x) => x.kind === "member" && x.adultId === adult.userId);
+    if (e?.kind !== "member") throw new Error("the person is not on the team");
+    return { e, head: entries.find((x) => x.kind === "member" && x.position === "head") };
+  }
+
+  /**
+   * `p` sets the person's position on a team at its current version (a swap when someone else is head), so a sheet open
+   * on the phone is stale afterwards.
+   */
+  async setPositionAs(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    teamId: string,
+    adult: Persona,
+    position: StaffPosition,
+  ): Promise<void> {
+    const { e, head } = await this.memberEntry(p, orgId, seasonId, teamId, adult);
+    const headId = head && head.kind === "member" ? head.assignmentId : null;
+    const r = await p.post(
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}/teams/${teamId}/staff/${e.assignmentId}/position`,
+      { expectedVersion: e.version, position, expectedHeadAssignmentId: headId },
+    );
+    if (r.status !== 200) throw new Error(`set position answered ${r.status}`);
+  }
+
+  /** `p` takes the person off one team (`…/staff/{assignmentId}/remove`); they stay on staff. */
+  async unassignAs(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    teamId: string,
+    adult: Persona,
+  ): Promise<void> {
+    const { e } = await this.memberEntry(p, orgId, seasonId, teamId, adult);
+    const r = await p.post(
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}/teams/${teamId}/staff/${e.assignmentId}/remove`,
+      { expectedVersion: e.version },
+    );
+    if (r.status !== 200) throw new Error(`unassign answered ${r.status}`);
+  }
+
+  /** The Staff page (`GET …/staff`), as `p` sees it. */
+  async staffPage(p: Persona, orgId: string, seasonId?: string): Promise<StaffPageView> {
+    const q = seasonId ? `?seasonId=${seasonId}` : "";
+    const r = await p.get<StaffPageView>(`/v1/admin/orgs/${orgId}/staff${q}`);
+    if (r.status !== 200) throw new Error(`staff page answered ${r.status}`);
+    return r.body;
+  }
+
+  /** `p` removes the adult's coach membership and all their assignments (`…/remove-from-staff`, SI-13's ids). */
+  async removeFromStaffAs(
+    p: Persona,
+    orgId: string,
+    adult: Persona,
+    roleKey = COACH_ROLE,
+  ): Promise<void> {
+    const r = await p.get<{
+      memberships: { membershipId: string; roleKey: string }[];
+      seasons: { assignments: { assignmentId: string }[] }[];
+    }>(`/v1/admin/orgs/${orgId}/people/${adult.userId}`);
+    if (r.status !== 200) throw new Error(`person page answered ${r.status}`);
+    const m = r.body.memberships.find((x) => x.roleKey === roleKey);
+    if (!m) throw new Error("the person holds no such membership");
+    const u = await p.post(
+      `/v1/admin/orgs/${orgId}/memberships/${m.membershipId}/remove-from-staff`,
+      {
+        expectedAssignmentIds: r.body.seasons.flatMap((s) =>
+          s.assignments.map((a) => a.assignmentId),
+        ),
+      },
+    );
+    if (u.status !== 204 && u.status !== 200)
+      throw new Error(`remove from staff answered ${u.status}`);
+  }
+}
+
+/** The one team-scoped role 006 ships (data-model §3: `ops.define_role('coach', …)`); the app never names it, the harness does. */
+export const COACH_ROLE = "coach";
+export type StaffPosition = "head" | "assistant";
+export type StaffEntryView =
+  | {
+      kind: "member";
+      assignmentId: string;
+      adultId: string;
+      firstName: string;
+      lastName: string;
+      position: StaffPosition | null;
+      version: number;
+    }
+  | { kind: "invite"; inviteId: string; inviteeName: string; position: StaffPosition | null };
+export interface SeasonStaffView {
+  divisions: {
+    name: string;
+    teams: { id: string; name: string; staff: StaffEntryView[] | null }[];
+  }[];
+}
+export interface StaffPageView {
+  seasonId: string | null;
+  people: {
+    adultId: string;
+    firstName: string;
+    lastName: string;
+    memberships: { roleKey: string }[];
+    assignments: { teamName: string; position: StaffPosition | null }[];
+  }[];
+  invites: { inviteeName: string; team: { name: string } | null; position: StaffPosition | null }[];
 }
 
 /**

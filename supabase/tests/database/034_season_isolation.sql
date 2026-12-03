@@ -44,7 +44,7 @@ select is(tests.q($$select count(*) from app.organization$$) || '/' || tests.q($
 select is(tests.q($$select string_agg(s.name, ',' order by s.name) from app.season s where s.archived_at is not null$$), 'Fall 2026', '[FR-005] fixture: only Chargers'' Fall 2026 is archived');
 
 -- ---------------------------------------------------------------------------------------------------------
--- 2. Reads (RLS: my_admin_org_ids_mfa, data-model 004 §4)
+-- 2. Reads (RLS: my_org_ids_with('season_setup.read'), data-model 004 §4, 006 §4)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.qrows_as('hal', $$select o.name || ':' || s.name from app.season s join app.organization o on o.id = s.organization_id$$),
   tests.srt('Chargers:Fall 2026', 'Chargers:Fall 2027', 'Chargers:Spring 2027 Flag'),
@@ -148,8 +148,8 @@ select is(tests.q_as('olga', $$select (app.org_today(tests.org_id('Chargers'), n
 select is(tests.q_as('hal', $$select count(*) from audit.entry where season_id = tests.season_id('Mustangs', 'Fall 2027') or season_id = tests.season_id('Rams', 'Fall 2027 Cheer')$$), '0',
   '[SC-003, Principle I] hal reads no audit entry of Mustangs'' or Rams'' seasons');
 select is(tests.q_as('ida', $$select count(*) from audit.entry where season_id = tests.season_id('Rams', 'Fall 2027 Cheer')$$) || '/'
-          || tests.q_as('ida', $$select count(*) from audit.entry where season_id = tests.season_id('Mustangs', 'Fall 2027')$$), '3/0',
-  '[SC-003] ida reads the 3 entries of Rams'' season (season.created, division.added, team.added) and none of Mustangs''');
+          || tests.q_as('ida', $$select count(*) from audit.entry where season_id = tests.season_id('Mustangs', 'Fall 2027')$$), '6/0',
+  '[SC-003, 006 §11] ida reads the 6 entries of Rams'' season (season.created, division.added, team.added, and ray''s three staff entries) and none of Mustangs''');
 select is(tests.q_as('dana', $$select count(*) from audit.entry where season_id in (tests.season_id('Chargers', 'Fall 2026'), tests.season_id('Chargers', 'Fall 2027'), tests.season_id('Chargers', 'Spring 2027 Flag'))$$), '0',
   '[SC-003, Principle V] dana, an admin of Mustangs and a guardian, reads no audit entry of Chargers'' seasons');
 select is(tests.q_as('hal_stale', $$select count(*) from audit.entry where season_id is not null$$) || '/' || tests.q_as('alice', $$select count(*) from audit.entry where season_id is not null$$), '0/0',

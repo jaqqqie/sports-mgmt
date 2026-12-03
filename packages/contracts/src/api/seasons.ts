@@ -7,7 +7,8 @@ import {
   validateDivisionFields,
 } from "@sm/domain";
 import { z } from "zod";
-import { IsoDate, IsoDateTime, Uuid } from "./common.js";
+import { ChangedBy, IsoDate, IsoDateTime, SeasonStatus, Uuid } from "./common.js";
+import { TeamStaffEntry } from "./staff.js";
 
 /** Seasons and divisions (004, contracts/api.md). This file must not import `../errors.js`. */
 
@@ -15,16 +16,11 @@ export const Sport = z.enum(SPORTS);
 export type Sport = z.infer<typeof Sport>;
 export const DivisionBasis = z.enum(DIVISION_BASES);
 export type DivisionBasis = z.infer<typeof DivisionBasis>;
-export const SeasonStatus = z.enum(["upcoming", "current", "ended"]);
-export type SeasonStatus = z.infer<typeof SeasonStatus>;
 
 export const SeasonParams = z.object({ orgId: Uuid, seasonId: Uuid });
 export const DivisionParams = z.object({ orgId: Uuid, seasonId: Uuid, divisionId: Uuid });
 
 export const TeamParams = z.object({ orgId: Uuid, seasonId: Uuid, teamId: Uuid });
-
-export const ChangedBy = z.object({ name: z.string(), isMe: z.boolean() });
-export type ChangedBy = z.infer<typeof ChangedBy>;
 
 export const SeasonCard = z.object({
   id: Uuid,
@@ -65,7 +61,11 @@ export const Team = z.object({
     /** FR-004: restore first, so false while archived. */
     delete: z.boolean(),
     restore: z.boolean(),
+    /** 006: staff.manage && !seasonArchived && !archived. */
+    addStaff: z.boolean(),
   }),
+  /** 006: null without staff.read. Per role: head, then assistants by name, then open invites by created order. */
+  staff: z.array(TeamStaffEntry).nullable(),
 });
 export type Team = z.infer<typeof Team>;
 
@@ -115,7 +115,12 @@ export const SeasonDetail = z.object({
   divisions: z.array(Division),
   /** Active teams in the season. */
   teamCount: z.number().int().min(0),
-  limits: z.object({ maxDivisions: z.number().int(), maxTeamsPerDivision: z.number().int() }),
+  limits: z.object({
+    maxDivisions: z.number().int(),
+    maxTeamsPerDivision: z.number().int(),
+    /** 006: FR-011. */
+    maxStaffPerTeam: z.number().int(),
+  }),
   can: z.object({
     edit: z.boolean(),
     addDivision: z.boolean(),

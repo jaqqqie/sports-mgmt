@@ -13,6 +13,9 @@ import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import { seasonsApi } from "@/features/seasons/seasonsApi";
 import { useSeason, useSeasonCache, useSeasonFailure } from "@/features/seasons/useSeasonQueries";
 import { PAGE } from "@/features/seasons/wording";
+import { DeleteRefused } from "@/features/staff/DeleteRefused";
+import { postTeamNotice } from "@/features/staff/teamNotice";
+import { useRoles } from "@/features/staff/useRoles";
 import { Button, ConfirmDialog, Heading, Screen, Text, TextField } from "@/ui";
 import { DivisionChoice } from "./DivisionChoice";
 import { postDivisionNotice } from "./divisionNotice";
@@ -176,6 +179,8 @@ function TeamFormBody({
   const [targetError, setTargetError] = useState<string | null>(null);
   const [archiving, setArchiving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const { roleOf } = useRoles();
   const nameRef = useRef<ComponentRef<typeof TextField>>(null);
   useFocusWhenReady(nameRef, true, { keyboard: true });
 
@@ -189,6 +194,7 @@ function TeamFormBody({
     divisionStillThere: live.divisions.some((d) => d.id === divisionId),
     orgId,
     seasonId,
+    divisionId,
     markSaved,
     leaving,
   });
@@ -225,6 +231,16 @@ function TeamFormBody({
     }
   };
 
+  /** Someone added a coach meanwhile (`team_has_staff`): say it can't be deleted, refresh what is saved. */
+  const staffAppeared = async () => {
+    setRefused(true);
+    try {
+      void cache.changed(await seasonsApi.season(orgId, seasonId));
+    } catch (error) {
+      onFailure(error);
+    }
+  };
+
   const failed = (error: unknown, sent?: string, target?: string) => {
     setArchiving(false);
     setDeleting(false);
@@ -232,6 +248,8 @@ function TeamFormBody({
     else if (isApiError(error, "team_limit") && team && target) {
       const name = live.divisions.find((d) => d.id === target)?.name ?? "";
       void targetFull(name);
+    } else if (isApiError(error, "team_has_staff")) {
+      void staffAppeared();
     } else if (isApiError(error, "gone")) {
       if (error.fields?.divisionId) void targetGone();
       else if (team) void goneTeam();
@@ -242,15 +260,29 @@ function TeamFormBody({
     } else onFailure(error);
   };
 
-  const finish = async (updated: SeasonDetail, notice?: string, from = divisionId) => {
+  /**
+   * Leave after a write. A save or archive goes `back()` to the team page, which shows and announces the notice
+   * ("Moved ...", "Archived ..."; D-I1); a delete takes the team page with it, so it `dismissTo`s the division page
+   * with 005's "Deleted ..." (SI-14).
+   */
+  const finish = async (
+    updated: SeasonDetail,
+    notice?: { text: string; for: "team" | "division" },
+  ) => {
     markSaved();
     leaving.current = true;
     await cache.changed(updated);
     if (notice) {
-      postDivisionNotice(from, notice);
-      announce(notice);
+      if (notice.for === "team" && team) postTeamNotice(team.id, notice.text);
+      else postDivisionNotice(divisionId, notice.text);
+      announce(notice.text);
     }
-    router.back();
+    if (notice?.for === "division") {
+      router.dismissTo({
+        pathname: "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]",
+        params: { orgId, seasonId, divisionId },
+      });
+    } else router.back();
   };
 
   const add = useMutation({
@@ -268,7 +300,10 @@ function TeamFormBody({
     onSuccess: (updated, body) => {
       const target = body.divisionId ? live.divisions.find((d) => d.id === body.divisionId) : null;
       const shown = body.name ?? team?.name ?? "";
-      return finish(updated, target ? NOTICE.moved(shown, target.name) : undefined);
+      return finish(
+        updated,
+        target ? { text: NOTICE.moved(shown, target.name), for: "team" } : undefined,
+      );
     },
     onError: (error, body) => failed(error, body.name, body.divisionId),
   });
@@ -278,7 +313,8 @@ function TeamFormBody({
       if (!team) throw new Error("no team to archive");
       return teamsApi.archive(orgId, seasonId, team.id, team.version);
     },
-    onSuccess: (updated) => finish(updated, NOTICE.archived(team?.name ?? "")),
+    onSuccess: (updated) =>
+      finish(updated, { text: NOTICE.archived(team?.name ?? ""), for: "team" }),
     onError: (error) => failed(error),
   });
 
@@ -287,7 +323,8 @@ function TeamFormBody({
       if (!team) throw new Error("no team to delete");
       return teamsApi.delete(orgId, seasonId, team.id, team.version);
     },
-    onSuccess: (updated) => finish(updated, NOTICE.deleted(team?.name ?? "")),
+    onSuccess: (updated) =>
+      finish(updated, { text: NOTICE.deleted(team?.name ?? ""), for: "division" }),
     onError: (error) => failed(error),
   });
 
@@ -330,9 +367,14 @@ function TeamFormBody({
     });
   };
 
+  // Coaches and pending invites block a delete (FR-016 edge): refused before any request.
+  const staffHere = (findTeam(live, team?.id ?? "") ?? team)?.staff ?? [];
+  const staffRole = roleOf(staffHere[0]?.roleKey ?? "")?.pluralLabel ?? "staff";
+
   const raw = add.error ?? update.error ?? archive.error ?? remove.error;
   const actionError =
     isApiError(raw, "name_taken") ||
+    isApiError(raw, "team_has_staff") ||
     isApiError(raw, "edit_conflict") ||
     (isApiError(raw, "team_limit") && !!team) ||
     (isApiError(raw, "gone") && !!raw.fields?.divisionId)
@@ -400,7 +442,16 @@ function TeamFormBody({
             variant="danger"
             label={TEAM_FORM.delete}
             testID="team-delete"
-            onPress={() => setDeleting(true)}
+            onPress={() => (staffHere.length > 0 ? setRefused(true) : setDeleting(true))}
+          />
+          <DeleteRefused
+            visible={refused}
+            team={team.name}
+            plural={staffRole}
+            onClose={() => {
+              setRefused(false);
+              setDeleting(false);
+            }}
           />
           <ConfirmDialog
             visible={archiving}

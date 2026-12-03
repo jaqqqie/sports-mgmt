@@ -1,0 +1,76 @@
+# 0015. Roles and permissions as data; every access check names a permission
+
+- Status: Proposed
+- Date: 2026-12-02
+- Feature: specs/006-staff-roles
+- Extends: [0002](0002-tenancy-and-authorization-model.md), [0010](0010-scopes-and-admin-memberships.md) (amended by 006 to point here), [0011](0011-admin-mfa.md)
+
+## Context
+
+- The partners are still negotiating which staff roles exist (registrar, treasurer, team manager, …). Adding, changing or retiring a role must not mean rewriting access rules or shipping an app release (006 spec Input, FR-001, FR-003, SC-005).
+- 002 modelled roles as an enum `app.membership_role` (`org_admin` only). Its authz functions treat **any** membership as admin:
+  - `authz.my_admin_org_ids()` and `my_admin_org_ids_mfa()` return orgs for any active role;
+  - the latter applies the MFA check only to roles where `app.role_requires_mfa`;
+  - every org-data policy uses it.
+
+  A second role would read the whole org without MFA (004 plan R7, 005 risk R7, 006 research F1–F5).
+- Constitution: org admins and treasurers use MFA (Additional Constraints). Principle I: policies call shared authorization functions. Principle II: coaches see only what the spec names. Principle IV: role changes are audited.
+- Team-level roles (coach) must cover several teams and seasons with one membership (006 FR-010/011).
+
+## Decision
+
+**Permissions are a fixed, product-defined list.**
+- Enum `app.permission_key` plus a metadata table `app.permission(key, description, needs_mfa, area)`.
+- `area` is `admin` (used in the Admin tab) or `teams` (the Teams tab).
+- 006's seven permissions: `season_setup.read`, `season_setup.manage`, `staff.read`, `staff.manage`, `activity.read`, `admin_mfa.manage`, `own_teams.read`.
+- A new permission is a product change: a migration adds the enum label and the row, and code names it.
+
+**Roles are rows.**
+- `app.role(key text, label, plural_label, description, needs_mfa, scope org|team, invitable, head_label, assistant_label, sort_order, retired_at)` and `app.role_permission(role_key, permission_key)`.
+- `app.membership.role` and `app.admin_invite.role` are text FKs to `app.role.key`.
+- Only the operator changes roles, through `ops.define_role` / `ops.retire_role`. Each writes one audit entry with `actor_kind 'operator'` and no organization. In 006 they are called from migrations; a later follow-up grants them to `sm_operator` for the CLI.
+- A role referenced by any membership or invite can't be deleted. A retired role can't be invited, granted or newly assigned; existing holders keep it until removed.
+
+**Every access check names a permission, never a role key.**
+
+| Layer | Mechanism |
+|---|---|
+| Database policies | `organization_id in (select authz.my_org_ids_with('<permission>'))`, plus `my_admin_area_org_ids_mfa()` and `my_admin_area_league_ids_mfa()` for the organization and league rows, `my_team_ids_with('own_teams.read')` for a coach's team rows, `my_staff_adult_ids()` for names, and `my_mfa_managed_adult_ids()` for MFA status. All `stable security definer`, read live, used in set form. |
+| Commands | `app.require_permission(org, '<permission>')`: `SM001` when not held (existence hidden), the org-row lock, then `SM016` when the permission needs MFA and the session's check isn't fresh. |
+| API | `requirePermission(tx, org, '<permission>')`: 404 when not held, 403 `mfa_required` when held but not usable. |
+| App | tabs, cards and buttons come from `me.admin.orgCount` (orgs in my Admin area), `me.teams.count`, `OrgDetail.permissions` and the API's `can` flags. The app knows permission keys (product-defined) but never role keys; a test pins that. |
+
+The role-shaped functions (`my_admin_org_ids*`, `my_co_admin_adult_ids`, `is_org_admin*`, `require_org_admin*`) are dropped.
+
+**MFA is per permission (FR-008), and the database keeps roles consistent with it (FR-004).**
+- A deferred constraint trigger refuses, at commit, any role that doesn't need MFA but holds a permission that does. It also refuses a team-scoped role holding an admin-area permission (so a coach can never read org-wide data by role design).
+- A CHECK pins `org_admin` and `treasurer` to `needs_mfa`, even before `treasurer` exists.
+- `role.needs_mfa` drives who must enrol a factor (0011 unchanged).
+
+**"Admin" is defined by permissions**:
+- **Admin area**: an org where I hold any permission whose `area` is `admin` (the Admin tab, the org page, the organization and league rows).
+- **Admin role**: a role that holds `staff.manage`. 002's admin rules use this: the Admins card, the 10 admins-plus-invites limit, the last-admin invariant, Remove admin, Leave, who decides an acceptance, and admin notice recipients.
+- **Staff**: memberships in non-admin roles. They have their own limit (100 plus invites) and their own removal path.
+
+**Team-scoped roles are held through `app.team_assignment`.** It has composite FKs to the team and to the membership (same org, adult and role), a partial unique index for the single head per team and role, and ended rows kept as history. One membership per adult, org and role covers any number of teams (0010 amended).
+
+**Column-limited reads for low-trust roles go through narrow definer read functions**, not wider table policies. In 006 these are `app.my_coached_teams()` and `app.my_team_people(team)`: they return exactly the columns the spec names and check the permission themselves. Table policies stay closed to those roles, apart from rows that are theirs.
+
+## Alternatives considered
+
+- **Keep the enum and extend it per role**: every role is a migration, a label can't be removed, and policies would still branch on role. That fails "addable, changeable, retirable without rewriting access rules".
+- **Text permission keys with an FK only**: equal at run time, but a misspelt permission in a policy silently grants nothing. The enum makes it fail when the migration runs.
+- **Permissions or roles in JWT claims**: revocation lags until the token refreshes (0002). Removal must take effect on the next statement.
+- **Role-specific functions** (`authz.my_coach_team_ids()`, …): one function per role, which is exactly the coupling this ADR removes.
+- **Org-defined custom roles**: deferred. Roles are platform-wide in this slice (006 FR-005). A per-org role table can be added later without changing how checks are written.
+- **An external policy engine** (OpenFGA, Cerbos): rejected in 0002 for the same reasons (second source of truth, no SQL list filtering).
+
+## Consequences
+
+- **Adding a role** with existing permissions is one `ops.define_role` call: no policy, function or app change (pinned by 006's pgTAP `039` and API `role-as-data` tests).
+- **Adding a permission** is a migration (enum label and row) plus the policies and screens that use it.
+- **Every new org-data table** gets a policy naming the permission it needs, a row in the isolation matrix (0003), and commands that start with `app.require_permission`.
+- **Giving any role `staff.manage` makes it an admin role.** 006b and later slices must not grant it to a role that shouldn't count toward the 10-admin limit and the last-admin rule.
+- **The Admin tab's MFA gate** (002) still asks every Admin-area user for MFA. A non-MFA role with an admin-area permission (a possible registrar in 006b) needs that gate to depend on the permissions held. 006b decides this.
+- **RLS cost**: each policy now joins membership, role_permission and permission once per statement. The cost is unmeasured in 006's plan and measured in its verification.
+- **Identifiers keep 002's names**: invites for any role still live in `app.admin_invite` with `admin_invite.*` audit actions. History can't be renamed (Principle IV); comments and this ADR explain it.

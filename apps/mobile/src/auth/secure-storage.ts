@@ -22,6 +22,8 @@ export const SECURE_KEYS = {
   lastActiveAt: "lastActiveAt",
   /** Auth user id of the adult whose latest admin-notices consent on this phone is yes (local mirror, like `pushConsentAdult`). */
   pushAdminConsentAdult: "pushAdminConsentAdult",
+  /** Auth user id of the adult whose latest staff-notices consent on this phone is yes (local mirror, like `pushAdminConsentAdult`). */
+  pushStaffConsentAdult: "pushStaffConsentAdult",
   /**
    * e2e variant only (research R10): the software passkey (JSON: key, credential id, counter). It models a passkey synced
    * by the OS, so sign-out leaves it; only the e2e `mode=forget` link or a reinstall (the first-launch wipe) removes it.
@@ -42,6 +44,8 @@ export const ADULT_KEYS = {
   onboarded: "onboarded",
   /** "true" once this adult answered the one-time admin notifications pre-prompt (FR-020), yes or no. */
   adminPushPromptAnswered: "adminPushPromptAnswered",
+  /** "true" once this adult answered the staff-notices ask (acceptance screen or first Teams open), yes or no (006, plan D19). */
+  staffPushPromptAnswered: "staffPushPromptAnswered",
 } as const;
 export type AdultKey = (typeof ADULT_KEYS)[keyof typeof ADULT_KEYS];
 

@@ -1,10 +1,10 @@
 import type { AdminInviteCreateRequest } from "@sm/contracts";
-import { normalizePhone } from "@sm/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
+import { randomUUID } from "expo-crypto";
 import { Stack, useRouter } from "expo-router";
-import { type ComponentRef, useRef, useState } from "react";
-import { Share, View } from "react-native";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { queryKeys } from "@/api/keys";
 import { adminApi } from "@/features/admin/adminApi";
@@ -13,44 +13,51 @@ import { ActionError } from "@/features/common/errors";
 import { formatWhen } from "@/features/common/format";
 import { useStringParam } from "@/features/common/params";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
+import {
+  CONTACT_KIND_CHOICES,
+  type ContactKind,
+  parseContact,
+} from "@/features/staff/inviteContact";
+import { clearInviteDraft, getInviteDraft, saveInviteDraft } from "@/features/staff/inviteDraft";
+import { shareInviteMessage } from "@/features/staff/shareInvite";
+import { useRoles } from "@/features/staff/useRoles";
+import { INVITE_STEP2, ORG_INVITE } from "@/features/staff/wording";
 import { Button, Heading, RadioGroup, RadioOption, Screen, Text, TextField } from "@/ui";
 
-type Kind = "email" | "phone";
 type Errors = { name?: string | undefined; contact?: string | undefined };
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const KIND_CHOICES = [
-  { value: "email", label: "Email", testID: "admin-invite-kind-email" },
-  { value: "phone", label: "Phone number", testID: "admin-invite-kind-phone" },
-] as const;
 
 const INVITE_ERRORS = {
   admin_limit: "An organization can have up to 10 admins and pending invites.",
 } as const;
 
-/** Opens the system share sheet. Dismissing it is not an error. */
-async function shareMessage(message: string): Promise<void> {
-  try {
-    await Share.share({ message });
-  } catch {
-    // the sheet could not open; the in-app Copy link still works
-  }
-}
-
 /**
  * Invite a co-admin (US2-1, FR-017): their name and the email or phone number the invite is meant for (shown only
  * to the admin who confirms who accepted). Create opens the share sheet with the link; the in-app "Copy link"
  * stays beside it (the share sheet cannot be driven by the e2e flows, as in 001). Back asks to discard when typed.
+ * 006: the words come from the role's definition (`label`, `isAdmin`, `needsMfa`): an admin role reads exactly as in 002;
+ * another org-scoped role is "Invite a <label>" and doesn't promise a second step it doesn't need. From Invite staff,
+ * step 1 (`origin=staff`) Back keeps what was typed and Cancel asks; Done then returns to the Staff page.
  */
 export default function InviteCoAdmin() {
   const orgId = useStringParam("orgId");
+  const roleKey = useStringParam("roleKey"); // from step 1; absent from the backup card, which means the admin role
+  const fromStep1 = useStringParam("origin") === "staff";
+  const { roleOf } = useRoles();
+  const roleDef = roleKey ? roleOf(roleKey) : undefined;
+  const role = roleDef
+    ? { label: roleDef.label, isAdmin: roleDef.isAdmin, needsMfa: roleDef.needsMfa }
+    : null;
+  const [draft] = useState(() => {
+    const d = fromStep1 ? getInviteDraft(orgId) : undefined;
+    return d?.roleKey === roleKey ? d : undefined;
+  });
+  const [inviteId] = useState(() => draft?.inviteId ?? randomUUID()); // the same for every retry of this form (FR-022)
   const router = useRouter();
   const queryClient = useQueryClient();
   const onFailure = useAdminFailure(orgId);
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState<Kind>("email");
-  const [contact, setContact] = useState("");
+  const [name, setName] = useState(draft?.name ?? "");
+  const [kind, setKind] = useState<ContactKind>(draft?.kind ?? "email");
+  const [contact, setContact] = useState(draft?.contact ?? "");
   const [errors, setErrors] = useState<Errors>({});
   const [created, setCreated] = useState<{
     inviteeName: string;
@@ -62,21 +69,46 @@ export default function InviteCoAdmin() {
   const headingRef = useRef<ComponentRef<typeof Heading>>(null);
 
   const typed = name !== "" || contact !== "";
-  const { dialog: discard } = useDiscardGuard(typed && !created);
+  // With step 1 under this screen Back keeps the draft and asks nothing; Cancel asks when something was typed.
+  const { dialog: discard, ask, markSaved } = useDiscardGuard(!fromStep1 && typed && !created);
+  useEffect(() => {
+    if (fromStep1 && !created) {
+      saveInviteDraft(orgId, {
+        roleKey,
+        inviteId,
+        name,
+        kind,
+        contact,
+        seasonId: "",
+        teamId: "",
+        position: null,
+      });
+    }
+  }, [fromStep1, created, orgId, roleKey, inviteId, name, kind, contact]);
+  const exitToStaff = () => {
+    clearInviteDraft(orgId);
+    markSaved();
+    router.dismissTo({ pathname: "/(tabs)/admin/[orgId]/staff", params: { orgId } });
+  };
   useFocusWhenReady(nameRef, !created, { keyboard: true });
   useFocusWhenReady(headingRef, created !== null);
 
   const create = useMutation({
-    mutationFn: (body: AdminInviteCreateRequest) => adminApi.createInvite(orgId, body),
+    mutationFn: async (body: AdminInviteCreateRequest) => {
+      const res = await adminApi.createInvite(orgId, body);
+      // A replay (the first answer was lost) carries no link: ask for a fresh one (SI-10).
+      if (!res.replayed && res.inviteUrl !== null && res.shareMessage !== null) {
+        return { url: res.inviteUrl, message: res.shareMessage, expiresAt: res.invite.expiresAt };
+      }
+      const fresh = await adminApi.reshareInvite(res.invite.inviteId);
+      return { url: fresh.inviteUrl, message: fresh.shareMessage, expiresAt: fresh.expiresAt };
+    },
     onSuccess: async (res, body) => {
-      setCreated({
-        inviteeName: body.inviteeName,
-        url: res.inviteUrl,
-        expiresAt: res.invite.expiresAt,
-      });
+      if (fromStep1) clearInviteDraft(orgId);
+      setCreated({ inviteeName: body.inviteeName, url: res.url, expiresAt: res.expiresAt });
       setCopied(false);
       void queryClient.invalidateQueries({ queryKey: queryKeys.org(orgId), exact: true });
-      await shareMessage(res.shareMessage);
+      await shareInviteMessage(res.message);
     },
     onError: onFailure,
   });
@@ -84,19 +116,16 @@ export default function InviteCoAdmin() {
   const submit = () => {
     const found: Errors = {};
     if (name.trim() === "") found.name = "Enter their name.";
-    const value = contact.trim();
-    let body: AdminInviteCreateRequest["contact"] | null = null;
-    if (kind === "email") {
-      if (EMAIL.test(value)) body = { kind: "email", value };
-      else found.contact = "Enter a valid email address.";
-    } else {
-      const phone = normalizePhone(value);
-      if (phone.ok) body = { kind: "phone", value: phone.e164 };
-      else found.contact = "Enter a valid phone number.";
-    }
+    const parsed = parseContact(kind, contact);
+    if (!parsed.ok) found.contact = parsed.message;
     setErrors(found);
-    if (body === null || Object.keys(found).length > 0) return;
-    create.mutate({ inviteeName: name.trim(), contact: body });
+    if (!parsed.ok || Object.keys(found).length > 0) return;
+    create.mutate({
+      id: inviteId,
+      inviteeName: name.trim(),
+      contact: parsed.contact,
+      ...(roleKey ? { roleKey } : {}),
+    });
   };
 
   const copy = async () => {
@@ -108,12 +137,12 @@ export default function InviteCoAdmin() {
   if (created) {
     return (
       <Screen scroll>
-        <Stack.Screen options={{ title: "Invite a co-admin" }} />
+        <Stack.Screen options={{ title: ORG_INVITE.title(role) }} />
         <Heading ref={headingRef} testID="admin-invite-heading">
           Invite ready to share
         </Heading>
         <Text testID="admin-invite-sent">
-          {`${created.inviteeName} has been invited. The link works until ${formatWhen(created.expiresAt)}. They’ll set up a second sign-in step after an admin confirms who they are.`}
+          {ORG_INVITE.sent(created.inviteeName, formatWhen(created.expiresAt), role)}
         </Text>
         <Button
           variant="secondary"
@@ -128,15 +157,19 @@ export default function InviteCoAdmin() {
             </Text>
           </View>
         ) : null}
-        <Button label="Done" testID="admin-invite-done" onPress={() => router.back()} />
+        <Button
+          label="Done"
+          testID="admin-invite-done"
+          onPress={() => (fromStep1 ? exitToStaff() : router.back())}
+        />
       </Screen>
     );
   }
 
   return (
     <Screen scroll keyboardPersistTaps>
-      <Stack.Screen options={{ title: "Invite a co-admin" }} />
-      <Heading>Invite a co-admin</Heading>
+      <Stack.Screen options={{ title: ORG_INVITE.title(role) }} />
+      <Heading>{ORG_INVITE.title(role)}</Heading>
       <Text tone="muted">
         Send the invite link yourself from your own phone. They sign in with their own email, and an
         admin confirms who accepted.
@@ -157,7 +190,7 @@ export default function InviteCoAdmin() {
         returnKeyType="next"
       />
       <RadioGroup label="The invite is for their">
-        {KIND_CHOICES.map((c) => (
+        {CONTACT_KIND_CHOICES.map((c) => (
           <RadioOption
             key={c.value}
             testID={c.testID}
@@ -200,6 +233,14 @@ export default function InviteCoAdmin() {
         loading={create.isPending}
         onPress={submit}
       />
+      {fromStep1 ? (
+        <Button
+          variant="secondary"
+          label={INVITE_STEP2.cancel}
+          testID="admin-invite-cancel"
+          onPress={() => (typed ? ask(exitToStaff) : exitToStaff())}
+        />
+      ) : null}
       {discard}
     </Screen>
   );

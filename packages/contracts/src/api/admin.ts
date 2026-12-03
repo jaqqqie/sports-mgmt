@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { CursorQuery, IsoDateTime, Name, Uuid } from "./common.js";
+import { AdminInviteRow, CursorQuery, IsoDateTime, Name, Uuid } from "./common.js";
 import { InviteContact, TokenRequest } from "./invites.js";
 import { MfaMethod } from "./mfa.js";
 import { DivisionBasis, SeasonsSummary } from "./seasons.js";
+import { PermissionKey, StaffInviteRow, StaffSummary, TeamPosition } from "./staff.js";
 
 // --- Invitee side (no admin role or MFA needed) ---
 
@@ -25,15 +26,26 @@ export const AdminInviteLookupResponse = z.discriminatedUnion("state", [
     orgName: z.string(),
     leagueName: z.string(),
     needsConfirmation: z.boolean(),
+    /** 006: `isAdmin` drives the "heads-up" prompt (D19). */
+    role: z.object({
+      key: z.string(),
+      label: z.string(),
+      needsMfa: z.boolean(),
+      isAdmin: z.boolean(),
+    }),
+    team: z
+      .object({ name: z.string(), seasonName: z.string(), positionLabel: z.string().nullable() })
+      .nullable(),
   }),
   z.object({ state: z.literal("invalid") }),
   z.object({ state: z.literal("already_admin") }),
   z.object({ state: z.literal("own_invite") }),
+  z.object({ state: z.literal("already_on_team") }),
 ]);
 export type AdminInviteLookupResponse = z.infer<typeof AdminInviteLookupResponse>;
 
 export const AdminInviteAcceptResponse = z.object({
-  state: z.enum(["admin", "awaiting_confirmation", "already_admin"]),
+  state: z.enum(["admin", "awaiting_confirmation", "already_admin", "already_on_team"]),
 });
 export type AdminInviteAcceptResponse = z.infer<typeof AdminInviteAcceptResponse>;
 
@@ -47,6 +59,8 @@ export const OrgSummary = z.object({
   id: Uuid,
   name: z.string(),
   league: z.object({ id: Uuid, name: z.string() }),
+  /** 006: usable now, in `PERMISSION_KEYS` order. */
+  permissions: z.array(PermissionKey),
 });
 export type OrgSummary = z.infer<typeof OrgSummary>;
 
@@ -64,15 +78,7 @@ export const AdminRow = z.object({
 });
 export type AdminRow = z.infer<typeof AdminRow>;
 
-export const AdminInviteRow = z.object({
-  inviteId: Uuid,
-  inviteeName: z.string(),
-  status: z.enum(["pending", "awaiting_confirmation"]),
-  expiresAt: IsoDateTime,
-  /** "Sports app team" for the operator. */
-  inviterName: z.string(),
-});
-export type AdminInviteRow = z.infer<typeof AdminInviteRow>;
+// `AdminInviteRow` lives in common.ts (shared with staff.ts).
 
 /** data-model §3.11: every audit action an org's admins can see. */
 export const ORG_AUDIT_ACTIONS = [
@@ -108,6 +114,12 @@ export const ORG_AUDIT_ACTIONS = [
   "team.archived",
   "team.restored",
   "team.deleted",
+  "admin_invite.closed_already_on_team",
+  "staff.assigned",
+  "staff.position_changed",
+  "staff.unassigned",
+  "staff.stepped_down",
+  "staff.removed",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;
@@ -167,6 +179,28 @@ export const OrgActivityItem = z.object({
       teamCount: z.number().int().min(0),
     })
     .nullable(),
+  /** 006: null for actions without a role in the payload (002's invites read as the admin role). */
+  staff: z
+    .object({
+      role: z.object({ key: z.string(), label: z.string() }),
+      position: z.object({ key: TeamPosition, label: z.string() }).nullable(),
+      swappedWith: z
+        .object({
+          name: z.string(),
+          position: z.object({ key: TeamPosition, label: z.string() }),
+        })
+        .nullable(),
+      /** `staff.removed` only; else `[]`. */
+      teams: z.array(z.object({ name: z.string() })),
+      /** `admin_invite.confirmed` with the team archived. */
+      noTeam: z.boolean(),
+      isAdminRole: z.boolean(),
+      /** The role has positions (`head_label` non-null); drives wording, never the role's name. */
+      hasPositions: z.boolean(),
+      /** The role's scope, from role data (never its key): an org-scoped role has no team in any of its sentences. */
+      scope: z.enum(["org", "team"]),
+    })
+    .nullable(),
 });
 export type OrgActivityItem = z.infer<typeof OrgActivityItem>;
 
@@ -180,6 +214,10 @@ export const OrgDetail = z.object({
   activity: z.array(OrgActivityItem),
   can: z.object({ invite: z.boolean(), leave: z.boolean() }),
   seasons: SeasonsSummary,
+  /** 006: usable now, in `PERMISSION_KEYS` order. The app hides cards by these. */
+  permissions: z.array(PermissionKey),
+  /** Null without staff.read + season_setup.read. */
+  staff: StaffSummary.nullable(),
 });
 export type OrgDetail = z.infer<typeof OrgDetail>;
 
@@ -191,15 +229,25 @@ export const OrgActivityResponse = z.object({
 export type OrgActivityResponse = z.infer<typeof OrgActivityResponse>;
 
 export const AdminInviteCreateRequest = z.object({
+  /** Client id; the staff flow always sends it (FR-022, research R10). */
+  id: Uuid.optional(),
   inviteeName: Name,
   contact: InviteContact,
+  /** Absent: the admin role (002's form and backup card send none). */
+  roleKey: z.string().optional(),
+  /** Team-scoped roles. */
+  teamId: Uuid.optional(),
+  /** Roles with positions. */
+  position: TeamPosition.optional(),
 });
 export type AdminInviteCreateRequest = z.infer<typeof AdminInviteCreateRequest>;
 
 export const AdminInviteCreateResponse = z.object({
-  invite: AdminInviteRow,
-  inviteUrl: z.url(),
-  shareMessage: z.string(),
+  invite: StaffInviteRow,
+  /** Null on a replay (`replayed: true`); the app then calls reshare. */
+  inviteUrl: z.url().nullable(),
+  shareMessage: z.string().nullable(),
+  replayed: z.boolean(),
 });
 export type AdminInviteCreateResponse = z.infer<typeof AdminInviteCreateResponse>;
 
@@ -218,8 +266,24 @@ export const AdminAcceptance = z.object({
   accepter: z.object({ firstName: z.string(), lastName: z.string(), email: z.string() }),
   acceptedAt: IsoDateTime,
   expiresAt: IsoDateTime,
+  role: z.object({ key: z.string(), label: z.string() }),
+  team: z
+    .object({ id: Uuid, name: z.string(), seasonName: z.string(), usable: z.boolean() })
+    .nullable(),
+  position: z
+    .object({
+      key: TeamPosition,
+      label: z.string(),
+      available: z.boolean(),
+      currentHeadName: z.string().nullable(),
+    })
+    .nullable(),
 });
 export type AdminAcceptance = z.infer<typeof AdminAcceptance>;
+
+/** FR-014 override: confirm as an assistant when the head slot filled meanwhile. An empty body is allowed. */
+export const AdminConfirmRequest = z.object({ position: z.literal("assistant").optional() });
+export type AdminConfirmRequest = z.infer<typeof AdminConfirmRequest>;
 
 export const AdminDetail = AdminRow.extend({
   can: z.object({ remove: z.boolean(), resetSecondStep: z.boolean(), leave: z.boolean() }),

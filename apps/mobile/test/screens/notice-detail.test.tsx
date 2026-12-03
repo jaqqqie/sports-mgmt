@@ -3,7 +3,9 @@
  * whose target is `none` and from a push (payload carries only the notice id; the screen fetches
  * GET /v1/notices/{id}). FR-024, FR-025, US3-2 (removed guardian is told by whom, and that review by an
  * organization comes later), FR-031 (row "Notice detail": focus the sentence `notice-sentence`).
- * Actions follow `target`: child -> `notice-open-child`, confirm_acceptance -> `notice-open-confirm`.
+ * Actions follow `target`: child -> `notice-open-child`, confirm_acceptance -> `notice-open-confirm`;
+ * 006 (FR-025): my_team -> `notice-open-team` (the coach's team page), my_teams -> `notice-open-teams` (the Teams root),
+ * no target (removed from staff, invite not confirmed) -> no Open button; `staff_removed` carries its note.
  */
 import { describe, expect, it } from "@jest/globals";
 import type { NoticeItem } from "@sm/contracts";
@@ -11,6 +13,7 @@ import NoticeDetail from "@/app/(tabs)/activity/[noticeId]";
 import { allText, itIsAccessible, newApi, press } from "../_support";
 import { aliceMe, awaitingConfirmationNotice, ID, notice, removedNotice } from "../fixtures";
 import { renderApp } from "../render";
+import { applyNav } from "../stack-sim";
 
 const open = (n: NoticeItem, extra = {}) =>
   renderApp(<NoticeDetail />, {
@@ -123,6 +126,107 @@ describe("target actions", () => {
     expect(r.router.lastHref()).toMatch(new RegExp(`/kids/${ID.c1}/confirm/${ID.invite1}$`));
   });
 });
+
+describe("[FR-025] staff notices", () => {
+  const TEAM = "e1000000-0000-4000-8000-000000000003";
+  const staff = (kind: NoticeItem["kind"], target: NoticeItem["target"]) =>
+    notice({
+      id: ID.notice4,
+      kind,
+      audience: "subject",
+      childId: null,
+      params: {
+        actorName: "Dana Whitfield",
+        orgName: "Boerne Youth Chargers",
+        roleLabel: "Coach",
+        teamName: "3rd–4th White",
+        seasonName: "Fall 2027",
+        positionLabel: "Head coach",
+        position: "head",
+        isAdminRole: false,
+      },
+      target,
+    });
+
+  it("my_team: 'Open team' goes to the coach's team page", async () => {
+    const r = await open(staff("staff_assigned", { type: "my_team", teamId: TEAM }));
+    expect(JSON.stringify(r.byTestId("notice-sentence").children)).toContain(
+      "Dana Whitfield added you as head coach of 3rd–4th White (Fall 2027).",
+    );
+    await press(r, "notice-open-team");
+    expect(r.router.lastHref()).toBe(`/(tabs)/teams/${TEAM}`);
+    expect(r.queryByTestId("notice-open-teams")).toBeNull();
+  });
+
+  it("[006 fix 4] 'Open team' pops to a team page already in the Teams stack instead of stacking a copy", async () => {
+    const r = await open(staff("staff_assigned", { type: "my_team", teamId: TEAM }));
+    await press(r, "notice-open-team");
+    await press(r, "notice-open-team");
+    expect(r.router.calls.map((c) => c.method)).toEqual(["dismissTo", "dismissTo"]);
+    const other = "/(tabs)/teams/e1000000-0000-4000-8000-000000000009";
+    // Teams already holds [root, another team]: opening this team replaces that page, and a second open adds nothing.
+    const stack = applyNav(["/(tabs)/teams", other], r.router.calls, { crossTab: true });
+    expect(stack).toEqual(["/(tabs)/teams", `/(tabs)/teams/${TEAM}`]);
+    // With nothing open yet it pushes exactly one page onto the root.
+    expect(applyNav(["/(tabs)/teams"], r.router.calls, { crossTab: true })).toEqual([
+      "/(tabs)/teams",
+      `/(tabs)/teams/${TEAM}`,
+    ]);
+  });
+
+  it("my_teams: 'Open my teams' goes to the Teams root", async () => {
+    const r = await open(staff("staff_unassigned", { type: "my_teams" }));
+    await press(r, "notice-open-teams");
+    expect(r.router.lastHref()).toBe("/(tabs)/teams");
+    expect(r.queryByTestId("notice-open-team")).toBeNull();
+  });
+
+  it("[006 fix 4] 'Open my teams' pops the Teams stack back to its root: one page, no extra Back", async () => {
+    const r = await open(staff("staff_unassigned", { type: "my_teams" }));
+    await press(r, "notice-open-teams");
+    expect(r.router.calls.map((c) => c.method)).toEqual(["dismissTo"]);
+    expect(
+      applyNav(
+        ["/(tabs)/teams", "/(tabs)/teams/e1000000-0000-4000-8000-000000000009"],
+        r.router.calls,
+        {
+          crossTab: true,
+        },
+      ),
+    ).toEqual(["/(tabs)/teams"]);
+  });
+
+  it("no target: no Open button; a removal carries its note", async () => {
+    const r = await open(staff("staff_removed", { type: "none" }));
+    expect(r.queryByTestId("notice-open-team")).toBeNull();
+    expect(r.queryByTestId("notice-open-teams")).toBeNull();
+    expect(JSON.stringify(r.byTestId("notice-note").children)).toContain(
+      "If you think this is a mistake, ask an admin of the organization.",
+    );
+  });
+
+  it("an invite that wasn't confirmed has no Open button either", async () => {
+    const r = await open(staff("staff_invite_rejected", { type: "none" }));
+    expect(JSON.stringify(r.byTestId("notice-sentence").children)).toContain(
+      "Your coach invite for Boerne Youth Chargers wasn't confirmed.",
+    );
+    expect(r.queryByTestId("notice-open-team")).toBeNull();
+  });
+});
+
+itIsAccessible("[FR-026] [SC-007]", "a staff notice with its Open button", (v) =>
+  open(
+    notice({
+      id: ID.notice4,
+      kind: "staff_assigned",
+      audience: "subject",
+      childId: null,
+      params: { actorName: "Dana Whitfield", roleLabel: "Coach", teamName: "5th Navy" },
+      target: { type: "my_team", teamId: "e1000000-0000-4000-8000-000000000003" },
+    }),
+    v,
+  ),
+);
 
 describe("errors", () => {
   it("an unknown notice (404) goes back to Activity", async () => {

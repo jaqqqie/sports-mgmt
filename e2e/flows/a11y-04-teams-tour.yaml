@@ -75,6 +75,13 @@ tags: [admin, teams, a11y]
     text: "3rd.4th Navy"
 - extendedWaitUntil:
     visible:
+      id: team-page-heading
+    timeout: 15000
+- takeScreenshot: a11y-teams-team-page
+- tapOn:
+    id: team-page-edit
+- extendedWaitUntil:
+    visible:
       id: team-name
     timeout: 15000
 - takeScreenshot: a11y-teams-edit-team
@@ -95,6 +102,11 @@ tags: [admin, teams, a11y]
           id: discard-confirm
 - extendedWaitUntil:
     visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
       id: division-page-heading
     timeout: 15000
 - scrollUntilVisible:
@@ -112,6 +124,13 @@ tags: [admin, teams, a11y]
 - takeScreenshot: a11y-teams-archived-list
 - tapOn:
     id: archived-team-row
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- takeScreenshot: a11y-teams-archived-team-page
+- tapOn:
+    id: team-page-edit
 - extendedWaitUntil:
     visible:
       id: team-view-heading

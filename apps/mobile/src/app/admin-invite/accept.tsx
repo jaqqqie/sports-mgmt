@@ -7,9 +7,14 @@ import { useFocusWhenReady } from "@/a11y/focus";
 import { api, isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { clearPendingInvite } from "@/auth/pendingInvite";
+import { ADULT_KEYS, getAdultSecure } from "@/auth/secure-storage";
+import { currentAdultId } from "@/auth/session";
 import { adminApi } from "@/features/admin/adminApi";
+import { StaffNotificationsPrompt } from "@/features/coach/StaffNotificationsPrompt";
 import { ActionError, LoadError, retryTransient } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
+import { ACCEPT, type RoleFacts, teamPlace } from "@/features/staff/wording";
+import { isPushAvailable } from "@/push/registration";
 import { Button, Heading, IconButton, makeStyles, Screen, Text } from "@/ui";
 
 const useStyles = makeStyles((t) => ({
@@ -18,7 +23,8 @@ const useStyles = makeStyles((t) => ({
 }));
 
 type Valid = Extract<AdminInviteLookupResponse, { state: "valid" }>;
-type Closed = "invalid" | "already" | "own";
+type Closed = "invalid" | "already" | "own" | "already_on_team";
+type Outcome = Closed | "waiting" | "alerts";
 const CLOSED: Record<Closed, { testID: string; title: string; body: string }> = {
   invalid: {
     testID: "admin-accept-invalid",
@@ -35,16 +41,30 @@ const CLOSED: Record<Closed, { testID: string; title: string; body: string }> = 
     title: "This is your own invite",
     body: "Send the link to the person you invited. They open it on their own phone.",
   },
+  // The title names the team when the invite said which (`teamName`); the lookup alone doesn't.
+  already_on_team: {
+    testID: "admin-accept-already-on-team",
+    title: ACCEPT.alreadyOnTeam("this team"),
+    body: ACCEPT.alreadyOnTeamBody,
+  },
 };
 
-function ClosedView({ kind, onClose }: { kind: Closed; onClose: () => void }) {
+function ClosedView({
+  kind,
+  teamName,
+  onClose,
+}: {
+  kind: Closed;
+  teamName?: string | undefined;
+  onClose: () => void;
+}) {
   const ref = useRef<ComponentRef<typeof Heading>>(null);
   useFocusWhenReady(ref, true);
   const { testID, title, body } = CLOSED[kind];
   return (
     <>
       <Heading ref={ref} testID={testID}>
-        {title}
+        {kind === "already_on_team" && teamName ? ACCEPT.alreadyOnTeam(teamName) : title}
       </Heading>
       <Text tone="muted">{body}</Text>
       <Button label="Close" testID="admin-accept-close" onPress={onClose} />
@@ -52,21 +72,29 @@ function ClosedView({ kind, onClose }: { kind: Closed; onClose: () => void }) {
   );
 }
 
-function WaitingView({ onClose }: { onClose: () => void }) {
+function WaitingView({ role, onClose }: { role: RoleFacts | null; onClose: () => void }) {
   const ref = useRef<ComponentRef<typeof Heading>>(null);
   useFocusWhenReady(ref, true);
   return (
     <>
       <Heading ref={ref} testID="admin-accept-waiting">
-        Waiting for an admin to confirm
+        {ACCEPT.waitingTitle}
       </Heading>
-      <Text tone="muted">
-        You’re not an admin yet. You’ll get a notice in Activity once an admin of the organization
-        confirms it’s you, and then you’ll set up your second sign-in step.
-      </Text>
+      <Text tone="muted">{ACCEPT.waitingBody(role)}</Text>
       <Button label="Done" testID="admin-accept-close" onPress={onClose} />
     </>
   );
+}
+
+/**
+ * D19: the staff-alerts ask comes right after Accept, before the waiting state, for a non-admin role, when this phone can
+ * receive push and this adult hasn't answered it yet (here or on the Teams tab).
+ */
+async function asksForAlerts(invite: Valid): Promise<boolean> {
+  if (invite.role.isAdmin || !isPushAvailable()) return false;
+  const adult = await currentAdultId();
+  if (!adult) return false;
+  return (await getAdultSecure(ADULT_KEYS.staffPushPromptAnswered, adult)) !== "true";
 }
 
 /** Who invited you, to be an admin of what (FR-015), then Accept or Decline. */
@@ -80,7 +108,7 @@ function InvitationView({
   invite: Valid;
   token: string;
   onClose: () => void;
-  onOutcome: (o: Closed | "waiting") => void;
+  onOutcome: (o: Outcome) => void;
   onAdmin: () => Promise<void>;
 }) {
   const styles = useStyles();
@@ -96,7 +124,9 @@ function InvitationView({
     mutationFn: () => adminApi.acceptInvite(token),
     onSuccess: async (res) => {
       if (res.state === "admin") await onAdmin();
-      else onOutcome(res.state === "already_admin" ? "already" : "waiting");
+      else if (res.state === "already_admin") onOutcome("already");
+      else if (res.state === "already_on_team") onOutcome("already_on_team");
+      else onOutcome((await asksForAlerts(invite)) ? "alerts" : "waiting");
     },
     onError,
   });
@@ -107,7 +137,21 @@ function InvitationView({
   });
   const busy = accept.isPending || decline.isPending;
   const who = invite.inviter.kind === "operator" ? "The Sports app team" : invite.inviter.firstName;
-  const sentence = `${who} invited you to be an admin of ${invite.orgName} (${invite.leagueName}).`;
+  const sentence = invite.role.isAdmin
+    ? `${who} invited you to be an admin of ${invite.orgName} (${invite.leagueName}).`
+    : `${who} invited you to join ${invite.orgName} (${invite.leagueName}).`;
+  const team = invite.team;
+  // "Coach: head coach of 3rd–4th White (Fall 2027)"; a role with no position reads "a team manager on 3rd–4th White".
+  const roleLine = team
+    ? ACCEPT.roleLine(
+        invite.role.label,
+        team.positionLabel
+          ? `${team.positionLabel.toLowerCase()} of ${team.name}`
+          : teamPlace(invite.role.label.toLowerCase(), null, team.name),
+        team.seasonName,
+      )
+    : invite.role.label;
+  const confirmFirst = "An admin of the organization confirms it’s you first.";
 
   return (
     <>
@@ -117,10 +161,15 @@ function InvitationView({
       <Heading ref={ref} testID="admin-accept-sentence">
         {sentence}
       </Heading>
-      <Text tone="muted">
-        {invite.needsConfirmation
-          ? "An admin of the organization confirms it’s you first. Then you set up a second sign-in step, with Face ID or an authenticator app, before you see anything."
-          : "You set up a second sign-in step next, with Face ID or an authenticator app, before you see anything."}
+      {invite.role.isAdmin ? null : <Text testID="admin-accept-role-line">{roleLine}</Text>}
+      <Text tone="muted" testID="admin-accept-mfa-line">
+        {invite.role.needsMfa
+          ? invite.needsConfirmation
+            ? `${confirmFirst} Then you set up a second sign-in step, with Face ID or an authenticator app, before you see anything.`
+            : "You set up a second sign-in step next, with Face ID or an authenticator app, before you see anything."
+          : invite.needsConfirmation
+            ? `${confirmFirst} ${ACCEPT.noSecondStep}`
+            : ACCEPT.noSecondStep}
       </Text>
       <View style={styles.actions}>
         <Button
@@ -164,7 +213,7 @@ export default function AcceptAdminInvite() {
   const queryClient = useQueryClient();
   const param = useStringParam("t");
   const [token] = useState(param);
-  const [outcome, setOutcome] = useState<Closed | "waiting" | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
 
   const lookup = useQuery({
     queryKey: ["admin-invites", "lookup"] as const,
@@ -205,12 +254,26 @@ export default function AcceptAdminInvite() {
     closeInvite.mutate();
   }, [alreadyAdmin, closeInvite]);
 
+  const teamName = data?.state === "valid" ? data.team?.name : undefined;
+  // What the invite is for, from its role's definition: the words on this screen follow it (`isAdmin`, `needsMfa`, `label`).
+  const role: RoleFacts | null =
+    data?.state === "valid"
+      ? { label: data.role.label, isAdmin: data.role.isAdmin, needsMfa: data.role.needsMfa }
+      : null;
+
   let body: ReactNode = null;
   if (token === "") body = <ClosedView kind="invalid" onClose={close} />;
   else if (lookup.isError) {
     body = <LoadError error={lookup.error} onRetry={() => void lookup.refetch()} />;
-  } else if (outcome === "waiting") body = <WaitingView onClose={close} />;
-  else if (outcome) body = <ClosedView kind={outcome} onClose={close} />;
+  } else if (outcome === "waiting") body = <WaitingView role={role} onClose={close} />;
+  else if (outcome === "alerts") {
+    return (
+      <>
+        <Stack.Screen options={{ title: "Invitation" }} />
+        <StaffNotificationsPrompt variant="invite" onDone={() => setOutcome("waiting")} />
+      </>
+    );
+  } else if (outcome) body = <ClosedView kind={outcome} teamName={teamName} onClose={close} />;
   else if (data?.state === "valid") {
     body = (
       <InvitationView
@@ -223,13 +286,19 @@ export default function AcceptAdminInvite() {
     );
   } else if (data) {
     const kind: Closed =
-      data.state === "already_admin" ? "already" : data.state === "own_invite" ? "own" : "invalid";
+      data.state === "already_admin"
+        ? "already"
+        : data.state === "own_invite"
+          ? "own"
+          : data.state === "already_on_team"
+            ? "already_on_team"
+            : "invalid";
     body = <ClosedView kind={kind} onClose={close} />;
   }
 
   return (
     <Screen scroll>
-      <Stack.Screen options={{ title: "Admin invitation" }} />
+      <Stack.Screen options={{ title: ACCEPT.title(role) }} />
       {body}
     </Screen>
   );

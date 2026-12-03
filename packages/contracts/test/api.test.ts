@@ -5,6 +5,7 @@ import {
   ActivityResponse,
   ADMIN_PUSH_CONSENT_WORDING_VERSION,
   AdminAcceptance,
+  AdminConfirmRequest,
   AdminDetail,
   AdminInviteAcceptResponse,
   AdminInviteCreateRequest,
@@ -48,6 +49,8 @@ import {
   SeasonDetail,
   SeasonsSummary,
   SeasonUpdateRequest,
+  STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION,
+  STAFF_PUSH_CONSENT_WORDING_VERSION,
   Team,
   TeamCreateRequest,
   TeamParams,
@@ -93,7 +96,13 @@ const child = {
 
 describe("account [FR-006]", () => {
   it("MeResponse with and without profile", () => {
-    const a = { authUserId: u(1), email: "a@b.co", profile: null, admin: { orgCount: 0 } };
+    const a = {
+      authUserId: u(1),
+      email: "a@b.co",
+      profile: null,
+      admin: { orgCount: 0 },
+      teams: { count: 0, memberOrgCount: 0 },
+    };
     expect(MeResponse.parse(a)).toEqual(a);
     const b = {
       ...a,
@@ -270,9 +279,17 @@ describe("notices [FR-024] [FR-025]", () => {
     ).toBe(true);
   });
   it("002: kinds, admin audience, new params and targets", () => {
-    expect(NOTICE_KINDS).toHaveLength(27);
+    expect(NOTICE_KINDS).toHaveLength(33);
     expect(NOTICE_KINDS.slice(12)[0]).toBe("admin_invite_sent");
-    expect(NOTICE_KINDS.at(-1)).toBe("league_renamed");
+    expect(NOTICE_KINDS.slice(26, 27)).toEqual(["league_renamed"]);
+    expect(NOTICE_KINDS.slice(27)).toEqual([
+      "staff_confirmed",
+      "staff_assigned",
+      "staff_position_changed",
+      "staff_unassigned",
+      "staff_removed",
+      "staff_invite_rejected",
+    ]);
     const a = {
       ...n,
       kind: "admin_mfa_reset",
@@ -297,6 +314,33 @@ describe("notices [FR-024] [FR-025]", () => {
     expect(NoticeItem.parse(c)).toEqual(c);
     expect(NoticeItem.safeParse({ ...a, params: { method: "sms" } }).success).toBe(false);
     expect(NoticeItem.safeParse({ ...a, params: { email: "x" } }).success).toBe(false);
+  });
+  it("006: staff kinds, params and the two team targets", () => {
+    const k = {
+      ...n,
+      kind: "staff_assigned",
+      audience: "subject",
+      childId: null,
+      organizationId: u(5),
+      params: {
+        actorName: "Dana Whitfield",
+        orgName: "Chargers",
+        roleLabel: "Coach",
+        teamName: "5th Navy",
+        seasonName: "Fall 2027",
+        positionLabel: "Head coach",
+        position: "head",
+        isAdminRole: false,
+      },
+      target: { type: "my_team", teamId: u(7) },
+    };
+    expect(NoticeItem.parse(k)).toEqual(k);
+    const m = { ...k, kind: "staff_unassigned", target: { type: "my_teams" } };
+    expect(NoticeItem.parse(m)).toEqual(m);
+    expect(NoticeItem.safeParse({ ...k, target: { type: "my_team" } }).success).toBe(false);
+    expect(
+      NoticeItem.safeParse({ ...k, params: { ...k.params, position: "captain" } }).success,
+    ).toBe(false);
   });
   it("params reject denied keys", () => {
     for (const k of ["dateOfBirth", "email", "phone", "token"]) {
@@ -344,6 +388,35 @@ describe("push registrations and health", () => {
         .success,
     ).toBe(false);
     expect(RecordConsentRequest.safeParse({ ...a, purpose: "marketing" }).success).toBe(false);
+  });
+  it("006: staff_notices consent accepts both wording versions, yes or no", () => {
+    expect(STAFF_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.v1");
+    expect(STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite.v1");
+    const base = {
+      installationId: u(1),
+      channel: "push",
+      purpose: "staff_notices",
+      granted: true,
+    };
+    for (const consentWordingVersion of [
+      STAFF_PUSH_CONSENT_WORDING_VERSION,
+      STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION,
+    ]) {
+      for (const granted of [true, false]) {
+        const r = { ...base, granted, consentWordingVersion };
+        expect(RecordConsentRequest.parse(r)).toEqual(r);
+      }
+    }
+    expect(
+      RecordConsentRequest.safeParse({
+        ...base,
+        consentWordingVersion: ADMIN_PUSH_CONSENT_WORDING_VERSION,
+      }).success,
+    ).toBe(false);
+    expect(
+      RecordConsentRequest.safeParse({ ...base, consentWordingVersion: "push.staff_notices.v2" })
+        .success,
+    ).toBe(false);
   });
   it("health", () => {
     expect(HealthResponse.parse({ ok: true, db: "ok" })).toBeTruthy();
@@ -489,6 +562,7 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
     division: null,
     team: null,
     copied: null,
+    staff: null,
   };
   it("invite lookup states", () => {
     const v = {
@@ -498,23 +572,50 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
       orgName: "Chargers",
       leagueName: "HCYFL",
       needsConfirmation: false,
+      role: { key: "org_admin", label: "Admin", needsMfa: true, isAdmin: true },
+      team: null,
     };
     expect(AdminInviteLookupResponse.parse(v)).toEqual(v);
     const w = { ...v, inviter: { kind: "adult", firstName: "Hal" }, needsConfirmation: true };
     expect(AdminInviteLookupResponse.parse(w)).toEqual(w);
-    for (const state of ["invalid", "already_admin", "own_invite"]) {
+    for (const state of ["invalid", "already_admin", "own_invite", "already_on_team"]) {
       expect(AdminInviteLookupResponse.parse({ state })).toEqual({ state });
     }
     expect(AdminInviteLookupResponse.safeParse({ state: "other" }).success).toBe(false);
   });
+  it("invite lookup 'valid' carries the role and team (006)", () => {
+    const v = {
+      state: "valid",
+      inviteId: u(12),
+      inviter: { kind: "adult", firstName: "Dana" },
+      orgName: "Chargers",
+      leagueName: "HCYFL",
+      needsConfirmation: true,
+      role: { key: "coach", label: "Coach", needsMfa: false, isAdmin: false },
+      team: { name: "3rd–4th White", seasonName: "Fall 2027", positionLabel: "Head coach" },
+    };
+    expect(AdminInviteLookupResponse.parse(v)).toEqual(v);
+    const admin = {
+      ...v,
+      role: { key: "org_admin", label: "Admin", needsMfa: true, isAdmin: true },
+      team: null,
+    };
+    expect(AdminInviteLookupResponse.parse(admin)).toEqual(admin);
+    expect(AdminInviteLookupResponse.safeParse({ ...v, role: undefined }).success).toBe(false);
+  });
   it("accept states", () => {
-    for (const state of ["admin", "awaiting_confirmation", "already_admin"]) {
+    for (const state of ["admin", "awaiting_confirmation", "already_admin", "already_on_team"]) {
       expect(AdminInviteAcceptResponse.parse({ state })).toEqual({ state });
     }
     expect(AdminInviteAcceptResponse.safeParse({ state: "valid" }).success).toBe(false);
   });
   it("orgs and org detail", () => {
-    const org = { id: u(20), name: "Chargers", league: { id: u(21), name: "HCYFL" } };
+    const org = {
+      id: u(20),
+      name: "Chargers",
+      league: { id: u(21), name: "HCYFL" },
+      permissions: ["season_setup.read"],
+    };
     expect(OrgsResponse.parse({ orgs: [org] })).toEqual({ orgs: [org] });
     const d = {
       ...org,
@@ -524,16 +625,37 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
       activity: [activity],
       can: { invite: true, leave: false },
       seasons: { today: "2026-12-01", items: [], archivedCount: 0 },
+      permissions: ["staff.read", "staff.manage"],
+      staff: {
+        seasonId: u(40),
+        seasonName: "Fall 2027",
+        roleKey: "coach",
+        count: 5,
+        teamsWithout: 3,
+        teamCount: 8,
+      },
     };
     expect(OrgDetail.parse(d)).toEqual(d);
     expect(OrgDetail.safeParse({ ...d, admins: [{ ...member, secondStep: "x" }] }).success).toBe(
       false,
     );
+    expect(OrgDetail.parse({ ...d, staff: null }).staff).toBeNull();
+    expect(OrgDetail.safeParse({ ...d, permissions: ["staff.everything"] }).success).toBe(false);
+    const { permissions: _p, ...noPermissions } = org;
+    expect(OrgsResponse.safeParse({ orgs: [noPermissions] }).success).toBe(false);
   });
   it("org activity: only org audit actions; actors", () => {
     const r = { items: [activity], nextCursor: null };
     expect(OrgActivityResponse.parse(r)).toEqual(r);
-    expect(ORG_AUDIT_ACTIONS).toHaveLength(32);
+    expect(ORG_AUDIT_ACTIONS).toHaveLength(38);
+    expect(ORG_AUDIT_ACTIONS.slice(-6)).toEqual([
+      "admin_invite.closed_already_on_team",
+      "staff.assigned",
+      "staff.position_changed",
+      "staff.unassigned",
+      "staff.stepped_down",
+      "staff.removed",
+    ]);
     expect(
       OrgActivityResponse.safeParse({
         items: [{ ...activity, action: "child.updated" }],
@@ -561,11 +683,29 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
       }).success,
     ).toBe(false);
     const r = {
-      invite: { ...invite, status: "pending" },
+      invite: { ...invite, status: "pending", roleKey: "org_admin", team: null, position: null },
       inviteUrl: "https://links.example.invalid/a#t=x",
       shareMessage: "Hal invited you",
+      replayed: false,
     };
     expect(AdminInviteCreateResponse.parse(r)).toEqual(r);
+    const replay = { ...r, inviteUrl: null, shareMessage: null, replayed: true };
+    expect(AdminInviteCreateResponse.parse(replay)).toEqual(replay);
+    const staffReq = {
+      id: u(30),
+      inviteeName: "Ashley",
+      contact: { kind: "email", value: "a@x.co" },
+      roleKey: "coach",
+      teamId: u(43),
+      position: "head",
+    };
+    expect(AdminInviteCreateRequest.parse(staffReq)).toEqual(staffReq);
+    expect(AdminInviteCreateRequest.safeParse({ ...staffReq, position: "captain" }).success).toBe(
+      false,
+    );
+    expect(AdminConfirmRequest.parse({})).toEqual({});
+    expect(AdminConfirmRequest.parse({ position: "assistant" })).toEqual({ position: "assistant" });
+    expect(AdminConfirmRequest.safeParse({ position: "head" }).success).toBe(false);
     const s = { inviteUrl: r.inviteUrl, shareMessage: "m", expiresAt: at };
     expect(AdminReshareResponse.parse(s)).toEqual(s);
   });
@@ -578,8 +718,18 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
       accepter: { firstName: "I", lastName: "K", email: "i@x.co" },
       acceptedAt: at,
       expiresAt: at,
+      role: { key: "coach", label: "Coach" },
+      team: { id: u(43), name: "3rd–4th White", seasonName: "Fall 2027", usable: true },
+      position: { key: "head", label: "Head coach", available: false, currentHeadName: "Luis" },
     };
     expect(AdminAcceptance.parse(a)).toEqual(a);
+    const orgRole = {
+      ...a,
+      role: { key: "org_admin", label: "Admin" },
+      team: null,
+      position: null,
+    };
+    expect(AdminAcceptance.parse(orgRole)).toEqual(orgRole);
     const d = { ...member, can: { remove: false, resetSecondStep: false, leave: true } };
     expect(AdminDetail.parse(d)).toEqual(d);
   });
@@ -599,7 +749,31 @@ describe("seasons and divisions [004]", () => {
     version: 1,
     updatedAt: at,
     updatedBy: by,
-    can: { edit: true, archive: true, delete: true, restore: false },
+    can: { edit: true, archive: true, delete: true, restore: false, addStaff: true },
+    staff: [
+      {
+        kind: "member",
+        assignmentId: u(50),
+        adultId: u(51),
+        firstName: "Luis",
+        lastName: "Ortega",
+        roleKey: "coach",
+        position: "head",
+        version: 1,
+        updatedAt: at,
+        updatedBy: by,
+        isMe: false,
+      },
+      {
+        kind: "invite",
+        inviteId: u(52),
+        inviteeName: "Ashley Moore",
+        roleKey: "coach",
+        position: "assistant",
+        status: "pending",
+        expiresAt: at,
+      },
+    ],
   };
   const division = {
     id: u(41),
@@ -634,7 +808,7 @@ describe("seasons and divisions [004]", () => {
     updatedBy: null,
     divisions: [division],
     teamCount: 1,
-    limits: { maxDivisions: 30, maxTeamsPerDivision: 20 },
+    limits: { maxDivisions: 30, maxTeamsPerDivision: 20, maxStaffPerTeam: 6 },
     can: { edit: true, addDivision: true, archive: true, restore: false, delete: false },
   };
   const card = {
@@ -654,6 +828,10 @@ describe("seasons and divisions [004]", () => {
     expect(SeasonDetail.safeParse({ ...detail, sport: "golf" }).success).toBe(false);
     expect(SeasonDetail.safeParse({ ...detail, status: "over" }).success).toBe(false);
     expect(SeasonDetail.safeParse({ ...detail, version: 0 }).success).toBe(false);
+    const hidden = { ...detail, divisions: [{ ...division, teams: [{ ...team, staff: null }] }] };
+    expect(SeasonDetail.parse(hidden)).toEqual(hidden);
+    expect(Team.safeParse({ ...team, staff: undefined }).success).toBe(false);
+    expect(Team.safeParse({ ...team, staff: [{ kind: "member" }] }).success).toBe(false);
     const summary = { today: "2027-09-10", items: [card], archivedCount: 3 };
     expect(SeasonsSummary.parse(summary)).toEqual(summary);
     expect(ArchivedSeasonsResponse.parse({ items: [card] })).toEqual({ items: [card] });
@@ -861,6 +1039,7 @@ describe("org activity with seasons [004]", () => {
     division: { name: "5th" },
     team: null,
     copied: null,
+    staff: null,
   };
   it("accepts the new actions, field changes and range values", () => {
     const items = [

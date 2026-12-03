@@ -297,6 +297,7 @@ describe("[FR-001, spec Edge Cases] refusals by state and by path", () => {
       archive: false,
       delete: false,
       restore: false,
+      addStaff: false,
     });
     const before = await orgAuditCount(w, org.orgId);
     expectError(

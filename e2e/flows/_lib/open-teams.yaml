@@ -1,0 +1,22 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (006). Starts signed in as a coach on Kids; opens the Teams tab. The first open shows the team-alerts ask in place of
+# the stack when push is available and the coach has not answered it (once per adult per phone); it is answered "Not now".
+# Ends on the Teams root.
+- tapOn:
+    id: tab-teams
+- extendedWaitUntil:
+    visible:
+      id: "my-teams-heading|teams-notifications-heading"
+    timeout: 20000
+- runFlow:
+    when:
+      visible:
+        id: teams-notifications-heading
+    commands:
+      - tapOn:
+          id: teams-notifications-not-now
+- extendedWaitUntil:
+    visible:
+      id: my-teams-heading
+    timeout: 15000

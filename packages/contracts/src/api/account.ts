@@ -13,8 +13,10 @@ export const MeResponse = z.object({
   authUserId: Uuid,
   email: z.string(),
   profile: Profile.nullable(),
-  /** Orgs where the caller holds an active admin role, no MFA check needed (002). */
+  /** Orgs in the caller's Admin area, no MFA check needed (002; research R4). */
   admin: z.object({ orgCount: z.number().int().min(0) }),
+  /** 006: `count` = my active team assignments with own_teams.read; `memberOrgCount` = orgs where I hold a team-scoped role. */
+  teams: z.object({ count: z.number().int().min(0), memberOrgCount: z.number().int().min(0) }),
 });
 export type MeResponse = z.infer<typeof MeResponse>;
 

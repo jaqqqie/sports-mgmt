@@ -185,7 +185,7 @@ describe("[US1-5] [FR-002] the 20-team limit counts archived teams", () => {
 });
 
 describe("[US2-1] [US2-5] [SC-003] rows open their views", () => {
-  it("a team row opens that team (the division page it came from stays under it)", async () => {
+  it("a team row opens the team page (the division page it came from stays under it)", async () => {
     const r = await open();
     await pressWhere(r, "division-team-row", /3rd–4th Gold/);
     expect(r.router.lastHref()).toBe(`${divHref(G.g34)}/teams/${TID(2)}`);
@@ -238,7 +238,7 @@ describe("[Edge] an archived season is read-only", () => {
     expect(textOf(r.byTestId("division-page-season"))).toContain("Fall 2026");
   });
 
-  it("[SI-8] its active team rows open the read-only team view", async () => {
+  it("[SI-8] its active team rows open the team page (read-only: an archived season)", async () => {
     const r = await open(newApi(teamsWorld()), G.arch, {}, SID.fall26);
     expect(names(r)).toEqual(["Fall26 Navy"]);
     await pressWhere(r, "division-team-row", /Fall26 Navy/);

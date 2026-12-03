@@ -18,9 +18,12 @@ import type {
   ActivityItem,
   ApiErrorCode,
   ChildDetail,
+  CoachTeamDetail,
   LookupResponse,
   MeResponse,
+  MyTeamsResponse,
   NoticeItem,
+  RoleDefinition,
 } from "@sm/contracts";
 import type { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
@@ -76,6 +79,10 @@ export interface FakeWorld {
   admin?: AdminWorld;
   /** 002: the caller's MFA state (`fake-api/mfa.ts`). */
   mfa?: MfaWorld;
+  /** 006: role definitions (`GET /v1/roles`; retired ones included). Absent: none. (`fake-api/staff.ts`) */
+  roles?: RoleDefinition[];
+  /** 006: the caller's own teams and each team's coach view (`GET /v1/teams`, `GET /v1/teams/{id}`; `fake-api/coach.ts`). */
+  coach?: { teams: MyTeamsResponse; details: Record<string, CoachTeamDetail> };
 }
 
 export interface FakeApi {

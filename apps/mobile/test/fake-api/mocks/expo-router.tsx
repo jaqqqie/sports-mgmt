@@ -54,7 +54,20 @@ export function useFocusEffect(callback: () => (() => void) | undefined) {
   useEffect(() => (focused ? callback() : undefined), [callback, returns, focused]);
 }
 
-export function useScrollToTop() {}
+/** Like react-navigation's: a re-press of the focused tab scrolls the list (`scrollTo({ y: 0 })`) to the top. */
+export function useScrollToTop(ref: {
+  current: { scrollTo?: (o: { y: number; animated: boolean }) => void } | null;
+}) {
+  useEffect(() => {
+    const onRepress = () => ref.current?.scrollTo?.({ y: 0, animated: true });
+    harness.tabRepress.add(onRepress);
+    harness.scrollRefs.add(ref);
+    return () => {
+      harness.tabRepress.delete(onRepress);
+      harness.scrollRefs.delete(ref);
+    };
+  }, [ref]);
+}
 
 export function useNavigation() {
   return {
@@ -121,9 +134,14 @@ export function Link({
 const Passthrough = ({ children }: { children?: ReactNode }) => <>{children}</>;
 const Nothing = () => null;
 /** Renders the header's left button, so tests can press a custom Back; nothing else of the header. */
-const ScreenOptions = ({ options }: { options?: { headerLeft?: () => ReactNode } }) => (
-  <>{options?.headerLeft ? options.headerLeft() : null}</>
-);
+const ScreenOptions = ({
+  options,
+}: {
+  options?: { title?: string; headerLeft?: () => ReactNode };
+}) => {
+  if (options?.title !== undefined) harness.title = options.title;
+  return <>{options?.headerLeft ? options.headerLeft() : null}</>;
+};
 export const Stack = Object.assign(Passthrough, {
   Screen: ScreenOptions,
   Protected: Passthrough,

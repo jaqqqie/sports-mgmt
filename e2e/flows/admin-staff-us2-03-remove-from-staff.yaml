@@ -1,0 +1,118 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US2-5, US2-6] an admin removes a coach from staff from their staff page; the coach, signed in on the same phone, loses the Teams tab"
+tags: [admin, staff, us2]
+---
+# Covers: [US2-5] the staff page shows the name, "Coach", the teams of Fall 2027 with head or assistant and Remove from staff; [US2-6] the confirmation reads "Remove Ray Dawson from staff?" / "Ray Dawson comes off
+#   3rd–4th Gold and 5th Navy."; confirming returns to the Staff page ("Removed Ray Dawson from staff.") and one Activity line says "removed Ray Dawson from staff (was coach of 3rd–4th Gold and 5th Navy)"; Ray, signed in
+#   on this phone before and after, has the Teams tab with two teams first and no Teams tab after. Independent test US2 steps 3 and the closing check.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL
+# divisions and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Ray Dawson (EMAIL2, a coach) is head coach of 3rd-4th Gold and 5th Navy.
+# RUNNER: session link for $EMAIL2 -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-teams.yaml
+- assertVisible:
+    id: my-teams-row
+    text: "3rd.4th Gold, .*"
+- assertVisible:
+    id: my-teams-row
+    text: "5th Navy, .*"
+- runFlow:
+    file: _lib/sign-out.yaml
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/switch-user.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-staff.yaml
+- assertVisible:
+    id: staff-person-row
+    text: "Ray Dawson, .*"
+- tapOn:
+    id: staff-person-row
+    text: "Ray Dawson, .*"
+- extendedWaitUntil:
+    visible:
+      id: staff-member-name
+    timeout: 15000
+- assertVisible:
+    id: staff-member-name
+    text: "Ray Dawson"
+- assertVisible:
+    id: staff-member-roles
+    text: "Coach"
+- assertVisible:
+    id: staff-member-season
+    text: "Fall 2027.*"
+- assertVisible:
+    id: staff-member-team-row
+    text: ".*3rd.4th Gold.*Head coach.*"
+- assertVisible:
+    id: staff-member-team-row
+    text: ".*5th Navy.*Head coach.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-member-remove
+- tapOn:
+    id: staff-member-remove
+- extendedWaitUntil:
+    visible:
+      id: staff-member-remove-dialog
+    timeout: 15000
+- assertVisible: ".*Remove Ray Dawson from staff\\?.*"
+- assertVisible: ".*Ray Dawson comes off 3rd.4th Gold and 5th Navy.*"
+- tapOn:
+    id: staff-member-remove-confirm
+- extendedWaitUntil:
+    visible:
+      id: staff-notice
+    timeout: 20000
+- assertVisible:
+    id: staff-notice
+    text: "Removed Ray Dawson from staff."
+- assertNotVisible:
+    id: staff-person-row
+    text: "Ray Dawson, .*"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+- scrollUntilVisible:
+    timeout: 60000
+    speed: 90
+    visibilityPercentage: 20
+    element:
+      id: org-activity-card
+- assertVisible: ".*You removed Ray Dawson from staff \\(was coach of 3rd.4th Gold and 5th Navy\\).*"
+- runFlow:
+    file: _lib/sign-out.yaml
+# RUNNER: session link for $EMAIL2 -> SESSION_LINK
+- runFlow:
+    file: _lib/switch-user.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- assertVisible:
+    id: tab-kids
+- assertNotVisible:
+    id: tab-teams
+- assertNotVisible:
+    id: tab-admin
+# RUNNER: via the API: Ray holds no coach membership (/v1/me has no teams), his two teams have no coach, and he is off the Staff page.

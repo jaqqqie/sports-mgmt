@@ -52,6 +52,7 @@ export function TeamView({
     divisionStillThere: s?.divisions.some((d) => d.id === divisionId) ?? true,
     orgId,
     seasonId,
+    divisionId,
     leaving,
   });
 

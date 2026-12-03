@@ -34,6 +34,12 @@ export interface Harness {
   /** Whether the rendered screen is the focused one (`setScreenFocused` simulates a screen stacked on top). */
   focused: boolean;
   focusListeners: Set<(focused: boolean) => void>;
+  /** The last `<Stack.Screen options={{ title }} />` the rendered screen set (the native header's title). */
+  title: string | null;
+  /** `useScrollToTop` registrations: calling one is a re-press of the focused tab (it scrolls its list to the top). */
+  tabRepress: Set<() => void>;
+  /** The refs those registrations scroll (a test can put a `scrollTo` spy on `ref.current`). */
+  scrollRefs: Set<{ current: unknown }>;
   /** Actions the screen dispatched on its own navigation (`useNavigation().dispatch`). */
   dispatched: { type: string; payload?: unknown }[];
 }
@@ -49,6 +55,9 @@ export const harness: Harness = {
   stackRoutes: 2,
   focused: true,
   focusListeners: new Set(),
+  title: null,
+  tabRepress: new Set(),
+  scrollRefs: new Set(),
   dispatched: [],
 };
 

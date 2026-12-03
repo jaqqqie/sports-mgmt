@@ -72,13 +72,13 @@ interface Pass {
   contentSize: string;
   match: RegExp;
 }
-const MAIN = /^(us\d|edge|nav|admin-)/;
+const MAIN = /^(us\d|edge|nav|admin-|coach-)/;
 /**
  * Core set (user decision 2026-11-29: the full two-phone run took ~2 h 05 min): the SE runs only the flows
  * where a small screen most often breaks (keyboard over fields, long forms, sheets, scroll-to-tap).
  */
 const SE_SMOKE =
-  /^(us1-01-signin-code|us1-05-add-child|us2-01-invite-share|us2-03-accept-confirm|us3-01-remove|us3-03-handoff|nav-03-child-back-to-kids|nav-04-tab-switch-keeps-stack|admin-us1-01-first-admin-passkey|admin-us2-02-accept-confirm|admin-us3-02-coadmin-reset|admin-seasons-us2-01-copy|admin-teams-us1-01-add)\./;
+  /^(us1-01-signin-code|us1-05-add-child|us2-01-invite-share|us2-03-accept-confirm|us3-01-remove|us3-03-handoff|nav-03-child-back-to-kids|nav-04-tab-switch-keeps-stack|admin-us1-01-first-admin-passkey|admin-us2-02-accept-confirm|admin-us3-02-coadmin-reset|admin-seasons-us2-01-copy|admin-teams-us1-01-add|admin-staff-us1-01-invite-coach|coach-us3-01-teams-tab)\./;
 const ALL = flag("all") || process.env.E2E_ALL === "1";
 const ALL_PASSES: Pass[] = [
   {

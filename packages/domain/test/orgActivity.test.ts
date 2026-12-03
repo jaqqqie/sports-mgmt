@@ -401,3 +401,265 @@ describe("team activity [005 FR-011]", () => {
     );
   });
 });
+
+describe("staff sentences [006 contracts: Org activity]", () => {
+  const dana = { kind: "adult", name: "Dana Whitfield", isMe: false } as const;
+  const luisMe = { kind: "adult", name: "Luis Ortega", isMe: true } as const;
+  const s = (i: Parameters<typeof orgActivitySentence>[0]) => orgActivitySentence(i, ctx);
+  const coach = { key: "coach", label: "Coach" };
+  const head = { key: "head", label: "Head coach" } as const;
+  const assistant = { key: "assistant", label: "Assistant" } as const;
+  const staff = (over: Record<string, unknown> = {}) => ({
+    role: coach,
+    position: head,
+    swappedWith: null,
+    teams: [],
+    noTeam: false,
+    isAdminRole: false,
+    hasPositions: true,
+    scope: "team" as "org" | "team",
+    ...over,
+  });
+  const base = {
+    actor: dana,
+    subject: { name: "Ashley Moore" },
+    team: { name: "3rd–4th White" },
+    season: { name: "Fall 2027" },
+  } as const;
+
+  it("invites to a team role name the position, team and season", () => {
+    expect(s({ ...base, action: "admin_invite.created", staff: staff() })).toBe(
+      "Dana Whitfield invited Ashley Moore to be head coach of 3rd–4th White (Fall 2027)",
+    );
+    expect(
+      s({
+        ...base,
+        actor: { kind: "adult", name: "Ashley Moore", isMe: false },
+        action: "admin_invite.accepted",
+        staff: staff(),
+      }),
+    ).toBe(
+      "Ashley Moore accepted the invite to be head coach of 3rd–4th White (Fall 2027) and is waiting for confirmation",
+    );
+    expect(s({ ...base, action: "admin_invite.confirmed", staff: staff() })).toBe(
+      "Ashley Moore joined as head coach of 3rd–4th White (Fall 2027)",
+    );
+    expect(
+      s({
+        ...base,
+        team: null,
+        season: null,
+        action: "admin_invite.confirmed",
+        staff: staff({ position: null, noTeam: true }),
+      }),
+    ).toBe("Ashley Moore joined as a coach");
+    expect(s({ ...base, action: "admin_invite.rejected", staff: staff() })).toBe(
+      "Dana Whitfield declined to add Ashley Moore as head coach of 3rd–4th White (Fall 2027)",
+    );
+  });
+  it("002 invite sentences are unchanged when staff is null, or an admin role", () => {
+    for (const st of [
+      null,
+      undefined,
+      staff({ role: { key: "org_admin", label: "Admin" }, position: null, isAdminRole: true }),
+    ]) {
+      expect(
+        s({
+          actor: dana,
+          action: "admin_invite.created",
+          subject: { name: "Mia Moore" },
+          staff: st,
+        }),
+      ).toBe("Dana Whitfield invited Mia Moore to be an admin");
+      expect(
+        s({
+          actor: dana,
+          action: "admin_invite.revoked",
+          subject: { name: "Mia Moore" },
+          staff: st,
+        }),
+      ).toBe("Dana Whitfield cancelled the admin invite for Mia Moore");
+      expect(
+        s({
+          actor: dana,
+          action: "admin_invite.confirmed",
+          subject: { name: "Mia Moore" },
+          staff: st,
+        }),
+      ).toBe("Dana Whitfield confirmed Mia Moore as an admin");
+    }
+  });
+  it("revoked, declined and re-shared use the role noun", () => {
+    expect(s({ ...base, action: "admin_invite.revoked", staff: staff() })).toBe(
+      "Dana Whitfield cancelled the coach invite for Ashley Moore",
+    );
+    expect(s({ actor: dana, action: "admin_invite.declined", staff: staff() })).toBe(
+      "Dana Whitfield declined a coach invite",
+    );
+    expect(s({ actor: dana, action: "admin_invite.link_reissued", staff: staff() })).toBe(
+      "Dana Whitfield shared a coach invite link again",
+    );
+  });
+  it("already on the team", () => {
+    expect(
+      s({
+        ...base,
+        actor: { kind: "adult", name: "Ashley Moore", isMe: false },
+        action: "admin_invite.closed_already_on_team",
+        staff: staff(),
+      }),
+    ).toBe("Ashley Moore opened a coach invite for 3rd–4th White and was already on the team");
+  });
+  it("assigned", () => {
+    const t = { team: { name: "5th Navy" }, season: { name: "Fall 2027" } };
+    expect(
+      s({
+        actor: dana,
+        subject: { name: "Ray Dawson" },
+        ...t,
+        action: "staff.assigned",
+        staff: staff(),
+      }),
+    ).toBe("Dana Whitfield added Ray Dawson as head coach of 5th Navy (Fall 2027)");
+    expect(
+      s({
+        actor: dana,
+        subject: { name: "Kendra Price" },
+        team: { name: "3rd–4th Navy" },
+        season: { name: "Fall 2027" },
+        action: "staff.assigned",
+        staff: staff({ position: assistant }),
+      }),
+    ).toBe("Dana Whitfield added Kendra Price as assistant of 3rd–4th Navy (Fall 2027)");
+  });
+  it("position changed, with and without a swap", () => {
+    const t = { team: { name: "3rd–4th Navy" }, season: { name: "Fall 2027" } };
+    expect(
+      s({
+        actor: dana,
+        subject: { name: "Kendra Price" },
+        ...t,
+        action: "staff.position_changed",
+        staff: staff({ swappedWith: { name: "Luis Ortega", position: assistant } }),
+      }),
+    ).toBe(
+      "Dana Whitfield made Kendra Price head coach of 3rd–4th Navy (Fall 2027); Luis Ortega is now an assistant",
+    );
+    expect(
+      s({
+        actor: dana,
+        subject: { name: "Luis Ortega" },
+        ...t,
+        action: "staff.position_changed",
+        staff: staff({ position: assistant }),
+      }),
+    ).toBe("Dana Whitfield made Luis Ortega assistant of 3rd–4th Navy (Fall 2027)");
+  });
+  it("unassigned and stepped down", () => {
+    const t = { team: { name: "3rd–4th Navy" }, season: { name: "Fall 2027" } };
+    expect(
+      s({
+        actor: dana,
+        subject: { name: "Kendra Price" },
+        ...t,
+        action: "staff.unassigned",
+        staff: staff(),
+      }),
+    ).toBe("Dana Whitfield removed Kendra Price from 3rd–4th Navy (Fall 2027)");
+    expect(
+      s({
+        actor: luisMe,
+        subject: { name: "Luis Ortega" },
+        ...t,
+        action: "staff.stepped_down",
+        staff: staff(),
+      }),
+    ).toBe("You stepped down from 3rd–4th Navy (Fall 2027)");
+    expect(
+      s({
+        actor: { kind: "adult", name: "Luis Ortega", isMe: false },
+        ...t,
+        action: "staff.stepped_down",
+        staff: staff(),
+      }),
+    ).toBe("Luis Ortega stepped down from 3rd–4th Navy (Fall 2027)");
+  });
+  it("removed from staff, with and without teams", () => {
+    const subject = { name: "Ray Dawson" };
+    expect(
+      s({
+        actor: dana,
+        subject,
+        action: "staff.removed",
+        staff: staff({ position: null, teams: [{ name: "3rd–4th Gold" }, { name: "5th Navy" }] }),
+      }),
+    ).toBe("Dana Whitfield removed Ray Dawson from staff (was coach of 3rd–4th Gold and 5th Navy)");
+    expect(
+      s({
+        actor: dana,
+        subject,
+        action: "staff.removed",
+        staff: staff({
+          role: { key: "team_manager", label: "Team manager" },
+          hasPositions: false,
+          position: null,
+          teams: [{ name: "5th Navy" }],
+        }),
+      }),
+    ).toBe("Dana Whitfield removed Ray Dawson from staff (was team manager of 5th Navy)");
+    expect(
+      s({ actor: dana, subject, action: "staff.removed", staff: staff({ position: null }) }),
+    ).toBe("Dana Whitfield removed Ray Dawson from staff");
+  });
+  it("an org-scoped role names no team (scope from role data, not the key)", () => {
+    const registrar = {
+      role: { key: "registrar", label: "Registrar" },
+      position: null,
+      hasPositions: false,
+      scope: "org",
+    };
+    const subject = { name: "Pat Lee" };
+    const org = (action: string) => s({ actor: dana, subject, action, staff: staff(registrar) });
+    expect(org("admin_invite.created")).toBe("Dana Whitfield invited Pat Lee to be registrar");
+    expect(org("admin_invite.accepted")).toBe(
+      "Dana Whitfield accepted the invite to be registrar and is waiting for confirmation",
+    );
+    expect(org("admin_invite.confirmed")).toBe("Pat Lee joined as registrar");
+    expect(org("admin_invite.rejected")).toBe(
+      "Dana Whitfield declined to add Pat Lee as registrar",
+    );
+    expect(org("staff.removed")).toBe("Dana Whitfield removed Pat Lee from staff (was registrar)");
+  });
+  it("a positional role reads with its own words, not 'coached'", () => {
+    expect(
+      s({
+        actor: dana,
+        subject: { name: "Ray Dawson" },
+        action: "staff.removed",
+        staff: staff({
+          role: { key: "manager", label: "Team manager" },
+          position: null,
+          teams: [{ name: "5th Navy" }, { name: "6th Red" }],
+        }),
+      }),
+    ).toBe(
+      "Dana Whitfield removed Ray Dawson from staff (was team manager of 5th Navy and 6th Red)",
+    );
+  });
+  it("fallbacks: someone, a team, no season parenthesis", () => {
+    expect(s({ actor: dana, action: "staff.assigned", staff: staff() })).toBe(
+      "Dana Whitfield added someone as head coach of a team",
+    );
+    expect(s({ actor: dana, action: "admin_invite.created", staff: staff() })).toBe(
+      "Dana Whitfield invited someone to be head coach of a team",
+    );
+    expect(
+      s({
+        actor: dana,
+        subject: { name: "Ray Dawson" },
+        action: "staff.unassigned",
+        staff: staff(),
+      }),
+    ).toBe("Dana Whitfield removed Ray Dawson from a team");
+  });
+});

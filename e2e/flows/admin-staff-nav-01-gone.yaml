@@ -1,0 +1,135 @@
+appId: com.example.sportsmgmt.e2e
+name: "[nav] a coach's team page when they come off the team or off staff while it is open; an admin's coach sheet when someone else swapped first"
+tags: [admin, coach, staff, nav, edge]
+---
+# Covers: navigation contract: (a) Ray Dawson has 3rd–4th Gold open and an admin takes him off it: the next action shows "You're no longer on this team." and returns to Teams (he still has 5th Navy); (b) he has 5th Navy open
+#   and is removed from staff: "You're no longer a coach of 5th Navy." and Teams shows its empty state; (c) Hal has Kendra Price's sheet open on 3rd–4th Navy and Ida makes Kendra head coach first: his Make head coach is
+#   refused with "Ida Admin changed this a moment ago. Here's what's saved now." and the sheet shows the current state. The coach's page learns of the change when his next request is refused, so (a) and (b) tap
+#   Step down from this team and confirm. UNVERIFIED until a run: where the two "no longer" messages show (the plan announces them; the flow expects them in the Teams notice).
+# RUNNER: seed: league HCYFL, org Chargers; Ida (Ida Admin, harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL
+# divisions and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Luis Ortega (head) and Kendra Price (assistant) coach 3rd-4th Navy. Ray Dawson (EMAIL2, a coach) is head coach of 3rd-4th Gold and 5th Navy.
+# RUNNER: session link for $EMAIL2 -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- runFlow:
+    file: _lib/open-teams.yaml
+- tapOn:
+    id: my-teams-row
+    text: "3rd.4th Gold, .*"
+- extendedWaitUntil:
+    visible:
+      id: coach-team-heading
+    timeout: 15000
+# RUNNER: via the API, as Ida: take Ray Dawson off 3rd-4th Gold (it is open on his phone).
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: coach-team-step-down
+- tapOn:
+    id: coach-team-step-down
+- extendedWaitUntil:
+    visible:
+      id: coach-team-step-down-dialog
+    timeout: 15000
+- tapOn:
+    id: coach-team-step-down-confirm
+- extendedWaitUntil:
+    visible:
+      id: my-teams-heading
+    timeout: 20000
+- assertVisible:
+    id: my-teams-notice
+    text: "You're no longer on this team."
+- assertNotVisible:
+    id: my-teams-row
+    text: "3rd.4th Gold.*"
+- tapOn:
+    id: my-teams-row
+    text: "5th Navy, .*"
+- extendedWaitUntil:
+    visible:
+      id: coach-team-heading
+    timeout: 15000
+# RUNNER: via the API, as Ida: remove Ray Dawson from staff (5th Navy is open on his phone).
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: coach-team-step-down
+- tapOn:
+    id: coach-team-step-down
+- extendedWaitUntil:
+    visible:
+      id: coach-team-step-down-dialog
+    timeout: 15000
+- tapOn:
+    id: coach-team-step-down-confirm
+- extendedWaitUntil:
+    visible:
+      id: my-teams-heading
+    timeout: 20000
+- assertVisible:
+    id: my-teams-notice
+    text: "You're no longer a coach of 5th Navy."
+- assertVisible:
+    id: my-teams-empty
+- runFlow:
+    file: _lib/sign-out.yaml
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/switch-user.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
+- tapOn:
+    id: tab-admin
+- runFlow:
+    file: _lib/mfa-passkey-setup.yaml
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+- runFlow:
+    file: _lib/open-team.yaml
+    env:
+      SEASON: "Fall 2027.*"
+      DIVISION: "3rd.4th.*"
+      TEAM: "3rd.4th Navy"
+- tapOn:
+    id: team-staff-row
+    text: "Kendra Price · Assistant"
+- extendedWaitUntil:
+    visible:
+      id: staff-sheet-title
+    timeout: 15000
+- assertVisible:
+    id: staff-sheet-make-head
+# RUNNER: via the API, as Ida: make Kendra Price head coach of 3rd-4th Navy (Luis Ortega becomes the assistant) while Hal's sheet is open.
+- tapOn:
+    id: staff-sheet-make-head
+- extendedWaitUntil:
+    visible:
+      id: staff-swap-dialog
+    timeout: 15000
+- tapOn:
+    id: staff-swap-confirm
+- extendedWaitUntil:
+    visible:
+      id: staff-sheet-conflict
+    timeout: 20000
+- assertVisible:
+    id: staff-sheet-conflict
+    text: ".*Ida Admin changed this a moment ago.*Here's what's saved now.*"
+- assertVisible:
+    id: staff-sheet-make-assistant
+- tapOn:
+    id: staff-sheet-close
+# RUNNER: via the API: 3rd-4th Navy has Kendra Price as head and Luis Ortega as assistant (Hal's stale swap changed nothing more).

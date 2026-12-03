@@ -36,3 +36,20 @@ export const CursorQuery = z.object({
 export type CursorQuery = z.infer<typeof CursorQuery>;
 
 export const IdParam = (key: string) => z.object({ [key]: Uuid });
+
+// Shapes shared by seasons.ts, admin.ts and staff.ts, kept here so those files don't import each other in a cycle (006).
+export const SeasonStatus = z.enum(["upcoming", "current", "ended"]);
+export type SeasonStatus = z.infer<typeof SeasonStatus>;
+
+export const ChangedBy = z.object({ name: z.string(), isMe: z.boolean() });
+export type ChangedBy = z.infer<typeof ChangedBy>;
+
+export const AdminInviteRow = z.object({
+  inviteId: Uuid,
+  inviteeName: z.string(),
+  status: z.enum(["pending", "awaiting_confirmation"]),
+  expiresAt: IsoDateTime,
+  /** "Sports app team" for the operator. */
+  inviterName: z.string(),
+});
+export type AdminInviteRow = z.infer<typeof AdminInviteRow>;

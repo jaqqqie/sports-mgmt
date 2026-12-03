@@ -4,6 +4,7 @@
  * missing. Order of refusals (contracts/api.md): not an active admin of that org -> 404 not_found; admin without a
  * fresh check -> 403 mfa_required; then the action's own errors. Tests-first: routes and 002 migrations are missing.
  */
+import { randomUUID } from "node:crypto";
 import { MfaStatus, OrgsResponse } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
@@ -13,6 +14,7 @@ import {
   addDivision,
   addTeam,
   ageMfaCheck,
+  coachUser,
   createOrg,
   createSeason,
   divisionBody,
@@ -23,6 +25,7 @@ import {
   seasonBody,
   setUpFirstAdmin,
   teamBody,
+  teamStaffUrl,
   totpCode,
 } from "./_util.js";
 import { createWorld, readStackEnv } from "./setup.js";
@@ -46,6 +49,13 @@ interface Scene {
   divisionId: string;
   /** 005: a team of that division, made by the owner */
   teamId: string;
+  /**
+   * 006: the staff routes' targets. `buildScene` fills placeholders (the gate refuses before any target is looked up);
+   * the coach-caller test replaces them with a real coach's ids.
+   */
+  staffAssignmentId: string;
+  staffAdultId: string;
+  staffMembershipId: string;
 }
 /** A fresh org per case (an org holds at most 10 admins plus open invites): owner, a checked ally, two open invites. */
 async function buildScene(): Promise<Scene> {
@@ -73,6 +83,9 @@ async function buildScene(): Promise<Scene> {
     seasonId: season.id,
     divisionId,
     teamId: (withTeam.divisions[0] as { teams: { id: string }[] }).teams[0]?.id as string,
+    staffAssignmentId: randomUUID(),
+    staffAdultId: randomUUID(),
+    staffMembershipId: randomUUID(),
   };
 }
 
@@ -223,6 +236,55 @@ const ROUTES: Route[] = [
     method: "POST",
     path: (s) => `/v1/admin/orgs/${s.orgId}/seasons/${s.seasonId}/teams/${s.teamId}/delete`,
     body: { expectedVersion: 1 },
+  },
+  // 006 (SC-004, FR-007, FR-008): the staff routes and a coach invite, with valid bodies so only the gate can refuse them
+  {
+    name: "create coach invite",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/invites`,
+    body: {
+      id: "00000000-0000-4000-8000-0000000000d1",
+      inviteeName: "Gate Coach",
+      contact: { kind: "email", value: "gate.coach@example.test" },
+      roleKey: "coach",
+      teamId: "00000000-0000-4000-8000-0000000000d2",
+      position: "assistant",
+    },
+  },
+  { name: "staff page", method: "GET", path: (s) => `/v1/admin/orgs/${s.orgId}/staff` },
+  {
+    name: "person page",
+    method: "GET",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/people/${s.staffAdultId}`,
+  },
+  {
+    name: "assign staff",
+    method: "POST",
+    path: (s) => teamStaffUrl(s.orgId, s.seasonId, s.teamId),
+    body: {
+      id: "00000000-0000-4000-8000-0000000000d3",
+      adultId: "00000000-0000-4000-8000-0000000000d4",
+      roleKey: "coach",
+      position: "assistant",
+    },
+  },
+  {
+    name: "change position",
+    method: "POST",
+    path: (s) => `${teamStaffUrl(s.orgId, s.seasonId, s.teamId)}/${s.staffAssignmentId}/position`,
+    body: { expectedVersion: 1, position: "assistant", expectedHeadAssignmentId: null },
+  },
+  {
+    name: "remove from team",
+    method: "POST",
+    path: (s) => `${teamStaffUrl(s.orgId, s.seasonId, s.teamId)}/${s.staffAssignmentId}/remove`,
+    body: { expectedVersion: 1 },
+  },
+  {
+    name: "remove from staff",
+    method: "POST",
+    path: (s) => `/v1/admin/orgs/${s.orgId}/memberships/${s.staffMembershipId}/remove-from-staff`,
+    body: { expectedAssignmentIds: [] },
   },
 ];
 
@@ -494,5 +556,61 @@ describe("[SC-005, ADR 0011] a check done only against gotrue does not count", (
       (await phone.post("/v1/mfa/verify", { ...ch2, code: totpCode(enrolled.totp.secret) })).status,
     ).toBe(200);
     expect((await phone.get(`/v1/admin/orgs/${org.orgId}`)).status).toBe(200);
+  });
+});
+
+describe("[SC-004, FR-007, US3-5] a coach caller is refused on every route, with real ids, and nothing changes", () => {
+  it("every admin route is 404 not_found (the list is 200 and empty); the org's rows are exactly as they were", async () => {
+    const scene = await buildScene();
+    const sw = { org: { orgId: scene.orgId } as never, seasonId: scene.seasonId };
+    const coach = await coachUser(w, scene.owner, sw, scene.teamId, "head", "gate-coach");
+    const real: Scene = {
+      ...scene,
+      staffAssignmentId: coach.assignmentId,
+      staffAdultId: coach.coach.userId,
+      staffMembershipId: coach.membershipId,
+    };
+    const staffSnapshot = async () =>
+      JSON.stringify([
+        await snapshot(scene),
+        await w.sql(
+          "select id, membership_id, position::text, status::text, version from app.team_assignment where organization_id = $1 order by id",
+          [scene.orgId],
+        ),
+        await w.sql(
+          "select id, role, status::text from app.membership where organization_id = $1 order by id",
+          [scene.orgId],
+        ),
+      ]);
+    const before = await staffSnapshot();
+    for (const r of ROUTES) {
+      const res = await coach.coach.request(
+        r.method,
+        r.path(real),
+        r.body === undefined ? {} : { json: r.body },
+      );
+      if (r.name === "list orgs") {
+        expect(parsed(res, 200, OrgsResponse).orgs, r.name).toEqual([]);
+        continue;
+      }
+      expectError(res, 404, "not_found");
+      expect(JSON.stringify(res.body), r.name).not.toContain(scene.orgId);
+    }
+    expect(await staffSnapshot(), "nothing half-applied").toBe(before);
+    // a coach is not an admin for the tab, and the second step is not theirs to set up
+    expect(
+      (await coach.coach.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount,
+    ).toBe(0);
+    expectError(await coach.coach.post("/v1/mfa/challenge"), 403, "not_admin");
+  });
+
+  it("positive control: the checked owner uses the new routes on the same scene", async () => {
+    const scene = await buildScene();
+    const sw = { org: { orgId: scene.orgId } as never, seasonId: scene.seasonId };
+    const coach = await coachUser(w, scene.owner, sw, scene.teamId, "head", "gate-ctl");
+    expect((await scene.owner.get(`/v1/admin/orgs/${scene.orgId}/staff`)).status).toBe(200);
+    expect(
+      (await scene.owner.get(`/v1/admin/orgs/${scene.orgId}/people/${coach.coach.userId}`)).status,
+    ).toBe(200);
   });
 });

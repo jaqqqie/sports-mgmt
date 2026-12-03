@@ -2,39 +2,25 @@ import {
   type AdminAcceptance,
   type AdminDetail,
   type AdminInviteLookupResponse,
-  type AdminInviteRow,
   type AdminRow,
   ORG_AUDIT_ACTIONS,
   type OrgActivityItem,
   type OrgActivityResponse,
   type OrgDetail,
   type OrgSummary,
+  type StaffInviteRow,
+  type TeamPosition,
 } from "@sm/contracts";
 import { ApiProblem } from "../../middleware/errors.js";
 import type { Tx } from "../pool.js";
+import { permissionsIn } from "./authz.js";
 import { type Cursor, encodeCursor, MICROS_FORMAT } from "./cursor.js";
-import { seasonsSummary } from "./seasons.js";
+import { openInviteRows, readInvite, toAdminInviteRow } from "./invite-rows.js";
+import { orgToday, seasonsSummary } from "./seasons.js";
+import { staffSummary } from "./staff.js";
 
 /** Admins plus open invites per org (FR-018). The database enforces it; the page only reports it. */
 export const MAX_ADMINS_AND_INVITES = 10;
-const OPERATOR_NAME = "Sports app team";
-
-// ---------------------------------------------------------------------------------------------------------------
-// The gate (contracts/api.md "Order of refusals on admin routes")
-// ---------------------------------------------------------------------------------------------------------------
-
-/**
- * Not an active admin of the org -> 404 `not_found` (existence never revealed); admin without a fresh check ->
- * 403 `mfa_required`. The commands repeat both checks themselves (data-model §5.1); this gate is for the plain
- * SELECT routes, where RLS would otherwise answer an unchecked admin with zero rows.
- */
-export async function requireOrgAdminMfa(tx: Tx, orgId: string): Promise<void> {
-  const rows = await tx<{ is_admin: boolean; fresh: boolean }[]>`
-    select authz.is_org_admin(${orgId}::uuid) as is_admin, authz.mfa_fresh() as fresh`;
-  const r = rows[0];
-  if (!r?.is_admin) throw ApiProblem.of("not_found");
-  if (!r.fresh) throw ApiProblem.of("mfa_required");
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Invitee side
@@ -48,6 +34,13 @@ interface LookupRow {
   org_name: string | null;
   league_name: string | null;
   needs_confirmation: boolean | null;
+  role_key: string | null;
+  role_label: string | null;
+  role_needs_mfa: boolean | null;
+  role_is_admin: boolean | null;
+  team_name: string | null;
+  season_name: string | null;
+  position_label: string | null;
 }
 
 /** FR-014: only a valid link reveals anything. Every other state is a bare state. */
@@ -55,14 +48,17 @@ export async function lookupAdminInvite(
   tx: Tx,
   tokenHash: Buffer,
 ): Promise<AdminInviteLookupResponse> {
-  const rows = await tx<LookupRow[]>`select * from app.lookup_admin_invite(${tokenHash}::bytea)`;
+  const rows = await tx<LookupRow[]>`
+    select l.*, app.role_is_admin(l.role_key) as role_is_admin from app.lookup_admin_invite(${tokenHash}::bytea) l`;
   const r = rows[0];
   if (
     r?.state === "valid" &&
     r.invite_id &&
     r.org_name !== null &&
     r.league_name !== null &&
-    r.needs_confirmation !== null
+    r.needs_confirmation !== null &&
+    r.role_key !== null &&
+    r.role_label !== null
   ) {
     const inviter =
       r.inviter_kind === "operator"
@@ -75,9 +71,20 @@ export async function lookupAdminInvite(
       orgName: r.org_name,
       leagueName: r.league_name,
       needsConfirmation: r.needs_confirmation,
+      role: {
+        key: r.role_key,
+        label: r.role_label,
+        needsMfa: r.role_needs_mfa === true,
+        isAdmin: r.role_is_admin === true,
+      },
+      team:
+        r.team_name !== null && r.season_name !== null
+          ? { name: r.team_name, seasonName: r.season_name, positionLabel: r.position_label }
+          : null,
     };
   }
   if (r?.state === "already_admin") return { state: "already_admin" };
+  if (r?.state === "already_on_team") return { state: "already_on_team" };
   if (r?.state === "own_invite") return { state: "own_invite" };
   return { state: "invalid" };
 }
@@ -85,12 +92,14 @@ export async function lookupAdminInvite(
 export async function acceptAdminInvite(
   tx: Tx,
   tokenHash: Buffer,
-): Promise<"admin" | "awaiting_confirmation" | "already_admin"> {
+): Promise<"admin" | "awaiting_confirmation" | "already_admin" | "already_on_team"> {
   const rows = await tx<
     { state: string }[]
   >`select app.accept_admin_invite(${tokenHash}::bytea) as state`;
   const s = rows[0]?.state;
-  return s === "admin" || s === "already_admin" ? s : "awaiting_confirmation";
+  return s === "admin" || s === "already_admin" || s === "already_on_team"
+    ? s
+    : "awaiting_confirmation";
 }
 
 export async function declineAdminInvite(tx: Tx, tokenHash: Buffer): Promise<void> {
@@ -102,24 +111,31 @@ export async function declineAdminInvite(tx: Tx, tokenHash: Buffer): Promise<voi
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
- * `GET /v1/admin/orgs`: not an admin anywhere -> `[]`; an admin without a fresh check -> 403 (an empty list
- * would be ambiguous). RLS limits the rows to my orgs and my leagues.
+ * `GET /v1/admin/orgs`: no admin-area permission anywhere -> `[]`; some held but none usable (no fresh second
+ * step) -> 403 (an empty list would be ambiguous). Only the orgs where I hold an admin-area permission are listed.
  */
 export async function listOrgs(tx: Tx): Promise<OrgSummary[]> {
-  const gate = await tx<{ roles: number; fresh: boolean }[]>`
-    select (select count(*)::int from authz.my_admin_org_ids()) as roles, authz.mfa_fresh() as fresh`;
+  const gate = await tx<{ held: number; usable: number }[]>`
+    select (select count(*)::int from authz.my_admin_area_org_ids()) as held,
+           (select count(*)::int from authz.my_admin_area_org_ids_mfa()) as usable`;
   const g = gate[0];
-  if (!g || g.roles === 0) return [];
-  if (!g.fresh) throw ApiProblem.of("mfa_required");
+  if (!g || g.held === 0) return [];
+  if (g.usable === 0) throw ApiProblem.of("mfa_required");
   const rows = await tx<{ id: string; name: string; league_id: string; league_name: string }[]>`
     select o.id, o.name, l.id as league_id, l.name as league_name
       from app.organization o join app.league l on l.id = o.league_id
+     where o.id in (select authz.my_admin_area_org_ids())
      order by o.name, o.id`;
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    league: { id: r.league_id, name: r.league_name },
-  }));
+  const out: OrgSummary[] = [];
+  for (const r of rows) {
+    out.push({
+      id: r.id,
+      name: r.name,
+      league: { id: r.league_id, name: r.league_name },
+      permissions: await permissionsIn(tx, r.id),
+    });
+  }
+  return out;
 }
 
 interface AdminRowDb {
@@ -142,7 +158,10 @@ const toAdminRow = (r: AdminRowDb): AdminRow => ({
   secondStep: r.has_factor ? "set_up" : "not_set_up",
 });
 
-/** Names only, never contact details (FR-024). Active admins of the org, sorted by first and last name. */
+/**
+ * Names only, never contact details (FR-024). Active members of the org in an admin role (fact F4: the Admins
+ * card never lists coaches), sorted by first and last name.
+ */
 async function adminRows(tx: Tx, orgId: string, membershipId?: string): Promise<AdminRowDb[]> {
   const only = membershipId ? tx`and m.id = ${membershipId}::uuid` : tx``;
   return tx<AdminRowDb[]>`
@@ -150,50 +169,8 @@ async function adminRows(tx: Tx, orgId: string, membershipId?: string): Promise<
            (m.adult_id = authz.current_adult_id()) as is_me, m.started_at,
            exists (select 1 from app.mfa_factor f where f.adult_id = m.adult_id and f.status = 'active') as has_factor
       from app.membership m join app.adult a on a.id = m.adult_id
-     where m.organization_id = ${orgId}::uuid and m.status = 'active' ${only}
+     where m.organization_id = ${orgId}::uuid and m.status = 'active' and app.role_is_admin(m.role) ${only}
      order by a.first_name, a.last_name, m.id`;
-}
-
-interface InviteRowDb {
-  id: string;
-  invitee_name: string;
-  status: "pending" | "awaiting_confirmation";
-  expires_at: Date;
-  inviter_name: string | null;
-  inviter_kind: "adult" | "operator";
-}
-
-export async function openInviteRows(tx: Tx, orgId: string): Promise<AdminInviteRow[]> {
-  const rows = await tx<InviteRowDb[]>`
-    select i.id, i.invitee_name, i.effective_status as status, i.inviter_kind,
-           case when i.effective_status = 'awaiting_confirmation' then i.acceptance_expires_at else i.expires_at end as expires_at,
-           coalesce((select a.first_name || ' ' || a.last_name from app.adult a where a.id = i.invited_by_adult_id),
-                    (select e.actor_display_name from audit.entry e
-                      where e.invite_id = i.id and e.action = 'admin_invite.created' limit 1)) as inviter_name
-      from app.admin_invite_v i
-     where i.organization_id = ${orgId}::uuid
-       and i.effective_status in ('pending', 'awaiting_confirmation')
-     order by i.created_at, i.id`;
-  return rows.map(toInviteRow);
-}
-
-function toInviteRow(r: InviteRowDb): AdminInviteRow {
-  return {
-    inviteId: r.id,
-    inviteeName: r.invitee_name,
-    status: r.status,
-    expiresAt: r.expires_at.toISOString(),
-    inviterName: r.inviter_kind === "operator" ? OPERATOR_NAME : (r.inviter_name ?? "An admin"),
-  };
-}
-
-/** One invite as the pending row the app shows after creating it. */
-export async function readInviteRow(tx: Tx, inviteId: string): Promise<AdminInviteRow> {
-  const rows = await tx<InviteRowDb[]>`
-    select i.id, i.invitee_name, i.effective_status as status, i.inviter_kind, i.expires_at,
-           (select a.first_name || ' ' || a.last_name from app.adult a where a.id = i.invited_by_adult_id) as inviter_name
-      from app.admin_invite_v i where i.id = ${inviteId}::uuid`;
-  return toInviteRow(rows[0] as InviteRowDb);
 }
 
 export async function myFirstName(tx: Tx): Promise<string> {
@@ -202,7 +179,11 @@ export async function myFirstName(tx: Tx): Promise<string> {
   return rows[0]?.first_name ?? "";
 }
 
-/** The org page (5A). The caller has passed `requireOrgAdminMfa`. Null when the org row is not readable. */
+/**
+ * The org page (5A). The caller has passed `requireAdminArea`. Each section comes back only with its permission
+ * (usable now); without it the section is empty (`[]`, no seasons), so 002 and 004 code keeps its types and the app
+ * hides the card by `permissions`. Null when the org row is not readable.
+ */
 export async function getOrgDetail(tx: Tx, orgId: string): Promise<OrgDetail | null> {
   const orgs = await tx<{ id: string; name: string; league_id: string; league_name: string }[]>`
     select o.id, o.name, l.id as league_id, l.name as league_name
@@ -210,9 +191,13 @@ export async function getOrgDetail(tx: Tx, orgId: string): Promise<OrgDetail | n
      where o.id = ${orgId}::uuid`;
   const org = orgs[0];
   if (!org) return null;
-  const admins = (await adminRows(tx, orgId)).map(toAdminRow);
-  const openInvites = await openInviteRows(tx, orgId);
-  const activity = (await listOrgActivity(tx, orgId, 5, null)).items;
+  const permissions = await permissionsIn(tx, orgId);
+  const has = (p: (typeof permissions)[number]) => permissions.includes(p);
+  const admins = has("staff.read") ? (await adminRows(tx, orgId)).map(toAdminRow) : [];
+  const openInvites = has("staff.read")
+    ? (await openInviteRows(tx, orgId, "admin")).map(toAdminInviteRow)
+    : [];
+  const activity = has("activity.read") ? (await listOrgActivity(tx, orgId, 5, null)).items : [];
   const used = admins.length + openInvites.length;
   return {
     id: org.id,
@@ -222,8 +207,18 @@ export async function getOrgDetail(tx: Tx, orgId: string): Promise<OrgDetail | n
     openInvites,
     limits: { maxAdminsAndInvites: MAX_ADMINS_AND_INVITES, used },
     activity,
-    can: { invite: used < MAX_ADMINS_AND_INVITES, leave: admins.length > 1 },
-    seasons: await seasonsSummary(tx, orgId),
+    can: {
+      invite: has("staff.manage") && used < MAX_ADMINS_AND_INVITES,
+      leave: has("staff.manage") && admins.length > 1,
+    },
+    seasons: has("season_setup.read")
+      ? await seasonsSummary(tx, orgId)
+      : { today: await orgToday(tx, orgId), items: [], archivedCount: 0 },
+    permissions,
+    staff:
+      has("staff.read") && has("season_setup.read")
+        ? await staffSummary(tx, orgId, await orgToday(tx, orgId))
+        : null,
   };
 }
 
@@ -243,6 +238,21 @@ export async function requireMembershipInOrg(
   if ((await membershipOrgId(tx, membershipId)) !== orgId) throw ApiProblem.of("not_found");
 }
 
+/**
+ * The membership must belong to the org in the path and be in an admin role, else it looks like any unknown id (404):
+ * a coach's membership id is not an admin page (contracts/api.md "The gate").
+ */
+export async function requireAdminMembershipInOrg(
+  tx: Tx,
+  orgId: string,
+  membershipId: string,
+): Promise<void> {
+  const rows = await tx<{ one: number }[]>`
+    select 1 as one from app.membership m
+     where m.id = ${membershipId}::uuid and m.organization_id = ${orgId}::uuid and app.role_is_admin(m.role)`;
+  if (rows.length === 0) throw ApiProblem.of("not_found");
+}
+
 export async function getAdminDetail(
   tx: Tx,
   orgId: string,
@@ -251,16 +261,18 @@ export async function getAdminDetail(
   const row = (await adminRows(tx, orgId, membershipId))[0];
   if (!row) return null;
   const count = await tx<{ n: number }[]>`
-    select count(*)::int as n from app.membership
-     where organization_id = ${orgId}::uuid and status = 'active'`;
+    select count(*)::int as n from app.membership m
+     where m.organization_id = ${orgId}::uuid and m.status = 'active' and app.role_is_admin(m.role)`;
   const activeAdmins = count[0]?.n ?? 0;
+  const permissions = await permissionsIn(tx, orgId);
   const base = toAdminRow(row);
   return {
     ...base,
     can: {
-      remove: !base.isMe,
-      resetSecondStep: !base.isMe && base.secondStep === "set_up",
-      leave: base.isMe && activeAdmins > 1,
+      remove: permissions.includes("staff.manage") && !base.isMe,
+      resetSecondStep:
+        permissions.includes("admin_mfa.manage") && !base.isMe && base.secondStep === "set_up",
+      leave: permissions.includes("staff.manage") && base.isMe && activeAdmins > 1,
     },
   };
 }
@@ -273,28 +285,45 @@ export async function createAdminInvite(
   tx: Tx,
   input: {
     orgId: string;
+    /** The client's id (a retry is a replay); null for 002's callers, which have none. */
+    id: string | null;
     inviteeName: string;
     contactKind: "email" | "phone";
     contactValue: string;
     tokenHash: Buffer;
+    roleKey: string | undefined;
+    teamId: string | undefined;
+    position: TeamPosition | undefined;
   },
-): Promise<{ invite: AdminInviteRow; inviterFirstName: string }> {
-  const rows = await tx<{ id: string }[]>`
-    select app.create_admin_invite(${input.orgId}::uuid, ${input.inviteeName}::text,
-                                   ${input.contactKind}::app.contact_kind, ${input.contactValue}::text,
-                                   ${input.tokenHash}::bytea) as id`;
-  const invite = await readInviteRow(tx, (rows[0] as { id: string }).id);
-  return { invite, inviterFirstName: await myFirstName(tx) };
+): Promise<{
+  invite: StaffInviteRow;
+  role: { label: string; isAdmin: boolean };
+  inviterFirstName: string;
+  replayed: boolean;
+}> {
+  const rows = await tx<{ invite_id: string; replayed: boolean }[]>`
+    select invite_id, replayed from app.create_admin_invite(
+      ${input.orgId}::uuid, ${input.id}::uuid, ${input.inviteeName}::text,
+      ${input.contactKind}::app.contact_kind, ${input.contactValue}::text, ${input.tokenHash}::bytea,
+      ${input.roleKey ?? null}::text, ${input.teamId ?? null}::uuid,
+      ${input.position ?? null}::app.team_position)`;
+  const r = rows[0] as { invite_id: string; replayed: boolean };
+  const { invite, role } = await readInvite(tx, r.invite_id);
+  return { invite, role, inviterFirstName: await myFirstName(tx), replayed: r.replayed };
 }
 
 export async function reshareAdminInvite(
   tx: Tx,
   inviteId: string,
   tokenHash: Buffer,
-): Promise<{ expiresAt: string; inviterFirstName: string }> {
+): Promise<{
+  expiresAt: string;
+  inviterFirstName: string;
+  role: { label: string; isAdmin: boolean };
+}> {
   await tx`select app.reshare_admin_invite(${inviteId}::uuid, ${tokenHash}::bytea)`;
-  const invite = await readInviteRow(tx, inviteId);
-  return { expiresAt: invite.expiresAt, inviterFirstName: await myFirstName(tx) };
+  const { invite, role } = await readInvite(tx, inviteId);
+  return { expiresAt: invite.expiresAt, inviterFirstName: await myFirstName(tx), role };
 }
 
 export async function revokeAdminInvite(tx: Tx, inviteId: string): Promise<void> {
@@ -313,6 +342,16 @@ interface AcceptanceRow {
   accepter_email: string;
   accepted_at: Date;
   acceptance_expires_at: Date;
+  role_key: string;
+  role_label: string;
+  team_id: string | null;
+  team_name: string | null;
+  season_name: string | null;
+  team_usable: boolean | null;
+  position: TeamPosition | null;
+  position_label: string | null;
+  position_available: boolean | null;
+  current_head_name: string | null;
 }
 
 /** The one place an accepter's sign-in email is shown to others (FR-016, FR-024). */
@@ -336,13 +375,36 @@ export async function getAdminAcceptance(
     },
     acceptedAt: r.accepted_at.toISOString(),
     expiresAt: r.acceptance_expires_at.toISOString(),
+    role: { key: r.role_key, label: r.role_label },
+    team:
+      r.team_id !== null && r.team_name !== null
+        ? {
+            id: r.team_id,
+            name: r.team_name,
+            seasonName: r.season_name ?? "",
+            usable: r.team_usable === true,
+          }
+        : null,
+    position:
+      r.position !== null
+        ? {
+            key: r.position,
+            label: r.position_label ?? r.position,
+            available: r.position_available !== false,
+            currentHeadName: r.current_head_name,
+          }
+        : null,
   };
 }
 
 /** Returns the new membership id. */
-export async function confirmAdminAcceptance(tx: Tx, inviteId: string): Promise<string> {
+export async function confirmAdminAcceptance(
+  tx: Tx,
+  inviteId: string,
+  position: "assistant" | undefined,
+): Promise<string> {
   const rows = await tx<{ id: string }[]>`
-    select app.confirm_admin_acceptance(${inviteId}::uuid) as id`;
+    select app.confirm_admin_acceptance(${inviteId}::uuid, ${position ?? null}::app.team_position) as id`;
   return (rows[0] as { id: string }).id;
 }
 
@@ -384,6 +446,9 @@ interface ActivityRow {
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
   subject_name: string | null;
+  role_has_positions: boolean | null;
+  role_is_admin: boolean | null;
+  role_scope: "org" | "team" | null;
 }
 
 const KNOWN_ACTIONS: ReadonlySet<string> = new Set(ORG_AUDIT_ACTIONS);
@@ -404,6 +469,7 @@ function methodOf(r: ActivityRow): OrgActivityItem["method"] {
 }
 
 function toActivityItem(r: ActivityRow): OrgActivityItem {
+  const staff = staffParts(r);
   const renamed = r.action === "org.renamed" || r.action === "league.renamed";
   return {
     id: r.id,
@@ -422,8 +488,74 @@ function toActivityItem(r: ActivityRow): OrgActivityItem {
         ? teamChanges(r)
         : seasonChanges(r),
     method: methodOf(r),
-    ...teamParts(r),
-    ...seasonParts(r),
+    ...teamAndSeason(r, staff),
+    staff,
+  };
+}
+
+/** The team and season of the action: 004/005's for their own entries, the payload snapshots for staff entries. */
+function teamAndSeason(
+  r: ActivityRow,
+  staff: OrgActivityItem["staff"],
+): Pick<OrgActivityItem, "team" | "season" | "division" | "copied"> {
+  if (staff === null) return { ...teamParts(r), ...seasonParts(r) };
+  const team = r.after?.team;
+  const teamName =
+    team && typeof team === "object" ? asText((team as { name?: unknown }).name) : null;
+  const seasonName = asText(r.after?.seasonName);
+  return {
+    team: teamName === null ? null : { name: teamName },
+    season: seasonName === null ? null : { name: seasonName },
+    division: null,
+    copied: null,
+  };
+}
+
+const isPositionKey = (v: unknown): v is TeamPosition => v === "head" || v === "assistant";
+
+function labelled(v: unknown): { key: string; label: string } | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as { key?: unknown; label?: unknown };
+  return typeof o.key === "string" && typeof o.label === "string"
+    ? { key: o.key, label: o.label }
+    : null;
+}
+
+function positionOf(v: unknown): { key: TeamPosition; label: string } | null {
+  const p = labelled(v);
+  return p && isPositionKey(p.key) ? { key: p.key, label: p.label } : null;
+}
+
+/**
+ * Staff entries (006, contracts/api.md "Org activity"): null for actions whose payload has no `role` (002's invite
+ * entries read as the admin role). The labels are the snapshots in the payload, so history keeps a renamed or
+ * retired role's words (FR-006); `hasPositions`, `isAdminRole` and `scope` are the role's own data (never its name, FR-003), snapshotted in the payload
+ * at write time (history survives a role edit, FR-006) with the current definition as the fallback for older entries.
+ */
+function staffParts(r: ActivityRow): OrgActivityItem["staff"] {
+  const role = labelled(r.after?.role) ?? labelled(r.before?.role);
+  if (role === null) return null;
+  const swap = r.after?.swappedWith;
+  const swapped =
+    swap && typeof swap === "object" ? (swap as { name?: unknown; position?: unknown }) : null;
+  const swappedPosition = swapped ? positionOf(swapped.position) : null;
+  const removed =
+    r.action === "staff.removed" && Array.isArray(r.after?.teams) ? r.after.teams : [];
+  return {
+    role,
+    position: positionOf(r.after?.position),
+    swappedWith:
+      swapped && typeof swapped.name === "string" && swappedPosition
+        ? { name: swapped.name, position: swappedPosition }
+        : null,
+    teams: removed.flatMap((t) => {
+      const name = t && typeof t === "object" ? asText((t as { name?: unknown }).name) : null;
+      return name === null ? [] : [{ name }];
+    }),
+    noTeam: r.action === "admin_invite.confirmed" && r.after?.teamArchived === true,
+    isAdminRole: r.role_is_admin === true,
+    hasPositions: r.role_has_positions === true,
+    scope: r.role_scope === "org" ? "org" : "team",
   };
 }
 
@@ -563,7 +695,16 @@ export async function listOrgActivity(
                where x.actor_adult_id = e.subject_adult_id and x.organization_ids @> array[${orgId}::uuid]
                order by x.id desc limit 1),
              (select i.invitee_name from app.admin_invite_v i where i.id = e.invite_id),
-             e.after ->> 'inviteeName') as subject_name
+             e.after ->> 'inviteeName') as subject_name,
+           coalesce((e.after -> 'role' ->> 'hasPositions')::boolean, (e.before -> 'role' ->> 'hasPositions')::boolean,
+             (select (x.head_label is not null) from app.role x
+               where x.key = coalesce(e.after -> 'role' ->> 'key', e.before -> 'role' ->> 'key'))) as role_has_positions,
+           coalesce((e.after -> 'role' ->> 'isAdmin')::boolean, (e.before -> 'role' ->> 'isAdmin')::boolean,
+             (select app.role_is_admin(x.key) from app.role x
+               where x.key = coalesce(e.after -> 'role' ->> 'key', e.before -> 'role' ->> 'key'))) as role_is_admin,
+           coalesce(e.after -> 'role' ->> 'scope', e.before -> 'role' ->> 'scope',
+             (select x.scope::text from app.role x
+               where x.key = coalesce(e.after -> 'role' ->> 'key', e.before -> 'role' ->> 'key'))) as role_scope
       from audit.entry e
      where e.organization_ids @> array[${orgId}::uuid] ${after}
      order by e.occurred_at desc, e.id desc

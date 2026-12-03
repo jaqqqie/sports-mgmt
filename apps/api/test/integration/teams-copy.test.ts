@@ -187,7 +187,13 @@ describe("[US4 independent test, US4-3, US4-4, FR-008] copy-create with and with
         expect(sourceIds.has(t.id), `${t.name} is a new row`).toBe(false);
         expect(t.divisionId).toBe(d.id);
         expect(t).toMatchObject({ version: 1, archived: null, updatedBy: { isMe: true } });
-        expect(t.can).toEqual({ edit: true, archive: true, delete: true, restore: false });
+        expect(t.can).toEqual({
+          edit: true,
+          archive: true,
+          delete: true,
+          restore: false,
+          addStaff: true,
+        });
       }
     // a fresh read says the same, and the source is exactly as it was
     expect(await seasonDetail(admin, o, copy.id)).toEqual(copy);

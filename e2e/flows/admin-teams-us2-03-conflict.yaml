@@ -34,6 +34,12 @@ tags: [admin, teams, us2, edge]
     text: "5th Navy"
 - extendedWaitUntil:
     visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn:
+    id: team-page-edit
+- extendedWaitUntil:
+    visible:
       id: team-name
     timeout: 15000
 - tapOn:
@@ -64,6 +70,11 @@ tags: [admin, teams, us2, edge]
     commands:
       - tapOn:
           id: discard-confirm
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn: "Back"
 - extendedWaitUntil:
     visible:
       id: division-page-heading

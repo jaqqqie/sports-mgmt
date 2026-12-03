@@ -15,7 +15,10 @@ import {
   type SeasonCreateRequest,
   SeasonDetail,
   type SeasonUpdateRequest,
+  StaffPage,
   type TeamCreateRequest,
+  type TeamPosition,
+  type TeamStaffEntry,
 } from "@sm/contracts";
 import { SoftAuthenticator, totpCode } from "@sm/test-authenticator";
 import { expect } from "vitest";
@@ -279,11 +282,14 @@ export async function inviteCoAdmin(
     201,
     AdminInviteCreateResponse,
   );
+  // The link and message are null only on a replay (006); this helper always creates.
+  const { inviteUrl, shareMessage } = out;
+  if (inviteUrl === null || shareMessage === null) throw new Error("expected a new invite link");
   return {
     inviteId: out.invite.inviteId,
-    token: tokenFromAdminInviteUrl(out.inviteUrl),
-    url: out.inviteUrl,
-    message: out.shareMessage,
+    token: tokenFromAdminInviteUrl(inviteUrl),
+    url: inviteUrl,
+    message: shareMessage,
   };
 }
 
@@ -617,4 +623,275 @@ export function teamIdOf(season: SeasonDetail, name: string): string {
   const row = season.divisions.flatMap((d) => d.teams).find((t) => t.name === name);
   expect(row, `team ${name} is on the season page`).toBeDefined();
   return (row as { id: string }).id;
+}
+
+// ===================================================================================================================
+// 006: staff and coaches over HTTP (contracts/api.md). Everything goes through the public API; the helpers assert
+// the success status, so a test about a refusal calls `actor.post(...)` itself. Additive: nothing above changed.
+// ===================================================================================================================
+
+/** The spec's Fall 2027 world (specs/006-staff-roles/spec.md "User Scenarios"): four divisions, eight teams. */
+export const STAFF_TEAMS = [
+  ["K\u20132nd", "K\u20132nd Navy"],
+  ["K\u20132nd", "K\u20132nd Gold"],
+  ["3rd\u20134th", "3rd\u20134th Navy"],
+  ["3rd\u20134th", "3rd\u20134th Gold"],
+  ["3rd\u20134th", "3rd\u20134th White"],
+  ["5th", "5th Navy"],
+  ["5th", "5th Gold"],
+  ["6th", "6th Navy"],
+] as const;
+
+export interface StaffWorld {
+  org: Org;
+  admin: Actor;
+  mfa: MfaSetup;
+  seasonId: string;
+  seasonName: string;
+  /** team name -> team id, every team of the spec's example world */
+  team: Record<string, string>;
+  /** division name -> division id */
+  division: Record<string, string>;
+}
+
+/**
+ * A fresh org with one MFA-checked admin and the spec's Fall 2027 season: divisions K-2nd, 3rd-4th, 5th, 6th and the
+ * eight teams of STAFF_TEAMS, no staff. Fall 2027 is upcoming for the org's today (2026-12 and later until 2027-08-03).
+ */
+export async function staffWorld(
+  w: World,
+  tag: string,
+  over: Partial<SeasonCreateRequest> = {},
+): Promise<StaffWorld> {
+  const { org, admin, mfa } = await newAdminOrg(w, tag);
+  const season = await createSeason(admin, org.orgId, { name: "Fall 2027", ...over });
+  let page = season;
+  // The spec writes the divisions with an en dash ("3rd\u20134th"); HCYFL_DIVISIONS uses a hyphen.
+  for (const d of HCYFL_DIVISIONS)
+    page = await addDivision(admin, org.orgId, season.id, {
+      ...d,
+      name: d.name.replace("-", "\u2013"),
+    });
+  const division: Record<string, string> = {};
+  for (const d of page.divisions) division[d.name] = d.id;
+  const team: Record<string, string> = {};
+  for (const [div, name] of STAFF_TEAMS) {
+    page = await addTeam(admin, org.orgId, season.id, division[div] as string, { name });
+    team[name] = teamIdOf(page, name);
+  }
+  return {
+    org,
+    admin,
+    mfa,
+    seasonId: season.id,
+    seasonName: season.name,
+    team,
+    division,
+  };
+}
+
+/** `…/seasons/:seasonId/teams/:teamId/staff` */
+export const teamStaffUrl = (orgId: string, seasonId: string, teamId: string) =>
+  `/v1/admin/orgs/${orgId}/seasons/${seasonId}/teams/${teamId}/staff`;
+
+/** A team's staff list as the admin's season page shows it (head, assistants, then invites). */
+export async function teamStaffOf(
+  admin: Actor,
+  orgId: string,
+  seasonId: string,
+  teamId: string,
+): Promise<TeamStaffEntry[]> {
+  const page = await seasonDetail(admin, orgId, seasonId);
+  const t = page.divisions.flatMap((d) => d.teams).find((x) => x.id === teamId);
+  expect(t, "the team is on the season page").toBeDefined();
+  return (t as { staff: TeamStaffEntry[] | null }).staff ?? [];
+}
+
+/** GET …/staff as an admin (the season is FR-015's choice unless given). */
+export async function staffPageOf(admin: Actor, orgId: string, seasonId?: string) {
+  return parsed(
+    await admin.get(`/v1/admin/orgs/${orgId}/staff`, { query: { seasonId } }),
+    200,
+    StaffPage,
+  );
+}
+
+/**
+ * POST …/invites with the coach role and a team; asserts 201. The id is client-chosen (FR-022) unless given.
+ * `invitee` supplies the contact (its e-mail), as in `inviteCoAdmin`; the name defaults to the invitee's.
+ */
+export async function inviteCoach(
+  inviter: Actor,
+  orgId: string,
+  teamId: string,
+  invitee: { email: string; firstName?: string; lastName?: string },
+  opts: { position?: TeamPosition; name?: string; roleKey?: string; id?: string } = {},
+): Promise<{ inviteId: string; token: string; url: string; message: string }> {
+  const out = parsed(
+    await inviter.post(`/v1/admin/orgs/${orgId}/invites`, {
+      id: opts.id ?? randomUUID(),
+      inviteeName:
+        opts.name ??
+        (invitee.firstName === undefined
+          ? "Coach Invitee"
+          : `${invitee.firstName} ${invitee.lastName ?? "Coach"}`),
+      contact: { kind: "email", value: invitee.email },
+      roleKey: opts.roleKey ?? "coach",
+      teamId,
+      position: opts.position ?? "assistant",
+    }),
+    201,
+    AdminInviteCreateResponse,
+  );
+  const { inviteUrl, shareMessage } = out;
+  if (inviteUrl === null || shareMessage === null) throw new Error("expected a new invite link");
+  return {
+    inviteId: out.invite.inviteId,
+    token: tokenFromAdminInviteUrl(inviteUrl),
+    url: inviteUrl,
+    message: shareMessage,
+  };
+}
+
+/** The invitee opens the link and accepts; asserts 200 and returns the state (`awaiting_confirmation` for a staff role). */
+export async function acceptAs(invitee: Actor, token: string): Promise<string> {
+  const res = await invitee.post("/v1/admin-invites/accept", { token });
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return AdminInviteAcceptResponse.parse(res.body).state;
+}
+
+/**
+ * POST …/teams/:teamId/staff as an admin with a client id; asserts 201 and returns the whole season page.
+ * `adultId` must be an adult already on staff (or an admin, SI-19). The role defaults to the coach role.
+ */
+export async function assignStaff(
+  admin: Actor,
+  orgId: string,
+  seasonId: string,
+  teamId: string,
+  adultId: string,
+  position: TeamPosition | null,
+  opts: { roleKey?: string; id?: string } = {},
+): Promise<SeasonDetail> {
+  return parsed(
+    await admin.post(teamStaffUrl(orgId, seasonId, teamId), {
+      id: opts.id ?? randomUUID(),
+      adultId,
+      roleKey: opts.roleKey ?? "coach",
+      position,
+    }),
+    201,
+    SeasonDetail,
+  );
+}
+
+export interface CoachUser {
+  coach: Actor;
+  inviteId: string;
+  /** the team assignment the confirmation made */
+  assignmentId: string;
+  /** the coach membership, as the Staff page lists it */
+  membershipId: string;
+}
+
+/**
+ * A new signed-in adult who is made a coach of `teamId` the way production does: the admin invites, the adult accepts,
+ * the admin confirms. `tag` makes the sign-in label unique. Returns the ids the later steps need.
+ */
+export async function coachUser(
+  w: World,
+  admin: Actor,
+  sw: Pick<StaffWorld, "org" | "seasonId">,
+  teamId: string,
+  position: TeamPosition,
+  tag: string,
+  opts: { firstName?: string; lastName?: string; roleKey?: string } = {},
+): Promise<CoachUser> {
+  const coach = await w.signIn(
+    `${tag}-${letters(4)}`,
+    opts.firstName === undefined
+      ? {}
+      : {
+          profile: {
+            firstName: opts.firstName,
+            lastName: opts.lastName ?? "Coach",
+            phone: `+1512555${String(Math.floor(1000 + Math.random() * 9000))}`,
+          },
+        },
+  );
+  const roleKey = opts.roleKey ?? "coach";
+  const inv = await inviteCoach(admin, sw.org.orgId, teamId, coach, { position, roleKey });
+  expect(await acceptAs(coach, inv.token)).toBe("awaiting_confirmation");
+  const conf = await admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`);
+  expect(conf.status, JSON.stringify(conf.body)).toBe(200);
+  const entry = (await teamStaffOf(admin, sw.org.orgId, sw.seasonId, teamId)).find(
+    (e) => e.kind === "member" && e.adultId === coach.userId,
+  );
+  expect(entry, "the confirmed coach is on the team").toBeDefined();
+  const page = await staffPageOf(admin, sw.org.orgId, sw.seasonId);
+  const person = page.people.find((p) => p.adultId === coach.userId);
+  const membership = person?.memberships.find((m) => m.roleKey === roleKey);
+  expect(membership, "the coach has a membership on the Staff page").toBeDefined();
+  return {
+    coach,
+    inviteId: inv.inviteId,
+    assignmentId: (entry as { assignmentId: string }).assignmentId,
+    membershipId: (membership as { membershipId: string }).membershipId,
+  };
+}
+
+/** The conflict body of a 409 (contracts/api.md, D-I4): `error.conflict` (`EditConflict`). */
+export function conflictBody(body: unknown) {
+  return (
+    body as {
+      error: {
+        conflict?: {
+          changedBy?: { name: string; isMe: boolean } | null;
+          changedAt?: string;
+          current?: SeasonDetail;
+        };
+      };
+    }
+  ).error.conflict;
+}
+
+/**
+ * `ops.define_role` as the owner (the operator's function, data-model 7.4). The role key is unique per call unless
+ * given, because role definitions are platform-wide and the database is not reset between runs. Defaults: a
+ * team-scoped, invitable role without positions holding `own_teams.read`, no MFA.
+ */
+export async function defineTestRole(
+  w: World,
+  over: {
+    key?: string;
+    label?: string;
+    pluralLabel?: string;
+    description?: string;
+    needsMfa?: boolean;
+    scope?: "org" | "team";
+    invitable?: boolean;
+    head?: string | null;
+    assistant?: string | null;
+    sortOrder?: number;
+    permissions?: string[];
+  } = {},
+): Promise<string> {
+  const roleKey = over.key ?? `tr_${letters(8)}`;
+  await w.sql(
+    "select ops.define_role($1, $2, $3, $4, $5, $6::app.role_scope, $7, $8, $9, $10::smallint, $11::app.permission_key[])",
+    [
+      roleKey,
+      over.label ?? "Team manager",
+      over.pluralLabel ?? "Team managers",
+      over.description ?? "Sees the teams they manage.",
+      over.needsMfa ?? false,
+      over.scope ?? "team",
+      over.invitable ?? true,
+      over.head ?? null,
+      over.assistant ?? null,
+      over.sortOrder ?? 100,
+      over.permissions ?? ["own_teams.read"],
+    ],
+  );
+  return roleKey;
 }

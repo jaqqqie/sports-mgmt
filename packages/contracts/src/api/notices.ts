@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CursorQuery, IsoDateTime, Relationship, Uuid } from "./common.js";
 import { MfaMethod } from "./mfa.js";
+import { TeamPosition } from "./staff.js";
 
 export const NOTICE_KINDS = [
   "child_updated",
@@ -30,6 +31,12 @@ export const NOTICE_KINDS = [
   "admin_mfa_locked_out",
   "org_renamed",
   "league_renamed",
+  "staff_confirmed",
+  "staff_assigned",
+  "staff_position_changed",
+  "staff_unassigned",
+  "staff_removed",
+  "staff_invite_rejected",
 ] as const;
 export const NoticeKind = z.enum(NOTICE_KINDS);
 export type NoticeKind = z.infer<typeof NoticeKind>;
@@ -50,6 +57,14 @@ export const NoticeParams = z.strictObject({
   newName: z.string().optional(),
   method: MfaMethod.optional(),
   actorKind: z.enum(["adult", "operator"]).optional(),
+  roleLabel: z.string().optional(),
+  teamName: z.string().optional(),
+  seasonName: z.string().optional(),
+  positionLabel: z.string().optional(),
+  /** The place's key, so the app never tells head from assistant by its label. Absent on older notices. */
+  position: TeamPosition.nullable().optional(),
+  /** True when the notice is about the admin role. Absent on older notices: 002's sentence. */
+  isAdminRole: z.boolean().optional(),
 });
 export type NoticeParams = z.infer<typeof NoticeParams>;
 
@@ -62,6 +77,9 @@ export const NoticeTarget = z.discriminatedUnion("type", [
     organizationId: Uuid,
     inviteId: Uuid,
   }),
+  /** 006: computed at read time; the app opens (tabs)/teams/[teamId] or (tabs)/teams. */
+  z.object({ type: z.literal("my_team"), teamId: Uuid }),
+  z.object({ type: z.literal("my_teams") }),
   z.object({ type: z.literal("none") }),
 ]);
 export type NoticeTarget = z.infer<typeof NoticeTarget>;

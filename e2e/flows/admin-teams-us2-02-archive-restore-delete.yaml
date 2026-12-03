@@ -34,6 +34,12 @@ tags: [admin, teams, us2]
     text: "5th Gold"
 - extendedWaitUntil:
     visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn:
+    id: team-page-edit
+- extendedWaitUntil:
+    visible:
       id: team-name
     timeout: 15000
 - scrollUntilVisible:
@@ -49,13 +55,16 @@ tags: [admin, teams, us2]
 - assertVisible: "Archive 5th Gold?"
 - tapOn:
     id: team-archive-confirm
+# Archive goes back to the team page (006); Back returns to the division page.
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn: "Back"
 - extendedWaitUntil:
     visible:
       id: division-page-heading
     timeout: 15000
-- assertVisible:
-    id: division-page-notice
-    text: "Archived 5th Gold."
 - assertNotVisible:
     id: division-team-row
     text: "5th Gold"
@@ -94,6 +103,15 @@ tags: [admin, teams, us2]
 - tapOn:
     id: archived-team-row
     text: "5th Gold"
+# The archived list opens the team page (006): its coaches are read-only; Edit team reaches the read-only view and Restore team.
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- assertNotVisible:
+    id: team-staff-add
+- tapOn:
+    id: team-page-edit
 - extendedWaitUntil:
     visible:
       id: team-view-heading
@@ -111,6 +129,12 @@ tags: [admin, teams, us2]
       id: team-restore
 - tapOn:
     id: team-restore
+# Restore goes back to the team page (006), then the archived list, then the division page.
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn: "Back"
 - extendedWaitUntil:
     visible:
       id: archived-teams-title
@@ -138,6 +162,12 @@ tags: [admin, teams, us2]
 - tapOn:
     id: division-team-row
     text: "5th White"
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- tapOn:
+    id: team-page-edit
 - extendedWaitUntil:
     visible:
       id: team-name

@@ -28,7 +28,7 @@ select is(tests.err_as(p.persona, c.sql), '42501', format('[FR-003] %s cannot ex
     ('org_overview',        'select * from ops.org_overview(gen_random_uuid())')
   ) c(name, sql)
  order by p.persona, c.name;
-select is(tests.err_as('sm_operator', $$select app.create_admin_invite(tests.org_id('Rams'), 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), '42501',
+select is(tests.err_as('sm_operator', $$select app.create_admin_invite(tests.org_id('Rams'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), '42501',
   '[FR-003, data-model 002 §1] the operator role cannot call app.* commands (no usage on app)');
 select is(tests.err_as('sm_operator', $$select count(*) from app.organization$$) || '/' || tests.err_as('sm_operator', $$select count(*) from audit.entry$$)
           || '/' || tests.err_as('sm_operator', $$select authz.mfa_fresh()$$), '42501/42501/42501',
@@ -131,7 +131,7 @@ select is(tests.err_as('sm_operator', $$select ops.remove_admin(tests.membership
 select is(tests.err_as('sm_operator', $$select ops.remove_admin(gen_random_uuid())$$), 'SM001', '[FR-004] a membership that does not exist: SM001');
 select is(tests.err_as('sm_operator', $$select ops.remove_admin(tests.membership_id('jon', 'Mustangs'))$$), 'none',
   '[FR-004, FR-017] the operator may take away the LAST admin (an adult cannot: SM018)');
-select is(tests.q($$select count(*) from app.membership where organization_id = tests.org_id('Mustangs') and status = 'active'$$) || '/'
+select is(tests.q($$select count(*) from app.membership where organization_id = tests.org_id('Mustangs') and status = 'active' and role = 'org_admin'$$) || '/'
           || tests.q($$select count(*) from app.organization where id = tests.org_id('Mustangs')$$), '0/1', '[FR-017, Edge: every admin gone] the org stays, with no admin');
 select is(tests.deferred_err($$select 1$$), 'none', '[FR-017, data-model 002 §5.2] the deferred backstop trigger lets the operator''s removal commit');
 select is(tests.err_as('sm_operator', $$select ops.create_admin_invite(tests.org_id('Mustangs'), 'newfirst', 'email', 'newfirst@invite.example.test', tests.admin_token('newfirst'))$$), 'none',

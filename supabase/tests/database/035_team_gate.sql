@@ -46,6 +46,10 @@ create function tests.gate_setup(p_scenario text) returns void
 language plpgsql as $fn$
 begin
   perform tests.become_owner();
+  -- 006: ida coaches K–2nd Navy, so delete_team would refuse with SM032 (team_has_staff). The gate is what this file tests, so the
+  -- state of every try is "no staff on the team" (the refusal itself is tested in 069 and 067).
+  update app.team_assignment set status = 'ended', ended_at = now(), ended_by_adult_id = tests.uid('hal'), ended_reason = 'removed'
+   where status = 'active' and team_id = tests.team_id('Chargers', 'Fall 2027', 'K–2nd Navy');
   case p_scenario
     when 'control' then null;
     when 'reset' then
@@ -101,14 +105,14 @@ select is(tests.q($$select count(*) from tests.gate_cmds('Chargers', 'K–2nd', 
   '[FR-009] the table below drives 5 team commands and 1 read');
 select is(tests.qrows($$select n from unnest(array['add_team','update_team','archive_team','restore_team','delete_team']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = n
-                                             and p.prosrc like '%require_org_admin_mfa%')$$), '<none>',
-  '[FR-009, data-model 005 §6.2] each of the five commands starts with app.require_org_admin_mfa (and each exists)');
+                                             and p.prosrc like '%app.require_permission(p_org, %season_setup.manage%)%')$$), '<none>',
+  '[FR-009, data-model 005 §6.2, 006 §7.2] each of the five commands starts with app.require_permission(p_org, ''season_setup.manage'') (and each exists)');
 select is(tests.qrows($$select c.relname from pg_policy pol join pg_class c on c.oid = pol.polrelid
                          where c.relname = 'team' and c.relnamespace = 'app'::regnamespace
-                           and pg_get_expr(pol.polqual, pol.polrelid) !~ 'my_admin_org_ids_mfa'$$)
+                           and pg_get_expr(pol.polqual, pol.polrelid) !~ 'my_org_ids_with'$$)
           || '/' || tests.q($$select count(*) from pg_policy pol join pg_class c on c.oid = pol.polrelid
                                where c.relname = 'team' and c.relnamespace = 'app'::regnamespace$$), '<none>/1',
-  '[FR-009, data-model 005 §4] team has exactly one policy, built from authz.my_admin_org_ids_mfa (no clause without the check)');
+  '[FR-009, data-model 005 §4] team has exactly one policy, built from authz.my_org_ids_with (season_setup.read; no clause without the check)');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 1. Refused: SM016 for the admin whose check is not fresh; reads are empty

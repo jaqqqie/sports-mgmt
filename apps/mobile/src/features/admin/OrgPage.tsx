@@ -1,13 +1,16 @@
+import type { OrgDetail } from "@sm/contracts";
 import { Stack, useRouter, useScrollToTop } from "expo-router";
-import { type ComponentRef, useRef, useState } from "react";
+import { type ComponentRef, type RefObject, useRef, useState } from "react";
 import type { ScrollView } from "react-native";
-import { useFocusWhenReady } from "@/a11y/focus";
+import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
 import { useOriginBack } from "@/features/notices/useOriginBack";
 import { SeasonsCard } from "@/features/seasons/SeasonsCard";
+import { useRoles } from "@/features/staff/useRoles";
+import { staffRowText } from "@/features/staff/wording";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
-import { Button, Card, Heading, Screen, Text } from "@/ui";
+import { Button, Card, Heading, ListItem, Screen, Text } from "@/ui";
 import { ActivityCard } from "./ActivityCard";
 import { AdminsCard } from "./AdminsCard";
 import { InviteRowActions } from "./InviteRowActions";
@@ -23,16 +26,34 @@ import { useOrg } from "./useAdminQueries";
 export function OrgPage({ orgId, root = false }: { orgId: string; root?: boolean }) {
   const router = useRouter();
   const org = useOrg(orgId);
+  const { query: rolesQuery, roles, invitable } = useRoles();
+  // The role the Admins card and the backup-admin card invite: an invitable, current, org-scoped admin role, from the
+  // role definitions (never a key typed here). None offered: the buttons are hidden.
+  const adminRole = invitable.find((r) => r.scope === "org" && r.isAdmin);
+  const inviteAdmin = adminRole
+    ? () =>
+        router.push({
+          pathname: "/(tabs)/admin/[orgId]/invite",
+          params: { orgId, roleKey: adminRole.key },
+        })
+    : undefined;
   const originBack = useOriginBack(orgId);
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [sheetInviteId, setSheetInviteId] = useState<string | null>(null);
   useFocusWhenReady(headingRef, org.isSuccess);
   useScrollToTop(scrollRef);
+  // Back from the Staff page focuses its row; back from anything else leaves focus where the system puts it (002).
+  const staffRowRef = useRef<ComponentRef<typeof ListItem>>(null);
+  const noFallback = useRef<unknown>(null);
+  const rememberOpener = useReturnFocus(noFallback as RefObject<unknown>);
   useRefreshOnFocus(org.refetch);
 
   const data = org.data;
   const sheetInvite = data?.openInvites.find((i) => i.inviteId === sheetInviteId) ?? null;
+  // Cards show by permission, never by role (FR-003).
+  const can = (permission: OrgDetail["permissions"][number]) =>
+    data?.permissions.includes(permission) ?? false;
   return (
     <Screen scroll scrollRef={scrollRef}>
       {root ? <StatusBarSpacer /> : null}
@@ -46,61 +67,79 @@ export function OrgPage({ orgId, root = false }: { orgId: string; root?: boolean
           <Text tone="muted" testID="org-league">
             {data.league.name}
           </Text>
-          {data.admins.length === 1 && data.openInvites.length === 0 && data.can.invite ? (
+          {can("staff.manage") &&
+          data.admins.length === 1 &&
+          data.openInvites.length === 0 &&
+          data.can.invite &&
+          inviteAdmin ? (
             <Card testID="org-backup-admin-card">
               <Text variant="body">Add a backup admin so you're never locked out.</Text>
               <Button
                 label="Invite an admin"
                 testID="org-backup-admin-invite"
-                onPress={() =>
-                  router.push({ pathname: "/(tabs)/admin/[orgId]/invite", params: { orgId } })
-                }
+                onPress={inviteAdmin}
               />
             </Card>
           ) : null}
-          <SeasonsCard
-            seasons={data.seasons}
-            go={{
-              openSeason: (seasonId) =>
-                router.push({
-                  pathname: "/(tabs)/admin/[orgId]/seasons/[seasonId]",
-                  params: { orgId, seasonId },
-                }),
-              newSeason: () =>
-                router.push({ pathname: "/(tabs)/admin/[orgId]/seasons/new", params: { orgId } }),
-              openArchived: () =>
-                router.push({
-                  pathname: "/(tabs)/admin/[orgId]/seasons/archived",
-                  params: { orgId },
-                }),
-            }}
-          />
-          <AdminsCard
-            org={data}
-            go={{
-              openAdmin: (a) =>
-                router.push({
-                  pathname: "/(tabs)/admin/[orgId]/admins/[membershipId]",
-                  params: { orgId, membershipId: a.membershipId },
-                }),
-              openInvite: (i) =>
-                i.status === "awaiting_confirmation"
-                  ? router.push({
-                      pathname: "/(tabs)/admin/[orgId]/confirm/[inviteId]",
-                      params: { orgId, inviteId: i.inviteId },
-                    })
-                  : setSheetInviteId(i.inviteId),
-              invite: () =>
-                router.push({ pathname: "/(tabs)/admin/[orgId]/invite", params: { orgId } }),
-            }}
-          />
-          <ActivityCard
-            items={data.activity}
-            orgName={data.name}
-            onSeeAll={() =>
-              router.push({ pathname: "/(tabs)/admin/[orgId]/activity", params: { orgId } })
-            }
-          />
+          {can("season_setup.read") ? (
+            <SeasonsCard
+              seasons={data.seasons}
+              go={{
+                openSeason: (seasonId) =>
+                  router.push({
+                    pathname: "/(tabs)/admin/[orgId]/seasons/[seasonId]",
+                    params: { orgId, seasonId },
+                  }),
+                newSeason: () =>
+                  router.push({ pathname: "/(tabs)/admin/[orgId]/seasons/new", params: { orgId } }),
+                openArchived: () =>
+                  router.push({
+                    pathname: "/(tabs)/admin/[orgId]/seasons/archived",
+                    params: { orgId },
+                  }),
+              }}
+            />
+          ) : null}
+          {can("staff.read") ? (
+            <AdminsCard
+              org={data}
+              go={{
+                openAdmin: (a) =>
+                  router.push({
+                    pathname: "/(tabs)/admin/[orgId]/admins/[membershipId]",
+                    params: { orgId, membershipId: a.membershipId },
+                  }),
+                openInvite: (i) =>
+                  i.status === "awaiting_confirmation"
+                    ? router.push({
+                        pathname: "/(tabs)/admin/[orgId]/confirm/[inviteId]",
+                        params: { orgId, inviteId: i.inviteId },
+                      })
+                    : setSheetInviteId(i.inviteId),
+                invite: inviteAdmin,
+              }}
+            />
+          ) : null}
+          {data.staff !== null && rolesQuery.isSuccess ? (
+            <ListItem
+              ref={staffRowRef}
+              testID="org-staff-row"
+              title={staffRowText(data.staff, roles)}
+              onPress={() => {
+                rememberOpener(staffRowRef as RefObject<unknown>);
+                router.push({ pathname: "/(tabs)/admin/[orgId]/staff", params: { orgId } });
+              }}
+            />
+          ) : null}
+          {can("activity.read") ? (
+            <ActivityCard
+              items={data.activity}
+              orgName={data.name}
+              onSeeAll={() =>
+                router.push({ pathname: "/(tabs)/admin/[orgId]/activity", params: { orgId } })
+              }
+            />
+          ) : null}
           <InviteRowActions
             orgId={orgId}
             invite={sheetInvite}

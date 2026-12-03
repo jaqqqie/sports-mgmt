@@ -65,6 +65,8 @@ describe("the operator's first-admin invite [US1-1, US1-2, FR-015]", () => {
       orgName: org.orgName,
       leagueName: org.leagueName,
       needsConfirmation: false,
+      role: { key: "org_admin", label: "Admin", needsMfa: true, isAdmin: true },
+      team: null,
     });
   });
 
@@ -221,6 +223,8 @@ describe("a co-admin invite, invitee side [US2-2, FR-015, FR-016]", () => {
       orgName: org.orgName,
       leagueName: org.leagueName,
       needsConfirmation: true,
+      role: { key: "org_admin", label: "Admin", needsMfa: true, isAdmin: true },
+      team: null,
     });
     const res = await bea.post("/v1/admin-invites/accept", { token: inv.token });
     expect(res.body).toEqual({ state: "awaiting_confirmation" });
@@ -349,7 +353,12 @@ describe("creating an invite [US2-1, FR-013, FR-014, FR-018]", () => {
       contact: { kind: "phone", value: "+14155550177" },
     });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
-    expect(Object.keys(res.body as object).sort()).toEqual(["invite", "inviteUrl", "shareMessage"]);
+    expect(Object.keys(res.body as object).sort()).toEqual([
+      "invite",
+      "inviteUrl",
+      "replayed",
+      "shareMessage",
+    ]);
     await w.runDispatcher();
     expect(w.push.messages).toEqual([]);
     expect(JSON.stringify(w.push.messages)).not.toContain("+14155550177");

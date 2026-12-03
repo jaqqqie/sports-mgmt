@@ -11,12 +11,14 @@ import type {
   NoticeItem,
   OrgActivityItem,
   OrgDetail,
+  PermissionKey,
 } from "@sm/contracts";
 import { userEvent } from "@testing-library/react-native";
 import type { FakeWorld } from "./_helpers";
 import { type AdminWorld, recomputeOrg } from "./fake-api/admin";
 import { DEFAULT_TODAY } from "./fake-api/seasons";
 import { aliceMe, notice } from "./fixtures";
+import { role } from "./staff-support";
 
 export const AID = {
   league: "1ea00000-0000-4000-8000-000000000001",
@@ -32,6 +34,16 @@ export const AID = {
 
 /** A well-formed 43-char admin invite token. Fake. */
 export const ADMIN_TOKEN = "AdminTokenForTestsOnly_".padEnd(43, "x");
+
+/** What an org admin holds by default (every admin-area permission; a coach's `own_teams.read` is not one). */
+export const ADMIN_PERMISSIONS = [
+  "season_setup.read",
+  "season_setup.manage",
+  "staff.read",
+  "staff.manage",
+  "activity.read",
+  "admin_mfa.manage",
+] as const satisfies readonly PermissionKey[];
 
 export const adminMe = (orgCount = 1): MeResponse => ({ ...aliceMe, admin: { orgCount } });
 
@@ -78,6 +90,7 @@ export function orgActivityItem(over: Partial<OrgActivityItem> = {}): OrgActivit
     division: null,
     team: null,
     copied: null,
+    staff: null,
     ...over,
   };
 }
@@ -133,6 +146,8 @@ export function chargers(over: Partial<OrgDetail> = {}): OrgDetail {
     activity: orgActivityFeed(5),
     can: { invite: true, leave: true },
     seasons: emptySeasons(),
+    permissions: [...ADMIN_PERMISSIONS],
+    staff: null,
     ...over,
   });
 }
@@ -148,6 +163,8 @@ export function colts(): OrgDetail {
     activity: [],
     can: { invite: true, leave: false },
     seasons: emptySeasons(),
+    permissions: [...ADMIN_PERMISSIONS],
+    staff: null,
   });
 }
 
@@ -177,6 +194,9 @@ export const adminAcceptance: AdminAcceptance = {
   accepter: { firstName: "Dana", lastName: "Parks", email: "dana.parks@example.test" },
   acceptedAt: "2026-11-29T09:00:00.000Z",
   expiresAt: "2026-12-06T09:00:00.000Z",
+  role: { key: "org_admin", label: "Admin" },
+  team: null,
+  position: null,
 };
 
 export function adminNotice(over: Partial<NoticeItem> = {}): NoticeItem {
@@ -196,6 +216,27 @@ export function adminNotice(over: Partial<NoticeItem> = {}): NoticeItem {
   });
 }
 
+/** The admin role definition the Admins card and the backup-admin card invite with (`GET /v1/roles`; 006 item 5). */
+export const ADMIN_ROLE = role({
+  key: "org_admin",
+  label: "Admin",
+  pluralLabel: "Admins",
+  description: "Everything: seasons, teams, people and settings.",
+  needsMfa: true,
+  scope: "org",
+  invitable: true,
+  isAdmin: true,
+  positions: null,
+  sortOrder: 10,
+  permissions: [
+    "season_setup.read",
+    "season_setup.manage",
+    "staff.read",
+    "staff.manage",
+    "activity.read",
+  ],
+});
+
 /** A world where Alice administers `orgs` (default: the Chargers). */
 export function adminWorld(
   orgs: OrgDetail[] = [chargers()],
@@ -203,6 +244,7 @@ export function adminWorld(
 ): Partial<FakeWorld> {
   return {
     me: adminMe(orgs.length),
+    roles: [ADMIN_ROLE],
     admin: { orgs, activity: {}, acceptances: {}, lookups: {}, ...over },
   };
 }

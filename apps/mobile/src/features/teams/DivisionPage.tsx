@@ -15,7 +15,7 @@ const BASE = "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]" a
 
 /**
  * The division page (US1-2/3/5, US3, FR-002, FR-005, SI-8): the name heading, limits line, season line, the
- * Teams card (active teams in API order, Add a team or the 20-team limit text), "Archived teams (N)", Edit
+ * Teams card (active teams in API order, each row opens the team page, Add a team or the 20-team limit text), "Archived teams (N)", Edit
  * division and Remove division. An archived season is read-only: rows and the archived list still open.
  * Focus: the heading on open; on return, the control that opened the view above (`useReturnFocus`), or the
  * notice ("Moved ...") when one is showing, else the Teams heading. `useDivision` handles a removed division.

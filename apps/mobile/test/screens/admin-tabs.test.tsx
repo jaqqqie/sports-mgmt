@@ -17,11 +17,12 @@ jest.mock("expo-router/js-tabs", () => require("../fake-api/mocks/expo-router-js
 const adminTab = () => captured.filter((c) => c.name === "admin").at(-1);
 
 describe("[US1-9] the tab bar", () => {
-  it("has Kids, Activity, Account and, last, Admin", async () => {
+  it("has Kids, Teams, Activity, Account and, last, Admin", async () => {
     captured.length = 0;
     await renderApp(<TabsLayout />, { api: newApi({ me: adminMe() }) });
     expect([...new Set(captured.map((c) => c.name))]).toEqual([
       "kids",
+      "teams",
       "activity",
       "account",
       "admin",

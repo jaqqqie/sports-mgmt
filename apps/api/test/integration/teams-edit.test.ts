@@ -327,7 +327,13 @@ describe("[US2-4, US2-5, US2-6, FR-004] archive, restore, delete", () => {
     expect(t.version).toBe(2);
     expect(t.archived).toMatchObject({ by: { name: fullName(admin), isMe: true } });
     expect(typeof t.archived?.at).toBe("string");
-    expect(t.can).toEqual({ edit: false, archive: false, delete: false, restore: true });
+    expect(t.can).toEqual({
+      edit: false,
+      archive: false,
+      delete: false,
+      restore: true,
+      addStaff: false,
+    });
     expect(await orgAuditCount(w, org.orgId)).toBe(before + 1);
     expect((await orgActivityItems(admin, org.orgId))[0]).toMatchObject({
       action: "team.archived",
@@ -522,12 +528,14 @@ describe("[Edge archived season, FR-001, FR-004] every team write in an archived
       archive: false,
       delete: false,
       restore: false,
+      addStaff: false,
     });
     expect(team(after, "5th Gold").can).toEqual({
       edit: false,
       archive: false,
       delete: false,
       restore: false,
+      addStaff: false,
     });
   });
 });

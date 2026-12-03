@@ -21,4 +21,14 @@ export const queryKeys = {
   archivedSeasons: (orgId: string) => ["admin", "orgs", orgId, "seasons", "archived"] as const,
   copySources: (orgId: string) => ["admin", "orgs", orgId, "seasons", "copy-sources"] as const,
   adminAcceptance: (inviteId: string) => ["admin", "invites", inviteId, "acceptance"] as const,
+  // 006: role definitions, then staff and people under the org key (002's `removeQueries({ queryKey: org(orgId) })` drops
+  // them too), and the coach's own teams.
+  roles: ["roles"] as const,
+  staffAll: (orgId: string) => ["admin", "orgs", orgId, "staff"] as const,
+  staff: (orgId: string, seasonId?: string) =>
+    ["admin", "orgs", orgId, "staff", seasonId ?? "default"] as const,
+  personAll: (orgId: string) => ["admin", "orgs", orgId, "people"] as const,
+  person: (orgId: string, adultId: string) => ["admin", "orgs", orgId, "people", adultId] as const,
+  myTeams: ["teams"] as const,
+  myTeam: (teamId: string) => ["teams", teamId] as const,
 };

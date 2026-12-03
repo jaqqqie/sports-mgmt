@@ -3,7 +3,7 @@
 -- 'guardian_notices'; the dispatcher checks the purpose of the notice it is about to send. Source: data-model 002 §2,
 -- §3.11 (notice_purpose), §6.3 (record_consent_for, replaced dispatch_claim); 001 §3.10, §3.11; contracts/push.md.
 begin;
-select plan(67);
+select plan(73);
 
 select tests.seed_world_or_diag();
 select tests.err($$delete from app.push_outbox$$);   -- the seed queued admin notices for dana's phone; start from an empty queue
@@ -13,9 +13,9 @@ select tests.err($$delete from app.push_outbox$$);   -- the seed queued admin no
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select p.provolatile::text from pg_proc p where p.oid = 'app.notice_purpose(app.notice_kind)'::regprocedure$$), 'i',
   '[data-model 002 §6.1] app.notice_purpose is immutable');
-select is(tests.q($$select count(*) from unnest(enum_range(null::app.notice_kind))$$), '27', '[FR-019] 27 notice kinds: 12 from 001 and 15 admin or org kinds');
-select is(app_purpose, case when k ~ '^admin_' or k in ('org_renamed', 'league_renamed') then 'admin_notices' else 'guardian_notices' end,
-          format('[FR-020, Principle VII] notice kind %s belongs to purpose %s', k, case when k ~ '^admin_' or k in ('org_renamed', 'league_renamed') then 'admin_notices' else 'guardian_notices' end))
+select is(tests.q($$select count(*) from unnest(enum_range(null::app.notice_kind))$$), '33', '[FR-019, 006 §2] 33 notice kinds: 12 from 001, 15 admin or org kinds and 6 staff kinds');
+select is(app_purpose, case when k ~ '^admin_' or k in ('org_renamed', 'league_renamed') then 'admin_notices' when k ~ '^staff_' then 'staff_notices' else 'guardian_notices' end,
+          format('[FR-020, Principle VII] notice kind %s belongs to purpose %s', k, case when k ~ '^admin_' or k in ('org_renamed', 'league_renamed') then 'admin_notices' when k ~ '^staff_' then 'staff_notices' else 'guardian_notices' end))
   from (select k::text as k, tests.q(format('select app.notice_purpose(%L::app.notice_kind)::text', k)) as app_purpose
           from unnest(enum_range(null::app.notice_kind)) k) t
  order by k;
@@ -113,8 +113,8 @@ select is(tests.qrows($$select recipient || ':' || notice_kind || ':' || status 
 
 -- the claim's shape did not change
 select is(tests.q($$select pg_get_function_result('app.dispatch_claim(integer)'::regprocedure)$$),
-  'TABLE(outbox_id bigint, expo_push_token text, notice_id uuid, consent_granted boolean)',
-  '[data-model 002 §6.3] the replaced app.dispatch_claim keeps its signature and result (the API dispatcher is unchanged)');
+  'TABLE(outbox_id bigint, expo_push_token text, notice_id uuid, consent_granted boolean, notice_kind app.notice_kind)',
+  '[data-model 002 §6.3] the replaced app.dispatch_claim keeps its signature and gains notice_kind in its result (006 §3.8)');
 select is(tests.err_as('hal', $$select * from app.dispatch_claim(10)$$) || '/' || tests.err_as('anon', $$select * from app.dispatch_claim(10)$$), '42501/42501',
   '[data-model 002 §6.3] still api_service only');
 

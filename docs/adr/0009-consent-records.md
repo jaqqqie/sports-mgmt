@@ -40,3 +40,7 @@
 - Every new channel or purpose needs an enum value, a wording version and a send-time check.
 - The wording text for `push.guardian_notices.v1` needs approval as product copy before release.
 - Tests: an API integration test shows no send without consent and that an opt-out applies before the next send. pgTAP shows the table is append-only.
+
+## Amendments
+
+- **2026-12-02 (specs/006-staff-roles):** a third operational purpose, `staff_notices`, with wording version `push.staff_notices.v1`, per installation, checked at send through `app.notice_purpose` (every `staff_*` notice kind). It is asked once with the explanation-screen pattern the first time the Teams tab opens, and is independent of `admin_notices`: an adult who is both admin and coach has two separate choices.

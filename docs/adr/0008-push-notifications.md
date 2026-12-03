@@ -55,3 +55,7 @@
 - The e2e suite runs the API with `PUSH_SENDER=fake` and delivers `.apns` fixtures with `xcrun simctl push`; tapping a push banner is covered by `simctl openurl` plus a unit test, since Maestro can't drive the banner. Real delivery is verified manually on devices.
 - A `personal` app variant (free-team device builds, plan D4) requests no push token and drops the `aps-environment` entitlement.
 - The store privacy labels must list the push token as a device identifier used for app functionality.
+
+## Amendments
+
+- **2026-12-02 (specs/006-staff-roles, user decision on staff notices):** the push body is still a constant with no names, dates, org or team, but it is now chosen by notice kind from a fixed list in `packages/contracts/src/push.ts` (`PUSH_BODIES`). Every existing kind keeps "You have a new update."; the six `staff_*` kinds have their own sentence (for example "You've been added to a team. Open the app to see it."). The lock screen therefore shows the kind of staff event, never who or where. `app.dispatch_claim` returns the notice kind so the dispatcher can pick the body; `data` stays `{ v: 1, noticeId }`.

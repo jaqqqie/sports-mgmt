@@ -11,7 +11,7 @@ import {
 import { Hono } from "hono";
 import type { AppEnv } from "../context.js";
 import { asCaller } from "../db/as-user.js";
-import { requireOrgAdminMfa } from "../db/queries/admin.js";
+import { requirePermission } from "../db/queries/authz.js";
 import {
   addDivision,
   archivedSeasons,
@@ -32,8 +32,8 @@ import { parseJson, parseWith } from "../middleware/errors.js";
 import { withConflict } from "./withConflict.js";
 
 /**
- * contracts/api.md "Seasons". Every route opens one `asCaller` transaction with 002's gate (not an admin of the path
- * org -> 404, no fresh check -> 403), then the season/division id in the path (not in this org -> 410), then the
+ * contracts/api.md "Seasons". Every route opens one `asCaller` transaction with the permission gate (`season_setup.read` for
+ * GETs, `.manage` for writes: not held in the path org -> 404, no fresh check -> 403), then the season/division id in the path (not in this org -> 410), then the
  * command, which repeats the gate and every rule in the database. Every season body is the full `SeasonDetail`.
  */
 export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
@@ -45,7 +45,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
     const { orgId } = parseWith(OrgIdParams, c.req.param());
     return c.json(
       await asCaller(deps.sql, c, async (tx) => {
-        await requireOrgAdminMfa(tx, orgId);
+        await requirePermission(tx, orgId, "season_setup.read");
         return archivedSeasons(tx, orgId);
       }),
     );
@@ -55,7 +55,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
     const { orgId } = parseWith(OrgIdParams, c.req.param());
     return c.json(
       await asCaller(deps.sql, c, async (tx) => {
-        await requireOrgAdminMfa(tx, orgId);
+        await requirePermission(tx, orgId, "season_setup.read");
         return copySources(tx, orgId);
       }),
     );
@@ -65,7 +65,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
     const { orgId } = parseWith(OrgIdParams, c.req.param());
     const body = await parseJson(c, SeasonCreateRequest);
     const out = await asCaller(deps.sql, c, async (tx) => {
-      await requireOrgAdminMfa(tx, orgId);
+      await requirePermission(tx, orgId, "season_setup.manage");
       const { replayed } = await createSeason(tx, orgId, body);
       return { replayed, detail: await seasonDetailOrGone(tx, orgId, body.id) };
     });
@@ -76,7 +76,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
     const { orgId, seasonId } = parseWith(SeasonParams, c.req.param());
     return c.json(
       await asCaller(deps.sql, c, async (tx) => {
-        await requireOrgAdminMfa(tx, orgId);
+        await requirePermission(tx, orgId, "season_setup.read");
         return seasonDetailOrGone(tx, orgId, seasonId);
       }),
     );
@@ -91,7 +91,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
       { orgId, seasonId },
       { kind: "season" },
       async (tx) => {
-        await requireOrgAdminMfa(tx, orgId);
+        await requirePermission(tx, orgId, "season_setup.manage");
         await requireSeasonInOrg(tx, orgId, seasonId);
         await updateSeason(tx, orgId, seasonId, expectedVersion, definedOnly(patch));
         return seasonDetailOrGone(tx, orgId, seasonId);
@@ -113,7 +113,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
         { orgId, seasonId },
         { kind: "season" },
         async (tx) => {
-          await requireOrgAdminMfa(tx, orgId);
+          await requirePermission(tx, orgId, "season_setup.manage");
           await requireSeasonInOrg(tx, orgId, seasonId);
           await run(tx, orgId, seasonId, expectedVersion);
           return seasonDetailOrGone(tx, orgId, seasonId);
@@ -127,7 +127,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
     const { orgId, seasonId } = parseWith(SeasonParams, c.req.param());
     const { expectedVersion } = await parseJson(c, VersionRequest);
     await withConflict(deps, c, { orgId, seasonId }, { kind: "season" }, async (tx) => {
-      await requireOrgAdminMfa(tx, orgId);
+      await requirePermission(tx, orgId, "season_setup.manage");
       await requireSeasonInOrg(tx, orgId, seasonId);
       await deleteSeason(tx, orgId, seasonId, expectedVersion);
     });
@@ -138,7 +138,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
     const { orgId, seasonId } = parseWith(SeasonParams, c.req.param());
     const body = await parseJson(c, DivisionCreateRequest);
     const out = await asCaller(deps.sql, c, async (tx) => {
-      await requireOrgAdminMfa(tx, orgId);
+      await requirePermission(tx, orgId, "season_setup.manage");
       await requireSeasonInOrg(tx, orgId, seasonId);
       const { replayed } = await addDivision(tx, orgId, seasonId, body);
       return { replayed, detail: await seasonDetailOrGone(tx, orgId, seasonId) };
@@ -155,7 +155,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
       { orgId, seasonId },
       { kind: "division", id: divisionId },
       async (tx) => {
-        await requireOrgAdminMfa(tx, orgId);
+        await requirePermission(tx, orgId, "season_setup.manage");
         await requireSeasonInOrg(tx, orgId, seasonId);
         await requireDivisionInSeason(tx, orgId, seasonId, divisionId);
         await updateDivision(tx, orgId, divisionId, expectedVersion, definedOnly(patch));
@@ -174,7 +174,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
       { orgId, seasonId },
       { kind: "division", id: divisionId },
       async (tx) => {
-        await requireOrgAdminMfa(tx, orgId);
+        await requirePermission(tx, orgId, "season_setup.manage");
         await requireSeasonInOrg(tx, orgId, seasonId);
         await requireDivisionInSeason(tx, orgId, seasonId, divisionId);
         await removeDivision(tx, orgId, divisionId, expectedVersion);

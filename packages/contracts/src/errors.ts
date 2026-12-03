@@ -33,6 +33,14 @@ export const SM_CODES = [
   "SM028",
   "SM029",
   "SM030",
+  "SM031",
+  "SM032",
+  "SM033",
+  "SM034",
+  "SM035",
+  "SM036",
+  "SM037",
+  "SM038",
 ] as const;
 export type SmCode = (typeof SM_CODES)[number];
 
@@ -70,6 +78,12 @@ export const API_ERROR_CODES = [
   "team_limit",
   "division_not_empty",
   "team_archived",
+  "team_has_staff",
+  "staff_limit",
+  "team_staff_limit",
+  "position_taken",
+  "role_retired",
+  "already_on_team",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -108,6 +122,12 @@ export const HTTP_STATUS_BY_ERROR_CODE: Record<ApiErrorCode, number> = {
   team_limit: 409,
   division_not_empty: 409,
   team_archived: 409,
+  team_has_staff: 409,
+  staff_limit: 409,
+  team_staff_limit: 409,
+  position_taken: 409,
+  role_retired: 409,
+  already_on_team: 409,
 };
 
 export type SmMapping = {
@@ -149,6 +169,14 @@ export const SM_MAPPING: Record<SmCode, SmMapping> = {
   SM028: { name: "team_limit", code: "team_limit", status: 409 },
   SM029: { name: "division_not_empty", code: "division_not_empty", status: 409 },
   SM030: { name: "team_archived", code: "team_archived", status: 409 },
+  SM031: { name: "role_definition_invalid", code: "internal", status: 500 },
+  SM032: { name: "team_has_staff", code: "team_has_staff", status: 409 },
+  SM033: { name: "staff_limit", code: "staff_limit", status: 409 },
+  SM034: { name: "team_staff_limit", code: "team_staff_limit", status: 409 },
+  SM035: { name: "position_taken", code: "position_taken", status: 409 },
+  SM036: { name: "role_retired", code: "role_retired", status: 409 },
+  SM037: { name: "already_on_team", code: "already_on_team", status: 409 },
+  SM038: { name: "staff_invariant", code: "internal", status: 500 },
 };
 
 export function isSmCode(value: unknown): value is SmCode {
@@ -163,6 +191,8 @@ export const ApiErrorSchema = z.object({
     conflict: EditConflict.optional(),
     /** `division_not_empty`: how many teams (archived included) the division still holds. */
     teamCount: z.number().int().min(1).optional(),
+    /** `team_has_staff`: how many people and open invites the team still has. */
+    staffCount: z.number().int().min(1).optional(),
   }),
 });
 export type ApiError = z.infer<typeof ApiErrorSchema>;

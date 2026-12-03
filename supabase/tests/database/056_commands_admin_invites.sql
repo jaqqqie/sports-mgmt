@@ -14,7 +14,7 @@ select tests.seed_world_or_diag();
 -- ---------------------------------------------------------------------------------------------------------
 select tests.authenticate_as_adult('hal');
 select tests.mark();
-select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), 'hank', 'email', '  Hank@PgTap.Example.TEST ', tests.admin_token('hank'))$$), 'none',
+select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'hank', 'email', '  Hank@PgTap.Example.TEST ', tests.admin_token('hank'))$$), 'none',
   '[US2-1, FR-013] a fresh admin creates a co-admin invite');
 select is(tests.q($$select status::text || '/' || inviter_kind::text || '/' || (invited_by_adult_id = tests.uid('hal'))::text || '/'
                            || (expires_at = created_at + interval '7 days')::text || '/' || role::text
@@ -36,32 +36,32 @@ select is(tests.q($$select contact_value from app.admin_invite_contact where inv
   '[FR-013] admins see the intended contact (to confirm the right person accepted)');
 
 select tests.authenticate_as_adult('hal');
-select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), 'phoned', 'phone', '+14155559999', tests.admin_token('phoned'))$$), 'none',
+select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'phoned', 'phone', '+14155559999', tests.admin_token('phoned'))$$), 'none',
   '[FR-013] a phone contact in E.164 is accepted');
-select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), 'x', 'email', 'not-an-email', tests.admin_token('x'))$$), 'SM009', '[FR-013] a malformed email contact is refused');
-select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), 'x', 'phone', '555', tests.admin_token('x'))$$), 'SM009', '[FR-013] a non-E.164 phone contact is refused');
-select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), '  ', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM009', '[FR-013] a blank invitee name is refused');
-select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), repeat('n', 101), 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM009',
+select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'x', 'email', 'not-an-email', tests.admin_token('x'))$$), 'SM009', '[FR-013] a malformed email contact is refused');
+select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'x', 'phone', '555', tests.admin_token('x'))$$), 'SM009', '[FR-013] a non-E.164 phone contact is refused');
+select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, '  ', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM009', '[FR-013] a blank invitee name is refused');
+select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, repeat('n', 101), 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM009',
   '[FR-013] an invitee name over 100 characters is refused');
-select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), 'dupe', 'email', 'x@invite.example.test', tests.admin_token('hank'))$$), '23505',
+select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'dupe', 'email', 'x@invite.example.test', tests.admin_token('hank'))$$), '23505',
   '[FR-014] a token hash is unique');
-select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), 'x', 'email', 'x@invite.example.test', '\x0102'::bytea)$$) in ('SM009', '23514'), true,
+select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'x', 'email', 'x@invite.example.test', '\x0102'::bytea)$$) in ('SM009', '23514'), true,
   '[FR-014] a token hash that is not 32 bytes is refused');
-select is(tests.err($$select app.create_admin_invite(gen_random_uuid(), 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
+select is(tests.err($$select app.create_admin_invite(gen_random_uuid(), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
   '[FR-023] an organization that does not exist: SM001, like one the caller does not administer');
-select is(tests.err_as('olga', $$select app.create_admin_invite(tests.org_id('Chargers'), 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
+select is(tests.err_as('olga', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
   '[US2-8] an outsider gets SM001, which does not reveal that Chargers exists');
-select is(tests.err_as('kim', $$select app.create_admin_invite(tests.org_id('Chargers'), 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
+select is(tests.err_as('kim', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
   '[FR-017] a removed admin gets SM001');
-select is(tests.err_as('hal_nocheck', $$select app.create_admin_invite(tests.org_id('Chargers'), 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM016',
+select is(tests.err_as('hal_nocheck', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM016',
   '[FR-006] an admin without a check on this session gets SM016');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 2. lookup_admin_invite (FR-014, FR-015, US1-1, US2-4)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select pg_get_function_result('app.lookup_admin_invite(bytea)'::regprocedure)$$),
-  'TABLE(state text, invite_id uuid, inviter_kind app.admin_inviter_kind, inviter_first_name text, org_name text, league_name text, needs_confirmation boolean)',
-  '[FR-015] lookup returns who invited, the org name, the league name and whether a confirmation follows: nothing else');
+  'TABLE(state text, invite_id uuid, inviter_kind app.admin_inviter_kind, inviter_first_name text, org_name text, league_name text, needs_confirmation boolean, role_key text, role_label text, role_needs_mfa boolean, team_name text, season_name text, position_label text)',
+  '[FR-015, 006 §7.3] lookup returns who invited, the org name, the league name, whether a confirmation follows, and the invited role with its team and position labels: nothing else');
 select tests.err($$select ops.create_org(tests.league_id('HCYFL'), 'Fresh')$$);
 select tests.err($$select tests.op_invite('Fresh', 'fa')$$);
 
@@ -91,9 +91,9 @@ select is(tests.q($$select state from app.lookup_admin_invite(tests.admin_token(
   '[FR-017] a removed admin is no longer an admin: the invite is valid for them');
 select is(tests.q($$select state from app.lookup_admin_invite(tests.admin_token('lee'))$$), 'valid', '[FR-013] a phone-contact invite looks up like any other');
 
-select tests.err_as('dana', $$select app.create_admin_invite(tests.org_id('Mustangs'), 'zz1', 'email', 'zz1@invite.example.test', tests.admin_token('zz1'))$$);
+select tests.err_as('dana', $$select app.create_admin_invite(tests.org_id('Mustangs'), null::uuid, 'zz1', 'email', 'zz1@invite.example.test', tests.admin_token('zz1'))$$);
 select tests.err_as('dana', $$select app.revoke_admin_invite(tests.admin_invite_id('zz1'))$$);
-select tests.err_as('hal', $$select app.create_admin_invite(tests.org_id('Chargers'), 'ex0', 'email', 'ex0@invite.example.test', tests.admin_token('ex0'))$$);
+select tests.err_as('hal', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'ex0', 'email', 'ex0@invite.example.test', tests.admin_token('ex0'))$$);
 select tests.become_owner();
 select tests.err($$update app.admin_invite set expires_at = now() - interval '1 minute' where id = tests.admin_invite_id('ex0')$$);
 select is(tests.q_as('olga', $$select state || '/' || coalesce(org_name, '-') from app.lookup_admin_invite(tests.admin_token('zz1'))$$), 'invalid/-',
@@ -124,15 +124,15 @@ select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from 
 select tests.authenticate_as_adult('olga');
 select is(tests.err($$select app.accept_admin_invite(tests.admin_token('hank'))$$), 'SM007', '[US2-4] an accepted invite cannot be accepted again: SM007');
 select tests.authenticate_as_adult('hal');
-select tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), 'hank2', 'email', 'hank2@invite.example.test', tests.admin_token('hank2'))$$);
+select tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'hank2', 'email', 'hank2@invite.example.test', tests.admin_token('hank2'))$$);
 select is(tests.err($$select app.accept_admin_invite(tests.admin_token('hank2'))$$), 'SM010', '[FR-016] accepting your own invite raises SM010');
 select tests.authenticate_as_adult('ida');
 select is(tests.q($$select app.accept_admin_invite(tests.admin_token('hank2'))$$), 'already_admin', '[Edge: invitee is already an admin] an existing admin accepting gets already_admin');
 select tests.become_owner();
 select is(tests.q($$select status::text || '/' || close_reason || '/' || (closed_by_adult_id = tests.uid('ida'))::text from app.admin_invite where id = tests.admin_invite_id('hank2')$$),
   'revoked/already_admin/true', '[Edge: invitee is already an admin] the invite closes without changes (no second membership)');
-select is(tests.q($$select count(*) from app.membership where adult_id = tests.uid('ida') and organization_id = tests.org_id('Chargers') and status = 'active'$$), '1',
-  '[Edge: invitee is already an admin] ida still holds exactly one active membership');
+select is(tests.q($$select count(*) from app.membership where adult_id = tests.uid('ida') and organization_id = tests.org_id('Chargers') and status = 'active' and role = 'org_admin'$$), '1',
+  '[Edge: invitee is already an admin] ida still holds exactly one active admin membership (006: and her coach row)');
 select is(tests.err_as('olga', $$select app.accept_admin_invite(tests.admin_token('hank2'))$$), 'SM007', '[US2-4] a closed invite is invalid for everyone after');
 select is(tests.err_as('olga', $$select app.accept_admin_invite(tests.admin_token('no-such-token'))$$), 'SM007', '[FR-014] an unknown token raises SM007');
 select is(tests.err_as('olga', $$select app.accept_admin_invite(tests.admin_token('ex0'))$$), 'SM007', '[US2-4] an expired invite raises SM007');
@@ -150,7 +150,7 @@ select is(tests.q($$select status::text || '/' || (accepted_by_adult_id = tests.
                       from app.admin_invite where id = tests.admin_invite_id('fa')$$), 'confirmed/true/true', '[US1-2] the invite is confirmed with no deciding adult (no in-app confirmation)');
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_admin_notices()$$), 'evan:admin_joined:subject',
   '[FR-019] evan is told; Fresh has no other admin');
-select is(tests.q_as('evan', $$select count(*) from app.organization$$) || '/' || tests.q_as('evan', $$select count(*) from authz.my_admin_org_ids()$$)
+select is(tests.q_as('evan', $$select count(*) from app.organization$$) || '/' || tests.q_as('evan', $$select count(*) from authz.my_admin_area_org_ids()$$)
           || '/' || tests.q_as('evan', $$select admin_org_count from app.my_mfa_status()$$), '0/1/1',
   '[US1-3] evan holds the role but reads no organization until MFA is set up (the Admin tab shows the setup)');
 select is(tests.err_as('evan', $$select app.accept_admin_invite(tests.admin_token('fa'))$$), 'SM007', '[US1-2] an operator invite is single-use');
@@ -214,8 +214,8 @@ select is(tests.err_as('hal_nocheck', $$select app.revoke_admin_invite(tests.adm
 -- 7. get_admin_acceptance (FR-016, FR-024): the only place an accepter's sign-in email is shown
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select pg_get_function_result('app.get_admin_acceptance(uuid)'::regprocedure)$$),
-  'TABLE(invite_id uuid, organization_id uuid, org_name text, invitee_name text, contact_kind app.contact_kind, contact_value text, accepter_first_name text, accepter_last_name text, accepter_email text, accepted_at timestamp with time zone, acceptance_expires_at timestamp with time zone)',
-  '[FR-016] the acceptance read holds the invitee name and contact, and the accepter''s name, sign-in email and times');
+  'TABLE(invite_id uuid, organization_id uuid, org_name text, invitee_name text, contact_kind app.contact_kind, contact_value text, accepter_first_name text, accepter_last_name text, accepter_email text, accepted_at timestamp with time zone, acceptance_expires_at timestamp with time zone, role_key text, role_label text, role_needs_mfa boolean, team_id uuid, team_name text, season_name text, team_usable boolean, "position" app.team_position, position_label text, position_available boolean, current_head_name text)',
+  '[FR-016, 006 §7.3] the acceptance read holds the invitee name and contact, the accepter''s name, sign-in email and times, and the invited role, team and position state');
 select is(tests.q_as('hal', $$select invitee_name || '/' || org_name || '/' || contact_kind::text || '/' || contact_value || '/' || accepter_first_name || '/' || accepter_last_name
                                   || '/' || accepter_email from app.get_admin_acceptance(tests.admin_invite_id('mia'))$$),
   'mia/Chargers/email/mia@invite.example.test/Mia/Moore/mia@pgtap.example.test',
@@ -247,7 +247,7 @@ select is(tests.q($$select m.role::text || '/' || m.status::text || '/' || (m.so
   '[US2-2, FR-005] only on confirmation does mia become an admin');
 select is(tests.q($$select status::text || '/' || (decided_by_adult_id = tests.uid('hal'))::text || '/' || (decided_at is not null)::text from app.admin_invite where id = tests.admin_invite_id('mia')$$),
   'confirmed/true/true', '[FR-016] the invite records who confirmed and when');
-select is(tests.q_as('mia', $$select count(*) from app.organization$$) || '/' || tests.q_as('mia', $$select count(*) from authz.my_admin_org_ids()$$), '0/1',
+select is(tests.q_as('mia', $$select count(*) from app.organization$$) || '/' || tests.q_as('mia', $$select count(*) from authz.my_admin_area_org_ids()$$), '0/1',
   '[US2-2, US1-3] mia holds the role now, but reads nothing until she sets up the second step');
 select is(tests.err_as('hal', $$select app.confirm_admin_acceptance(tests.admin_invite_id('mia'))$$), 'SM007', '[FR-016] confirming twice raises SM007');
 select is(tests.err_as('hal', $$select app.reject_admin_acceptance(tests.admin_invite_id('mia'))$$), 'SM007', '[FR-016] rejecting a confirmed acceptance raises SM007');
@@ -281,7 +281,7 @@ select is(tests.q($$select effective_status::text from app.admin_invite_v where 
 select is(tests.err_as(p.persona, c.sql), '42501', format('[FR-028, SC-004] %s cannot execute %s', p.persona, c.name))
   from (values ('anon'), ('api_service'), ('service_role')) p(persona)
   cross join (values
-    ('create_admin_invite',      'select app.create_admin_invite(gen_random_uuid(), ''x'', ''email'', ''x@invite.example.test'', sha256(''x''::bytea))'),
+    ('create_admin_invite',      'select app.create_admin_invite(gen_random_uuid(), null::uuid, ''x'', ''email'', ''x@invite.example.test'', sha256(''x''::bytea))'),
     ('reshare_admin_invite',     'select app.reshare_admin_invite(gen_random_uuid(), sha256(''x''::bytea))'),
     ('revoke_admin_invite',      'select app.revoke_admin_invite(gen_random_uuid())'),
     ('decline_admin_invite',     'select app.decline_admin_invite(sha256(''x''::bytea))'),
@@ -292,7 +292,7 @@ select is(tests.err_as(p.persona, c.sql), '42501', format('[FR-028, SC-004] %s c
  order by p.persona, c.name;
 select is(tests.err_as('nina', c.sql) in ('SM008', 'SM001'), true, format('[API: profile gate] nina (no profile): %s is refused with SM008 or SM001', c.name))
   from (values
-    ('create_admin_invite',      'select app.create_admin_invite(gen_random_uuid(), ''x'', ''email'', ''x@invite.example.test'', sha256(''x''::bytea))'),
+    ('create_admin_invite',      'select app.create_admin_invite(gen_random_uuid(), null::uuid, ''x'', ''email'', ''x@invite.example.test'', sha256(''x''::bytea))'),
     ('reshare_admin_invite',     'select app.reshare_admin_invite(gen_random_uuid(), sha256(''x''::bytea))'),
     ('revoke_admin_invite',      'select app.revoke_admin_invite(gen_random_uuid())'),
     ('decline_admin_invite',     'select app.decline_admin_invite(sha256(''x''::bytea))'),

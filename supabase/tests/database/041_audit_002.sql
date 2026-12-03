@@ -67,7 +67,7 @@ select is(tests.q($$select (organization_ids = array[tests.org_id('Rams')])::tex
 -- 2. Co-admin invites by an adult (hal administers Chargers with ida; kim is gone)
 -- ---------------------------------------------------------------------------------------------------------
 select tests.mark();
-select is(tests.audit_delta_as('hal', $$select app.create_admin_invite(tests.org_id('Chargers'), 'q1', 'email', 'q1@invite.example.test', tests.admin_token('q1'))$$),
+select is(tests.audit_delta_as('hal', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'q1', 'email', 'q1@invite.example.test', tests.admin_token('q1'))$$),
   '1/1/admin_invite.created', '[FR-013, FR-021, SC-006] create_admin_invite: one entry, the contact in entry_sensitive');
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_admin_notices()$$), 'ida:admin_invite_sent:admin',
   '[FR-019] the other admin is told; the actor is not');
@@ -250,9 +250,10 @@ select is(tests.q($$select count(*) from audit.entry where action = 'admin.mfa_l
   '[FR-008] one lockout entry, one failure row marked caused_lockout');
 select is(tests.q($$select count(*) from app.notice n where (n.kind::text ~ '^(admin_|org_renamed|league_renamed)')
                        and exists (select 1 from jsonb_object_keys(n.params) k
-                                    where k not in ('actorName','subjectName','orgName','leagueName','oldName','newName','method','actorKind'))$$)
+                                    where k not in ('actorName','subjectName','orgName','leagueName','oldName','newName','method','actorKind',
+                                                    'roleLabel','teamName','seasonName','positionLabel','position','isAdminRole'))$$)
           || '/' || tests.q($$select count(*) > 0 from app.notice where kind::text ~ '^(admin_|org_renamed|league_renamed)'$$), '0/true',
-  '[data-model 002 §3.10] admin notices carry only the allowed params keys');
+  '[data-model 002 §3.10] admin notices carry only the allowed params keys (006 adds the six staff-invite keys)');
 select is(tests.q($$select count(*) from app.notice n where (n.params ? 'method' and n.params ->> 'method' not in ('passkey','totp','co_admin','operator'))
                        or (n.params ? 'actorKind' and n.params ->> 'actorKind' not in ('adult','operator'))$$)
           || '/' || tests.q($$select count(*) > 0 from app.notice where kind::text ~ '^(admin_|org_renamed|league_renamed)'$$), '0/true',
