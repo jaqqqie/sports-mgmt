@@ -14,10 +14,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
   addCoAdminWithMfa,
+  createLeague,
   createOrg,
+  createStandaloneOrg,
   expectError,
   gotrueFactorCount,
   makeFirstAdmin,
+  newStandaloneAdminOrg,
   noticeKinds,
   orgAuditCount,
   orgDetail,
@@ -132,7 +135,7 @@ describe("league:create, org:create [FR-001, FR-003, FR-021]", () => {
         n: number;
       }
     ).n;
-    expect((await operator(["org:create", "--name", "No League"])).code).not.toBe(0);
+    // 008: --league is optional now (an org may have no league); the unknown-league refusal below stays
     expect(
       (
         await operator([
@@ -307,6 +310,215 @@ describe("orgs:list, org:show, adult:find [quickstart §4]", () => {
   });
 });
 
+// ===================================================================================================================
+// 008a (specs/008-league-layer T013 + T016, contracts/api.md "Operator CLI"). Black-box like the rest of this file.
+// Output: `org <id> added to <league name>` / `taken out of` / `moved from <a> to <b>`; refusals exit 1, change nothing and print one of
+// `Not found.`, `<org> is already in <league>.`, `<org> has no league.`, `<org> is in <league>, not <expected>.`
+// (by its name: spec "Changed after approval", 2026-12-04).
+// ===================================================================================================================
+const orgRef = (o: { orgId: string; orgName: string }) => o.orgName;
+const leagueIdOf = async (orgId: string) =>
+  (
+    (
+      await w.sql<{ league_id: string | null }>(
+        "select league_id from app.organization where id = $1",
+        [orgId],
+      )
+    )[0] as { league_id: string | null }
+  ).league_id;
+const changeEntries = async (orgId: string) => orgAuditCount(w, orgId, "org.league_changed");
+
+describe('org:create without --league, orgs:list "No league" [US1-AS1, US1-AS7, FR-002, FR-008]', () => {
+  it("creates an org with no league, prints its id, and audits one org.created with no league", async () => {
+    const name = `Wimberley${rand()}`;
+    const r = await operator(["org:create", "--name", name]);
+    expect(r.code, r.err).toBe(0);
+    expect(r.out.trim()).toMatch(new RegExp(`^org ${UUID.source}$`));
+    const orgId = idOf(r);
+    expect(await leagueIdOf(orgId)).toBeNull();
+    const audit = await w.sql<{ action: string; league_id: string | null }>(
+      "select action, league_id from audit.entry where organization_ids @> array[$1::uuid]",
+      [orgId],
+    );
+    expect(audit).toEqual([{ action: "org.created", league_id: null }]);
+  });
+
+  it("with --league it still creates the org in that league and prints org <id>", async () => {
+    const lg = await createLeague(w);
+    const r = await operator(["org:create", "--league", lg.id, "--name", `InLeague${rand()}`]);
+    expect(r.code, r.err).toBe(0);
+    expect(r.out.trim()).toMatch(new RegExp(`^org ${UUID.source}$`));
+    expect(await leagueIdOf(idOf(r))).toBe(lg.id);
+  });
+
+  it("orgs:list shows a standalone org as `league: No league` with its admin and invite counts, and a league org as `league: <name> (<id>)`", async () => {
+    const standalone = await createStandaloneOrg(w);
+    const withLeague = await createOrg(w);
+    const list = await operator(["orgs:list"]);
+    expect(list.code, list.err).toBe(0);
+    const a = list.out.split("\n").find((l) => l.includes(standalone.orgName));
+    expect(a, "the standalone org is listed").toBeDefined();
+    expect(a).toContain("league: No league");
+    expect(a).not.toMatch(/null|undefined/);
+    expect(a).toMatch(/admins: 0/);
+    expect(a).toMatch(/open invites: 0/);
+    const b = list.out.split("\n").find((l) => l.includes(withLeague.orgName));
+    expect(b).toContain(`league: ${withLeague.leagueName} (${withLeague.leagueId})`);
+  });
+});
+
+describe("org:join-league, org:leave-league, org:move-league [US2-AS1..AS3, FR-003, FR-005, SC-002]", () => {
+  it("join, move and leave print the contract's sentences and each write exactly one org.league_changed entry", async () => {
+    const org = await createStandaloneOrg(w);
+    const a = await createLeague(w);
+    const b = await createLeague(w);
+
+    const join = await operator(["org:join-league", "--org", org.orgId, "--league", a.id]);
+    expect(join.code, join.err).toBe(0);
+    expect(join.out.trim()).toBe(`org ${org.orgId} added to ${a.name}`);
+    expect(await leagueIdOf(org.orgId)).toBe(a.id);
+    expect(await changeEntries(org.orgId)).toBe(1);
+
+    const move = await operator([
+      "org:move-league",
+      "--org",
+      org.orgId,
+      "--from",
+      a.id,
+      "--to",
+      b.id,
+    ]);
+    expect(move.code, move.err).toBe(0);
+    expect(move.out.trim()).toBe(`org ${org.orgId} moved from ${a.name} to ${b.name}`);
+    expect(await leagueIdOf(org.orgId)).toBe(b.id);
+    expect(await changeEntries(org.orgId)).toBe(2);
+
+    const leave = await operator(["org:leave-league", "--org", org.orgId, "--league", b.id]);
+    expect(leave.code, leave.err).toBe(0);
+    expect(leave.out.trim()).toBe(`org ${org.orgId} taken out of ${b.name}`);
+    expect(await leagueIdOf(org.orgId)).toBeNull();
+    expect(await changeEntries(org.orgId)).toBe(3);
+    const actors = await w.sql<{ actor_kind: string; actor_display_name: string }>(
+      "select actor_kind, actor_display_name from audit.entry where action = 'org.league_changed' and organization_ids @> array[$1::uuid]",
+      [org.orgId],
+    );
+    for (const e of actors)
+      expect(e).toMatchObject({ actor_kind: "operator", actor_display_name: "Sports app team" });
+  });
+
+  it("the admins hear of a change once (org_league_changed, audience admin), and the org page shows the league", async () => {
+    const x = await newStandaloneAdminOrg(w, "cli-lg");
+    const a = await createLeague(w);
+    expect((await operator(["org:join-league", "--org", x.org.orgId, "--league", a.id])).code).toBe(
+      0,
+    );
+    const kinds = (await noticeKinds(x.admin)).filter((k) => k.startsWith("org_league_changed"));
+    expect(kinds).toEqual(["org_league_changed:admin"]);
+    expect((await orgDetail(x.admin, x.org.orgId)).league).toEqual({ id: a.id, name: a.name });
+  });
+
+  const refusal = (r: Result) => r.out + r.err;
+
+  it("[US2-AS4] join a league the org is already in: exit 1, says it is already there, writes nothing", async () => {
+    const org = await createStandaloneOrg(w);
+    const a = await createLeague(w);
+    await operator(["org:join-league", "--org", org.orgId, "--league", a.id]);
+    const before = await changeEntries(org.orgId);
+    const r = await operator(["org:join-league", "--org", org.orgId, "--league", a.id]);
+    expect(r.code).toBe(1);
+    expect(refusal(r)).toMatch(new RegExp(`${orgRef(org)} is already in ${a.name}\\.`));
+    expect(await changeEntries(org.orgId)).toBe(before);
+    expect(await leagueIdOf(org.orgId)).toBe(a.id);
+  });
+
+  it("[US2-AS5] take an org with no league out of a league: exit 1, says it has no league, writes nothing", async () => {
+    const org = await createStandaloneOrg(w);
+    const a = await createLeague(w);
+    const r = await operator(["org:leave-league", "--org", org.orgId, "--league", a.id]);
+    expect(r.code).toBe(1);
+    expect(refusal(r)).toMatch(new RegExp(`${orgRef(org)} has no league\\.`));
+    expect(await changeEntries(org.orgId)).toBe(0);
+  });
+
+  it("[FR-004, edge: a stale take-out or move] the org is in another league than the one named: exit 1, `<org> is in <league>, not <expected>.`", async () => {
+    const org = await createStandaloneOrg(w);
+    const a = await createLeague(w);
+    const b = await createLeague(w);
+    await operator(["org:join-league", "--org", org.orgId, "--league", a.id]);
+    const leave = await operator(["org:leave-league", "--org", org.orgId, "--league", b.id]);
+    expect(leave.code).toBe(1);
+    expect(refusal(leave)).toMatch(new RegExp(`${orgRef(org)} is in ${a.name}, not ${b.name}\\.`));
+    const move = await operator([
+      "org:move-league",
+      "--org",
+      org.orgId,
+      "--from",
+      b.id,
+      "--to",
+      a.id,
+    ]);
+    expect(move.code).toBe(1);
+    expect(refusal(move)).toMatch(new RegExp(`${orgRef(org)} is in ${a.name}, not ${b.name}\\.`));
+    expect(await leagueIdOf(org.orgId)).toBe(a.id);
+    expect(await changeEntries(org.orgId)).toBe(1);
+  });
+
+  it("[US2-AS4] a move to the league the org is already in is refused as already there", async () => {
+    const org = await createStandaloneOrg(w);
+    const a = await createLeague(w);
+    await operator(["org:join-league", "--org", org.orgId, "--league", a.id]);
+    const r = await operator(["org:move-league", "--org", org.orgId, "--from", a.id, "--to", a.id]);
+    expect(r.code).toBe(1);
+    expect(refusal(r)).toMatch(new RegExp(`${orgRef(org)} is already in ${a.name}\\.`));
+    expect(await changeEntries(org.orgId)).toBe(1);
+  });
+
+  it("[review 008a] a no-op move of an org with no league says it has no league, not `already in .`", async () => {
+    const org = await createStandaloneOrg(w);
+    const a = await createLeague(w);
+    const r = await operator(["org:move-league", "--org", org.orgId, "--from", a.id, "--to", a.id]);
+    expect(r.code).toBe(1);
+    expect(refusal(r)).toMatch(new RegExp(`${orgRef(org)} has no league\\.`));
+    expect(await changeEntries(org.orgId)).toBe(0);
+  });
+
+  it("[US2-AS6] an unknown org or league: `Not found.`, exit 1, nothing changes", async () => {
+    const org = await createStandaloneOrg(w);
+    const a = await createLeague(w);
+    const ghost = "00000000-0000-4000-8000-000000000000";
+    const cases: string[][] = [
+      ["org:join-league", "--org", ghost, "--league", a.id],
+      ["org:join-league", "--org", org.orgId, "--league", ghost],
+      ["org:leave-league", "--org", ghost, "--league", a.id],
+      ["org:move-league", "--org", ghost, "--from", a.id, "--to", a.id],
+      ["org:move-league", "--org", org.orgId, "--from", ghost, "--to", a.id],
+    ];
+    for (const args of cases) {
+      const r = await operator(args);
+      expect(r.code, args.join(" ")).toBe(1);
+      expect(refusal(r), args.join(" ")).toContain("Not found.");
+    }
+    expect(await leagueIdOf(org.orgId)).toBeNull();
+    expect(await changeEntries(org.orgId)).toBe(0);
+  });
+
+  it("a missing option is a usage error, exit 1, nothing changes; the usage lists the three commands", async () => {
+    const org = await createStandaloneOrg(w);
+    for (const args of [
+      ["org:join-league", "--org", org.orgId],
+      ["org:leave-league", "--league", org.orgId],
+      ["org:move-league", "--org", org.orgId, "--from", org.orgId],
+    ]) {
+      const r = await operator(args);
+      expect(r.code, args.join(" ")).toBe(1);
+    }
+    const usage = await operator([]);
+    for (const c of ["org:join-league", "org:leave-league", "org:move-league"])
+      expect(usage.err + usage.out).toContain(c);
+    expect(await changeEntries(org.orgId)).toBe(0);
+  });
+});
+
 describe("mfa:reset [FR-004, FR-010, US3-3]", () => {
   it("needs --identity-checked; then removes the second step everywhere, deletes the gotrue factor, notifies the other admins and the person", async () => {
     const org = await createOrg(w);
@@ -461,7 +673,7 @@ describe("league:rename and org:rename [FR-019]", () => {
     ).toBe(0);
     const d = await orgDetail(hal, org.orgId);
     expect(d.name).toBe(newOrg);
-    expect(d.league.name).toBe(newLeague);
+    expect(d.league?.name).toBe(newLeague);
     const kinds = (await noticeKinds(hal))
       .filter((k) => k.startsWith("org_renamed") || k.startsWith("league_renamed"))
       .sort();

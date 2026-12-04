@@ -38,6 +38,7 @@ export const NOTICE_KINDS = [
   "staff_removed",
   "staff_invite_rejected",
   "staff_role_removed",
+  "org_league_changed",
 ] as const;
 export const NoticeKind = z.enum(NOTICE_KINDS);
 export type NoticeKind = z.infer<typeof NoticeKind>;

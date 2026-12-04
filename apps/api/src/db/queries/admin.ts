@@ -59,7 +59,6 @@ export async function lookupAdminInvite(
     r?.state === "valid" &&
     r.invite_id &&
     r.org_name !== null &&
-    r.league_name !== null &&
     r.needs_confirmation !== null &&
     r.role_key !== null &&
     r.role_label !== null &&
@@ -137,9 +136,11 @@ export async function listOrgs(tx: Tx): Promise<OrgSummary[]> {
   const g = gate[0];
   if (!g || g.held === 0) return [];
   if (g.usable === 0) throw ApiProblem.of("mfa_required");
-  const rows = await tx<{ id: string; name: string; league_id: string; league_name: string }[]>`
+  const rows = await tx<
+    { id: string; name: string; league_id: string | null; league_name: string | null }[]
+  >`
     select o.id, o.name, l.id as league_id, l.name as league_name
-      from app.organization o join app.league l on l.id = o.league_id
+      from app.organization o left join app.league l on l.id = o.league_id
      where o.id in (select authz.my_admin_area_org_ids())
      order by o.name, o.id`;
   const out: OrgSummary[] = [];
@@ -147,7 +148,10 @@ export async function listOrgs(tx: Tx): Promise<OrgSummary[]> {
     out.push({
       id: r.id,
       name: r.name,
-      league: { id: r.league_id, name: r.league_name },
+      league:
+        r.league_id !== null && r.league_name !== null
+          ? { id: r.league_id, name: r.league_name }
+          : null,
       permissions: await permissionsIn(tx, r.id),
     });
   }
@@ -201,9 +205,11 @@ export async function myFirstName(tx: Tx): Promise<string> {
  * hides the card by `permissions`. Null when the org row is not readable.
  */
 export async function getOrgDetail(tx: Tx, orgId: string): Promise<OrgDetail | null> {
-  const orgs = await tx<{ id: string; name: string; league_id: string; league_name: string }[]>`
+  const orgs = await tx<
+    { id: string; name: string; league_id: string | null; league_name: string | null }[]
+  >`
     select o.id, o.name, l.id as league_id, l.name as league_name
-      from app.organization o join app.league l on l.id = o.league_id
+      from app.organization o left join app.league l on l.id = o.league_id
      where o.id = ${orgId}::uuid`;
   const org = orgs[0];
   if (!org) return null;
@@ -218,7 +224,10 @@ export async function getOrgDetail(tx: Tx, orgId: string): Promise<OrgDetail | n
   return {
     id: org.id,
     name: org.name,
-    league: { id: org.league_id, name: org.league_name },
+    league:
+      org.league_id !== null && org.league_name !== null
+        ? { id: org.league_id, name: org.league_name }
+        : null,
     admins,
     openInvites,
     limits: { maxAdminsAndInvites: MAX_ADMINS_AND_INVITES, used },
@@ -508,9 +517,17 @@ function toActivityItem(r: ActivityRow): OrgActivityItem {
     subject: r.subject_name ? { name: r.subject_name } : null,
     changes: renamed
       ? [{ field: "name", before: asText(r.before?.name), after: asText(r.after?.name) }]
-      : r.action === "team.updated"
-        ? teamChanges(r)
-        : seasonChanges(r),
+      : r.action === "org.league_changed"
+        ? [
+            {
+              field: "league",
+              before: asText(r.before?.leagueName),
+              after: asText(r.after?.leagueName),
+            },
+          ]
+        : r.action === "team.updated"
+          ? teamChanges(r)
+          : seasonChanges(r),
     method: methodOf(r),
     ...teamAndSeason(r, staff),
     staff,

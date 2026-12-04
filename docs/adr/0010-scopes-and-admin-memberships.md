@@ -1,8 +1,8 @@
 # 0010. Scopes, admin memberships and the org authorization functions
 
-- Status: Accepted (2026-12-02, amended by 006)
+- Status: Accepted (2026-12-02, amended by 006; amendment by 008a takes effect when 008a merges)
 - Date: 2026-11-30
-- Feature: specs/002-org-admin-mfa; amended by specs/006-staff-roles
+- Feature: specs/002-org-admin-mfa; amended by specs/006-staff-roles and specs/008-league-layer (008a)
 - Extends: [0002](0002-tenancy-and-authorization-model.md). Supersedes only 0002's bullet "Later slices add `scopes` (league, org, team; with an ancestor closure table), `memberships(adult_id, scope_id, role, valid_from, valid_to)` …".
 - Amended by: [0015](0015-roles-and-permissions-as-data.md) (roles and permissions as data). See "Amendments" at the end.
 
@@ -65,3 +65,10 @@
   - (5) "Admin" in 002's invariants means a role holding `staff.manage`; other staff have a 100 limit.
 
   The original 002 decisions on typed tables, league memberships, invites, the operator, audit and the at-least-one-admin invariant stand.
+
+- **2026-12-04 (specs/008-league-layer, slice 008a; with the 008 plan):**
+  - (6) **An org belongs to at most one league.** `app.organization.league_id` is nullable: a standalone org runs its own seasons, divisions and teams with nothing above it. A league may have no orgs. The org stores only its current league; earlier leagues are known from the audit trail (`org.league_changed`).
+  - (7) **Only the operator changes an org's league**, through `ops.set_org_league(org, from, to)` (the CLI's `org:join-league`, `org:leave-league`, `org:move-league`), which refuses unless the org's current league is `from`. Each change is one audit entry and one notice per admin of the org.
+  - (8) League-scoped roles, called "007" above, come in 008 (008b); 007 became office staff. The grant design moves with them (008f).
+
+  Everything else stands. League rows remain readable only through `my_admin_area_league_ids_mfa()`, which follows the org's current league per statement.

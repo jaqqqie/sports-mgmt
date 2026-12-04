@@ -6,7 +6,8 @@
  *   LINKS_HOST, APP_SCHEME, LINKS_FORM   how the first-admin invite link is built (admin:invite)
  *   SUPABASE_URL, SUPABASE_SECRET_KEY    Auth Admin API, used only by mfa:reset to delete the gotrue factor
  *
- * Commands: league:create, league:rename, org:create, org:rename, orgs:list, org:show, admin:invite,
+ * Commands: league:create, league:rename, org:create, org:rename, org:join-league,
+ * org:leave-league, org:move-league, orgs:list, org:show, admin:invite,
  * admin:revoke-invite, adult:find, mfa:reset, admin:remove, admin:restore. Run with no command for usage.
  * mfa:reset, admin:remove and admin:restore need --identity-checked (FR-004).
  * Output is plain, one fact per line. Exit code 0 on success, 1 on a refusal or failure.

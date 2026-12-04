@@ -254,7 +254,7 @@ export type MyTeamsResponse = z.infer<typeof MyTeamsResponse>;
 
 export const CoachTeamDetail = z.object({
   org: z.object({ id: Uuid, name: z.string() }),
-  leagueName: z.string(),
+  leagueName: z.string().nullable(),
   team: z.object({ id: Uuid, name: z.string() }),
   division: z.object({
     name: z.string(),

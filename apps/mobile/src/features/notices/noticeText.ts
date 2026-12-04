@@ -41,6 +41,17 @@ function renamedSentence(noun: string, n: NoticeItem): string {
   return `${actor} renamed the ${noun}.`;
 }
 
+/** 008: the operator put an org in, took it out of, or moved it between leagues; which names are present decides. */
+function leagueChangedSentence(n: NoticeItem): string {
+  const { oldName, newName } = n.params;
+  const actor = adminActor(n);
+  const org = n.params.orgName ?? "an organization";
+  if (oldName && newName) return `${actor} moved ${org} from ${oldName} to ${newName}.`;
+  if (newName) return `${actor} added ${org} to ${newName}.`;
+  if (oldName) return `${actor} took ${org} out of ${oldName}.`;
+  return `${actor} changed the league of ${org}.`;
+}
+
 const lower = (s: string): string => s.toLowerCase();
 
 /** The role's own word for the invite ("coach"), only when the notice is about a role other than the admin role. */
@@ -217,6 +228,8 @@ export function noticeSentence(n: NoticeItem): string {
       return renamedSentence("organization", n);
     case "league_renamed":
       return renamedSentence("league", n);
+    case "org_league_changed":
+      return leagueChangedSentence(n);
     case "staff_confirmed":
     case "staff_assigned":
     case "staff_position_changed":

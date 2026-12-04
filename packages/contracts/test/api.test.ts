@@ -280,7 +280,7 @@ describe("notices [FR-024] [FR-025]", () => {
     ).toBe(true);
   });
   it("002: kinds, admin audience, new params and targets", () => {
-    expect(NOTICE_KINDS).toHaveLength(34);
+    expect(NOTICE_KINDS).toHaveLength(35);
     expect(NOTICE_KINDS.slice(12)[0]).toBe("admin_invite_sent");
     expect(NOTICE_KINDS.slice(26, 27)).toEqual(["league_renamed"]);
     expect(NOTICE_KINDS.slice(27)).toEqual([
@@ -291,6 +291,7 @@ describe("notices [FR-024] [FR-025]", () => {
       "staff_removed",
       "staff_invite_rejected",
       "staff_role_removed",
+      "org_league_changed",
     ]);
     const a = {
       ...n,
@@ -709,8 +710,8 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
   it("org activity: only org audit actions; actors", () => {
     const r = { items: [activity], nextCursor: null };
     expect(OrgActivityResponse.parse(r)).toEqual(r);
-    expect(ORG_AUDIT_ACTIONS).toHaveLength(39);
-    expect(ORG_AUDIT_ACTIONS.slice(-7)).toEqual([
+    expect(ORG_AUDIT_ACTIONS).toHaveLength(40);
+    expect(ORG_AUDIT_ACTIONS.slice(-8)).toEqual([
       "admin_invite.closed_already_on_team",
       "staff.assigned",
       "staff.position_changed",
@@ -718,6 +719,7 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
       "staff.stepped_down",
       "staff.removed",
       "staff.role_removed",
+      "org.league_changed",
     ]);
     expect(
       OrgActivityResponse.safeParse({

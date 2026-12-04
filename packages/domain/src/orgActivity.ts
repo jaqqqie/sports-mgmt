@@ -375,6 +375,16 @@ export function orgActivitySentence(
       return `${actor} created ${org}`;
     case "org.renamed":
       return renamed("organization", actor, item.changes);
+    case "org.league_changed": {
+      const c = (item.changes ?? []).find((x) => x.field === "league");
+      const before = str(c?.before);
+      const after = str(c?.after);
+      if (before !== null && after !== null)
+        return `${actor} moved ${org} from ${before} to ${after}`;
+      if (after !== null) return `${actor} added ${org} to ${after}`;
+      if (before !== null) return `${actor} took ${org} out of ${before}`;
+      return `${actor} changed the league of ${org}`;
+    }
     case "admin_invite.created":
       return item.subject
         ? `${actor} invited ${item.subject.name} to be an admin`

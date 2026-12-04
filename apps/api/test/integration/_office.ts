@@ -14,6 +14,7 @@ import {
   enrollMfa,
   inviteCoach,
   type MfaSetup,
+  type OrgRef,
   parsed,
   type StaffWorld,
   staffPageOf,
@@ -84,7 +85,7 @@ export async function inviteOffice(
 
 /** Invite, accept (as `actor`), confirm (as the world's admin) an org-wide role. Returns the invite and the new membership id. */
 export async function addOfficeRole(
-  sw: Pick<StaffWorld, "org" | "admin">,
+  sw: { org: OrgRef; admin: Actor },
   actor: Actor,
   roleKey: string,
 ): Promise<{ inviteId: string; membershipId: string }> {
@@ -105,7 +106,7 @@ export async function addOfficeRole(
 
 /** An existing signed-in adult becomes a coach of `teamId` through invite, accept, confirm. */
 export async function addCoachRole(
-  sw: Pick<StaffWorld, "org" | "admin">,
+  sw: { org: OrgRef; admin: Actor },
   actor: Actor,
   teamId: string,
   position: "head" | "assistant",
@@ -120,7 +121,7 @@ export async function addCoachRole(
 /** A new signed-in adult with a named profile and an org-wide role. */
 export async function officeUser(
   w: World,
-  sw: Pick<StaffWorld, "org" | "admin">,
+  sw: { org: OrgRef; admin: Actor },
   roleKey: string,
   tag: string,
   name: { firstName: string; lastName: string },

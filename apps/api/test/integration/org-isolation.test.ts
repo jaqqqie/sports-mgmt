@@ -519,7 +519,7 @@ describe("[SC-004, FR-023, US2-8] nobody touches an org they are not an active, 
     expect((await list(f.dana)).map((o) => o.id)).toEqual([f.o2.orgId]);
     const ida = await list(f.ida);
     expect(ida.map((o) => o.name)).toEqual(["Chargers", "Rams"]); // across two leagues, sorted by name
-    expect(ida.map((o) => o.league.name)).toEqual(["HCYFL", "Hill Country"]);
+    expect(ida.map((o) => o.league?.name)).toEqual(["HCYFL", "Hill Country"]);
     expect(ida.some((o) => o.id === f.o2.orgId)).toBe(false); // same league as O1 gives nothing
     for (const nobody of [f.kim, f.lee, f.mia, f.olga]) expect(await list(nobody)).toEqual([]);
     // Jon is an admin whose second step is not set up: refused, not an empty list

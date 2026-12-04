@@ -46,7 +46,7 @@ function OrgList() {
                 key={o.id}
                 testID="admin-org-row"
                 title={o.name}
-                subtitle={o.league.name}
+                {...(o.league ? { subtitle: o.league.name } : {})}
                 onPress={() =>
                   router.push({ pathname: "/(tabs)/admin/[orgId]", params: { orgId: o.id } })
                 }

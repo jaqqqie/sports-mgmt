@@ -108,6 +108,9 @@ export interface Org {
   orgName: string;
 }
 
+/** What the helpers need of an org; a standalone org (008) has no league, so it is an `OrgRef` and not an `Org`. */
+export type OrgRef = Pick<Org, "orgId" | "orgName">;
+
 /** `ops.create_league` + `ops.create_org` (letters-only names so tests can search for them in push text). */
 export async function createOrg(
   w: World,
@@ -801,7 +804,7 @@ export interface CoachUser {
 export async function coachUser(
   w: World,
   admin: Actor,
-  sw: Pick<StaffWorld, "org" | "seasonId">,
+  sw: Pick<StaffWorld, "seasonId"> & { org: OrgRef },
   teamId: string,
   position: TeamPosition,
   tag: string,
@@ -894,4 +897,58 @@ export async function defineTestRole(
     ],
   );
   return roleKey;
+}
+
+// ===================================================================================================================
+// 008 (specs/008-league-layer, T012): an org with no league, and the operator's league change. Additive.
+// `createOrg` keeps always making a league (its callers read `org.leagueId` as a string); the standalone variant is its sibling.
+// ===================================================================================================================
+
+/** An organization created with no league (`ops.create_org(null, name)`). */
+export interface StandaloneOrg extends OrgRef {
+  leagueId: null;
+  leagueName: null;
+}
+
+export async function createStandaloneOrg(
+  w: World,
+  opts: { orgName?: string } = {},
+): Promise<StandaloneOrg> {
+  const orgName = opts.orgName ?? `Org${letters(6)}`;
+  const rows = await w.sql<{ id: string }>("select ops.create_org(null::uuid, $1) as id", [
+    orgName,
+  ]);
+  return { leagueId: null, leagueName: null, orgId: (rows[0] as { id: string }).id, orgName };
+}
+
+/** A standalone org with one MFA-checked first admin (the 008 sibling of `newAdminOrg`). */
+export async function newStandaloneAdminOrg(
+  w: World,
+  tag: string,
+  opts: { orgName?: string } = {},
+): Promise<{ org: StandaloneOrg; admin: Actor; mfa: MfaSetup }> {
+  const org = await createStandaloneOrg(
+    w,
+    opts.orgName === undefined ? {} : { orgName: opts.orgName },
+  );
+  const admin = await w.signIn(`${tag}-${letters(4)}`);
+  const mfa = await setUpFirstAdmin(w, admin, org.orgId);
+  return { org, admin, mfa };
+}
+
+/** `ops.set_org_league` as the operator: `from` is the league the org is in now (null for none), `to` the league it goes to. */
+export async function setOrgLeague(
+  w: World,
+  orgId: string,
+  from: string | null,
+  to: string | null,
+): Promise<void> {
+  await w.sql("select ops.set_org_league($1::uuid, $2::uuid, $3::uuid)", [orgId, from, to]);
+}
+
+/** A league with no org (`ops.create_league`); letters-only name. */
+export async function createLeague(w: World, name?: string): Promise<{ id: string; name: string }> {
+  const leagueName = name ?? `League${letters(6)}`;
+  const rows = await w.sql<{ id: string }>("select ops.create_league($1) as id", [leagueName]);
+  return { id: (rows[0] as { id: string }).id, name: leagueName };
 }

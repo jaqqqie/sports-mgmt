@@ -191,7 +191,7 @@ export async function myTeam(tx: Tx, teamId: string): Promise<CoachTeamDetail> {
     .sort(byName);
   return {
     org: { id: row.organization_id, name: row.org_name },
-    leagueName: row.league_name ?? "",
+    leagueName: row.league_name,
     team: { id: row.team_id, name: row.team_name },
     division: {
       name: row.division_name,
