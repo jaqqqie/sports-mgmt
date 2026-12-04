@@ -323,6 +323,33 @@ export class Harness {
     return { inviteId: (r[0] as { id: string }).id, url: `sportsmgmt://a#t=${token}`, token };
   }
 
+  /**
+   * 008b: the operator's league admin invite (`league:invite-admin`, i.e. `ops.create_league_admin_invite`; the role comes
+   * from data, never named here). Returns the link in the custom-scheme form the simulator opens, as `operatorInvite` does.
+   */
+  async leagueAdminInvite(
+    leagueId: string,
+    name: string,
+    email: string,
+  ): Promise<{ inviteId: string; url: string; token: string }> {
+    const token = randomBytes(32).toString("base64url");
+    const hash = createHash("sha256").update(token).digest("hex");
+    const r = await this.sql<{ id: string }>(
+      "select ops.create_league_admin_invite($1::uuid, $2, 'email', $3, decode($4, 'hex')) as id",
+      [leagueId, name, email, hash],
+    );
+    return { inviteId: (r[0] as { id: string }).id, url: `sportsmgmt://a#t=${token}`, token };
+  }
+
+  /** The active league memberships `adultId` holds in `leagueId` (008b: one per role). */
+  async leagueMemberships(leagueId: string, adultId: string): Promise<number> {
+    const r = await this.sql<{ n: string }>(
+      "select count(*)::text as n from app.league_membership where league_id = $1 and adult_id = $2 and status = 'active'",
+      [leagueId, adultId],
+    );
+    return Number((r[0] as { n: string }).n);
+  }
+
   /** `sportsmgmt://a#t=<token>` (or the https form) to the raw token. */
   adminTokenOf(url: string): string {
     const m = /#t=([A-Za-z0-9_-]{43})$/.exec(url);

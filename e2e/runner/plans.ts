@@ -14,6 +14,7 @@ import { PLANS_005 } from "./plans-005.ts";
 import { PLANS_006 } from "./plans-006.ts";
 import { PLANS_007 } from "./plans-007.ts";
 import { PLANS_008 } from "./plans-008.ts";
+import { PLANS_008B } from "./plans-008b.ts";
 
 export interface Ctx {
   h: Harness;
@@ -55,6 +56,8 @@ export interface State {
   // 006 (staff and coaches): the coach on the phone (EMAIL2, or EMAIL in the coach-only flows) and the harness-side staff by first name.
   coach: Persona;
   people: Record<string, Persona>;
+  // 008b (league admin): HCYFL's id (its first member is the org in `orgId`).
+  leagueId: string;
 }
 
 export interface Plan {
@@ -130,7 +133,7 @@ export async function biometric(c: Ctx, kind: "match" | "nomatch"): Promise<void
 }
 
 export function planFor(base: string): Plan {
-  // Built on each call: plans-001/002/004/005/006/007/008 import this module's helpers, so nothing here may run at import time.
+  // Built on each call: plans-001/002/004/005/006/007/008/008b import this module's helpers, so nothing here may run at import time.
   const p = {
     ...PLANS_001,
     ...PLANS_002,
@@ -139,6 +142,7 @@ export function planFor(base: string): Plan {
     ...PLANS_006,
     ...PLANS_007,
     ...PLANS_008,
+    ...PLANS_008B,
   }[base];
   if (!p) throw new Error(`no runner plan for flow ${base}`);
   return p;

@@ -1,3 +1,4 @@
+import { methodPhrase, OPERATOR_NAME, renamed, str, who } from "./activityParts.js";
 import {
   type DivisionBasis,
   formatShortDate,
@@ -6,6 +7,8 @@ import {
   type Sport,
 } from "./season.js";
 import { type StaffPositionKey, withArticle } from "./staff.js";
+
+export { OPERATOR_NAME };
 
 /**
  * Plain-language rendering of org activity items (002 FR-022). Structurally typed so this package
@@ -68,50 +71,8 @@ export type OrgActivityContext = {
   orgName?: string | undefined;
 };
 
-/** What the operator is called wherever a person is shown (FR-015). */
-export const OPERATOR_NAME = "The Sports app team";
-
-function who(actor: OrgActivityActorInput): string {
-  switch (actor.kind) {
-    case "system":
-      return "The app";
-    case "operator":
-      return OPERATOR_NAME;
-    case "elsewhere":
-      return "An admin of another organization";
-    case "adult":
-      return actor.isMe ? "You" : actor.name;
-  }
-}
-
 function orgRef(ctx: OrgActivityContext): string {
   return ctx.orgName?.trim() ? ctx.orgName.trim() : "the organization";
-}
-
-function renamed(
-  noun: string,
-  actor: string,
-  changes: readonly OrgActivityChangeInput[] | undefined,
-): string {
-  const c = (changes ?? []).find((x) => x.field === "name");
-  const before = typeof c?.before === "string" && c.before !== "" ? c.before : null;
-  const after = typeof c?.after === "string" && c.after !== "" ? c.after : null;
-  if (before !== null && after !== null) {
-    return `${actor} renamed the ${noun} from ${before} to ${after}`;
-  }
-  if (after !== null) return `${actor} renamed the ${noun} to ${after}`;
-  return `${actor} renamed the ${noun}`;
-}
-
-function methodPhrase(method: string | null | undefined): string {
-  switch (method) {
-    case "passkey":
-      return " with a passkey";
-    case "totp":
-      return " with an authenticator app";
-    default:
-      return "";
-  }
 }
 
 /** Subject name for the third person; the subject being "You" is up to the caller (we only get a name). */
@@ -218,10 +179,6 @@ function divisionUpdated(actor: string, item: OrgActivityItemInput): string {
 
 function seasonWhere(item: OrgActivityItemInput): string {
   return item.season?.name ? ` (${item.season.name})` : "";
-}
-
-function str(v: OrgActivityChangeValue | undefined): string | null {
-  return typeof v === "string" && v !== "" ? v : null;
 }
 
 function teamUpdated(actor: string, item: OrgActivityItemInput, where: string): string {

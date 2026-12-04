@@ -40,3 +40,20 @@ export async function permissionsIn(tx: Tx, orgId: string): Promise<PermissionKe
   const usable = new Set<string>(rows.map((r) => r.name));
   return PERMISSION_KEYS.filter((k) => usable.has(k));
 }
+
+/**
+ * The same gate for a league (008b): the league permission not held -> 404 `not_found` (an unknown id, another
+ * league, a standalone org's id all look alike); held but the second step is stale -> 403 `mfa_required`.
+ */
+export async function requireLeaguePermission(
+  tx: Tx,
+  leagueId: string,
+  permission: PermissionKey,
+): Promise<void> {
+  const rows = await tx<{ holds: boolean; usable: boolean }[]>`
+    select authz.holds_league_permission(${leagueId}::uuid, ${permission}::app.permission_key) as holds,
+           authz.has_league_permission(${leagueId}::uuid, ${permission}::app.permission_key) as usable`;
+  const r = rows[0];
+  if (!r?.holds) throw ApiProblem.of("not_found");
+  if (!r.usable) throw ApiProblem.of("mfa_required");
+}

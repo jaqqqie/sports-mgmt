@@ -3,6 +3,7 @@ import type { Tx } from "../pool.js";
 
 interface StatusRow {
   admin_org_count: number;
+  admin_league_count: number;
   factor_kind: MfaKind | null;
   check_fresh: boolean;
   check_expires_at: Date | null;
@@ -16,6 +17,7 @@ export async function getMfaStatus(tx: Tx): Promise<MfaStatus> {
   if (!r) throw new Error("app.my_mfa_status returned no row");
   return {
     adminOrgCount: Number(r.admin_org_count),
+    adminLeagueCount: Number(r.admin_league_count),
     factor: r.factor_kind === null ? null : { kind: r.factor_kind },
     check:
       r.check_fresh && r.check_expires_at !== null

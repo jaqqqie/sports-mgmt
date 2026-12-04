@@ -99,7 +99,7 @@ describe("[US2-4] errors", () => {
       api: a,
       params: { orgId: AID.org1, inviteId: AID.invite1 },
     });
-    r.queryClient.setQueryData(queryKeys.mfa, { adminOrgCount: 1 });
+    r.queryClient.setQueryData(queryKeys.mfa, { adminOrgCount: 1, adminLeagueCount: 0 });
     await r.queryClient.refetchQueries({ queryKey: queryKeys.adminAcceptance(AID.invite1) });
     await r.settle();
     expect(r.queryClient.getQueryState(queryKeys.mfa)?.isInvalidated).toBe(true);

@@ -319,7 +319,7 @@ export function withReceivesUpdates(me: MeResponse, receivesUpdates: boolean): M
 export const officeMe = (memberOrgCount = 1): MeResponse =>
   ({
     ...aliceMe,
-    admin: { orgCount: 1, receivesUpdates: false },
+    admin: { orgCount: 1, leagueCount: 0, receivesUpdates: false },
     teams: { count: 0, memberOrgCount },
   }) as MeResponse;
 

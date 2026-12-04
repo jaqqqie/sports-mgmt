@@ -8,6 +8,7 @@ import type {
   AdminInviteLookupResponse,
   AdminInviteRow,
   AdminRow,
+  LeagueDetail,
   OrgActivityItem,
   OrgDetail,
   SeasonDetail,
@@ -53,6 +54,8 @@ export interface AdminWorld {
   seasons?: Record<string, SeasonDetail[]>;
   /** 004: the orgs' "today" as `YYYY-MM-DD` (default "2027-08-10"); status and "ended" follow it. */
   today?: string;
+  /** 008b: the leagues the caller administers (`fake-api/leagues.ts`). Absent: none. */
+  leagues?: LeagueDetail[];
   /** 006: each org's staff by org id (`GET …/staff`, `GET …/people/{id}`, the staff invites). Absent: none. */
   staff?: Record<string, StaffWorld>;
 }
@@ -439,7 +442,7 @@ export function installAdmin(t: RouteTable): void {
     w.orgs = w.orgs.filter((o) => o.id !== org.id);
     world.me = {
       ...world.me,
-      admin: { orgCount: w.orgs.length, receivesUpdates: world.me.admin.receivesUpdates },
+      admin: { ...world.me.admin, orgCount: w.orgs.length },
     };
     return noContent();
   });

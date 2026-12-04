@@ -151,7 +151,7 @@ describe("[US4-3, FR-012, R4] Remove as <role>", () => {
       expect((await phone.get(`/v1/teams/${sw.team[K2N]}`)).status).toBe(200);
       const me = (await phone.get<{ admin: unknown; teams: unknown }>("/v1/me")).body;
       expect(me).toMatchObject({
-        admin: { orgCount: 0, receivesUpdates: false },
+        admin: { orgCount: 0, leagueCount: 0, receivesUpdates: false },
         teams: { count: 1, memberOrgCount: 1 },
       });
     }
@@ -335,7 +335,7 @@ describe("[US4-4, FR-013, R5] Remove from staff", () => {
       expectError(await phone.get(`/v1/admin/orgs/${o}/seasons/${sw.seasonId}`), 404, "not_found");
       expectError(await phone.get(`/v1/teams/${sw.team[K2N]}`), 404, "not_found");
       expect((await phone.get<{ admin: unknown; teams: unknown }>("/v1/me")).body).toMatchObject({
-        admin: { orgCount: 0, receivesUpdates: false },
+        admin: { orgCount: 0, leagueCount: 0, receivesUpdates: false },
         teams: { count: 0, memberOrgCount: 0 },
       });
     }
@@ -391,6 +391,7 @@ describe("[US4-4, FR-013, R5] Remove from staff", () => {
     ]);
     expect((await marcus.get<{ admin: unknown }>("/v1/me")).body.admin).toMatchObject({
       orgCount: 1,
+      leagueCount: 0,
       receivesUpdates: true,
     });
     expect((await marcus.get(`/v1/admin/orgs/${o}`)).status).toBe(200);

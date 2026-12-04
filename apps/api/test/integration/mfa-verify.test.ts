@@ -4,7 +4,7 @@
  * another session of the same adult, or a check done directly against gotrue never counts.
  */
 import { MfaChallengeResponse, MfaStatus, MfaVerifyResponse } from "@sm/contracts";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
   ageMfaCheck,
@@ -23,6 +23,10 @@ import {
   wrongMfaAnswer,
 } from "./_util.js";
 import { createWorld } from "./setup.js";
+
+// awaitMidStep() can wait up to 5.1 s when a test starts near the end of a 30-second TOTP step, which alone
+// exceeds Vitest's 5 s default; the limit here covers that wait (seen as a flake in the 008b full runs).
+vi.setConfig({ testTimeout: 15_000 });
 
 let w: World;
 beforeAll(async () => {

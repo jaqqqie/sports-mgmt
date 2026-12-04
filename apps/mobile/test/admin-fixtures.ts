@@ -47,7 +47,7 @@ export const ADMIN_PERMISSIONS = [
 
 export const adminMe = (orgCount = 1): MeResponse => ({
   ...aliceMe,
-  admin: { orgCount, receivesUpdates: orgCount > 0 },
+  admin: { orgCount, leagueCount: 0, receivesUpdates: orgCount > 0 },
 });
 
 export const aliceRow: AdminRow = {

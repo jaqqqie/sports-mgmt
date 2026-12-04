@@ -49,3 +49,9 @@
 
 - **One factor per person serves every club.** Registrar and treasurer need the second step too (007). A person's factor serves every org where they hold a role that needs MFA, so any of those orgs' admins with `admin_mfa.manage` may reset it (unchanged from 002, where an admin of two orgs already worked so), and the reset signs the person out everywhere.
 - **The acting admin's name stays in the acting org.** MFA notices and activity in an org where the acting admin never held a membership read "An admin of another organization reset the second sign-in step for Tom Becker". The other orgs are still told, so their audit trail of who lost access stays complete (`app.notify_subject_orgs_admins`, migration 55; the org activity query). User ruling on the 007 security review.
+
+## Amendment (2026-12-04, specs/008b-league-admin; takes effect when 008b merges)
+
+- **One factor serves orgs and leagues.** Anyone holding an active role that needs MFA, org- or league-scoped, may enrol (`app.mfa_record_enrollment`); `app.my_mfa_status()` reports `admin_league_count` beside `admin_org_count`; the API refuses `not_admin` only when both are 0.
+- **MFA audit names leagues too**: enrolment, lockout and reset entries carry the subject's leagues in `league_ids`, so league activity shows them. Notices are unchanged (org admins only; none to league admins until 008e).
+- **A league-only admin's factor is reset only by the operator** (`mfa:reset`) until 008e adds league co-admin reset; org admins' `admin_mfa.manage` still covers org role holders only.

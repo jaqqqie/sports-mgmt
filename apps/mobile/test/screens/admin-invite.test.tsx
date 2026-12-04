@@ -146,7 +146,7 @@ describe("[FR-018] errors", () => {
     const a = api();
     a.fail("POST", /invites$/, { status: 403, code: "mfa_required" });
     const r = await open(a);
-    r.queryClient.setQueryData(queryKeys.mfa, { adminOrgCount: 1 });
+    r.queryClient.setQueryData(queryKeys.mfa, { adminOrgCount: 1, adminLeagueCount: 0 });
     await sendInvite(r);
     expect(r.queryClient.getQueryState(queryKeys.mfa)?.isInvalidated).toBe(true);
   });

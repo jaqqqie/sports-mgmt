@@ -63,7 +63,7 @@ export function createMfaService(deps: AppDeps, verifier?: MfaVerifier) {
 
   async function requireAdmin(who: MfaCaller): Promise<void> {
     const s = await asCaller(who, getMfaStatus);
-    if (s.adminOrgCount === 0) throw ApiProblem.of("not_admin");
+    if (s.adminOrgCount === 0 && s.adminLeagueCount === 0) throw ApiProblem.of("not_admin");
   }
 
   async function requireNotLocked(who: MfaCaller): Promise<void> {

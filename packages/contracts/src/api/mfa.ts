@@ -11,6 +11,7 @@ export type MfaMethod = z.infer<typeof MfaMethod>;
 
 export const MfaStatus = z.object({
   adminOrgCount: z.number().int().min(0),
+  adminLeagueCount: z.number().int().min(0),
   factor: z.object({ kind: MfaKind }).nullable(),
   check: z.discriminatedUnion("fresh", [
     z.object({ fresh: z.literal(true), expiresAt: IsoDateTime }),

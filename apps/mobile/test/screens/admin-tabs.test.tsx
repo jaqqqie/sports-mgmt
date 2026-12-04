@@ -1,6 +1,6 @@
 /**
  * T041 [US1-9] The Admin tab: shown only to an adult who is an admin of at least one organization (`GET /v1/me`
- * `admin.orgCount > 0`), last in the bar, test id `tab-admin`; the Admin stack is wrapped in `AdminGate`
+ * `admin.orgCount + leagueCount > 0`, 008b), last in the bar, test id `tab-admin`; the Admin stack is wrapped in `AdminGate`
  * (R14: every Admin destination sits behind the MFA gate). The Tabs and the gate are test doubles here: the
  * gate itself is T040's.
  */
@@ -40,7 +40,14 @@ describe("[US1-9] the tab bar", () => {
     expect(adminTab()?.options.href).toBeUndefined();
   });
 
-  it("hides Admin (href null) when orgCount is 0", async () => {
+  it("[008b FR-007] shows Admin for a league-only admin: orgCount 0 and leagueCount above 0", async () => {
+    captured.length = 0;
+    const me = { ...adminMe(0), admin: { orgCount: 0, leagueCount: 1, receivesUpdates: false } };
+    await renderApp(<TabsLayout />, { api: newApi({ me }) });
+    expect(adminTab()?.options.href).toBeUndefined();
+  });
+
+  it("hides Admin (href null) when orgCount and leagueCount are 0", async () => {
     captured.length = 0;
     await renderApp(<TabsLayout />, { api: newApi({ me: aliceMe }) });
     expect(adminTab()?.options.href).toBeNull();

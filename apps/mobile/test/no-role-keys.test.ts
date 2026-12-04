@@ -1,13 +1,13 @@
 /**
  * T012 [FR-003] [SC-005] No app source compares against a role key.
  * Every access decision in the app (tabs, cards, buttons) asks about a permission or a count the service computed
- * (`OrgDetail.permissions`, `me.admin.orgCount`, `me.teams.count`, `can` flags); role words come from
+ * (`OrgDetail.permissions`, `LeagueDetail.permissions`, `me.admin.orgCount`, `me.admin.leagueCount`, `me.teams.count`, `can` flags); role words come from
  * `RoleDefinition` (`label`, `pluralLabel`, `positions`). A role key such as "org_admin" or "coach" is opaque data to the
  * app (contracts: `RoleDefinition.key`), so a role added later needs no app release.
  *
  * Scans every `.ts` / `.tsx` file under `apps/mobile/src` (comments removed) for:
  *  - a string literal that is exactly a role key the product knows today or names in the spec ("org_admin", "coach",
- *    "team_manager", "treasurer", "registrar"), and
+ *    "team_manager", "treasurer", "registrar", and, since 008b, "league_admin"), and
  *  - a comparison of a role key with any literal (`roleKey === "x"`, `role.key !== 'x'`, `.roleKey == ...`).
  * The scanner itself is proved on planted samples, so the test can't pass by scanning nothing.
  */
@@ -23,7 +23,7 @@ const { join } = jest.requireActual("node:path") as { join(...parts: string[]): 
 declare const __dirname: string;
 
 const SRC = join(__dirname, "..", "src");
-const ROLE_KEYS = ["org_admin", "coach", "team_manager", "treasurer", "registrar"];
+const ROLE_KEYS = ["org_admin", "coach", "team_manager", "treasurer", "registrar", "league_admin"];
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -91,6 +91,7 @@ describe("[FR-003] the scanner", () => {
     expect(findViolations(`if (x === "org_admin") {}`)).toEqual(['"org_admin"']);
     expect(findViolations(`const k = 'coach';`)).toEqual(["'coach'"]);
     expect(findViolations("const k = `treasurer`;")).toEqual(["`treasurer`"]);
+    expect(findViolations(`if (role === "league_admin") {}`)).toEqual(['"league_admin"']);
   });
 
   it("finds a comparison of a role value with a literal, even for a key it has never heard of", () => {
@@ -125,6 +126,11 @@ describe("[FR-003] [SC-005] apps/mobile/src", () => {
   it("scans the app (a wrong path would pass vacuously)", () => {
     expect(all.length).toBeGreaterThan(100);
     expect(all.some((f) => f.endsWith("app/(tabs)/_layout.tsx"))).toBe(true);
+    // 008b: the league files are in the scan.
+    for (const f of ["features/admin/LeaguePage.tsx", "features/admin/useLeagueQueries.ts"]) {
+      expect(all.some((p) => p.endsWith(f))).toBe(true);
+    }
+    expect(all.some((f) => f.endsWith("league/[leagueId]/members.tsx"))).toBe(true);
   });
 
   it("no file compares against a role key or contains one as a string literal", () => {

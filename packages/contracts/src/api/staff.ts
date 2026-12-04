@@ -15,6 +15,9 @@ export const PERMISSION_KEYS = [
   "activity.read",
   "admin_mfa.manage",
   "own_teams.read",
+  "league.read",
+  "league_admins.read",
+  "league_activity.read",
 ] as const;
 /** Same members and order as `app.permission_key`; pinned by test. */
 export const PermissionKey = z.enum(PERMISSION_KEYS);

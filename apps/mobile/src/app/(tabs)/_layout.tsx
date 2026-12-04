@@ -71,10 +71,10 @@ const TABS = [
 
 export default function TabsLayout() {
   const t = useTheme();
-  // The Admin tab exists only for an admin of at least one org (US1-9); `me` is refetched on app focus and after
+  // The Admin tab exists only for an admin of at least one org or league (US1-9, 008b FR-007); `me` is refetched on app focus and after
   // an admin invite is accepted or access is lost, so the tab appears and goes without a restart.
   const me = useQuery({ queryKey: queryKeys.me, queryFn: api.me });
-  const showAdmin = (me.data?.admin.orgCount ?? 0) > 0;
+  const showAdmin = (me.data?.admin.orgCount ?? 0) + (me.data?.admin.leagueCount ?? 0) > 0;
   // The Teams tab exists for an adult with at least one team (FR-019); like Admin it comes and goes with `me`.
   const showTeams = (me.data?.teams.count ?? 0) > 0;
   const router = useRouter();

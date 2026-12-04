@@ -12,8 +12,8 @@ select tests.seed_world_or_diag();
 -- 1. my_mfa_status (self; no check needed): the Admin gate reads it (US1-3, US1-6)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select pg_get_function_result('app.my_mfa_status()'::regprocedure)$$),
-  'TABLE(admin_org_count integer, factor_kind app.mfa_kind, check_fresh boolean, check_expires_at timestamp with time zone, locked_until timestamp with time zone)',
-  '[US1-6] my_mfa_status returns admin org count, factor kind, freshness and expiry, and lockout');
+  'TABLE(admin_org_count integer, factor_kind app.mfa_kind, check_fresh boolean, check_expires_at timestamp with time zone, locked_until timestamp with time zone, admin_league_count integer)',
+  '[US1-6, 008b §3.2] my_mfa_status returns admin org count, factor kind, freshness and expiry, lockout, and the league count');
 select is(tests.q_as('hal', $$select admin_org_count || '/' || factor_kind::text || '/' || check_fresh::text || '/' || (check_expires_at = now() + interval '7 days')::text
                                      || '/' || coalesce(locked_until::text, '-') from app.my_mfa_status()$$),
   '1/passkey/true/true/-', '[FR-007] hal: one admin org, a passkey, fresh, the check lasts 7 days from when it passed, not locked');

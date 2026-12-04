@@ -13,7 +13,7 @@ import { adminApi } from "@/features/admin/adminApi";
 import { StaffNotificationsPrompt } from "@/features/coach/StaffNotificationsPrompt";
 import { ActionError, LoadError, retryTransient } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
-import { ACCEPT, type RoleFacts, teamPlace } from "@/features/staff/wording";
+import { ACCEPT, ACCEPT_LEAGUE, type RoleFacts, teamPlace } from "@/features/staff/wording";
 import { isPushAvailable } from "@/push/registration";
 import { Button, Heading, IconButton, makeStyles, Screen, Text } from "@/ui";
 
@@ -23,7 +23,8 @@ const useStyles = makeStyles((t) => ({
 }));
 
 type Valid = Extract<AdminInviteLookupResponse, { state: "valid" }>;
-type Closed = "invalid" | "already" | "own" | "already_on_team";
+type Closed = "invalid" | "already" | "already_league" | "own" | "already_on_team";
+type ValidLeague = Extract<AdminInviteLookupResponse, { state: "valid_league" }>;
 type Outcome = Closed | "waiting" | "alerts";
 const CLOSED: Record<Closed, { testID: string; title: string; body: string }> = {
   invalid: {
@@ -35,6 +36,11 @@ const CLOSED: Record<Closed, { testID: string; title: string; body: string }> = 
     testID: "admin-accept-sentence",
     title: "You’re already an admin of this organization",
     body: "Nothing changed. You can find it under Admin.",
+  },
+  already_league: {
+    testID: "admin-accept-sentence",
+    title: ACCEPT_LEAGUE.alreadyTitle,
+    body: ACCEPT_LEAGUE.alreadyBody,
   },
   own: {
     testID: "admin-accept-own",
@@ -223,6 +229,92 @@ function InvitationView({
 }
 
 /**
+ * A league admin invite (008b FR-005): who invited you to be what of which league, the role, the second-step line, then
+ * Accept or Decline. An operator invite has no confirmation: Accept makes the caller a league admin and opens the
+ * Admin tab, whose gate sets up the second step; no staff-alerts ask (a league-only admin gets no notices, FR-014).
+ */
+function LeagueInvitationView({
+  invite,
+  token,
+  onClose,
+  onOutcome,
+  onAdmin,
+}: {
+  invite: ValidLeague;
+  token: string;
+  onClose: () => void;
+  onOutcome: (o: Outcome) => void;
+  onAdmin: () => Promise<void>;
+}) {
+  const styles = useStyles();
+  const router = useRouter();
+  const ref = useRef<ComponentRef<typeof Text>>(null);
+  useFocusWhenReady(ref, true);
+  const onError = (error: unknown) => {
+    if (isApiError(error, "invite_invalid")) onOutcome("invalid");
+    else if (isApiError(error, "cannot_accept_own_invite")) onOutcome("own");
+  };
+  const accept = useMutation({
+    mutationFn: () => adminApi.acceptInvite(token),
+    onSuccess: async (res) => {
+      if (res.state === "admin") await onAdmin();
+      else if (res.state === "already_league_admin") onOutcome("already_league");
+      else onOutcome("invalid");
+    },
+    onError,
+  });
+  const decline = useMutation({
+    mutationFn: () => adminApi.declineInvite(token),
+    onSuccess: () => router.replace("/(tabs)/kids"),
+    onError,
+  });
+  const busy = accept.isPending || decline.isPending;
+  const who = invite.inviter.kind === "operator" ? "The Sports app team" : invite.inviter.firstName;
+  return (
+    <>
+      <View style={styles.close}>
+        <IconButton icon="close" label="Close" testID="admin-accept-close" onPress={onClose} />
+      </View>
+      <Heading ref={ref} testID="admin-accept-sentence">
+        {ACCEPT_LEAGUE.sentence(who, invite.role.label, invite.leagueName)}
+      </Heading>
+      <Text testID="admin-accept-role-line">{invite.role.label}</Text>
+      {invite.role.needsMfa ? (
+        <Text tone="muted" testID="admin-accept-mfa-line">
+          {ACCEPT_LEAGUE.secondStep}
+        </Text>
+      ) : null}
+      <View style={styles.actions}>
+        <Button
+          label="Accept"
+          testID="admin-accept-button"
+          loading={accept.isPending}
+          disabled={busy}
+          onPress={() => accept.mutate()}
+        />
+        <Button
+          variant="secondary"
+          label="Decline"
+          testID="admin-decline-button"
+          disabled={busy}
+          onPress={() => decline.mutate()}
+        />
+      </View>
+      <ActionError
+        error={accept.error}
+        testID="admin-accept-error"
+        onRetry={() => accept.mutate()}
+      />
+      <ActionError
+        error={decline.error}
+        testID="admin-accept-error"
+        onRetry={() => decline.mutate()}
+      />
+    </>
+  );
+}
+
+/**
  * Accept admin invite (US1-1, US1-2, US2-2, US2-4, FR-014, FR-015). Opened from a link at
  * `/admin-invite/accept?t=<token>`. An operator invite makes the caller an admin at once and opens the Admin tab
  * (its MFA gate then walks them through setup); a co-admin invite waits for an admin's confirmation. Closing and
@@ -267,7 +359,7 @@ export default function AcceptAdminInvite() {
 
   // Already an admin (edge case): the API closes the invite when asked to accept it.
   const closeInvite = useMutation({ mutationFn: () => adminApi.acceptInvite(token) });
-  const alreadyAdmin = data?.state === "already_admin";
+  const alreadyAdmin = data?.state === "already_admin" || data?.state === "already_league_admin";
   const closedRef = useRef(false);
   useEffect(() => {
     if (!alreadyAdmin || closedRef.current) return;
@@ -319,15 +411,27 @@ export default function AcceptAdminInvite() {
         onAdmin={openAdmin}
       />
     );
+  } else if (data?.state === "valid_league") {
+    body = (
+      <LeagueInvitationView
+        invite={data}
+        token={token}
+        onClose={close}
+        onOutcome={setOutcome}
+        onAdmin={openAdmin}
+      />
+    );
   } else if (data) {
     const kind: Closed =
-      data.state === "already_admin"
-        ? "already"
-        : data.state === "own_invite"
-          ? "own"
-          : data.state === "already_on_team"
-            ? "already_on_team"
-            : "invalid";
+      data.state === "already_league_admin"
+        ? "already_league"
+        : data.state === "already_admin"
+          ? "already"
+          : data.state === "own_invite"
+            ? "own"
+            : data.state === "already_on_team"
+              ? "already_on_team"
+              : "invalid";
     body = <ClosedView kind={kind} heldRoleLabel={heldRoleLabel} onClose={close} />;
   }
 

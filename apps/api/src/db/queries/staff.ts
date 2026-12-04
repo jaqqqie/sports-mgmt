@@ -50,6 +50,7 @@ export async function listRoles(tx: Tx): Promise<RoleDefinition[]> {
            array(select rp.permission_key::text from app.role_permission rp
                   where rp.role_key = r.key order by rp.permission_key) as permissions
       from app.role r
+    where r.scope in ('org', 'team')
      order by r.sort_order, r.key`;
   return rows.map((r) => ({
     key: r.role_key,

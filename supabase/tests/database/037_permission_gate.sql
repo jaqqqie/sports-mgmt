@@ -187,14 +187,14 @@ select is(tests.qrows($$select v.fn || ':' || v.perm from (values
                       and p.prosrc !~ 'require_org_admin')$$),
   '<none>', '[FR-003, §7.2, §7.3] each command''s source asks require_permission(…, ''<its permission>'') and no longer require_org_admin');
 select is(tests.q($$select count(*) from pg_policies where schemaname in ('app', 'audit')
-                      and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ~ '(org_admin|coach|treasurer|registrar)'$$), '0',
+                      and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ~ '(org_admin|coach|treasurer|registrar|league_admin\M)'$$), '0',
   '[FR-003, §4] no row-level policy names a role key');
 select is(tests.q($$select (qual ~ 'my_org_ids_with')::text from pg_policies where schemaname = 'app' and tablename = 'season' and policyname = 'season_select'$$), 'true',
   '[FR-003, §4] season_select asks authz.my_org_ids_with(...): the policy is written on permissions');
 select is(tests.q($$select count(*) from pg_policies where schemaname = 'app' and tablename = 'team_assignment' and policyname = 'team_assignment_select'$$), '1', '[§4] team_assignment_select exists');
-select is(tests.q($$select count(*) from pg_proc where pronamespace = 'authz'::regnamespace and prosrc ~ '''(org_admin|coach|treasurer|registrar)'''$$), '0',
+select is(tests.q($$select count(*) from pg_proc where pronamespace = 'authz'::regnamespace and prosrc ~ '''(org_admin|coach|treasurer|registrar|league_admin)'''$$), '0',
   '[FR-003, §5] no authz function body contains a quoted role key');
-select is(tests.q($$select count(*) from pg_proc where pronamespace = 'authz'::regnamespace$$), '19', '[§5] the authz schema holds 19 functions (15 - 6 + 10)');
+select is(tests.q($$select count(*) from pg_proc where pronamespace = 'authz'::regnamespace$$), '24', '[§5, 008b §2.6] the authz schema holds 24 functions (15 - 6 + 10, + 5 league functions)');
 select is(tests.q($$select count(*) from pg_proc p where (p.pronamespace = 'authz'::regnamespace and p.proname in
     ('my_admin_org_ids', 'my_admin_org_ids_mfa', 'my_admin_league_ids_mfa', 'my_co_admin_adult_ids', 'is_org_admin', 'is_org_admin_mfa'))
     or (p.pronamespace = 'app'::regnamespace and p.proname in ('require_org_admin', 'require_org_admin_mfa'))$$), '0',
@@ -217,7 +217,7 @@ select is(tests.q($$select count(*) from app.permission where area = 'admin' and
 select is(tests.q($$select count(*) from pg_constraint where conrelid = 'app.permission'::regclass and conname = 'permission_admin_area_needs_mfa' and contype = 'c'$$), '1',
   '[FR-003, R2] the database enforces it: the CHECK permission_admin_area_needs_mfa exists (024 tests its two refusals)');
 select is(tests.q($$select count(*) from app.role where key in ('registrar', 'treasurer') and needs_mfa and scope = 'org' and invitable and retired_at is null$$), '2', '[FR-001] both roles are org-wide, invitable, need MFA');
-select is(tests.q($$select string_agg(key, ',' order by sort_order) from app.role$$), 'org_admin,registrar,treasurer,coach', '[FR-001] the roles'' order: Admin, Registrar, Treasurer, Coach (sort_order 10, 12, 14, 20)');
+select is(tests.q($$select string_agg(key, ',' order by sort_order) from app.role$$), 'org_admin,registrar,treasurer,coach,league_admin', '[FR-001, 008b] the roles'' order: Admin, Registrar, Treasurer, Coach, League admin (sort_order 10, 12, 14, 20, 30)');
 -- tom: a factor, no check passed yet; priya: no factor at all
 select is(tests.g37_run('tom', 'SM001'), 'ok', '[FR-001, SC-003] tom (treasurer of O1, factor but no check): every command is SM001: he holds none of their permissions (not SM016)');
 select is(tests.g37_run('priya', 'SM001'), 'ok', '[FR-001, SC-003] priya (registrar and assistant coach of O1, no factor): every command is SM001');
@@ -242,9 +242,9 @@ select is(tests.q_as('tom', $$select (select count(*) from app.membership where 
                               + (select count(*) from app.admin_invite_contact) + (select count(*) from app.mfa_factor where adult_id <> tests.uid('tom'))$$), '0',
   '[FR-004, Principle II] no co-staff membership, no invitee contact and nobody else''s second step, over three orgs');
 select is(tests.q($$select count(*) from pg_proc where pronamespace in ('app'::regnamespace, 'ops'::regnamespace) and proname not in ('define_role', 'retire_role')
-                      and prosrc ~ '''(org_admin|coach|treasurer|registrar)'''$$), '0',
+                      and prosrc ~ '''(org_admin|coach|treasurer|registrar|league_admin)'''$$), '0',
   '[FR-001, SC-004, R12] no app or ops function body contains a quoted role key (ops.rename_league was the last: migration 54)');
-select is(tests.q($$select count(*) from pg_policies where schemaname in ('app', 'audit', 'ops', 'authz') and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ~ '(org_admin|coach|treasurer|registrar)'$$), '0',
+select is(tests.q($$select count(*) from pg_policies where schemaname in ('app', 'audit', 'ops', 'authz') and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ~ '(org_admin|coach|treasurer|registrar|league_admin\M)'$$), '0',
   '[FR-001, SC-004] and no policy of any schema names one');
 select is(tests.q($$select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'remove_person_from_staff'
                       and p.prosrc ~ 'require_permission\([^;]*''staff\.manage'''$$), '1', '[FR-013, §3.2] remove_person_from_staff asks require_permission(..., ''staff.manage'')');

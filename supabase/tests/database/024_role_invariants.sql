@@ -73,7 +73,7 @@ select is(tests.err($$select tests.w024()$$), 'none', 'fixture: org Lions 024, a
 -- ---------------------------------------------------------------------------------------------------------
 -- A. The seed and the fixed permission list (FR-001, FR-002)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.q($$select count(*) from app.role$$), '4', '[FR-001, 007] the seed defines exactly four roles (org_admin, coach, registrar, treasurer)');
+select is(tests.q($$select count(*) from app.role$$), '5', '[FR-001, 007, 008b] the seed defines exactly five roles (org_admin, coach, registrar, treasurer, league_admin)');
 select is(tests.q($$select concat_ws('|', key, label, plural_label, description, needs_mfa::text, scope, invitable::text, coalesce(head_label, '-'),
                                    coalesce(assistant_label, '-'), sort_order, (retired_at is null)::text) from app.role where key = 'org_admin'$$),
   'org_admin|Admin|Admins|Everything: seasons, teams, people and settings. Needs the Face ID step.|true|org|true|-|-|10|true',
@@ -88,17 +88,17 @@ select is(tests.qrows($$select permission_key::text from app.role_permission whe
 select is(tests.qrows($$select permission_key::text from app.role_permission where role_key = 'coach'$$), 'own_teams.read',
   '[FR-001, FR-009, §3.2] coach holds only own_teams.read');
 select is(tests.q($$select string_agg(e::text, ',' order by e) from unnest(enum_range(null::app.permission_key)) e$$),
-  'season_setup.read,season_setup.manage,staff.read,staff.manage,activity.read,admin_mfa.manage,own_teams.read',
-  '[FR-002, §2] the permission list, in the data-model order');
+  'season_setup.read,season_setup.manage,staff.read,staff.manage,activity.read,admin_mfa.manage,own_teams.read,league.read,league_admins.read,league_activity.read',
+  '[FR-002, §2, 008b §1] the permission list, in the data-model order (the three league permissions last)');
 select is(tests.q($$select (select count(*) from unnest(enum_range(null::app.permission_key)) e join app.permission p on p.key = e) || '/'
-                          || (select count(*) from app.permission)$$), '7/7', '[FR-002, §3.1] every permission label has exactly one row, and no other rows exist');
+                          || (select count(*) from app.permission)$$), '10/10', '[FR-002, §3.1] every permission label has exactly one row, and no other rows exist');
 select is(tests.qrows($$select key::text from app.permission where not needs_mfa$$), 'own_teams.read', '[FR-002, §3.1] needs_mfa is false only for own_teams.read');
 select is(tests.qrows($$select key::text from app.permission where area = 'teams'$$), 'own_teams.read', '[§3.1] own_teams.read is the only teams-area permission; the other six are admin-area');
 select is(tests.q($$select concat_ws('/', (select string_agg(e::text, ',' order by e) from unnest(enum_range(null::app.role_scope)) e),
                                     (select string_agg(e::text, ',' order by e) from unnest(enum_range(null::app.team_position)) e),
                                     (select string_agg(e::text, ',' order by e) from unnest(enum_range(null::app.assignment_status)) e),
                                     (select string_agg(e::text, ',' order by e) from unnest(enum_range(null::app.assignment_end_reason)) e))$$),
-  'org,team/head,assistant/active,ended/removed,stepped_down,left_staff', '[§2] the new enums');
+  'org,team,league/head,assistant/active,ended/removed,stepped_down,left_staff', '[§2, 008b §1] the new enums');
 select is(tests.qrows($$select column_name::text from information_schema.columns where table_schema = 'app' and table_name = 'role'$$),
   tests.srt('key', 'label', 'plural_label', 'description', 'needs_mfa', 'scope', 'invitable', 'head_label', 'assistant_label', 'sort_order',
             'retired_at', 'created_at', 'updated_at'), '[FR-001, §3.2] a definition has key, labels, MFA flag, scope, invitable, retired and timestamps');

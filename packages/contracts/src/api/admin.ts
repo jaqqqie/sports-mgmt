@@ -48,11 +48,29 @@ export const AdminInviteLookupResponse = z.discriminatedUnion("state", [
   }),
   z.object({ state: z.literal("own_invite") }),
   z.object({ state: z.literal("already_on_team") }),
+  /** 008b: a league invite. */
+  z.object({
+    state: z.literal("valid_league"),
+    inviteId: Uuid,
+    inviter: AdminInviter,
+    leagueName: z.string(),
+    role: z.object({ label: z.string(), description: z.string(), needsMfa: z.boolean() }),
+  }),
+  z.object({
+    state: z.literal("already_league_admin"),
+    role: z.object({ label: z.string() }).optional(),
+  }),
 ]);
 export type AdminInviteLookupResponse = z.infer<typeof AdminInviteLookupResponse>;
 
 export const AdminInviteAcceptResponse = z.object({
-  state: z.enum(["admin", "awaiting_confirmation", "already_admin", "already_on_team"]),
+  state: z.enum([
+    "admin",
+    "awaiting_confirmation",
+    "already_admin",
+    "already_on_team",
+    "already_league_admin",
+  ]),
 });
 export type AdminInviteAcceptResponse = z.infer<typeof AdminInviteAcceptResponse>;
 

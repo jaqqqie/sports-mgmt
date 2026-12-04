@@ -581,7 +581,7 @@ describe("[SC-004, FR-023, US2-8] nobody touches an org they are not an active, 
 
   it("/v1/me tells an admin only how many orgs they administer, never names", async () => {
     const me = await f.ida.get<{ admin: { orgCount: number } }>("/v1/me");
-    expect(me.body.admin).toEqual({ orgCount: 2, receivesUpdates: true });
+    expect(me.body.admin).toEqual({ orgCount: 2, leagueCount: 0, receivesUpdates: true });
     for (const name of [f.o1.orgName, f.o2.orgName, f.o3.orgName, "HCYFL", "Hill Country"])
       expect(JSON.stringify(me.body)).not.toContain(name);
     expect((await f.kim.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount).toBe(

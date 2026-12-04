@@ -8,6 +8,12 @@ import type { AppEnv } from "../context.js";
 import { asCaller } from "../db/as-user.js";
 import { acceptAdminInvite, declineAdminInvite, lookupAdminInvite } from "../db/queries/admin.js";
 import { hashToken } from "../db/queries/invites.js";
+import {
+  acceptLeagueInvite,
+  declineLeagueInvite,
+  inviteTarget,
+  lookupLeagueInvite,
+} from "../db/queries/leagues.js";
 import type { AppDeps } from "../deps.js";
 import { parseJson } from "../middleware/errors.js";
 import { INVITE_LOOKUP_RULES, rateLimit } from "../middleware/rate-limit.js";
@@ -23,19 +29,36 @@ export function adminInviteRoutes(deps: AppDeps): Hono<AppEnv> {
 
   app.post("/admin-invites/lookup", limit, async (c) => {
     const { token } = await parseJson(c, AdminInviteLookupRequest);
-    return c.json(await asCaller(deps.sql, c, (tx) => lookupAdminInvite(tx, hashToken(token))));
+    const hash = hashToken(token);
+    return c.json(
+      await asCaller(deps.sql, c, async (tx) =>
+        (await inviteTarget(tx, hash)) === "league"
+          ? lookupLeagueInvite(tx, hash)
+          : lookupAdminInvite(tx, hash),
+      ),
+    );
   });
 
   app.post("/admin-invites/accept", limit, async (c) => {
     const { token } = await parseJson(c, AdminInviteAcceptRequest);
-    const state = await asCaller(deps.sql, c, (tx) => acceptAdminInvite(tx, hashToken(token)));
+    const hash = hashToken(token);
+    const state = await asCaller(deps.sql, c, async (tx) =>
+      (await inviteTarget(tx, hash)) === "league"
+        ? acceptLeagueInvite(tx, hash)
+        : acceptAdminInvite(tx, hash),
+    );
     deps.kickDispatcher();
     return c.json({ state });
   });
 
   app.post("/admin-invites/decline", limit, async (c) => {
     const { token } = await parseJson(c, AdminInviteDeclineRequest);
-    await asCaller(deps.sql, c, (tx) => declineAdminInvite(tx, hashToken(token)));
+    const hash = hashToken(token);
+    await asCaller(deps.sql, c, async (tx) =>
+      (await inviteTarget(tx, hash)) === "league"
+        ? declineLeagueInvite(tx, hash)
+        : declineAdminInvite(tx, hash),
+    );
     deps.kickDispatcher();
     return c.body(null, 204);
   });

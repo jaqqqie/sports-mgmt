@@ -52,7 +52,7 @@ const lookup = async (a: Actor, token: string) => {
   return res.body as Record<string, unknown>;
 };
 type Me = {
-  admin: { orgCount: number; receivesUpdates: boolean };
+  admin: { orgCount: number; leagueCount: number; receivesUpdates: boolean };
   teams: { count: number; memberOrgCount: number };
 };
 const me = async (a: Actor) => {
@@ -314,7 +314,7 @@ describe("[FR-009, R7] GET /v1/me: who receives admin updates, and the staff-not
       lastName: "Natarajan",
     });
     expect(await me(reg.actor)).toEqual({
-      admin: { orgCount: 1, receivesUpdates: false },
+      admin: { orgCount: 1, leagueCount: 0, receivesUpdates: false },
       teams: { count: 0, memberOrgCount: 1 },
     });
   });
@@ -322,14 +322,14 @@ describe("[FR-009, R7] GET /v1/me: who receives admin updates, and the staff-not
   it("an admin receives updates; an admin who is also a registrar still does; an admin only has no staff-notices org", async () => {
     const sw = await staffWorld(w, "oi-me2");
     expect(await me(sw.admin)).toEqual({
-      admin: { orgCount: 1, receivesUpdates: true },
+      admin: { orgCount: 1, leagueCount: 0, receivesUpdates: true },
       teams: { count: 0, memberOrgCount: 0 },
     });
     const marcus = await w.signIn("oi-me2-marcus");
     await addCoAdminWithMfa(sw.admin, sw.org.orgId, marcus);
     await addOfficeRole(sw, marcus, "registrar");
     expect(await me(marcus)).toEqual({
-      admin: { orgCount: 1, receivesUpdates: true },
+      admin: { orgCount: 1, leagueCount: 0, receivesUpdates: true },
       teams: { count: 0, memberOrgCount: 1 },
     });
   });
@@ -343,7 +343,7 @@ describe("[FR-009, R7] GET /v1/me: who receives admin updates, and the staff-not
     await addOfficeRole(a, priya, "registrar");
     await addCoachRole(a, priya, a.team[K2N] as string, "assistant");
     expect(await me(priya)).toEqual({
-      admin: { orgCount: 1, receivesUpdates: false },
+      admin: { orgCount: 1, leagueCount: 0, receivesUpdates: false },
       teams: { count: 1, memberOrgCount: 1 },
     });
     await addOfficeRole(b, priya, "registrar");
@@ -351,7 +351,7 @@ describe("[FR-009, R7] GET /v1/me: who receives admin updates, and the staff-not
     const coach = await w.signIn("oi-me3-coach");
     await addCoachRole(a, coach, a.team[K2N] as string, "head");
     expect(await me(coach)).toEqual({
-      admin: { orgCount: 0, receivesUpdates: false },
+      admin: { orgCount: 0, leagueCount: 0, receivesUpdates: false },
       teams: { count: 1, memberOrgCount: 1 },
     });
   });
@@ -359,7 +359,7 @@ describe("[FR-009, R7] GET /v1/me: who receives admin updates, and the staff-not
   it("a signed-in person with no role has no admin orgs, no updates, no staff orgs", async () => {
     const nobody = await w.signIn("oi-me4-nobody");
     expect(await me(nobody)).toEqual({
-      admin: { orgCount: 0, receivesUpdates: false },
+      admin: { orgCount: 0, leagueCount: 0, receivesUpdates: false },
       teams: { count: 0, memberOrgCount: 0 },
     });
   });
@@ -378,7 +378,7 @@ describe("[FR-009, R7] GET /v1/me: who receives admin updates, and the staff-not
     );
     expect(r.status, JSON.stringify(r.body)).toBe(204);
     expect(await me(reg.actor)).toEqual({
-      admin: { orgCount: 0, receivesUpdates: false },
+      admin: { orgCount: 0, leagueCount: 0, receivesUpdates: false },
       teams: { count: 0, memberOrgCount: 0 },
     });
     expectError(await reg.actor.get(`/v1/admin/orgs/${sw.org.orgId}`), 404, "not_found");

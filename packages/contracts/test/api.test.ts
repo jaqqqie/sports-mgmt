@@ -101,7 +101,7 @@ describe("account [FR-006]", () => {
       authUserId: u(1),
       email: "a@b.co",
       profile: null,
-      admin: { orgCount: 0, receivesUpdates: false },
+      admin: { orgCount: 0, leagueCount: 0, receivesUpdates: false },
       teams: { count: 0, memberOrgCount: 0 },
     };
     expect(MeResponse.parse(a)).toEqual(a);
@@ -452,6 +452,7 @@ describe("mfa [FR-007..FR-011]", () => {
   it("status", () => {
     const s = {
       adminOrgCount: 1,
+      adminLeagueCount: 0,
       factor: { kind: "passkey" },
       check: { fresh: true, expiresAt: at },
       lockedUntil: null,
@@ -459,6 +460,7 @@ describe("mfa [FR-007..FR-011]", () => {
     expect(MfaStatus.parse(s)).toEqual(s);
     const none = {
       adminOrgCount: 1,
+      adminLeagueCount: 0,
       factor: null,
       check: { fresh: false, expiresAt: null },
       lockedUntil: at,
