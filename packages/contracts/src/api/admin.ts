@@ -24,7 +24,7 @@ export const AdminInviteLookupResponse = z.discriminatedUnion("state", [
     inviteId: Uuid,
     inviter: AdminInviter,
     orgName: z.string(),
-    leagueName: z.string(),
+    leagueName: z.string().nullable(),
     needsConfirmation: z.boolean(),
     /** 006: `isAdmin` drives the "heads-up" prompt (D19). */
     role: z.object({
@@ -65,7 +65,7 @@ export const MembershipParams = z.object({ orgId: Uuid, membershipId: Uuid });
 export const OrgSummary = z.object({
   id: Uuid,
   name: z.string(),
-  league: z.object({ id: Uuid, name: z.string() }),
+  league: z.object({ id: Uuid, name: z.string() }).nullable(),
   /** 006: usable now, in `PERMISSION_KEYS` order. */
   permissions: z.array(PermissionKey),
 });
@@ -128,6 +128,7 @@ export const ORG_AUDIT_ACTIONS = [
   "staff.stepped_down",
   "staff.removed",
   "staff.role_removed",
+  "org.league_changed",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;
@@ -150,6 +151,7 @@ export const ActivityChangeField = z.enum([
   "range",
   "weightLimitLb",
   "division",
+  "league",
 ]);
 export type ActivityChangeField = z.infer<typeof ActivityChangeField>;
 export const ActivityRange = z.object({
@@ -221,7 +223,7 @@ export type OrgActivityItem = z.infer<typeof OrgActivityItem>;
 export const OrgDetail = z.object({
   id: Uuid,
   name: z.string(),
-  league: z.object({ id: Uuid, name: z.string() }),
+  league: z.object({ id: Uuid, name: z.string() }).nullable(),
   admins: z.array(AdminRow),
   openInvites: z.array(AdminInviteRow),
   limits: z.object({ maxAdminsAndInvites: z.number().int(), used: z.number().int() }),

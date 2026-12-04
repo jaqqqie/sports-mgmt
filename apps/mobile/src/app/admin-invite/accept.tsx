@@ -148,9 +148,13 @@ function InvitationView({
   });
   const busy = accept.isPending || decline.isPending;
   const who = invite.inviter.kind === "operator" ? "The Sports app team" : invite.inviter.firstName;
+  // A standalone org (008) has no league to name.
+  const orgWithLeague = invite.leagueName
+    ? `${invite.orgName} (${invite.leagueName})`
+    : invite.orgName;
   const sentence = invite.role.isAdmin
-    ? `${who} invited you to be an admin of ${invite.orgName} (${invite.leagueName}).`
-    : `${who} invited you to join ${invite.orgName} (${invite.leagueName}).`;
+    ? `${who} invited you to be an admin of ${orgWithLeague}.`
+    : `${who} invited you to join ${orgWithLeague}.`;
   const team = invite.team;
   // An org-wide role that isn't the admin role (007): its description is on the role line.
   const orgWide = !invite.role.isAdmin && invite.role.scope === "org";

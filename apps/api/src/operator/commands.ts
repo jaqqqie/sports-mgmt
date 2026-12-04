@@ -59,6 +59,61 @@ function identityChecked(args: Args): void {
 const cell = (v: unknown): string => (v === null || v === undefined ? "-" : String(v));
 const when = (v: unknown): string => (v instanceof Date ? v.toISOString() : cell(v));
 
+interface LeagueRow {
+  league_id: string;
+  league_name: string;
+}
+interface OrgRow {
+  org_id: string;
+  org_name: string;
+  league_id: string | null;
+  league_name: string | null;
+}
+
+/**
+ * `ops.set_org_league(org, from, to)` (008): null `from`/`to` means "no league". On `SM001` (the function hides why)
+ * the org's current league is read and the precise reason printed; nothing was changed. `sm_operator` reads nothing
+ * but `ops.*`, so the names come from `ops.list_orgs()` and `ops.list_leagues()`.
+ */
+async function setOrgLeague(
+  sql: Sql,
+  org: string,
+  from: string | null,
+  to: string | null,
+): Promise<{ from: string; to: string }> {
+  const leagues = await sql<LeagueRow[]>`select * from ops.list_leagues()`;
+  const nameOf = (id: string | null): string =>
+    id === null ? "no league" : (leagues.find((l) => l.league_id === id)?.league_name ?? "");
+  try {
+    await sql`select ops.set_org_league(${org}::uuid, ${from}::uuid, ${to}::uuid)`;
+  } catch (e) {
+    if ((e as { code?: unknown } | null)?.code !== "SM001") throw e;
+    throw new CommandError(await refusal(sql, leagues, org, from, to));
+  }
+  return { from: nameOf(from), to: nameOf(to) };
+}
+
+async function refusal(
+  sql: Sql,
+  leagues: readonly LeagueRow[],
+  org: string,
+  from: string | null,
+  to: string | null,
+): Promise<string> {
+  const known = (id: string | null) => id === null || leagues.some((l) => l.league_id === id);
+  const nameOf = (id: string) => leagues.find((l) => l.league_id === id)?.league_name ?? "";
+  const rows = await sql<OrgRow[]>`select * from ops.list_orgs()`;
+  const o = rows.find((r) => r.org_id === org);
+  if (o === undefined || !known(from) || !known(to)) return "Not found.";
+  const current = o.league_id;
+  // Say "already in" only about the league the org is really in (review 008a: a no-op move of a standalone org printed "already in .").
+  if (current !== null && current === to && (from === null || from === to))
+    return `${o.org_name} is already in ${o.league_name}.`;
+  if (current === null) return `${o.org_name} has no league.`;
+  if (from === null) return `${o.org_name} is already in ${o.league_name}.`;
+  return `${o.org_name} is in ${o.league_name}, not ${nameOf(from)}.`;
+}
+
 export const COMMANDS: Record<string, Command> = {
   "league:create": {
     usage: 'league:create --name "<name>"',
@@ -80,10 +135,11 @@ export const COMMANDS: Record<string, Command> = {
     },
   },
   "org:create": {
-    usage: 'org:create --league <id> --name "<name>"',
+    usage: 'org:create [--league <id>] --name "<name>"',
     options: { league: "string", name: "string" },
     async run(a, { sql }) {
-      const league = uuid(a, "league");
+      // 008: an org may stand alone; --league is optional (null to ops.create_org).
+      const league = a.league === undefined ? null : uuid(a, "league");
       const name = text(a, "name");
       const [r] = await sql<{ id: string }[]>`
         select ops.create_org(${league}::uuid, ${name}::text) as id`;
@@ -106,8 +162,8 @@ export const COMMANDS: Record<string, Command> = {
     async run(_a, { sql }) {
       const rows = await sql<
         {
-          league_id: string;
-          league_name: string;
+          league_id: string | null;
+          league_name: string | null;
           org_id: string;
           org_name: string;
           active_admins: number;
@@ -117,8 +173,39 @@ export const COMMANDS: Record<string, Command> = {
       if (rows.length === 0) return ["No organizations."];
       return rows.map(
         (r) =>
-          `${r.org_id}  ${r.org_name}  league: ${r.league_name} (${r.league_id})  admins: ${r.active_admins}  open invites: ${r.open_invites}`,
+          `${r.org_id}  ${r.org_name}  ${r.league_id === null ? "league: No league" : `league: ${r.league_name} (${r.league_id})`}  admins: ${r.active_admins}  open invites: ${r.open_invites}`,
       );
+    },
+  },
+  "org:join-league": {
+    usage: "org:join-league --org <id> --league <id>",
+    options: { org: "string", league: "string" },
+    async run(a, { sql }) {
+      const org = uuid(a, "org");
+      const league = uuid(a, "league");
+      const names = await setOrgLeague(sql, org, null, league);
+      return [`org ${org} added to ${names.to}`];
+    },
+  },
+  "org:leave-league": {
+    usage: "org:leave-league --org <id> --league <id>",
+    options: { org: "string", league: "string" },
+    async run(a, { sql }) {
+      const org = uuid(a, "org");
+      const league = uuid(a, "league");
+      const names = await setOrgLeague(sql, org, league, null);
+      return [`org ${org} taken out of ${names.from}`];
+    },
+  },
+  "org:move-league": {
+    usage: "org:move-league --org <id> --from <id> --to <id>",
+    options: { org: "string", from: "string", to: "string" },
+    async run(a, { sql }) {
+      const org = uuid(a, "org");
+      const from = uuid(a, "from");
+      const to = uuid(a, "to");
+      const names = await setOrgLeague(sql, org, from, to);
+      return [`org ${org} moved from ${names.from} to ${names.to}`];
     },
   },
   "org:show": {

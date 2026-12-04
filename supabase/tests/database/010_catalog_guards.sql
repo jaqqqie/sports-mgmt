@@ -9,7 +9,7 @@
 -- else is expected to fail until migrations 01-10 exist. Each check goes through tests.q / tests.qrows so a
 -- missing object fails one test instead of aborting the file.
 begin;
-select plan(163);
+select plan(164);
 
 select tests.seed_world_or_diag();   -- not needed by the catalog checks; keeps every file on the same world
 
@@ -45,7 +45,7 @@ select enum_has_labels('app', 'notice_kind',
         'admin_invite_sent','admin_invite_revoked','admin_invite_declined','admin_acceptance_awaiting_confirmation',
         'admin_acceptance_confirmed','admin_acceptance_rejected','admin_joined','admin_removed','admin_left',
         'admin_restored','admin_mfa_enrolled','admin_mfa_reset','admin_mfa_locked_out','org_renamed','league_renamed',
-        'staff_confirmed','staff_assigned','staff_position_changed','staff_unassigned','staff_removed','staff_invite_rejected','staff_role_removed'],
+        'staff_confirmed','staff_assigned','staff_position_changed','staff_unassigned','staff_removed','staff_invite_rejected','staff_role_removed','org_league_changed'],
   '[FR-019, FR-024, 006 §3.8] enum notice_kind lists every notice event, the 001 ones, the fifteen admin/org ones (002 data-model §2) and the seven staff ones (006 + 007 staff_role_removed)');
 select enum_has_labels('app', 'notice_audience', array['managing','guardian','subject','admin'], '[data-model 002 §2] enum notice_audience gains admin');
 select enum_has_labels('app', 'push_platform', array['ios','android'], '[data-model §2] enum push_platform');
@@ -197,8 +197,8 @@ select is(tests.q($$select count(*) filter (where not p.prosecdef or (p.provolat
 select is(tests.q($$select count(*) filter (where not p.prosecdef or not exists (select 1 from unnest(p.proconfig) c where c = 'search_path=""')) || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'ops'::regnamespace
                          and p.proname in ('create_league','rename_league','create_org','rename_org','create_admin_invite','revoke_admin_invite',
-                                           'remove_admin','restore_admin','reset_mfa','find_adult','list_orgs','org_overview')$$), '0/12',
-  '[FR-003, data-model 002 §6.4] the twelve operator functions exist, SECURITY DEFINER with search_path = ''''');
+                                           'remove_admin','restore_admin','reset_mfa','find_adult','list_orgs','org_overview','set_org_league','list_leagues')$$), '0/14',
+  '[FR-003, data-model 002 §6.4, 008 §2.2] the fourteen operator functions exist, SECURITY DEFINER with search_path = ''''');
 select is(tests.q($$select count(*) filter (where not p.prosecdef or p.provolatile <> 'v') || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'app'::regnamespace
                          and p.proname in ('create_season','update_season','archive_season','restore_season','delete_season',
@@ -507,6 +507,9 @@ select is(tests.q($$select count(*) from unnest(array['league.created','league.r
                      where exists (select 1 from pg_constraint c where c.conrelid = 'audit.entry'::regclass and c.contype = 'c'
                                     and pg_get_constraintdef(c.oid) like '%''' || a || '''%')$$), '19',
   '[FR-021, data-model 002 §3.11] the audit action check lists all 19 new actions (001 actions stay: see 040)');
+select is(tests.q($$select count(*) from pg_constraint c where c.conrelid = 'audit.entry'::regclass and c.contype = 'c'
+                      and pg_get_constraintdef(c.oid) like '%''org.league_changed''%'$$), '1',
+  '[FR-005, data-model 008 §1] the audit action check lists org.league_changed');
 select is(tests.q($$select count(*) from unnest(array['season.created','season.updated','season.archived','season.restored','season.deleted',
                       'division.added','division.updated','division.removed']) a
                      where exists (select 1 from pg_constraint c where c.conrelid = 'audit.entry'::regclass and c.contype = 'c'

@@ -64,9 +64,11 @@ export function OrgPage({ orgId, root = false }: { orgId: string; root?: boolean
           <Heading ref={headingRef} level="display" testID="org-name-heading">
             {data.name}
           </Heading>
-          <Text tone="muted" testID="org-league">
-            {data.league.name}
-          </Text>
+          {data.league ? (
+            <Text tone="muted" testID="org-league">
+              {data.league.name}
+            </Text>
+          ) : null}
           {can("staff.manage") &&
           data.admins.length === 1 &&
           data.openInvites.length === 0 &&

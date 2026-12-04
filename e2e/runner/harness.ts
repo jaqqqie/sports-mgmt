@@ -297,7 +297,7 @@ export class Harness {
     return (r[0] as { id: string }).id;
   }
 
-  async createOrg(leagueId: string, name: string): Promise<string> {
+  async createOrg(leagueId: string | null, name: string): Promise<string> {
     const r = await this.sql<{ id: string }>("select ops.create_org($1::uuid, $2) as id", [
       leagueId,
       name,
