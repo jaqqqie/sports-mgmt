@@ -38,6 +38,27 @@ docker_up() { docker info >/dev/null 2>&1; }
 FULL_LOCK=node_modules/.cache/verify-full.pid
 full_running() { [[ -f $FULL_LOCK ]] && kill -0 "$(cat "$FULL_LOCK")" 2>/dev/null; }
 db_up() { pnpm exec supabase status >/dev/null 2>&1; }
+# A `supabase db reset` started by hand in this checkout (outside a full run's lock): pgTAP against a DB being
+# reset fails every file with "Failed to acquire connection" (008b retro). Matches only processes whose working
+# directory is this checkout, so another project's reset doesn't count.
+reset_running() {
+  local pid
+  for pid in $(pgrep -f '[s]upabase db reset' 2>/dev/null); do
+    [[ "$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" == "$ROOT"* ]] && return 0
+  done
+  return 1
+}
+# Machine load and other checkouts' verify runs, printed at the start and end of a full run. Another project's
+# tests on the same machine slowed 008b's full runs 2-3x and caused timeouts in untouched files (008b retro):
+# a run under high load counts for correctness, not for timing.
+load_note() {
+  local others pid
+  others=0
+  for pid in $(pgrep -f '[s]cripts/verify' 2>/dev/null); do
+    [[ "$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" == "$ROOT"* ]] || others=$((others + 1))
+  done
+  echo "verify: $1: load averages $(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | xargs); verify runs of other checkouts: $others" >&2
+}
 # Written by apps/api/test/integration/global-lock.ts while an API integration run is using the DB (005 retro).
 INTEG_LOCK=node_modules/.cache/verify-integration.pid
 integration_running() { [[ -f $INTEG_LOCK ]] && kill -0 "$(cat "$INTEG_LOCK")" 2>/dev/null; }
@@ -125,6 +146,8 @@ quick() {
     echo "verify --quick: no pgTAP files yet — pgTAP skipped." >&2
   elif full_running; then
     echo "verify --quick: a full verify is running (it resets the DB) — pgTAP skipped; the full run covers it." >&2
+  elif reset_running; then
+    echo "verify --quick: a \`supabase db reset\` of this checkout is running — pgTAP skipped." >&2
   elif integration_running; then
     echo "verify --quick: an API integration run is using the local DB — pgTAP skipped (it would read that run's data)." >&2
   elif docker_up && db_up && [[ -n "$(db_behind)" ]]; then
@@ -144,7 +167,8 @@ full() {
   guard_cases
   have_deps
   node_matches
-  mkdir -p "$(dirname "$FULL_LOCK")"; echo $$ > "$FULL_LOCK"; trap 'rm -f "$FULL_LOCK"' EXIT
+  mkdir -p "$(dirname "$FULL_LOCK")"; echo $$ > "$FULL_LOCK"; trap 'rm -f "$FULL_LOCK"; load_note end' EXIT
+  load_note start
   docker_up || die "Docker daemon not running — start Docker Desktop (open -a Docker). Full verify needs the local Supabase stack."
   static_checks
   turbo typecheck lint test:unit build

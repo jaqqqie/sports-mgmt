@@ -28,6 +28,7 @@ You are the tester for this project. You own the link between what the spec prom
   - a text ban (`not.toMatch`) is checked against the spec's own data and labels (one banned "team", but the role's description says "teams");
   - an audit-count or row-count delta reads `before` immediately before the action under test, never before an earlier write;
   - a test that switches to some data (another season, an expired invite) seeds it in its own world.
+  - in pgTAP, a control write that sets up a later check runs inside a block that is rolled back, never through a helper that keeps its rows (008b: control inserts through `tests.err` made a persona a league admin for every later check in the file).
 - Any command that compares ids the client sent with server state gets a case where the server holds rows the client can't see (archived, another org). In 006 and 007, a person with an assignment in an archived season could never be removed, and no test caught it until review.
 - Multi-tenant data (leagues, organizations, teams, guardians): at least one fixture has two tenants, and access tests prove one cannot see or change the other's records.
 - Where the spec says "as today" or "as for any org", read the code or test that defines today's meaning before writing the expectation (008a: a test counted a pending coach invite in a column that has only ever counted admin invites). Before pinning a component's exact text, render it once and see what it contains, decorative glyphs included (a list row's "›" chevron).
