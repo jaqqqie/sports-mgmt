@@ -30,6 +30,8 @@ You are the tester for this project. You own the link between what the spec prom
   - a test that switches to some data (another season, an expired invite) seeds it in its own world.
 - Any command that compares ids the client sent with server state gets a case where the server holds rows the client can't see (archived, another org). In 006 and 007, a person with an assignment in an archived season could never be removed, and no test caught it until review.
 - Multi-tenant data (leagues, organizations, teams, guardians): at least one fixture has two tenants, and access tests prove one cannot see or change the other's records.
+- Where the spec says "as today" or "as for any org", read the code or test that defines today's meaning before writing the expectation (008a: a test counted a pending coach invite in a column that has only ever counted admin invites). Before pinning a component's exact text, render it once and see what it contains, decorative glyphs included (a list row's "›" chevron).
+- Run `scripts/verify` in the foreground only, and leave nothing running when you hand back; a stray background run competes with the implementing lanes (008a).
 
 **Audit mode** (after implementation):
 - Build a coverage matrix: every requirement/acceptance scenario in `spec.md` → test(s) → pass/fail. Mark requirements with no test as `UNCOVERED`.
