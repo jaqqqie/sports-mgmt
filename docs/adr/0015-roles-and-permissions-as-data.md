@@ -85,3 +85,10 @@ The role-shaped functions (`my_admin_org_ids*`, `my_co_admin_adult_ids`, `is_org
   Both together are a product change with their own ADR amendment.
 - **RLS cost**: each policy now joins membership, role_permission and permission once per statement. The cost is unmeasured in 006's plan and measured in its verification.
 - **Identifiers keep 002's names**: invites for any role still live in `app.admin_invite` with `admin_invite.*` audit actions. History can't be renamed (Principle IV); comments and this ADR explain it.
+
+## Amendment (2026-12-04, specs/008b-league-admin; takes effect when 008b merges)
+
+- **A third area, `league`.** `area in ('admin','teams','league')`; `area not in ('admin','league') or needs_mfa`. Permissions `league.read`, `league_admins.read`, `league_activity.read`.
+- **Scope and area must match**: `assert_role_definitions` refuses an org- or team-scoped role holding a league permission and a league-scoped role holding any other. `league_admin` is pinned to `needs_mfa` beside `org_admin` and `treasurer`.
+- **League checks**: policies `league_id in (select authz.my_league_ids_with('<permission>'))`; API `requireLeaguePermission` (404 not held, 403 `mfa_required`); app cards by `LeagueDetail.permissions`, the tab by `me.admin.orgCount + me.admin.leagueCount`. "League admin area" = leagues where I hold any league-area permission (`authz.my_league_area_ids()`).
+- **The operator's league invite takes its role from data** (`default_league_invite_role`: live, invitable, league-scoped, holding `league_admins.read`); 008e re-points it to the league's manage permission.

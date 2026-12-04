@@ -291,7 +291,7 @@ describe("[US2-5] removed while open, and the gate", () => {
   it("a 403 mfa_required invalidates the MFA status so the gate reappears", async () => {
     const a = api();
     const r = await open(a);
-    r.queryClient.setQueryData(queryKeys.mfa, { adminOrgCount: 1 });
+    r.queryClient.setQueryData(queryKeys.mfa, { adminOrgCount: 1, adminLeagueCount: 0 });
     a.fail("GET", `/v1/admin/orgs/${AID.org1}`, { status: 403, code: "mfa_required" }, Infinity);
     await r.queryClient.refetchQueries({ queryKey: queryKeys.org(AID.org1) });
     await r.settle();

@@ -44,6 +44,7 @@ describe("GET /v1/mfa [US1-3, US1-9]", () => {
     const s = parsed(await actor.get("/v1/mfa"), 200, MfaStatus);
     expect(s).toEqual({
       adminOrgCount: 1,
+      adminLeagueCount: 0,
       factor: null,
       check: { fresh: false, expiresAt: null },
       lockedUntil: null,
@@ -56,7 +57,7 @@ describe("GET /v1/mfa [US1-3, US1-9]", () => {
     expect(s.adminOrgCount).toBe(0);
     expect(s.factor).toBeNull();
     const me = await olga.get<{ admin: { orgCount: number } }>("/v1/me");
-    expect(me.body.admin).toEqual({ orgCount: 0, receivesUpdates: false });
+    expect(me.body.admin).toEqual({ orgCount: 0, leagueCount: 0, receivesUpdates: false });
   });
 
   it("needs a token and a profile", async () => {
@@ -98,7 +99,13 @@ describe("passkey enrolment [FR-009, US1-4]", () => {
     const status = parsed(await actor.get("/v1/mfa"), 200, MfaStatus);
     expect(status.factor).toEqual({ kind: "passkey" });
     expect(status.check.fresh).toBe(true);
-    expect(Object.keys(status).sort()).toEqual(["adminOrgCount", "check", "factor", "lockedUntil"]);
+    expect(Object.keys(status).sort()).toEqual([
+      "adminLeagueCount",
+      "adminOrgCount",
+      "check",
+      "factor",
+      "lockedUntil",
+    ]);
     if (status.check.fresh)
       expect(Math.abs(Date.parse(status.check.expiresAt) - (Date.now() + 7 * DAY_MS))).toBeLessThan(
         120_000,

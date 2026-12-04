@@ -15,6 +15,7 @@ import { coachRoutes } from "./routes/coach.js";
 import { guardiansRoutes } from "./routes/guardians.js";
 import { healthRoutes } from "./routes/health.js";
 import { invitesRoutes } from "./routes/invites.js";
+import { leagueRoutes } from "./routes/leagues.js";
 import { linksRoutes } from "./routes/links.js";
 import { meRoutes } from "./routes/me.js";
 import { mfaRoutes } from "./routes/mfa.js";
@@ -53,6 +54,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   v1.route("/", mfaRoutes(deps));
   v1.route("/", adminInviteRoutes(deps));
   v1.route("/", adminRoutes(deps));
+  v1.route("/", leagueRoutes(deps));
   v1.route("/", seasonsRoutes(deps));
   v1.route("/", teamsRoutes(deps));
   v1.route("/", staffRoutes(deps));

@@ -11,7 +11,7 @@ import { useRoles } from "@/features/staff/useRoles";
 import { staffRowText } from "@/features/staff/wording";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { Button, Card, Heading, ListItem, Screen, Text } from "@/ui";
-import { ActivityCard } from "./ActivityCard";
+import { ActivityCard, OrgActivityList } from "./ActivityCard";
 import { AdminsCard } from "./AdminsCard";
 import { InviteRowActions } from "./InviteRowActions";
 import { useOrg } from "./useAdminQueries";
@@ -136,12 +136,13 @@ export function OrgPage({ orgId, root = false }: { orgId: string; root?: boolean
           ) : null}
           {can("activity.read") ? (
             <ActivityCard
-              items={data.activity}
-              orgName={data.name}
+              empty={data.activity.length === 0}
               onSeeAll={() =>
                 router.push({ pathname: "/(tabs)/admin/[orgId]/activity", params: { orgId } })
               }
-            />
+            >
+              <OrgActivityList items={data.activity} orgName={data.name} />
+            </ActivityCard>
           ) : null}
           <InviteRowActions
             orgId={orgId}

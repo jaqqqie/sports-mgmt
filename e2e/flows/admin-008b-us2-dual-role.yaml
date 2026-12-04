@@ -1,0 +1,71 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US2-AS1..AS3, FR-009, FR-016] a league admin who is also an org admin: League and Organizations sections, one second step, Back returns focus to the row"
+tags: [admin, us2, league]
+---
+# Covers: [US2-AS1] the Admin root shows the title Admin, a League section (Hill Country Youth Football and Cheer, "League admin
+#   · 4 member organizations") and an Organizations section (Boerne Youth Chargers, with its league's name); [FR-009] two in total,
+#   so the sectioned list (the page is the root only when exactly one league or org is listed); [US2-AS3] one second-step setup
+#   covers both pages; [FR-009] Back from a page returns to the row that opened it (the league row, then the org row);
+#   [FR-016] the league role added no organization role (database check).
+# RUNNER: seed (operator functions): league HCYFL with four member orgs (the Chargers is the first), league CTYFL, a standalone
+# org; Dana Whitfield (EMAIL) is the Chargers' first admin with no second step yet, and she accepted a league admin invite for HCYFL.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: kids-title|kids-empty
+    timeout: 15000
+- tapOn:
+    id: tab-admin
+# one second-step setup for both roles
+- runFlow:
+    file: _lib/mfa-passkey-setup.yaml
+# US2-AS1: the sectioned root
+- extendedWaitUntil:
+    visible:
+      id: admin-orgs-title
+    timeout: 15000
+- assertVisible:
+    id: admin-leagues-heading
+- assertVisible:
+    id: admin-orgs-heading
+- assertNotVisible: "Choose an organization\\."
+- assertVisible: "Hill Country Youth Football and Cheer"
+- assertVisible: "League admin · 4 member organizations"
+- assertVisible: "Boerne Youth Chargers"
+# the league row, then Back to it
+- tapOn:
+    id: admin-league-row
+- extendedWaitUntil:
+    visible:
+      id: league-name-heading
+    timeout: 15000
+- assertVisible: "League · 4 member organizations"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: admin-orgs-title
+    timeout: 15000
+- assertVisible:
+    id: admin-league-row
+# the org row, then Back to it; both pages opened without a second check (US2-AS3)
+- tapOn:
+    id: admin-org-row
+- extendedWaitUntil:
+    visible:
+      id: org-name-heading
+    timeout: 15000
+- assertNotVisible:
+    id: mfa-check-heading
+- assertNotVisible: "Comfort Youth Bobcats"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: admin-orgs-title
+    timeout: 15000
+- assertVisible:
+    id: admin-org-row
+# RUNNER: via the API (database): Dana is a league admin of HCYFL and an admin of the Chargers only.

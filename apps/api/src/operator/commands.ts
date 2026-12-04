@@ -264,6 +264,100 @@ export const COMMANDS: Record<string, Command> = {
       return [`invite ${invite} revoked`];
     },
   },
+  "league:invite-admin": {
+    usage:
+      'league:invite-admin --league <id> --name "<name>" (--email <address> | --phone <+number>)',
+    options: { league: "string", name: "string", email: "string", phone: "string" },
+    async run(a, { sql, config, now }) {
+      const league = uuid(a, "league");
+      const name = text(a, "name");
+      const email = typeof a.email === "string" ? a.email.trim() : "";
+      const phone = typeof a.phone === "string" ? a.phone.trim() : "";
+      if ((email === "") === (phone === ""))
+        throw new CommandError("Give exactly one contact: --email or --phone.");
+      const links = requireLinks(config);
+      // `ops.list_leagues()` is the pre-check and the source of the league's name for the limit refusal.
+      const leagues = await sql<LeagueRow[]>`select * from ops.list_leagues()`;
+      const known = leagues.find((l) => l.league_id === league);
+      if (known === undefined) throw new CommandError("Not found.");
+      const kind = email !== "" ? "email" : "phone";
+      const token = newInviteToken();
+      let id: string | undefined;
+      try {
+        const [r] = await sql<{ id: string }[]>`
+          select ops.create_league_admin_invite(${league}::uuid, ${name}::text, ${kind},
+                                                ${email || phone}::text, ${hashToken(token)}::bytea) as id`;
+        id = r?.id;
+      } catch (e) {
+        const err = e as { code?: unknown; detail?: unknown } | null;
+        if (err?.code === "SM017")
+          throw new CommandError(
+            `${known.league_name} already has 10 league admins and open invites.`,
+          );
+        if (err?.code === "SM009")
+          throw new CommandError(
+            err.detail === "no_default_role"
+              ? "Refused: no league role can be invited."
+              : "Refused: the input is not valid.",
+          );
+        if (err?.code === "SM001") throw new CommandError("Not found.");
+        throw e;
+      }
+      return [
+        `invite ${id}`,
+        `expires ${new Date(now().getTime() + SEVEN_DAYS_MS).toISOString()}`,
+        `link ${buildAdminInviteUrl(token, links)}`,
+        "Send the link yourself. It is shown only now.",
+      ];
+    },
+  },
+  "league:show": {
+    usage: "league:show --league <id>",
+    options: { league: "string" },
+    async run(a, { sql }) {
+      const league = uuid(a, "league");
+      const leagues = await sql<LeagueRow[]>`select * from ops.list_leagues()`;
+      const known = leagues.find((l) => l.league_id === league);
+      if (known === undefined) throw new CommandError("Not found.");
+      const rows = await sql<
+        { kind: string; id: string; name: string; at: Date | null; mfa: string | null }[]
+      >`select * from ops.league_overview(${league}::uuid)`;
+      const of = (kind: string) => rows.filter((r) => r.kind === kind);
+      const admins = of("admin");
+      const invites = of("invite");
+      const members = of("member");
+      return [
+        `league ${league}  ${known.league_name}`,
+        ...(admins.length === 0
+          ? ["No league admins."]
+          : admins.map(
+              (r) => `admin  ${r.id}  ${r.name}  since ${when(r.at)}  second step: ${cell(r.mfa)}`,
+            )),
+        ...(invites.length === 0
+          ? ["No open invites."]
+          : invites.map((r) => `invite  ${r.id}  ${r.name}  expires ${when(r.at)}`)),
+        ...(members.length === 0
+          ? ["No member organizations."]
+          : members.map((r) => `member  ${r.id}  ${r.name}`)),
+      ];
+    },
+  },
+  "league:revoke-invite": {
+    usage: "league:revoke-invite --invite <id>",
+    options: { invite: "string" },
+    async run(a, { sql }) {
+      const invite = uuid(a, "invite");
+      try {
+        await sql`select ops.revoke_league_invite(${invite}::uuid)`;
+      } catch (e) {
+        // SM001 hides why an invite can't be found (unknown, or an org admin invite's id): plain "Not found."
+        if ((e as { code?: unknown } | null)?.code === "SM001")
+          throw new CommandError("Not found.");
+        throw e;
+      }
+      return [`invite ${invite} revoked`];
+    },
+  },
   "adult:find": {
     usage: "adult:find --email <address>",
     options: { email: "string" },

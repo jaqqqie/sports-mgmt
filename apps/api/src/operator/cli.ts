@@ -8,7 +8,7 @@
  *
  * Commands: league:create, league:rename, org:create, org:rename, org:join-league,
  * org:leave-league, org:move-league, orgs:list, org:show, admin:invite,
- * admin:revoke-invite, adult:find, mfa:reset, admin:remove, admin:restore. Run with no command for usage.
+ * admin:revoke-invite, league:invite-admin, league:show, league:revoke-invite, adult:find, mfa:reset, admin:remove, admin:restore. Run with no command for usage.
  * mfa:reset, admin:remove and admin:restore need --identity-checked (FR-004).
  * Output is plain, one fact per line. Exit code 0 on success, 1 on a refusal or failure.
  */

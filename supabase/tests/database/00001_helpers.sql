@@ -193,6 +193,7 @@ begin
     when 'alice_revoked' then perform tests.authenticate_as_adult('alice', 'revoked');
     when 'hal_stale' then perform tests.authenticate_as_adult('hal', 'stale');
     when 'hal_nocheck' then perform tests.authenticate_as_adult('hal', 'nocheck');
+    when 'carla_stale' then perform tests.authenticate_as_adult('carla', 'stale');   -- 008b
     else perform tests.authenticate_as_adult(p_persona);
   end case;
 end $$;
@@ -1157,6 +1158,148 @@ begin
 end $$;
 -- ===== END 007 helpers =====
 
+-- ===== BEGIN 008b helpers (T008) =====
+-- 008b (specs/008b-league-admin, research R11). NOT part of tests.seed_world(): 030's pinned counts move only by the three new
+-- relations. Files call `select tests.seed_world_or_diag(); select tests.seed_leagues_or_diag();`. Built only through the public commands.
+-- Wimberley (standalone) pia; HCYFL (L1) carla (league-only), dana (also league admin), glenn (open invite); Hill Country (L2) otto, pia.
+-- The raw league invite token never appears in tests: the hash of 'ladm:<label>' is what the API would store.
+create or replace function tests.league_admin_token(p_label text) returns bytea
+language sql immutable as $$ select tests.token_hash('ladm:' || p_label) $$;
+
+-- Owner-side lookups by token label (the invite's token hash is the one key a test knows).
+create or replace function tests.league_invite_id(p_label text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select id into v from app.league_invite where token_hash = tests.league_admin_token(p_label);
+  return v;
+end $$;
+
+create or replace function tests.league_invite_status(p_label text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v text;
+begin
+  select status::text into v from app.league_invite where token_hash = tests.league_admin_token(p_label);
+  return v;
+end $$;
+
+-- p_status: 'active' (default), 'removed', 'left'. The newest row of that status.
+create or replace function tests.league_membership_id(p_who text, p_league text, p_status text default 'active') returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select m.id into v from app.league_membership m
+   where m.adult_id = tests.uid(p_who) and m.league_id = tests.league_id(p_league) and m.status::text = p_status
+   order by m.started_at desc, m.id limit 1;
+  return v;
+end $$;
+
+-- Operator-made league invite (run as the owner, role 'none', which ops.* accepts as the operator). Returns the invite id.
+create or replace function tests.op_league_invite(p_league text, p_label text, p_name text default null, p_kind text default 'email') returns uuid
+language plpgsql as $$
+begin
+  perform tests.become_owner();
+  return ops.create_league_admin_invite(
+    tests.league_id(p_league), coalesce(p_name, p_label), p_kind::app.contact_kind,
+    case when p_kind = 'phone' then '+1415557' || lpad((abs(hashtext(p_label)) % 10000)::text, 4, '0')
+         else lower(replace(p_label, ' ', '.')) || '@invite.example.test' end,
+    tests.league_admin_token(p_label));
+end $$;
+
+-- operator invite -> accepted by p_who: a league admin at once (no confirmation). Returns the league membership id.
+create or replace function tests.add_league_admin(p_league text, p_who text, p_label text default null, p_name text default null) returns uuid
+language plpgsql as $$
+declare v_label text := coalesce(p_label, p_who);
+begin
+  perform tests.op_league_invite(p_league, v_label, coalesce(p_name, v_label));
+  perform tests.authenticate_as_adult(p_who);
+  perform app.accept_league_invite(tests.league_admin_token(v_label));
+  perform tests.become_owner();
+  return tests.league_membership_id(p_who, p_league);
+end $$;
+
+create or replace function tests.seed_leagues() returns void
+language plpgsql as $$
+declare w text;
+begin
+  perform tests.become_owner();
+  foreach w in array array['carla', 'otto', 'pia', 'glenn'] loop
+    perform tests.make_user(w);
+    perform tests._ensure_session(w, 'main');
+  end loop;
+  perform tests._ensure_session('carla', 'stale');
+  perform tests.profile('carla', 'Carla', 'Mendez', '+14155550151');
+  perform tests.profile('otto',  'Otto',  'Ortega', '+14155550152');
+  perform tests.profile('pia',   'Pia',   'Price',  '+14155550153');
+  perform tests.profile('glenn', 'Glenn', 'Hartley', '+14155550154');
+
+  -- the standalone org and its first admin, who sets up the second step BEFORE holding any league role
+  perform tests.become_owner();
+  perform ops.create_org(null, 'Wimberley');
+  perform tests.add_first_admin('Wimberley', 'pia');
+  perform tests.enroll_mfa('pia');
+  perform tests.pass_mfa('pia');
+
+  -- carla: league-only admin of HCYFL (the league-only second step: mfa_record_enrollment must accept a league membership)
+  perform tests.add_league_admin('HCYFL', 'carla', 'carla', 'Carla Mendez');
+  perform tests.enroll_mfa('carla');
+  perform tests.pass_mfa('carla');
+  perform tests.pass_mfa('carla', 'stale', now() - interval '7 days' - interval '1 minute');
+
+  -- otto: league-only admin of Hill Country
+  perform tests.add_league_admin('Hill Country', 'otto', 'otto', 'Otto Ortega');
+  perform tests.enroll_mfa('otto');
+  perform tests.pass_mfa('otto');
+
+  -- pia: also a league admin of Hill Country (her factor already exists: one factor serves every scope)
+  perform tests.add_league_admin('Hill Country', 'pia', 'pia', 'Pia Price');
+
+  -- dana: admin of Mustangs (seed_orgs), now also league admin of HCYFL
+  perform tests.add_league_admin('HCYFL', 'dana', 'dana_l1', 'Dana Davis');
+
+  -- glenn: an open invite (pending), an account, no role
+  perform tests.op_league_invite('HCYFL', 'glenn', 'Glenn Hartley');
+
+  perform tests.become_owner();
+  perform tests.mark();
+end $$;
+
+-- As seed_world_or_diag: a failing 008b seed (the schema does not exist yet) is rolled back and reported as a TAP comment, so the file's
+-- tests fail one by one for the right reason instead of the whole file aborting.
+create or replace function tests.seed_leagues_or_diag() returns text
+language plpgsql as $$
+declare v_state text; v_msg text;
+begin
+  begin
+    perform tests.seed_leagues();
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    v_state := sqlstate;
+    perform tests.become_owner();
+    return '# 008b SEED FAILED (' || v_state || '): ' || replace(v_msg, E'\n', ' ');
+  end;
+  return '# leagues seeded (008b)';
+end $$;
+
+-- The I1 scenario (spec FR-015, data-model §8 076/078): pia (Wimberley admin AND Hill Country league admin) has her factor reset by a
+-- Wimberley co-admin, wanda (Wanda Webb: invited by pia, confirmed by pia, her own factor, fresh `main`).
+-- Needs tests.seed_leagues() first. Leaves the owner role; pia's sessions end (the reset ends them) and she has no factor.
+create or replace function tests.reset_pia_by_wanda() returns void
+language plpgsql as $$
+begin
+  perform tests.become_owner();
+  perform tests.make_user('wanda');
+  perform tests._ensure_session('wanda', 'main');
+  perform tests.profile('wanda', 'Wanda', 'Webb', '+14155550155');
+  perform tests.add_admin('Wimberley', 'pia', 'wanda');
+  perform tests.enroll_mfa('wanda');
+  perform tests.pass_mfa('wanda');
+  perform tests.authenticate_as_adult('wanda');
+  perform app.reset_admin_mfa(tests.membership_id('pia', 'Wimberley'));
+  perform tests.become_owner();
+end $$;
+-- ===== END 008b helpers =====
+
 -- The 002 files start with `select tests.seed_world_or_diag();`. The 001 world is seeded first; if only the 002 part
 -- fails (the 002 migrations are missing), the 001 world stays, so the checks on 001 data keep their meaning.
 create or replace function tests.seed_world_or_diag() returns text
@@ -1224,7 +1367,9 @@ language sql immutable as $$
          -- feature 005 (data-model 005 §9)
          (26, 'app.team'),
          -- feature 006 (data-model 006 §11)
-         (27, 'app.permission'), (28, 'app.role'), (29, 'app.role_permission'), (30, 'app.team_assignment')
+         (27, 'app.permission'), (28, 'app.role'), (29, 'app.role_permission'), (30, 'app.team_assignment'),
+         -- feature 008b (data-model 008b §8)
+         (31, 'app.league_membership'), (32, 'app.league_invite'), (33, 'app.league_invite_contact')
 $$;
 
 truncate tests.matrix;
@@ -1298,40 +1443,43 @@ truncate tests.matrix;
 --            (= _v = _contact) hal 10, ida 12, dana 3; app.adult hal 5, ida 5, dana 3 (staff names); audit.entry hal 27+15 = 42,
 --            ida 33+15+3 = 51, dana 14+4 = 18.  The coach personas: adult/adult_private 1 (self), notice luis 1, kendra 1, ray 2, cody 2,
 --            rex 2, membership own rows (luis 1, kendra 1, ray 2, cody 1, rex 1), everything else 0 or hidden.
---            Columns 27..30 = permission | role | role_permission | team_assignment: every persona with a session reads 7 | 4 | 10 (007 adds registrar and treasurer);
+--            Columns 27..30 = permission | role | role_permission | team_assignment: every persona with a session reads 10 | 5 | 13 (007 adds registrar and treasurer; 008b adds the three league permissions, league_admin and its three rows);
 --            team_assignment hal 5, ida 6, dana 1, luis 1, kendra 1, ray 2, others 0; anon, service_role, sm_operator, api_service 42501.
 --            3120 cells = 26 personas x 30 relations x 4 operations.
+-- Feature 008b (data-model 008b §8): columns 31..33 = league_membership | league_invite | league_invite_contact. Nobody holds a league role
+--            in this world, so 0 | 0 | hidden for every persona with a session; anon, service_role, sm_operator, api_service 42501.
+--            3432 cells = 26 personas x 33 relations x 4 operations.
 --  notice       = own rows only: 'own_only' for every admin; mia 1 (admin_acceptance_awaiting_confirmation, subject); lee 0.
 insert into tests.matrix (persona, tbl, op, expect)
 select s.persona, t.tbl, 'SELECT', (s.base || s.ext)[t.ord]
   from (values
-    ('alice',        array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','4','10','0']),
-    ('bob',          array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','4','10','0']),
-    ('gus',          array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','4','10','0']),
-    ('dana',         array['3','1','1','1','1','2','2','2','own_only','1','1','hidden','18','hidden'], array['1','1','3','3','3','3','1','hidden','hidden','1','1','1','7','4','10','1']),
-    ('evan',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','4','10','0']),
-    ('fay',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','4','10','0']),
-    ('olga',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','4','10','0']),
-    ('nina',         array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','4','10','0']),
-    ('alice_revoked',array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','4','10','0']),
-    ('hal',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','42','hidden'], array['1','1','8','10','10','10','2','hidden','hidden','3','4','4','7','4','10','5']),
-    ('hal_stale',    array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','7','4','10','0']),
-    ('hal_nocheck',  array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','7','4','10','0']),
-    ('ida',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','51','hidden'], array['2','2','10','12','12','12','2','hidden','hidden','4','5','5','7','4','10','6']),
-    ('jon',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','7','4','10','0']),
-    ('kim',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','7','4','10','0']),
-    ('lee',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','4','10','0']),
-    ('mia',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','7','4','10','0']),
-    ('luis',         array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','7','4','10','1']),
-    ('kendra',       array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','7','4','10','1']),
-    ('ray',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','2','0','0','0','0','hidden','hidden','0','0','0','7','4','10','2']),
-    ('cody',         array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','7','4','10','0']),
-    ('rex',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','7','4','10','0']),
-    ('anon',          array_fill('42501'::text, array[14]), array_fill('42501'::text, array[16])),
-    ('service_role',  array_fill('42501'::text, array[14]), array_fill('42501'::text, array[16])),
-    ('sm_operator',   array_fill('42501'::text, array[14]), array_fill('42501'::text, array[16])),
+    ('alice',        array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('bob',          array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('gus',          array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('dana',         array['3','1','1','1','1','2','2','2','own_only','1','1','hidden','18','hidden'], array['1','1','3','3','3','3','1','hidden','hidden','1','1','1','10','5','13','1','0','0','hidden']),
+    ('evan',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('fay',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('olga',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('nina',         array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('alice_revoked',array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('hal',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','42','hidden'], array['1','1','8','10','10','10','2','hidden','hidden','3','4','4','10','5','13','5','0','0','hidden']),
+    ('hal_stale',    array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('hal_nocheck',  array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('ida',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','51','hidden'], array['2','2','10','12','12','12','2','hidden','hidden','4','5','5','10','5','13','6','0','0','hidden']),
+    ('jon',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('kim',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('lee',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('mia',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('luis',         array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','10','5','13','1','0','0','hidden']),
+    ('kendra',       array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','10','5','13','1','0','0','hidden']),
+    ('ray',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','2','0','0','0','0','hidden','hidden','0','0','0','10','5','13','2','0','0','hidden']),
+    ('cody',         array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('rex',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','10','5','13','0','0','0','hidden']),
+    ('anon',          array_fill('42501'::text, array[14]), array_fill('42501'::text, array[19])),
+    ('service_role',  array_fill('42501'::text, array[14]), array_fill('42501'::text, array[19])),
+    ('sm_operator',   array_fill('42501'::text, array[14]), array_fill('42501'::text, array[19])),
     ('api_service',   array['42501','42501','42501','42501','42501','42501','42501','42501','42501','allowed','allowed','allowed','42501','42501'],
-                      array_fill('42501'::text, array[16]))
+                      array_fill('42501'::text, array[19]))
   ) as s(persona, base, ext)
   cross join tests.matrix_tables() t;
 

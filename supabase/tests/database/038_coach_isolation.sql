@@ -81,7 +81,7 @@ select is(tests.q_as('luis', $$select count(*) from app.my_team_people(tests.tea
 select is(tests.q_as('luis', $$select count(*) from app.team_assignment where team_id = tests.team_id('Chargers', 'Fall 2027', '3rd–4th Gold')$$), '0', '[SC-004] 3rd–4th Gold''s rows are invisible to him (same org, same division)');
 select is(tests.q_as('luis', $$select count(*) from app.team_assignment where team_id = tests.team_id('Chargers', 'Fall 2027', 'K–2nd Navy')$$), '0', '[SC-004] ... and K–2nd Navy''s (ida, rex)');
 select is(tests.q_as('luis', $$select count(*) from app.team_assignment where adult_id = tests.uid('ida') or ended_at is not null$$), '0', '[FR-009] no ended rows and nobody from other teams');
-select is(tests.q_as('luis', $$select (select count(*) from app.permission) || '/' || (select count(*) from app.role) || '/' || (select count(*) from app.role_permission)$$), '7/4/10',
+select is(tests.q_as('luis', $$select (select count(*) from app.permission) || '/' || (select count(*) from app.role) || '/' || (select count(*) from app.role_permission)$$), '10/5/13',
   '[§4] the three definition tables are readable by every signed-in adult (not personal data)');
 select is(tests.err_as('anon', $$select count(*) from app.role$$), '42501', '[§1] anon cannot read the definition tables');
 select is(tests.err_as('service_role', $$select count(*) from app.team_assignment$$), '42501', '[§1] service_role cannot read assignments');

@@ -56,7 +56,7 @@ const assignment = {
 };
 
 describe("permissions [data-model §3.1]", () => {
-  it("PERMISSION_KEYS are the 7 keys, in data-model order", () => {
+  it("PERMISSION_KEYS are the 10 keys, in data-model order", () => {
     expect(PERMISSION_KEYS).toEqual([
       "season_setup.read",
       "season_setup.manage",
@@ -65,6 +65,9 @@ describe("permissions [data-model §3.1]", () => {
       "activity.read",
       "admin_mfa.manage",
       "own_teams.read",
+      "league.read",
+      "league_admins.read",
+      "league_activity.read",
     ]);
     expect(PermissionKey.safeParse("staff.manage").success).toBe(true);
     expect(PermissionKey.safeParse("staff.delete").success).toBe(false);

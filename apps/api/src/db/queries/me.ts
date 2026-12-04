@@ -10,6 +10,7 @@ interface MeRow {
   phone_e164: string | null;
   age_confirmed_at: Date | null;
   admin_org_count: number;
+  admin_league_count: number;
   team_count: number;
   member_org_count: number;
   receives_updates: boolean;
@@ -24,6 +25,7 @@ export async function getMe(tx: Tx): Promise<MeResponse | null> {
     select authz.current_auth_user_id() as auth_user_id, m.email, m.has_profile, m.first_name, m.last_name,
            m.phone_e164, (select p.age_confirmed_at from app.adult_private p limit 1) as age_confirmed_at,
            (select count(*)::int from authz.my_admin_area_org_ids()) as admin_org_count,
+           (select count(*)::int from authz.my_league_area_ids()) as admin_league_count,
            (select count(*)::int from authz.my_team_ids_with('own_teams.read'::app.permission_key)) as team_count,
            (select count(distinct m.organization_id)::int
               from app.membership m
@@ -52,6 +54,8 @@ export async function getMe(tx: Tx): Promise<MeResponse | null> {
     profile,
     admin: {
       orgCount: row.has_profile ? row.admin_org_count : 0,
+      // 008b: leagues where I hold a league-area permission; no MFA check, like orgCount.
+      leagueCount: row.has_profile ? row.admin_league_count : 0,
       // 007: admin updates go only to people holding an admin role (one that can manage staff), not to office staff.
       receivesUpdates: row.has_profile && row.receives_updates,
     },

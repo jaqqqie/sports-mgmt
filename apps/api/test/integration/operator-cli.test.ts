@@ -502,7 +502,7 @@ describe("org:join-league, org:leave-league, org:move-league [US2-AS1..AS3, FR-0
     expect(await changeEntries(org.orgId)).toBe(0);
   });
 
-  it("a missing option is a usage error, exit 1, nothing changes; the usage lists the three commands", async () => {
+  it("a missing option is a usage error, exit 1, nothing changes; the usage lists the move commands and the league admin commands", async () => {
     const org = await createStandaloneOrg(w);
     for (const args of [
       ["org:join-league", "--org", org.orgId],
@@ -513,7 +513,14 @@ describe("org:join-league, org:leave-league, org:move-league [US2-AS1..AS3, FR-0
       expect(r.code, args.join(" ")).toBe(1);
     }
     const usage = await operator([]);
-    for (const c of ["org:join-league", "org:leave-league", "org:move-league"])
+    for (const c of [
+      "org:join-league",
+      "org:leave-league",
+      "org:move-league",
+      "league:invite-admin",
+      "league:show",
+      "league:revoke-invite",
+    ])
       expect(usage.err + usage.out).toContain(c);
     expect(await changeEntries(org.orgId)).toBe(0);
   });

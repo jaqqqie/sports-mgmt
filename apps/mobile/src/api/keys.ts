@@ -11,6 +11,10 @@ export const queryKeys = {
   mfa: ["mfa"] as const,
   // The list key is not a prefix of any per-org key (and vice versa): touching one never touches the other.
   adminOrgs: ["admin", "orgs", "list"] as const,
+  // 008b: leagues keep to the same rule (the list key is no prefix of a league key), and `league(id)` is the id's own cache.
+  adminLeagues: ["admin", "leagues", "list"] as const,
+  league: (leagueId: string) => ["admin", "leagues", leagueId] as const,
+  leagueActivity: (leagueId: string) => ["admin", "leagues", leagueId, "activity"] as const,
   org: (orgId: string) => ["admin", "orgs", orgId] as const,
   orgActivity: (orgId: string) => ["admin", "orgs", orgId, "activity"] as const,
   adminDetail: (orgId: string, membershipId: string) =>

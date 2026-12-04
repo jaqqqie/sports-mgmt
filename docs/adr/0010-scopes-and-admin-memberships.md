@@ -72,3 +72,11 @@
   - (8) League-scoped roles, called "007" above, come in 008 (008b); 007 became office staff. The grant design moves with them (008f).
 
   Everything else stands. League rows remain readable only through `my_admin_area_league_ids_mfa()`, which follows the org's current league per statement.
+
+## Amendment (2026-12-04, specs/008b-league-admin; takes effect when 008b merges)
+
+- (9) **League roles are held in `app.league_membership(league_id, adult_id, role, status, started_at, ended_*, source_invite_id)`**, one active row per person, league and role, kept apart from `app.membership`. Org authz functions read only `app.membership`, league authz functions only `app.league_membership`, so neither role reaches the other's data.
+- (10) **League admin invites are `app.league_invite` + `app.league_invite_contact`** (hashed token, separate contact, the invite status enum, 7-day expiry), not rows of `app.admin_invite`. They share the admin invite link and accept screen; `app.invite_target(hash)` says which table holds it. Operator invites need no confirmation; at most 10 league role holders plus open invites per league.
+- (11) **A role's scope decides where it may be held**: a trigger refuses a league-scoped role in `membership`, `admin_invite` or `team_assignment`, and any other scope in the league tables.
+- (12) **League admins read member organizations' names only**, through `app.league_member_orgs(league)`; the org row's policy is unchanged. Anything more of an org is a grant (008f).
+- (13) **Audit**: `audit.entry` gains `league_ids uuid[]`, the leagues whose activity shows the entry (both leagues of a move; each league where an MFA subject holds a role). League activity reads only this column, through the definer read `app.league_activity(league, before_at, before_id, limit)`; `audit_entry_select` has no league branch. Older entries are not backfilled.

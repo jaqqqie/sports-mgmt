@@ -28,6 +28,7 @@ export function mfaStatus(
   const factor = opts.factor ?? null;
   return {
     adminOrgCount: 1,
+    adminLeagueCount: 0,
     factor: factor ? { kind: factor } : null,
     check: opts.fresh
       ? { fresh: true, expiresAt: new Date(Date.now() + 7 * 24 * HOUR_MS).toISOString() }

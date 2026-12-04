@@ -1,13 +1,11 @@
 import type { OrgDetail, OrgsResponse } from "@sm/contracts";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
 import { useCallback, useEffect } from "react";
-import { announce } from "@/a11y/announce";
 import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { retryTransient } from "@/features/common/errors";
 import { adminApi } from "./adminApi";
-import { getGoneNotice, rememberGoneOrgName, setGoneNotice } from "./goneNotice";
+import { handleGone } from "./handleGone";
 
 /** The org's name from anything already cached, before it is dropped. */
 function knownOrgName(queryClient: QueryClient, orgId: string): string | undefined {
@@ -24,19 +22,13 @@ function knownOrgName(queryClient: QueryClient, orgId: string): string | undefin
  * remains), drop the org's cache, say so, and go to Kids.
  */
 export function handleOrgGone(queryClient: QueryClient, orgId: string): void {
-  // Several queries of one screen can each see the 404 (the admin detail and its org page); the first drops
-  // the cache, so later ones reuse the name it found instead of falling back to "this organization".
-  const name = rememberGoneOrgName(orgId, knownOrgName(queryClient, orgId));
-  const message = `You're no longer an admin of ${name ?? "this organization"}.`;
-  // Said already: the first call dropped the cache, refreshed the lists and left. Doing it again would refetch
-  // the dropped queries of a screen that is still mounted, fail the same way, and call this again, for ever.
-  if (getGoneNotice() === message) return;
-  queryClient.removeQueries({ queryKey: queryKeys.org(orgId) });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.me });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.adminOrgs });
-  router.navigate("/(tabs)/kids");
-  setGoneNotice(message);
-  announce(message);
+  handleGone(queryClient, {
+    id: orgId,
+    knownName: knownOrgName(queryClient, orgId),
+    message: (name) => `You're no longer an admin of ${name ?? "this organization"}.`,
+    dropKey: queryKeys.org(orgId),
+    refresh: [queryKeys.adminOrgs],
+  });
 }
 
 /**

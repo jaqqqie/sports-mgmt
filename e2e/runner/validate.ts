@@ -27,6 +27,7 @@ export const REAL_SIGN_IN = [
   "us2-02-link-signed-out",
   "admin-us1-01-first-admin-passkey",
   "admin-008-standalone-org",
+  "admin-008b-us1-league-admin",
   "a11y-01-tour",
   "ipad-01-smoke",
 ];

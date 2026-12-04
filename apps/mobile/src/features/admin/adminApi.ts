@@ -7,6 +7,9 @@ import {
   AdminInviteCreateResponse,
   AdminInviteLookupResponse,
   AdminReshareResponse,
+  LeagueActivityResponse,
+  LeagueDetail,
+  LeaguesResponse,
   OrgActivityResponse,
   OrgDetail,
   OrgsResponse,
@@ -44,6 +47,17 @@ export const adminApi = {
       {
         response: OrgActivityResponse,
       },
+    ),
+
+  // 008b: the league's own read endpoints (contracts/api.md). A 404 is `handleLeagueGone`.
+  leagues: () => request("GET", "/v1/admin/leagues", { response: LeaguesResponse }),
+  league: (leagueId: string) =>
+    request("GET", `/v1/admin/leagues/${enc(leagueId)}`, { response: LeagueDetail }),
+  leagueActivity: (leagueId: string, cursor?: string) =>
+    request(
+      "GET",
+      `/v1/admin/leagues/${enc(leagueId)}/activity${cursor ? `?cursor=${enc(cursor)}` : ""}`,
+      { response: LeagueActivityResponse },
     ),
 
   createInvite: (orgId: string, body: AdminInviteCreateRequest) =>

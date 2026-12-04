@@ -16,6 +16,8 @@ export const MeResponse = z.object({
   /** Orgs in the caller's Admin area, no MFA check needed (002; research R4). */
   admin: z.object({
     orgCount: z.number().int().min(0),
+    /** 008b: leagues where I hold a league-area permission; no MFA check. */
+    leagueCount: z.number().int().min(0),
     /** 007: I hold an active membership in an admin role (one that can manage staff) in some org. Admin updates go only to these. */
     receivesUpdates: z.boolean(),
   }),
