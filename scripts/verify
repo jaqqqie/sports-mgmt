@@ -135,6 +135,23 @@ static_checks() {
   pnpm --filter @sm/e2e e2e:validate   # flow/plan consistency, and each flow signs in the right way (REAL_SIGN_IN)
 }
 
+# The schema lint reads the catalog, not data, so it runs even when pgTAP is skipped for leftover data or a running integration
+# test. In 009 every --quick skipped pgTAP for leftover data, so 5 lint warnings in new functions surfaced only in the full run (009 retro).
+quick_db_lint() {
+  if docker_up && db_up && [[ -z "$(db_behind)" ]]; then
+    pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
+  fi
+}
+
+# Stage 4 marks the tests-first exclusions "TEMPORARY (stage 4 → 6)"; by the full run at stage 6 none may remain, in config or in
+# file headers (008b and 009 both left stale header notes; 009 retro).
+no_stage4_markers() {
+  local hits
+  hits=$(git grep --untracked -n -F "TEMPORARY (stage 4" -- apps packages e2e supabase ':!**/node_modules/**' || true)
+  [[ -z "$hits" ]] || die "leftover \"TEMPORARY (stage 4 → 6)\" markers (remove the exclusions and notes at stage 6):
+$hits"
+}
+
 quick() {
   guard_cases
   have_deps
@@ -150,10 +167,12 @@ quick() {
     echo "verify --quick: a \`supabase db reset\` of this checkout is running — pgTAP skipped." >&2
   elif integration_running; then
     echo "verify --quick: an API integration run is using the local DB — pgTAP skipped (it would read that run's data)." >&2
+    quick_db_lint
   elif docker_up && db_up && [[ -n "$(db_behind)" ]]; then
     echo "verify --quick: the local DB is behind this branch's migrations (applied $(db_behind)) — pgTAP skipped. Run \`pnpm exec supabase db reset\` (wipes local data) or the full verify." >&2
   elif docker_up && db_up && [[ "$(db_leftover_leagues)" =~ ^[1-9] ]]; then
     echo "verify --quick: the local DB holds leftover data ($(db_leftover_leagues) leagues) — pgTAP skipped; it only runs on a clean DB. Run \`pnpm exec supabase db reset\` (wipes local data) or the full verify." >&2
+    quick_db_lint
   elif docker_up && db_up; then
     # Lint is schema-scoped, so pgTAP's helper schemas don't affect it; catching it here saves a full run (004 retro).
     pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
@@ -169,6 +188,7 @@ full() {
   node_matches
   mkdir -p "$(dirname "$FULL_LOCK")"; echo $$ > "$FULL_LOCK"; trap 'rm -f "$FULL_LOCK"; load_note end' EXIT
   load_note start
+  no_stage4_markers
   docker_up || die "Docker daemon not running — start Docker Desktop (open -a Docker). Full verify needs the local Supabase stack."
   static_checks
   turbo typecheck lint test:unit build
