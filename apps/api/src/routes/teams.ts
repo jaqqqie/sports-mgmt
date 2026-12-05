@@ -23,6 +23,7 @@ import {
   updateTeam,
 } from "../db/queries/teams.js";
 import type { AppDeps } from "../deps.js";
+import { linksOf } from "../links/config.js";
 import { parseJson, parseWith } from "../middleware/errors.js";
 import { withConflict } from "./withConflict.js";
 
@@ -43,7 +44,7 @@ export function teamsRoutes(deps: AppDeps): Hono<AppEnv> {
       await requireSeasonInOrg(tx, orgId, seasonId);
       await requireDivisionInSeason(tx, orgId, seasonId, divisionId);
       const { replayed } = await addTeam(tx, orgId, divisionId, body);
-      return { replayed, detail: await seasonDetailOrGone(tx, orgId, seasonId) };
+      return { replayed, detail: await seasonDetailOrGone(tx, orgId, seasonId, linksOf(deps)) };
     });
     return c.json(out.detail, out.replayed ? 200 : 201);
   });
@@ -61,7 +62,7 @@ export function teamsRoutes(deps: AppDeps): Hono<AppEnv> {
         await requireSeasonInOrg(tx, orgId, seasonId);
         await requireTeamInSeason(tx, orgId, seasonId, teamId);
         await updateTeam(tx, orgId, teamId, expectedVersion, patch);
-        return seasonDetailOrGone(tx, orgId, seasonId);
+        return seasonDetailOrGone(tx, orgId, seasonId, linksOf(deps));
       },
     );
     return c.json(detail);
@@ -85,7 +86,7 @@ export function teamsRoutes(deps: AppDeps): Hono<AppEnv> {
           await requireSeasonInOrg(tx, orgId, seasonId);
           await requireTeamInSeason(tx, orgId, seasonId, teamId);
           await run(tx, orgId, teamId, expectedVersion);
-          return seasonDetailOrGone(tx, orgId, seasonId);
+          return seasonDetailOrGone(tx, orgId, seasonId, linksOf(deps));
         },
       );
       return c.json(detail);

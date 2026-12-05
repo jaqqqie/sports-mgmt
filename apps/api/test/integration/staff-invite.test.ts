@@ -76,6 +76,8 @@ describe("[US1-1] GET /v1/roles: step 1 reads role definitions, not the app", ()
       "activity.read",
       "admin_mfa.manage",
       "own_teams.read",
+      "registrations.read",
+      "registrations.manage",
     ]);
     expect(coach).toMatchObject({
       label: "Coach",

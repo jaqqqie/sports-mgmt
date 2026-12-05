@@ -143,6 +143,8 @@ export function noticeSentence(n: NoticeItem): string {
   const child = n.params.childFirstName ?? "the child";
   const forYou = n.audience === "subject";
   const org = n.params.orgName ?? "an organization";
+  const season = n.params.seasonName ?? "the season";
+  const division = n.params.divisionName ?? "a division";
   const forRole = staffRoleAdminSentence(n, subject, org);
   if (forRole) return forRole;
   switch (n.kind) {
@@ -238,6 +240,16 @@ export function noticeSentence(n: NoticeItem): string {
     case "staff_role_removed":
     case "staff_invite_rejected":
       return staffSentence(n);
+    case "registration_made":
+      return `${actor} registered ${child} for ${season} with ${org}.`;
+    case "registration_withdrawn":
+      return `${actor} withdrew ${child} from ${season} with ${org}.`;
+    case "registration_placed":
+      return `${org} placed ${child} in ${division} for ${season}.`;
+    case "registration_moved":
+      return `${org} moved ${child} to ${division} for ${season}.`;
+    case "registration_removed":
+      return `${org} removed ${possessive(child)} registration for ${season}.`;
     case "possible_duplicate_child":
       return `${child} may be a duplicate of a child you already added: same name and date of birth. Merging comes later.`;
   }

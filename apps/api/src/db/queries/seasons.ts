@@ -5,12 +5,15 @@ import type {
   Division,
   DivisionBasis,
   EditConflict,
+  LinksConfig,
   SeasonCard,
   SeasonDetail,
+  SeasonRegistration,
   SeasonsSummary,
   Sport,
   Team,
 } from "@sm/contracts";
+import { buildRegistrationUrl } from "@sm/contracts";
 import {
   compareDivisions,
   compareSeasonsForCard,
@@ -232,6 +235,128 @@ interface TeamRow {
 
 const changedBy = (name: string | null, isMe: boolean) => (name === null ? null : { name, isMe });
 
+interface WindowRow {
+  status: "open" | "closed";
+  code: string;
+  close_date: string | null;
+  closed_reason: string | null;
+  version: number;
+  updated_at: Date;
+  updated_by_name: string | null;
+  updated_by_me: boolean;
+}
+
+interface RegistrationFacts {
+  window: WindowRow | null;
+  byDivision: Map<string, number>;
+  registeredCount: number;
+  needsDivisionCount: number;
+  anyRegistration: boolean;
+  orgName: string;
+}
+
+/** The registration window and the counts of a season (009), read under RLS: only for a holder of `registrations.read`. */
+async function registrationFacts(
+  tx: Tx,
+  orgId: string,
+  seasonId: string,
+): Promise<RegistrationFacts> {
+  const windows = await tx<WindowRow[]>`
+    select w.status::text as status, w.code, w.close_date::text, w.closed_reason, w.version, w.updated_at,
+           coalesce((select a.first_name || ' ' || a.last_name from app.adult a where a.id = w.updated_by_adult_id),
+                    (select e.actor_display_name from audit.entry e
+                      where e.season_id = w.season_id and e.actor_adult_id = w.updated_by_adult_id
+                        and e.action like 'registration_window.%'
+                      order by e.id desc limit 1)) as updated_by_name,
+           (w.updated_by_adult_id = authz.current_adult_id()) as updated_by_me
+      from app.registration_window w
+     where w.season_id = ${seasonId}::uuid and w.organization_id = ${orgId}::uuid`;
+  const counts = await tx<{ division_id: string | null; n: number }[]>`
+    select r.division_id, count(*)::int as n
+      from app.season_registration r
+     where r.season_id = ${seasonId}::uuid and r.organization_id = ${orgId}::uuid and r.status = 'active'
+     group by r.division_id`;
+  const any = await tx<{ one: number }[]>`
+    select 1 as one from app.season_registration r
+     where r.season_id = ${seasonId}::uuid and r.organization_id = ${orgId}::uuid limit 1`;
+  const orgs = await tx<
+    { name: string }[]
+  >`select o.name from app.organization o where o.id = ${orgId}::uuid`;
+  const byDivision = new Map<string, number>();
+  let needs = 0;
+  let total = 0;
+  for (const c of counts) {
+    total += c.n;
+    if (c.division_id === null) needs += c.n;
+    else byDivision.set(c.division_id, c.n);
+  }
+  return {
+    window: windows[0] ?? null,
+    byDivision,
+    registeredCount: total,
+    needsDivisionCount: needs,
+    anyRegistration: any.length > 0,
+    orgName: orgs[0]?.name ?? "",
+  };
+}
+
+/**
+ * The state of registration (data-model §3.1, in its order): archived, ended, never opened, closed by an admin,
+ * past its close date, open. `app.registration_state` is internal (not granted), so the same rules run here on the
+ * org's today. A close date's last day is still open.
+ */
+/**
+ * TS twin of the SQL function app.registration_state (data-model 3.1). The commands
+ * enforce the SQL one under lock; this copy only drives display and the can.* flags.
+ */
+function toSeasonRegistration(
+  f: RegistrationFacts,
+  c: {
+    today: string;
+    endDate: string;
+    seasonName: string;
+    archived: boolean;
+    hasDivisions: boolean;
+    mayManage: boolean;
+    links: LinksConfig;
+  },
+): SeasonRegistration {
+  const w = f.window;
+  let state: SeasonRegistration["state"] = "open";
+  let closedReason: SeasonRegistration["closedReason"] = null;
+  if (c.archived) [state, closedReason] = ["closed", "season_archived"];
+  else if (c.today > c.endDate) [state, closedReason] = ["closed", "season_ended"];
+  else if (w === null) state = "not_opened";
+  else if (w.status === "closed")
+    [state, closedReason] = [
+      "closed",
+      // A restored season keeps its window closed but is no longer archived, and no admin closed it: no reason.
+      w.closed_reason === "season_archived" ? null : "admin",
+    ];
+  else if (w.close_date !== null && c.today > w.close_date)
+    [state, closedReason] = ["closed", "close_date"];
+  const open = state === "open";
+  return {
+    state,
+    closedReason,
+    closeDate: w?.close_date ?? null,
+    link: w ? buildRegistrationUrl(w.code, c.links) : null,
+    shareLine: w ? `Register for ${f.orgName} ${c.seasonName}` : null,
+    registeredCount: f.registeredCount,
+    needsDivisionCount: f.needsDivisionCount,
+    version: w?.version ?? null,
+    updatedAt: w ? w.updated_at.toISOString() : null,
+    updatedBy: w ? changedBy(w.updated_by_name, w.updated_by_me) : null,
+    can: {
+      open: c.mayManage && !open && !c.archived && c.today <= c.endDate && c.hasDivisions,
+      close: c.mayManage && open,
+      changeCloseDate: c.mayManage && open,
+      share: open,
+      seeRegistrations: state !== "not_opened" || f.registeredCount > 0,
+    },
+  };
+}
+
 /**
  * One season page (data-model §6.4 for "changed by": the adult's name while RLS lets me read them, else the name
  * they acted under in the season's audit entries, else null and the app says "Another admin"). Null when the
@@ -241,6 +366,7 @@ export async function getSeasonDetail(
   tx: Tx,
   orgId: string,
   seasonId: string,
+  links: LinksConfig,
 ): Promise<SeasonDetail | null> {
   const today = await orgToday(tx, orgId);
   const seasons = await tx<SeasonRow[]>`
@@ -296,6 +422,9 @@ export async function getSeasonDetail(
   const mayManage = perms.includes("season_setup.manage");
   const mayManageStaff = perms.includes("staff.manage");
   const staffByTeam = perms.includes("staff.read") ? await teamStaff(tx, orgId, seasonId) : null;
+  const mayReadRegistrations = perms.includes("registrations.read");
+  const mayManageRegistrations = perms.includes("registrations.manage");
+  const regs = mayReadRegistrations ? await registrationFacts(tx, orgId, seasonId) : null;
   const teamsByDivision = new Map<string, Team[]>();
   for (const t of teamRows) {
     const isArchived = t.archived_at !== null;
@@ -333,6 +462,7 @@ export async function getSeasonDetail(
         rangeFrom: d.range_from,
         rangeTo: d.range_to,
         weightLimitLb: d.weight_limit_lb,
+        registeredCount: regs === null ? null : (regs.byDivision.get(d.id) ?? 0),
         version: d.version,
         updatedAt: d.updated_at.toISOString(),
         updatedBy: changedBy(d.updated_by_name, d.updated_by_me),
@@ -349,6 +479,18 @@ export async function getSeasonDetail(
     .sort(compareDivisions);
   const archived = seasonArchived;
   const { maxDivisions } = SEASON_LIMITS;
+  const registration =
+    regs === null
+      ? null
+      : toSeasonRegistration(regs, {
+          today,
+          endDate: s.end_date,
+          seasonName: s.name,
+          archived,
+          hasDivisions: divisions.length > 0,
+          mayManage: mayManageRegistrations,
+          links,
+        });
   return {
     id: s.id,
     organizationId: s.organization_id,
@@ -371,6 +513,7 @@ export async function getSeasonDetail(
     updatedAt: s.updated_at.toISOString(),
     updatedBy: changedBy(s.updated_by_name, s.updated_by_me),
     divisions,
+    registration,
     teamCount: divisions.reduce((n, d) => n + d.teamCount, 0),
     limits: {
       maxDivisions,
@@ -382,7 +525,9 @@ export async function getSeasonDetail(
       addDivision: mayManage && !archived && divisions.length < maxDivisions,
       archive: mayManage && !archived,
       restore: mayManage && archived,
-      delete: mayManage && !archived && divisions.length === 0,
+      // A season with any registration (ended ones too) can only be archived; without the read permission the
+      // database refusal (`season_has_registrations`) covers it.
+      delete: mayManage && !archived && divisions.length === 0 && !(regs?.anyRegistration ?? false),
     },
   };
 }
@@ -392,8 +537,9 @@ export async function seasonDetailOrGone(
   tx: Tx,
   orgId: string,
   seasonId: string,
+  links: LinksConfig,
 ): Promise<SeasonDetail> {
-  const detail = await getSeasonDetail(tx, orgId, seasonId);
+  const detail = await getSeasonDetail(tx, orgId, seasonId, links);
   if (!detail) throw ApiProblem.of("gone");
   return detail;
 }
@@ -402,6 +548,7 @@ export type ConflictTarget =
   | { kind: "season" }
   | { kind: "division"; id: string }
   | { kind: "team"; id: string }
+  | { kind: "registration_window" }
   | { kind: "staff"; teamId: string; assignmentId: string };
 
 /**
@@ -414,9 +561,16 @@ export async function conflictFor(
   orgId: string,
   seasonId: string,
   target: ConflictTarget,
+  links: LinksConfig,
 ): Promise<EditConflict | null> {
-  const current = await getSeasonDetail(tx, orgId, seasonId);
+  const current = await getSeasonDetail(tx, orgId, seasonId, links);
   if (!current) return null;
+  if (target.kind === "registration_window") {
+    const r = current.registration;
+    return r?.updatedAt
+      ? { changedBy: r.updatedBy, changedAt: r.updatedAt, current }
+      : { changedBy: null, changedAt: new Date().toISOString(), current };
+  }
   if (target.kind === "season") {
     return { changedBy: current.updatedBy, changedAt: current.updatedAt, current };
   }

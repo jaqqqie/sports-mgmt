@@ -29,6 +29,7 @@ import {
 } from "../db/queries/staff.js";
 import { requireTeamInSeason } from "../db/queries/teams.js";
 import type { AppDeps } from "../deps.js";
+import { linksOf } from "../links/config.js";
 import { ApiProblem, parseJson, parseWith } from "../middleware/errors.js";
 import { withConflict, withPersonConflict } from "./withConflict.js";
 
@@ -79,7 +80,7 @@ export function staffRoutes(deps: AppDeps): Hono<AppEnv> {
         await requireSeasonInOrg(tx, orgId, seasonId);
         await requireTeamInSeason(tx, orgId, seasonId, teamId);
         const { replayed } = await assignStaff(tx, orgId, teamId, body);
-        return { replayed, detail: await seasonDetailOrGone(tx, orgId, seasonId) };
+        return { replayed, detail: await seasonDetailOrGone(tx, orgId, seasonId, linksOf(deps)) };
       },
     );
     deps.kickDispatcher();
@@ -103,7 +104,7 @@ export function staffRoutes(deps: AppDeps): Hono<AppEnv> {
         await requireTeamInSeason(tx, orgId, seasonId, teamId);
         await requireAssignmentOnTeam(tx, orgId, teamId, assignmentId);
         await setStaffPosition(tx, orgId, assignmentId, body);
-        return seasonDetailOrGone(tx, orgId, seasonId);
+        return seasonDetailOrGone(tx, orgId, seasonId, linksOf(deps));
       },
     );
     deps.kickDispatcher();
@@ -127,7 +128,7 @@ export function staffRoutes(deps: AppDeps): Hono<AppEnv> {
         await requireTeamInSeason(tx, orgId, seasonId, teamId);
         await requireAssignmentOnTeam(tx, orgId, teamId, assignmentId);
         await unassignStaff(tx, orgId, assignmentId, expectedVersion);
-        return seasonDetailOrGone(tx, orgId, seasonId);
+        return seasonDetailOrGone(tx, orgId, seasonId, linksOf(deps));
       },
     );
     deps.kickDispatcher();

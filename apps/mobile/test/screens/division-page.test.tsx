@@ -307,6 +307,48 @@ describe("[US3-1] [FR-007] Remove division with teams is refused with the count"
   });
 });
 
+describe("[009 FR-015] Remove division with registrations is refused with the count", () => {
+  const withRegistrations = (n: number) => {
+    const season = fall27({ g6: [] });
+    return {
+      ...season,
+      divisions: season.divisions.map((d) => (d.id === G.g6 ? { ...d, registeredCount: n } : d)),
+    };
+  };
+  it("14 registered: an OK-only dialog 'Move or remove its 14 registrations first.'; no request is sent", async () => {
+    const r = await open(newApi(teamsWorld(withRegistrations(14))), G.g6);
+    await press(r, "division-page-remove");
+    expect(r.queryByTestId("division-remove-registrations-dialog")).not.toBeNull();
+    expect(allText(r)).toContain("6th still has 14 registrations");
+    expect(allText(r)).toContain("Move or remove its 14 registrations first.");
+    expect(r.queryByTestId("division-remove-registrations-cancel")).toBeNull();
+    expect(r.queryByTestId("division-page-remove-dialog")).toBeNull();
+    expect(r.api.callsTo("POST", removePath(G.g6))).toHaveLength(0);
+    await press(r, "division-remove-registrations-confirm");
+    expect(r.queryByTestId("division-remove-registrations-dialog")).toBeNull();
+  });
+  it("1 registered: the singular wording", async () => {
+    const r = await open(newApi(teamsWorld(withRegistrations(1))), G.g6);
+    await press(r, "division-page-remove");
+    expect(allText(r)).toContain("Move or remove its registration first.");
+  });
+  it("a stale view (the app sees none, the service has 3): refused with the service's count and the page reloads", async () => {
+    const api = newApi(teamsWorld());
+    api.fail("POST", removePath(G.g6), {
+      status: 409,
+      code: "division_has_registrations",
+      // The fake API sends only what the failure names; the count rides in `registrationCount`.
+    });
+    const r = await open(api, G.g6);
+    const before = api.callsTo("GET", `${seasonsPath()}/${SID.fall27}`).length;
+    await press(r, "division-page-remove");
+    await press(r, "division-page-remove-confirm");
+    expect(r.queryByTestId("division-remove-registrations-dialog")).not.toBeNull();
+    expect(api.callsTo("GET", `${seasonsPath()}/${SID.fall27}`).length).toBeGreaterThan(before);
+    expect(dismissTos(r)).toEqual([]);
+  });
+});
+
 describe("[US3-2] remove an empty division", () => {
   it("asks 'Remove 6th from Fall 2027?', posts the version only after Remove, then dismisses to the season page", async () => {
     const r = await open(newApi(teamsWorld()), G.g6);

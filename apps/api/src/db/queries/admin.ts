@@ -531,6 +531,23 @@ function toActivityItem(r: ActivityRow): OrgActivityItem {
     method: methodOf(r),
     ...teamAndSeason(r, staff),
     staff,
+    registration: registrationParts(r),
+  };
+}
+
+const isRegistrationAction = (action: string) => action.startsWith("registration");
+
+/** 009: the names of a registration action, from the audit payload snapshot (never from tables at read time). */
+function registrationParts(r: ActivityRow): OrgActivityItem["registration"] {
+  if (!isRegistrationAction(r.action)) return null;
+  const first = asText(r.after?.childFirstName);
+  const last = asText(r.after?.childLastName);
+  const date = asText(r.after?.closeDate);
+  return {
+    childName: first === null ? null : last === null ? first : `${first} ${last}`,
+    divisionName: asText(r.after?.divisionName),
+    fromDivisionName: r.action === "registration.moved" ? asText(r.before?.divisionName) : null,
+    closeDate: r.action.startsWith("registration_window.") ? date : null,
   };
 }
 
@@ -699,6 +716,10 @@ function seasonParts(r: ActivityRow): Pick<OrgActivityItem, "season" | "division
   const isSeason = r.action.startsWith("season.");
   const isDivision = r.action.startsWith("division.");
   const isTeam = r.action.startsWith("team.");
+  if (isRegistrationAction(r.action)) {
+    const name = asText(r.after?.seasonName);
+    return { season: name === null ? null : { name }, division: null, copied: null };
+  }
   if (!isSeason && !isDivision && !isTeam) return { season: null, division: null, copied: null };
   const seasonName =
     asText(r.after?.seasonName) ??
@@ -779,7 +800,14 @@ export async function listOrgActivity(
      where e.organization_ids @> array[${orgId}::uuid] ${after}
      order by e.occurred_at desc, e.id desc
      limit ${limit + 1}::int`;
-  const page = rows.slice(0, limit).filter((r) => KNOWN_ACTIONS.has(r.action));
+  // Registration entries are for readers of registrations (research R12): another admin-area role sees none.
+  const mayReadRegistrations = (await permissionsIn(tx, orgId)).includes("registrations.read");
+  const page = rows
+    .slice(0, limit)
+    .filter(
+      (r) =>
+        KNOWN_ACTIONS.has(r.action) && (mayReadRegistrations || !isRegistrationAction(r.action)),
+    );
   const lastRow = rows[Math.min(limit, rows.length) - 1];
   return {
     items: page.map(toActivityItem),

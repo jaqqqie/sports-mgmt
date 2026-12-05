@@ -16,6 +16,12 @@ export default function AdminLayout() {
       <Stack screenOptions={useStackScreenOptions()}>
         {/* The root draws its own title and status-bar spacer; without this the header shows the route name ("index"). */}
         <Stack.Screen name="index" options={{ headerShown: false }} />
+        {/* The Open registration / Change close date sheet is modal from the start (as Kids' sheets: switching a pushed screen to
+            `modal` from inside the screen crashed the app, T035). */}
+        <Stack.Screen
+          name="[orgId]/seasons/[seasonId]/registration"
+          options={{ presentation: "modal" }}
+        />
       </Stack>
     </AdminGate>
   );

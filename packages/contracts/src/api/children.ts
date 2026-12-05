@@ -93,6 +93,8 @@ export const ActivityQuery = CursorQuery;
 export const ActivityActor = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("adult"), name: z.string(), isMe: z.boolean() }),
   z.object({ kind: z.literal("system") }),
+  /** 009: the organization, for placements and removals (never an admin's name). */
+  z.object({ kind: z.literal("org"), name: z.string() }),
 ]);
 export type ActivityActor = z.infer<typeof ActivityActor>;
 
@@ -114,6 +116,16 @@ export const ActivityItem = z.object({
   action: z.string(),
   changes: z.array(ActivityChange).optional(),
   subject: z.object({ name: z.string() }).nullable().optional(),
+  /** 009: registration actions only. */
+  registration: z
+    .object({
+      orgName: z.string(),
+      seasonName: z.string(),
+      divisionName: z.string().nullable(),
+      fromDivisionName: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
 });
 export type ActivityItem = z.infer<typeof ActivityItem>;
 

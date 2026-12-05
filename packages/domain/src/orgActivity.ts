@@ -1,3 +1,4 @@
+import { possessive } from "./activity.js";
 import { methodPhrase, OPERATOR_NAME, renamed, str, who } from "./activityParts.js";
 import {
   type DivisionBasis,
@@ -60,6 +61,16 @@ export type OrgActivityItemInput = {
   team?: { name: string } | null | undefined;
   /** Staff events and invites of a non-admin role (006); `null`/absent reads as the admin role. */
   staff?: OrgActivityStaffInput | null | undefined;
+  /** 009: names from the audit payload snapshot; dates are YYYY-MM-DD. */
+  registration?:
+    | {
+        childName?: string | null | undefined;
+        divisionName?: string | null | undefined;
+        fromDivisionName?: string | null | undefined;
+        closeDate?: string | null | undefined;
+      }
+    | null
+    | undefined;
   copied?:
     | { fromName: string; divisionCount: number; teamCount?: number | undefined }
     | null
@@ -424,6 +435,34 @@ export function orgActivitySentence(
       return `${actor} restored ${item.team?.name ?? "a team"}${seasonWhere(item)}`;
     case "team.deleted":
       return `${actor} deleted ${item.team?.name ?? "a team"}${seasonWhere(item)}`;
+    case "registration_window.opened": {
+      const date = item.registration?.closeDate;
+      return `${actor} opened registration for ${item.season?.name ?? "a season"}${date ? `, closing ${formatShortDate(date)}` : ""}`;
+    }
+    case "registration_window.closed":
+      return `${actor} closed registration for ${item.season?.name ?? "a season"}`;
+    case "registration_window.close_date_changed": {
+      const date = item.registration?.closeDate;
+      const season = item.season?.name ?? "a season";
+      return date
+        ? `${actor} changed the registration close date for ${season} to ${formatShortDate(date)}`
+        : `${actor} removed the registration close date for ${season}`;
+    }
+    case "registration.created": {
+      const child = item.registration?.childName ?? "a child";
+      const division = item.registration?.divisionName;
+      return division
+        ? `${actor} registered ${child} in ${division}`
+        : `${actor} registered ${child} for ${item.season?.name ?? "a season"}, needing a division`;
+    }
+    case "registration.withdrawn":
+      return `${actor} withdrew ${item.registration?.childName ?? "a child"} from ${item.season?.name ?? "a season"}`;
+    case "registration.placed":
+      return `${actor} placed ${item.registration?.childName ?? "a child"} in ${item.registration?.divisionName ?? "a division"}`;
+    case "registration.moved":
+      return `${actor} moved ${item.registration?.childName ?? "a child"} from ${item.registration?.fromDivisionName ?? "a division"} to ${item.registration?.divisionName ?? "a division"}`;
+    case "registration.removed":
+      return `${actor} removed ${possessive(item.registration?.childName ?? "a child")} registration for ${item.season?.name ?? "a season"}`;
     default:
       return `${actor} made a change`;
   }

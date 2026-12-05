@@ -1,5 +1,5 @@
 import { type ComponentRef, useRef } from "react";
-import { Modal, type Text as RNText, View } from "react-native";
+import { Modal, View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { Button } from "./Button";
 import { Card } from "./Card";
@@ -15,6 +15,7 @@ const useStyles = makeStyles((t) => ({
     padding: t.space.lg,
   },
   box: { width: "100%" as const, maxWidth: t.layout.maxContentWidth },
+  words: { gap: t.space.sm },
   actions: { gap: t.space.sm, marginTop: t.space.sm },
 }));
 
@@ -44,16 +45,25 @@ function DialogBody({
   testIDPrefix,
 }: Omit<ConfirmDialogProps, "visible"> & { testIDPrefix: string }) {
   const styles = useStyles();
-  const messageRef = useRef<ComponentRef<typeof RNText>>(null);
-  useInitialFocus(messageRef);
+  const wordsRef = useRef<ComponentRef<typeof View>>(null);
+  useInitialFocus(wordsRef);
   return (
     <View style={styles.overlay} accessibilityViewIsModal testID={`${testIDPrefix}-dialog`}>
       <View style={styles.box}>
         <Card>
-          <Heading level="heading">{title}</Heading>
-          <Text ref={messageRef} variant="body">
-            {message}
-          </Text>
+          {/* Title and message are read as one alert, as a system alert does (the buttons below stay separate controls).
+              Focus starts on this wrapper: inside an accessible View the Texts are not accessibility elements on iOS, so the label carries both. */}
+          <View
+            ref={wordsRef}
+            accessible
+            accessibilityRole="alert"
+            accessibilityLabel={`${title}. ${message}`}
+            style={styles.words}
+            testID={`${testIDPrefix}-words`}
+          >
+            <Heading level="heading">{title}</Heading>
+            <Text variant="body">{message}</Text>
+          </View>
           <View style={styles.actions}>
             <Button
               label={confirmLabel}
@@ -76,7 +86,7 @@ function DialogBody({
   );
 }
 
-/** A centred confirmation over a dimmed screen. Focus starts on the message. Android back cancels. */
+/** A centred confirmation over a dimmed screen. Focus starts on the title-and-message alert. Android back cancels. */
 export function ConfirmDialog({ visible, testIDPrefix = "confirm", ...rest }: ConfirmDialogProps) {
   if (!visible) return null;
   return (

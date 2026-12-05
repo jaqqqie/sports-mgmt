@@ -30,6 +30,7 @@ export const REAL_SIGN_IN = [
   "admin-008b-us1-league-admin",
   "a11y-01-tour",
   "ipad-01-smoke",
+  "reg-009-nav-01-link-signed-out",
 ];
 
 /** The runner-marker text that asks for a session link; run.ts classifies on the same pattern. */

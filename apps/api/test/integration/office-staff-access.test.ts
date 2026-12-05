@@ -294,6 +294,9 @@ describe("[US2-1, US2-2, FR-004] after the check: season setup and nothing else"
     for (const t of teams) expect(t.staff).toBeNull();
     expect(JSON.stringify(season)).not.toContain("Priya");
     expect(season.can).toMatchObject({ edit: false, archive: false, delete: false });
+    // 009: no registrations.read, so no registration card and no per-division counts
+    expect(season.registration).toBeNull();
+    for (const d of season.divisions) expect(d.registeredCount).toBeNull();
     // the org list shows the org with the one permission
     const list = (
       await tom.get<{ orgs: { id: string; permissions: string[] }[] }>("/v1/admin/orgs")

@@ -25,6 +25,43 @@ describe("[FR-027] [FR-022] activity list", () => {
     expect(text).not.toMatch(/undefined|@example|\+1/);
   });
 
+  it("[009 FR-020] the registration entries read as sentences, naming the season and the child", async () => {
+    const season = { id: "s1", name: "Fall 2027" } as never;
+    const a = newApi(
+      adminWorld([chargers()], {
+        activity: {
+          [AID.org1]: [
+            orgActivityItem({
+              id: "5001",
+              action: "registration_window.opened",
+              season,
+              registration: {
+                childName: null,
+                divisionName: null,
+                fromDivisionName: null,
+                closeDate: "2027-07-15",
+              },
+            }),
+            orgActivityItem({
+              id: "5002",
+              action: "registration.placed",
+              season,
+              registration: {
+                childName: "Mia Castillo",
+                divisionName: "6th",
+                fromDivisionName: null,
+                closeDate: null,
+              },
+            }),
+          ],
+        },
+      }),
+    );
+    const text = allText(await open(a));
+    expect(text).toContain("Hal Okafor opened registration for Fall 2027, closing Jul 15, 2027");
+    expect(text).toContain("Hal Okafor placed Mia Castillo in 6th");
+  });
+
   it("pages with 'Show older activity' while the service has a next cursor", async () => {
     const many = Array.from({ length: 25 }, (_, i) => orgActivityItem({ id: String(4000 + i) }));
     const a = newApi(adminWorld([chargers()], { activity: { [AID.org1]: many } }));

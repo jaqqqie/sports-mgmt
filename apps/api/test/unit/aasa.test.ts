@@ -20,12 +20,13 @@ describe("buildAasa [contracts/links.md]", () => {
     webcredentials: { apps: string[] };
   };
 
-  it("keeps the 001 applinks entry and adds the /a component for admin invites", () => {
+  it("keeps the 001 applinks entry and adds the /a component for admin invites and /r for registration links", () => {
     expect(aasa.applinks.details).toHaveLength(1);
     expect(aasa.applinks.details[0]?.appIDs).toEqual([APP_ID]);
     expect(aasa.applinks.details[0]?.components).toEqual([
       { "/": "/i" },
       { "/": "/a" },
+      { "/": "/r" },
       { "/": "/auth/confirm" },
     ]);
   });

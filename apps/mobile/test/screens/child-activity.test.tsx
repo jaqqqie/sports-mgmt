@@ -45,6 +45,37 @@ describe("[FR-031] [FR-027] child activity", () => {
     expect(allText(await open())).not.toMatch(/@|\+1\d{10}/);
   });
 
+  it("[009 FR-020] registration lines: 'You registered…' for me, the org named (never an admin) for a placement or removal", async () => {
+    const reg = {
+      orgName: "Boerne Youth Chargers",
+      seasonName: "Fall 2027",
+      divisionName: "6th",
+      fromDivisionName: null,
+    };
+    const mk = (id: string, action: string, actor: unknown) =>
+      ({
+        id,
+        at: "2026-11-29T08:00:00.000Z",
+        actor,
+        action,
+        changes: [],
+        registration: reg,
+      }) as never;
+    const r = await open(
+      api([
+        mk("2001", "registration.created", { kind: "adult", name: "Alice Rivera", isMe: true }),
+        mk("2002", "registration.created", { kind: "adult", name: "Bob Rivera", isMe: false }),
+        mk("2003", "registration.placed", { kind: "org", name: "Boerne Youth Chargers" }),
+        mk("2004", "registration.removed", { kind: "org", name: "Boerne Youth Chargers" }),
+      ]),
+    );
+    const text = allText(r);
+    expect(text).toContain("You registered Sam for Fall 2027 with Boerne Youth Chargers");
+    expect(text).toContain("Bob Rivera registered Sam for Fall 2027 with Boerne Youth Chargers");
+    expect(text).toContain("Boerne Youth Chargers placed Sam in 6th for Fall 2027");
+    expect(text).toContain("Boerne Youth Chargers removed Sam’s registration for Fall 2027");
+  });
+
   it("an empty history says so", async () => {
     const r = await open(api([]));
     expect(r.queryByTestId("child-activity-empty")).not.toBeNull();

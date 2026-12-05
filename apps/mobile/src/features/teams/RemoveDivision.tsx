@@ -5,6 +5,7 @@ import { type MutableRefObject, useState } from "react";
 import { announce } from "@/a11y/announce";
 import { isApiError } from "@/api/client";
 import { ActionError } from "@/features/common/errors";
+import { REFUSED } from "@/features/registration/wording";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import { seasonsApi } from "@/features/seasons/seasonsApi";
 import { useSeasonCache, useSeasonFailure } from "@/features/seasons/useSeasonQueries";
@@ -18,7 +19,8 @@ const ACTION_ERRORS = { season_archived: PAGE.seasonArchived } as const;
 
 /**
  * Remove division (US3-1/2, FR-007), moved here from 004's form. Teams in the division, archived ones included,
- * get an OK-only refusal with the count and no request; an empty division asks "Remove 6th from Fall 2027?" and
+ * get an OK-only refusal with the count and no request (so do registrations, 009: "Move or remove its 14 registrations first.",
+ * from the division's `registeredCount`, or from `division_has_registrations` when the page was stale); an empty division asks "Remove 6th from Fall 2027?" and
  * posts the loaded version. The service decides too: `division_not_empty` reloads the season and refuses with its
  * count; `edit_conflict` shows the banner; `410` reloads (the page then announces and leaves). On success
  * `leaving` is set (so the page does not announce its own removal) and the season page is `dismissTo`.
@@ -38,6 +40,7 @@ export function RemoveDivision({
   const onFailure = useSeasonFailure(orgId, season.id);
   const [confirming, setConfirming] = useState(false);
   const [refusedCount, setRefusedCount] = useState<number | null>(null);
+  const [registrationsRefused, setRegistrationsRefused] = useState<number | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
 
   const reload = async () => {
@@ -89,6 +92,9 @@ export function RemoveDivision({
       if (isApiError(error, "division_not_empty")) {
         setRefusedCount(error.teamCount ?? division.teamCount + division.archivedTeamCount);
         void reload();
+      } else if (isApiError(error, "division_has_registrations")) {
+        setRegistrationsRefused(error.registrationCount ?? division.registeredCount ?? 1);
+        void reload();
       } else if (isApiError(error, "gone")) {
         void goneDivision();
       } else if (isApiError(error, "edit_conflict") && error.editConflict) {
@@ -104,7 +110,11 @@ export function RemoveDivision({
   const held = division.teamCount + division.archivedTeamCount;
   const raw = remove.error;
   const actionError =
-    isApiError(raw, "division_not_empty") || isApiError(raw, "edit_conflict") ? null : raw;
+    isApiError(raw, "division_not_empty") ||
+    isApiError(raw, "division_has_registrations") ||
+    isApiError(raw, "edit_conflict")
+      ? null
+      : raw;
 
   return (
     <>
@@ -123,6 +133,8 @@ export function RemoveDivision({
           setConflict(null);
           remove.reset();
           if (held > 0) setRefusedCount(held);
+          else if ((division.registeredCount ?? 0) > 0)
+            setRegistrationsRefused(division.registeredCount);
           else setConfirming(true);
         }}
       />
@@ -145,6 +157,15 @@ export function RemoveDivision({
         confirmLabel={REMOVE_REFUSED.ok}
         onConfirm={() => setRefusedCount(null)}
         onCancel={() => setRefusedCount(null)}
+      />
+      <ConfirmDialog
+        visible={registrationsRefused !== null}
+        testIDPrefix="division-remove-registrations"
+        title={REFUSED.divisionTitle(division.name, registrationsRefused ?? 0)}
+        message={REFUSED.divisionMessage(registrationsRefused ?? 0)}
+        confirmLabel={REMOVE_REFUSED.ok}
+        onConfirm={() => setRegistrationsRefused(null)}
+        onCancel={() => setRegistrationsRefused(null)}
       />
     </>
   );

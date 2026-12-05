@@ -88,7 +88,7 @@ function EditSeasonBody({
   const dirty = (Object.keys(initial) as (keyof SeasonFieldValues)[]).some(
     (k) => values[k] !== initial[k],
   );
-  const { dialog: discard, markSaved } = useDiscardGuard(dirty);
+  const { dialog: discard, markSaved } = useDiscardGuard(dirty, { discardOnTabTap: true });
 
   const change = useCallback(
     <K extends keyof SeasonFieldValues>(field: K, value: SeasonFieldValues[K]) => {

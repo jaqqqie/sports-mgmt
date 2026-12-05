@@ -94,11 +94,18 @@ describe("[FR-005, FR-006] org_league_changed notices", () => {
     target: { type: "admin_org", organizationId: u(20) },
   };
 
-  it("NOTICE_KINDS has 35 entries; org_league_changed is appended last, the rest keep their order", () => {
-    expect(NOTICE_KINDS).toHaveLength(35);
-    expect(NOTICE_KINDS.at(-1)).toBe("org_league_changed");
+  it("NOTICE_KINDS has 40 entries; org_league_changed keeps its place at 34, the five registration kinds (009) follow", () => {
+    expect(NOTICE_KINDS).toHaveLength(40);
+    expect(NOTICE_KINDS[34]).toBe("org_league_changed");
+    expect(NOTICE_KINDS.slice(35)).toEqual([
+      "registration_made",
+      "registration_withdrawn",
+      "registration_placed",
+      "registration_moved",
+      "registration_removed",
+    ]);
     expect(NOTICE_KINDS.slice(26, 27)).toEqual(["league_renamed"]);
-    expect(NOTICE_KINDS.slice(27)).toEqual([
+    expect(NOTICE_KINDS.slice(27, 35)).toEqual([
       "staff_confirmed",
       "staff_assigned",
       "staff_position_changed",
@@ -136,13 +143,14 @@ describe("[FR-005, FR-006] org.league_changed in org activity", () => {
     team: null,
     copied: null,
     staff: null,
+    registration: null,
   };
 
-  it("ORG_AUDIT_ACTIONS has 40 entries; org.league_changed is appended last, staff.role_removed stays before it", () => {
-    expect(ORG_AUDIT_ACTIONS).toHaveLength(40);
-    expect(ORG_AUDIT_ACTIONS.at(-1)).toBe("org.league_changed");
-    expect(ORG_AUDIT_ACTIONS.at(-2)).toBe("staff.role_removed");
-    expect(ORG_AUDIT_ACTIONS.slice(-8)).toEqual([
+  it("ORG_AUDIT_ACTIONS has 48 entries; org.league_changed keeps its place at 39 (staff.role_removed before it), the eight registration actions (009) follow", () => {
+    expect(ORG_AUDIT_ACTIONS).toHaveLength(48);
+    expect(ORG_AUDIT_ACTIONS[39]).toBe("org.league_changed");
+    expect(ORG_AUDIT_ACTIONS[38]).toBe("staff.role_removed");
+    expect(ORG_AUDIT_ACTIONS.slice(32, 40)).toEqual([
       "admin_invite.closed_already_on_team",
       "staff.assigned",
       "staff.position_changed",
@@ -182,7 +190,7 @@ describe("[FR-005, FR-006] org.league_changed in org activity", () => {
   });
 
   it("every action of the list, the new one included, parses as an item", () => {
-    for (const action of ORG_AUDIT_ACTIONS.slice(-13)) {
+    for (const action of ORG_AUDIT_ACTIONS.slice(-21)) {
       expect(
         OrgActivityResponse.safeParse({
           items: [{ ...base, action, changes: [] }],

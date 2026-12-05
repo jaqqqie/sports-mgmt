@@ -31,6 +31,18 @@ describe("[FR-016] invite links", () => {
   });
 });
 
+describe("[009 FR-003] registration links", () => {
+  const CODE = "AbCdEfGhIjKlMnOpQrStUv";
+  it("universal link, custom scheme and a bare path open the sign-up page over Kids", () => {
+    expect(go(`https://${HOST}/r#c=${CODE}`)).toBe(`/kids/sign-up?c=${CODE}`);
+    expect(go(`sportsmgmt://r#c=${CODE}`, true)).toBe(`/kids/sign-up?c=${CODE}`);
+    expect(go(`/r#c=${CODE}`)).toBe(`/kids/sign-up?c=${CODE}`);
+  });
+  it("a malformed code goes home", () => {
+    expect(go(`https://${HOST}/r#c=short`)).toBe("/");
+  });
+});
+
 describe("[FR-001] magic links", () => {
   it("universal link and custom scheme", () => {
     expect(go(`https://${HOST}/auth/confirm#th=${HASH}`)).toBe(`/auth/confirm?th=${HASH}`);

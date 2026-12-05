@@ -5,7 +5,8 @@
  */
 export type ActivityActorInput =
   | { kind: "adult"; name: string; isMe: boolean }
-  | { kind: "system" };
+  | { kind: "system" }
+  | { kind: "org"; name: string };
 
 export type ActivityChangeInput = {
   field: string;
@@ -19,6 +20,16 @@ export type ActivityItemInput = {
   action: string;
   changes?: readonly ActivityChangeInput[] | undefined;
   subject?: { name: string } | null | undefined;
+  /** 009: read from the audit payload's `registration` snapshot. */
+  registration?:
+    | {
+        orgName: string;
+        seasonName: string;
+        divisionName?: string | null | undefined;
+        fromDivisionName?: string | null | undefined;
+      }
+    | null
+    | undefined;
 };
 
 export type ActivityContext = {
@@ -59,6 +70,7 @@ export function possessive(name: string): string {
 
 function actorName(actor: ActivityActorInput): string {
   if (actor.kind === "system") return "The app";
+  if (actor.kind === "org") return actor.name;
   return actor.isMe ? "You" : actor.name;
 }
 
@@ -83,6 +95,25 @@ function changeLine(who: string, c: ActivityChangeInput, ctx: ActivityContext): 
   if (hasAfter) return `${who} set ${label} to ${c.after}`;
   if (hasBefore) return `${who} removed ${label} (was ${c.before})`;
   return `${who} cleared ${label}`;
+}
+
+function registrationLine(item: ActivityItemInput, who: string, child: string): string {
+  const r = item.registration;
+  const season = r?.seasonName ?? "a season";
+  const org = r?.orgName ?? "the organization";
+  const division = r?.divisionName ?? "a division";
+  switch (item.action) {
+    case "registration.created":
+      return `${who} registered ${child} for ${season} with ${org}`;
+    case "registration.withdrawn":
+      return `${who} withdrew ${child} from ${season} with ${org}`;
+    case "registration.placed":
+      return `${who} placed ${child} in ${division} for ${season}`;
+    case "registration.moved":
+      return `${who} moved ${child} to ${division} for ${season}`;
+    default:
+      return `${who} removed ${possessive(child)} registration for ${season}`;
+  }
 }
 
 /** One line per event, or per changed field for `child.updated`. */
@@ -129,6 +160,12 @@ export function activityLines(item: ActivityItemInput, ctx: ActivityContext = {}
           ? `${who} made ${subject} the managing guardian`
           : `${who} handed off the managing role`,
       ];
+    case "registration.created":
+    case "registration.withdrawn":
+    case "registration.placed":
+    case "registration.moved":
+    case "registration.removed":
+      return [registrationLine(item, who, child)];
     default:
       return [`${who} made a change`];
   }

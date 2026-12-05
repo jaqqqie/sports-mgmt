@@ -49,6 +49,8 @@ export class ApiError extends Error {
   readonly teamCount: number | undefined;
   /** Set on `409 team_has_staff`: how many staff and open staff invites the team holds. */
   readonly staffCount: number | undefined;
+  /** Set on `409 division_has_registrations`: how many registrations the division holds. */
+  readonly registrationCount: number | undefined;
 
   constructor(
     status: number,
@@ -58,6 +60,7 @@ export class ApiError extends Error {
     conflict?: ApiConflict,
     teamCount?: number,
     staffCount?: number,
+    registrationCount?: number,
   ) {
     super(`API ${status} ${code}`); // never any personal data
     this.name = "ApiError";
@@ -68,6 +71,7 @@ export class ApiError extends Error {
     this.conflict = conflict;
     this.teamCount = teamCount;
     this.staffCount = staffCount;
+    this.registrationCount = registrationCount;
   }
 
   /** The conflict only when it carries `current`: what season and team edits re-render from. */
@@ -182,6 +186,7 @@ export async function request<T = void>(
   let conflict: ApiConflict | undefined;
   let teamCount: number | undefined;
   let staffCount: number | undefined;
+  let registrationCount: number | undefined;
   try {
     const parsed = ApiErrorSchema.safeParse(await res.json());
     if (parsed.success) {
@@ -190,12 +195,22 @@ export async function request<T = void>(
       conflict = parsed.data.error.conflict;
       teamCount = parsed.data.error.teamCount;
       staffCount = parsed.data.error.staffCount;
+      registrationCount = parsed.data.error.registrationCount;
     }
   } catch {
     // not JSON: keep the status-derived code
   }
   const childId = res.status === 404 ? (CHILD_PATH.exec(path)?.[1] ?? null) : null;
-  throw new ApiError(res.status, code, fields, childId, conflict, teamCount, staffCount);
+  throw new ApiError(
+    res.status,
+    code,
+    fields,
+    childId,
+    conflict,
+    teamCount,
+    staffCount,
+    registrationCount,
+  );
 }
 
 const enc = encodeURIComponent;

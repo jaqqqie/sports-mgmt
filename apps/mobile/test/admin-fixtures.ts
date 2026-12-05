@@ -94,6 +94,7 @@ export function orgActivityItem(over: Partial<OrgActivityItem> = {}): OrgActivit
     team: null,
     copied: null,
     staff: null,
+    registration: null,
     ...over,
   };
 }

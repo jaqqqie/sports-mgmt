@@ -1,7 +1,7 @@
 -- 078_league_audit.sql  (008b T008, tests-first; FR-012, FR-013, FR-015, SC-003, Principle IV; data-model §2.5, §3.1, §3.4, §4)
 -- league_ids per action, both leagues of a move, the MFA entries of league-only and dual-role admins, no league_ids on any other action, the pinned
 -- result type of app.league_activity and its rows (the elsewhere actor with a null name, "You reset", a named co-admin), keyset paging, and that
--- audit_entry_select is unchanged. World: tests.seed_world() + tests.seed_leagues() (00002_league_helpers.sql).
+-- audit_entry_select is as migration 63 (registration* entries also need registrations.read). World: tests.seed_world() + tests.seed_leagues() (00002_league_helpers.sql).
 -- Hand counts for HCYFL (L1) activity after the seed (data-model §4: the 11 LEAGUE_AUDIT_ACTIONS with league_ids @> [L1]):
 --   league.created 1 (HCYFL)  +  org.created 2 (Chargers, Mustangs: seed_orgs creates them in L1)  +  league_invite.created 3 (carla, dana_l1, glenn)
 --   +  league_invite.accepted 2 (carla, dana_l1)  +  admin.mfa_enrolled 1 (carla; dana enrolled in seed_orgs BEFORE she held a league role, so hers has no league_ids)
@@ -203,8 +203,8 @@ select is(tests.q_as('carla', tests.act78('carla', 'HCYFL 2', $$action = 'league
   '[FR-012, spec edge case] the rename line: old and new names');
 select is(tests.q($$select count(*) from pg_policies where schemaname = 'audit' and tablename = 'entry'$$) || '/' ||
           tests.q($$select qual from pg_policies where schemaname = 'audit' and tablename = 'entry' and policyname = 'audit_entry_select'$$),
-  '1/((child_id IN ( SELECT authz.my_active_child_ids() AS my_active_child_ids)) OR (organization_ids && ARRAY( SELECT authz.my_org_ids_with(''activity.read''::app.permission_key) AS my_org_ids_with)))',
-  '[FR-015, I1, data-model §2.4] audit_entry_select is exactly today''s text, and it is the only policy on audit.entry: league activity has no policy branch');
+  '1/((child_id IN ( SELECT authz.my_active_child_ids() AS my_active_child_ids)) OR ((organization_ids && ARRAY( SELECT authz.my_org_ids_with(''activity.read''::app.permission_key) AS my_org_ids_with)) AND ((action !~~ ''registration%''::text) OR (organization_ids && ARRAY( SELECT authz.my_org_ids_with(''registrations.read''::app.permission_key) AS my_org_ids_with)))))',
+  '[FR-015, I1, data-model §2.4] audit_entry_select is exactly migration 63''s text, and it is the only policy on audit.entry: league activity has no policy branch');
 select is(tests.err_as('dana', $$select count(*) from audit.entry where league_ids is not null$$) || '/'
           || tests.q_as('dana', $$select count(*) from audit.entry where not coalesce(organization_ids && array[tests.org_id('Mustangs')], false) and child_id is null$$), '42501/0',
   '[FR-015, FR-016, I1] dana cannot even filter on league_ids (42501: the column is not granted), and the policy (above) has no league branch: every non-child entry she reads is a Mustangs entry');

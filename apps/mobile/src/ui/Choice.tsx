@@ -92,6 +92,9 @@ export type RadioOptionProps = {
   caption?: string;
   /** Read after the name, not shown (a role's plain-language description). */
   hint?: string;
+  /** A short tag after the label, as text ("Recommended"); read with it. `badgeTestID` names it for tests. */
+  badge?: string;
+  badgeTestID?: string;
   disabled?: boolean;
   testID?: string;
 };
@@ -103,6 +106,8 @@ export function RadioOption({
   onPress,
   caption,
   hint,
+  badge,
+  badgeTestID,
   disabled = false,
   testID,
 }: RadioOptionProps): ReactNode {
@@ -110,7 +115,7 @@ export function RadioOption({
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityLabel={caption ? `${label}, ${caption}` : label}
+      accessibilityLabel={[label, caption, badge].filter(Boolean).join(", ")}
       accessibilityHint={hint}
       accessibilityState={{ selected, checked: selected, disabled }}
       disabled={disabled}
@@ -128,6 +133,16 @@ export function RadioOption({
         {caption ? (
           <Text variant="caption" tone="muted" importantForAccessibility="no">
             {caption}
+          </Text>
+        ) : null}
+        {badge ? (
+          <Text
+            variant="label"
+            tone="accent"
+            importantForAccessibility="no"
+            {...(badgeTestID ? { testID: badgeTestID } : null)}
+          >
+            {badge}
           </Text>
         ) : null}
       </View>

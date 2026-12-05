@@ -19,8 +19,9 @@ import { makeStyles, Text, useTheme } from "@/ui";
  *    keeps tab testIDs and one code path on iOS and Android. The focused tab is marked by an underline
  *    as well as colour, so it is not colour alone. UNVERIFIED on a device: the bar's own height at the
  *    largest content size (the Maestro dark / large-text pass checks it).
- *  - The one custom piece: tapping Admin while an Admin form is open discards it without the "Discard?" dialog
- *    (spec: the tab tap counts as leaving), so the `admin` tab's `tabPress` listener marks it (`leaveViaTab.ts`).
+ *  - The one custom piece: tapping Admin (or, from the registration form, Kids) while a form is open discards it without the
+ *    "Discard?" dialog (spec: the tab tap counts as leaving), so the `admin` and `kids` tabs' `tabPress` listener marks it
+ *    (`leaveViaTab.ts`).
  *    Switching to another tab removes no screen, so it never asks and the stack is kept.
  *  - The `teams` tab (after Kids) shows while `me.teams.count > 0`; the default tab-press behaviour applies. If it is the
  *    focused tab when it goes, the app lands on Kids.
@@ -120,7 +121,9 @@ export default function TabsLayout() {
         <Tabs.Screen
           key={name}
           name={name}
-          {...(name === "admin" ? { listeners: { tabPress: markLeavingViaTab } } : null)}
+          {...(name === "admin" || name === "kids"
+            ? { listeners: { tabPress: markLeavingViaTab } }
+            : null)}
           options={{
             title,
             // `href: null` hides the tab (and its route from the bar) without removing the route.

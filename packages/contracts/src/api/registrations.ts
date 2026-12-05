@@ -1,0 +1,209 @@
+import { DIVISION_BASES, SCHOOL_GRADES, SHARING_WORDING_VERSION, SPORTS } from "@sm/domain";
+import { z } from "zod";
+import { ChangedBy, IsoDate, IsoDateTime, Uuid } from "./common.js";
+
+/**
+ * Registration (009, contracts/api.md). Imports only `common.ts`: `seasons.ts` imports this file for
+ * `SeasonRegistration`, so `Sport` and `DivisionBasis` are rebuilt here from `@sm/domain` (same members).
+ */
+const Sport = z.enum(SPORTS);
+const DivisionBasis = z.enum(DIVISION_BASES);
+
+/** The code is 22 base64url characters (`randomBytes(16)`); `links.ts` reuses this one definition. */
+export const REGISTRATION_CODE_RE = /^[A-Za-z0-9_-]{22}$/;
+export const RegistrationCode = z.string().regex(REGISTRATION_CODE_RE);
+export const SchoolGrade = z.enum(SCHOOL_GRADES);
+export type SchoolGrade = z.infer<typeof SchoolGrade>;
+export const SharingWordingVersion = z.literal(SHARING_WORDING_VERSION);
+
+export const RegistrationDivision = z.object({
+  id: Uuid,
+  name: z.string(),
+  basis: DivisionBasis,
+  rangeFrom: z.number().int(),
+  rangeTo: z.number().int(),
+  weightLimitLb: z.number().int().nullable(),
+});
+export type RegistrationDivision = z.infer<typeof RegistrationDivision>;
+
+// --- Guardian side ---
+export const RegistrationLinkLookupRequest = z.object({ code: RegistrationCode });
+export const LinkGuardian = z.object({
+  firstName: z.string(),
+  lastName: z.string(),
+  isMe: z.boolean(),
+});
+export const LinkChild = z.object({
+  id: Uuid,
+  firstName: z.string(),
+  lastName: z.string(),
+  preferredName: z.string().nullable(),
+  /** Whole years on the season's "as of" date, from the child's birth date (the date itself is not sent). */
+  ageOnAsOf: z.number().int().min(0),
+  /** The child's active registration in this season, or null. divisionName null = "Needs a division". */
+  registration: z.object({ divisionName: z.string().nullable() }).nullable(),
+  /** Current guardians, for the "what the org will see" lines (FR-007). */
+  guardians: z.array(LinkGuardian).min(1),
+});
+export type LinkChild = z.infer<typeof LinkChild>;
+export const RegistrationLinkPage = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("invalid") }),
+  z.object({ state: z.literal("closed"), orgName: z.string(), seasonName: z.string() }),
+  z.object({ state: z.literal("not_open"), orgName: z.string(), seasonName: z.string() }),
+  z.object({
+    state: z.literal("open"),
+    orgName: z.string(),
+    season: z.object({
+      name: z.string(),
+      sport: Sport,
+      startDate: IsoDate,
+      endDate: IsoDate,
+      ageAsOf: IsoDate,
+    }),
+    closeDate: IsoDate.nullable(),
+    /** FR-008 order (compareDivisions). */
+    divisions: z.array(RegistrationDivision).min(1),
+    /** My active children, by first name, last name, id. [] when I have none. */
+    children: z.array(LinkChild),
+  }),
+]);
+export type RegistrationLinkPage = z.infer<typeof RegistrationLinkPage>;
+
+export const RegisterRequest = z.object({
+  /** Made when the form opens; the same on every retry (ADR 0014). */
+  id: Uuid,
+  code: RegistrationCode,
+  childId: Uuid,
+  grade: SchoolGrade,
+  /** null = "Not sure: let <org> choose" (saved as Needs a division). */
+  divisionId: Uuid.nullable(),
+  sharingWordingVersion: SharingWordingVersion,
+});
+export type RegisterRequest = z.infer<typeof RegisterRequest>;
+export const RegisterResponse = z.object({ registrationId: Uuid, childId: Uuid });
+export type RegisterResponse = z.infer<typeof RegisterResponse>;
+
+export const ChildRegistration = z.object({
+  id: Uuid,
+  seasonName: z.string(),
+  orgName: z.string(),
+  /** null = Needs a division. */
+  division: z.object({ name: z.string() }).nullable(),
+  registeredBy: z.object({ name: z.string(), isMe: z.boolean() }),
+  registeredAt: IsoDateTime,
+  seasonStartDate: IsoDate,
+  /** org today < seasonStartDate (America/Chicago, computed by the API). */
+  can: z.object({ withdraw: z.boolean() }),
+});
+export type ChildRegistration = z.infer<typeof ChildRegistration>;
+export const ChildRegistrationsResponse = z.object({ items: z.array(ChildRegistration) }); // newest season first
+export type ChildRegistrationsResponse = z.infer<typeof ChildRegistrationsResponse>;
+export const ChildRegistrationParams = z.object({ childId: Uuid, registrationId: Uuid });
+
+// --- Admin side ---
+export const SeasonRegistration = z.object({
+  state: z.enum(["not_opened", "open", "closed"]),
+  /** Why it is closed; null unless state = closed. */
+  closedReason: z.enum(["admin", "close_date", "season_ended", "season_archived"]).nullable(),
+  closeDate: IsoDate.nullable(),
+  /** The share link (`buildRegistrationUrl`); null until first opened. */
+  link: z.string().nullable(),
+  /** "Register for <org> <season>" (FR-003); null until first opened. */
+  shareLine: z.string().nullable(),
+  registeredCount: z.number().int().min(0),
+  needsDivisionCount: z.number().int().min(0),
+  /** registration_window.version; null when never opened (send it back as expectedVersion). */
+  version: z.number().int().min(1).nullable(),
+  updatedAt: IsoDateTime.nullable(),
+  updatedBy: ChangedBy.nullable(),
+  can: z.object({
+    /** manage && state !== open && season not archived, not ended, has a division. */
+    open: z.boolean(),
+    /** manage && state === open. */
+    close: z.boolean(),
+    changeCloseDate: z.boolean(),
+    /** read && state === open. */
+    share: z.boolean(),
+    /** read && (state !== not_opened || registeredCount > 0). */
+    seeRegistrations: z.boolean(),
+  }),
+});
+export type SeasonRegistration = z.infer<typeof SeasonRegistration>;
+
+export const OpenRegistrationRequest = z.object({
+  expectedVersion: z.number().int().min(1).nullable(),
+  closeDate: IsoDate.nullable(),
+});
+export type OpenRegistrationRequest = z.infer<typeof OpenRegistrationRequest>;
+export const WindowVersionRequest = z.object({
+  expectedVersion: z.number().int().min(1).nullable(),
+});
+export type WindowVersionRequest = z.infer<typeof WindowVersionRequest>;
+export const RegistrationCloseDateRequest = z.object({
+  expectedVersion: z.number().int().min(1),
+  closeDate: IsoDate.nullable(),
+});
+export type RegistrationCloseDateRequest = z.infer<typeof RegistrationCloseDateRequest>;
+
+export const RegistrationRow = z.object({
+  id: Uuid,
+  child: z.object({ firstName: z.string(), lastName: z.string() }),
+  grade: SchoolGrade,
+  guardianNames: z.array(z.string()),
+  registeredAt: IsoDateTime,
+  /** isOutsideRange(current division range, grade, age on as-of); false in Needs a division. */
+  outsideRange: z.boolean(),
+});
+export type RegistrationRow = z.infer<typeof RegistrationRow>;
+export const SeasonRegistrationsResponse = z.object({
+  season: z.object({ id: Uuid, name: z.string(), ageAsOf: IsoDate }),
+  orgName: z.string(),
+  /** Newest first. */
+  needsDivision: z.array(RegistrationRow),
+  /** Every division of the season in FR-008 order (empty ones too), rows newest first. */
+  divisions: z.array(z.object({ division: RegistrationDivision, rows: z.array(RegistrationRow) })),
+  total: z.number().int().min(0),
+});
+export type SeasonRegistrationsResponse = z.infer<typeof SeasonRegistrationsResponse>;
+export const RegistrationParams = z.object({ orgId: Uuid, seasonId: Uuid, registrationId: Uuid });
+
+export const RegistrationDetail = z.object({
+  id: Uuid,
+  version: z.number().int().min(1),
+  season: z.object({ id: Uuid, name: z.string(), ageAsOf: IsoDate, archived: z.boolean() }),
+  orgName: z.string(),
+  child: z.object({
+    firstName: z.string(),
+    lastName: z.string(),
+    dateOfBirth: IsoDate,
+    ageOnAsOf: z.number().int().min(0),
+  }),
+  grade: SchoolGrade,
+  division: RegistrationDivision.nullable(),
+  outsideRange: z.boolean(),
+  /** recommendDivisions(...) over the season's divisions, FR-008 order. */
+  recommended: z.array(z.object({ id: Uuid, name: z.string() })),
+  guardians: z.array(
+    z.object({
+      firstName: z.string(),
+      lastName: z.string(),
+      /** E.164; the app formats it with @sm/domain phone helpers. */
+      phone: z.string(),
+      email: z.string().nullable(),
+      isRegistrant: z.boolean(),
+    }),
+  ),
+  registeredBy: z.object({ name: z.string(), isMe: z.boolean() }),
+  registeredAt: IsoDateTime,
+  /** For the place/move picker, FR-008 order. */
+  divisions: z.array(z.object({ id: Uuid, name: z.string() })),
+  updatedAt: IsoDateTime,
+  updatedBy: ChangedBy.nullable(),
+  can: z.object({ place: z.boolean(), remove: z.boolean() }),
+});
+export type RegistrationDetail = z.infer<typeof RegistrationDetail>;
+export const PlaceRegistrationRequest = z.object({
+  expectedVersion: z.number().int().min(1),
+  divisionId: Uuid,
+});
+export type PlaceRegistrationRequest = z.infer<typeof PlaceRegistrationRequest>;

@@ -14,7 +14,7 @@
 -- factor, boundary (7 days - 1 s is fresh; 7 days + 1 s is not), jon (no factor), a revoked session (US3-4), plus the
 -- non-admins olga and kim (removed, with a factor and a fresh check still in place). Control rows prove the gate opens.
 begin;
-select plan(344);
+select plan(345);
 
 select tests.seed_world_or_diag();
 
@@ -148,8 +148,9 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                                                'create_season','update_season','archive_season','restore_season','delete_season',
                                                'add_division','update_division','remove_division',
                                                'add_team','update_team','archive_team','restore_team','delete_team',
-                                               'assign_staff','set_staff_position','unassign_staff','remove_staff','step_down','remove_person_from_staff')$$),
-  '<none>', '[SC-005, FR-006] no other app function demands the MFA gate: the table covers every function that does (a new admin command must be added here)');
+                                               'assign_staff','set_staff_position','unassign_staff','remove_staff','step_down','remove_person_from_staff',
+                                               'open_registration','close_registration','set_registration_close_date','place_registration','remove_registration')$$),
+  '<none>', '[SC-005, FR-006] no other app function demands the MFA gate (the five registration commands are gated in 080 section 5): the table covers every function that does (a new admin command must be added here)');
 select is(tests.qrows($$select n from unnest(array['create_admin_invite','reshare_admin_invite','revoke_admin_invite','get_admin_acceptance',
                            'confirm_admin_acceptance','reject_admin_acceptance','remove_admin','leave_org','reset_admin_mfa']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = n
@@ -168,6 +169,12 @@ select is(tests.qrows($$select c.relname || ':' || pol.polname from pg_policy po
           || '/' || tests.q($$select count(*) >= 4 from pg_policy pol join pg_class c on c.oid = pol.polrelid
                                where c.relname in ('league','organization','admin_invite','admin_invite_contact') and c.relnamespace = 'app'::regnamespace$$),
   '<none>/true', '[SC-005, FR-006, data-model 002 §4] league, organization, admin_invite and admin_invite_contact are readable only through authz.my_org_ids_with / my_admin_area_*_ids_mfa (no clause without the check)');
+select is(tests.qrows($$select c.relname || ':' || pol.polname from pg_policy pol join pg_class c on c.oid = pol.polrelid
+                         where c.relname in ('registration_window','season_registration') and c.relnamespace = 'app'::regnamespace
+                           and pg_get_expr(pol.polqual, pol.polrelid) !~ 'my_org_ids_with'$$)
+          || '/' || tests.q($$select count(*) from pg_policy pol join pg_class c on c.oid = pol.polrelid
+                               where c.relname in ('registration_window','season_registration') and c.relnamespace = 'app'::regnamespace$$),
+  '<none>/2', '[SC-005, data-model 009 §2.6] the two registration policies go through authz.my_org_ids_with (registrations.* need MFA); the guardian clause adds only my_active_child_ids');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 1. Refused: SM016 for the admin whose check is not fresh; reads are empty

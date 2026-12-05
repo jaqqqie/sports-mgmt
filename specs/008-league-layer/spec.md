@@ -32,6 +32,8 @@ Decided with the user on 2026-12-04 from canvas https://claude.ai/artifact/SGvpU
 | 008e | League co-admins: invite, remove, leave, MFA reset. | Following 002. |
 | 008f | Grants: an org shares part of its data with its league until a set date. | M3's lower card. |
 
+**Paused 2026-12-05** after 008b (merged, PR #16): the user chose to build the family path first (registration, rosters, schedules, messaging, payments; `specs/009-registration/spec.md`). 008c–008f and the decisions below stand and resume after it, or sooner if a customer needs them.
+
 Settled for the later slices (2026-12-04):
 - **League roles are role rows** with a new scope `league`, held in a separate league membership (ADR 0010). League permissions get a new area `league`, and every permission in it needs MFA (the 007 CHECK widens to cover it). The database refuses an org- or team-scoped role holding a league permission. Roles stay abstract: no role keys in policies or the app.
 - **No grant, no org data.** A league admin sees only each member org's name, and how many members adopted a league season (on the league season card, not per org). No counts, people, contacts or seasons. Isolation tests span at least three orgs in two leagues plus a standalone org.

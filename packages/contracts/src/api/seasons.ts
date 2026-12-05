@@ -8,6 +8,7 @@ import {
 } from "@sm/domain";
 import { z } from "zod";
 import { ChangedBy, IsoDate, IsoDateTime, SeasonStatus, Uuid } from "./common.js";
+import { SeasonRegistration } from "./registrations.js";
 import { TeamStaffEntry } from "./staff.js";
 
 /** Seasons and divisions (004, contracts/api.md). This file must not import `../errors.js`. */
@@ -77,6 +78,8 @@ export const Division = z.object({
   rangeFrom: z.number().int(),
   rangeTo: z.number().int(),
   weightLimitLb: z.number().int().nullable(),
+  /** 009: active registrations; null without `registrations.read`. */
+  registeredCount: z.number().int().min(0).nullable(),
   version: z.number().int().min(1),
   updatedAt: IsoDateTime,
   updatedBy: ChangedBy.nullable(),
@@ -111,6 +114,8 @@ export const SeasonDetail = z.object({
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
   updatedBy: ChangedBy.nullable(),
+  /** 009: null without `registrations.read`. */
+  registration: SeasonRegistration.nullable(),
   /** FR-008 order: grade by rangeFrom, then age by rangeFrom, then name (case-insensitive), then id. */
   divisions: z.array(Division),
   /** Active teams in the season. */

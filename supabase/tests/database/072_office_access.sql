@@ -212,7 +212,12 @@ create function tests.g72_cmds() returns table (name text, sql text) language sq
     ('unassign_staff', $c$select app.unassign_staff(tests.org_id('Chargers'), tests.assignment_id('kendra', 'Chargers', 'Fall 2027', '3rd–4th Navy'), tests.assignment_version('kendra', 'Chargers', 'Fall 2027', '3rd–4th Navy'))$c$),
     ('remove_staff', $c$select app.remove_staff(tests.org_id('Chargers'), tests.membership_id('ray', 'Chargers'), array[tests.assignment_id('ray', 'Chargers', 'Fall 2027', '3rd–4th Gold')])$c$),
     ('remove_staff_registrar', $c$select app.remove_staff(tests.org_id('Chargers'), tests.role_membership_id('olga', 'Chargers', 'registrar'), array[]::uuid[])$c$),
-    ('remove_person_from_staff', $c$select app.remove_person_from_staff(tests.org_id('Chargers'), tests.uid('ray'), array[tests.membership_id('ray', 'Chargers')], array[tests.assignment_id('ray', 'Chargers', 'Fall 2027', '3rd–4th Gold')])$c$)
+    ('remove_person_from_staff', $c$select app.remove_person_from_staff(tests.org_id('Chargers'), tests.uid('ray'), array[tests.membership_id('ray', 'Chargers')], array[tests.assignment_id('ray', 'Chargers', 'Fall 2027', '3rd–4th Gold')])$c$),
+    ('open_registration', $c$select app.open_registration(tests.org_id('Chargers'), tests.season_id('Chargers', 'Spring 2027 Flag'), null, null, tests.code('g72'))$c$),
+    ('close_registration', $c$select app.close_registration(tests.org_id('Chargers'), tests.season_id('Chargers', 'Spring 2027 Flag'), null)$c$),
+    ('set_registration_close_date', $c$select app.set_registration_close_date(tests.org_id('Chargers'), tests.season_id('Chargers', 'Spring 2027 Flag'), null, null)$c$),
+    ('place_registration', $c$select app.place_registration(tests.org_id('Chargers'), tests.uid('g72:reg'), 1, tests.division_id('Chargers', 'Fall 2027', '3rd–4th'))$c$),
+    ('remove_registration', $c$select app.remove_registration(tests.org_id('Chargers'), tests.uid('g72:reg'), 1)$c$)
   ) v(name, sql)
 $f$;
 
@@ -317,6 +322,7 @@ select is(tests.err_as('tom', $$insert into audit.entry (action, actor_kind) val
 -- ---- the command list is complete: a new org command cannot slip past this file ----
 select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = 'app'::regnamespace and 'p_org' = any(p.proargnames)
                           and p.proname !~ '^(notify_|write_|org_t|require_permission$)' and p.proname !~ '_in_org$'
+                          and p.proname !~ '^(season_registration_rows|registration_for_org|registration_guardians_for_org)$'   -- 009: reads, zero rows for non-readers (080, 083)
                           and p.proname not in (select substring(sql from 'app\.([a-z_]+)\(') from tests.g72_cmds())$$), '<none>',
   '[SC-003] every app function that takes an org (except notice and audit helpers) is in the refused list above: "cover every existing org-data write"');
 select is(tests.q($$select count(*) from pg_proc where pronamespace = 'app'::regnamespace and proname = 'remove_person_from_staff'$$), '1', '[FR-013, data-model §3.2] the new command exists');

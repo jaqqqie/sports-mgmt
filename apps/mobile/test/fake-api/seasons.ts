@@ -567,6 +567,7 @@ export function installSeasons(t: RouteTable): void {
         createdAt: at,
         updatedAt: at,
         updatedBy: me,
+        registration: null,
         divisions: (source?.divisions ?? []).map((d): Division => {
           const id = divisionId();
           const teams: Team[] = req.copyTeams
@@ -679,6 +680,7 @@ export function installSeasons(t: RouteTable): void {
         rangeFrom: req.rangeFrom,
         rangeTo: req.rangeTo,
         weightLimitLb: req.weightLimitLb,
+        registeredCount: null,
         version: 1,
         updatedAt: nowIso(),
         updatedBy: meOf(world),

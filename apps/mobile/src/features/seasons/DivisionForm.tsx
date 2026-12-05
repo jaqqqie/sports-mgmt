@@ -176,7 +176,7 @@ function DivisionFormBody({
     values.rangeFrom !== initial.rangeFrom ||
     values.rangeTo !== initial.rangeTo ||
     values.weight !== initial.weight;
-  const { dialog: discard, markSaved } = useDiscardGuard(dirty);
+  const { dialog: discard, markSaved } = useDiscardGuard(dirty, { discardOnTabTap: true });
 
   const set = (patch: Partial<Values>, clear: keyof DivisionFieldIssues | null = null) => {
     setValues((v) => ({ ...v, ...patch }));
