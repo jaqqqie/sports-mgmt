@@ -69,6 +69,7 @@ export function NewSeasonWizard({ orgId }: { orgId: string }) {
   // Step 2 Back returns to step 1 (`intercept`); leaving step 1 with anything typed asks before discarding.
   const { dialog, markSaved } = useDiscardGuard(dirty, {
     copy: DISCARD_WIZARD,
+    discardOnTabTap: true,
     intercept: () => {
       if (step !== 2) return false;
       setStep(1);

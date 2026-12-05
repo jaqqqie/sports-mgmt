@@ -4,7 +4,7 @@
 -- Builds its own org (names outside the §11 seed), so it passes before and after tests.seed_staff() exists.
 -- Every statement that touches an 006 object goes through tests.q / tests.err, so one missing object fails one test.
 begin;
-select plan(57);
+select plan(65);
 
 create function tests.w024() returns void language plpgsql as $f$
 declare v_l uuid;
@@ -83,17 +83,17 @@ select is(tests.q($$select concat_ws('|', key, label, plural_label, description,
   'coach|Coach|Coaches|Sees only the teams they coach. Rosters and play counts come later.|false|team|true|Head coach|Assistant|20|true',
   '[FR-001, §3.2 seed] coach: team scope, no MFA, invitable, head/assistant labels, board I2 description');
 select is(tests.qrows($$select permission_key::text from app.role_permission where role_key = 'org_admin'$$),
-  tests.srt('season_setup.read', 'season_setup.manage', 'staff.read', 'staff.manage', 'activity.read', 'admin_mfa.manage', 'own_teams.read'),
-  '[FR-001, §3.2] org_admin holds all seven permissions');
+  tests.srt('season_setup.read', 'season_setup.manage', 'staff.read', 'staff.manage', 'activity.read', 'admin_mfa.manage', 'own_teams.read', 'registrations.read', 'registrations.manage'),
+  '[FR-001, §3.2, 009 §2.2] org_admin holds all nine permissions');
 select is(tests.qrows($$select permission_key::text from app.role_permission where role_key = 'coach'$$), 'own_teams.read',
   '[FR-001, FR-009, §3.2] coach holds only own_teams.read');
 select is(tests.q($$select string_agg(e::text, ',' order by e) from unnest(enum_range(null::app.permission_key)) e$$),
-  'season_setup.read,season_setup.manage,staff.read,staff.manage,activity.read,admin_mfa.manage,own_teams.read,league.read,league_admins.read,league_activity.read',
-  '[FR-002, §2, 008b §1] the permission list, in the data-model order (the three league permissions last)');
+  'season_setup.read,season_setup.manage,staff.read,staff.manage,activity.read,admin_mfa.manage,own_teams.read,league.read,league_admins.read,league_activity.read,registrations.read,registrations.manage',
+  '[FR-002, §2, 008b §1, 009 §1] the permission list, in the data-model order (the league permissions, then the two registration permissions)');
 select is(tests.q($$select (select count(*) from unnest(enum_range(null::app.permission_key)) e join app.permission p on p.key = e) || '/'
-                          || (select count(*) from app.permission)$$), '10/10', '[FR-002, §3.1] every permission label has exactly one row, and no other rows exist');
+                          || (select count(*) from app.permission)$$), '12/12', '[FR-002, §3.1] every permission label has exactly one row, and no other rows exist');
 select is(tests.qrows($$select key::text from app.permission where not needs_mfa$$), 'own_teams.read', '[FR-002, §3.1] needs_mfa is false only for own_teams.read');
-select is(tests.qrows($$select key::text from app.permission where area = 'teams'$$), 'own_teams.read', '[§3.1] own_teams.read is the only teams-area permission; the other six are admin-area');
+select is(tests.qrows($$select key::text from app.permission where area = 'teams'$$), 'own_teams.read', '[§3.1] own_teams.read is the only teams-area permission; the other eight are admin-area');
 select is(tests.q($$select concat_ws('/', (select string_agg(e::text, ',' order by e) from unnest(enum_range(null::app.role_scope)) e),
                                     (select string_agg(e::text, ',' order by e) from unnest(enum_range(null::app.team_position)) e),
                                     (select string_agg(e::text, ',' order by e) from unnest(enum_range(null::app.assignment_status)) e),
@@ -182,6 +182,28 @@ select is(tests.t24($$update app.role set sort_order = 99 where key = 'coach'$$)
 select is(tests.t24($$insert into app.role_permission (role_key, permission_key) values ('coach', 'own_teams.read') on conflict do nothing$$) , 'none',
   'machinery: a no-op insert touches nothing');
 select is(tests.t24($$delete from app.role_permission where role_key = 'coach'$$), 'SM013', '[Principle IV, §6.8] role_permission changes need an audit entry too (SM013)');
+
+-- ---------------------------------------------------------------------------------------------------------
+-- Feature 009: registrations.read and registrations.manage (data-model 009 §2.2)
+-- ---------------------------------------------------------------------------------------------------------
+select is(tests.qrows($$select key::text || ':' || area || ':' || needs_mfa::text from app.permission where key::text like 'registrations.%'$$),
+  tests.srt('registrations.read:admin:true', 'registrations.manage:admin:true'), '[009 §2.2] both registration permissions are admin-area and need the second step');
+select is(tests.qrows($$select key::text || '|' || description from app.permission where key::text like 'registrations.%'$$),
+  tests.srt('registrations.read|See a season''s registration status, link and counts, and its registrations: each child''s name, birth date and grade, and each guardian''s name, phone and email.',
+            'registrations.manage|Open and close registration, set its close date, and place, move or remove registrations.'), '[009 §2.2] the two descriptions say what each shows or does');
+select is(tests.q($$select count(*) from app.role_permission where permission_key::text like 'registrations.%' and role_key not in (select key from app.role where scope = 'org' and needs_mfa and key = 'org_admin')$$), '0',
+  '[009 §2.2, user decision 2026-12-05] only the org admin role holds either (registrar, treasurer, coach and league admin hold neither)');
+select is(tests.q($$select count(*) from audit.entry where action = 'role.changed' and actor_kind = 'operator' and organization_ids is null
+                      and after -> 'permissions' ? 'registrations.read' and after -> 'permissions' ? 'registrations.manage' and not (before -> 'permissions' ? 'registrations.read')$$), '1',
+  '[009 §2.2] migration 62 recorded one role.changed entry for the org admin role (operator actor, no org)');
+select is(tests.t24($$select ops.define_role('reg_t24', 'Reg t24', 'Reg t24s', 'x', true, 'org', true, null, null, 40::smallint, array['registrations.manage', 'season_setup.read']::app.permission_key[])$$), 'SM031',
+  '[009 §2.2] a role holding registrations.manage without registrations.read is refused when saved (SM031)');
+select is(tests.t24($$select ops.define_role('reg_t24', 'Reg t24', 'Reg t24s', 'x', true, 'org', true, null, null, 40::smallint, array['registrations.read']::app.permission_key[])$$), 'SM031',
+  '[009 §2.2] a role holding registrations.read without season_setup.read is refused (SM031)');
+select is(tests.t24($$select ops.define_role('reg_t24', 'Reg t24', 'Reg t24s', 'x', true, 'org', true, null, null, 40::smallint, array['registrations.read', 'registrations.manage']::app.permission_key[])$$), 'SM031',
+  '[009 §2.2] a role holding both but not season_setup.read is refused (SM031)');
+select is(tests.t24($$select ops.define_role('reg_t24', 'Reg t24', 'Reg t24s', 'x', true, 'org', true, null, null, 40::smallint, array['registrations.read', 'season_setup.read']::app.permission_key[])$$), 'none',
+  '[009 §2.2, 039] a role holding registrations.read and season_setup.read is accepted');
 
 select * from finish();
 rollback;

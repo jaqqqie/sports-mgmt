@@ -28,6 +28,7 @@ import {
   updateSeason,
 } from "../db/queries/seasons.js";
 import type { AppDeps } from "../deps.js";
+import { linksOf } from "../links/config.js";
 import { parseJson, parseWith } from "../middleware/errors.js";
 import { withConflict } from "./withConflict.js";
 
@@ -67,7 +68,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
     const out = await asCaller(deps.sql, c, async (tx) => {
       await requirePermission(tx, orgId, "season_setup.manage");
       const { replayed } = await createSeason(tx, orgId, body);
-      return { replayed, detail: await seasonDetailOrGone(tx, orgId, body.id) };
+      return { replayed, detail: await seasonDetailOrGone(tx, orgId, body.id, linksOf(deps)) };
     });
     return c.json(out.detail, out.replayed ? 200 : 201);
   });
@@ -77,7 +78,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
     return c.json(
       await asCaller(deps.sql, c, async (tx) => {
         await requirePermission(tx, orgId, "season_setup.read");
-        return seasonDetailOrGone(tx, orgId, seasonId);
+        return seasonDetailOrGone(tx, orgId, seasonId, linksOf(deps));
       }),
     );
   });
@@ -94,7 +95,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
         await requirePermission(tx, orgId, "season_setup.manage");
         await requireSeasonInOrg(tx, orgId, seasonId);
         await updateSeason(tx, orgId, seasonId, expectedVersion, definedOnly(patch));
-        return seasonDetailOrGone(tx, orgId, seasonId);
+        return seasonDetailOrGone(tx, orgId, seasonId, linksOf(deps));
       },
     );
     return c.json(detail);
@@ -116,7 +117,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
           await requirePermission(tx, orgId, "season_setup.manage");
           await requireSeasonInOrg(tx, orgId, seasonId);
           await run(tx, orgId, seasonId, expectedVersion);
-          return seasonDetailOrGone(tx, orgId, seasonId);
+          return seasonDetailOrGone(tx, orgId, seasonId, linksOf(deps));
         },
       );
       return c.json(detail);
@@ -141,7 +142,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
       await requirePermission(tx, orgId, "season_setup.manage");
       await requireSeasonInOrg(tx, orgId, seasonId);
       const { replayed } = await addDivision(tx, orgId, seasonId, body);
-      return { replayed, detail: await seasonDetailOrGone(tx, orgId, seasonId) };
+      return { replayed, detail: await seasonDetailOrGone(tx, orgId, seasonId, linksOf(deps)) };
     });
     return c.json(out.detail, out.replayed ? 200 : 201);
   });
@@ -159,7 +160,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
         await requireSeasonInOrg(tx, orgId, seasonId);
         await requireDivisionInSeason(tx, orgId, seasonId, divisionId);
         await updateDivision(tx, orgId, divisionId, expectedVersion, definedOnly(patch));
-        return seasonDetailOrGone(tx, orgId, seasonId);
+        return seasonDetailOrGone(tx, orgId, seasonId, linksOf(deps));
       },
     );
     return c.json(detail);
@@ -178,7 +179,7 @@ export function seasonsRoutes(deps: AppDeps): Hono<AppEnv> {
         await requireSeasonInOrg(tx, orgId, seasonId);
         await requireDivisionInSeason(tx, orgId, seasonId, divisionId);
         await removeDivision(tx, orgId, divisionId, expectedVersion);
-        return seasonDetailOrGone(tx, orgId, seasonId);
+        return seasonDetailOrGone(tx, orgId, seasonId, linksOf(deps));
       },
     );
     return c.json(detail);

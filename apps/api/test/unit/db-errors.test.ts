@@ -130,6 +130,42 @@ describe("SQLSTATE -> HTTP [data-model §6]", () => {
     });
   });
 
+  it("[009] SM039..SM045 are the registration refusals, each a 409 with its own code", () => {
+    const expected = {
+      SM039: "division_has_registrations",
+      SM040: "registration_closed",
+      SM041: "already_registered",
+      SM042: "season_started",
+      SM043: "no_divisions",
+      SM044: "season_ended",
+      SM045: "season_has_registrations",
+    } as const;
+    for (const [sm, code] of Object.entries(expected)) {
+      const out = mapDbError({ code: sm });
+      expect(out).toMatchObject({ status: 409, error: { code } });
+      expect(ApiErrorSchema.safeParse({ error: out.error }).success).toBe(true);
+    }
+  });
+
+  it("[009] SM039's detail is the count of registrations (error.registrationCount); a bad detail adds none", () => {
+    const out = mapDbError({ code: "SM039", detail: "14" });
+    expect(out.error.registrationCount).toBe(14);
+    expect(ApiErrorSchema.safeParse({ error: out.error }).success).toBe(true);
+    expect(mapDbError({ code: "SM039", detail: "x" }).error.registrationCount).toBeUndefined();
+    expect(mapDbError({ code: "SM039", detail: "0" }).error.registrationCount).toBeUndefined();
+  });
+
+  it("[009] SM009 with detail closeDate or already_open is a 422 naming the field", () => {
+    expect(mapDbError({ code: "SM009", detail: "closeDate" })).toMatchObject({
+      status: 422,
+      error: { code: "validation_failed", fields: { closeDate: "invalid" } },
+    });
+    expect(mapDbError({ code: "SM009", detail: "already_open" })).toMatchObject({
+      status: 422,
+      error: { code: "validation_failed", fields: { state: "already_open" } },
+    });
+  });
+
   it.each(["SM012", "SM013", "SM014"])(
     "%s (a bug: an invariant was hit) is a 500 internal",
     (sm) => {

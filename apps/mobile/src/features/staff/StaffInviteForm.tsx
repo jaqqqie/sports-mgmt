@@ -141,6 +141,7 @@ function Form({ orgId, role }: { orgId: string; role: RoleDefinition }) {
     ask,
   } = useDiscardGuard(preset && typed, {
     copy: DISCARD_INVITE,
+    discardOnTabTap: true,
   });
   useFocusWhenReady(nameRef, true, { keyboard: true });
 

@@ -2,6 +2,7 @@ import {
   acceptAdminInviteHref,
   acceptInviteHref,
   loadPendingInviteEntry,
+  signUpHref,
 } from "@/auth/pendingInvite";
 import {
   ADULT_KEYS,
@@ -57,15 +58,17 @@ async function afterSignInPushRoute(): Promise<OnboardingRoute | InviteHref> {
 
 export type InviteHref =
   | ReturnType<typeof acceptInviteHref>
-  | ReturnType<typeof acceptAdminInviteHref>;
+  | ReturnType<typeof acceptAdminInviteHref>
+  | ReturnType<typeof signUpHref>;
 
 /**
  * Where the first-sign-in flow ends: the accept screen of an invite link opened before sign-in (US2-2;
- * saved by `usePendingInviteCapture`, valid for an hour; guardian or admin by kind), else Kids. The token only travels in that route's param.
+ * saved by `usePendingInviteCapture`, valid for an hour; guardian or admin by kind), or a season's registration link page (009), else Kids. The token only travels in that route's param.
  */
 export async function finalRoute(): Promise<"/(tabs)/kids" | InviteHref> {
   const entry = await loadPendingInviteEntry();
   if (!entry) return "/(tabs)/kids";
+  if (entry.kind === "registration") return signUpHref(entry.token);
   return entry.kind === "admin"
     ? acceptAdminInviteHref(entry.token)
     : acceptInviteHref(entry.token);

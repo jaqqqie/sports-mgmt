@@ -6,10 +6,12 @@ import {
   teamCountLabel,
 } from "@sm/domain";
 import { Stack, useRouter } from "expo-router";
-import { type ComponentRef, useRef } from "react";
-import { useFocusWhenReady } from "@/a11y/focus";
+import { type ComponentRef, type RefObject, useRef } from "react";
+import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
+import { RegistrationCard } from "@/features/registration/RegistrationCard";
+import { CARD as REGISTRATION } from "@/features/registration/wording";
 import { Button, Card, Heading, ListItem, Screen, Text } from "@/ui";
 import { SeasonActions } from "./SeasonActions";
 import { useSeason } from "./useSeasonQueries";
@@ -20,7 +22,9 @@ import { formatDateRange, PAGE, SPORT_LABELS } from "./wording";
  * ages as of ...", then the divisions in FR-008 order and Add a division (hidden while archived; at the cap
  * replaced by the limit text). Rows open the division page (archived seasons too); the Divisions card starts with the team count line.
  * `useSeason` turns a 410 into "This season was deleted." and the org page. Focus: the name heading.
- * Edit/Archive/Restore/Delete live in `SeasonActions`.
+ * Edit/Archive/Restore/Delete live in `SeasonActions`. 009: the Registration card (when the caller may read registrations) sits
+ * between the as-of line and the divisions, and each division row adds "N registered"; closing the registration sheet focuses
+ * the card's status (`useReturnFocus`, nothing remembered: focus is left alone on every other return).
  */
 export function SeasonPage({ orgId, seasonId }: { orgId: string; seasonId: string }) {
   const router = useRouter();
@@ -28,6 +32,8 @@ export function SeasonPage({ orgId, seasonId }: { orgId: string; seasonId: strin
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
   useFocusWhenReady(headingRef, season.isSuccess);
   useRefreshOnFocus(season.refetch);
+  const noFallback = useRef<unknown>(null);
+  const rememberOpener = useReturnFocus(noFallback as RefObject<unknown>);
 
   const s = season.data;
   const divisions = s ? [...s.divisions].sort(compareDivisions) : [];
@@ -59,6 +65,14 @@ export function SeasonPage({ orgId, seasonId }: { orgId: string; seasonId: strin
           <Text tone="muted" testID="season-asof">
             {PAGE.asOf(s.ageAsOf)}
           </Text>
+          {s.registration ? (
+            <RegistrationCard
+              orgId={orgId}
+              season={s}
+              registration={s.registration}
+              rememberOpener={rememberOpener}
+            />
+          ) : null}
           <Card testID="season-divisions-card">
             <Heading level="heading">{PAGE.divisions}</Heading>
             {divisions.length > 0 ? (
@@ -76,7 +90,11 @@ export function SeasonPage({ orgId, seasonId }: { orgId: string; seasonId: strin
                   key={d.id}
                   testID="season-division-row"
                   title={d.name}
-                  subtitle={`${divisionSummary(d, s.ageAsOf)} · ${teamCountLabel(d.teamCount)}`}
+                  subtitle={`${divisionSummary(d, s.ageAsOf)} · ${teamCountLabel(d.teamCount)}${
+                    d.registeredCount === null
+                      ? ""
+                      : ` · ${REGISTRATION.divisionCount(d.registeredCount)}`
+                  }`}
                   onPress={() =>
                     router.push({
                       pathname: "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]",

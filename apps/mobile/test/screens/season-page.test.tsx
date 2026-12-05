@@ -401,6 +401,19 @@ describe("[T085] [PE-4] a stale page catches up", () => {
     expect(textOf(r.byTestId("season-error"))).toContain("Remove its divisions first");
   });
 
+  it("[009 FR-015, plan gate Q5] season_has_registrations on Delete says 'Archive it instead.' and reloads the season", async () => {
+    const api = newApi(fullWorld());
+    api.fail("POST", at(SID.fall28, "delete"), { status: 409, code: "season_has_registrations" });
+    const r = await open(SID.fall28, api);
+    const before = api.callsTo("GET", at(SID.fall28)).length;
+    await press(r, "season-delete");
+    await press(r, "season-delete-confirm");
+    expect(api.callsTo("GET", at(SID.fall28)).length).toBe(before + 1);
+    expect(textOf(r.byTestId("season-error"))).toBe(
+      "This season has registrations. Archive it instead.",
+    );
+  });
+
   it("season_archived on Archive reloads the season", async () => {
     const api = newApi(fullWorld());
     api.fail("POST", at(SID.fall27, "archive"), { status: 409, code: "season_archived" });

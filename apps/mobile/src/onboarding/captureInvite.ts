@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { type InviteKind, savePendingInvite } from "@/auth/pendingInvite";
 import { APP_SCHEME } from "@/config";
 
-/** The invite (kind and token) in a link, or null. Same parser as `+native-intent`; the token is never logged. */
+/** The invite (kind and token), or a registration link's code (009), in a link, or null. Same parser as `+native-intent`; the token is never logged. */
 export function inviteFromUrl(url: string): { kind: InviteKind; token: string } | null {
   const host = process.env.EXPO_PUBLIC_LINKS_HOST;
   if (!host) return null;
@@ -13,7 +13,9 @@ export function inviteFromUrl(url: string): { kind: InviteKind; token: string } 
     const guardian = /^\/invite\/accept\?t=([A-Za-z0-9_-]+)$/.exec(path)?.[1];
     if (guardian) return { kind: "guardian", token: guardian };
     const admin = /^\/admin-invite\/accept\?t=([A-Za-z0-9_-]+)$/.exec(path)?.[1];
-    return admin ? { kind: "admin", token: admin } : null;
+    if (admin) return { kind: "admin", token: admin };
+    const registration = /^\/kids\/sign-up\?c=([A-Za-z0-9_-]{22})$/.exec(path)?.[1];
+    return registration ? { kind: "registration", token: registration } : null;
   } catch {
     return null;
   }

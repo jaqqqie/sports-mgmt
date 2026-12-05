@@ -1,0 +1,115 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US2-AS1..AS5, FR-013, FR-014] an admin sees the registrations by division, places Mia in 6th and moves Leo to 5th, which reads Outside range"
+tags: [registration, us2]
+---
+# Covers: [US2-AS1] the Registration card counts "3 registered · 1 need a division" and each division row says "N registered"; [US2-AS2] See registrations: the season heading focused, "Needs a division · 1"
+#   first, then every division in order; "Leo Ortega · Grade 3" in 3rd–4th; [US2-AS3] Mia's registration: birth date and age on the as-of date, "Grade 7 (from the guardian)",
+#   "The guardian asked Boerne Youth Chargers to choose.", "No division takes Grade 7.", both guardians' phone and email; [US2-AS4] Place in 6th: Mia moves to 6th;
+#   [US2-AS5] Move to division: Leo to 5th, then "Leo Ortega · Grade 3 · Outside range" in 5th.
+# RUNNER: seed: org Chargers (league HCYFL); Ida (harness, second step set up) first admin; Hal (EMAIL, Hal Admin) co-admin with no second step. "Fall 2027" (start in 60 days, four grade divisions) with
+# registration opened by Ida; Priya (harness) registered Leo (3rd, 3rd–4th), Sofia (5th, 5th) and Rosa Castillo (harness) registered Mia (grade 7, no division). D5, D6 = the 5th and 6th divisions' ids.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: registration-counts
+- assertVisible:
+    id: registration-counts
+    text: "3 registered · 1 need a division"
+- assertVisible:
+    id: season-division-row
+    text: ".*3rd–4th.*1 registered.*"
+- tapOn:
+    id: registration-see
+- extendedWaitUntil:
+    visible:
+      id: registrations-season-heading
+    timeout: 15000
+- assertVisible:
+    id: registrations-total
+    text: "Registrations · 3"
+- assertVisible:
+    id: registrations-group-heading
+    text: "Needs a division · 1"
+- assertVisible: "Mia Castillo · Grade 7"
+# US2-AS3: Mia's registration
+- tapOn:
+    id: registrations-row
+    text: "Mia Castillo.*"
+- extendedWaitUntil:
+    visible:
+      id: registration-child-heading
+    timeout: 15000
+- assertVisible: "Mia Castillo"
+- assertVisible:
+    id: registration-born
+    text: "Born .* · Age 12 on .*"
+- assertVisible: "Grade 7 \\(from the guardian\\)"
+- assertVisible: "The guardian asked Boerne Youth Chargers to choose\\."
+- assertVisible: "No division takes Grade 7\\."
+- assertVisible: "Rosa Castillo"
+- assertVisible: "Daniel Castillo"
+# US2-AS4: place in 6th
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: registration-pick-${D6}
+- tapOn:
+    id: registration-pick-${D6}
+- tapOn:
+    id: registration-place
+- extendedWaitUntil:
+    visible:
+      id: registration-division
+      text: "6th.*"
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: registrations-season-heading
+    timeout: 15000
+- assertNotVisible:
+    id: registrations-group-heading
+    text: "Needs a division.*"
+- assertVisible:
+    id: registrations-group-heading
+    text: "6th · 1"
+# US2-AS5: move Leo to 5th: Outside range
+- tapOn:
+    id: registrations-row
+    text: "Leo Ortega.*"
+- extendedWaitUntil:
+    visible:
+      id: registration-child-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: registration-pick-${D5}
+- tapOn:
+    id: registration-pick-${D5}
+- assertVisible:
+    id: registration-place
+    text: "Move to division"
+- tapOn:
+    id: registration-place
+- extendedWaitUntil:
+    visible:
+      id: registration-division
+      text: "5th · Outside range · recommended: 3rd–4th"
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: registrations-season-heading
+    timeout: 15000
+- assertVisible: "Leo Ortega · Grade 3 · Outside range"
+# RUNNER: via the API: Mia is in 6th and Leo in 5th, one registration.placed and one registration.moved entry; each of Mia's guardians has a registration_placed notice and each of Leo's a registration_moved notice.

@@ -4,6 +4,10 @@ export const queryKeys = {
   children: ["children"] as const,
   child: (childId: string) => ["children", childId] as const,
   childActivity: (childId: string) => ["children", childId, "activity"] as const,
+  // 009: the child's Seasons card sits under the child key, so losing the child drops it too.
+  childRegistrations: (childId: string) => ["children", childId, "registrations"] as const,
+  // 009: the registration link page, by its code (a signed-in adult's own children included).
+  registrationLink: (code: string) => ["registration-link", code] as const,
   notices: ["notices"] as const,
   notice: (noticeId: string) => ["notices", noticeId] as const,
   acceptance: (inviteId: string) => ["invites", inviteId, "acceptance"] as const,
@@ -22,6 +26,11 @@ export const queryKeys = {
   // 004: seasons sit under the org key, so 002's `removeQueries({ queryKey: org(orgId) })` drops them too.
   season: (orgId: string, seasonId: string) =>
     ["admin", "orgs", orgId, "seasons", seasonId] as const,
+  // 009: registrations hang under the season key, so a deleted season (`removeQueries`) drops them too.
+  seasonRegistrations: (orgId: string, seasonId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "registrations"] as const,
+  registration: (orgId: string, seasonId: string, registrationId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "registrations", registrationId] as const,
   archivedSeasons: (orgId: string) => ["admin", "orgs", orgId, "seasons", "archived"] as const,
   copySources: (orgId: string) => ["admin", "orgs", orgId, "seasons", "copy-sources"] as const,
   adminAcceptance: (inviteId: string) => ["admin", "invites", inviteId, "acceptance"] as const,

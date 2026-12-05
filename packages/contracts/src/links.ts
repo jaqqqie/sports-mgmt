@@ -1,3 +1,5 @@
+import { REGISTRATION_CODE_RE } from "./api/registrations.js";
+
 export type LinksConfig = {
   /** Universal/App Link host, e.g. `links.example.invalid`. */
   linksHost: string;
@@ -19,6 +21,7 @@ function linkBase(cfg: LinksConfig): string {
 export type InternalRoute =
   | { kind: "invite"; token: string; path: string }
   | { kind: "admin_invite"; token: string; path: string }
+  | { kind: "registration"; code: string; path: string }
   | { kind: "magic_link"; tokenHash: string; path: string }
   | { kind: "home"; path: "/" };
 
@@ -34,6 +37,10 @@ export function buildInviteUrl(token: string, cfg: LinksConfig): string {
 
 export function buildAdminInviteUrl(token: string, cfg: LinksConfig): string {
   return `${linkBase(cfg)}a#t=${token}`;
+}
+
+export function buildRegistrationUrl(code: string, cfg: LinksConfig): string {
+  return `${linkBase(cfg)}r#c=${code}`;
 }
 
 /** Href for the email template. `{{ .TokenHash }}` is substituted by Supabase. */
@@ -79,6 +86,7 @@ function readParam(fragment: string, query: string, key: string): string | null 
  * Parse an incoming URL into an internal route. Never throws.
  * - Right host or scheme, `/i` with a valid token: invite.
  * - Right host or scheme, `/a` with a valid token: admin invite (002).
+ * - Right host or scheme, `/r` with a valid registration code: registration (009).
  * - Right host or scheme, `/auth/confirm` with a valid token hash: magic link.
  * - Right host (universal link) with any other path: home.
  * - Anything else (wrong host, wrong scheme, bad or missing token): unknown.
@@ -121,6 +129,13 @@ export function parseIncomingUrl(url: string, cfg: LinksConfig): InternalRoute |
       const token = readParam(fragment, query, "t");
       if (token !== null && INVITE_TOKEN_RE.test(token)) {
         return { kind: "admin_invite", token, path: `/admin-invite/accept?t=${token}` };
+      }
+      return { kind: "unknown" };
+    }
+    if (normalized === "/r") {
+      const code = readParam(fragment, query, "c");
+      if (code !== null && REGISTRATION_CODE_RE.test(code)) {
+        return { kind: "registration", code, path: `/kids/sign-up?c=${code}` };
       }
       return { kind: "unknown" };
     }

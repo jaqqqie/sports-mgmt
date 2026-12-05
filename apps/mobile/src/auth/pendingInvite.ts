@@ -7,7 +7,7 @@ import {
 } from "./secure-storage";
 
 /**
- * An invite token kept across the sign-in detour (contracts/links.md "App behaviour on an incoming
+ * An invite token (or, for `registration`, a season's registration code, 009) kept across the sign-in detour (contracts/links.md "App behaviour on an incoming
  * link", 2): the link is opened while signed out, the user fetches the email code (the app may be
  * killed meanwhile), and after sign-in and profile setup the accept screen opens for it.
  * Stored in SecureStore (key `pendingInvite`) as `{ token, savedAt }`; expires after one hour; cleared
@@ -15,7 +15,7 @@ import {
  */
 export const PENDING_INVITE_TTL_MS = 60 * 60 * 1000;
 
-export type InviteKind = "guardian" | "admin";
+export type InviteKind = "guardian" | "admin" | "registration";
 type Stored = { kind?: InviteKind; token: string; savedAt: number };
 export type PendingInvite = { kind: InviteKind; token: string };
 
@@ -49,7 +49,9 @@ export async function loadPendingInviteEntry(
       now >= parsed.savedAt &&
       now - parsed.savedAt <= PENDING_INVITE_TTL_MS
     ) {
-      return { kind: parsed.kind === "admin" ? "admin" : "guardian", token: parsed.token };
+      const kind: InviteKind =
+        parsed.kind === "admin" || parsed.kind === "registration" ? parsed.kind : "guardian";
+      return { kind, token: parsed.token };
     }
   } catch {
     // fall through: treat as absent
@@ -82,4 +84,12 @@ export function acceptInviteHref(token: string): {
   params: { t: string };
 } {
   return { pathname: "/invite/accept", params: { t: token } };
+}
+
+/** The route that shows a season's registration link page for `code` (links: `/r#c=` becomes `/kids/sign-up?c=`). */
+export function signUpHref(code: string): {
+  pathname: "/(tabs)/kids/sign-up";
+  params: { c: string };
+} {
+  return { pathname: "/(tabs)/kids/sign-up", params: { c: code } };
 }

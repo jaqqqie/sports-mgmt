@@ -12,6 +12,7 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import AddChild from "@/app/(tabs)/kids/add";
+import { markLeavingViaTab } from "@/features/common/leaveViaTab";
 import { fill, fillAll, freezeToday, itIsAccessible, newApi, press } from "../_support";
 import { aliceMe, TODAY } from "../fixtures";
 import { renderApp } from "../render";
@@ -43,6 +44,15 @@ describe("[FR-031] Add a child: focus and Back", () => {
     await r.nav.requestBack();
     expect(r.nav.left).toBe(true);
     expect(r.queryByTestId("discard-dialog")).toBeNull();
+  });
+
+  it("[001 contract] the Kids tab tap while typed still asks 'Discard changes?' (only the register form and the admin forms skip it)", async () => {
+    const r = await open();
+    await fill(r, "add-child-first-name", "Sam");
+    markLeavingViaTab();
+    await r.nav.requestBack();
+    expect(r.queryByTestId("discard-dialog")).not.toBeNull();
+    expect(r.nav.left).toBe(false);
   });
 
   it("Back after typing asks to discard; keeping edits stays with the text intact; discarding leaves", async () => {

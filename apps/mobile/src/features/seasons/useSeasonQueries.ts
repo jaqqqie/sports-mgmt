@@ -27,7 +27,7 @@ export function handleSeasonGone(queryClient: QueryClient, orgId: string, season
 }
 
 /** A single-org admin's org page is the Admin root (`admin/index.tsx`); the orgs list is loaded before it shows. */
-function isOnlyOrg(queryClient: QueryClient, orgId: string): boolean {
+export function isOnlyOrg(queryClient: QueryClient, orgId: string): boolean {
   const orgs = queryClient.getQueryData<OrgsResponse>(queryKeys.adminOrgs)?.orgs;
   return orgs?.length === 1 && orgs[0]?.id === orgId;
 }

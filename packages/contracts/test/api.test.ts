@@ -280,10 +280,10 @@ describe("notices [FR-024] [FR-025]", () => {
     ).toBe(true);
   });
   it("002: kinds, admin audience, new params and targets", () => {
-    expect(NOTICE_KINDS).toHaveLength(35);
+    expect(NOTICE_KINDS).toHaveLength(40);
     expect(NOTICE_KINDS.slice(12)[0]).toBe("admin_invite_sent");
     expect(NOTICE_KINDS.slice(26, 27)).toEqual(["league_renamed"]);
-    expect(NOTICE_KINDS.slice(27)).toEqual([
+    expect(NOTICE_KINDS.slice(27, 35)).toEqual([
       "staff_confirmed",
       "staff_assigned",
       "staff_position_changed",
@@ -292,6 +292,13 @@ describe("notices [FR-024] [FR-025]", () => {
       "staff_invite_rejected",
       "staff_role_removed",
       "org_league_changed",
+    ]);
+    expect(NOTICE_KINDS.slice(35)).toEqual([
+      "registration_made",
+      "registration_withdrawn",
+      "registration_placed",
+      "registration_moved",
+      "registration_removed",
     ]);
     const a = {
       ...n,
@@ -576,6 +583,7 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
     team: null,
     copied: null,
     staff: null,
+    registration: null,
   };
   it("invite lookup states", () => {
     const v = {
@@ -712,8 +720,8 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
   it("org activity: only org audit actions; actors", () => {
     const r = { items: [activity], nextCursor: null };
     expect(OrgActivityResponse.parse(r)).toEqual(r);
-    expect(ORG_AUDIT_ACTIONS).toHaveLength(40);
-    expect(ORG_AUDIT_ACTIONS.slice(-8)).toEqual([
+    expect(ORG_AUDIT_ACTIONS).toHaveLength(48);
+    expect(ORG_AUDIT_ACTIONS.slice(32, 40)).toEqual([
       "admin_invite.closed_already_on_team",
       "staff.assigned",
       "staff.position_changed",
@@ -853,6 +861,7 @@ describe("seasons and divisions [004]", () => {
     rangeFrom: 3,
     rangeTo: 4,
     weightLimitLb: 100,
+    registeredCount: 14,
     version: 1,
     updatedAt: at,
     updatedBy: by,
@@ -877,6 +886,7 @@ describe("seasons and divisions [004]", () => {
     createdAt: at,
     updatedAt: at,
     updatedBy: null,
+    registration: null,
     divisions: [division],
     teamCount: 1,
     limits: { maxDivisions: 30, maxTeamsPerDivision: 20, maxStaffPerTeam: 6 },
@@ -1116,6 +1126,7 @@ describe("org activity with seasons [004]", () => {
     team: null,
     copied: null,
     staff: null,
+    registration: null,
   };
   it("accepts the new actions, field changes and range values", () => {
     const items = [
@@ -1166,7 +1177,7 @@ describe("org activity with seasons [004]", () => {
     for (const item of items) {
       expect(OrgActivityResponse.parse({ items: [item], nextCursor: null }).items[0]).toEqual(item);
     }
-    for (const action of ORG_AUDIT_ACTIONS.slice(-13)) {
+    for (const action of ORG_AUDIT_ACTIONS.slice(-21)) {
       expect(
         OrgActivityResponse.safeParse({
           items: [{ ...base, action, changes: [] }],

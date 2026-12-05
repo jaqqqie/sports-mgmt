@@ -60,6 +60,9 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
         autoVerify: true,
         data: [
           { scheme: "https", host: LINKS_HOST, pathPrefix: "/i" },
+          // 009: the registration link (`/r`), and the admin invite link (`/a`), which was missing here (plan gate Q3).
+          { scheme: "https", host: LINKS_HOST, pathPrefix: "/r" },
+          { scheme: "https", host: LINKS_HOST, pathPrefix: "/a" },
           { scheme: "https", host: LINKS_HOST, pathPrefix: "/auth/confirm" },
         ],
         category: ["BROWSABLE", "DEFAULT"],

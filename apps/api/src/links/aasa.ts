@@ -5,7 +5,7 @@ export function buildAasa(cfg: { appleTeamId: string; iosBundleId: string }): ob
       details: [
         {
           appIDs: [`${cfg.appleTeamId}.${cfg.iosBundleId}`],
-          components: [{ "/": "/i" }, { "/": "/a" }, { "/": "/auth/confirm" }],
+          components: [{ "/": "/i" }, { "/": "/a" }, { "/": "/r" }, { "/": "/auth/confirm" }],
         },
       ],
     },

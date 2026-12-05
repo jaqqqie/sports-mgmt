@@ -54,12 +54,13 @@ describe("[FR-017] league permissions are appended to PERMISSION_KEYS in databas
       "admin_mfa.manage",
       "own_teams.read",
     ]);
-    expect(PERMISSION_KEYS.slice(7)).toEqual([
+    expect(PERMISSION_KEYS.slice(7, 10)).toEqual([
       "league.read",
       "league_admins.read",
       "league_activity.read",
     ]);
-    expect(PERMISSION_KEYS).toHaveLength(10);
+    // 009 appends the two registration keys after these.
+    expect(PERMISSION_KEYS).toHaveLength(12);
     expect(PermissionKey.safeParse("league_activity.read").success).toBe(true);
     expect(PermissionKey.safeParse("league.manage").success).toBe(false);
   });

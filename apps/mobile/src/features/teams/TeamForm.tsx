@@ -185,7 +185,10 @@ function TeamFormBody({
   useFocusWhenReady(nameRef, true, { keyboard: true });
 
   const dirty = team ? name !== team.name || targetId !== team.divisionId : name !== "";
-  const { dialog: discard, markSaved } = useDiscardGuard(dirty, team ? {} : { copy: DISCARD_TEAM });
+  const { dialog: discard, markSaved } = useDiscardGuard(
+    dirty,
+    team ? { discardOnTabTap: true } : { copy: DISCARD_TEAM, discardOnTabTap: true },
+  );
   const leaving = useRef(false); // our own write is closing the form: the vanished-team watcher stays quiet
   const goneTeam = useTeamGone(orgId, seasonId, divisionId, markSaved, leaving);
   useTeamVanished({

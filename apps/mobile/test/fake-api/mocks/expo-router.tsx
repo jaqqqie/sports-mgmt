@@ -27,7 +27,23 @@ export const router = {
 };
 
 export const useRouter = () => router;
-export const useLocalSearchParams = () => harness.params;
+const paramListeners = new Set<() => void>();
+/** Test control: the route's params change while the screen stays mounted (as on returning to a list with `focusGroup`). */
+export const changeParams = (params: typeof harness.params): void => {
+  harness.params = params;
+  for (const listener of paramListeners) listener();
+};
+export const useLocalSearchParams = () => {
+  const [, rerender] = useState(0);
+  useEffect(() => {
+    const listener = () => rerender((n) => n + 1);
+    paramListeners.add(listener);
+    return () => {
+      paramListeners.delete(listener);
+    };
+  }, []);
+  return harness.params;
+};
 export const useGlobalSearchParams = () => harness.params;
 export const useSegments = () => [] as string[];
 export const usePathname = () => "/";

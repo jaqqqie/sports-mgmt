@@ -1,7 +1,7 @@
 import type { ChildDetail } from "@sm/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { Stack, useRouter, useScrollToTop } from "expo-router";
-import { type ComponentRef, useRef } from "react";
+import { Stack, useFocusEffect, useRouter, useScrollToTop } from "expo-router";
+import { type ComponentRef, type RefObject, useCallback, useRef, useState } from "react";
 import { type ScrollView, View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { api } from "@/api/client";
@@ -15,6 +15,9 @@ import { useStringParam } from "@/features/common/params";
 import { GuardianList } from "@/features/guardians/GuardianList";
 import { LeaveAction } from "@/features/guardians/LeaveAction";
 import { useOriginBack } from "@/features/notices/useOriginBack";
+import { SeasonsCard } from "@/features/registration/SeasonsCard";
+import { useChildRegistrations } from "@/features/registration/useRegistrationQueries";
+import { SEASONS } from "@/features/registration/wording";
 import { Avatar, Banner, Button, Card, Heading, makeStyles, Screen, Text } from "@/ui";
 
 const ACTIVITY_PREVIEW = 5;
@@ -82,7 +85,17 @@ function Profile({ child }: { child: ChildDetail }) {
   const styles = useStyles();
   const router = useRouter();
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
+  const bannerRef = useRef<ComponentRef<typeof Text>>(null);
+  // 009: right after Register the page opens with `registered=<id>`: the confirmation line (from the child's registrations, matched by
+  // id) is shown and takes focus when it arrives. It is shown for this visit only: leaving the page drops it.
+  const registeredParam = useStringParam("registered");
+  const [bannerFor, setBannerFor] = useState(registeredParam);
+  useFocusEffect(useCallback(() => () => setBannerFor(""), []));
+  const registrations = useChildRegistrations(child.id);
+  const confirmed =
+    bannerFor === "" ? undefined : registrations.data?.items.find((i) => i.id === bannerFor);
   useFocusWhenReady(headingRef, true);
+  useFocusWhenReady(bannerRef, confirmed !== undefined);
   const fullName = `${child.firstName} ${child.lastName}`;
   const managing = child.myRole === "managing";
   const atLimit = managing && !child.can.invite;
@@ -90,6 +103,13 @@ function Profile({ child }: { child: ChildDetail }) {
 
   return (
     <>
+      {confirmed ? (
+        <Card testID="child-registered-card">
+          <Text ref={bannerRef} accessibilityRole="alert" testID="child-registered-banner">
+            {SEASONS.banner(child.firstName, confirmed.seasonName, confirmed.orgName)}
+          </Text>
+        </Card>
+      ) : null}
       <View style={styles.header}>
         <Avatar initials={initialsOf(fullName)} label={fullName} />
         <View style={styles.headerText}>
@@ -113,6 +133,12 @@ function Profile({ child }: { child: ChildDetail }) {
         onPress={() =>
           router.push({ pathname: "/(tabs)/kids/[childId]/edit", params: { childId: id } })
         }
+      />
+
+      <SeasonsCard
+        child={child}
+        items={registrations.data?.items ?? []}
+        fallbackRef={headingRef as RefObject<unknown>}
       />
 
       <View style={styles.section}>

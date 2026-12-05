@@ -1,9 +1,11 @@
 import { asCaller } from "../db/as-user.js";
 import type { Tx } from "../db/pool.js";
 import { requireAdminArea, requirePermission } from "../db/queries/authz.js";
+import { lastChangeToRegistration } from "../db/queries/registrations.js";
 import { type ConflictTarget, conflictFor } from "../db/queries/seasons.js";
 import { lastChangeToPerson, membershipAdult } from "../db/queries/staff.js";
 import type { AppDeps } from "../deps.js";
+import { linksOf } from "../links/config.js";
 import { ApiProblem } from "../middleware/errors.js";
 
 /**
@@ -27,7 +29,7 @@ export async function withConflict<T>(
     if (code !== "SM022" && !positionTaken) throw err;
     const conflict = await asCaller(deps.sql, c, async (tx) => {
       await requireAdminArea(tx, ids.orgId);
-      return conflictFor(tx, ids.orgId, ids.seasonId, target);
+      return conflictFor(tx, ids.orgId, ids.seasonId, target, linksOf(deps));
     });
     if (!conflict) throw ApiProblem.of("gone");
     throw ApiProblem.of(positionTaken ? "position_taken" : "edit_conflict", { conflict });
@@ -62,5 +64,29 @@ export async function withPersonConflict<T>(
         changedAt: conflict?.changedAt ?? new Date().toISOString(),
       },
     });
+  }
+}
+
+/**
+ * 009 registration writes: SM022 means someone else placed, moved or removed it since the admin looked. The answer is
+ * `409 edit_conflict` with who and when (ADR 0014), read in a second transaction; no `current`, the app refetches the
+ * registration. A registration that has ended since is `410 gone`.
+ */
+export async function withRegistrationConflict<T>(
+  deps: AppDeps,
+  c: Parameters<typeof asCaller>[1],
+  ids: { orgId: string; registrationId: string },
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  try {
+    return await asCaller(deps.sql, c, fn);
+  } catch (err) {
+    if ((err as { code?: string } | null)?.code !== "SM022") throw err;
+    const conflict = await asCaller(deps.sql, c, async (tx) => {
+      await requirePermission(tx, ids.orgId, "registrations.read");
+      return lastChangeToRegistration(tx, ids.orgId, ids.registrationId);
+    });
+    if (!conflict) throw ApiProblem.of("gone");
+    throw ApiProblem.of("edit_conflict", { conflict });
   }
 }

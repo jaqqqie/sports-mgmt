@@ -39,6 +39,11 @@ export const NOTICE_KINDS = [
   "staff_invite_rejected",
   "staff_role_removed",
   "org_league_changed",
+  "registration_made",
+  "registration_withdrawn",
+  "registration_placed",
+  "registration_moved",
+  "registration_removed",
 ] as const;
 export const NoticeKind = z.enum(NOTICE_KINDS);
 export type NoticeKind = z.infer<typeof NoticeKind>;
@@ -74,6 +79,8 @@ export const NoticeParams = z.strictObject({
   actorElsewhere: z.boolean().optional(),
   /** 007: on an org-wide `staff_confirmed`, "org". Absent on 006's team notices. */
   scope: z.enum(["org", "team"]).optional(),
+  /** 009: the division on `registration_placed` and `registration_moved`. */
+  divisionName: z.string().optional(),
 });
 export type NoticeParams = z.infer<typeof NoticeParams>;
 

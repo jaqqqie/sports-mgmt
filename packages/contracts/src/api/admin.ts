@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AdminInviteRow, CursorQuery, IsoDateTime, Name, Uuid } from "./common.js";
+import { AdminInviteRow, CursorQuery, IsoDate, IsoDateTime, Name, Uuid } from "./common.js";
 import { InviteContact, TokenRequest } from "./invites.js";
 import { MfaMethod } from "./mfa.js";
 import { DivisionBasis, SeasonsSummary } from "./seasons.js";
@@ -147,6 +147,14 @@ export const ORG_AUDIT_ACTIONS = [
   "staff.removed",
   "staff.role_removed",
   "org.league_changed",
+  "registration_window.opened",
+  "registration_window.closed",
+  "registration_window.close_date_changed",
+  "registration.created",
+  "registration.withdrawn",
+  "registration.placed",
+  "registration.moved",
+  "registration.removed",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;
@@ -233,6 +241,15 @@ export const OrgActivityItem = z.object({
       hasPositions: z.boolean(),
       /** The role's scope, from role data (never its key): an org-scoped role has no team in any of its sentences. */
       scope: z.enum(["org", "team"]),
+    })
+    .nullable(),
+  /** 009: registration actions; null otherwise. Names come from the audit payload snapshot. */
+  registration: z
+    .object({
+      childName: z.string().nullable(),
+      divisionName: z.string().nullable(),
+      fromDivisionName: z.string().nullable(),
+      closeDate: IsoDate.nullable(),
     })
     .nullable(),
 });

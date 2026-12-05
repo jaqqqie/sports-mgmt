@@ -8,6 +8,7 @@ export interface MappedError {
     fields?: Record<string, string>;
     teamCount?: number;
     staffCount?: number;
+    registrationCount?: number;
   };
 }
 
@@ -50,6 +51,13 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   position_taken: "Someone already holds that position.",
   role_retired: "That role is no longer offered.",
   already_on_team: "They are already on this team.",
+  division_has_registrations: "Move or remove this division's registrations before removing it.",
+  registration_closed: "Registration for this season is closed.",
+  already_registered: "This child is already registered for this season.",
+  season_started: "The season has started. Ask the organization to withdraw.",
+  no_divisions: "Add a division before opening registration.",
+  season_ended: "This season has ended.",
+  season_has_registrations: "This season has registrations. Archive it instead.",
   internal: "Something went wrong.",
 };
 
@@ -89,6 +97,11 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
     const n = err.detail !== undefined && /^[0-9]+$/.test(err.detail) ? Number(err.detail) : 0;
     return n >= 1 ? { ...base, error: { ...base.error, staffCount: n } } : base;
   }
+  if (code === "SM039") {
+    const base = problem("division_has_registrations", m.status);
+    const n = err.detail !== undefined && /^[0-9]+$/.test(err.detail) ? Number(err.detail) : 0;
+    return n >= 1 ? { ...base, error: { ...base.error, registrationCount: n } } : base;
+  }
   if (code === "SM029") {
     const base = problem("division_not_empty", m.status);
     const n = err.detail !== undefined && /^[0-9]+$/.test(err.detail) ? Number(err.detail) : 0;
@@ -97,6 +110,12 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
   // No invitable, live, org-scoped role holds staff.manage: an invite with no roleKey has nothing to default to.
   if (code === "SM009" && err.detail === "no_default_role") {
     return problem("validation_failed", m.status, { roleKey: "unavailable" });
+  }
+  if (code === "SM009" && err.detail === "closeDate") {
+    return problem("validation_failed", m.status, { closeDate: "invalid" });
+  }
+  if (code === "SM009" && err.detail === "already_open") {
+    return problem("validation_failed", m.status, { state: "already_open" });
   }
   if (code === "SM024") return problem("name_taken", m.status, { name: "taken" });
   return problem(m.code, m.status);

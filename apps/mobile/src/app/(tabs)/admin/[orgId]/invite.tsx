@@ -70,7 +70,11 @@ export default function InviteCoAdmin() {
 
   const typed = name !== "" || contact !== "";
   // With step 1 under this screen Back keeps the draft and asks nothing; Cancel asks when something was typed.
-  const { dialog: discard, ask, markSaved } = useDiscardGuard(!fromStep1 && typed && !created);
+  const {
+    dialog: discard,
+    ask,
+    markSaved,
+  } = useDiscardGuard(!fromStep1 && typed && !created, { discardOnTabTap: true });
   useEffect(() => {
     if (fromStep1 && !created) {
       saveInviteDraft(orgId, {

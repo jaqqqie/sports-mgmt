@@ -34,6 +34,22 @@ function changesOf(row: Row): ActivityChange[] | undefined {
     );
 }
 
+const ORG_ACTED = new Set(["registration.placed", "registration.moved", "registration.removed"]);
+
+/**
+ * 009: the registration details of an entry, from its audit payload snapshot. The org placed, moved or removed it:
+ * the actor is the organization's name, never the admin's (the guardians are not told which admin).
+ */
+function registrationOf(r: Row): ActivityItem["registration"] | undefined {
+  if (!r.action.startsWith("registration.")) return undefined;
+  return {
+    orgName: asText(r.after?.orgName) ?? "",
+    seasonName: asText(r.after?.seasonName) ?? "",
+    divisionName: r.action === "registration.withdrawn" ? null : asText(r.after?.divisionName),
+    fromDivisionName: r.action === "registration.moved" ? asText(r.before?.divisionName) : null,
+  };
+}
+
 /**
  * A child's activity, newest first, keyset-paginated on `(occurred_at, id)`. RLS on `audit.entry` limits it to
  * my active children. The subject's name is the live name when I can still see that adult, else the name
@@ -69,15 +85,18 @@ export async function listActivity(
   const page = rows.slice(0, limit);
   const items: ActivityItem[] = page.map((r) => {
     const changes = changesOf(r);
+    const registration = registrationOf(r);
     return {
       id: r.id,
       at: r.occurred_at.toISOString(),
-      actor:
-        r.actor_kind === "system"
+      actor: ORG_ACTED.has(r.action)
+        ? { kind: "org" as const, name: asText(r.after?.orgName) ?? "" }
+        : r.actor_kind === "system"
           ? { kind: "system" as const }
           : { kind: "adult" as const, name: r.actor_display_name ?? "", isMe: r.is_me },
       action: r.action,
       ...(changes ? { changes } : {}),
+      ...(registration ? { registration } : {}),
       subject: r.subject_name ? { name: r.subject_name } : null,
     };
   });

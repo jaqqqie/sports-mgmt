@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { ActionError } from "@/features/common/errors";
+import { REFUSED } from "@/features/registration/wording";
 import { Button, ConfirmDialog, makeStyles } from "@/ui";
 import { ConflictBanner } from "./ConflictBanner";
 import { seasonsApi } from "./seasonsApi";
@@ -17,6 +18,8 @@ const useStyles = makeStyles((t) => ({ actions: { gap: t.space.sm } }));
 const ERRORS = {
   season_archived: PAGE.seasonArchived,
   season_not_empty: PAGE.seasonNotEmpty,
+  // 009: a season with any registration, active or ended, is archived, not deleted.
+  season_has_registrations: REFUSED.seasonHasRegistrations,
 } as const;
 
 type Asking = "archive" | "delete" | null;
@@ -47,8 +50,12 @@ export function SeasonActions({ orgId, season }: { orgId: string; season: Season
         changedAt: error.editConflict.changedAt,
       });
       cache.conflicted(error.editConflict);
-    } else if (isApiError(error, "season_archived") || isApiError(error, "season_not_empty")) {
-      // The page was stale (a co-admin archived it or added divisions): show what is there now.
+    } else if (
+      isApiError(error, "season_archived") ||
+      isApiError(error, "season_not_empty") ||
+      isApiError(error, "season_has_registrations")
+    ) {
+      // The page was stale (a co-admin archived it, added divisions or a family registered): show what is there now.
       void queryClient.invalidateQueries({ queryKey: queryKeys.season(orgId, season.id) });
     } else {
       onFailure(error);

@@ -1,18 +1,20 @@
 import type { OrgDetail } from "@sm/contracts";
-import { Stack, useRouter, useScrollToTop } from "expo-router";
-import { type ComponentRef, type RefObject, useRef, useState } from "react";
+import { Stack, useFocusEffect, useRouter, useScrollToTop } from "expo-router";
+import { type ComponentRef, type RefObject, useCallback, useRef, useState } from "react";
 import type { ScrollView } from "react-native";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
 import { useOriginBack } from "@/features/notices/useOriginBack";
+import { isLostRegistrationsNotice } from "@/features/registration/wording";
 import { SeasonsCard } from "@/features/seasons/SeasonsCard";
 import { useRoles } from "@/features/staff/useRoles";
 import { staffRowText } from "@/features/staff/wording";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
-import { Button, Card, Heading, ListItem, Screen, Text } from "@/ui";
+import { Banner, Button, Card, Heading, ListItem, Screen, Text } from "@/ui";
 import { ActivityCard, OrgActivityList } from "./ActivityCard";
 import { AdminsCard } from "./AdminsCard";
+import { getGoneNotice, setGoneNotice, useGoneNotice } from "./goneNotice";
 import { InviteRowActions } from "./InviteRowActions";
 import { useOrg } from "./useAdminQueries";
 
@@ -48,6 +50,18 @@ export function OrgPage({ orgId, root = false }: { orgId: string; root?: boolean
   const noFallback = useRef<unknown>(null);
   const rememberOpener = useReturnFocus(noFallback as RefObject<unknown>);
   useRefreshOnFocus(org.refetch);
+  // 009: "You no longer have access to registrations for <org>." after a registrations view sent the admin back here. Shown once:
+  // leaving the page drops it (the other notice kept in this store, "no longer an admin", is Kids' and stays).
+  const lostNotice = useGoneNotice();
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        const current = getGoneNotice();
+        if (current !== null && isLostRegistrationsNotice(current)) setGoneNotice(null);
+      },
+      [],
+    ),
+  );
 
   const data = org.data;
   const sheetInvite = data?.openInvites.find((i) => i.inviteId === sheetInviteId) ?? null;
@@ -58,6 +72,9 @@ export function OrgPage({ orgId, root = false }: { orgId: string; root?: boolean
     <Screen scroll scrollRef={scrollRef}>
       {root ? <StatusBarSpacer /> : null}
       <Stack.Screen options={{ title: data?.name ?? "Organization", ...originBack }} />
+      {lostNotice !== null && isLostRegistrationsNotice(lostNotice) ? (
+        <Banner kind="info" message={lostNotice} />
+      ) : null}
       {org.isError ? <LoadError error={org.error} onRetry={() => void org.refetch()} /> : null}
       {data ? (
         <>

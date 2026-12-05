@@ -1,0 +1,124 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US3-AS1..AS5, FR-016, FR-017, FR-002] a guardian withdraws Sofia before the season starts, an admin removes a duplicate and closes registration, and the link page says closed"
+tags: [registration, us3]
+---
+# Covers: [US3-AS1] Sam withdraws Sofia from Fall 2027: the confirmation question and "The other guardians are told.", then the row leaves the Seasons card; [US3-AS2] a registration in a season that has started
+#   shows "To withdraw, ask Boerne Youth Chargers." and no Withdraw (the second child, Leo's season: started); [US3-AS3] Dana removes a duplicate registration: Remove registration, the confirmation, the view
+#   is replaced by Registrations with the group's heading focused; [US3-AS5] Close registration: the card reads "Closed" with "Closed by an admin", and the link page says "Registration for Fall 2027 is closed."
+#   with no Register buttons.
+# RUNNER: seed: org Chargers (league HCYFL); Ida (harness, second step set up) first admin; Hal (EMAIL2, Hal Admin) co-admin with no second step. "Fall 2027" starts in 60 days with four grade divisions, open;
+# "Fall 2026" started 20 days ago (open too). Sam (EMAIL, harness-created adult, phone) and Priya (harness) are guardians of Sofia and Leo. Sofia is registered in Fall 2027 (5th); Leo is registered in Fall 2026
+# (3rd–4th) and in Fall 2027 (a duplicate of the same child under two records: Leo Two, a second record made by Sam). REG_LINK = Fall 2027's link.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-child.yaml
+    env:
+      CHILD_FIRST: Sofia
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-seasons-heading
+- assertVisible: "Fall 2027 · Boerne Youth Chargers"
+- tapOn:
+    id: child-season-withdraw
+- assertVisible: "Withdraw Sofia from Fall 2027\\?"
+- assertVisible: "The other guardians are told\\."
+- tapOn:
+    id: withdraw-confirm
+- extendedWaitUntil:
+    notVisible:
+      id: child-season-withdraw
+    timeout: 15000
+- assertNotVisible: "Fall 2027 · Boerne Youth Chargers"
+- tapOn: "Back"
+- runFlow:
+    file: _lib/open-child.yaml
+    env:
+      CHILD_FIRST: Leo
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-seasons-heading
+# US3-AS2: the season that has started
+- assertVisible:
+    id: child-season-ask
+    text: "To withdraw, ask Boerne Youth Chargers\\."
+# RUNNER: via the API: Sofia's registration is withdrawn (one registration.withdrawn entry); Priya has a registration_withdrawn notice, Sam none.
+- runFlow:
+    file: _lib/sign-out.yaml
+# RUNNER: session link for $EMAIL2 -> SESSION_LINK
+- runFlow:
+    file: _lib/switch-user.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- tapOn:
+    id: registration-see
+- extendedWaitUntil:
+    visible:
+      id: registrations-season-heading
+    timeout: 15000
+- tapOn:
+    id: registrations-row
+    text: "Leo Two.*"
+- extendedWaitUntil:
+    visible:
+      id: registration-child-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: registration-remove
+- tapOn:
+    id: registration-remove
+- assertVisible: "Remove Leo’s registration for Fall 2027\\?"
+- assertVisible: "The guardians are told\\."
+- tapOn:
+    id: registration-remove-confirm
+# the view is replaced by Registrations, the removed row gone, the group heading focused
+- extendedWaitUntil:
+    visible:
+      id: registrations-season-heading
+    timeout: 15000
+- assertNotVisible: "Leo Two.*"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: registration-card
+    timeout: 15000
+# US3-AS5: close
+- tapOn:
+    id: registration-close
+- assertVisible: "Close registration for Fall 2027\\?"
+- assertVisible: "Families can't register until you open it again\\. Registrations stay\\."
+- tapOn:
+    id: registration-close-confirm
+- extendedWaitUntil:
+    visible:
+      id: registration-status
+      text: "Closed"
+    timeout: 15000
+- assertVisible: "Closed by an admin"
+- runFlow:
+    file: _lib/sign-out.yaml
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/switch-user.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- openLink: ${REG_LINK}
+- extendedWaitUntil:
+    visible:
+      id: signup-closed
+    timeout: 20000
+- assertVisible: "Registration for Fall 2027 is closed\\."
+- assertNotVisible:
+    id: signup-register-${LEO_ID}
+# RUNNER: via the API: the duplicate registration is removed (one registration.removed entry, notices to its guardians), the window is closed with reason admin, the other registrations stay active.
