@@ -219,7 +219,7 @@ describe("[US4-3, FR-012, R4] Remove as <role>", () => {
       channel: "push",
       purpose: "staff_notices",
       granted: true,
-      consentWordingVersion: "push.staff_notices.v1",
+      consentWordingVersion: "push.staff_notices.v2",
     });
     expect(c.status, JSON.stringify(c.body)).toBe(204);
     await w.runDispatcher();

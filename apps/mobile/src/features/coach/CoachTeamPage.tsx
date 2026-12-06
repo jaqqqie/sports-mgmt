@@ -5,11 +5,12 @@ import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { announce } from "@/a11y/announce";
-import { useFocusWhenReady } from "@/a11y/focus";
+import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { ActionError, isNotFound, LoadError } from "@/features/common/errors";
 import { CoachRosterCard } from "@/features/rosters/CoachRosterCard";
+import { ScheduleCard } from "@/features/schedules/ScheduleCard";
 import { Button, Card, ConfirmDialog, Heading, makeStyles, Screen, Text } from "@/ui";
 import { coachApi } from "./coachApi";
 import { postTeamsNotice } from "./teamsNotice";
@@ -30,7 +31,7 @@ const useStyles = makeStyles((t) => ({
 
 /**
  * The coach's read-only team page (US3-3..5, FR-009, FR-018): the division, the season, the team's staff with the caller
- * marked "(you)", the admins by name only, the Roster card (010) and Step down from this team. Focus: the heading.
+ * marked "(you)", the admins by name only, the Schedule card (011), the Roster card (010) and Step down from this team. Focus: the heading.
  * A 404 (an admin removed them, the team ended or was archived) reads the Teams list to pick the message, posts it to the
  * Teams root and goes there with `dismissTo` (spec Navigation).
  */
@@ -46,6 +47,8 @@ export function CoachTeamPage({ teamId }: { teamId: string }) {
   const [confirming, setConfirming] = useState(false);
   const [conflicted, setConflicted] = useState(false);
   useFocusWhenReady(headingRef, detail !== undefined);
+  // 011: after Add practice or an event the Schedule card's heading (or the row) takes focus back; else the page heading.
+  const remember = useReturnFocus(headingRef);
 
   const leave = useCallback(
     (message: string) => {
@@ -164,6 +167,7 @@ export function CoachTeamPage({ teamId }: { teamId: string }) {
               </Text>
             ))}
           </Card>
+          <ScheduleCard scope={{ kind: "teams", teamId }} remember={remember} />
           <CoachRosterCard roster={detail.roster} orgName={detail.org.name} />
           <ActionError
             error={actionError}

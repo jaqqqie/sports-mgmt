@@ -219,3 +219,11 @@ export function conflictText(
 ): string {
   return `${conflictSentence(changedBy, changedAt, now)} ${CONFLICT_NOW}`;
 }
+
+/** 011: the OK-only refusal when a new date range would leave events outside it (contracts "Wording", row "Season events outside"). */
+export const SEASON_EVENTS_OUTSIDE = {
+  title: (n: number, start: string, end: string): string =>
+    `${n} ${n === 1 ? "event falls" : "events fall"} outside ${formatDateRange(start, end)}.`,
+  message: "Move or delete them first.",
+  ok: "OK",
+} as const;

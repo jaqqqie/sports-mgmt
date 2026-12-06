@@ -1,0 +1,169 @@
+# Research: 011, schedules
+
+Facts (F) were read on 2026-12-06 on branch `011-schedules` (main at 40612af, migrations through 66). The local stack was not started (this stage writes documents only), so function bodies were read from the **latest migration that defines each function** (search for `function <schema>.<name>(` across `supabase/migrations`, highest number wins). That is what `pg_get_functiondef` returns after a reset at 66. The DB lane re-checks each body against `pg_get_functiondef` before copying (plan Risk R1). Decisions (R) follow.
+
+## Facts
+
+- **F1. Permissions by role only** (M38, M41, M65): `app.role_permission(role_key, permission_key)`, pk `(role_key, permission_key)`, select policy `using (true)` for `authenticated` (M42). Readers in live bodies:
+  - `authz.my_org_ids_with`, `my_org_ids_holding`, `has_permission`, `holds_permission`, `my_admin_area_org_ids(_mfa)`, `my_team_ids_with` (all M41); `authz.my_league_ids_with`, `my_league_ids_holding`, `my_league_area_ids` (M59);
+  - `app.role_is_admin` (M41), `app.role_holds_permission` (M44), `app.default_league_invite_role` (M60), `app.assert_role_definitions` (M65), `ops.role_definition_json` (M38), `ops.define_role` (M60);
+  - API: `apps/api/src/db/queries/staff.ts:50` (the roles list, `RoleDefinition.permissions`).
+- **F2. Positions** (M36, M40): `app.team_position` = `head | assistant`. `app.team_assignment.position` is null exactly when the role has no positions (`role.head_label` null). One active head per team and role (`team_assignment_one_head`). `authz.my_team_ids_with(p)` (M41) joins `role_permission` on the membership's role and ignores the position.
+- **F3. Org dates** (M29, ADR 0013): `app.org_time_zone(org)` returns `'America/Chicago'` (stable, not definer); `app.org_today(org, at)` is definer. No function maps a local date and time to an instant yet.
+- **F4. Postgres and clock changes** (PostgreSQL 17 docs, "Handling of Invalid or Ambiguous Timestamps", read 2026-12-06): `timestamp at time zone 'America/Chicago'` never fails. A time in the spring gap is read as standard time (2:30 AM becomes 3:30 AM CDT). A time in the repeated autumn hour is also read as standard time, which is the **second** of the two. The spec wants the gap refused and the **first** of the two, so neither is Postgres's default.
+- **F5. Notices** (M05, M17, M37, M66): `app.notice(id, recipient_adult_id, kind, audience, child_id, invite_id, audit_entry_id, params, created_at, read_at, organization_id, admin_invite_id, team_id)`, with a CHECK refusing contact and birth-date keys in `params`. `app.notify` (M66) inserts one guardian notice and its outbox rows and checks a key whitelist. `app.notify_staff` (M44) calls `notify_admin` and then sets `organization_id` and `team_id`. `app.notify_guardians` (M10) loops `notify` per active guardian. Nothing marks a notice urgent.
+- **F6. Purpose and consent at send** (M57, M44, M52): `app.notice_purpose(kind)` = `staff\_%` → `staff_notices`, `admin\_%` or three org/league kinds → `admin_notices`, **else** `guardian_notices`. `app.dispatch_claim(limit)` (M44) returns `(outbox_id, expo_push_token, notice_id, consent_granted, notice_kind)`. It sends when the latest `consent_event` for (adult, push, purpose, installation) is granted. **It does not look at `wording_version`.** `app.record_consent_for` (M52) accepts `push.staff_notices.v1`, `push.staff_notices.invite.v1` and `push.staff_notices.invite_org.v1` for `staff_notices`.
+- **F7. The staff alerts ask on the phone**: `TeamsGate.tsx` shows `StaffNotificationsPrompt` (variant `teams`, wording `push.staff_notices.v1`) when the phone's per-adult flag `ADULT_KEYS.staffPushPromptAnswered` isn't `"true"`; `admin-invite/accept.tsx` shows variant `invite` (`push.staff_notices.invite.v1`) and sets the same flag. The Account switch records variant `teams`. The texts are in `features/coach/wording.ts` (`TEAMS_PROMPT`, `INVITE_ALERTS_PROMPT`, `ACCOUNT.staffNoticesHint`); none names schedules.
+- **F8. Push** (`apps/api/src/push/build-message.ts`, `packages/contracts/src/push.ts`): `PushMessage` is a strict object with `to, title, body, data, sound, priority, ttl, channelId`. `pushBodyFor(kind)` gives a staff kind its `STAFF_PUSH_BODIES` entry, every other kind `PUSH_BODY`. `expo-server-sdk` is 8.0.0 (`node_modules/expo-server-sdk/build/ExpoClient.d.ts`): `ExpoPushMessage.interruptionLevel?: 'active' | 'critical' | 'passive' | 'time-sensitive'`. Expo's docs (read 2026-12-06) mark it "iOS Only", matching `UNNotificationInterruptionLevel`. On iOS a time-sensitive notification needs the app's `com.apple.developer.usernotifications.time-sensitive` entitlement. `apps/mobile/app.config.ts` sets no such entitlement. Its `personal` variant strips paid entitlements with `withoutPaidEntitlements`.
+- **F9. Activity list** (`apps/api/src/db/queries/notices.ts`, `app/(tabs)/activity/index.tsx`): keyset pagination on `(created_at, id)` desc. `toItem` checks `STAFF_KINDS` (an explicit set) first. Otherwise `is_org_admin && organization_id` gives `admin_org` **before** `child`. A new staff kind left out of `STAFF_KINDS`, on a notice with `organization_id` set, would open the org page for a coach who is also an admin. Rows show the sentence and the time only (no child name).
+- **F10. Team and season commands** (latest bodies): `update_team`, `archive_team`, `delete_team` (M66) check the version, then archived season and team, then `SM046 team_has_players`. `delete_team` then checks `SM032 team_has_staff`. `update_season` (M44) has no check on anything inside the season beyond `assert_season_dates`. `delete_season` (M63) refuses divisions (`SM027`) and registrations (`SM045`). `remove_division` refuses teams (`SM029`). The next free error code is `SM047`.
+- **F11. Audit** (M06, M17, M26, M31, M59, M65): `audit.entry` has `organization_ids uuid[]` (GIN), `season_id`, `division_id`, `team_id`, `child_id`, `league_ids`. It has no column naming a list of subjects. `entry_action_check` was last re-created in M65. `audit_entry_select` (M63) gates `registration%` actions on `registrations.read`. Every other org action is readable by `activity.read` holders. The org activity API (`admin.ts`) shows only `KNOWN_ACTIONS` (from `ORG_AUDIT_ACTIONS`) and branches on `startsWith("team.")` and `startsWith("season.")`, which `team_event.*` doesn't match.
+- **F12. Mobile routes**: the coach team page is a file route `app/(tabs)/teams/[teamId].tsx`, so it has no child routes. The admin team page is `…/teams/[teamId]/index.tsx` with `add-players`, `add-staff` and `edit` beside it. Full-screen pages are declared in the tab's `_layout.tsx` from the start (010 F10, 004 T035). `src/ui/DateField.tsx` wraps `@react-native-community/datetimepicker` 9.2.1 (004) in date mode. `features/common/format.ts` avoids `Intl` (ADR 0013).
+- **F13. Refusal dialogs**: `features/rosters/TeamHasPlayersDialog.tsx` (an OK-only `ConfirmDialog`) is used by `features/teams/TeamForm.tsx` for `team_has_players`, beside 006's `DeleteRefused` for `team_has_staff`. `api/client.ts` copies `staffCount`, `registrationCount` and `playerCount` from the error body onto `ApiError`.
+- **F14. Pins of the coach role description** (repo grep for "Sees only the teams they coach"):
+  - the current text ("…and each player's name, grade and age. Play counts come later."): `supabase/tests/database/024_role_invariants.sql:83`, `apps/api/test/integration/staff-invite.test.ts:87`, `apps/mobile/test/office-support.ts:106`, `apps/mobile/test/screens/{staff-invite-step2:59, staff-invite-step1:49 and 146, staff-page:89}.test.tsx`;
+  - fixtures with a short made-up text ("Sees only the teams they coach."), which don't pin the data: `apps/mobile/test/screens/{staff-member:59, team-page:52, staff-picker:58, coach-sheet:50, office-invite-accept:83}.test.tsx`, `apps/mobile/test/fake-api/rosters.ts:212`.
+  - No e2e flow pins it.
+- **F15. Test worlds**: pgTAP `tests.seed_all_010()` = 009's world (Chargers and Mustangs in leagues, standalone Wimberley; "Reg Fall" from today + 60 to today + 150) + `seed_rosters()` (Chargers Reg Fall `3rd–4th Navy` with luis head and kendra assistant, `3rd–4th Gold` with ray head and ida assistant, `3rd–4th White`, `5th Navy`; C1 on Navy and on Wimberley's `3rd–4th Wim`; C4 on Gold; C3 on Mustangs' `8U Reg`). The isolation matrix (`030`) uses `seed_world()` only: 26 personas × 36 relations × 4 = 3744 cells; `permission | role_permission` read `14 | 17`. API: `_roster-util.ts` `rosterWorld` (009's `regWorld` plus teams); `rosters-isolation.test.ts` builds three orgs (hal's Chargers, the Mustangs in another league, standalone Wimberley) with a coach, registrar, treasurer and league admin.
+- **F16. Example dates** (computed, not from the canvas): Tue Sep 7 – Thu Nov 11, 2027, Tuesdays and Thursdays = 20 dates. Nine Saturdays Sep 11 – Nov 6. Navy on Mon Sep 6: 20 + 9 = 29 to come, less the cancelled Sep 9 = **28 · 9 games** (SC-004). Nov 7, 2027 is the autumn change (first Sunday in November). Shortening Fall 2027 to Nov 7 leaves Navy's Tue Nov 9 and Thu Nov 11 outside (US6-3).
+
+## Decisions
+
+- **R1. Position permissions are a second link table, `app.role_position_permission(role_key, position, permission_key)`** (plan gate Q1 covers the labels, not this shape). New ADR 0017.
+  - **Read by `authz.my_team_ids_with` only.** It becomes "teams I'm actively assigned to through a role that holds the permission, **or whose position on that team holds it**". Org-wide helpers don't read it, so a position permission can never grant anything org-wide (by design, pinned by a test).
+  - `assert_role_definitions` allows rows only for a team-scoped role with positions, only for `teams`-area permissions, never for `own_teams.read` (the Teams tab's definition of a coach stays role-wide), and checks MFA the same way.
+  - Operator writes: a new `ops.define_role_positions(role, head[], assistant[])`. `ops.role_definition_json` adds `positionPermissions` only when the role has any, so every existing role's audit payload stays byte-identical. `ops.define_role` is re-created so its "unchanged?" comparison includes that key.
+  - **Alternatives**:
+    - (a) A nullable `position` column on `role_permission`. It changes the primary key, and every one of F1's 14 readers would need `and position is null`, or a head-only row would grant org-wide. That is a silent privilege bug for each reader a later slice adds.
+    - (b) A new role "head coach". The head's place is a position on one team, not a role: a coach is head of one team and assistant of another under one membership (ADR 0015), and a role change would need an invite.
+    - (c) Check `position = 'head'` in the practice commands. That is code, not data, so FR-008 fails.
+- **R2. Four permission labels** (plan gate Q1):
+  - `schedules.read` (admin area, MFA): every team schedule of the org, the season schedule, an event's History;
+  - `schedules.manage` (admin area, MFA): add, change, cancel, delete any event;
+  - `own_team_schedules.read` (teams area): my own teams' schedules;
+  - `own_team_practices.manage` (teams area): practices of my own teams.
+  - Grants: org admin gets the first two, and the coach role gets `own_team_schedules.read`. The head position of the coach role gets `own_team_practices.manage`.
+  - Registrar, treasurer and league admin get nothing.
+  - Admins aren't given `own_team_*`: an admin who coaches (Marcus) holds the coach role too (as 010).
+  - `assert_role_definitions` refuses:
+    - `schedules.manage` without `schedules.read`;
+    - `schedules.read` without `season_setup.read` (the views hang off the season and team pages);
+    - `own_team_schedules.read` without `own_teams.read`;
+    - `own_team_practices.manage` (role-wide or by position) without `own_team_schedules.read` held role-wide.
+  - **Alternatives**:
+    - Three labels, with admins reading under `schedules.manage`. That gives up a read-only schedule role (an office role that checks the schedule), and labels can't be dropped later.
+    - Reuse `season_setup.read` for reads. The registrar and treasurer hold it, so they would see schedules (spec Edge Cases says no).
+- **R3. One table, `app.team_event`, with the local date and times as the truth, and instants derived by a trigger.**
+  - Columns `event_date date`, `start_time`, `end_time`, `arrive_time time(0)`.
+  - `starts_at` and `ends_at timestamptz` are set by a BEFORE trigger through `app.org_local_instant(org, date, time)`. A generated column can't call the stable `org_time_zone`.
+  - A 6:00 PM practice keeps 6:00 PM across Nov 7 (SC-007), because the wall time is what's stored. The instants serve "to come", "ended", urgency and ordering.
+  - When a per-org zone arrives (ADR 0013), the trigger recomputes on any update. A zone change needs a one-off recompute of that org's rows (noted in the ADR amendment).
+- **R4. `app.org_local_instant` refuses the gap and picks the first of a repeated hour** (F4).
+  - `v := (date + time) at time zone tz`.
+  - If `(v at time zone tz) <> date + time`, the time doesn't exist: return null, and the command raises `SM009` `<field>:nonexistent`.
+  - Else if `((v - 1 hour) at time zone tz) = date + time`, return `v - 1 hour` (the first, daylight-time reading).
+  - Else return `v`.
+  - A one-hour shift is right for every US zone. A zone with a 30-minute shift (Lord Howe) would need the offset difference; noted in ADR 0013, since no org uses one.
+- **R5. "Ended" and "to come" use the server clock** (ADR 0013): an event has ended when `ends_at <= now()`, and is to come otherwise, which includes one in progress (so lightning can cancel a practice that has started). Every read takes `p_at timestamptz default now()` so pgTAP can fix the clock. The API reads `org_today` once per request and sends `today` for the app's week labels.
+- **R6. Delete is a hard delete; the audit entry keeps the event** (FR-007).
+  - The row goes, `notice.team_event_id` is set null by its FK, and `team_event.deleted` holds every field before.
+  - **Alternative**: a soft delete (`deleted_at`). Every read, count and the team-delete rule would filter it, and the spec says delete is for a mistake.
+  - Consequence: retrying an add after its events were deleted adds them again. That can't come from the app, which makes a new add id per opened form.
+  - Later slices that hang data off an event (attendance, play counts: Principle IV) must refuse a delete once such data exists.
+- **R7. Idempotent adds use one app-supplied `addId` per save** (ADR 0014, extended).
+  - A single add's event id **is** the `addId`. A repeating add's events get server ids and share the `addId`, stored as `team_event.add_id` (indexed).
+  - A replay (any row with that `add_id` in the org) returns those events with `replayed = true` and writes nothing. The same id in another org is `SM009`.
+  - **Alternative**: the app sends N ids for a repeat. It would need to know N before the server's preview, and a retry after the season's dates changed would disagree.
+- **R8. Every count and derived value comes from SQL** (FR-017; 010's lesson: one rule in SQL, no TypeScript copy):
+  - `app.team_event_rows` (internal) derives `ended`, `changed` and `within_day` for every reader;
+  - `team_schedule_counts`, `season_schedule_counts` and `my_child_schedules` (the Next box) are SQL;
+  - urgency is computed in the command and stored on the notice;
+  - the location suggestions are SQL.
+  - **The repeat preview is a server read** (`app.preview_practices`). The app calls it, debounced 300 ms, whenever first date, until date or weekdays change, and the add command generates dates with the same `app.practice_dates`.
+  - **Alternative**: a pure `practiceDates()` in `@sm/domain`, tested against SQL on shared cases. It needs no round trip, but it is a second copy of the rule, which is what 010 removed with `ageOn`. FR-017 names "the repeat preview's '20 practices'" explicitly.
+  - Cost: one small request per change while the form is open; the form needs a connection to save anyway.
+- **R9. "Changed: was …" is stored on the event** as `last_change_at` + `last_change_was jsonb`. The keys are a subset of `date, startTime, endTime, arriveTime, location`, holding the values before the most recent change to any of them.
+  - Opponent, Home/Away and notes changes don't move it. The spec says "date, time or place" in US5-2 and in Key Entities. Opponent and Home/Away changes still send a notice (FR-014).
+  - The read returns it only while the event hasn't ended (US5-2 "until it ends").
+  - **Alternative**: derive it from the audit log at read time. It costs a join on every list read, and guardians and coaches can't read audit.
+- **R10. History is read from the audit log** (Key Entities) through `app.team_event_history(org, event)`, gated on `schedules.read`.
+  - `audit.entry` gains `team_event_ids uuid[]` (GIN), so a repeating add's single entry is found from each of its events.
+  - **Alternative**: a trigger-fed `team_event_change` table, as 010's `team_spot`. That is a second copy of the audit data for one card.
+- **R11. Readers and columns** (feature skill 5c; ADR 0015/0016):
+  - Guardians and coaches are new readers of an org table. They read through definer functions that return exactly FR-009's fields, plus the ids and version the app needs to open and edit: `app.team_schedule(team, past)`, `app.team_event_detail(event)`, `app.my_child_schedules(child)`.
+  - These never return who added, changed or cancelled an event, `add_id`, or timestamps other than the event's own.
+  - The gate is `authz.can_read_team_schedule(team)`, which is true for:
+    - `has_permission(org, 'schedules.read')`;
+    - `team in my_team_ids_with('own_team_schedules.read')` (006's own-team rule: active assignment, team and season not archived);
+    - `team in authz.my_child_team_ids()` (new: teams of my active children's active registrations).
+  - `app.team_event`'s RLS policy is `schedules.read` only. Admins use the same definer reads, so one function derives every value (R8). The admin-only History is a separate read.
+- **R12. Notices: one per save per person, written by one internal function** `app.notify_schedule(...)`. It doesn't touch `app.notify`, whose whitelist and callers stay as they are.
+  - **Guardians**: each active guardian of each child with an active registration on the team. The actor is excluded, and an adult with two children on the team gets one notice. The notice gets `audience 'guardian'`, `organization_id` null, `team_id` and `team_event_id` set, `child_id` = the first of their children on the team (by first name, then id), and `params.childFirstNames` = all of them.
+  - **Coaches**: each adult actively assigned to the team in a role holding `own_team_schedules.read`. The actor and anyone already sent a guardian notice are excluded. The notice gets `audience 'subject'` and `organization_id` set (as 006's staff notices).
+  - **Kinds**: `schedule_event_added|changed|cancelled|removed` for guardians, and `staff_schedule_event_added|changed|cancelled|removed` for coaches. `notice_purpose` sends the first set to `guardian_notices` (its `else`) and the second to `staff_notices` (its `staff\_` prefix), with no change to the function (pinned by test).
+  - **Urgent**: `app.notice.urgent boolean not null default false`. It is true when a change, cancel or delete hits an event whose `starts_at`, before or after, is `<= now() + 24 h`. An add is never urgent.
+- **R13. Coach push consent checks the wording version at send** (FR-016). ADR 0009 is amended.
+  - A new immutable `app.notice_wordings(kind) returns text[]` gives the wording versions that cover a kind: the four staff schedule kinds need `push.staff_notices.v2` or `push.staff_notices.invite.v2`, and every other kind returns null (any version).
+  - `dispatch_claim` is re-created (drop and create; the return type gains `urgent`). It counts a consent as granted only when the latest row is granted **and** its `wording_version` is in that list, when there is one.
+  - A coach on v1 keeps getting 006's pushes, and gets schedule notices in Activity only, until they agree to v2. An opt-out (`granted = false`) stops both, as today.
+  - `record_consent_for` accepts the two new versions.
+  - **Alternative**: a new purpose `team_schedule_notices`. It would mean a second Account switch and a second ask for what the spec makes one wording.
+- **R14. The re-ask** (FR-016, "asked again on the coach's next Teams-tab open"):
+  - The phone keeps the wording version this adult last answered: new key `ADULT_KEYS.staffPushPromptVersion`, beside the existing flag.
+  - `TeamsGate` asks when push is available and that version isn't `push.staff_notices.v2` or `push.staff_notices.invite.v2`. The Account switch records v2 from now on.
+  - Reading: the spec doesn't say whether someone who said "Not now" to v1 is asked again. The plan follows the spec's words: everyone on an older version is asked once (plan gate Q4).
+  - The server stays the authority at send (R13). The phone flag only decides whether to show the ask, as ADR 0009's mirror does.
+- **R15. Time-sensitive push** (FR-015; ADR 0008 amended). `PushMessage` gains `interruptionLevel: "time-sensitive"`, present only when `dispatch_claim` says the notice is urgent; nothing else in the message changes.
+  - iOS needs the entitlement, added in `app.config.ts`. The `personal` variant strips it with the other paid entitlements, which means rebuilding the dev and release clients (release blocker).
+  - Android has no equivalent field. Messages are already `priority: "high"` on the `notices` channel.
+  - The flag tells Apple and Google that the notice is urgent, and nothing more (no names, no team).
+- **R16. Activity: urgent notices stay on top until opened** (FR-015).
+  - `NoticesResponse` gains `pinned`, sent on the first page only: unread urgent notices, newest first, at most 20.
+  - `items` leave out unread urgent notices, so a notice is never listed twice and the keyset cursor stays over one ordered set.
+  - Opening a notice marks it read (`useMarkRead`, unchanged). On the next load it moves to its place by time, still marked "Urgent".
+  - **Alternative**: order the one list by `(urgent and unread) desc, created_at desc`. The cursor then needs a third key, and an opened notice would jump within an already loaded page.
+- **R17. Notice targets computed at read time** (as 006 and 010). New `NoticeTarget` types:
+  - `team_event {teamId, eventId}` and `team_schedule {teamId}` (coach, Teams tab);
+  - `child_event {childId, teamId, eventId}` and `child_schedule {childId, teamId}` (guardian, Kids tab).
+  - A definer helper `app.schedule_notice_target(team, event)` tells whether the event still exists and which child of mine is on the team now (RLS hides `team_event` from these readers).
+  - The order is: the schedule kinds are checked **before** the admin-org branch (F9), so a coach who is also an admin opens the event, not the org page.
+  - A deleted event opens the team schedule. A team I can no longer see gives `none`.
+- **R18. Consistency rules** (FR-012) extend F10's commands. Each refusal names a count, and players come first (US6-1):
+  - `update_team` (division move) and `archive_team`: after `SM046`, a team with any non-cancelled event to come → new `SM047 team_has_events`, detail = that count.
+  - `delete_team`: after `SM046` and before `SM032`, any event at all → `SM047`, detail = the count of all events.
+  - `update_season`: when the start or end date changes and any of the season's events (cancelled and past included) falls outside → new `SM048 season_events_outside`, detail = count.
+  - The FK `team_event → team` (on delete restrict) and the trigger's in-season check are the backstops.
+- **R19. Locks** (ADR 0014, 010's lock order extended):
+  - Admin commands: org row (`require_permission`) → team `for update` → events `for update` in id order.
+  - Head-coach commands: team `for update` (`app.require_team_permission`, new) → events.
+  - Team commands: org → team (unchanged), then they count events.
+  - No path takes the org row after a team row, so there is no cycle. All writes to one team's schedule serialise on the team row. That makes the add replay check and the version checks race-free between an admin and a head coach.
+- **R20. Order of checks in change, cancel and delete**: event exists in the org (`SM023`) → gate and locks → kind for a coach (`SM001`, step 1, right after the permission gate: a coach on a game gets 404 whatever the version or state, so a game's state isn't revealed) → version (`SM022`, detail = event id; version first among the rest, as 010 R6) → season and team archived (`SM026`/`SM030`) → ended (`SM049 event_ended`) → cancelled (`SM050 event_cancelled`; delete allowed) → field validation (`SM009 field:reason`) → unchanged (change only: no write, return the version).
+- **R21. Adding an event that has already ended is refused** (`SM009 date:past` or `firstDate:past`; plan gate Q3). It could never be changed, cancelled or deleted (FR-005), and its notice would announce the past. The spec is silent.
+- **R22. API shape**: separate reads, so that existing whole-object pins don't churn:
+  - `GET …/teams/{teamId}/schedule` (admin), `GET /v1/teams/{teamId}/schedule` (coach) and `GET /v1/children/{childId}/teams/{teamId}/schedule` (guardian) all answer `TeamSchedule`. The admin team page's card, the coach page's card and the full schedules each read their own query.
+  - `GET /v1/children/{childId}/schedules` feeds the Next boxes.
+  - `GET …/seasons/{seasonId}/schedule/summary` feeds the season page's card.
+  - So `SeasonDetail`, `CoachTeamDetail` and `ChildRegistration` don't change: the card hides on a 404, as 010's Roster card does.
+- **R23. Season schedule paging**: keyset pages of 200 on `(starts_at, team name, id)` with `nextCursor`. Team names sort by `lower(name)`, then the raw name, in SQL, and the API returns the filter's team list in that same order, so a day's rows match the filter list (data-model §3.4). No custom collation. The heading counts come from `season_schedule_counts` with the same filters.
+  - A team schedule returns all its events to come (one team, about 30 a season). `?past=true` adds the ended ones.
+  - None of these sizes is measured (plan "Performance").
+- **R24. Coaches don't see who changed an event** (FR-010, US4-5). A coach's 409 carries `changedBy: null` unless it was themselves. 009's `conflictText` already words a null author.
+- **R25. Wording the spec leaves open** (readings, not questions):
+  - The changed notice names the event by its date **before** the change ("changed 3rd–4th Gold's game on Sat, Sep 11: now Sat, Sep 18 (was Sat, Sep 11)").
+  - Each changed field is "now X (was Y)", joined with "; ".
+  - Coach push bodies: "A team event was added.", "A team event was changed.", "A team event was cancelled.", "A team event was removed.", each followed by " Open the app to see it."
+  - The cancel sheet counts exclude the person saving.
+  - History lines are one per save.
+  - All the exact texts are in contracts/api.md "Wording".
+- **R26. Offline**: none in this slice (spec Assumptions). Release blocker 26(c) is widened at wrap-up.
+- **R27. Times and limits**: nothing is copied from an older feature. Configured, not measured: 120 practices per save (spec), 20 pinned notices, a season schedule page of 200, and a 300 ms preview debounce. Measured in stage 6 (plan "Performance").
+
+## Facts added at stage 3 (tasks, 2026-12-06; repo greps, stack not started)
+
+- **F17. authz invariants in `010_catalog_guards.sql`**: `:169-171` pins every `authz` function as STABLE SECURITY DEFINER (`'0/24'`), `:310-319` pins that both `authenticated` and `api_service` can execute every `authz` function (`'0/24'`) and that anon, service_role and sm_operator can't (`'0/72'`), and `:251-260` lists the 24 names and the count. data-model §3.6 grants `authz.can_read_team_schedule` to `authenticated` only and doesn't say it is stable definer, so as written it fails two pins. tasks.md T046 defaults to `stable security definer`, granted to `authenticated, api_service` (tasks.md "Plan inconsistencies" 1).
+- **F18. `ops` functions granted to no role**: `010_catalog_guards.sql:386-392` requires every `ops` function to be executable by `sm_operator`, except `define_role`, `retire_role` and `role_definition_json`. `ops.define_role_positions` (data-model §2.4, granted to no role) must join that exception.
+- **F19. "Doesn't exist" examples that 011 makes exist**: `supabase/tests/database/071_staff_notices.sql:147` uses `push.staff_notices.v2` as an unknown, refused (`SM009`) version; `packages/contracts/test/api.test.ts:435` and `apps/api/test/integration/staff-notices.test.ts:408` use it as a refused (422) version; `packages/contracts/test/errors.test.ts:122` asserts `isSmCode("SM047")` is false. No test names any other new 011 name.
+- **F20. The API refuses v1 staff wordings after 011**: `RecordConsentRequest`'s staff variant is `z.enum([STAFF_PUSH_CONSENT_WORDING_VERSION, STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION, STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION])` (`packages/contracts/src/api/push-registrations.ts:47-57`). With the constants moved to v2 (contracts "Changed schemas"), `POST /v1/consent` with `push.staff_notices.v1` or `invite.v1` answers 422, while `app.record_consent_for` still accepts them. A test that needs a coach on v1 inserts the consent through SQL.
+- **F21. The fake API answers 404 for an unregistered route** (`apps/mobile/test/fake-api/index.ts:154-155`), so screens that start calling the new schedule GETs (team page, coach team page, season page, child page) render as today in existing tests as long as `fake-api/schedules.ts` holds no schedule by default.
+- **F22. Re-ask state on the phone**: the staff ask is skipped on `ADULT_KEYS.staffPushPromptAnswered` in two places, `TeamsGate.tsx` and `app/admin-invite/accept.tsx` (tests `admin-accept-invite.test.tsx:284`, `office-invite-accept.test.tsx:204`). R14 defines the version rule for the Teams tab only; `e2e/flows/coach-notices-01.yaml:89-97` ("Teams doesn't ask again" after "Not now" on the invite ask) holds only if the invite ask stores invite.v2 as the answered version on both answers.

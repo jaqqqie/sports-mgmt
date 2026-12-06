@@ -4,11 +4,26 @@ import { type ComponentRef, createRef, type RefObject, useRef, useState } from "
 import { View } from "react-native";
 import { focusNode } from "@/a11y/focus";
 import { queryKeys } from "@/api/keys";
+import { NextBox, useChildSchedules } from "@/features/schedules/NextBox";
 import { Button, Card, Heading, makeStyles, Text } from "@/ui";
 import { WithdrawDialog } from "./WithdrawDialog";
 import { SEASONS } from "./wording";
 
 const useStyles = makeStyles((t) => ({ row: { gap: t.space.xs }, rows: { gap: t.space.md } }));
+
+/** The Next box of a row, from the child's schedules answer by `registrationId` (no item, no box). */
+function NextBoxFor({
+  childId,
+  registrationId,
+  schedules,
+}: {
+  childId: string;
+  registrationId: string;
+  schedules: ReturnType<typeof useChildSchedules>;
+}) {
+  const item = schedules?.items.find((x) => x.registrationId === registrationId);
+  return item ? <NextBox childId={childId} item={item} /> : null;
+}
 
 type ButtonRef = RefObject<ComponentRef<typeof Button> | null>;
 
@@ -16,7 +31,7 @@ type ButtonRef = RefObject<ComponentRef<typeof Button> | null>;
  * The Seasons card on the child page (G2; FR-016): each active registration, newest season first: season and org, the division
  * or "Needs a division", who registered and when, the team and its coaches by name (010) or "Team not assigned yet", and Withdraw until the season's start date (the API's
  * `can.withdraw`), then "To withdraw, ask <org>.". Withdraw asks first (focus: the question); Cancel returns focus to the button,
- * and a withdrawal refetches and focuses the card's heading (the page's heading when no card is left).
+ * and a withdrawal refetches and focuses the card's heading (the page's heading when no card is left). 011: a row with a team also holds its Next box.
  */
 export function SeasonsCard({
   child,
@@ -33,6 +48,7 @@ export function SeasonsCard({
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
   const buttons = useRef(new Map<string, ButtonRef>());
   const [asking, setAsking] = useState<ChildRegistration | null>(null);
+  const schedules = useChildSchedules(child.id);
   const buttonRef = (id: string): ButtonRef => {
     let ref = buttons.current.get(id);
     if (!ref) {
@@ -66,6 +82,9 @@ export function SeasonsCard({
                   {SEASONS.staff(g)}
                 </Text>
               ))}
+            {i.team ? (
+              <NextBoxFor childId={child.id} registrationId={i.id} schedules={schedules} />
+            ) : null}
             {i.can.withdraw ? (
               <Button
                 ref={buttonRef(i.id)}

@@ -1,0 +1,26 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (011). Needs env FIELD (a TimeField's testID, e.g. add-event-start) and TIME24 (24-hour "HH:MM", e.g. "18:00"). Starts on a form with the
+# field visible; ends on the same form with the sheet closed and the time set. The e2e build swaps the time wheels for a text box (`<FIELD>-text`,
+# apps/mobile/src/ui/timePickerBody.e2e.tsx), as 004 does for DateField; the real wheels are checked by hand in the recorded pass (release blocker 27(a)).
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: ${FIELD}
+- tapOn:
+    id: ${FIELD}
+- extendedWaitUntil:
+    visible:
+      id: ${FIELD}-text
+    timeout: 10000
+- tapOn:
+    id: ${FIELD}-text
+- eraseText: 8
+- inputText: ${TIME24}
+- hideKeyboard
+- tapOn:
+    id: ${FIELD}-done
+- extendedWaitUntil:
+    notVisible:
+      id: ${FIELD}-sheet
+    timeout: 10000

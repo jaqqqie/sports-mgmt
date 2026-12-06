@@ -603,6 +603,91 @@ export class Harness {
     return { id };
   }
 
+  // ---------- 011: schedules (through the public admin API, as the phone does) ----------
+
+  /** `p` adds games or practices to the team (`POST …/teams/{id}/events`, 201). `req` is `AddEventsRequest` without `addId`. Returns the new events' ids. */
+  async addEventsAs(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    teamId: string,
+    req: Record<string, unknown>,
+  ): Promise<string[]> {
+    const r = await p.post<{ eventIds: string[] }>(
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}/teams/${teamId}/events`,
+      { addId: randomUUID(), ...req },
+    );
+    if (r.status !== 201) throw new Error(`add events answered ${r.status}`);
+    return r.body.eventIds;
+  }
+
+  /** The event's current version (`GET …/events/{id}`, `EventDetail.event.version`). */
+  async eventVersion(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    teamId: string,
+    eventId: string,
+  ): Promise<number> {
+    const r = await p.get<{ event: { version: number } }>(
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}/teams/${teamId}/events/${eventId}`,
+    );
+    if (r.status !== 200) throw new Error(`event read answered ${r.status}`);
+    return r.body.event.version;
+  }
+
+  /** `p` changes the event at its current version (`PATCH …/events/{id}`; `patch` is `EventPatch`, e.g. `{ startTime: "09:00" }`). */
+  async changeEventAs(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    teamId: string,
+    eventId: string,
+    patch: Record<string, unknown>,
+  ): Promise<void> {
+    const expectedVersion = await this.eventVersion(p, orgId, seasonId, teamId, eventId);
+    const r = await p.call(
+      "PATCH",
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}/teams/${teamId}/events/${eventId}`,
+      { expectedVersion, patch },
+    );
+    if (r.status !== 200) throw new Error(`change event answered ${r.status}`);
+  }
+
+  /** `p` cancels the event at its current version (`POST …/events/{id}/cancel`); `reasonText` only with reason `other`. */
+  async cancelEventAs(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    teamId: string,
+    eventId: string,
+    reason: "weather" | "lightning" | "heat" | "field_closed" | "other",
+    reasonText: string | null = null,
+  ): Promise<void> {
+    const expectedVersion = await this.eventVersion(p, orgId, seasonId, teamId, eventId);
+    const r = await p.post(
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}/teams/${teamId}/events/${eventId}/cancel`,
+      { expectedVersion, reason, reasonText },
+    );
+    if (r.status !== 200) throw new Error(`cancel event answered ${r.status}`);
+  }
+
+  /** `p` deletes the event at its current version (`POST …/events/{id}/delete`, 204). */
+  async deleteEventAs(
+    p: Persona,
+    orgId: string,
+    seasonId: string,
+    teamId: string,
+    eventId: string,
+  ): Promise<void> {
+    const expectedVersion = await this.eventVersion(p, orgId, seasonId, teamId, eventId);
+    const r = await p.post(
+      `/v1/admin/orgs/${orgId}/seasons/${seasonId}/teams/${teamId}/events/${eventId}/delete`,
+      { expectedVersion },
+    );
+    if (r.status !== 204) throw new Error(`delete event answered ${r.status}`);
+  }
+
   /** The team's current version, read from the season (teams ride inside `SeasonDetail`). */
   private async teamVersion(
     p: Persona,

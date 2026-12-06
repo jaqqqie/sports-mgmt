@@ -4,7 +4,7 @@ import { ADULT_KEYS, setAdultSecure } from "@/auth/secure-storage";
 import { currentAdultId } from "@/auth/session";
 import { AlertText } from "@/features/common/errors";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
-import { recordStaffNoticesConsent } from "@/push/registration";
+import { recordStaffNoticesConsent, STAFF_CONSENT_VERSIONS } from "@/push/registration";
 import { Button, Heading, Screen, Text } from "@/ui";
 import {
   ALERTS_PROMPT,
@@ -14,10 +14,14 @@ import {
 } from "./wording";
 
 /** Remember on this phone that this adult has answered, yes or no (asked once per adult per phone; plan D19). */
-async function markAnswered(): Promise<void> {
+async function markAnswered(variant: Variant): Promise<void> {
   const adult = await currentAdultId();
-  if (adult) await setAdultSecure(ADULT_KEYS.staffPushPromptAnswered, adult, "true");
+  if (!adult) return;
+  await setAdultSecure(ADULT_KEYS.staffPushPromptAnswered, adult, "true");
+  await setAdultSecure(ADULT_KEYS.staffPushPromptVersion, adult, STAFF_CONSENT_VERSIONS[variant]);
 }
+
+type Variant = "invite" | "invite_org" | "teams";
 
 const COPY = {
   invite: { ...INVITE_ALERTS_PROMPT, allow: TEAMS_PROMPT.allow, notNow: TEAMS_PROMPT.notNow },
@@ -34,17 +38,17 @@ const ID_PREFIX = { invite: "invite", invite_org: "invite", teams: "teams" } as 
 
 /**
  * The staff-alerts ask (FR-025, Principle VII; plan D19), one component in two places. Variant `invite` is shown on the
- * acceptance screen right after a coach invitee taps Accept (wording `push.staff_notices.invite.v1`; `invite_org` after an org-wide role's Accept, `push.staff_notices.invite_org.v1`, no teams); variant `teams` is
- * the fallback on the first Teams-tab open (`push.staff_notices.v1`). Says what is sent before the phone's own permission
+ * acceptance screen right after a coach invitee taps Accept (wording `push.staff_notices.invite.v2`; `invite_org` after an org-wide role's Accept, `push.staff_notices.invite_org.v1`, no teams); variant `teams` is
+ * the fallback on the first Teams-tab open (`push.staff_notices.v2`). Says what is sent before the phone's own permission
  * is asked, then records the answer under purpose `staff_notices`. Either answer marks the adult as asked on this phone
- * (`ADULT_KEYS.staffPushPromptAnswered`) and calls `onDone`; a failed "Turn on alerts" stays here with an error so the
+ * (`ADULT_KEYS.staffPushPromptAnswered`) and stores the wording version they answered (`staffPushPromptVersion`) and calls `onDone`; a failed "Turn on alerts" stays here with an error so the
  * person can try again. The caller shows this only when push is available. Focus: the heading.
  */
 export function StaffNotificationsPrompt({
   variant,
   onDone,
 }: {
-  variant: "invite" | "invite_org" | "teams";
+  variant: Variant;
   onDone: () => void;
 }) {
   const headingRef = useRef(null);
@@ -55,7 +59,7 @@ export function StaffNotificationsPrompt({
   const prefix = ID_PREFIX[variant];
 
   const finish = async () => {
-    await markAnswered();
+    await markAnswered(variant);
     onDone();
   };
 

@@ -12,8 +12,10 @@ import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
 import { RegistrationCard } from "@/features/registration/RegistrationCard";
 import { CARD as REGISTRATION } from "@/features/registration/wording";
+import { SeasonScheduleCard } from "@/features/schedules/SeasonScheduleCard";
 import { Button, Card, Heading, ListItem, Screen, Text } from "@/ui";
 import { SeasonActions } from "./SeasonActions";
+import { useSeasonNotice } from "./seasonNotice";
 import { useSeason } from "./useSeasonQueries";
 import { formatDateRange, PAGE, SPORT_LABELS } from "./wording";
 
@@ -23,12 +25,13 @@ import { formatDateRange, PAGE, SPORT_LABELS } from "./wording";
  * replaced by the limit text). Rows open the division page (archived seasons too); the Divisions card starts with the team count line.
  * `useSeason` turns a 410 into "This season was deleted." and the org page. Focus: the name heading.
  * Edit/Archive/Restore/Delete live in `SeasonActions`. 009: the Registration card (when the caller may read registrations) sits
- * between the as-of line and the divisions, and each division row adds "N registered"; closing the registration sheet focuses
+ * between the as-of line and the divisions, the Schedule card (011; hidden without schedule access) after it, and each division row adds "N registered"; closing the registration sheet focuses
  * the card's status (`useReturnFocus`, nothing remembered: focus is left alone on every other return).
  */
 export function SeasonPage({ orgId, seasonId }: { orgId: string; seasonId: string }) {
   const router = useRouter();
   const season = useSeason(orgId, seasonId);
+  const notice = useSeasonNotice(seasonId);
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
   useFocusWhenReady(headingRef, season.isSuccess);
   useRefreshOnFocus(season.refetch);
@@ -56,6 +59,15 @@ export function SeasonPage({ orgId, seasonId }: { orgId: string; seasonId: strin
               </Text>
             </Card>
           ) : null}
+          {notice ? (
+            <Text
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+              testID="season-page-notice"
+            >
+              {notice}
+            </Text>
+          ) : null}
           <Text testID="season-meta">
             {`${SPORT_LABELS[s.sport]} · ${formatDateRange(s.startDate, s.endDate)}`}
           </Text>
@@ -73,6 +85,7 @@ export function SeasonPage({ orgId, seasonId }: { orgId: string; seasonId: strin
               rememberOpener={rememberOpener}
             />
           ) : null}
+          <SeasonScheduleCard orgId={orgId} seasonId={seasonId} remember={rememberOpener} />
           <Card testID="season-divisions-card">
             <Heading level="heading">{PAGE.divisions}</Heading>
             {divisions.length > 0 ? (

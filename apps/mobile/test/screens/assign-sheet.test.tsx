@@ -4,7 +4,6 @@
  * Wording (contracts/api.md "Wording"): title `Put <First Last> on` (focus); one row per active team `<team> · <n> players`; `Cancel`. Tapping a team saves at once: the sheet closes,
  * the row leaves the card, the team's count goes up, and `<First Last> is on <team>.` is announced. 409 shows 009's conflict sentence and the current state.
  * Test ids proposed: assign-sheet, assign-sheet-title, assign-sheet-team-<teamId>, assign-sheet-cancel, division-assign-<registrationId>, division-noteam-conflict.
- * Excluded from jest and tsc until T028 lands the sheet.
  */
 import { describe, expect, it } from "@jest/globals";
 import { userEvent } from "@testing-library/react-native";

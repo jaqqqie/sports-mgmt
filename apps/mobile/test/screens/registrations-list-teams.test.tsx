@@ -8,7 +8,6 @@
  * Data: `fake-api/rosters.ts` (SC-004: 38 registered, 9 with no team = 2 need a division + 3 in 3rd–4th + 4 in K–2nd).
  * Test ids: 009's registrations-season-heading, registrations-total, registrations-group-heading, registrations-row, registrations-show-all, plus
  * registrations-filter-all and registrations-filter-none.
- * Excluded from jest and tsc until T030 lands the filters.
  */
 import { describe, expect, it } from "@jest/globals";
 import { userEvent } from "@testing-library/react-native";

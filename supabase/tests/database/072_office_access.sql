@@ -9,7 +9,7 @@
 -- Hand-computed counts (Fall 2027 world, 004/005 seeds): seasons Chargers 3 (Fall 2026 archived, Spring 2027 Flag, Fall 2027) + Mustangs 1 + Rams 1 = 5;
 --   divisions Chargers 2 (Fall 2026) + 2 (Fall 2027 copy) + Mustangs 1 (8U) + Rams 1 (Mini) = 6; teams Chargers 4 (K–2nd Navy, 3rd–4th Navy, Gold, White) + Mustangs 1 + Rams 1 = 6.
 begin;
-select plan(101);
+select plan(103);
 
 select tests.seed_world_or_diag();
 select tests.seed_office_or_diag();
@@ -324,6 +324,8 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                           and p.proname !~ '^(notify_|write_|org_t|require_permission$)' and p.proname !~ '_in_org$'
                           and p.proname !~ '^(season_registration_rows|registration_for_org|registration_guardians_for_org)$'   -- 009: reads, zero rows for non-readers (080, 083)
                           and p.proname !~ '^(set_registration_team|add_registrations_to_team|season_roster_counts)$'   -- 010: refused for priya and tom in Part 3 below; the count is a read (zero rows, 088)
+                          and p.proname !~ '^(add_team_events|change_team_event|cancel_team_event|delete_team_event|preview_practices|schedule_locations|season_schedule|season_schedule_counts|team_event_history)$'   -- 011: refused for priya and tom in Part 4 below (change, cancel and delete in 090)
+                          and p.proname !~ '^(org_local_instant|schedule_event_open|schedule_fields)$'   -- 011: internal helpers, granted to no role
                           and p.proname not in (select substring(sql from 'app\.([a-z_]+)\(') from tests.g72_cmds())$$), '<none>',
   '[SC-003] every app function that takes an org (except notice and audit helpers) is in the refused list above: "cover every existing org-data write"');
 select is(tests.q($$select count(*) from pg_proc where pronamespace = 'app'::regnamespace and proname = 'remove_person_from_staff'$$), '1', '[FR-013, data-model §3.2] the new command exists');
@@ -358,6 +360,19 @@ select is(tests.q_as('priya', $$select count(*) from app.my_team_roster(tests.te
   '[FR-010, 007] priya is also an assistant coach of K–2nd Navy: through THAT role she reads its roster (empty here): her registrar role adds nothing, her coach role gives the coach read');
 select is(tests.q_as('priya', $$select count(*) from app.season_roster_counts(tests.org_id('Chargers'), tests.season_id('Chargers', 'Fall 2027'))$$) || '/' || tests.q_as('tom', $$select count(*) from app.season_roster_counts(tests.org_id('Chargers'), tests.season_id('Chargers', 'Fall 2027'))$$), '0/0',
   '[FR-010, spec Edge Cases] the registrar and the treasurer get no roster counts (no registrations.read)');
+
+select is(tests.q($$select pg_get_function_result('app.dispatch_claim(integer)'::regprocedure) ~ 'urgent boolean\)$'$$), 'true', '[011 §3.5, R15] the claim result ends with the urgent column');
+
+-- ---------------------------------------------------------------------------------------------------------
+-- Part 4 (011, FR-008): the office roles get nothing from schedules (data-model 011 §8; 090 has the event-bound commands on a world with events)
+-- ---------------------------------------------------------------------------------------------------------
+select is(tests.err_as('priya', $$select * from app.add_team_events(tests.org_id('Chargers'), gen_random_uuid(), 'org', gen_random_uuid(), '{}'::jsonb, null)$$) || '/'
+          || tests.err_as('tom', $$select * from app.add_team_events(tests.org_id('Chargers'), gen_random_uuid(), 'org', gen_random_uuid(), '{}'::jsonb, null)$$) || '/'
+          || tests.err_as('priya', $$select * from app.team_event_history(tests.org_id('Chargers'), gen_random_uuid())$$) || '/'
+          || tests.err_as('tom', $$select * from app.team_event_history(tests.org_id('Chargers'), gen_random_uuid())$$) || '/'
+          || tests.err_as('priya', $$select * from app.season_schedule_counts(tests.org_id('Chargers'), tests.season_id('Chargers', 'Fall 2027'), null, null)$$) || '/'
+          || tests.err_as('tom', $$select * from app.season_schedule(tests.org_id('Chargers'), tests.season_id('Chargers', 'Fall 2027'), null, null, false, null, null, null, 10)$$),
+  'SM001/SM001/SM001/SM001/SM001/SM001', '[FR-008, SC-005] the registrar and the treasurer hold neither schedules.manage nor schedules.read: the add, the History and the season schedule are refused (SM001)');
 
 select * from finish();
 rollback;

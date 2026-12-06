@@ -1,0 +1,198 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US3-AS1, AS2, AS3, AS4, AS5, AS6] an admin moves a practice's start, cancels it for lightning (Urgent) and deletes another practice"
+tags: [schedules, us3]
+---
+# Covers: [US3-AS1] the event page of a practice to come: Edit event, Cancel event and Delete, and the History card (admin only) with the add; [US3-AS2] Edit event: no Game/Practice, the start moved 30 minutes later, back on the event page
+#   with the new time and "Changed: was <old start>" and a second History row; [US3-AS3, AS6] Cancel event: the sheet asks "Cancel <day>'s practice?", shows the audience and "Urgent: it's within 24 hours" (the practice starts within 24 hours),
+#   Lightning, "Cancel practice and tell families"; [US3-AS4] the event page says "Cancelled · Lightning", only Delete is left, and the team page's row says it too; [US3-AS5] Delete on the other practice asks "Delete this practice?", and after the
+#   confirm the row is gone. The announcements ("Saved.", "Deleted.") are spoken, not drawn: the mobile tests cover their text.
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; Hal (EMAIL, Hal Admin) co-admin with no second step. "Fall 2027" STARTS TODAY (four grade divisions, registration open) with the teams
+#   3rd–4th Navy, Gold, White and K–2nd Navy. Luis Ortega (harness) is head coach and Priya Ortega (harness) the guardian of Ava Nguyen, on 3rd–4th Navy. Practice A (A_ID) on Navy starts within 24 hours of the seed (about two hours on, two hours long,
+#   from the org clock; OLD_START is its start's text); practice B (B_ID) is three days on. NEW_TIME24 (24-hour HH:MM), NEW_START_TEXT: A's start 30 minutes later.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "3rd.4th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: "3rd.4th Navy.*"
+- tapOn:
+    id: division-team-row
+    text: "3rd.4th Navy.*"
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+# US3-AS1: practice A's page
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-row-${A_ID}
+- tapOn:
+    id: schedule-row-${A_ID}
+- extendedWaitUntil:
+    visible:
+      id: event-title
+    timeout: 15000
+- assertVisible:
+    id: event-title
+    text: "Practice"
+- assertVisible:
+    id: event-edit
+- assertVisible:
+    id: event-cancel
+- assertVisible:
+    id: event-delete
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: history-heading
+- assertVisible:
+    id: history-card
+- assertVisible:
+    id: history-row-0
+    text: ".*added it.*"
+# US3-AS2: Edit event, the start 30 minutes later
+- scrollUntilVisible:
+    direction: UP
+    centerElement: true
+    element:
+      id: event-edit
+- tapOn:
+    id: event-edit
+- extendedWaitUntil:
+    visible:
+      id: add-event-title
+    timeout: 15000
+- assertVisible:
+    id: add-event-title
+    text: "Edit event"
+- assertNotVisible:
+    id: add-event-kind-game
+- assertNotVisible:
+    id: add-event-kind-practice
+- assertNotVisible:
+    id: add-event-repeat
+- runFlow:
+    file: _lib/pick-time.yaml
+    env:
+      FIELD: add-event-start
+      TIME24: ${NEW_TIME24}
+- tapOn:
+    id: add-event-save
+- extendedWaitUntil:
+    visible:
+      id: event-title
+    timeout: 15000
+- assertVisible:
+    id: event-when
+    text: ".*· ${NEW_START_TEXT}.*"
+- assertVisible:
+    id: event-changed
+    text: "Changed: was ${OLD_START}"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: history-row-1
+- assertVisible:
+    id: history-row-1
+    text: ".*changed the start.*"
+# US3-AS3, AS6: the cancel sheet, Urgent
+- scrollUntilVisible:
+    direction: UP
+    centerElement: true
+    element:
+      id: event-cancel
+- tapOn:
+    id: event-cancel
+- extendedWaitUntil:
+    visible:
+      id: cancel-sheet-title
+    timeout: 15000
+- assertVisible:
+    id: cancel-sheet-title
+    text: "Cancel .*practice\\?"
+- assertVisible:
+    id: cancel-sheet-audience
+    text: ".*families of .*player.*"
+- assertVisible:
+    id: cancel-sheet-urgent
+    text: "Urgent: it's within 24 hours"
+- tapOn:
+    id: cancel-sheet-reason-lightning
+- assertVisible:
+    id: cancel-sheet-reason-lightning
+    selected: true
+- assertVisible:
+    id: cancel-sheet-confirm
+    text: "Cancel practice and tell families"
+- tapOn:
+    id: cancel-sheet-confirm
+- extendedWaitUntil:
+    notVisible:
+      id: cancel-sheet
+    timeout: 15000
+# US3-AS4: struck through, only Delete is left
+- assertVisible:
+    id: event-cancelled
+    text: "Cancelled · Lightning"
+- assertNotVisible:
+    id: event-edit
+- assertNotVisible:
+    id: event-cancel
+- assertVisible:
+    id: event-delete
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-row-${A_ID}
+- assertVisible:
+    id: schedule-row-${A_ID}
+    text: ".*Cancelled · Lightning.*"
+# US3-AS5: delete practice B
+- tapOn:
+    id: schedule-row-${B_ID}
+- extendedWaitUntil:
+    visible:
+      id: event-title
+    timeout: 15000
+- tapOn:
+    id: event-delete
+- extendedWaitUntil:
+    visible:
+      id: event-delete-dialog
+    timeout: 15000
+- assertVisible:
+    id: event-delete-words
+    text: ".*Delete this practice\\?.*"
+- tapOn:
+    id: event-delete-confirm
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-heading
+- assertNotVisible:
+    id: schedule-row-${B_ID}
+- assertVisible:
+    id: schedule-row-${A_ID}
+# RUNNER: via the API: one team_event.changed, one team_event.cancelled and one team_event.deleted entry (and the seed's two added); Priya has two added, one changed, one cancelled and one removed notice; the change and the cancel are urgent (practice A starts within 24 hours), the removal of practice B and every add are not.

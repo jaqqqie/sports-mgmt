@@ -37,6 +37,7 @@ interface Claimed {
   notice_id: string;
   notice_kind: NoticeKind;
   consent_granted: boolean;
+  urgent: boolean;
 }
 
 export function createDispatcher(deps: {
@@ -108,6 +109,7 @@ export function createDispatcher(deps: {
             noticeId: row.notice_id,
             title,
             kind: row.notice_kind,
+            urgent: row.urgent,
           }),
         });
       } catch {
@@ -148,7 +150,7 @@ export function createDispatcher(deps: {
     for (let i = 0; i < MAX_BATCHES_PER_PASS; i++) {
       const claimed = await sql<Claimed[]>`
         select outbox_id::text as outbox_id, expo_push_token, notice_id::text as notice_id, notice_kind::text as notice_kind,
-               consent_granted
+               consent_granted, urgent
           from app.dispatch_claim(${BATCH})`;
       if (claimed.length > 0) await sendBatch(claimed);
       if (claimed.length < BATCH) break;

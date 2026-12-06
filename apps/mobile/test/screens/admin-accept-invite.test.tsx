@@ -31,6 +31,7 @@ jest.mock("expo-constants", () => ({
 
 const ALICE = "00000000-0000-4000-8000-0000000000a1";
 const answeredKey = `${ADULT_KEYS.staffPushPromptAnswered}.${ALICE}`;
+const versionKey = `${ADULT_KEYS.staffPushPromptVersion}.${ALICE}`;
 
 const operatorInvite = {
   state: "valid",
@@ -255,7 +256,7 @@ describe("[D19] the staff-alerts ask right after Accept", () => {
     expect(r.api.callsTo("POST", "/v1/consent")[0]?.body).toMatchObject({
       purpose: "staff_notices",
       granted: false,
-      consentWordingVersion: "push.staff_notices.invite.v1",
+      consentWordingVersion: "push.staff_notices.invite.v2",
     });
     expect(r.queryByTestId("admin-accept-waiting")).not.toBeNull();
   });
@@ -268,7 +269,7 @@ describe("[D19] the staff-alerts ask right after Accept", () => {
     expect(r.api.callsTo("POST", "/v1/consent")[0]?.body).toMatchObject({
       purpose: "staff_notices",
       granted: true,
-      consentWordingVersion: "push.staff_notices.invite.v1",
+      consentWordingVersion: "push.staff_notices.invite.v2",
     });
     expect(device.secureStore.get(answeredKey)).toBe("true");
     expect(r.queryByTestId("admin-accept-waiting")).not.toBeNull();
@@ -284,6 +285,7 @@ describe("[D19] the staff-alerts ask right after Accept", () => {
   it("already answered on this phone (here or on the Teams tab): straight to the wait", async () => {
     const device = createFakeDevice();
     device.secureStore.set(answeredKey, "true");
+    device.secureStore.set(versionKey, "push.staff_notices.v2");
     const r = await open(world(coachInvite), { device });
     await press(r, "admin-accept-button");
     expect(r.queryByTestId("invite-notifications-prompt")).toBeNull();

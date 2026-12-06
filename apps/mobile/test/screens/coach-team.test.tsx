@@ -18,7 +18,7 @@
 import { describe, expect, it } from "@jest/globals";
 import type { CoachTeamDetail, MeResponse, MyTeamsResponse } from "@sm/contracts";
 import { userEvent } from "@testing-library/react-native";
-import CoachTeamPage from "@/app/(tabs)/teams/[teamId]";
+import CoachTeamPage from "@/app/(tabs)/teams/[teamId]/index";
 import type { RenderedApp } from "../_helpers";
 import { allText, itIsAccessibleLargest, newApi, press, textOf } from "../_support";
 import { aliceMe } from "../fixtures";

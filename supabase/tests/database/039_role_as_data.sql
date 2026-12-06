@@ -4,7 +4,7 @@
 -- next request (US5-2), and a role holding an MFA permission is held to the MFA check whatever its name (FR-008).
 -- The world is tests.seed_world_or_diag() including tests.seed_staff() (data-model 006 §11). olga (001 outsider with a profile) becomes the team manager.
 begin;
-select plan(58);
+select plan(62);
 
 select tests.seed_world_or_diag();
 
@@ -159,6 +159,26 @@ select is(tests.err_as('fay', $$select * from app.get_admin_acceptance(tests.adm
 select is(tests.err($$select ops.define_role('office', 'Office', 'Office', 'Reads staff', true, 'org'::app.role_scope, true, null, null, 50::smallint, array['staff.read', 'staff.manage']::app.permission_key[])$$), 'none', 'machinery: the operator gives office staff.manage too');
 select is(tests.err_as('fay', $$select * from app.get_admin_acceptance(tests.admin_invite_id('mia'))$$), 'SM016',
   '[FR-008, SC-005] on her next request the permission is live, and because it needs MFA and she has no check: SM016, whatever the role is called');
+
+
+-- 011: schedules as data (data-model 011 §8)
+create function tests.nav39() returns text language sql as $f$ select 'tests.team_id(''Chargers'', ''Fall 2027'', ''3rd–4th Navy'')' $f$;
+-- ten days into the Fall 2027 season, or two days from today when that is later (read from the season, no date literal). The season itself is the fixed 2027 world of
+-- tests.seed_world (as 036's and 038's); once its last day has passed no add can succeed (date:past), and then the world moves, not this test.
+create function tests.d39() returns text language sql as $f$
+  select greatest(s.start_date + 10, app.org_today(s.organization_id) + 2)::text from app.season s where s.id = tests.season_id('Chargers', 'Fall 2027') $f$;
+-- a practice add as the coach path for p_who on Navy (Fall 2027), SQL text
+create function tests.add39(p_who text) returns text language sql as $f$
+  select format($q$select * from app.add_team_events(tests.org_id('Chargers'), %s, 'coach', tests.uid(%L), jsonb_build_object('kind', 'practice', 'date', %L, 'startTime', '18:00', 'endTime', '19:30', 'arriveTime', null, 'location', 'Field', 'notes', null), null)$q$,
+                tests.nav39(), 't39:add:' || p_who, tests.d39()) $f$;
+select is(tests.rb('', format('tests.err_as(%L, %L)', 'luis', tests.add39('luis'))) || '/' || tests.err_as('kendra', tests.add39('kendra')), 'none/SM001',
+  '[FR-008, 011] the head coach adds a practice, the assistant is refused: the practice permission goes by position, as data');
+select is(tests.rb($$select ops.define_role_positions('coach', array['own_team_practices.manage']::app.permission_key[], array['own_team_practices.manage']::app.permission_key[])$$, format('tests.err_as(%L, %L)', 'kendra', tests.add39('kendra'))), 'none',
+  '[FR-008, US5-2 spirit] ops.define_role_positions gives the ASSISTANT position the permission: kendra adds a practice with no code or policy change');
+select is(tests.rb($$select ops.define_role_positions('coach', array[]::app.permission_key[], array[]::app.permission_key[])$$, format('tests.err_as(%L, %L)', 'luis', tests.add39('luis'))), 'SM001',
+  '[FR-008] taking it away from the head position stops luis on the next request');
+select is(tests.rb($$select ops.define_role('sched_viewer', 'Viewer', 'Viewers', 'Reads schedules', true, 'org', true, null, null, 60::smallint, array['season_setup.read', 'schedules.read']::app.permission_key[])$$, $$tests.q('select count(*) from app.permission where key = ''schedules.read'' and exists (select 1 from app.role_permission where role_key = ''sched_viewer'' and permission_key = key)')$$), '1',
+  '[FR-008, SC-005] a role defined with season_setup.read + schedules.read holds the permission as data (an invitee in it would read every schedule through the unchanged team_event policy; the read itself is 090''s)');
 
 select * from finish();
 rollback;

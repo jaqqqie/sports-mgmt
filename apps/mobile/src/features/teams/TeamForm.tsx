@@ -20,6 +20,7 @@ import { useRoles } from "@/features/staff/useRoles";
 import { Button, ConfirmDialog, Heading, Screen, Text, TextField } from "@/ui";
 import { DivisionChoice } from "./DivisionChoice";
 import { postDivisionNotice } from "./divisionNotice";
+import { type TeamEventsRefusal, TeamHasEventsDialog } from "./TeamHasEventsDialog";
 import { findTeam, useTeamGone, useTeamVanished } from "./teamLookup";
 import { teamsApi } from "./teamsApi";
 import { useDivision } from "./useDivision";
@@ -183,6 +184,8 @@ function TeamFormBody({
   const [refused, setRefused] = useState(false);
   // 010: the player count a refusal names (a team with players can't move, be archived or deleted); null = no refusal showing.
   const [playersRefused, setPlayersRefused] = useState<number | null>(null);
+  // 011: the service refused because the team has events on its schedule; null = no refusal showing.
+  const [eventsRefused, setEventsRefused] = useState<TeamEventsRefusal | null>(null);
   const { roleOf } = useRoles();
   const nameRef = useRef<ComponentRef<typeof TextField>>(null);
   useFocusWhenReady(nameRef, true, { keyboard: true });
@@ -257,7 +260,12 @@ function TeamFormBody({
     }
   };
 
-  const failed = (error: unknown, sent?: string, target?: string) => {
+  const failed = (
+    error: unknown,
+    sent?: string,
+    target?: string,
+    op: "move" | "archive" | "delete" = "move",
+  ) => {
     setArchiving(false);
     setDeleting(false);
     if (isApiError(error, "name_taken")) setNameError(TEAM_ERRORS.taken(sent ?? name.trim()));
@@ -268,6 +276,10 @@ function TeamFormBody({
       void staffAppeared();
     } else if (isApiError(error, "team_has_players")) {
       void playersAppeared(error.playerCount ?? 1);
+    } else if (isApiError(error, "team_has_events")) {
+      setEventsRefused(
+        op === "delete" ? { for: "delete" } : { for: op, count: error.eventCount ?? 1 },
+      );
     } else if (isApiError(error, "gone")) {
       if (error.fields?.divisionId) void targetGone();
       else if (team) void goneTeam();
@@ -333,7 +345,7 @@ function TeamFormBody({
     },
     onSuccess: (updated) =>
       finish(updated, { text: NOTICE.archived(team?.name ?? ""), for: "team" }),
-    onError: (error) => failed(error),
+    onError: (error) => failed(error, undefined, undefined, "archive"),
   });
 
   const remove = useMutation({
@@ -343,7 +355,7 @@ function TeamFormBody({
     },
     onSuccess: (updated) =>
       finish(updated, { text: NOTICE.deleted(team?.name ?? ""), for: "division" }),
-    onError: (error) => failed(error),
+    onError: (error) => failed(error, undefined, undefined, "delete"),
   });
 
   const submit = () => {
@@ -402,6 +414,7 @@ function TeamFormBody({
     isApiError(raw, "name_taken") ||
     isApiError(raw, "team_has_staff") ||
     isApiError(raw, "team_has_players") ||
+    isApiError(raw, "team_has_events") ||
     isApiError(raw, "edit_conflict") ||
     (isApiError(raw, "team_limit") && !!team) ||
     (isApiError(raw, "gone") && !!raw.fields?.divisionId)
@@ -490,6 +503,11 @@ function TeamFormBody({
             count={playersRefused}
             team={team.name}
             onClose={() => setPlayersRefused(null)}
+          />
+          <TeamHasEventsDialog
+            refusal={eventsRefused}
+            team={team.name}
+            onClose={() => setEventsRefused(null)}
           />
           <ConfirmDialog
             visible={archiving}

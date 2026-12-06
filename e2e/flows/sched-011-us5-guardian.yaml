@@ -1,0 +1,100 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US5-AS1..AS3, AS5, SC-003] a guardian reaches the child's schedule in 3 taps and opens a changed game, read-only"
+tags: [schedules, guardian, us5]
+---
+# Covers: [US5-AS1] the child's Seasons row has a Next box: the first event is cancelled, so it is struck through with "Cancelled · Lightning" and the next event that is not cancelled is shown under it, with See schedule; [US5-AS2, SC-003] See schedule
+#   is reached in 3 taps from the app: (1) the Kids tab, (2) the child, (3) See schedule; the next event is visible after 2. The view is titled "3rd–4th Navy", headed "Leo · Boerne Youth Chargers · Fall 2027", lists the cancelled practice
+#   ("Cancelled · Lightning") and the game ("Changed: was 10:00 AM"); [US5-AS3] the game opens read-only: no Edit event, Cancel event, Delete or History; Back, Back return to the schedule and to Leo's page. [US5-AS5] another team's
+#   schedule and events are closed to her: checked via the API.
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin. "Fall 2027" (starts tomorrow, four grade divisions, registration open) with the teams 3rd–4th Navy, Gold, White and K–2nd Navy. Priya Ortega
+#   (EMAIL, harness-created) is the guardian of Leo Ortega (on Navy); Ben Hart (harness) of Eli Hart (on Gold). Navy: practice E1 (day+2, cancelled for lightning), practice E2 (day+3) and game E3 (day+4, started at 10:00 AM, moved to 9:00 AM, arrive by
+#   8:15 AM). Gold has a practice (GOLD_EV). LEO_REG is Leo's registration id (the Next box's suffix).
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+# SC-003 tap 1: the Kids tab; tap 2: the child
+- tapOn:
+    id: tab-kids
+- runFlow:
+    file: _lib/open-child.yaml
+    env:
+      CHILD_FIRST: "Leo"
+# US5-AS1: the Next box, after 2 taps
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: next-box-${LEO_REG}
+- assertVisible:
+    id: next-heading
+    text: "Next"
+- assertVisible:
+    id: next-event
+    text: ".*Cancelled · Lightning.*"
+- assertVisible:
+    id: next-open
+    text: "Practice.*"
+- assertNotVisible:
+    id: next-empty
+# SC-003 tap 3: See schedule
+- tapOn:
+    id: next-see-schedule
+- extendedWaitUntil:
+    visible:
+      id: team-schedule-title
+    timeout: 15000
+- assertVisible:
+    id: team-schedule-title
+    text: "3rd.4th Navy"
+- assertVisible:
+    id: team-schedule-header
+    text: "Leo · Boerne Youth Chargers · Fall 2027"
+- assertVisible:
+    id: team-schedule-week-.*
+- assertVisible:
+    id: team-schedule-row-${E1_ID}
+    text: ".*Cancelled · Lightning.*"
+- assertVisible:
+    id: team-schedule-row-${E3_ID}
+    text: ".*Changed: was 10:00 AM.*"
+- assertNotVisible: ".*Eli.*"
+# US5-AS3: the game, read-only
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-schedule-row-${E3_ID}
+- tapOn:
+    id: team-schedule-row-${E3_ID}
+- extendedWaitUntil:
+    visible:
+      id: event-title
+    timeout: 15000
+- assertVisible:
+    id: event-title
+    text: "Game vs Helotes Hawks"
+- assertVisible:
+    id: event-arrive
+    text: "Arrive by 8:15 AM"
+- assertVisible:
+    id: event-changed
+    text: ".*was 10:00 AM.*"
+- assertNotVisible:
+    id: event-edit
+- assertNotVisible:
+    id: event-cancel
+- assertNotVisible:
+    id: event-delete
+- assertNotVisible:
+    id: history-card
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: team-schedule-title
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: child-heading
+    timeout: 15000
+# RUNNER: via the API: Priya reads Leo's team schedule (3 events, the cancelled one included, naming Leo), the game's event with no History and every can false, and the Next box (the cancelled E1 is next, E2 is nextOpen); Gold's schedule and event are refused (404) whatever the ids.

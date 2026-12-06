@@ -14,7 +14,13 @@ export default function TeamsLayout() {
     <TeamsGate>
       <Stack screenOptions={useStackScreenOptions()}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="[teamId]" options={{ title: "" }} />
+        <Stack.Screen name="[teamId]/index" options={{ title: "" }} />
+        {/* Add practice and Edit event (011) cover the team page and the event page: full-screen forms whose Cancel closes them with `back()`. */}
+        <Stack.Screen name="[teamId]/add-practice" options={{ presentation: "fullScreenModal" }} />
+        <Stack.Screen
+          name="[teamId]/events/[eventId]/edit"
+          options={{ presentation: "fullScreenModal" }}
+        />
       </Stack>
     </TeamsGate>
   );

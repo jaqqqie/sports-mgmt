@@ -3,6 +3,7 @@ import type { Tx } from "../db/pool.js";
 import { requireAdminArea, requirePermission } from "../db/queries/authz.js";
 import { lastChangeToRegistration } from "../db/queries/registrations.js";
 import { registrationUpdatedAt } from "../db/queries/rosters.js";
+import { lastChangeToEvent } from "../db/queries/schedules.js";
 import { type ConflictTarget, conflictFor } from "../db/queries/seasons.js";
 import { lastChangeToPerson, membershipAdult } from "../db/queries/staff.js";
 import type { AppDeps } from "../deps.js";
@@ -123,5 +124,27 @@ export async function withRosterConflict<T>(
     throw ApiProblem.of("edit_conflict", {
       conflict: conflict ?? { changedBy: null, changedAt: new Date().toISOString() },
     });
+  }
+}
+
+/**
+ * 011 event changes (R24): SM022's `detail` is the event. The answer is `409 edit_conflict` with who and when, read in a
+ * second transaction (`app.team_event_last_change`, gated on `can_read_team_schedule`; the name only for a
+ * `schedules.read` holder or the one who changed it, FR-010); no `current`, the app refetches the event (US3-8). No row
+ * (the event is gone, or the caller can no longer read it) is `410 gone`.
+ */
+export async function withEventConflict<T>(
+  deps: AppDeps,
+  c: Parameters<typeof asCaller>[1],
+  ids: { eventId: string },
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  try {
+    return await asCaller(deps.sql, c, fn);
+  } catch (err) {
+    if ((err as { code?: string } | null)?.code !== "SM022") throw err;
+    const conflict = await asCaller(deps.sql, c, (tx) => lastChangeToEvent(tx, ids.eventId));
+    if (!conflict) throw ApiProblem.of("gone");
+    throw ApiProblem.of("edit_conflict", { conflict });
   }
 }

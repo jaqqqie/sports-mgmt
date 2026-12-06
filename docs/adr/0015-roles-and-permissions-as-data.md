@@ -111,3 +111,26 @@ The role-shaped functions (`my_admin_org_ids*`, `my_co_admin_adult_ids`, `is_org
   Both are granted by `ops.define_role` in migration 65 (two `role.changed` entries). Registrar, treasurer and league admin gain nothing; giving another role either is one `ops.define_role` call.
 - **`assert_role_definitions` refuses two more shapes**: `rosters.manage` without `registrations.read`, and `own_team_rosters.read` without `own_teams.read`.
 - **Why a separate coach permission**: with `own_teams.read` alone, every future team role that can open its team page (a team parent, a scorekeeper) would read the roster, and withholding it later would need a new label and a change to the read.
+
+## Amendment (Accepted, 011 plan gate, 2026-12-06, specs/011-schedules)
+
+- **Four permissions come with schedules**:
+  - `schedules.read` (area `admin`, `needs_mfa`): every team schedule in the org's seasons, the season schedule, and an event's History (who added or changed it);
+  - `schedules.manage` (area `admin`, `needs_mfa`): add, change, cancel and delete games and practices on any team;
+  - `own_team_schedules.read` (area `teams`): the schedule of the teams I'm assigned to (team and season not archived);
+  - `own_team_practices.manage` (area `teams`): practices of the teams I'm assigned to.
+- **Grants, in migration 68**:
+  - the org admin role gets the two `schedules.*` permissions;
+  - the coach role gets `own_team_schedules.read`, and its description changes (011 FR-018);
+  - the coach role's **head position** gets `own_team_practices.manage`, through [0017](0017-permissions-by-team-position.md) (permissions by team position);
+  - registrar, treasurer and league admin gain nothing.
+- **`assert_role_definitions` refuses four more shapes**:
+  - `schedules.manage` without `schedules.read`;
+  - `schedules.read` without `season_setup.read`;
+  - `own_team_schedules.read` without `own_teams.read`;
+  - `own_team_practices.manage` (role-wide or by position) without `own_team_schedules.read` role-wide.
+
+  It also refuses 0017's position rules. These include `own_team_schedules.read` granted by position (analyze L3): the schedule audience (`notify_schedule`, `team_event_audience`) reads coaches through `role_permission` only.
+- **Coaches and guardians read schedules through column-limited definer reads** (`app.team_schedule`, `team_event_detail`, `my_child_schedules`), gated by `authz.can_read_team_schedule`. They never see who added or changed an event. `app.team_event`'s policy names `schedules.read` only.
+- **Commands carry the path they act on**: `p_as = 'org'` checks `schedules.manage`; `'coach'` checks `own_team_practices.manage` on the team and allows practices only. The same adult can act either way, from the Admin tab or the Teams tab.
+- **Residual**: `audit_entry_select` lets `activity.read` holders read `team_event.*` entries (event fields and actor names, no child data). The org activity API drops them for a reader without `schedules.read`. Giving `activity.read` to a role without `schedules.read` must revisit this, as with registrations (009 amendment).

@@ -1718,6 +1718,217 @@ begin
 end $$;
 -- ===== END 010 helpers =====
 
+-- ===== BEGIN 011 helpers =====
+
+-- The first date on or after p_from whose ISO day of week is p_isodow (1 = Monday ... 7 = Sunday).
+create or replace function tests.next_dow(p_from date, p_isodow int) returns date
+language sql immutable as $$ select p_from + ((p_isodow - extract(isodow from p_from)::int + 7) % 7) $$;
+
+-- M of the header: the first Monday on or after Reg Fall's start (009's seasons start today + 60 in America/Chicago).
+create or replace function tests.sch_monday() returns date
+language sql stable as $$ select tests.next_dow((now() at time zone 'America/Chicago')::date + 60, 1) $$;
+
+-- The event object of the add command (data-model §3.2 "Field object"). p_date null = no date key (a repeat). Practices carry no opponent or homeAway key.
+create or replace function tests.ev(p_kind text, p_date date, p_start text, p_end text, p_arrive text, p_location text,
+                                    p_opponent text default null, p_home text default null, p_notes text default null) returns jsonb
+language sql immutable as $$
+  select jsonb_build_object('kind', p_kind, 'startTime', p_start, 'endTime', p_end, 'arriveTime', p_arrive, 'location', p_location, 'notes', p_notes)
+         || case when p_date is null then '{}'::jsonb else jsonb_build_object('date', p_date::text) end
+         || case when p_kind = 'game' then jsonb_build_object('opponent', p_opponent, 'homeAway', p_home) else '{}'::jsonb end
+$$;
+
+-- The repeat object of the add command: firstDate, untilDate, weekdays (ISO, 1 = Monday).
+create or replace function tests.rep(p_first date, p_until date, p_weekdays int[]) returns jsonb
+language sql immutable as $$
+  select jsonb_build_object('firstDate', p_first::text, 'untilDate', p_until::text, 'weekdays', to_jsonb(p_weekdays))
+$$;
+
+-- Owner-side lookups. p_team is a tests.tm label ('Navy', 'Gold', 'Wim', 'Reg8U', 'White', ...). The nth event of the team by date, start, id
+-- (a past event made by tests.past_event comes first). In the 011 world Navy is P1, P2, game, P3, P4 (header).
+create or replace function tests.event_id(p_team text, p_n int) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select e.id into v from app.team_event e where e.team_id = tests.tm(p_team) order by e.event_date, e.start_time, e.id offset greatest(p_n, 1) - 1 limit 1;
+  return v;
+end $$;
+
+-- The team's first game, and its nth practice (by date). Stable names for files that must not depend on where a game falls in the order.
+create or replace function tests.game_id(p_team text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select e.id into v from app.team_event e where e.team_id = tests.tm(p_team) and e.kind = 'game' order by e.event_date, e.start_time, e.id limit 1;
+  return v;
+end $$;
+create or replace function tests.practice_id(p_team text, p_n int) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select e.id into v from app.team_event e where e.team_id = tests.tm(p_team) and e.kind = 'practice' order by e.event_date, e.start_time, e.id offset greatest(p_n, 1) - 1 limit 1;
+  return v;
+end $$;
+
+create or replace function tests.event_version(p_event uuid) returns int
+language plpgsql security definer set search_path = '' as $$
+declare v int;
+begin
+  select e.version into v from app.team_event e where e.id = p_event;
+  return v;
+end $$;
+
+-- An ENDED event on a Chargers team (hal is its author), inserted as the owner WITH its audit entry in the same transaction (the deferred
+-- require-audit trigger fires under tests.deferred_err). The 009 world's seasons start 60 days ahead and the trigger refuses a date outside the
+-- season, so the season's start date is pulled back to cover the date. The event is two days ago, 17:00-18:00 (never crosses midnight or a clock
+-- change) and ended well over 24 hours ago. p_cancelled makes it a cancelled (weather) one. Call it as the owner, inside tests.rb for a control.
+create or replace function tests.past_event(p_team text default 'Navy', p_cancelled boolean default false, p_days_ago int default 2) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare t app.team; v_id uuid := gen_random_uuid(); v_hal uuid := tests.uid('hal');
+        v_date date := (now() at time zone 'America/Chicago')::date - greatest(p_days_ago, 2);
+begin
+  select * into t from app.team x where x.id = tests.tm(p_team);
+  update app.season s set start_date = least(s.start_date, v_date) where s.id = t.season_id;
+  insert into audit.entry (actor_kind, actor_adult_id, actor_display_name, action, organization_ids, season_id, division_id, team_id, team_event_ids, before, after)
+  values ('adult', v_hal, 'Hal Hill', 'team_event.added', array[t.organization_id], t.season_id, t.division_id, t.id, array[v_id], null,
+          jsonb_build_object('count', 1, 'kind', 'practice'));
+  insert into app.team_event (id, organization_id, season_id, team_id, add_id, kind, event_date, start_time, end_time, location,
+                              created_by_adult_id, updated_by_adult_id, cancelled_at, cancelled_by_adult_id, cancel_reason)
+  values (v_id, t.organization_id, t.season_id, t.id, v_id, 'practice', v_date, '17:00', '18:00', 'Past Field', v_hal, v_hal,
+          case when p_cancelled then now() end, case when p_cancelled then v_hal end,
+          case when p_cancelled then 'weather'::app.event_cancel_reason end);
+  return v_id;
+end $$;
+
+-- A practice (or game) on a Chargers team that starts p_hours from now, added by hal through the real command ('org'), so a change, cancel or
+-- delete of it is urgent (starts within 24 hours). The start is clamped to 23:00 and out of the 02:00-02:59 hour so the event never crosses midnight
+-- or lands in a clock-change gap. The season's start is pulled back to cover the date (as past_event). Call it as the owner (inside tests.rb for a
+-- control); it returns to the owner. Returns the event id (a single add's event id is its add id).
+create or replace function tests.near_event(p_team text default 'Navy', p_hours int default 3, p_kind text default 'practice') returns uuid
+language plpgsql as $$
+declare t app.team; v_id uuid := gen_random_uuid(); v_at timestamp := (now() at time zone 'America/Chicago') + make_interval(hours => p_hours);
+        v_date date; v_start time;
+begin
+  perform tests.become_owner();
+  v_date := v_at::date;
+  v_start := least(date_trunc('minute', v_at)::time, time '23:00');
+  if v_start >= time '02:00' and v_start < time '03:00' then v_start := time '03:00'; end if;
+  select * into t from app.team x where x.id = tests.tm(p_team);
+  update app.season s set start_date = least(s.start_date, v_date) where s.id = t.season_id;
+  perform tests.authenticate_as_adult('hal');
+  perform app.add_team_events(t.organization_id, t.id, 'org', v_id,
+    tests.ev(p_kind, v_date, to_char(v_start, 'HH24:MI'), to_char(v_start + interval '30 minutes', 'HH24:MI'), null, 'Near Field',
+             case when p_kind = 'game' then 'Near Opp' end, case when p_kind = 'game' then 'home' end), null);
+  perform tests.become_owner();
+  return v_id;
+end $$;
+
+-- SQL texts of the four commands (for tests.err_as / tests.q_as / tests.rb / tests.audit_delta_as). p_org is the org NAME, p_team a tests.tm label,
+-- p_as 'org' or 'coach'. p_ver null = the event's version at the moment the SQL runs (a current-version call).
+create or replace function tests.sql_add(p_org text, p_team text, p_as text, p_add_id uuid, p_event jsonb, p_repeat jsonb default null) returns text
+language sql as $$
+  select format('select * from app.add_team_events(tests.org_id(%L), tests.tm(%L), %L::app.schedule_actor, %L::uuid, %L::jsonb, %L::jsonb)',
+                p_org, p_team, p_as, p_add_id, p_event::text, p_repeat::text)
+$$;
+create or replace function tests.sql_change(p_org text, p_event uuid, p_as text, p_patch jsonb, p_ver int default null) returns text
+language sql as $$
+  select format('select app.change_team_event(tests.org_id(%L), %L::uuid, %L::app.schedule_actor, %s, %L::jsonb)', p_org, p_event, p_as,
+                coalesce(p_ver::text, format('tests.event_version(%L::uuid)', p_event)), p_patch::text)
+$$;
+create or replace function tests.sql_cancel(p_org text, p_event uuid, p_as text, p_reason text, p_text text default null, p_ver int default null) returns text
+language sql as $$
+  select format('select app.cancel_team_event(tests.org_id(%L), %L::uuid, %L::app.schedule_actor, %s, %L::app.event_cancel_reason, %L)', p_org, p_event, p_as,
+                coalesce(p_ver::text, format('tests.event_version(%L::uuid)', p_event)), p_reason, p_text)
+$$;
+create or replace function tests.sql_delete(p_org text, p_event uuid, p_as text, p_ver int default null) returns text
+language sql as $$
+  select format('select app.delete_team_event(tests.org_id(%L), %L::uuid, %L::app.schedule_actor, %s)', p_org, p_event, p_as,
+                coalesce(p_ver::text, format('tests.event_version(%L::uuid)', p_event)))
+$$;
+
+-- 'recipient:kind' of the schedule notices made since tests.mark(), sorted ('<none>' when there are none). Both kind families.
+create or replace function tests.new_sched() returns text
+language sql as $$
+  select tests.qrows($q$select recipient || ':' || kind from tests.new_notices() where kind like '%schedule\_event\_%'$q$)
+$$;
+
+-- An owner-side INSERT statement (text) for one app.team_event row of p_team's season, valid by default (a practice 14 days into the season,
+-- 18:00-19:30), with p_over's keys (column names) overriding. For the invariants file: control writes run inside tests.rb. The derived instants are
+-- left to the trigger. Hal is the author.
+create or replace function tests.raw_event(p_team text, p_over jsonb default '{}'::jsonb) returns text
+language plpgsql security definer set search_path = '' as $$
+declare t app.team; v_base jsonb; v_hal uuid := tests.uid('hal');
+begin
+  select * into t from app.team x where x.id = tests.tm(p_team);
+  v_base := jsonb_build_object('id', gen_random_uuid(), 'organization_id', t.organization_id, 'season_id', t.season_id, 'team_id', t.id,
+    'add_id', gen_random_uuid(), 'kind', 'practice', 'event_date', (select s.start_date + 14 from app.season s where s.id = t.season_id)::text,
+    'start_time', '18:00', 'end_time', '19:30', 'arrive_time', null, 'location', 'Raw Field', 'opponent', null, 'home_away', null, 'notes', null,
+    'starts_at', now(), 'ends_at', now(), 'cancelled_at', null, 'cancelled_by_adult_id', null, 'cancel_reason', null, 'cancel_reason_text', null,
+    'last_change_at', null, 'last_change_was', null, 'created_by_adult_id', v_hal, 'created_at', now(), 'updated_by_adult_id', v_hal,
+    'updated_at', now(), 'version', 1);
+  return format('insert into app.team_event select * from jsonb_populate_record(null::app.team_event, %L::jsonb)', (v_base || p_over)::text);
+end $$;
+
+-- The 011 world on top of seed_rosters() (see the header). Built only through the public commands, as hal / luis / pia / dana.
+create or replace function tests.seed_schedules() returns void
+language plpgsql as $$
+declare v_chg uuid := tests.org_id('Chargers'); v_m date := tests.sch_monday(); v_gold uuid; v_p2 uuid;
+begin
+  perform tests.become_owner();
+
+  perform tests.authenticate_as_adult('hal');
+  perform app.add_team_events(v_chg, tests.tm('Navy'), 'org', tests.uid('seed011:navy-game'),
+    tests.ev('game', v_m + 5, '09:00', '10:30', '08:15', 'Champion HS Stadium', 'Helotes Hawks', 'home'), null);
+  perform app.add_team_events(v_chg, tests.tm('Navy'), 'org', tests.uid('seed011:navy-practices'),
+    tests.ev('practice', null, '18:00', '19:30', null, 'Boerne City Park, Field 3'), tests.rep(v_m + 1, v_m + 10, array[2, 4]));
+  perform app.add_team_events(v_chg, tests.tm('Gold'), 'org', tests.uid('seed011:gold-game'),
+    tests.ev('game', v_m + 5, '10:00', '11:30', null, 'Tivy HS, Field 2', 'Kerrville Knights', 'away'), null);
+  v_gold := tests.uid('seed011:gold-game');
+  perform app.change_team_event(v_chg, v_gold, 'org', tests.event_version(v_gold), jsonb_build_object('startTime', '11:00'));
+
+  perform tests.authenticate_as_adult('luis');
+  v_p2 := tests.event_id('Navy', 2);
+  perform app.cancel_team_event(v_chg, v_p2, 'coach', tests.event_version(v_p2), 'lightning', null);
+
+  perform tests.authenticate_as_adult('pia');
+  perform app.add_team_events(tests.org_id('Wimberley'), tests.tm('Wim'), 'org', tests.uid('seed011:wim-practice'),
+    tests.ev('practice', v_m + 1, '18:00', '19:30', null, 'Wimberley Park'), null);
+
+  perform tests.authenticate_as_adult('dana');
+  perform app.add_team_events(tests.org_id('Mustangs'), tests.tm('Reg8U'), 'org', tests.uid('seed011:reg8u-practice'),
+    tests.ev('practice', v_m + 1, '18:00', '19:30', null, 'Mustang Field'), null);
+
+  perform tests.become_owner();
+  perform tests.mark();
+end $$;
+
+-- As seed_rosters_or_diag: a failing 011 seed (the commands do not exist yet) is rolled back and reported as a TAP comment, so the file's tests
+-- fail one by one for the right reason instead of the whole file aborting.
+create or replace function tests.seed_schedules_or_diag() returns text
+language plpgsql as $$
+declare v_state text; v_msg text;
+begin
+  begin
+    perform tests.seed_schedules();
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    v_state := sqlstate;
+    perform tests.become_owner();
+    return '# 011 SEED FAILED (' || v_state || '): ' || replace(v_msg, E'\n', ' ');
+  end;
+  return '# schedules seeded (011)';
+end $$;
+
+-- Every file of 089-094 starts with `select tests.seed_all_011();`: the 010 world (each failing stage reported) then the 011 add-on.
+create or replace function tests.seed_all_011() returns text
+language plpgsql as $$
+declare v text;
+begin
+  v := tests.seed_all_010();
+  if v like '#%FAILED%' then return v; end if;
+  return tests.seed_schedules_or_diag();
+end $$;
+-- ===== END 011 helpers =====
+
 -- The 002 files start with `select tests.seed_world_or_diag();`. The 001 world is seeded first; if only the 002 part
 -- fails (the 002 migrations are missing), the 001 world stays, so the checks on 001 data keep their meaning.
 create or replace function tests.seed_world_or_diag() returns text
@@ -1789,7 +2000,9 @@ language sql immutable as $$
          -- feature 008b (data-model 008b §8)
          (31, 'app.league_membership'), (32, 'app.league_invite'), (33, 'app.league_invite_contact'), (34, 'app.registration_window'), (35, 'app.season_registration'),
          -- feature 010 (data-model 010 §8)
-         (36, 'app.team_spot')
+         (36, 'app.team_spot'),
+         -- feature 011 (data-model 011 §8)
+         (37, 'app.team_event'), (38, 'app.role_position_permission')
 $$;
 
 truncate tests.matrix;
@@ -1875,37 +2088,41 @@ truncate tests.matrix;
 -- Feature 010 (data-model 010 §8): column 36 = app.team_spot; nobody has a spot in seed_world(): 0 for every persona with a session, 42501 for the four
 --            roles; permission | role_permission 14 | 17 (rosters.manage on the org admin role, own_team_rosters.read on the coach role).
 --            3744 cells = 26 personas x 36 relations x 4 operations.
+-- Feature 011 (data-model 011 §8): columns 37..38 = app.team_event | app.role_position_permission; nobody holds an event in seed_world(): team_event 0 for every persona
+--            with a session (the non-vacuous proof is 090 on tests.seed_schedules), role_position_permission 1 (the coach role's one head-position row; the policy is true), 42501 for the
+--            four roles; permission | role_permission 18 | 20 (schedules.read and schedules.manage on the org admin role, own_team_schedules.read on the coach role).
+--            3952 cells = 26 personas x 38 relations x 4 operations.
 --  notice       = own rows only: 'own_only' for every admin; mia 1 (admin_acceptance_awaiting_confirmation, subject); lee 0.
 insert into tests.matrix (persona, tbl, op, expect)
 select s.persona, t.tbl, 'SELECT', (s.base || s.ext)[t.ord]
   from (values
-    ('alice',        array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('bob',          array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('gus',          array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('dana',         array['3','1','1','1','1','2','2','2','own_only','1','1','hidden','18','hidden'], array['1','1','3','3','3','3','1','hidden','hidden','1','1','1','14','5','17','1','0','0','hidden','0','0','0']),
-    ('evan',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('fay',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('olga',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('nina',         array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('alice_revoked',array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('hal',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','42','hidden'], array['1','1','8','10','10','10','2','hidden','hidden','3','4','4','14','5','17','5','0','0','hidden','0','0','0']),
-    ('hal_stale',    array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('hal_nocheck',  array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('ida',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','51','hidden'], array['2','2','10','12','12','12','2','hidden','hidden','4','5','5','14','5','17','6','0','0','hidden','0','0','0']),
-    ('jon',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('kim',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('lee',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('mia',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('luis',         array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','14','5','17','1','0','0','hidden','0','0','0']),
-    ('kendra',       array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','14','5','17','1','0','0','hidden','0','0','0']),
-    ('ray',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','2','0','0','0','0','hidden','hidden','0','0','0','14','5','17','2','0','0','hidden','0','0','0']),
-    ('cody',         array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('rex',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','14','5','17','0','0','0','hidden','0','0','0']),
-    ('anon',          array_fill('42501'::text, array[14]), array_fill('42501'::text, array[22])),
-    ('service_role',  array_fill('42501'::text, array[14]), array_fill('42501'::text, array[22])),
-    ('sm_operator',   array_fill('42501'::text, array[14]), array_fill('42501'::text, array[22])),
+    ('alice',        array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('bob',          array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('gus',          array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('dana',         array['3','1','1','1','1','2','2','2','own_only','1','1','hidden','18','hidden'], array['1','1','3','3','3','3','1','hidden','hidden','1','1','1','18','5','20','1','0','0','hidden','0','0','0','0','1']),
+    ('evan',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('fay',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('olga',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('nina',         array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('alice_revoked',array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('hal',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','42','hidden'], array['1','1','8','10','10','10','2','hidden','hidden','3','4','4','18','5','20','5','0','0','hidden','0','0','0','0','1']),
+    ('hal_stale',    array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('hal_nocheck',  array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('ida',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','51','hidden'], array['2','2','10','12','12','12','2','hidden','hidden','4','5','5','18','5','20','6','0','0','hidden','0','0','0','0','1']),
+    ('jon',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('kim',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('lee',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('mia',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('luis',         array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','18','5','20','1','0','0','hidden','0','0','0','0','1']),
+    ('kendra',       array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','18','5','20','1','0','0','hidden','0','0','0','0','1']),
+    ('ray',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','2','0','0','0','0','hidden','hidden','0','0','0','18','5','20','2','0','0','hidden','0','0','0','0','1']),
+    ('cody',         array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('rex',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
+    ('anon',          array_fill('42501'::text, array[14]), array_fill('42501'::text, array[24])),
+    ('service_role',  array_fill('42501'::text, array[14]), array_fill('42501'::text, array[24])),
+    ('sm_operator',   array_fill('42501'::text, array[14]), array_fill('42501'::text, array[24])),
     ('api_service',   array['42501','42501','42501','42501','42501','42501','42501','42501','42501','allowed','allowed','allowed','42501','42501'],
-                      array_fill('42501'::text, array[22]))
+                      array_fill('42501'::text, array[24]))
   ) as s(persona, base, ext)
   cross join tests.matrix_tables() t;
 

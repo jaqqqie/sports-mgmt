@@ -132,6 +132,20 @@ export default function NoticeDetail() {
               }
             />
           ) : null}
+          {target?.type === "team_event" || target?.type === "child_event" ? (
+            <Button
+              label="Open event"
+              testID="notice-open-event"
+              onPress={() => routes.open(data)}
+            />
+          ) : null}
+          {target?.type === "team_schedule" || target?.type === "child_schedule" ? (
+            <Button
+              label="Open schedule"
+              testID="notice-open-schedule"
+              onPress={() => routes.open(data)}
+            />
+          ) : null}
           {target?.type === "my_teams" ? (
             <Button
               label="Open my teams"

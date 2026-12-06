@@ -51,6 +51,8 @@ export type DateFieldProps = {
   initialValue?: string;
   /** Error text: shown under the field, announced, and given the `<testID>-error` testID. */
   error?: string | undefined;
+  /** Read the error as part of the accessible name, not only as text under the field (011). Default: the name is "<label>, <date>". */
+  errorInLabel?: boolean;
   /** `<testID>` is the field; `-sheet`, `-picker`, `-done`, `-cancel`, `-error` hang off it. */
   testID: string;
 };
@@ -115,7 +117,15 @@ function DateSheet({
  * (or "<label>, not set") with the hint "Opens a calendar". iOS opens a bottom sheet holding the inline calendar
  * with Done and Cancel; Android opens the system dialog. Values are UTC calendar days (`dateFieldValue.ts`).
  */
-export function DateField({ label, value, onChange, initialValue, error, testID }: DateFieldProps) {
+export function DateField({
+  label,
+  value,
+  onChange,
+  initialValue,
+  error,
+  errorInLabel = false,
+  testID,
+}: DateFieldProps) {
   const styles = useStyles();
   const [open, setOpen] = useState(false);
   const fieldRef = useRef<ComponentRef<typeof Pressable>>(null);
@@ -152,7 +162,7 @@ export function DateField({ label, value, onChange, initialValue, error, testID 
       <Pressable
         ref={fieldRef}
         accessibilityRole="button"
-        accessibilityLabel={`${label}, ${value ? formatDate(value) : "not set"}`}
+        accessibilityLabel={`${label}, ${value ? formatDate(value) : "not set"}${errorInLabel && error ? `. ${error}` : ""}`}
         accessibilityHint="Opens a calendar"
         onPress={openPicker}
         testID={testID}

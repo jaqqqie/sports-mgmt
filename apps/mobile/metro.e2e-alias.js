@@ -6,6 +6,8 @@ const path = require("node:path");
 const TABLE = {
   "@/mfa/passkey/impl": { dir: ["mfa", "passkey"], e2e: "software", other: "native" },
   "@/e2e/session-link": { dir: ["e2e"], e2e: "session-link.e2e", other: "session-link" },
+  // 011: Maestro can't drive the native time spinner, so the e2e build types "HH:MM" into a text field (004 plan R6's fallback).
+  "@/ui/timePickerBody": { dir: ["ui"], e2e: "timePickerBody.e2e", other: "timePickerBody" },
 };
 
 /** Absolute path (no extension) for the specifier in this variant, or null when it is not an aliased one. */

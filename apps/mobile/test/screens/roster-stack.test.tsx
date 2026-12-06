@@ -15,7 +15,6 @@
  *  9. Team page -> a player's registration -> the Admin tab pressed again -> ['/admin'].
  * 10. Registrations with No team selected -> a registration -> Back: No team is still selected (screen state survives push/pop).
  * 11. A roster notice in Activity -> the child page -> Back -> Activity (useOriginBack).
- * Excluded from jest and tsc until T024 (cases 1-4, 6, 8, 9, 11) and T028-T030 (cases 5, 7, 10) land the screens.
  */
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, userEvent } from "@testing-library/react-native";

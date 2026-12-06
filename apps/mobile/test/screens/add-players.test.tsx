@@ -9,7 +9,6 @@
  * Data: `fake-api/rosters.ts` (SC-004: Navy's picker "No team · 3" and "On another team · 6"; 2 registrations need a division).
  * Test ids proposed: add-players-title, add-players-cancel, add-players-filter-none, add-players-filter-other, add-players-row-<registrationId>, add-players-empty,
  * add-players-needs-division, add-players-submit, add-players-conflict.
- * Excluded from jest and tsc until T024 lands the screen.
  */
 import { describe, expect, it } from "@jest/globals";
 import { userEvent } from "@testing-library/react-native";

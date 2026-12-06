@@ -261,7 +261,7 @@ export async function listLeagueActivity(
     select entry_id::text as entry_id, occurred_at, at_iso, action, actor_kind, actor_name, actor_is_me,
            actor_elsewhere, subject_name, role_label, org_name, name_before, name_after, league_before,
            league_after, mfa_kind
-      from app.league_activity(${leagueId}::uuid, ${cursor?.t ?? null}::timestamptz,
+      from app.league_activity(${leagueId}::uuid, ${cursor?.t ?? null}::text::timestamptz,
                                ${cursor?.id ?? null}::bigint, ${limit + 1}::int)`;
   const page = rows.slice(0, limit);
   const lastRow = rows[Math.min(limit, rows.length) - 1];

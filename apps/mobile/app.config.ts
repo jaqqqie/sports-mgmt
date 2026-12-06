@@ -18,11 +18,12 @@ const variant: Variant = ((v) => (v === "dev" || v === "e2e" || v === "personal"
 );
 const personal = variant === "personal";
 
-/** Removes the entitlements a free personal team can't sign (expo-notifications adds aps-environment). */
+/** Removes the entitlements a free personal team can't sign (expo-notifications adds aps-environment; time-sensitive notifications). */
 const withoutPaidEntitlements: ConfigPlugin = (c) =>
   withEntitlementsPlist(c, (mod) => {
     delete mod.modResults["aps-environment"];
     delete mod.modResults["com.apple.developer.associated-domains"];
+    delete mod.modResults["com.apple.developer.usernotifications.time-sensitive"];
     return mod;
   });
 const suffix = variant === "prod" ? "" : `.${variant}`;
@@ -40,6 +41,8 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: `${BASE_BUNDLE_ID}${suffix}`,
     supportsTablet: true,
+    // 011: urgent schedule notices (a same-day cancellation) are sent time-sensitive (research F8, R15); a personal team can't sign it.
+    entitlements: { "com.apple.developer.usernotifications.time-sensitive": true },
     // `webcredentials:` lets the app create and use passkeys for the relying party LINKS_HOST (research R9, R11).
     ...(personal
       ? {}

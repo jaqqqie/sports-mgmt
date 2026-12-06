@@ -1,4 +1,4 @@
-import type { NoticeItem, NoticesResponse } from "@sm/contracts";
+import { type NoticeItem, type NoticesResponse, PINNED_NOTICES_MAX } from "@sm/contracts";
 import type { Tx } from "../pool.js";
 import { type Cursor, encodeCursor, MICROS_FORMAT } from "./cursor.js";
 
@@ -21,6 +21,39 @@ interface Row {
   team_id: string | null;
   in_my_team: boolean;
   my_teams_count: number;
+  urgent: boolean;
+  team_event_id: string | null;
+  st_coach_team: boolean | null;
+  st_child_id: string | null;
+  st_event_exists: boolean | null;
+}
+
+/** 011: the eight schedule kinds; their target comes from app.schedule_notice_target (research R17). */
+const SCHEDULE_KINDS: ReadonlySet<string> = new Set([
+  "schedule_event_added",
+  "schedule_event_changed",
+  "schedule_event_cancelled",
+  "schedule_event_removed",
+  "staff_schedule_event_added",
+  "staff_schedule_event_changed",
+  "staff_schedule_event_cancelled",
+  "staff_schedule_event_removed",
+]);
+
+function scheduleTarget(r: Row): NoticeItem["target"] {
+  const teamId = r.team_id;
+  if (!teamId) return { type: "none" };
+  // Added notices open the schedule, never the event (US5-4, contracts "Notices"), even when one event was added.
+  const added = r.kind.endsWith("schedule_event_added");
+  const eventId = !added && r.team_event_id && r.st_event_exists ? r.team_event_id : null;
+  if (r.kind.startsWith("staff_")) {
+    if (!r.st_coach_team) return { type: "none" };
+    return eventId ? { type: "team_event", teamId, eventId } : { type: "team_schedule", teamId };
+  }
+  if (!r.st_child_id) return { type: "none" };
+  return eventId
+    ? { type: "child_event", childId: r.st_child_id, teamId, eventId }
+    : { type: "child_schedule", childId: r.st_child_id, teamId };
 }
 
 /** 006 staff kinds: their target is a team of mine or the Teams tab, computed now (contracts/api.md "Notices"). */
@@ -48,7 +81,9 @@ function staffTarget(r: Row): NoticeItem["target"] {
 function toItem(r: Row): NoticeItem {
   // The target is computed now, so a notice about a child I lost opens nothing (spec: navigation, last bullet).
   let target: NoticeItem["target"] = { type: "none" };
-  if (STAFF_KINDS.has(r.kind)) target = staffTarget(r);
+  // The schedule branch is first: a staff schedule notice carries organization_id (would read as admin_org).
+  if (SCHEDULE_KINDS.has(r.kind)) target = scheduleTarget(r);
+  else if (STAFF_KINDS.has(r.kind)) target = staffTarget(r);
   else if (r.confirmable && r.invite_id)
     target = { type: "confirm_acceptance", inviteId: r.invite_id };
   else if (r.admin_confirmable && r.organization_id && r.admin_invite_id)
@@ -72,6 +107,7 @@ function toItem(r: Row): NoticeItem {
     adminInviteId: r.admin_invite_id,
     params: r.params,
     target,
+    urgent: r.urgent,
   };
 }
 
@@ -94,35 +130,68 @@ const columns = (tx: Tx) => tx`
      and app.admin_invite_awaiting_for_me(n.admin_invite_id),
      false) as admin_confirmable,
   -- 006: the staff notice's team, and whether I may still open it (a team of mine now, ended or archived: no).
-  n.team_id,
+  n.team_id, n.urgent, n.team_event_id,
+  st.coach_team as st_coach_team, st.child_id as st_child_id, st.event_exists as st_event_exists,
   coalesce(n.team_id in (select authz.my_team_ids_with('own_teams.read'::app.permission_key)), false) as in_my_team,
   (select count(*)::int from authz.my_team_ids_with('own_teams.read'::app.permission_key)) as my_teams_count`;
+
+/** Only the schedule kinds call the function; other rows get nulls. */
+const lateral = (tx: Tx) => tx`
+  left join lateral (
+    select t.coach_team, t.child_id, t.event_exists
+      from app.schedule_notice_target(n.team_id, n.team_event_id) t
+     where n.kind::text like '%schedule\_event\_%' and n.team_id is not null
+  ) st on true`;
 
 export async function listNotices(
   tx: Tx,
   limit: number,
   cursor: Cursor | null,
 ): Promise<NoticesResponse> {
+  // 011: the pinned set is the unread urgent notices, newest first, at most 20. EVERY page leaves those ids out of `items`
+  // (R6, FR-015); only the first page (no cursor) sends them. The page's ids and the pinned ids are chosen first, on the
+  // table's own columns; the per-row columns and the schedule target then run on those rows only (T102).
   const after = cursor
-    ? tx`where (n.created_at, n.id) < (${cursor.t}::timestamptz, ${cursor.id}::uuid)`
+    ? tx`and (n.created_at, n.id) < (${cursor.t}::text::timestamptz, ${cursor.id}::uuid)`
     : tx``;
-  const rows = await tx<Row[]>`
-    select ${columns(tx)} from app.notice n ${after}
-     order by n.created_at desc, n.id desc
-     limit ${limit + 1}::int`;
-  const page = rows.slice(0, limit);
+  const rows = await tx<(Row & { pinned: boolean })[]>`
+    with pin as (
+      select n.id from app.notice n
+       where n.urgent and n.read_at is null
+       order by n.created_at desc, n.id desc
+       limit ${PINNED_NOTICES_MAX}::int
+    ), pg as (
+      select n.id from app.notice n
+       where n.id <> all(array(select id from pin)) ${after}
+       order by n.created_at desc, n.id desc
+       limit ${limit + 1}::int
+    ), pick as (
+      select id from pg
+      union all
+      select id from pin where ${cursor === null}::boolean
+    )
+    select ${columns(tx)}, (n.id in (select id from pin)) as pinned
+      from app.notice n ${lateral(tx)}
+     where n.id in (select id from pick)
+     order by n.created_at desc, n.id desc`;
+  const pinnedRows = rows.filter((r) => r.pinned);
+  const itemRows = rows.filter((r) => !r.pinned);
+  const page = itemRows.slice(0, limit);
   const last = page[page.length - 1];
   return {
+    ...(cursor ? {} : { pinned: pinnedRows.map(toItem) }),
     items: page.map(toItem),
     nextCursor:
-      rows.length > limit && last ? encodeCursor({ t: last.created_micros, id: last.id }) : null,
+      itemRows.length > limit && last
+        ? encodeCursor({ t: last.created_micros, id: last.id })
+        : null,
   };
 }
 
 export async function getNotice(tx: Tx, noticeId: string): Promise<NoticeItem | null> {
   const rows = await tx<
     Row[]
-  >`select ${columns(tx)} from app.notice n where n.id = ${noticeId}::uuid`;
+  >`select ${columns(tx)} from app.notice n ${lateral(tx)} where n.id = ${noticeId}::uuid`;
   return rows[0] ? toItem(rows[0]) : null;
 }
 

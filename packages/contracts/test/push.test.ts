@@ -50,7 +50,7 @@ describe("push payload [FR-024]", () => {
     expect(PushMessage.safeParse({ ...base, body: "Sam was updated" }).success).toBe(false);
   });
   it("accepts each constant body in PUSH_BODIES and nothing else", () => {
-    expect(PUSH_BODIES).toHaveLength(8);
+    expect(PUSH_BODIES).toHaveLength(12);
     for (const body of PUSH_BODIES) {
       expect(PushMessage.safeParse({ ...base, body }).success).toBe(true);
     }
@@ -65,6 +65,10 @@ describe("push payload [FR-024]", () => {
       "staff_removed",
       "staff_invite_rejected",
       "staff_role_removed",
+      "staff_schedule_event_added",
+      "staff_schedule_event_changed",
+      "staff_schedule_event_cancelled",
+      "staff_schedule_event_removed",
     ]);
     expect(STAFF_PUSH_BODIES.staff_role_removed).toBe(
       "Your staff role changed. Open the app to see it.",

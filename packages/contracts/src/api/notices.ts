@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { CursorQuery, IsoDateTime, Relationship, Uuid } from "./common.js";
+import { CursorQuery, IsoDate, IsoDateTime, Relationship, Uuid } from "./common.js";
 import { MfaMethod } from "./mfa.js";
+import { CancelReason, EventKind, TimeOfDay } from "./schedules.js";
 import { TeamPosition } from "./staff.js";
 
 export const NOTICE_KINDS = [
@@ -47,6 +48,14 @@ export const NOTICE_KINDS = [
   "registration_team_put_on",
   "registration_team_moved",
   "registration_team_taken_off",
+  "schedule_event_added",
+  "schedule_event_changed",
+  "schedule_event_cancelled",
+  "schedule_event_removed",
+  "staff_schedule_event_added",
+  "staff_schedule_event_changed",
+  "staff_schedule_event_cancelled",
+  "staff_schedule_event_removed",
 ] as const;
 export const NoticeKind = z.enum(NOTICE_KINDS);
 export type NoticeKind = z.infer<typeof NoticeKind>;
@@ -86,6 +95,35 @@ export const NoticeParams = z.strictObject({
   divisionName: z.string().optional(),
   /** 010: the team left, on `registration_team_moved` and on `registration_moved` from a team. */
   fromTeamName: z.string().optional(),
+  /** 011: schedule notices. */
+  actorRoleLabel: z.string().optional(),
+  eventKind: EventKind.optional(),
+  eventDate: IsoDate.optional(),
+  startTime: TimeOfDay.optional(),
+  opponent: z.string().optional(),
+  eventCount: z.number().int().min(1).optional(),
+  cancelReason: CancelReason.optional(),
+  cancelReasonText: z.string().optional(),
+  changes: z
+    .strictObject({
+      fields: z
+        .array(
+          z.enum([
+            "date",
+            "startTime",
+            "endTime",
+            "arriveTime",
+            "location",
+            "opponent",
+            "homeAway",
+          ]),
+        )
+        .min(1),
+      was: z.record(z.string(), z.string().nullable()),
+      now: z.record(z.string(), z.string().nullable()),
+    })
+    .optional(),
+  childFirstNames: z.array(z.string()).min(1).optional(),
 });
 export type NoticeParams = z.infer<typeof NoticeParams>;
 
@@ -101,6 +139,11 @@ export const NoticeTarget = z.discriminatedUnion("type", [
   /** 006: computed at read time; the app opens (tabs)/teams/[teamId] or (tabs)/teams. */
   z.object({ type: z.literal("my_team"), teamId: Uuid }),
   z.object({ type: z.literal("my_teams") }),
+  /** 011: computed at read time (app.schedule_notice_target). */
+  z.object({ type: z.literal("team_event"), teamId: Uuid, eventId: Uuid }),
+  z.object({ type: z.literal("team_schedule"), teamId: Uuid }),
+  z.object({ type: z.literal("child_event"), childId: Uuid, teamId: Uuid, eventId: Uuid }),
+  z.object({ type: z.literal("child_schedule"), childId: Uuid, teamId: Uuid }),
   z.object({ type: z.literal("none") }),
 ]);
 export type NoticeTarget = z.infer<typeof NoticeTarget>;
@@ -117,11 +160,17 @@ export const NoticeItem = z.object({
   adminInviteId: Uuid.nullable(),
   params: NoticeParams,
   target: NoticeTarget,
+  /** 011: the API always sends it; absent reads as false. */
+  urgent: z.boolean().optional(),
 });
 export type NoticeItem = z.infer<typeof NoticeItem>;
 
 export const NoticesQuery = CursorQuery;
+/** 011: unread urgent notices pinned on the first page. */
+export const PINNED_NOTICES_MAX = 20;
 export const NoticesResponse = z.object({
+  /** First page only: urgent and unread, newest first. `items` exclude exactly these rows. */
+  pinned: z.array(NoticeItem).max(PINNED_NOTICES_MAX).optional(),
   items: z.array(NoticeItem),
   nextCursor: z.string().nullable(),
 });

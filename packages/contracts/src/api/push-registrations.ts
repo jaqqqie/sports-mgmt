@@ -18,11 +18,17 @@ export const DeletePushRegistrationQuery = z.object({
 
 export const ADMIN_PUSH_CONSENT_WORDING_VERSION = "push.admin_notices.v1";
 
-export const STAFF_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.v1";
+export const STAFF_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.v2";
 /** Asked on the invite acceptance screen (D19). */
-export const STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.invite.v1";
+export const STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.invite.v2";
 /** 007: asked on accepting an org-wide non-admin role (registrar, treasurer). */
 export const STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.invite_org.v1";
+
+/** 011: the wording versions that cover schedule pushes; the same list as `app.notice_wordings`. */
+export const SCHEDULE_PUSH_WORDINGS = [
+  "push.staff_notices.v2",
+  "push.staff_notices.invite.v2",
+] as const;
 
 /**
  * POST /v1/consent. Guardian purpose: only the user's "no" on the pre-prompt, recorded without a push

@@ -2,7 +2,13 @@
 import { fail, noContent, ok, type RouteTable } from "./engine";
 
 export function installNotices(t: RouteTable): void {
-  t.route("GET", "/v1/notices", ({ world }) => ok({ items: world.notices, nextCursor: null }));
+  t.route("GET", "/v1/notices", ({ world }) =>
+    // The real list is newest first; `sort` is stable, so equal times keep the seeded order.
+    ok({
+      items: [...world.notices].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      nextCursor: null,
+    }),
+  );
   t.route("GET", "/v1/notices/:noticeId", ({ world, params }) => {
     const n = world.notices.find((x) => x.id === params.noticeId);
     return n ? ok(n) : fail(404, "not_found");

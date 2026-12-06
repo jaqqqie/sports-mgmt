@@ -49,6 +49,30 @@ export function useNoticeRoutes() {
           pathname: "/(tabs)/admin/[orgId]/confirm/[inviteId]",
           params: { orgId: target.organizationId, inviteId: target.inviteId },
         });
+      } else if (target.type === "team_event") {
+        markOpenedFromActivity(target.teamId);
+        router.push({
+          pathname: "/(tabs)/teams/[teamId]/events/[eventId]",
+          params: { teamId: target.teamId, eventId: target.eventId },
+        });
+      } else if (target.type === "team_schedule") {
+        markOpenedFromActivity(target.teamId);
+        router.push({
+          pathname: "/(tabs)/teams/[teamId]/schedule",
+          params: { teamId: target.teamId },
+        });
+      } else if (target.type === "child_event") {
+        markOpenedFromActivity(target.teamId);
+        router.push({
+          pathname: "/(tabs)/kids/[childId]/teams/[teamId]/events/[eventId]",
+          params: { childId: target.childId, teamId: target.teamId, eventId: target.eventId },
+        });
+      } else if (target.type === "child_schedule") {
+        markOpenedFromActivity(target.teamId);
+        router.push({
+          pathname: "/(tabs)/kids/[childId]/teams/[teamId]/schedule",
+          params: { childId: target.childId, teamId: target.teamId },
+        });
       } else {
         router.push({ pathname: "/(tabs)/activity/[noticeId]", params: { noticeId: n.id } });
       }

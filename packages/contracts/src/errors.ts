@@ -49,6 +49,10 @@ export const SM_CODES = [
   "SM044",
   "SM045",
   "SM046",
+  "SM047",
+  "SM048",
+  "SM049",
+  "SM050",
 ] as const;
 export type SmCode = (typeof SM_CODES)[number];
 
@@ -100,6 +104,10 @@ export const API_ERROR_CODES = [
   "season_ended",
   "season_has_registrations",
   "team_has_players",
+  "team_has_events",
+  "season_events_outside",
+  "event_ended",
+  "event_cancelled",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -152,6 +160,10 @@ export const HTTP_STATUS_BY_ERROR_CODE: Record<ApiErrorCode, number> = {
   season_ended: 409,
   season_has_registrations: 409,
   team_has_players: 409,
+  team_has_events: 409,
+  season_events_outside: 409,
+  event_ended: 409,
+  event_cancelled: 409,
 };
 
 export type SmMapping = {
@@ -209,6 +221,10 @@ export const SM_MAPPING: Record<SmCode, SmMapping> = {
   SM044: { name: "season_ended", code: "season_ended", status: 409 },
   SM045: { name: "season_has_registrations", code: "season_has_registrations", status: 409 },
   SM046: { name: "team_has_players", code: "team_has_players", status: 409 },
+  SM047: { name: "team_has_events", code: "team_has_events", status: 409 },
+  SM048: { name: "season_events_outside", code: "season_events_outside", status: 409 },
+  SM049: { name: "event_ended", code: "event_ended", status: 409 },
+  SM050: { name: "event_cancelled", code: "event_cancelled", status: 409 },
 };
 
 export function isSmCode(value: unknown): value is SmCode {
@@ -230,6 +246,8 @@ export const ApiErrorSchema = z.object({
     registrationCount: z.number().int().min(1).optional(),
     /** `team_has_players`: how many players the team still has. */
     playerCount: z.number().int().min(1).optional(),
+    /** `team_has_events`, `season_events_outside`, and `untilDate: too_many`: how many events. */
+    eventCount: z.number().int().min(1).optional(),
   }),
 });
 export type ApiError = z.infer<typeof ApiErrorSchema>;

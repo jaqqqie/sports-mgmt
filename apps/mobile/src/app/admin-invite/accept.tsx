@@ -11,6 +11,7 @@ import { ADULT_KEYS, getAdultSecure } from "@/auth/secure-storage";
 import { currentAdultId } from "@/auth/session";
 import { adminApi } from "@/features/admin/adminApi";
 import { StaffNotificationsPrompt } from "@/features/coach/StaffNotificationsPrompt";
+import { coversSchedule } from "@/features/coach/TeamsGate";
 import { ActionError, LoadError, retryTransient } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
 import { ACCEPT, ACCEPT_LEAGUE, type RoleFacts, teamPlace } from "@/features/staff/wording";
@@ -107,7 +108,13 @@ async function asksForAlerts(invite: Valid): Promise<boolean> {
   if (invite.role.isAdmin || !isPushAvailable()) return false;
   const adult = await currentAdultId();
   if (!adult) return false;
-  return (await getAdultSecure(ADULT_KEYS.staffPushPromptAnswered, adult)) !== "true";
+  const version = await getAdultSecure(ADULT_KEYS.staffPushPromptVersion, adult);
+  // A team role asks unless the last answer was to a wording that covers schedule alerts (011, same rule as the Teams tab).
+  // An org-wide role says nothing about teams, so any earlier answer ends its asking.
+  if (invite.role.scope !== "org") return !coversSchedule(version);
+  return (
+    version === null && (await getAdultSecure(ADULT_KEYS.staffPushPromptAnswered, adult)) !== "true"
+  );
 }
 
 /** An org-wide role's ask says nothing about teams (007 R8); a team role keeps 006's. */

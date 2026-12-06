@@ -9,8 +9,8 @@ import {
 } from "../src/errors.js";
 
 describe("errors", () => {
-  it("SM001..SM046 all mapped", () => {
-    expect(SM_CODES).toHaveLength(46);
+  it("SM001..SM050 all mapped", () => {
+    expect(SM_CODES).toHaveLength(50);
     for (const c of SM_CODES) expect(SM_MAPPING[c]).toBeDefined();
   });
   it("SM mapping statuses agree with public code statuses", () => {
@@ -36,7 +36,7 @@ describe("errors", () => {
     expect(HTTP_STATUS_BY_ERROR_CODE.mfa_invalid).toBe(422);
     expect(API_ERROR_CODES).not.toContain("recovery_code_invalid");
     expect(HTTP_STATUS_BY_ERROR_CODE.mfa_locked).toBe(429);
-    expect(API_ERROR_CODES).toHaveLength(46);
+    expect(API_ERROR_CODES).toHaveLength(50);
   });
   it("004 codes map to the contracts/api.md statuses", () => {
     expect(SM_MAPPING.SM022).toEqual({ name: "edit_conflict", code: "edit_conflict", status: 409 });
@@ -118,8 +118,8 @@ describe("errors", () => {
     expect(isSmCode("SM030")).toBe(true);
     expect(isSmCode("SM031")).toBe(true);
     expect(isSmCode("SM038")).toBe(true);
-    expect(isSmCode("SM046")).toBe(true);
-    expect(isSmCode("SM047")).toBe(false);
+    expect(isSmCode("SM050")).toBe(true);
+    expect(isSmCode("SM051")).toBe(false);
     expect(isSmCode(7)).toBe(false);
   });
   it("error envelope round-trips", () => {

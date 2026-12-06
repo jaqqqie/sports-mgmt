@@ -5,12 +5,12 @@
  * rows open nothing; empty `No players yet. <org> adds them.`; `roster: null` shows no card (006's placeholder is gone). FR-012: exactly name, grade and age;
  * never the birth date, "Outside range", the registration date, who registered, a guardian, or who has no team.
  * Test ids proposed: coach-roster-card, coach-roster-heading, coach-roster-row, coach-roster-empty.
- * Excluded from jest and tsc until T034 lands the card. (The API's refusals of other rosters are the API lane's rosters-coach tests.)
+ * (The API's refusals of other rosters are the API lane's rosters-coach tests.)
  */
 import { describe, expect, it } from "@jest/globals";
 import type { CoachTeamDetail, MeResponse, MyTeamsResponse } from "@sm/contracts";
 import { userEvent } from "@testing-library/react-native";
-import CoachTeamPage from "@/app/(tabs)/teams/[teamId]";
+import CoachTeamPage from "@/app/(tabs)/teams/[teamId]/index";
 import type { RenderedApp } from "../_helpers";
 import { allText, itIsAccessibleLargest, newApi, textOf } from "../_support";
 import { coachPlayer } from "../fake-api/rosters";

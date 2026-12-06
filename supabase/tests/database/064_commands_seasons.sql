@@ -6,7 +6,7 @@
 -- The order of refusals (§6.2 "in this order"): SM001/SM016 -> SM023 -> SM022 -> SM026 -> SM009 -> SM024/SM025/SM027 -> write.
 -- Audit counts and payloads are 042's job; this file counts entries only where a replay or a no-op must write none.
 begin;
-select plan(157);
+select plan(161);
 
 -- ---------------------------------------------------------------------------------------------------------
 -- Test machinery (lives only in this transaction)
@@ -288,6 +288,36 @@ select is(tests.n_seasons('p1'), '0', '[FR-005] ... the row is gone');
 select is(tests.err_as('pia', tests.ds('p1', 3)), 'SM023', '[§6.2] deleting it again: SM023');
 select is(tests.err_as('pia', tests.cs('p3', 'Padded 064')), 'none', '[FR-005, §3.1] a deleted season''s name can be used again');
 select is(tests.n_seasons('s1') || '/' || tests.n_seasons('h1'), '1/1', '[FR-005] the other seasons are untouched');
+
+-- ---------------------------------------------------------------------------------------------------------
+-- 011: a season's dates can't move past an event (data-model 011 §3.5, SM048 with the count). The world below is built relative to the org's today
+-- (nothing here expires): season e1 runs today+30 .. today+120 with a team and p_n practices from d(10); season e0 only gives a taken name.
+-- ---------------------------------------------------------------------------------------------------------
+create function tests.d064(p_off int) returns text language sql stable as $f$ select (app.org_today(tests.org_id('Falcons 064')) + 30 + p_off)::text $f$;
+create function tests.ev064(p_n int) returns void language plpgsql as $f$
+declare i int;
+begin
+  perform tests.become_owner();
+  perform tests.authenticate_as_adult('pia');
+  perform app.create_season(tests.org_id('Falcons 064'), tests.uid('s064:e0'), 'Taken e0', 'tackle_football'::app.sport, tests.d064(0)::date, tests.d064(90)::date, tests.d064(0)::date, null);
+  perform app.create_season(tests.org_id('Falcons 064'), tests.uid('s064:e1'), 'Events 064', 'tackle_football'::app.sport, tests.d064(0)::date, tests.d064(90)::date, tests.d064(0)::date, null);
+  perform app.add_division(tests.org_id('Falcons 064'), tests.uid('s064:e1'), tests.uid('s064:e1d'), 'D1', 'grade'::app.division_basis, 0, 2, null);
+  perform app.add_team(tests.org_id('Falcons 064'), tests.uid('s064:e1d'), tests.uid('s064:e1t'), 'Alpha');
+  for i in 1..p_n loop
+    perform app.add_team_events(tests.org_id('Falcons 064'), tests.uid('s064:e1t'), 'org', tests.uid('s064:e1ev' || i),
+      jsonb_build_object('kind', 'practice', 'date', tests.d064(9 + i), 'startTime', '18:00', 'endTime', '19:30', 'arriveTime', null, 'location', 'Field', 'notes', null), null);
+  end loop;
+  perform tests.become_owner();
+end $f$;
+select is(tests.rb('select tests.ev064(1)', format($$tests.err_detail_as('pia', tests.us('e1', 1, %L))$$, format('{"endDate":"%s"}', tests.d064(5)))), 'SM048:1',
+  '[011 §3.5, FR-002] shortening the season to end before its one event: SM048 with the count (1)');
+select is(tests.rb('select tests.ev064(2)', format($$tests.err_detail_as('pia', tests.us('e1', 1, %L))$$, format('{"startDate":"%s","endDate":"%s"}', tests.d064(0), tests.d064(5)))), 'SM048:2',
+  '[011 §3.5] two events outside the new end: SM048 with the count (2); a start date moved past the events is refused the same way');
+select is(tests.rb('select tests.ev064(2)', format($$tests.err_as('pia', tests.us('e1', 1, %L))$$, format('{"endDate":"%s"}', tests.d064(89))))
+          || '/' || tests.rb('select tests.ev064(2)', format($$tests.err_as('pia', tests.us('e1', 1, %L))$$, '{"name":"Renamed 064"}')),
+  'none/none', '[011 §3.5] a change that keeps every event inside saves, and so does a rename with events present (the dates did not move)');
+select is(tests.rb('select tests.ev064(1)', format($$tests.err_detail_as('pia', tests.us('e1', 1, %L))$$, format('{"name":"Taken e0","endDate":"%s"}', tests.d064(5)))), 'SM048:1',
+  '[011 §3.5] the events check comes after assert_season_dates and before the name check: a taken name (SM024) and an event outside the new dates is SM048');
 
 select * from finish();
 rollback;
