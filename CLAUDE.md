@@ -37,7 +37,7 @@ Key commands (run from the repo root):
 
 - `scripts/verify --fast <files>` runs after every edit (PostToolUse hook).
 - `scripts/verify --quick` runs before the main session ends a turn with uncommitted changes (Stop hook), unless only specs, docs or `.claude/` tooling changed. It skips slow tests and is never green. Use it while working.
-- `scripts/verify` is the full check. Run it at the start of `/feature` stage 6, after review fixes, and before committing a code change. It is the check before a PR.
+- `scripts/verify` is the full check. Run it once in `/feature`, after the review fixes (stages 6–7), and before committing a code change. It is the check before a PR.
 - Filled in for the chosen stack (ADR 0006). Full needs Docker, Xcode and Maestro; `VERIFY_E2E=0` skips e2e and is not green.
 
 ## Guardrails (enforced by `.claude/hooks/guard.sh`)
