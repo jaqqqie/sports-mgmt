@@ -25,6 +25,7 @@ You are an implementer for this project. You write focused, working code against
 **Verification:**
 - **A test that times out only under load is a bug to find, not a limit to raise.** Look for a loop (a handler that re-triggers itself), an open handle or timer left running, and how many requests run one after another, before touching any timeout. In 005, three such timeouts were an endless loop in `handleOrgGone` and a sweep of 200+ sequential requests; raising the limit first hid both.
 - Run `scripts/verify --quick` before reporting done, plus any narrower test runs useful while iterating. The orchestrator runs the full `scripts/verify`, the repo's single definition of green. If it's red or you can't run it, say so plainly rather than claiming it works.
+- Lanes share one local database. Run pgTAP through `scripts/verify --quick` (it skips while an integration run holds the DB) or on a private copy (`pnpm exec supabase test db --remote=postgresql://…/<scratch db>`), never a plain `supabase test db` while other lanes may run integration tests: their rows gave false pgTAP failures in 010.
 - Never make a check pass by dodging it: no renames, wrapper helpers, casts or ignore comments that hide the error. Fix the cause, or report it if the fix is outside your boundary.
 - Never commit or push — that's the user's call, relayed through the orchestrator.
 

@@ -92,6 +92,13 @@ templates_fresh() {
   pnpm exec supabase stop >/dev/null
 }
 SB_START=(pnpm exec supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgrest,postgres-meta)
+# Prints the failing test files of a vitest log (colour codes stripped), one line, for re-running each alone.
+failing_test_files() {
+  local files
+  files=$(sed $'s/\x1b\\[[0-9;]*m//g' "$1" | grep -oE 'FAIL +test/[A-Za-z0-9_./-]+\.test\.ts' \
+    | sed -E 's/^FAIL +//' | sort -u | tr '\n' ' ' || true)
+  echo "verify: failing test files (apps/api): ${files:-none found in the log}" >&2
+}
 turbo() { local force=(); [[ "${VERIFY_FORCE:-0}" == 1 ]] && force=(--force)
           node_modules/.bin/turbo run "$@" --output-logs=errors-only ${force[@]+"${force[@]}"}; }
 
@@ -202,7 +209,13 @@ full() {
   pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
   pnpm exec supabase db advisors --type security --fail-on warn
   pnpm exec supabase test db
-  turbo test:integration --concurrency=1
+  # A red run ends with the failing files in plain text: the no-timing-reruns rule re-runs exactly these, and the
+  # log's colour codes broke a hand-written grep that then re-ran the whole suite (010 retro).
+  local ilog; ilog=$(mktemp -t verify-integration.XXXXXX)
+  if ! turbo test:integration --concurrency=1 2>&1 | tee "$ilog"; then
+    failing_test_files "$ilog"; rm -f "$ilog"; exit 1
+  fi
+  rm -f "$ilog"
   # Integration tests leave rows behind, and --quick runs pgTAP without a reset: its seed then fails (004 retro).
   # Leave the stack seeded and clean.
   pnpm exec supabase db reset >/dev/null
