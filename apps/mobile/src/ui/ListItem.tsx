@@ -1,5 +1,6 @@
 import type { ComponentRef, ReactNode, Ref } from "react";
 import { Pressable, View } from "react-native";
+import { StackedText } from "./StackedText";
 import { Text } from "./Text";
 import { makeStyles } from "./theme";
 
@@ -29,6 +30,8 @@ export type ListItemProps = {
   onPress?: () => void;
   leading?: ReactNode;
   trailing?: ReactNode;
+  /** Title and subtitle as one text run with a line break between (a name and its details), not two separate texts. */
+  stacked?: boolean;
   /** Show a chevron on pressable rows (default true). */
   chevron?: boolean;
   testID?: string;
@@ -44,6 +47,7 @@ export function ListItem({
   leading,
   trailing,
   chevron = true,
+  stacked = false,
   testID,
   ref,
 }: ListItemProps) {
@@ -53,12 +57,18 @@ export function ListItem({
     <>
       {leading}
       <View style={styles.text}>
-        <Text variant="body">{title}</Text>
-        {subtitle ? (
-          <Text variant="caption" tone="muted">
-            {subtitle}
-          </Text>
-        ) : null}
+        {stacked && subtitle ? (
+          <StackedText title={title} subtitle={subtitle} />
+        ) : (
+          <>
+            <Text variant="body">{title}</Text>
+            {subtitle ? (
+              <Text variant="caption" tone="muted">
+                {subtitle}
+              </Text>
+            ) : null}
+          </>
+        )}
       </View>
       {trailing}
       {onPress && chevron ? (

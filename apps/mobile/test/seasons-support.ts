@@ -55,6 +55,7 @@ export function team(over: Partial<Team> & Pick<Team, "id" | "name">): Team {
     version: 1,
     updatedAt: AT,
     updatedBy: null,
+    playerCount: null,
     ...over,
   };
   return { ...base, can: over.can ?? teamCan(base, false), staff: over.staff ?? null };
@@ -80,6 +81,7 @@ export function division(over: Partial<Division> & Pick<Division, "id" | "name">
       rangeTo: 4,
       weightLimitLb: null,
       registeredCount: null,
+      noTeamCount: null,
       version: 1,
       updatedAt: AT,
       updatedBy: null,

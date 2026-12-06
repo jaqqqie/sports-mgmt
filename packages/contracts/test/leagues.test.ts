@@ -59,8 +59,8 @@ describe("[FR-017] league permissions are appended to PERMISSION_KEYS in databas
       "league_admins.read",
       "league_activity.read",
     ]);
-    // 009 appends the two registration keys after these.
-    expect(PERMISSION_KEYS).toHaveLength(12);
+    // 009 appends the two registration keys after these, 010 the two roster keys.
+    expect(PERMISSION_KEYS).toHaveLength(14);
     expect(PermissionKey.safeParse("league_activity.read").success).toBe(true);
     expect(PermissionKey.safeParse("league.manage").success).toBe(false);
   });

@@ -52,14 +52,15 @@ select is(tests.q($$select string_agg(e.enumlabel, ',' order by e.enumsortorder)
 select is(tests.q($$select string_agg(e.enumlabel, ',' order by e.enumsortorder) from pg_enum e where e.enumtypid = 'app.registration_window_status'::regtype$$),
   'open,closed', '[data-model §2.1] app.registration_window_status');
 select is(tests.q($$select string_agg(attname, ',' order by attnum) from pg_attribute where attrelid = 'app.season_registration'::regclass and attnum > 0 and not attisdropped$$),
-  'id,organization_id,season_id,division_id,child_id,grade,status,registered_by_adult_id,registered_at,sharing_wording_version,ended_by_adult_id,ended_at,updated_by_adult_id,updated_at,version',
-  '[FR-012, Principle II, data-model §2.4] season_registration holds exactly these columns: no birth date, no guardian contact, no copy of a name');
+  'id,organization_id,season_id,division_id,child_id,grade,status,registered_by_adult_id,registered_at,sharing_wording_version,ended_by_adult_id,ended_at,updated_by_adult_id,updated_at,version,team_id',
+  '[FR-012, Principle II, data-model §2.4, 010 §2.4] season_registration holds exactly these columns (010 appends team_id): no birth date, no guardian contact, no copy of a name');
 select is(tests.q($$select string_agg(attname, ',' order by attnum) from pg_attribute where attrelid = 'app.registration_window'::regclass and attnum > 0 and not attisdropped$$),
   'season_id,organization_id,code,status,close_date,opened_by_adult_id,opened_at,closed_by_adult_id,closed_at,closed_reason,created_at,updated_by_adult_id,updated_at,version',
   '[data-model §2.3] registration_window columns');
 select is(tests.qrows($$select indexname from pg_indexes where schemaname = 'app' and tablename = 'season_registration' and indexname like 'season_registration%'$$),
-  tests.srt('season_registration_one_active', 'season_registration_active_by_season', 'season_registration_active_by_child', 'season_registration_by_org', 'season_registration_pkey'),
-  '[data-model §2.4] the four named indexes and the primary key');
+  tests.srt('season_registration_one_active', 'season_registration_active_by_season', 'season_registration_active_by_child', 'season_registration_by_org', 'season_registration_pkey',
+            'season_registration_by_team', 'season_registration_id_season_org_key'),
+  '[data-model §2.4, 010 §2.3, §2.4] the five named indexes, the primary key and 010''s season_registration_by_team and unique key (id, season_id, organization_id)');
 select ok((select indexdef ~ 'UNIQUE.*\(child_id, season_id\).*status = ''active''' from pg_indexes where indexname = 'season_registration_one_active'),
   '[FR-008, research R9] season_registration_one_active is unique on (child_id, season_id) where status = active');
 
@@ -205,8 +206,8 @@ select is(tests.matrix_check(p, t, o, '42501'), '42501', format('[data-model §2
  order by p, t, o;
 select is(tests.qrows($$select tgname from pg_trigger where tgrelid in ('app.season_registration'::regclass, 'app.registration_window'::regclass) and not tgisinternal$$),
   tests.srt('registration_window_bump_version', 'season_registration_bump_version', 'season_registration_enforce_transition',
-            'registration_window_require_audit', 'season_registration_require_audit'),
-  '[data-model §2.5] the five triggers, and no others');
+            'registration_window_require_audit', 'season_registration_require_audit', 'season_registration_sync_team_spot'),
+  '[data-model §2.5, 010 §2.6] the six triggers (010 adds season_registration_sync_team_spot), and no others');
 select is(tests.q($$select tgdeferrable::text || '/' || tginitdeferred::text from pg_trigger where tgname = 'season_registration_require_audit'$$), 'true/true',
   '[Principle IV, data-model §2.5] the audit-required trigger is deferrable, initially deferred');
 select is(tests.q($$select count(*) from pg_trigger where tgname in ('registration_window_require_audit', 'season_registration_require_audit') and tgdeferrable and tginitdeferred$$), '2',

@@ -38,6 +38,8 @@ export type ButtonProps = {
   variant?: ButtonVariant;
   disabled?: boolean;
   loading?: boolean;
+  /** Spoken name when the visible text is not enough ("Remove Ava Nguyen" on a "Remove" button). Defaults to `label`. */
+  accessibilityLabel?: string;
   accessibilityHint?: string;
   testID?: string;
   /** The underlying pressable, e.g. for `useInitialFocus`. */
@@ -50,6 +52,7 @@ export function Button({
   variant = "primary",
   disabled = false,
   loading = false,
+  accessibilityLabel,
   accessibilityHint,
   testID,
   ref,
@@ -61,7 +64,7 @@ export function Button({
     <Pressable
       ref={ref}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}

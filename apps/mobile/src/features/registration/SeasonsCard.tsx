@@ -14,7 +14,7 @@ type ButtonRef = RefObject<ComponentRef<typeof Button> | null>;
 
 /**
  * The Seasons card on the child page (G2; FR-016): each active registration, newest season first: season and org, the division
- * or "Needs a division", who registered and when, "Team not assigned yet", and Withdraw until the season's start date (the API's
+ * or "Needs a division", who registered and when, the team and its coaches by name (010) or "Team not assigned yet", and Withdraw until the season's start date (the API's
  * `can.withdraw`), then "To withdraw, ask <org>.". Withdraw asks first (focus: the question); Cancel returns focus to the button,
  * and a withdrawal refetches and focuses the card's heading (the page's heading when no card is left).
  */
@@ -57,8 +57,15 @@ export function SeasonsCard({
               {SEASONS.by(i.registeredBy.name, i.registeredBy.isMe, i.registeredAt)}
             </Text>
             <Text tone="muted" testID="child-season-team">
-              {SEASONS.noTeam}
+              {i.team ? SEASONS.team(i.team.name) : SEASONS.noTeam}
             </Text>
+            {(i.team?.staffGroups ?? [])
+              .filter((g) => g.people.length > 0)
+              .map((g) => (
+                <Text key={g.label} tone="muted" testID="child-season-staff">
+                  {SEASONS.staff(g)}
+                </Text>
+              ))}
             {i.can.withdraw ? (
               <Button
                 ref={buttonRef(i.id)}

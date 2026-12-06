@@ -2,6 +2,7 @@ import { asCaller } from "../db/as-user.js";
 import type { Tx } from "../db/pool.js";
 import { requireAdminArea, requirePermission } from "../db/queries/authz.js";
 import { lastChangeToRegistration } from "../db/queries/registrations.js";
+import { registrationUpdatedAt } from "../db/queries/rosters.js";
 import { type ConflictTarget, conflictFor } from "../db/queries/seasons.js";
 import { lastChangeToPerson, membershipAdult } from "../db/queries/staff.js";
 import type { AppDeps } from "../deps.js";
@@ -88,5 +89,39 @@ export async function withRegistrationConflict<T>(
     });
     if (!conflict) throw ApiProblem.of("gone");
     throw ApiProblem.of("edit_conflict", { conflict });
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * 010 roster saves (Add players): SM022's `detail` is the registration whose version was stale. The answer is
+ * `409 edit_conflict` with who and when (`lastChangeToRegistration`, 009), read in a second transaction gated on
+ * `registrations.read`; no `current`. When that registration has ended meanwhile, `{changedBy: null, changedAt: its
+ * row's updated_at}`: the picker refreshes either way (US1-6).
+ */
+export async function withRosterConflict<T>(
+  deps: AppDeps,
+  c: Parameters<typeof asCaller>[1],
+  ids: { orgId: string },
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  try {
+    return await asCaller(deps.sql, c, fn);
+  } catch (err) {
+    const e = err as { code?: string; detail?: string } | null;
+    if (e?.code !== "SM022") throw err;
+    const registrationId = e.detail !== undefined && UUID.test(e.detail) ? e.detail : null;
+    const conflict = await asCaller(deps.sql, c, async (tx) => {
+      await requirePermission(tx, ids.orgId, "registrations.read");
+      if (registrationId === null) return null;
+      const last = await lastChangeToRegistration(tx, ids.orgId, registrationId);
+      if (last) return last;
+      const at = await registrationUpdatedAt(tx, ids.orgId, registrationId);
+      return at === null ? null : { changedBy: null, changedAt: at };
+    });
+    throw ApiProblem.of("edit_conflict", {
+      conflict: conflict ?? { changedBy: null, changedAt: new Date().toISOString() },
+    });
   }
 }

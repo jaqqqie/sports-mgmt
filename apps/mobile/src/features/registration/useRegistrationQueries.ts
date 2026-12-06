@@ -32,31 +32,37 @@ export function useChildRegistrations(childId: string) {
   });
 }
 
+/** The org's name from the cache, else one fetch of the org; undefined when neither answers (a lost-access sentence then says "this organization"). */
+export async function orgNameFor(
+  queryClient: ReturnType<typeof useQueryClient>,
+  orgId: string,
+): Promise<string | undefined> {
+  const cached =
+    queryClient.getQueryData<{ name: string }>(queryKeys.org(orgId))?.name ??
+    queryClient
+      .getQueryData<{ orgs: { id: string; name: string }[] }>(queryKeys.adminOrgs)
+      ?.orgs.find((o) => o.id === orgId)?.name;
+  if (cached) return cached;
+  try {
+    return (
+      await queryClient.fetchQuery({
+        queryKey: queryKeys.org(orgId),
+        queryFn: () => adminApi.org(orgId),
+        staleTime: Number.POSITIVE_INFINITY,
+      })
+    ).name;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * `404` on a registrations request: the caller no longer holds the permission (spec "Leaving controls"). Says so as visible text
  * (shown on the org page) and to the screen reader, then returns to the org page, or the Admin root when that is the org page
  * (`dismissTo`, never a second copy). When the org page then 404s too, 002's `handleOrgGone` takes over.
  */
 async function lostAccess(queryClient: ReturnType<typeof useQueryClient>, orgId: string) {
-  const cachedName =
-    queryClient.getQueryData<{ name: string }>(queryKeys.org(orgId))?.name ??
-    queryClient
-      .getQueryData<{ orgs: { id: string; name: string }[] }>(queryKeys.adminOrgs)
-      ?.orgs.find((o) => o.id === orgId)?.name;
-  let name = cachedName;
-  if (!name) {
-    try {
-      name = (
-        await queryClient.fetchQuery({
-          queryKey: queryKeys.org(orgId),
-          queryFn: () => adminApi.org(orgId),
-          staleTime: Number.POSITIVE_INFINITY,
-        })
-      ).name;
-    } catch {
-      name = undefined;
-    }
-  }
+  const name = await orgNameFor(queryClient, orgId);
   const message = LIST.lostAccess(name ?? "this organization");
   setGoneNotice(message);
   announce(message);

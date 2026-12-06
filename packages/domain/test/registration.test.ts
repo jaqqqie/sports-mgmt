@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  ageOn,
   gradeLine,
   gradeNumber,
   isOutsideRange,
@@ -14,7 +13,6 @@ import {
 // 009 (specs/009-registration T011; spec FR-006, SC-003, US1-AS4/4a, Edge Cases "No division fits" / "Two divisions fit" / "Age divisions";
 // contracts/api.md "@sm/domain"). Fall 2027, grades and ages as of Sep 1, 2027 (spec "Example data").
 
-const AS_OF = "2027-09-01";
 const div = (id: string, basis: "grade" | "age", rangeFrom: number, rangeTo: number) => ({
   id,
   basis,
@@ -95,31 +93,9 @@ describe("schoolYearLabel [Assumptions: The school year; contracts/api.md: Aug 1
   });
 });
 
-describe("ageOn [Edge Cases: Age divisions = whole years on the as-of date]", () => {
-  it("Leo (born Mar 14, 2018) is 9 on Sep 1, 2027; Mia (Feb 9, 2015) is 12", () => {
-    expect(ageOn("2018-03-14", AS_OF)).toBe(9);
-    expect(ageOn("2015-02-09", AS_OF)).toBe(12);
-  });
-  it("the birthday itself counts; the day before does not", () => {
-    expect(ageOn("2018-09-01", "2027-09-01")).toBe(9);
-    expect(ageOn("2018-09-02", "2027-09-01")).toBe(8);
-  });
-  it("a Feb 29 birthday counts on Mar 1 in other years, not on Feb 28", () => {
-    expect(ageOn("2016-02-29", "2027-02-28")).toBe(10);
-    expect(ageOn("2016-02-29", "2027-03-01")).toBe(11);
-  });
-  it("a Feb 29 birthday counts on Feb 29 in a leap year", () => {
-    expect(ageOn("2016-02-29", "2028-02-29")).toBe(12);
-    expect(ageOn("2016-02-29", "2028-02-28")).toBe(11);
-  });
-  it("born on the as-of date: 0", () => {
-    expect(ageOn("2027-09-01", "2027-09-01")).toBe(0);
-  });
-});
-
 describe("recommendDivisions and preselect: SC-003's four children [FR-006, SC-003]", () => {
   it("Leo (3rd): 3rd–4th is recommended and preselected", () => {
-    const rec = recommendDivisions(FALL, "3", ageOn("2018-03-14", AS_OF));
+    const rec = recommendDivisions(FALL, "3", 9);
     expect(rec.map((d) => d.id)).toEqual(["g34"]);
     expect(preselect(rec)).toBe("g34");
   });
@@ -129,7 +105,7 @@ describe("recommendDivisions and preselect: SC-003's four children [FR-006, SC-0
     expect(preselect(rec)).toBe("g5");
   });
   it("Mia (7th, age 12): nothing is recommended and 'let the org choose' is preselected", () => {
-    const rec = recommendDivisions(FALL, "7", ageOn("2015-02-09", AS_OF));
+    const rec = recommendDivisions(FALL, "7", 12);
     expect(rec).toEqual([]);
     expect(preselect(rec)).toBe("let_org_choose");
   });

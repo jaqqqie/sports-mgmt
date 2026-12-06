@@ -9,6 +9,7 @@ export interface MappedError {
     teamCount?: number;
     staffCount?: number;
     registrationCount?: number;
+    playerCount?: number;
   };
 }
 
@@ -58,6 +59,7 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   no_divisions: "Add a division before opening registration.",
   season_ended: "This season has ended.",
   season_has_registrations: "This season has registrations. Archive it instead.",
+  team_has_players: "Take this team's players off it first.",
   internal: "Something went wrong.",
 };
 
@@ -102,6 +104,11 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
     const n = err.detail !== undefined && /^[0-9]+$/.test(err.detail) ? Number(err.detail) : 0;
     return n >= 1 ? { ...base, error: { ...base.error, registrationCount: n } } : base;
   }
+  if (code === "SM046") {
+    const base = problem("team_has_players", m.status);
+    const n = err.detail !== undefined && /^[0-9]+$/.test(err.detail) ? Number(err.detail) : 0;
+    return n >= 1 ? { ...base, error: { ...base.error, playerCount: n } } : base;
+  }
   if (code === "SM029") {
     const base = problem("division_not_empty", m.status);
     const n = err.detail !== undefined && /^[0-9]+$/.test(err.detail) ? Number(err.detail) : 0;
@@ -110,6 +117,9 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
   // No invitable, live, org-scoped role holds staff.manage: an invite with no roleKey has nothing to default to.
   if (code === "SM009" && err.detail === "no_default_role") {
     return problem("validation_failed", m.status, { roleKey: "unavailable" });
+  }
+  if (code === "SM009" && err.detail === "needsDivision") {
+    return problem("validation_failed", m.status, { divisionId: "required" });
   }
   if (code === "SM009" && err.detail === "closeDate") {
     return problem("validation_failed", m.status, { closeDate: "invalid" });

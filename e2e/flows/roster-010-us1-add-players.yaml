@@ -1,0 +1,122 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-AS1..AS3, AS5, SC-001] an admin opens 3rd–4th Navy, adds Isaiah and Zoe from the picker (Add players, 2 ticks, Add) and takes Ava off"
+tags: [rosters, us1]
+---
+# Covers: [US1-AS1] the Roster card: "Roster · 1", "2 in 3rd–4th have no team", Add players, Ava's row "Grade 3 · Age 8", Remove; [US1-AS2] the full-screen picker "Add players to 3rd–4th Navy" with No team · 2 (selected) and
+#   On another team · 1, a line about registrations that need a division; [US1-AS3, SC-001] two ticks and "Add 2 players" (3 taps after opening the picker) close the picker to the team page, which says "Added 2 players to 3rd–4th Navy."
+#   and lists "Roster · 3"; [US1-AS5] Remove on Ava, "Take Ava Nguyen off 3rd–4th Navy?", confirmed: "Roster · 2", her row gone. US1-AS4 (Add 2, move 1) is not driven: its button wording is ambiguous in the spec.
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; Hal (EMAIL, Hal Admin) co-admin with no second step. "Fall 2027" (start in 60 days, four grade divisions, registration open) with the teams
+#   3rd–4th Navy, Gold and White. Priya Ortega (harness) registered Ava Nguyen (grade 3, on Navy), Leo Ortega (grade 3, on Gold), Isaiah Brown (grade 4) and Zoe Martinez (grade 3) in 3rd–4th, and Mia Castillo (grade 7, needs a division).
+#   AVA_REG, ISAIAH_REG, ZOE_REG are the registrations' ids.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "3rd.4th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: "3rd.4th Navy.*"
+- tapOn:
+    id: division-team-row
+    text: "3rd.4th Navy.*"
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+# US1-AS1: the Roster card
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: roster-heading
+- assertVisible:
+    id: roster-heading
+    text: "Roster · 1"
+- assertVisible:
+    id: roster-no-team-line
+    text: "2 in 3rd.4th have no team"
+- assertVisible:
+    id: roster-row-.*
+    text: "Ava Nguyen.*Grade 3 · Age 8.*"
+- assertVisible:
+    id: roster-add
+- assertNotVisible:
+    id: roster-empty
+# US1-AS2: the picker
+- tapOn:
+    id: roster-add
+- extendedWaitUntil:
+    visible:
+      id: add-players-title
+    timeout: 15000
+- assertVisible:
+    id: add-players-title
+    text: "Add players to 3rd.4th Navy"
+- assertVisible:
+    id: add-players-filter-none
+    text: "No team · 2"
+- assertVisible:
+    id: add-players-filter-other
+    text: "On another team · 1"
+- assertVisible:
+    id: add-players-needs-division
+# US1-AS3, SC-001: two ticks, one Add
+- tapOn:
+    id: add-players-row-${ISAIAH_REG}
+- tapOn:
+    id: add-players-row-${ZOE_REG}
+- assertVisible:
+    id: add-players-submit
+    text: "Add 2 players"
+- tapOn:
+    id: add-players-submit
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- assertVisible:
+    id: team-page-notice
+    text: "Added 2 players to 3rd.4th Navy\\."
+- assertVisible:
+    id: roster-heading
+    text: "Roster · 3"
+- assertVisible:
+    id: roster-row-.*
+    text: "Isaiah Brown.*Grade 4 · Age 9.*"
+- assertVisible:
+    id: roster-row-.*
+    text: "Zoe Martinez.*Grade 3 · Age 8.*"
+# US1-AS5: take Ava off
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: roster-remove-${AVA_REG}
+- tapOn:
+    id: roster-remove-${AVA_REG}
+- extendedWaitUntil:
+    visible:
+      id: roster-remove-dialog
+    timeout: 15000
+- assertVisible: ".*Take Ava Nguyen off 3rd.4th Navy\\?.*"
+- tapOn:
+    id: roster-remove-confirm
+- extendedWaitUntil:
+    notVisible:
+      id: roster-remove-dialog
+    timeout: 15000
+- assertVisible:
+    id: roster-heading
+    text: "Roster · 2"
+- assertNotVisible:
+    id: roster-row-.*
+    text: "Ava Nguyen.*"
+# RUNNER: via the API: Isaiah and Zoe are on 3rd–4th Navy, Ava is on no team and still registered, Leo stays on Gold; four registration.team_put_on entries (two from the seed) and one registration.team_taken_off; Priya has four put-on notices and one taken-off notice.

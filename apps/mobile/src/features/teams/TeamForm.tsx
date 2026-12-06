@@ -9,6 +9,7 @@ import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { ActionError, LoadError } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
+import { TeamHasPlayersDialog } from "@/features/rosters/TeamHasPlayersDialog";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import { seasonsApi } from "@/features/seasons/seasonsApi";
 import { useSeason, useSeasonCache, useSeasonFailure } from "@/features/seasons/useSeasonQueries";
@@ -180,6 +181,8 @@ function TeamFormBody({
   const [archiving, setArchiving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [refused, setRefused] = useState(false);
+  // 010: the player count a refusal names (a team with players can't move, be archived or deleted); null = no refusal showing.
+  const [playersRefused, setPlayersRefused] = useState<number | null>(null);
   const { roleOf } = useRoles();
   const nameRef = useRef<ComponentRef<typeof TextField>>(null);
   useFocusWhenReady(nameRef, true, { keyboard: true });
@@ -244,6 +247,16 @@ function TeamFormBody({
     }
   };
 
+  /** The service refused because the team has players (the app's count was stale): name the server's count, refresh what is saved. */
+  const playersAppeared = async (count: number) => {
+    setPlayersRefused(count);
+    try {
+      void cache.changed(await seasonsApi.season(orgId, seasonId));
+    } catch (error) {
+      onFailure(error);
+    }
+  };
+
   const failed = (error: unknown, sent?: string, target?: string) => {
     setArchiving(false);
     setDeleting(false);
@@ -253,6 +266,8 @@ function TeamFormBody({
       void targetFull(name);
     } else if (isApiError(error, "team_has_staff")) {
       void staffAppeared();
+    } else if (isApiError(error, "team_has_players")) {
+      void playersAppeared(error.playerCount ?? 1);
     } else if (isApiError(error, "gone")) {
       if (error.fields?.divisionId) void targetGone();
       else if (team) void goneTeam();
@@ -347,6 +362,10 @@ function TeamFormBody({
     }
     const renamed = trimmed !== team.name;
     const moved = targetId !== team.divisionId;
+    if (moved && players > 0) {
+      setPlayersRefused(players);
+      return;
+    }
     if (moved) {
       const target = live.divisions.find((d) => d.id === targetId);
       if (!target) {
@@ -370,6 +389,10 @@ function TeamFormBody({
     });
   };
 
+  // Players block a move, an archive and a delete (FR-008): refused before any request when the season says so (a null count, no
+  // `registrations.read`, is left to the service).
+  const players = (findTeam(live, team?.id ?? "") ?? team)?.playerCount ?? 0;
+
   // Coaches and pending invites block a delete (FR-016 edge): refused before any request.
   const staffHere = (findTeam(live, team?.id ?? "") ?? team)?.staff ?? [];
   const staffRole = roleOf(staffHere[0]?.roleKey ?? "")?.pluralLabel ?? "staff";
@@ -378,6 +401,7 @@ function TeamFormBody({
   const actionError =
     isApiError(raw, "name_taken") ||
     isApiError(raw, "team_has_staff") ||
+    isApiError(raw, "team_has_players") ||
     isApiError(raw, "edit_conflict") ||
     (isApiError(raw, "team_limit") && !!team) ||
     (isApiError(raw, "gone") && !!raw.fields?.divisionId)
@@ -439,13 +463,19 @@ function TeamFormBody({
             variant="danger"
             label={TEAM_FORM.archive}
             testID="team-archive"
-            onPress={() => setArchiving(true)}
+            onPress={() => (players > 0 ? setPlayersRefused(players) : setArchiving(true))}
           />
           <Button
             variant="danger"
             label={TEAM_FORM.delete}
             testID="team-delete"
-            onPress={() => (staffHere.length > 0 ? setRefused(true) : setDeleting(true))}
+            onPress={() =>
+              players > 0
+                ? setPlayersRefused(players)
+                : staffHere.length > 0
+                  ? setRefused(true)
+                  : setDeleting(true)
+            }
           />
           <DeleteRefused
             visible={refused}
@@ -455,6 +485,11 @@ function TeamFormBody({
               setRefused(false);
               setDeleting(false);
             }}
+          />
+          <TeamHasPlayersDialog
+            count={playersRefused}
+            team={team.name}
+            onClose={() => setPlayersRefused(null)}
           />
           <ConfirmDialog
             visible={archiving}

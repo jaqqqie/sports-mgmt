@@ -9,7 +9,7 @@
  * to the Teams root), FR-023, SC-008.
  * Ids (plan Appendix A): coach-team-heading (focus), coach-team-division, coach-team-season, coach-team-staff-card,
  * coach-team-staff-row (text "<name>[ (you)] · <position>"), coach-team-admins-card, coach-team-admin-row,
- * coach-team-roster-placeholder, coach-team-step-down, coach-team-step-down-dialog / -confirm / -cancel,
+ * coach-roster-card (010; was the roster placeholder), coach-team-step-down, coach-team-step-down-dialog / -confirm / -cancel,
  * coach-team-banner, coach-team-error.
  *
  * NEEDS T040 (see staff-page.test.tsx and my-teams.test.tsx): `FakeWorld.coach: { teams, details }`; GET /v1/teams/{id}
@@ -52,6 +52,12 @@ const DETAIL: CoachTeamDetail = {
   ],
   admins: [{ name: "Dana Whitfield" }, { name: "Hal Okafor" }],
   me: { assignmentId: ASSIGN, version: 1 },
+  roster: {
+    players: [
+      { firstName: "Noah", lastName: "Adams", grade: "3", ageOnAsOf: 8 },
+      { firstName: "Ava", lastName: "Nguyen", grade: "4", ageOnAsOf: 9 },
+    ],
+  },
 };
 const ROW = {
   teamId: TEAM(1),
@@ -142,11 +148,10 @@ describe("[US3-3] what the coach sees", () => {
     expect(textOf(r.byTestId("coach-team-admins-card"))).toContain("Admins");
   });
 
-  it("shows the dashed roster placeholder", async () => {
+  it("shows the Roster card in place of 006's placeholder (010: details in coach-roster.test.tsx)", async () => {
     const r = await open();
-    expect(textOf(r.byTestId("coach-team-roster-placeholder"))).toBe(
-      "Players appear here once registration is built.",
-    );
+    expect(r.queryByTestId("coach-team-roster-placeholder")).toBeNull();
+    expect(textOf(r.byTestId("coach-roster-heading"))).toBe("Roster · 2");
   });
 
   it("[US3-5] nothing is editable: no Add, no Edit, no invite, no sheet; the only action is Step down", async () => {

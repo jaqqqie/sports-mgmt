@@ -1,0 +1,47 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US3-AS1, AS2, SC-003] a coach opens Teams, then their team, and sees each player's name, grade and age, with no Outside range mark and no other team's players"
+tags: [rosters, coach, us3]
+---
+# Covers: [US3-AS1, SC-003] Teams, the team row (2 taps from opening the app): "Roster · 3" with "Ella Brooks · Grade 2 · Age 7", "Isaiah Brown · Grade 4 · Age 9", "Ava Nguyen · Grade 3 · Age 8", sorted by last name;
+#   [US3-AS2] no "Outside range" text (Ella is grade 2 in 3rd–4th, which an admin sees marked), no birth date, and not Leo Ortega of 3rd–4th Gold. Rows open nothing. The service refusals of AS2 are checked via the API.
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin. "Fall 2027" (start in 60 days, four grade divisions, registration open) with the teams 3rd–4th Navy, Gold and White. Luis Ortega
+#   (EMAIL, a coach) is head coach of 3rd–4th Navy. Priya Ortega (harness) registered Ava Nguyen (grade 3), Isaiah Brown (grade 4) and Ella Brooks (grade 2, placed in 3rd–4th by Ida), all on Navy, and Leo Ortega (on Gold).
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-teams.yaml
+- tapOn:
+    id: my-teams-row
+    text: "3rd.4th Navy.*"
+- extendedWaitUntil:
+    visible:
+      id: coach-team-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: coach-roster-heading
+- assertVisible:
+    id: coach-roster-heading
+    text: "Roster · 3"
+- assertVisible:
+    id: coach-roster-row
+    text: "Ella Brooks.*Grade 2 · Age 7.*"
+- assertVisible:
+    id: coach-roster-row
+    text: "Isaiah Brown.*Grade 4 · Age 9.*"
+- assertVisible:
+    id: coach-roster-row
+    text: "Ava Nguyen.*Grade 3 · Age 8.*"
+- assertNotVisible: "Leo Ortega.*"
+- assertNotVisible: ".*Outside range.*"
+- assertNotVisible: ".*Born.*"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: my-teams-heading
+    timeout: 15000
+# RUNNER: via the API, as Luis: his team's roster rows have exactly name, grade and age on the as-of date and nothing of birth dates, marks or guardians; another team's read is refused.

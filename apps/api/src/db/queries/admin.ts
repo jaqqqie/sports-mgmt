@@ -13,6 +13,7 @@ import {
 } from "@sm/contracts";
 import { ApiProblem } from "../../middleware/errors.js";
 import type { Tx } from "../pool.js";
+import { teamNamesOf } from "./activity.js";
 import { permissionsIn } from "./authz.js";
 import { type Cursor, encodeCursor, MICROS_FORMAT } from "./cursor.js";
 import { openInviteRows, readInvite, toAdminInviteRow } from "./invite-rows.js";
@@ -548,6 +549,7 @@ function registrationParts(r: ActivityRow): OrgActivityItem["registration"] {
     divisionName: asText(r.after?.divisionName),
     fromDivisionName: r.action === "registration.moved" ? asText(r.before?.divisionName) : null,
     closeDate: r.action.startsWith("registration_window.") ? date : null,
+    ...teamNamesOf(r.action, r.before, r.after),
   };
 }
 

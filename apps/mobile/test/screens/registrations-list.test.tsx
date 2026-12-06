@@ -1,6 +1,6 @@
 /**
  * [US2-AS2, FR-013, FR-021] Registrations by division (`@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/registrations/index`, params `{ orgId, seasonId, focusGroup? }`).
- * Wording (contracts/api.md): heading `<season>` (focus), subheading `Registrations · <total>`; group heading `Needs a division · <n>`, `<division> · <n>`; row
+ * Wording (contracts/api.md): heading `<season>` (focus), subheading `<total> registered · <n> have no team` (010); group heading `Needs a division · <n>`, `<division> · <n>`; row
  * `<First Last> · <gradeLine> [· Outside range]`, second line `<guardian names joined ", "> · <registered date>`; `Show all <n>`; empty group `No registrations yet.`;
  * lost access `You no longer have access to registrations for <org>.` then back to the org page. Each group shows its first 5 rows (newest first as the API sends
  * them) and "Show all N" expands it in place. A row opens the registration view; Back restores scroll and the row gets focus (the remembered opener).
@@ -93,11 +93,11 @@ function spec() {
 }
 
 describe("[US2-AS2] the groups", () => {
-  it("focuses the season heading; 'Registrations · 4'", async () => {
+  it("focuses the season heading; '4 registered · 4 have no team' (010: nobody in this world is on a team)", async () => {
     const r = await list();
     expect(r.focus.testID()).toBe("registrations-season-heading");
     expect(textOf(r.byTestId("registrations-season-heading"))).toBe("Fall 2027");
-    expect(textOf(r.byTestId("registrations-total"))).toBe("Registrations · 4");
+    expect(textOf(r.byTestId("registrations-total"))).toBe("4 registered · 4 have no team");
   });
   it("'Needs a division' first, then every division of the season in order, empty ones too, each headed '<division> · N'", async () => {
     const r = await list();
@@ -118,8 +118,8 @@ describe("[US2-AS2] the groups", () => {
   it("a row: name, grade line, guardians' names and the date registered; 'Outside range' when the division does not cover the grade", async () => {
     const r = await list();
     const texts = r.view.getAllByTestId("registrations-row").map((n) => textOf(n));
-    expect(texts).toContain("Leo Ortega · Grade 3Priya Ortega, Sam Ortega · Jun 1, 2027");
-    expect(texts).toContain("Zoe Park · Grade 3 · Outside rangeKim Park · Jun 1, 2027");
+    expect(texts).toContain("Leo Ortega · Grade 3 · No teamPriya Ortega, Sam Ortega · Jun 1, 2027");
+    expect(texts).toContain("Zoe Park · Grade 3 · No team · Outside rangeKim Park · Jun 1, 2027");
     expect(texts).toContain("Mia Castillo · Grade 7Rosa Castillo, Daniel Castillo · Jun 1, 2027");
     expect(texts.find((t) => t.startsWith("Sofia"))).not.toContain("Outside range");
   });

@@ -34,7 +34,40 @@ function changesOf(row: Row): ActivityChange[] | undefined {
     );
 }
 
-const ORG_ACTED = new Set(["registration.placed", "registration.moved", "registration.removed"]);
+const ORG_ACTED = new Set([
+  "registration.placed",
+  "registration.moved",
+  "registration.removed",
+  "registration.team_put_on",
+  "registration.team_moved",
+  "registration.team_taken_off",
+]);
+
+/**
+ * 010: the team of a team action, from the payload snapshot: the new team for put-on and moved (`after`), the team
+ * left for taken-off (`before`); `fromTeamName` is the old team of a move. Null on every 009 action.
+ */
+export function teamNamesOf(
+  action: string,
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown> | null,
+  /** The child's own activity also names the team a division move ended ("… is no longer on 3rd–4th Navy"). */
+  forChild = false,
+): { teamName: string | null; fromTeamName: string | null } {
+  const text = (v: unknown): string | null => (typeof v === "string" ? v : null);
+  switch (action) {
+    case "registration.team_put_on":
+      return { teamName: text(after?.teamName), fromTeamName: null };
+    case "registration.team_moved":
+      return { teamName: text(after?.teamName), fromTeamName: text(before?.teamName) };
+    case "registration.team_taken_off":
+      return { teamName: text(before?.teamName), fromTeamName: null };
+    case "registration.moved":
+      return { teamName: null, fromTeamName: forChild ? text(before?.teamName) : null };
+    default:
+      return { teamName: null, fromTeamName: null };
+  }
+}
 
 /**
  * 009: the registration details of an entry, from its audit payload snapshot. The org placed, moved or removed it:
@@ -47,6 +80,7 @@ function registrationOf(r: Row): ActivityItem["registration"] | undefined {
     seasonName: asText(r.after?.seasonName) ?? "",
     divisionName: r.action === "registration.withdrawn" ? null : asText(r.after?.divisionName),
     fromDivisionName: r.action === "registration.moved" ? asText(r.before?.divisionName) : null,
+    ...teamNamesOf(r.action, r.before, r.after, true),
   };
 }
 

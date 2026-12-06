@@ -9,6 +9,7 @@ import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { ActionError, isNotFound, LoadError } from "@/features/common/errors";
+import { CoachRosterCard } from "@/features/rosters/CoachRosterCard";
 import { Button, Card, ConfirmDialog, Heading, makeStyles, Screen, Text } from "@/ui";
 import { coachApi } from "./coachApi";
 import { postTeamsNotice } from "./teamsNotice";
@@ -25,18 +26,11 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.color.surface,
     padding: t.space.md,
   },
-  placeholder: {
-    borderRadius: t.radius.md,
-    borderWidth: t.size.hairline,
-    borderStyle: "dashed" as const,
-    borderColor: t.color.border,
-    padding: t.space.lg,
-  },
 }));
 
 /**
  * The coach's read-only team page (US3-3..5, FR-009, FR-018): the division, the season, the team's staff with the caller
- * marked "(you)", the admins by name only, the roster placeholder and Step down from this team. Focus: the heading.
+ * marked "(you)", the admins by name only, the Roster card (010) and Step down from this team. Focus: the heading.
  * A 404 (an admin removed them, the team ended or was archived) reads the Teams list to pick the message, posts it to the
  * Teams root and goes there with `dismissTo` (spec Navigation).
  */
@@ -170,11 +164,7 @@ export function CoachTeamPage({ teamId }: { teamId: string }) {
               </Text>
             ))}
           </Card>
-          <View style={styles.placeholder}>
-            <Text tone="muted" testID="coach-team-roster-placeholder">
-              {COACH_TEAM.roster}
-            </Text>
-          </View>
+          <CoachRosterCard roster={detail.roster} orgName={detail.org.name} />
           <ActionError
             error={actionError}
             testID="coach-team-error"

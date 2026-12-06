@@ -582,6 +582,7 @@ export function installSeasons(t: RouteTable): void {
                   updatedAt: at,
                   updatedBy: me,
                   can: teamCan({ archived: null }, false),
+                  playerCount: null,
                   staff: [],
                 }))
             : [];
@@ -681,6 +682,7 @@ export function installSeasons(t: RouteTable): void {
         rangeTo: req.rangeTo,
         weightLimitLb: req.weightLimitLb,
         registeredCount: null,
+        noTeamCount: null,
         version: 1,
         updatedAt: nowIso(),
         updatedBy: meOf(world),
@@ -776,6 +778,7 @@ export function installSeasons(t: RouteTable): void {
         updatedAt: nowIso(),
         updatedBy: meOf(world),
         can: teamCan({ archived: null }, false),
+        playerCount: null,
         staff: [],
       });
       return answer(l, 201);

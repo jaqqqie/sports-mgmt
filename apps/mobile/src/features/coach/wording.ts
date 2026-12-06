@@ -35,7 +35,6 @@ export const COACH_TEAM = {
   /** `plural` is the role's plural label ("Coaches"). */
   coaches: (plural: string): string => capitalize(plural),
   admins: "Admins",
-  roster: "Players appear here once registration is built.",
   stepDown: "Step down from this team",
   stepDownTitle: (team: string): string => `Step down from ${team}?`,
   stepDownMessage: (org: string): string =>

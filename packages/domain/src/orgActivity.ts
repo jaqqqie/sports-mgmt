@@ -68,6 +68,9 @@ export type OrgActivityItemInput = {
         divisionName?: string | null | undefined;
         fromDivisionName?: string | null | undefined;
         closeDate?: string | null | undefined;
+        /** 010 */
+        teamName?: string | null | undefined;
+        fromTeamName?: string | null | undefined;
       }
     | null
     | undefined;
@@ -463,6 +466,12 @@ export function orgActivitySentence(
       return `${actor} moved ${item.registration?.childName ?? "a child"} from ${item.registration?.fromDivisionName ?? "a division"} to ${item.registration?.divisionName ?? "a division"}`;
     case "registration.removed":
       return `${actor} removed ${possessive(item.registration?.childName ?? "a child")} registration for ${item.season?.name ?? "a season"}`;
+    case "registration.team_put_on":
+      return `${actor} put ${item.registration?.childName ?? "a child"} on ${item.registration?.teamName ?? "a team"}`;
+    case "registration.team_moved":
+      return `${actor} moved ${item.registration?.childName ?? "a child"} from ${item.registration?.fromTeamName ?? "a team"} to ${item.registration?.teamName ?? "a team"}`;
+    case "registration.team_taken_off":
+      return `${actor} took ${item.registration?.childName ?? "a child"} off ${item.registration?.teamName ?? "a team"}`;
     default:
       return `${actor} made a change`;
   }

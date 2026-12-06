@@ -9,6 +9,7 @@ import {
   RegistrationLinkLookupRequest,
   RegistrationParams,
   SeasonParams,
+  SetTeamRequest,
   VersionRequest,
   WindowVersionRequest,
 } from "@sm/contracts";
@@ -29,14 +30,16 @@ import {
   requireChildsRegistration,
   requireMyChild,
   setRegistrationCloseDate,
+  setRegistrationTeam,
   withdrawRegistration,
 } from "../db/queries/registrations.js";
+import { teamRef } from "../db/queries/rosters.js";
 import { requireSeasonInOrg, seasonDetailOrGone } from "../db/queries/seasons.js";
 import type { AppDeps } from "../deps.js";
 import { linksOf } from "../links/config.js";
 import { parseJson, parseWith } from "../middleware/errors.js";
 import { INVITE_LOOKUP_RULES, rateLimit } from "../middleware/rate-limit.js";
-import { withConflict, withRegistrationConflict } from "./withConflict.js";
+import { withConflict, withRegistrationConflict, withRosterConflict } from "./withConflict.js";
 
 /**
  * contracts/api.md (009). Guardian routes run as the caller and the database decides who may (a child that is not mine
@@ -162,8 +165,11 @@ export function registrationRoutes(deps: AppDeps): Hono<AppEnv> {
       await asCaller(deps.sql, c, async (tx) => {
         await requirePermission(tx, orgId, "registrations.read");
         await requireSeasonInOrg(tx, orgId, seasonId);
-        const mayManage = (await permissionsIn(tx, orgId)).includes("registrations.manage");
-        return getRegistrationDetail(tx, orgId, seasonId, registrationId, mayManage);
+        const perms = await permissionsIn(tx, orgId);
+        return getRegistrationDetail(tx, orgId, seasonId, registrationId, {
+          manage: perms.includes("registrations.manage"),
+          rosters: perms.includes("rosters.manage"),
+        });
       }),
     );
   });
@@ -179,11 +185,38 @@ export function registrationRoutes(deps: AppDeps): Hono<AppEnv> {
         await requirePermission(tx, orgId, "registrations.manage");
         await requireSeasonInOrg(tx, orgId, seasonId);
         await placeRegistration(tx, orgId, registrationId, body.expectedVersion, body.divisionId);
-        return getRegistrationDetail(tx, orgId, seasonId, registrationId, true);
+        const perms = await permissionsIn(tx, orgId);
+        return getRegistrationDetail(tx, orgId, seasonId, registrationId, {
+          manage: true,
+          rosters: perms.includes("rosters.manage"),
+        });
       },
     );
     deps.kickDispatcher();
     return c.json(detail);
+  });
+
+  // 010: put on a team, move to another, or take off (teamId null). Version first; the response names the team.
+  app.post(`${base}/registrations/:registrationId/team`, async (c) => {
+    const { orgId, seasonId, registrationId } = parseWith(RegistrationParams, c.req.param());
+    const body = await parseJson(c, SetTeamRequest);
+    // withRosterConflict, not 009's: a stale version on a registration that has ended meanwhile is still a 409
+    // (version first), where 009's place/remove answer 410.
+    const out = await withRosterConflict(deps, c, { orgId }, async (tx) => {
+      await requirePermission(tx, orgId, "rosters.manage");
+      await requireSeasonInOrg(tx, orgId, seasonId);
+      const version = await setRegistrationTeam(
+        tx,
+        orgId,
+        seasonId,
+        registrationId,
+        body.expectedVersion,
+        body.teamId,
+      );
+      return { version, team: await teamRef(tx, orgId, body.teamId) };
+    });
+    deps.kickDispatcher();
+    return c.json(out);
   });
 
   app.post(`${base}/registrations/:registrationId/remove`, async (c) => {

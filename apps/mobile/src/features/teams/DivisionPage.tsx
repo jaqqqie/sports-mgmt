@@ -4,6 +4,9 @@ import { type ComponentRef, type RefObject, useRef } from "react";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
+import { NoTeamCard } from "@/features/rosters/NoTeamCard";
+import { useDivisionRoster } from "@/features/rosters/useDivisionRoster";
+import { playersLabel } from "@/features/rosters/wording";
 import { Button, Card, Heading, ListItem, Screen, Text } from "@/ui";
 import { useDivisionNotice } from "./divisionNotice";
 import { RemoveDivision } from "./RemoveDivision";
@@ -15,7 +18,7 @@ const BASE = "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]" a
 
 /**
  * The division page (US1-2/3/5, US3, FR-002, FR-005, SI-8): the name heading, limits line, season line, the
- * Teams card (active teams in API order, each row opens the team page, Add a team or the 20-team limit text), "Archived teams (N)", Edit
+ * Teams card (active teams in API order with their player counts (010), each row opens the team page, Add a team or the 20-team limit text), "Archived teams (N)", Edit
  * division and Remove division. An archived season is read-only: rows and the archived list still open.
  * Focus: the heading on open; on return, the control that opened the view above (`useReturnFocus`), or the
  * notice ("Moved ...") when one is showing, else the Teams heading. `useDivision` handles a removed division.
@@ -41,6 +44,8 @@ export function DivisionPage({
   const rowRefs = useRef(new Map<string, Holder>());
   useFocusWhenReady(headingRef, division !== undefined);
   useRefreshOnFocus(query.refetch);
+  // 010: every count on this page is the division roster's (one source per view); a 404 (no registrations.read) leaves none.
+  const roster = useDivisionRoster(orgId, seasonId, divisionId, division !== undefined);
 
   // A notice, when showing, takes the focus; otherwise the Teams card heading.
   const fallback = useRef<Holder>({
@@ -70,6 +75,10 @@ export function DivisionPage({
   const params = { orgId, seasonId, divisionId };
   const archived = season?.archived ?? null;
   const teams = division?.teams.filter((t) => t.archived === null) ?? [];
+  const countOf = (teamId: string): { subtitle?: string } => {
+    const n = roster.data?.teams.find((t) => t.id === teamId)?.playerCount;
+    return n === undefined ? {} : { subtitle: playersLabel(n) };
+  };
   return (
     <Screen scroll>
       <Stack.Screen options={{ title: division?.name ?? "Division" }} />
@@ -110,6 +119,7 @@ export function DivisionPage({
                     testID="division-team-row"
                     chevron={false}
                     title={t.name}
+                    {...countOf(t.id)}
                     onPress={() =>
                       open(h, () =>
                         router.push({
@@ -149,6 +159,12 @@ export function DivisionPage({
               />
             ) : null}
           </Card>
+          <NoTeamCard
+            orgId={orgId}
+            seasonId={seasonId}
+            divisionId={divisionId}
+            teamsHeadingRef={teamsHeadingRef}
+          />
           {division.can.edit || division.can.remove ? (
             <>
               {division.can.edit ? (

@@ -45,7 +45,8 @@ const COACH = role({
   key: "coach",
   label: "Coach",
   pluralLabel: "Coaches",
-  description: "Sees only the teams they coach. Rosters and play counts come later.",
+  description:
+    "Sees only the teams they coach and each player's name, grade and age. Play counts come later.",
   needsMfa: false,
   scope: "team",
   invitable: true,
@@ -141,7 +142,9 @@ describe("[US1-1] step 1", () => {
     expect(hints.Admin).toBe(
       "Everything: seasons, teams, people and settings. Needs the Face ID step.",
     );
-    expect(hints.Coach).toBe("Sees only the teams they coach. Rosters and play counts come later.");
+    expect(hints.Coach).toBe(
+      "Sees only the teams they coach and each player's name, grade and age. Play counts come later.",
+    );
     expect(hints["Team manager"]).toBe("Keeps the team running and sees only their own team.");
   });
 

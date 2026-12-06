@@ -43,6 +43,7 @@ export const regSeasonWorld = () =>
         name: "Fall 2027",
         divisions: DIVS.map((d) => ({
           ...d,
+          noTeamCount: null,
           version: 1,
           updatedAt: AT,
           updatedBy: null,
@@ -232,6 +233,7 @@ export function registrationApi(
     guardianNames: r.guardians.map((g) => `${g.firstName} ${g.lastName}`),
     registeredAt: r.registeredAt,
     outsideRange: outside(divOf(r.divisionId), r.grade),
+    team: null, // 010: this fake puts nobody on a team (fake-api/rosters.ts does)
   });
   const gradeNo = (g: string) => (g === "k" ? 0 : /^\d+$/.test(g) ? Number(g) : null);
   const outside = (d: (typeof DIVS)[number] | null, grade: string) => {
@@ -421,8 +423,10 @@ export function registrationApi(
         divisions: DIVS.map((d) => ({
           division: { ...d },
           rows: act.filter((r) => r.divisionId === d.id).map(rowDto),
+          noTeamCount: act.filter((r) => r.divisionId === d.id).length,
         })),
         total: act.length,
+        noTeamTotal: act.length,
       });
     }
     const one = new RegExp(`^${seasonBase}/registrations/([^/]+)(/division|/remove)?$`).exec(path);
@@ -451,7 +455,9 @@ export function registrationApi(
           divisions: DIVS.map((d) => ({ id: d.id, name: d.name })),
           updatedAt: AT,
           updatedBy: null,
-          can: { place: true, remove: true },
+          team: null,
+          teamChoices: [],
+          can: { place: true, remove: true, setTeam: x.divisionId !== null },
         };
       };
       if (r?.status !== "active") return err(410, "gone");

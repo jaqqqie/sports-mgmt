@@ -385,10 +385,11 @@ describe("[US2-1, US2-2, FR-004] after the check: season setup and nothing else"
     expect((await sw.priya.actor.get(`/v1/admin/orgs/${o}/seasons/${sw.seasonId}`)).status).toBe(
       200,
     );
-    // "usable now": the registrar's season_setup.read and the coach's own_teams.read (no card in the Admin tab) and nothing else
+    // "usable now": the registrar's season_setup.read and the coach's own_teams.read and own_team_rosters.read (no card in the Admin tab) and nothing else
     expect((await orgDetail(sw.priya.actor, o)).permissions).toEqual([
       "season_setup.read",
       "own_teams.read",
+      "own_team_rosters.read",
     ]);
     expect((await orgDetail(sw.priya.actor, o)).staff).toBeNull();
     expectError(await sw.priya.actor.get(`/v1/admin/orgs/${o}/staff`), 404, "not_found");

@@ -143,7 +143,6 @@ export const TEAM_PAGE = {
   noStaff: (label: string): string => `No ${lower(label)} yet`,
   limit: (n: number, plural: string): string =>
     `A team can have up to ${n} ${lower(plural)}, pending invites included.`,
-  roster: "Players appear here once registration is built.",
   edit: "Edit team",
   row: (name: string, position: string): string => `${name} · ${position}`,
   pendingRow: (name: string, position: string): string => `${name} · ${position} · invite pending`,

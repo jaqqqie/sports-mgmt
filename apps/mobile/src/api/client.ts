@@ -51,6 +51,8 @@ export class ApiError extends Error {
   readonly staffCount: number | undefined;
   /** Set on `409 division_has_registrations`: how many registrations the division holds. */
   readonly registrationCount: number | undefined;
+  /** Set on `409 team_has_players`: how many players the team holds. */
+  readonly playerCount: number | undefined;
 
   constructor(
     status: number,
@@ -61,6 +63,7 @@ export class ApiError extends Error {
     teamCount?: number,
     staffCount?: number,
     registrationCount?: number,
+    playerCount?: number,
   ) {
     super(`API ${status} ${code}`); // never any personal data
     this.name = "ApiError";
@@ -72,6 +75,7 @@ export class ApiError extends Error {
     this.teamCount = teamCount;
     this.staffCount = staffCount;
     this.registrationCount = registrationCount;
+    this.playerCount = playerCount;
   }
 
   /** The conflict only when it carries `current`: what season and team edits re-render from. */
@@ -187,6 +191,7 @@ export async function request<T = void>(
   let teamCount: number | undefined;
   let staffCount: number | undefined;
   let registrationCount: number | undefined;
+  let playerCount: number | undefined;
   try {
     const parsed = ApiErrorSchema.safeParse(await res.json());
     if (parsed.success) {
@@ -196,6 +201,7 @@ export async function request<T = void>(
       teamCount = parsed.data.error.teamCount;
       staffCount = parsed.data.error.staffCount;
       registrationCount = parsed.data.error.registrationCount;
+      playerCount = parsed.data.error.playerCount;
     }
   } catch {
     // not JSON: keep the status-derived code
@@ -210,6 +216,7 @@ export async function request<T = void>(
     teamCount,
     staffCount,
     registrationCount,
+    playerCount,
   );
 }
 

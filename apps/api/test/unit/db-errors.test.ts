@@ -166,6 +166,22 @@ describe("SQLSTATE -> HTTP [data-model §6]", () => {
     });
   });
 
+  it("[010] SM046 is a 409 team_has_players; its detail is the player count (error.playerCount); a bad detail adds none", () => {
+    const out = mapDbError({ code: "SM046", detail: "7" });
+    expect(out).toMatchObject({ status: 409, error: { code: "team_has_players", playerCount: 7 } });
+    expect(ApiErrorSchema.safeParse({ error: out.error }).success).toBe(true);
+    expect(mapDbError({ code: "SM046", detail: "x" }).error.playerCount).toBeUndefined();
+    expect(mapDbError({ code: "SM046", detail: "0" }).error.playerCount).toBeUndefined();
+    expect(mapDbError({ code: "SM046" })).toMatchObject({ status: 409 });
+  });
+
+  it("[010] SM009 with detail needsDivision is a 422 naming fields.divisionId", () => {
+    expect(mapDbError({ code: "SM009", detail: "needsDivision" })).toMatchObject({
+      status: 422,
+      error: { code: "validation_failed", fields: { divisionId: "required" } },
+    });
+  });
+
   it.each(["SM012", "SM013", "SM014"])(
     "%s (a bug: an invariant was hit) is a 500 internal",
     (sm) => {

@@ -353,6 +353,8 @@ describe("[FR-004, FR-022] the link page reveals nothing to a stranger", () => {
       "registeredAt",
       "registeredBy",
       "season",
+      "team",
+      "teamChoices",
       "updatedAt",
       "updatedBy",
       "version",

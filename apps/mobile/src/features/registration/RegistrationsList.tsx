@@ -5,18 +5,28 @@ import { View } from "react-native";
 import { focusNode, useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
-import { Button, Heading, ListItem, makeStyles, Screen, Text } from "@/ui";
+import { Button, FilterButton, Heading, ListItem, makeStyles, Screen, Text } from "@/ui";
 import { useSeasonRegistrations } from "./useRegistrationQueries";
 import { LIST } from "./wording";
 
 const SHOWN = 5;
-const useStyles = makeStyles((t) => ({ group: { gap: t.space.sm } }));
+const useStyles = makeStyles((t) => ({
+  group: { gap: t.space.sm },
+  filters: { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: t.space.sm },
+}));
 
-type Group = { key: string; title: string; rows: readonly RegistrationRow[] };
+type Group = {
+  key: string;
+  title: string;
+  rows: readonly RegistrationRow[];
+  /** The rows still need a division: no team part in their title. */
+  needsDivision: boolean;
+};
 type RowRef = RefObject<ComponentRef<typeof ListItem> | null>;
 
 /**
- * Registrations by division (O2; US2-2, FR-013): "Needs a division" first when it has any, then every division of the season in
+ * Registrations by division (O2; US2-2, FR-013): the heading line "38 registered · 9 have no team", the filters All and No team (010; the
+ * choice is screen state, kept across a push and pop), "Needs a division" first when it has any, then every division of the season in
  * the season page's order (empty ones say so), each headed "<division> · N", newest first, the first 5 rows and "Show all N"
  * (which expands in place). A row opens the registration (and gets focus back on Back). Focus: the season name; after a
  * Remove the view is replaced here with `focusGroup` (a division id or "none"): that group's heading is focused and the
@@ -41,6 +51,8 @@ export function RegistrationsList({
   const rows = useRef(new Map<string, RowRef>());
   const groupHeadings = useRef(new Map<string, RefObject<ComponentRef<typeof Text> | null>>());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  // Screen state, so it survives a push to a registration and the pop back (this view stays mounted underneath).
+  const [filter, setFilter] = useState<"all" | "none">("all");
   useFocusWhenReady(headingRef, query.isSuccess);
   useRefreshOnFocus(query.refetch);
 
@@ -69,6 +81,7 @@ export function RegistrationsList({
     router.setParams({ focusGroup: undefined });
   }, [focusGroup, settled, router]);
 
+  const noTeam = filter === "none";
   const groups: Group[] = data
     ? [
         ...(data.needsDivision.length > 0
@@ -77,14 +90,33 @@ export function RegistrationsList({
                 key: "none",
                 title: LIST.needsDivision(data.needsDivision.length),
                 rows: data.needsDivision,
+                needsDivision: true,
               },
             ]
           : []),
-        ...data.divisions.map((d) => ({
-          key: d.division.id,
-          title: LIST.group(d.division.name, d.rows.length),
-          rows: d.rows,
-        })),
+        ...data.divisions.flatMap((d) => {
+          if (!noTeam)
+            return [
+              {
+                key: d.division.id,
+                title: LIST.group(d.division.name, d.rows.length),
+                rows: d.rows,
+                needsDivision: false,
+              },
+            ];
+          // Only the children on no team; a division where every child has a team is hidden.
+          const waiting = d.rows.filter((r) => r.team === null);
+          return d.noTeamCount === 0
+            ? []
+            : [
+                {
+                  key: d.division.id,
+                  title: LIST.groupNoTeam(d.division.name, d.noTeamCount, d.rows.length),
+                  rows: waiting,
+                  needsDivision: false,
+                },
+              ];
+        }),
       ]
     : [];
 
@@ -100,8 +132,27 @@ export function RegistrationsList({
             {data.season.name}
           </Heading>
           <Text tone="muted" testID="registrations-total">
-            {LIST.total(data.total)}
+            {LIST.total(data.total, data.noTeamTotal)}
           </Text>
+          <View style={styles.filters}>
+            <FilterButton
+              testID="registrations-filter-all"
+              label={LIST.filterAll(data.total)}
+              selected={!noTeam}
+              onPress={() => setFilter("all")}
+            />
+            <FilterButton
+              testID="registrations-filter-none"
+              label={LIST.filterNone(data.noTeamTotal)}
+              selected={noTeam}
+              onPress={() => setFilter("none")}
+            />
+          </View>
+          {noTeam && groups.length === 0 ? (
+            <Text tone="muted" testID="registrations-none-left">
+              {LIST.noneLeft}
+            </Text>
+          ) : null}
           {groups.map((g) => {
             const all = expanded.has(g.key);
             const visible = all ? g.rows : g.rows.slice(0, SHOWN);
@@ -131,6 +182,7 @@ export function RegistrationsList({
                         `${r.child.firstName} ${r.child.lastName}`,
                         r.grade,
                         r.outsideRange,
+                        g.needsDivision ? undefined : (r.team?.name ?? null),
                       )}
                       subtitle={LIST.rowSubtitle(r.guardianNames, r.registeredAt)}
                       onPress={() => {

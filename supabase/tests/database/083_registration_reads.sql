@@ -32,8 +32,8 @@ select is(tests.fr083('registration_link_children'),
   'TABLE(child_id uuid, first_name text, last_name text, preferred_name text, date_of_birth date, registration_id uuid, division_name text, guardians jsonb)',
   '[FR-005, R4] registration_link_children returns the caller''s own children with their registration, if any');
 select is(tests.fr083('my_child_registrations'),
-  'TABLE(registration_id uuid, season_name text, season_start_date date, org_name text, division_name text, registered_by_name text, registered_by_is_me boolean, registered_at timestamp with time zone, org_today date)',
-  '[FR-016, R4] my_child_registrations returns the Seasons card''s columns');
+  'TABLE(registration_id uuid, season_name text, season_start_date date, org_name text, division_name text, registered_by_name text, registered_by_is_me boolean, registered_at timestamp with time zone, org_today date, team_name text, team_staff jsonb)',
+  '[FR-016, R4, 010 §3.4] my_child_registrations returns the Seasons card''s columns (010 appends team_name and team_staff)');
 select is(tests.fr083('open_registration') || '|' || tests.fr083('close_registration') || '|' || tests.fr083('set_registration_close_date') || '|' || tests.fr083('place_registration'), 'integer|integer|integer|integer',
   '[data-model §3.2, §3.4] the window commands and place return the new version');
 select is(tests.fr083('register_child') || '|' || tests.fr083('withdraw_registration') || '|' || tests.fr083('remove_registration'), 'TABLE(registration_id uuid, replayed boolean)|void|void',

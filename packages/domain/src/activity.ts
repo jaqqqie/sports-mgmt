@@ -27,6 +27,9 @@ export type ActivityItemInput = {
         seasonName: string;
         divisionName?: string | null | undefined;
         fromDivisionName?: string | null | undefined;
+        /** 010: from the audit payload's team names. */
+        teamName?: string | null | undefined;
+        fromTeamName?: string | null | undefined;
       }
     | null
     | undefined;
@@ -110,7 +113,15 @@ function registrationLine(item: ActivityItemInput, who: string, child: string): 
     case "registration.placed":
       return `${who} placed ${child} in ${division} for ${season}`;
     case "registration.moved":
-      return `${who} moved ${child} to ${division} for ${season}`;
+      return r?.fromTeamName
+        ? `${who} moved ${child} to ${division} for ${season}. ${child} is no longer on ${r.fromTeamName}`
+        : `${who} moved ${child} to ${division} for ${season}`;
+    case "registration.team_put_on":
+      return `${who} put ${child} on ${r?.teamName ?? "a team"} for ${season}`;
+    case "registration.team_moved":
+      return `${who} moved ${child} from ${r?.fromTeamName ?? "a team"} to ${r?.teamName ?? "a team"} for ${season}`;
+    case "registration.team_taken_off":
+      return `${who} took ${child} off ${r?.teamName ?? "a team"} for ${season}`;
     default:
       return `${who} removed ${possessive(child)} registration for ${season}`;
   }
@@ -165,6 +176,9 @@ export function activityLines(item: ActivityItemInput, ctx: ActivityContext = {}
     case "registration.placed":
     case "registration.moved":
     case "registration.removed":
+    case "registration.team_put_on":
+    case "registration.team_moved":
+    case "registration.team_taken_off":
       return [registrationLine(item, who, child)];
     default:
       return [`${who} made a change`];
