@@ -138,6 +138,7 @@ static_checks() {
   scripts/checks/no-secrets-in-mobile.sh
   scripts/checks/no-tracking-sdks.sh
   scripts/checks/no-role-literals.sh   # roles are data: no role key/label in server or shared code (006 retro)
+  scripts/checks/no-timestamptz-param.sh   # timestamps go to postgres.js as text, or microseconds are lost (011 retro)
   scripts/checks/test-emails.sh
   pnpm --filter @sm/e2e e2e:validate   # flow/plan consistency, and each flow signs in the right way (REAL_SIGN_IN)
 }

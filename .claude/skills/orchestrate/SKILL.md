@@ -50,6 +50,8 @@ Once you have a spec (or the task is obvious enough to skip one), split by **ind
 - **Stage-4 tests go to a `tester`, never into the lane that implements them** (the DB lane included). When speed forces it, that lane shows each new test failing for the right reason before writing the code it tests, and says so in its report. In 005 two DB lanes wrote their own pgTAP: two files were never seen red and three were written after the data they test existed (constitution: tests first).
 - Don't parallelize sequential dependencies (e.g. "define the data model" and "write the code that imports it") — that's one implementer, or two implementers run in sequence, not parallel.
 
+- **Hand-offs between lanes:** when a lane must wait for another, the producing lane signals completion itself as its last step (a marker file the waiting lanes poll for, named in both briefs). The orchestrator relays nothing in between: a relay it misses leaves lanes idle (011: two API lanes waited 80–90 minutes for a signal the orchestrator never sent).
+
 ## Gating before it's "done"
 
 For anything beyond a trivial change, run `security-reviewer` and `principal-engineer` **in parallel** (both are read-only, so no collision risk) once implementation lands. Both use `ReportFindings` — synthesize their output yourself, decide what's worth fixing, and either fix it inline or spin up a follow-up `implementer` for anything substantial. Don't silently drop findings; tell the user what was found and what you did about it.
