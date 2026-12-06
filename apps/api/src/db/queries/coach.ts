@@ -1,8 +1,10 @@
 import type {
+  CoachRoster,
   CoachTeamDetail,
   DivisionBasis,
   MyTeamRow,
   MyTeamsResponse,
+  SchoolGrade,
   TeamPosition,
 } from "@sm/contracts";
 import { seasonStatus } from "@sm/domain";
@@ -139,6 +141,35 @@ interface PeopleRow {
   is_me: boolean;
 }
 
+interface RosterRow {
+  first_name: string;
+  last_name: string;
+  grade: SchoolGrade;
+  age_on_as_of: number;
+}
+
+/**
+ * 010 FR-012: the roster of a team of mine, or null when I don't hold `own_team_rosters.read` on it. Four columns and
+ * no more: the database function returns exactly these and this maps them by name (no spread of the row).
+ */
+async function rosterOf(tx: Tx, teamId: string): Promise<CoachRoster | null> {
+  const held = await tx<{ one: number }[]>`
+    select 1 as one
+     where ${teamId}::uuid in (select authz.my_team_ids_with('own_team_rosters.read'::app.permission_key))`;
+  if (held.length === 0) return null;
+  const rows = await tx<RosterRow[]>`
+    select first_name, last_name, grade::text as grade, age_on_as_of::int as age_on_as_of
+      from app.my_team_roster(${teamId}::uuid)`;
+  return {
+    players: rows.map((r) => ({
+      firstName: r.first_name,
+      lastName: r.last_name,
+      grade: r.grade,
+      ageOnAsOf: r.age_on_as_of,
+    })),
+  };
+}
+
 /** `GET /v1/teams/{teamId}`. A team that is not one of mine now is `404` (`app.my_team_people` raises `SM001`). */
 export async function myTeam(tx: Tx, teamId: string): Promise<CoachTeamDetail> {
   const people = await tx<PeopleRow[]>`
@@ -211,6 +242,7 @@ export async function myTeam(tx: Tx, teamId: string): Promise<CoachTeamDetail> {
     staff,
     admins,
     me: { assignmentId: row.assignment_id, version: row.assignment_version },
+    roster: await rosterOf(tx, teamId),
   };
 }
 

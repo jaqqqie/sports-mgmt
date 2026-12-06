@@ -85,7 +85,8 @@ const COACH = role({
   key: "coach",
   label: "Coach",
   pluralLabel: "Coaches",
-  description: "Sees only the teams they coach. Rosters and play counts come later.",
+  description:
+    "Sees only the teams they coach and each player's name, grade and age. Play counts come later.",
   needsMfa: false,
   scope: "team",
   invitable: true,

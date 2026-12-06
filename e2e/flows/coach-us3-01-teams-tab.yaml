@@ -80,7 +80,7 @@ tags: [coach, staff, us3]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: coach-team-roster-placeholder
+      id: coach-roster-heading
 - scrollUntilVisible:
     centerElement: true
     element:

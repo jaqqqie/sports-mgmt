@@ -9,7 +9,7 @@
 -- Hand-computed counts (Fall 2027 world, 004/005 seeds): seasons Chargers 3 (Fall 2026 archived, Spring 2027 Flag, Fall 2027) + Mustangs 1 + Rams 1 = 5;
 --   divisions Chargers 2 (Fall 2026) + 2 (Fall 2027 copy) + Mustangs 1 (8U) + Rams 1 (Mini) = 6; teams Chargers 4 (K–2nd Navy, 3rd–4th Navy, Gold, White) + Mustangs 1 + Rams 1 = 6.
 begin;
-select plan(96);
+select plan(101);
 
 select tests.seed_world_or_diag();
 select tests.seed_office_or_diag();
@@ -323,6 +323,7 @@ select is(tests.err_as('tom', $$insert into audit.entry (action, actor_kind) val
 select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = 'app'::regnamespace and 'p_org' = any(p.proargnames)
                           and p.proname !~ '^(notify_|write_|org_t|require_permission$)' and p.proname !~ '_in_org$'
                           and p.proname !~ '^(season_registration_rows|registration_for_org|registration_guardians_for_org)$'   -- 009: reads, zero rows for non-readers (080, 083)
+                          and p.proname !~ '^(set_registration_team|add_registrations_to_team|season_roster_counts)$'   -- 010: refused for priya and tom in Part 3 below; the count is a read (zero rows, 088)
                           and p.proname not in (select substring(sql from 'app\.([a-z_]+)\(') from tests.g72_cmds())$$), '<none>',
   '[SC-003] every app function that takes an org (except notice and audit helpers) is in the refused list above: "cover every existing org-data write"');
 select is(tests.q($$select count(*) from pg_proc where pronamespace = 'app'::regnamespace and proname = 'remove_person_from_staff'$$), '1', '[FR-013, data-model §3.2] the new command exists');
@@ -342,6 +343,21 @@ select is(coalesce(tests.np('hal', 'admin_mfa_reset') ->> 'actorElsewhere', '-')
   '[T059, FR-016] hal (Chargers admin; dana never held a role there) gets actorElsewhere true and no actorName');
 select is(coalesce(tests.np('jon', 'admin_mfa_reset') ->> 'actorName', '-') || '/' || (tests.np('jon', 'admin_mfa_reset') ? 'actorElsewhere')::text, 'Dana Davis/false',
   '[T059] jon (Mustangs admin, dana''s own club) gets her name and no actorElsewhere');
+
+-- ---------------------------------------------------------------------------------------------------------
+-- Part 3 (010, FR-010): the office roles get nothing from rosters (data-model 010 §8)
+-- ---------------------------------------------------------------------------------------------------------
+select is(tests.q_as('priya', $$select count(*) from app.team_spot$$) || '/' || tests.q_as('tom', $$select count(*) from app.team_spot$$), '0/0',
+  '[FR-010, SC-005] the registrar and the treasurer read no team spot (the table exists and the policy needs registrations.read)');
+select is(tests.err_as('priya', $$select app.set_registration_team(tests.org_id('Chargers'), gen_random_uuid(), 1, null)$$) || '/' || tests.err_as('tom', $$select app.set_registration_team(tests.org_id('Chargers'), gen_random_uuid(), 1, null)$$)
+          || '/' || tests.err_as('priya', $$select app.add_registrations_to_team(tests.org_id('Chargers'), gen_random_uuid(), '[]'::jsonb)$$) || '/' || tests.err_as('tom', $$select app.add_registrations_to_team(tests.org_id('Chargers'), gen_random_uuid(), '[]'::jsonb)$$),
+  'SM001/SM001/SM001/SM001', '[FR-010, SC-005] both roster commands refuse the registrar and the treasurer (SM001: they hold no rosters.manage)');
+select is(tests.err_as('tom', $$select * from app.my_team_roster(tests.team_id('Chargers', 'Fall 2027', '3rd–4th Navy'))$$) || '/' || tests.err_as('priya', $$select * from app.my_team_roster(tests.team_id('Chargers', 'Fall 2027', '3rd–4th Navy'))$$),
+  'SM001/SM001', '[FR-010, SC-005] the treasurer, and the registrar for a team she does not coach, are refused the coach roster read (SM001)');
+select is(tests.q_as('priya', $$select count(*) from app.my_team_roster(tests.team_id('Chargers', 'Fall 2027', 'K–2nd Navy'))$$), '0',
+  '[FR-010, 007] priya is also an assistant coach of K–2nd Navy: through THAT role she reads its roster (empty here): her registrar role adds nothing, her coach role gives the coach read');
+select is(tests.q_as('priya', $$select count(*) from app.season_roster_counts(tests.org_id('Chargers'), tests.season_id('Chargers', 'Fall 2027'))$$) || '/' || tests.q_as('tom', $$select count(*) from app.season_roster_counts(tests.org_id('Chargers'), tests.season_id('Chargers', 'Fall 2027'))$$), '0/0',
+  '[FR-010, spec Edge Cases] the registrar and the treasurer get no roster counts (no registrations.read)');
 
 select * from finish();
 rollback;

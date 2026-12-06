@@ -31,6 +31,10 @@ export const queryKeys = {
     ["admin", "orgs", orgId, "seasons", seasonId, "registrations"] as const,
   registration: (orgId: string, seasonId: string, registrationId: string) =>
     ["admin", "orgs", orgId, "seasons", seasonId, "registrations", registrationId] as const,
+  // 010: a division's roster sits under the season key too (a deleted season drops it); the team page, Add players and the
+  // division page read their counts from this one entry.
+  divisionRoster: (orgId: string, seasonId: string, divisionId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "division", divisionId, "roster"] as const,
   archivedSeasons: (orgId: string) => ["admin", "orgs", orgId, "seasons", "archived"] as const,
   copySources: (orgId: string) => ["admin", "orgs", orgId, "seasons", "copy-sources"] as const,
   adminAcceptance: (inviteId: string) => ["admin", "invites", inviteId, "acceptance"] as const,

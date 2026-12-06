@@ -14,7 +14,7 @@
 -- factor, boundary (7 days - 1 s is fresh; 7 days + 1 s is not), jon (no factor), a revoked session (US3-4), plus the
 -- non-admins olga and kim (removed, with a factor and a fresh check still in place). Control rows prove the gate opens.
 begin;
-select plan(345);
+select plan(349);
 
 select tests.seed_world_or_diag();
 
@@ -149,8 +149,9 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                                                'add_division','update_division','remove_division',
                                                'add_team','update_team','archive_team','restore_team','delete_team',
                                                'assign_staff','set_staff_position','unassign_staff','remove_staff','step_down','remove_person_from_staff',
-                                               'open_registration','close_registration','set_registration_close_date','place_registration','remove_registration')$$),
-  '<none>', '[SC-005, FR-006] no other app function demands the MFA gate (the five registration commands are gated in 080 section 5): the table covers every function that does (a new admin command must be added here)');
+                                               'open_registration','close_registration','set_registration_close_date','place_registration','remove_registration',
+                                               'set_registration_team','add_registrations_to_team')$$),
+  '<none>', '[SC-005, FR-006] no other app function demands the MFA gate (the five registration commands are gated in 080 section 5, the two roster commands in section 6 below): the table covers every function that does (a new admin command must be added here)');
 select is(tests.qrows($$select n from unnest(array['create_admin_invite','reshare_admin_invite','revoke_admin_invite','get_admin_acceptance',
                            'confirm_admin_acceptance','reject_admin_acceptance','remove_admin','leave_org','reset_admin_mfa']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = n
@@ -314,6 +315,21 @@ select tests.become_owner();
 select tests.err($$delete from app.mfa_check where adult_id = tests.uid('dana')$$);
 select is(tests.q_as('dana', $$select count(*) from app.child$$) || '/' || tests.q_as('dana', $$select count(*) from app.organization$$), '1/0',
   '[US1-8, FR-006] with her check gone dana still reads her child C3 but reads no organization: the gate guards admin data only');
+
+-- ---------------------------------------------------------------------------------------------------------
+-- 6. Feature 010: the roster commands and team_spot follow the same gate (data-model 010 §2.7, §2.2)
+-- ---------------------------------------------------------------------------------------------------------
+select is(tests.qrows($$select c.relname || ':' || pol.polname from pg_policy pol join pg_class c on c.oid = pol.polrelid
+                         where c.relname = 'team_spot' and c.relnamespace = 'app'::regnamespace and pg_get_expr(pol.polqual, pol.polrelid) !~ 'my_org_ids_with'$$)
+          || '/' || tests.q($$select count(*) from pg_policy pol join pg_class c on c.oid = pol.polrelid where c.relname = 'team_spot' and c.relnamespace = 'app'::regnamespace$$),
+  '<none>/1', '[SC-005, data-model 010 §2.7] team_spot_select goes through authz.my_org_ids_with (registrations.read needs MFA) and nothing else');
+select is(tests.qrows($$select key::text || ':' || needs_mfa::text from app.permission where key::text in ('rosters.manage', 'own_team_rosters.read')$$), tests.srt('rosters.manage:true', 'own_team_rosters.read:false'),
+  '[FR-007, data-model 010 §2.2] rosters.manage needs the second step; own_team_rosters.read does not (like own_teams.read)');
+select is(tests.err_as('hal_nocheck', $$select app.set_registration_team(tests.org_id('Chargers'), gen_random_uuid(), 1, null)$$) || '/' || tests.err_as('hal_stale', $$select app.set_registration_team(tests.org_id('Chargers'), gen_random_uuid(), 1, null)$$)
+          || '/' || tests.err_as('hal_nocheck', $$select app.add_registrations_to_team(tests.org_id('Chargers'), gen_random_uuid(), '[]'::jsonb)$$) || '/' || tests.err_as('hal_stale', $$select app.add_registrations_to_team(tests.org_id('Chargers'), gen_random_uuid(), '[]'::jsonb)$$),
+  'SM016/SM016/SM016/SM016', '[US1-3, FR-007, SC-005] without a fresh check (none on this session, or 7 days + 1 minute old) both roster commands are refused with SM016, before anything else is looked at');
+select is(tests.q_as('luis', $$select count(*) from app.my_team_roster(tests.team_id('Chargers', 'Fall 2027', '3rd–4th Navy'))$$), '0',
+  '[data-model 010 §2.2] luis (a coach, no second step) reads his team''s roster: no MFA needed (an empty roster here, the Fall 2027 world has no registrations)');
 
 select * from finish();
 rollback;

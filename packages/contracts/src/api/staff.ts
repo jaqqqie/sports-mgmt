@@ -1,6 +1,7 @@
 import { DIVISION_BASES } from "@sm/domain";
 import { z } from "zod";
 import { AdminInviteRow, ChangedBy, IsoDate, IsoDateTime, SeasonStatus, Uuid } from "./common.js";
+import { CoachRoster } from "./rosters.js";
 
 /**
  * Roles, permissions, staff and the coach's own views (006, contracts/api.md). This file imports only
@@ -20,6 +21,8 @@ export const PERMISSION_KEYS = [
   "league_activity.read",
   "registrations.read",
   "registrations.manage",
+  "rosters.manage",
+  "own_team_rosters.read",
 ] as const;
 /** Same members and order as `app.permission_key`; pinned by test. */
 export const PermissionKey = z.enum(PERMISSION_KEYS);
@@ -282,6 +285,8 @@ export const CoachTeamDetail = z.object({
   /** Org contacts: names only. */
   admins: z.array(z.object({ name: z.string() })),
   me: z.object({ assignmentId: Uuid, version: z.number().int().min(1) }),
+  /** 010: null when the caller holds no `own_team_rosters.read` on this team. */
+  roster: CoachRoster.nullable(),
 });
 export type CoachTeamDetail = z.infer<typeof CoachTeamDetail>;
 

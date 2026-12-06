@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
+import { StackedText } from "./StackedText";
 import { Text } from "./Text";
 import { makeStyles } from "./theme";
 
@@ -207,6 +208,8 @@ export type CheckboxRowProps = {
   label: string;
   /** Extra line under the label (also the accessibility hint). */
   description?: string;
+  /** Label and description as one text run with a line break between, not two separate texts. */
+  stacked?: boolean;
   checked: boolean;
   onChange: (next: boolean) => void;
   disabled?: boolean;
@@ -220,6 +223,7 @@ export type CheckboxRowProps = {
 export function CheckboxRow({
   label,
   description,
+  stacked = false,
   checked,
   onChange,
   disabled = false,
@@ -245,14 +249,20 @@ export function CheckboxRow({
         ) : null}
       </View>
       <View style={styles.text}>
-        <Text variant="body" importantForAccessibility="no">
-          {label}
-        </Text>
-        {description ? (
-          <Text variant="caption" tone="muted" importantForAccessibility="no">
-            {description}
-          </Text>
-        ) : null}
+        {stacked && description ? (
+          <StackedText title={label} subtitle={description} />
+        ) : (
+          <>
+            <Text variant="body" importantForAccessibility="no">
+              {label}
+            </Text>
+            {description ? (
+              <Text variant="caption" tone="muted" importantForAccessibility="no">
+                {description}
+              </Text>
+            ) : null}
+          </>
+        )}
       </View>
     </Pressable>
   );

@@ -78,18 +78,20 @@ describe("[US1-1] GET /v1/roles: step 1 reads role definitions, not the app", ()
       "own_teams.read",
       "registrations.read",
       "registrations.manage",
+      "rosters.manage",
     ]);
     expect(coach).toMatchObject({
       label: "Coach",
       pluralLabel: "Coaches",
-      description: "Sees only the teams they coach. Rosters and play counts come later.",
+      description:
+        "Sees only the teams they coach and each player's name, grade and age. Play counts come later.",
       needsMfa: false,
       scope: "team",
       invitable: true,
       isAdmin: false,
       positions: { head: "Head coach", assistant: "Assistant" },
       retired: false,
-      permissions: ["own_teams.read"],
+      permissions: ["own_teams.read", "own_team_rosters.read"],
     });
     const order = roles.map((r) => r.sortOrder);
     expect(order).toEqual([...order].sort((a, b) => a - b));

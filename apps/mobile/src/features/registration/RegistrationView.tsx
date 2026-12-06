@@ -1,4 +1,4 @@
-import type { EditConflict, RegistrationDetail } from "@sm/contracts";
+import type { DivisionRoster, EditConflict, RegistrationDetail } from "@sm/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
@@ -8,6 +8,7 @@ import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { ActionError, LoadError } from "@/features/common/errors";
+import { TeamChoiceCard } from "@/features/rosters/TeamChoiceCard";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import { formatPhoneForInput } from "@/forms/phone";
 import {
@@ -50,10 +51,13 @@ export function RegistrationView({
   orgId,
   seasonId,
   registrationId,
+  fromTeam = false,
 }: {
   orgId: string;
   seasonId: string;
   registrationId: string;
+  /** Opened from a team page's player row (010): Remove goes back to that page, which Registrations is not under. */
+  fromTeam?: boolean;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -78,7 +82,13 @@ export function RegistrationView({
         <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
       {r ? (
-        <Body orgId={orgId} seasonId={seasonId} registration={r} headingRef={headingRef} />
+        <Body
+          orgId={orgId}
+          seasonId={seasonId}
+          registration={r}
+          headingRef={headingRef}
+          fromTeam={fromTeam}
+        />
       ) : null}
     </Screen>
   );
@@ -89,11 +99,13 @@ function Body({
   seasonId,
   registration: r,
   headingRef,
+  fromTeam,
 }: {
   orgId: string;
   seasonId: string;
   registration: RegistrationDetail;
   headingRef: React.RefObject<ComponentRef<typeof Text> | null>;
+  fromTeam: boolean;
 }) {
   const styles = useStyles();
   const router = useRouter();
@@ -150,6 +162,28 @@ function Body({
       // The list refetches (the removed row is gone), then focuses the group this registration was in. This view's own query is
       // left alone: refetching it would answer 410 and send the view back a second time.
       void refreshList();
+      if (fromTeam) {
+        // The team page is directly under this view and Registrations is not in the stack: `back()`, with the row already gone
+        // from the roster so focus lands on the Roster heading.
+        if (r.division) {
+          const rosterKey = queryKeys.divisionRoster(orgId, seasonId, r.division.id);
+          queryClient.setQueryData<DivisionRoster>(rosterKey, (old) =>
+            old
+              ? {
+                  ...old,
+                  players: old.players.filter((p) => p.registrationId !== r.id),
+                  teams: old.teams.map((t) =>
+                    t.id === r.team?.id ? { ...t, playerCount: Math.max(0, t.playerCount - 1) } : t,
+                  ),
+                  noTeamCount: r.team ? old.noTeamCount : Math.max(0, old.noTeamCount - 1),
+                }
+              : old,
+          );
+          void queryClient.invalidateQueries({ queryKey: rosterKey, exact: true });
+        }
+        router.back();
+        return;
+      }
       router.dismissTo({
         pathname: "/(tabs)/admin/[orgId]/seasons/[seasonId]/registrations",
         params: { orgId, seasonId, focusGroup: r.division?.id ?? "none" },
@@ -268,6 +302,7 @@ function Body({
           />
         </View>
       ) : null}
+      <TeamChoiceCard orgId={orgId} seasonId={seasonId} registration={r} />
       {r.can.remove ? (
         <>
           <ActionError error={showRemoveError} testID="registration-remove-error" byCode={ERRORS} />

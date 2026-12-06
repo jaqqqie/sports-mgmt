@@ -280,7 +280,7 @@ describe("notices [FR-024] [FR-025]", () => {
     ).toBe(true);
   });
   it("002: kinds, admin audience, new params and targets", () => {
-    expect(NOTICE_KINDS).toHaveLength(40);
+    expect(NOTICE_KINDS).toHaveLength(43);
     expect(NOTICE_KINDS.slice(12)[0]).toBe("admin_invite_sent");
     expect(NOTICE_KINDS.slice(26, 27)).toEqual(["league_renamed"]);
     expect(NOTICE_KINDS.slice(27, 35)).toEqual([
@@ -293,7 +293,7 @@ describe("notices [FR-024] [FR-025]", () => {
       "staff_role_removed",
       "org_league_changed",
     ]);
-    expect(NOTICE_KINDS.slice(35)).toEqual([
+    expect(NOTICE_KINDS.slice(35, 40)).toEqual([
       "registration_made",
       "registration_withdrawn",
       "registration_placed",
@@ -720,7 +720,7 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
   it("org activity: only org audit actions; actors", () => {
     const r = { items: [activity], nextCursor: null };
     expect(OrgActivityResponse.parse(r)).toEqual(r);
-    expect(ORG_AUDIT_ACTIONS).toHaveLength(48);
+    expect(ORG_AUDIT_ACTIONS).toHaveLength(51);
     expect(ORG_AUDIT_ACTIONS.slice(32, 40)).toEqual([
       "admin_invite.closed_already_on_team",
       "staff.assigned",
@@ -829,6 +829,7 @@ describe("seasons and divisions [004]", () => {
     updatedAt: at,
     updatedBy: by,
     can: { edit: true, archive: true, delete: true, restore: false, addStaff: true },
+    playerCount: null,
     staff: [
       {
         kind: "member",
@@ -862,6 +863,7 @@ describe("seasons and divisions [004]", () => {
     rangeTo: 4,
     weightLimitLb: 100,
     registeredCount: 14,
+    noTeamCount: 3,
     version: 1,
     updatedAt: at,
     updatedBy: by,

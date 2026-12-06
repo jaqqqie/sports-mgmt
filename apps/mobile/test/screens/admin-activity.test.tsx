@@ -40,6 +40,8 @@ describe("[FR-027] [FR-022] activity list", () => {
                 divisionName: null,
                 fromDivisionName: null,
                 closeDate: "2027-07-15",
+                teamName: null,
+                fromTeamName: null,
               },
             }),
             orgActivityItem({
@@ -51,6 +53,8 @@ describe("[FR-027] [FR-022] activity list", () => {
                 divisionName: "6th",
                 fromDivisionName: null,
                 closeDate: null,
+                teamName: null,
+                fromTeamName: null,
               },
             }),
           ],

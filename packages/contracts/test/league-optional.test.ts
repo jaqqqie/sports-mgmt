@@ -94,10 +94,10 @@ describe("[FR-005, FR-006] org_league_changed notices", () => {
     target: { type: "admin_org", organizationId: u(20) },
   };
 
-  it("NOTICE_KINDS has 40 entries; org_league_changed keeps its place at 34, the five registration kinds (009) follow", () => {
-    expect(NOTICE_KINDS).toHaveLength(40);
+  it("NOTICE_KINDS has 43 entries; org_league_changed keeps its place at 34, the five registration kinds (009) and the three team kinds (010) follow", () => {
+    expect(NOTICE_KINDS).toHaveLength(43);
     expect(NOTICE_KINDS[34]).toBe("org_league_changed");
-    expect(NOTICE_KINDS.slice(35)).toEqual([
+    expect(NOTICE_KINDS.slice(35, 40)).toEqual([
       "registration_made",
       "registration_withdrawn",
       "registration_placed",
@@ -146,8 +146,8 @@ describe("[FR-005, FR-006] org.league_changed in org activity", () => {
     registration: null,
   };
 
-  it("ORG_AUDIT_ACTIONS has 48 entries; org.league_changed keeps its place at 39 (staff.role_removed before it), the eight registration actions (009) follow", () => {
-    expect(ORG_AUDIT_ACTIONS).toHaveLength(48);
+  it("ORG_AUDIT_ACTIONS has 51 entries; org.league_changed keeps its place at 39 (staff.role_removed before it), the eight registration actions (009) follow", () => {
+    expect(ORG_AUDIT_ACTIONS).toHaveLength(51);
     expect(ORG_AUDIT_ACTIONS[39]).toBe("org.league_changed");
     expect(ORG_AUDIT_ACTIONS[38]).toBe("staff.role_removed");
     expect(ORG_AUDIT_ACTIONS.slice(32, 40)).toEqual([

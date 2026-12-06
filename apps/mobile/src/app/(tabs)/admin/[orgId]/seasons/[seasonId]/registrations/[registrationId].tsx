@@ -8,6 +8,7 @@ export default function RegistrationRoute() {
       orgId={useStringParam("orgId")}
       seasonId={useStringParam("seasonId")}
       registrationId={useStringParam("registrationId")}
+      fromTeam={useStringParam("origin") === "team"}
     />
   );
 }

@@ -1,0 +1,130 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US2-AS1, AS3..AS5, SC-002] an admin filters Registrations by No team, puts Lily on 3rd–4th White from her Team card, then assigns Zoe from the division page in two taps"
+tags: [rosters, us2]
+---
+# Covers: [US2-AS1] "5 registered · 3 have no team", filters All · 5 and No team · 3, with No team "Needs a division · 1" and "3rd–4th · 2 of 4 have no team"; [US2-AS2, US2-AS3] Lily's registration Team card, 3rd–4th White,
+#   Save team, "Lily Tran is on 3rd–4th White."; back on the list the filter is still No team and the heading reads "3rd–4th · 1 of 4 have no team"; [US2-AS4] the division page's "No team yet · 1" card and team counts;
+#   [US2-AS5, SC-002] Assign on Zoe, the sheet "Put Zoe Martinez on", one tap on 3rd–4th Navy saves: "Zoe Martinez is on 3rd–4th Navy.", the card is gone, Navy reads "2 players".
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; Hal (EMAIL, Hal Admin) co-admin with no second step. "Fall 2027" (start in 60 days, four grade divisions, registration open) with the teams
+#   3rd–4th Navy, Gold and White. Priya Ortega (harness) registered Ava Nguyen (on Navy), Leo Ortega (on Gold), Lily Tran and Zoe Martinez (no team), all grade 3 in 3rd–4th, and Mia Castillo (grade 7, needs a division).
+#   LILY_REG, ZOE_REG are the registrations' ids; WHITE_ID, NAVY_ID the teams' ids.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: registration-see
+- tapOn:
+    id: registration-see
+- extendedWaitUntil:
+    visible:
+      id: registrations-season-heading
+    timeout: 15000
+# US2-AS1
+- assertVisible:
+    id: registrations-total
+    text: "5 registered · 3 have no team"
+- assertVisible:
+    id: registrations-filter-all
+    text: "All · 5"
+- tapOn:
+    id: registrations-filter-none
+- assertVisible:
+    id: registrations-filter-none
+    text: "No team · 3"
+- assertVisible:
+    id: registrations-group-heading
+    text: "Needs a division · 1"
+- assertVisible:
+    id: registrations-group-heading
+    text: "3rd.4th · 2 of 4 have no team"
+- assertNotVisible: "Leo Ortega.*"
+# US2-AS2, US2-AS3: Lily's Team card
+- tapOn:
+    id: registrations-row
+    text: "Lily Tran.*"
+- extendedWaitUntil:
+    visible:
+      id: registration-child-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: registration-team-heading
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: registration-team-option-${WHITE_ID}
+- tapOn:
+    id: registration-team-option-${WHITE_ID}
+- tapOn:
+    id: registration-team-save
+- extendedWaitUntil:
+    visible:
+      id: registration-team-option-${WHITE_ID}
+      text: ".*3rd.4th White.*now.*"
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: registrations-season-heading
+    timeout: 15000
+- assertVisible:
+    id: registrations-filter-none
+    text: "No team · 2"
+- assertVisible:
+    id: registrations-group-heading
+    text: "3rd.4th · 1 of 4 have no team"
+- assertNotVisible:
+    id: registrations-row
+    text: "Lily Tran.*"
+# US2-AS4, US2-AS5, SC-002: the division page
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: season-name-heading
+    timeout: 15000
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "3rd.4th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-noteam-heading
+- assertVisible:
+    id: division-noteam-heading
+    text: "No team yet · 1"
+- assertVisible:
+    id: division-noteam-row-.*
+    text: "Zoe Martinez.*Grade 3 · Age 8.*"
+- assertVisible:
+    id: division-team-row
+    text: "3rd.4th White.*2 players.*"
+- tapOn:
+    id: division-assign-${ZOE_REG}
+- extendedWaitUntil:
+    visible:
+      id: assign-sheet-title
+      text: "Put Zoe Martinez on"
+    timeout: 15000
+- tapOn:
+    id: assign-sheet-team-${NAVY_ID}
+- extendedWaitUntil:
+    visible:
+      id: division-page-notice
+      text: "Zoe Martinez is on 3rd.4th Navy\\."
+    timeout: 15000
+- assertNotVisible:
+    id: division-noteam-heading
+- assertVisible:
+    id: division-team-row
+    text: "3rd.4th Navy.*2 players.*"
+# RUNNER: via the API: Lily is on 3rd–4th White and Zoe on 3rd–4th Navy; four registration.team_put_on entries (two from the seed) and four put-on notices to Priya.

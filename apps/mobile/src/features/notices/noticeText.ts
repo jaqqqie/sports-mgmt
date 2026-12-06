@@ -247,7 +247,16 @@ export function noticeSentence(n: NoticeItem): string {
     case "registration_placed":
       return `${org} placed ${child} in ${division} for ${season}.`;
     case "registration_moved":
-      return `${org} moved ${child} to ${division} for ${season}.`;
+      // 010: a child who was on a team leaves it with the move; the notice says so (FR-007).
+      return `${org} moved ${child} to ${division} for ${season}.${
+        n.params.fromTeamName ? ` ${child} is no longer on ${n.params.fromTeamName}.` : ""
+      }`;
+    case "registration_team_put_on":
+      return `${org} put ${child} on ${n.params.teamName ?? "a team"} for ${season}.`;
+    case "registration_team_moved":
+      return `${org} moved ${child} from ${n.params.fromTeamName ?? "a team"} to ${n.params.teamName ?? "a team"} for ${season}.`;
+    case "registration_team_taken_off":
+      return `${org} took ${child} off ${n.params.teamName ?? "a team"} for ${season}.`;
     case "registration_removed":
       return `${org} removed ${possessive(child)} registration for ${season}.`;
     case "possible_duplicate_child":

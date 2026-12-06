@@ -55,15 +55,6 @@ export function schoolYearLabel(ageAsOf: string): string {
   return `${start}–${end} school year`;
 }
 
-/** Whole years on `on`; a Feb 29 birthday counts on Mar 1 in other years. */
-export function ageOn(dateOfBirth: string, on: string): number {
-  const b = parseIsoDate(dateOfBirth);
-  const o = parseIsoDate(on);
-  if (!b || !o) return 0;
-  const had = o.m > b.m || (o.m === b.m && o.d >= b.d);
-  return Math.max(0, o.y - b.y - (had ? 0 : 1));
-}
-
 type RangeDivision = { basis: DivisionBasis; rangeFrom: number; rangeTo: number };
 
 function covers(d: RangeDivision, grade: SchoolGrade, ageOnAsOf: number): boolean {

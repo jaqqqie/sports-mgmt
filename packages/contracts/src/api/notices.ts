@@ -44,6 +44,9 @@ export const NOTICE_KINDS = [
   "registration_placed",
   "registration_moved",
   "registration_removed",
+  "registration_team_put_on",
+  "registration_team_moved",
+  "registration_team_taken_off",
 ] as const;
 export const NoticeKind = z.enum(NOTICE_KINDS);
 export type NoticeKind = z.infer<typeof NoticeKind>;
@@ -81,6 +84,8 @@ export const NoticeParams = z.strictObject({
   scope: z.enum(["org", "team"]).optional(),
   /** 009: the division on `registration_placed` and `registration_moved`. */
   divisionName: z.string().optional(),
+  /** 010: the team left, on `registration_team_moved` and on `registration_moved` from a team. */
+  fromTeamName: z.string().optional(),
 });
 export type NoticeParams = z.infer<typeof NoticeParams>;
 

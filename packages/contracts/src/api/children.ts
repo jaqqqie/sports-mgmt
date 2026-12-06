@@ -123,6 +123,9 @@ export const ActivityItem = z.object({
       seasonName: z.string(),
       divisionName: z.string().nullable(),
       fromDivisionName: z.string().nullable(),
+      /** 010: the API sends both; null on 009 actions. */
+      teamName: z.string().nullable(),
+      fromTeamName: z.string().nullable(),
     })
     .nullable()
     .optional(),

@@ -155,6 +155,9 @@ export const ORG_AUDIT_ACTIONS = [
   "registration.placed",
   "registration.moved",
   "registration.removed",
+  "registration.team_put_on",
+  "registration.team_moved",
+  "registration.team_taken_off",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;
@@ -250,6 +253,9 @@ export const OrgActivityItem = z.object({
       divisionName: z.string().nullable(),
       fromDivisionName: z.string().nullable(),
       closeDate: IsoDate.nullable(),
+      /** 010: null on 009 actions. */
+      teamName: z.string().nullable(),
+      fromTeamName: z.string().nullable(),
     })
     .nullable(),
 });

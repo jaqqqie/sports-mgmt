@@ -287,6 +287,7 @@ describe("[US4-1, US4-2] the spec's example world", () => {
       "own_teams.read",
       "registrations.read",
       "registrations.manage",
+      "rosters.manage",
     ]);
     const roles = (await sw.admin.get<RolesResponse>("/v1/roles")).body.roles;
     expect(staffRowText(detail.staff as never, roles)).toBe(

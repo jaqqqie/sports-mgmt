@@ -23,7 +23,7 @@ const DIVISIONS = [
 ];
 
 /** A birth date that makes the child exactly `age` whole years old on `asOf`. */
-function dobForAge(asOf: string, age: number): string {
+export function dobForAge(asOf: string, age: number): string {
   const d = new Date(`${asOf}T00:00:00Z`);
   d.setUTCFullYear(d.getUTCFullYear() - age);
   d.setUTCDate(d.getUTCDate() - 1);
@@ -31,7 +31,7 @@ function dobForAge(asOf: string, age: number): string {
 }
 
 /** League HCYFL, org Chargers; Ida (harness, MFA set up) first admin; Hal (no second step) a co-admin. Hal's address is `hal` ("EMAIL") unless `halKey` says otherwise. */
-async function chargers(c: Ctx, halKey = "EMAIL"): Promise<string> {
+export async function chargers(c: Ctx, halKey = "EMAIL"): Promise<string> {
   const league = await c.h.createLeague("HCYFL");
   c.s.orgId = await c.h.createOrg(league, "Boerne Youth Chargers");
   const ida = await c.h.firstAdmin(c.s.orgId, c.h.email("ida"), IDA, { rpId: c.linksHost });
@@ -46,7 +46,7 @@ async function chargers(c: Ctx, halKey = "EMAIL"): Promise<string> {
 }
 
 /** A season with the four grade divisions: starts `startIn` days from today, ends 90 days after, grades and ages as of start + 30. */
-async function season(c: Ctx, today: string, name: string, startIn: number): Promise<void> {
+export async function season(c: Ctx, today: string, name: string, startIn: number): Promise<void> {
   const start = addDays(today, startIn);
   const s = await c.h.createSeason(c.s.ida, c.s.orgId, {
     name,
@@ -63,7 +63,7 @@ const seasonUrl = (c: Ctx, name: string) =>
   `/v1/admin/orgs/${c.s.orgId}/seasons/${c.s.seasons[name]}`;
 
 /** Ida opens registration for a season; returns the link and its code. */
-async function openAsIda(
+export async function openAsIda(
   c: Ctx,
   name: string,
   closeDate: string | null = null,
@@ -79,7 +79,7 @@ async function openAsIda(
   return { link, code: (m as RegExpExecArray)[1] as string };
 }
 
-async function registerAs(
+export async function registerAs(
   p: Persona,
   code: string,
   childId: string,
@@ -122,7 +122,7 @@ async function ortegas(
   return { leo, sofia };
 }
 
-const count = async (c: Ctx, sql: string, params: unknown[] = []): Promise<number> =>
+export const count = async (c: Ctx, sql: string, params: unknown[] = []): Promise<number> =>
   Number(((await c.h.sql<{ n: string }>(sql, params))[0] as { n: string }).n);
 
 export const PLANS_009: Record<string, Plan> = {

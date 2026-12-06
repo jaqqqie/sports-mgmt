@@ -83,6 +83,22 @@ export type RegisterRequest = z.infer<typeof RegisterRequest>;
 export const RegisterResponse = z.object({ registrationId: Uuid, childId: Uuid });
 export type RegisterResponse = z.infer<typeof RegisterResponse>;
 
+/** Guardian view of the child's team (FR-013). Here, not in `rosters.ts`, which imports this file. */
+export const ChildTeamStaffGroup = z.object({
+  /** From role data (never a role key): "Coach" / "Coaches". */
+  label: z.string(),
+  pluralLabel: z.string(),
+  /** Head first, then by first and last name. */
+  people: z.array(z.object({ firstName: z.string(), lastName: z.string(), isHead: z.boolean() })),
+});
+export type ChildTeamStaffGroup = z.infer<typeof ChildTeamStaffGroup>;
+export const ChildTeam = z.object({
+  name: z.string(),
+  /** By role sort order; [] when the team has no staff. */
+  staffGroups: z.array(ChildTeamStaffGroup),
+});
+export type ChildTeam = z.infer<typeof ChildTeam>;
+
 export const ChildRegistration = z.object({
   id: Uuid,
   seasonName: z.string(),
@@ -94,6 +110,8 @@ export const ChildRegistration = z.object({
   seasonStartDate: IsoDate,
   /** org today < seasonStartDate (America/Chicago, computed by the API). */
   can: z.object({ withdraw: z.boolean() }),
+  /** 010: null = on no team. */
+  team: ChildTeam.nullable(),
 });
 export type ChildRegistration = z.infer<typeof ChildRegistration>;
 export const ChildRegistrationsResponse = z.object({ items: z.array(ChildRegistration) }); // newest season first
@@ -153,6 +171,8 @@ export const RegistrationRow = z.object({
   registeredAt: IsoDateTime,
   /** isOutsideRange(current division range, grade, age on as-of); false in Needs a division. */
   outsideRange: z.boolean(),
+  /** 010: null = no team. */
+  team: z.object({ id: Uuid, name: z.string() }).nullable(),
 });
 export type RegistrationRow = z.infer<typeof RegistrationRow>;
 export const SeasonRegistrationsResponse = z.object({
@@ -161,8 +181,17 @@ export const SeasonRegistrationsResponse = z.object({
   /** Newest first. */
   needsDivision: z.array(RegistrationRow),
   /** Every division of the season in FR-008 order (empty ones too), rows newest first. */
-  divisions: z.array(z.object({ division: RegistrationDivision, rows: z.array(RegistrationRow) })),
+  divisions: z.array(
+    z.object({
+      division: RegistrationDivision,
+      rows: z.array(RegistrationRow),
+      /** 010: active registrations placed in this division with no team. */
+      noTeamCount: z.number().int().min(0),
+    }),
+  ),
   total: z.number().int().min(0),
+  /** 010: needsDivision.length + every placed row with no team. */
+  noTeamTotal: z.number().int().min(0),
 });
 export type SeasonRegistrationsResponse = z.infer<typeof SeasonRegistrationsResponse>;
 export const RegistrationParams = z.object({ orgId: Uuid, seasonId: Uuid, registrationId: Uuid });
@@ -181,6 +210,12 @@ export const RegistrationDetail = z.object({
   grade: SchoolGrade,
   division: RegistrationDivision.nullable(),
   outsideRange: z.boolean(),
+  /** 010: null = no team. */
+  team: z.object({ id: Uuid, name: z.string() }).nullable(),
+  /** 010: active teams of the current division, compareTeamNames order; [] in Needs a division. */
+  teamChoices: z.array(
+    z.object({ id: Uuid, name: z.string(), playerCount: z.number().int().min(0) }),
+  ),
   /** recommendDivisions(...) over the season's divisions, FR-008 order. */
   recommended: z.array(z.object({ id: Uuid, name: z.string() })),
   guardians: z.array(
@@ -199,7 +234,12 @@ export const RegistrationDetail = z.object({
   divisions: z.array(z.object({ id: Uuid, name: z.string() })),
   updatedAt: IsoDateTime,
   updatedBy: ChangedBy.nullable(),
-  can: z.object({ place: z.boolean(), remove: z.boolean() }),
+  can: z.object({
+    place: z.boolean(),
+    remove: z.boolean(),
+    /** 010: rosters.manage && !season.archived && division !== null. */
+    setTeam: z.boolean(),
+  }),
 });
 export type RegistrationDetail = z.infer<typeof RegistrationDetail>;
 export const PlaceRegistrationRequest = z.object({

@@ -129,6 +129,7 @@ export function coachTeamDetail(over: Partial<CoachTeamDetail> = {}): CoachTeamD
     staff: [],
     admins: [],
     me: { assignmentId: "a5000000-0000-4000-8000-000000000001", version: 1 },
+    roster: null,
     ...over,
   };
 }

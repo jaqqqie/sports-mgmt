@@ -30,6 +30,8 @@ export type ConfirmDialogProps = {
   onCancel: () => void;
   /** The confirm button is red (removing, leaving). */
   destructive?: boolean;
+  /** The confirm button ignores taps (a write is in flight). */
+  confirmDisabled?: boolean;
   /** testIDs become `<prefix>-dialog`, `<prefix>-confirm`, `<prefix>-cancel`. Default "confirm". */
   testIDPrefix?: string;
 };
@@ -42,6 +44,7 @@ function DialogBody({
   onConfirm,
   onCancel,
   destructive,
+  confirmDisabled = false,
   testIDPrefix,
 }: Omit<ConfirmDialogProps, "visible"> & { testIDPrefix: string }) {
   const styles = useStyles();
@@ -69,6 +72,7 @@ function DialogBody({
               label={confirmLabel}
               variant={destructive ? "danger" : "primary"}
               onPress={onConfirm}
+              disabled={confirmDisabled}
               testID={`${testIDPrefix}-confirm`}
             />
             {cancelLabel === undefined ? null : (

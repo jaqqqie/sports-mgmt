@@ -7,10 +7,11 @@ import { focusNode, useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { InviteRowActions, type SheetInvite } from "@/features/admin/InviteRowActions";
 import { LoadError } from "@/features/common/errors";
+import { RosterCard } from "@/features/rosters/RosterCard";
 import { useSeason } from "@/features/seasons/useSeasonQueries";
 import { findTeam, useTeamVanished } from "@/features/teams/teamLookup";
 import { DIVISION_PAGE, TEAM_VIEW } from "@/features/teams/wording";
-import { Button, Heading, makeStyles, Screen, Text } from "@/ui";
+import { Button, Heading, Screen, Text } from "@/ui";
 import { CoachSheet } from "./CoachSheet";
 import { entryId, orderStaff, StaffCard } from "./StaffCard";
 import { useTeamNotice } from "./teamNotice";
@@ -21,20 +22,10 @@ import { TEAM_PAGE } from "./wording";
 type Holder = { current: unknown };
 const BASE = "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]";
 
-const useStyles = makeStyles((t) => ({
-  placeholder: {
-    borderRadius: t.radius.md,
-    borderWidth: t.size.hairline * 2,
-    borderStyle: "dashed" as const,
-    borderColor: t.color.border,
-    padding: t.space.lg,
-  },
-}));
-
 /**
  * The admin team page (K1, FR-016), between the division page and Edit team: the name as the heading, the division's
  * range and limit, the season, one card per team-scoped role (the Coaches card: head, then assistants by name, then
- * pending invites; Add a coach with FR-011's limit), the dashed roster placeholder and Edit team. A team of an
+ * pending invites; Add a coach with FR-011's limit), the Roster card (010) and Edit team. A team of an
  * archived season, or an archived team, is read-only: nothing adds, and rows open no sheet (SI-14).
  * Focus: the heading on open; on return, the card heading of the role that opened the picker, or Edit team when that
  * opened the view above. A write in the picker or sheet posts its line (`postTeamNotice`), shown in `team-page-notice`.
@@ -51,7 +42,6 @@ export function TeamPage({
   divisionId: string;
   teamId: string;
 }) {
-  const styles = useStyles();
   const router = useRouter();
   const season = useSeason(orgId, seasonId);
   const { roles } = useRoles();
@@ -64,6 +54,7 @@ export function TeamPage({
   const headingRef = useRef<ComponentRef<typeof Heading>>(null);
   const noticeRef = useRef<ComponentRef<typeof Text>>(null);
   const editRef = useRef<ComponentRef<typeof Button>>(null);
+  const rosterHeadingRef = useRef<ComponentRef<typeof Heading>>(null);
   const headings = useRef(new Map<string, Holder>());
   const adds = useRef(new Map<string, Holder>());
   const rows = useRef(new Map<string, Holder>());
@@ -192,9 +183,15 @@ export function TeamPage({
               {...(manage ? { onOpen: openEntry } : {})}
             />
           ))}
-          <View style={styles.placeholder} testID="team-roster-placeholder">
-            <Text tone="muted">{TEAM_PAGE.roster}</Text>
-          </View>
+          <RosterCard
+            orgId={orgId}
+            seasonId={seasonId}
+            divisionId={team.divisionId}
+            teamId={teamId}
+            teamName={team.name}
+            headingRef={rosterHeadingRef}
+            remember={remember}
+          />
           {editable ? (
             <Button
               ref={editRef}

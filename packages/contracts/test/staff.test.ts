@@ -56,7 +56,7 @@ const assignment = {
 };
 
 describe("permissions [data-model §3.1]", () => {
-  it("PERMISSION_KEYS are the 12 keys, in data-model order", () => {
+  it("PERMISSION_KEYS are the 14 keys, in data-model order", () => {
     expect(PERMISSION_KEYS).toEqual([
       "season_setup.read",
       "season_setup.manage",
@@ -70,6 +70,8 @@ describe("permissions [data-model §3.1]", () => {
       "league_activity.read",
       "registrations.read",
       "registrations.manage",
+      "rosters.manage",
+      "own_team_rosters.read",
     ]);
     expect(PermissionKey.safeParse("staff.manage").success).toBe(true);
     expect(PermissionKey.safeParse("staff.delete").success).toBe(false);
@@ -306,6 +308,7 @@ describe("coach views", () => {
       ],
       admins: [{ name: "Dana Whitfield" }],
       me: { assignmentId: u(50), version: 3 },
+      roster: { players: [{ firstName: "Ella", lastName: "Brooks", grade: "2", ageOnAsOf: 8 }] },
     };
     expect(CoachTeamDetail.parse(d)).toEqual(d);
     const leaked = CoachTeamDetail.parse({

@@ -10,7 +10,7 @@
  * Dawson as head coach." shown on the page; team removed while open -> "This team was removed."), FR-023, SC-008.
  * Ids (plan Appendix A): team-page-heading (focus), team-page-division, team-page-season, team-page-notice,
  * team-staff-card, team-staff-heading, team-staff-row, team-staff-empty, team-staff-add, team-staff-limit,
- * team-roster-placeholder, team-page-edit, team-page-error, staff-sheet, org-invite-sheet.
+ * roster-card (010; was the roster placeholder), team-page-edit, team-page-error, staff-sheet, org-invite-sheet.
  *
  * NEEDS T040 (see staff-page.test.tsx): `test/staff-support.ts` role(), teamStaffEntry(); `FakeWorld.roles`;
  * `teamCan()` gives `addStaff: true` for an open team (staff.manage assumed); `postTeamNotice(teamId, message)` in
@@ -195,11 +195,10 @@ describe("[FR-016] what the team page shows", () => {
     expect(staffRows(r)).toEqual([]);
   });
 
-  it("shows the dashed roster placeholder", async () => {
+  it("has no dashed roster placeholder any more (010: the Roster card, in team-roster.test.tsx; this world's fake has no roster to read)", async () => {
     const r = await open();
-    expect(textOf(r.byTestId("team-roster-placeholder"))).toBe(
-      "Players appear here once registration is built.",
-    );
+    expect(r.queryByTestId("team-roster-placeholder")).toBeNull();
+    expect(r.queryByTestId("roster-card")).toBeNull();
   });
 
   it("[SC-005] shows a card per team-scoped role, labelled by its definition (a role that is only data)", async () => {

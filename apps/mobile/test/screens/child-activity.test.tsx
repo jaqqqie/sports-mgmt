@@ -51,6 +51,8 @@ describe("[FR-031] [FR-027] child activity", () => {
       seasonName: "Fall 2027",
       divisionName: "6th",
       fromDivisionName: null,
+      teamName: null,
+      fromTeamName: null,
     };
     const mk = (id: string, action: string, actor: unknown) =>
       ({

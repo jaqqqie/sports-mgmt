@@ -100,3 +100,14 @@ The role-shaped functions (`my_admin_org_ids*`, `my_co_admin_adult_ids`, `is_org
 - **`assert_role_definitions` refuses two more shapes**: a role holding `registrations.manage` without `registrations.read`, and a role holding either without `season_setup.read` (the registration views hang off the season page and read season and division rows under `season_setup.read`).
 - **Policies**: `registration_window_select` = `my_org_ids_with('registrations.read')`; `season_registration_select` = the same `or child_id in my_active_child_ids()` (guardians). Family data reaches registration readers only through the definer reads of [0016](0016-registration-links-and-sharing-child-data.md).
 - **Residual**: `audit_entry_select` lets `activity.read` holders read registration entries' payloads (child names, divisions). Today only the org admin role holds `activity.read`, and the org activity API drops registration actions for a reader without `registrations.read`. Giving `activity.read` to a role without `registrations.read` must revisit this.
+
+## Amendment (Accepted at the 010 plan gate, 2026-12-05, specs/010-rosters; takes effect when 010 merges)
+
+- **Admins read rosters with `registrations.read`.** An admin roster is 009's registration data plus the team, and the current team is a column of the registration row that `registrations.read` already reads. No `rosters.read`: it would not separate anything while the team sits on that row.
+- **Two permissions come with rosters**:
+  - `rosters.manage` (area `admin`, `needs_mfa`): put registered children on teams, move them, take them off. Held by the org admin role only.
+  - `own_team_rosters.read` (area `teams`, no MFA, like `own_teams.read`): see each player's name, grade and age on the teams I'm assigned to (team and season not archived, through `authz.my_team_ids_with`). Held by the coach role only.
+
+  Both are granted by `ops.define_role` in migration 65 (two `role.changed` entries). Registrar, treasurer and league admin gain nothing; giving another role either is one `ops.define_role` call.
+- **`assert_role_definitions` refuses two more shapes**: `rosters.manage` without `registrations.read`, and `own_team_rosters.read` without `own_teams.read`.
+- **Why a separate coach permission**: with `own_teams.read` alone, every future team role that can open its team page (a team parent, a scorekeeper) would read the roster, and withholding it later would need a new label and a change to the read.

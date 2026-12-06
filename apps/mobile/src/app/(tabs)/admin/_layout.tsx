@@ -22,6 +22,11 @@ export default function AdminLayout() {
           name="[orgId]/seasons/[seasonId]/registration"
           options={{ presentation: "modal" }}
         />
+        {/* Add players (010) covers the team page: a full-screen picker whose Cancel closes it with `back()`. */}
+        <Stack.Screen
+          name="[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/add-players"
+          options={{ presentation: "fullScreenModal" }}
+        />
       </Stack>
     </AdminGate>
   );

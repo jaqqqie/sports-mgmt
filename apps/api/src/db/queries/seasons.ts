@@ -26,6 +26,7 @@ import {
 import { ApiProblem } from "../../middleware/errors.js";
 import type { Tx } from "../pool.js";
 import { permissionsIn } from "./authz.js";
+import { rosterCounts } from "./rosterCounts.js";
 import { teamStaff } from "./staff.js";
 
 /**
@@ -425,6 +426,7 @@ export async function getSeasonDetail(
   const mayReadRegistrations = perms.includes("registrations.read");
   const mayManageRegistrations = perms.includes("registrations.manage");
   const regs = mayReadRegistrations ? await registrationFacts(tx, orgId, seasonId) : null;
+  const counts = mayReadRegistrations ? await rosterCounts(tx, orgId, seasonId) : null;
   const teamsByDivision = new Map<string, Team[]>();
   for (const t of teamRows) {
     const isArchived = t.archived_at !== null;
@@ -445,6 +447,7 @@ export async function getSeasonDetail(
         restore: mayManage && !seasonArchived && isArchived,
         addStaff: mayManageStaff && !seasonArchived && !isArchived,
       },
+      playerCount: counts === null ? null : (counts.team.get(t.id) ?? 0),
       staff: staffByTeam === null ? null : (staffByTeam.get(t.id) ?? []),
     };
     const list = teamsByDivision.get(t.division_id);
@@ -463,6 +466,7 @@ export async function getSeasonDetail(
         rangeTo: d.range_to,
         weightLimitLb: d.weight_limit_lb,
         registeredCount: regs === null ? null : (regs.byDivision.get(d.id) ?? 0),
+        noTeamCount: counts === null ? null : (counts.divisionNoTeam.get(d.id) ?? 0),
         version: d.version,
         updatedAt: d.updated_at.toISOString(),
         updatedBy: changedBy(d.updated_by_name, d.updated_by_me),

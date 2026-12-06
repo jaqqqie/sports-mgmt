@@ -233,6 +233,7 @@ describe("the Seasons card and the admin schemas [FR-011, FR-013, FR-016]", () =
       registeredAt: at,
       seasonStartDate: "2027-08-03",
       can: { withdraw: true },
+      team: null,
     };
     expect(
       ChildRegistrationsResponse.safeParse({
@@ -319,6 +320,7 @@ describe("the Seasons card and the admin schemas [FR-011, FR-013, FR-016]", () =
     guardianNames: ["Priya Ortega"],
     registeredAt: at,
     outsideRange: false,
+    team: null,
   };
   const div = {
     id: uuid(),
@@ -333,8 +335,9 @@ describe("the Seasons card and the admin schemas [FR-011, FR-013, FR-016]", () =
       season: { id: uuid(), name: "Fall 2027", ageAsOf: "2027-09-01" },
       orgName: "O",
       needsDivision: [row],
-      divisions: [{ division: div, rows: [row] }],
+      divisions: [{ division: div, rows: [row], noTeamCount: 1 }],
       total: 2,
+      noTeamTotal: 2,
     };
     expect(SeasonRegistrationsResponse.safeParse(body).success).toBe(true);
     const out = SeasonRegistrationsResponse.parse({
@@ -360,6 +363,8 @@ describe("the Seasons card and the admin schemas [FR-011, FR-013, FR-016]", () =
       grade: "3",
       division: div,
       outsideRange: false,
+      team: null,
+      teamChoices: [],
       recommended: [{ id: div.id, name: div.name }],
       guardians: [
         {
@@ -375,7 +380,7 @@ describe("the Seasons card and the admin schemas [FR-011, FR-013, FR-016]", () =
       divisions: [{ id: div.id, name: div.name }],
       updatedAt: at,
       updatedBy: null,
-      can: { place: true, remove: true },
+      can: { place: true, remove: true, setTeam: true },
     };
     expect(RegistrationDetail.safeParse(body).success).toBe(true);
     const out = RegistrationDetail.parse({
@@ -389,11 +394,11 @@ describe("the Seasons card and the admin schemas [FR-011, FR-013, FR-016]", () =
 
 describe("pinned lists and error codes [FR-010, FR-019, FR-020, data-model §1, §4]", () => {
   it("PERMISSION_KEYS: the two new keys are appended, in the database enum's order", () => {
-    expect(PERMISSION_KEYS.slice(-2)).toEqual(["registrations.read", "registrations.manage"]);
-    expect(PERMISSION_KEYS).toHaveLength(12);
+    expect(PERMISSION_KEYS.slice(10, 12)).toEqual(["registrations.read", "registrations.manage"]);
+    expect(PERMISSION_KEYS).toHaveLength(14);
   });
   it("NOTICE_KINDS: the five registration kinds are appended, in the database enum's order", () => {
-    expect(NOTICE_KINDS.slice(-5)).toEqual([
+    expect(NOTICE_KINDS.slice(35, 40)).toEqual([
       "registration_made",
       "registration_withdrawn",
       "registration_placed",

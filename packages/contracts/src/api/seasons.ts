@@ -65,6 +65,8 @@ export const Team = z.object({
     /** 006: staff.manage && !seasonArchived && !archived. */
     addStaff: z.boolean(),
   }),
+  /** 010: active registrations on the team; null without `registrations.read`. */
+  playerCount: z.number().int().min(0).nullable(),
   /** 006: null without staff.read. Per role: head, then assistants by name, then open invites by created order. */
   staff: z.array(TeamStaffEntry).nullable(),
 });
@@ -80,6 +82,8 @@ export const Division = z.object({
   weightLimitLb: z.number().int().nullable(),
   /** 009: active registrations; null without `registrations.read`. */
   registeredCount: z.number().int().min(0).nullable(),
+  /** 010: active registrations placed in the division with no team; null without `registrations.read`. */
+  noTeamCount: z.number().int().min(0).nullable(),
   version: z.number().int().min(1),
   updatedAt: IsoDateTime,
   updatedBy: ChangedBy.nullable(),

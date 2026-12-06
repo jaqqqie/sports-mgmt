@@ -78,11 +78,20 @@ export const SHEET = {
 
 /** The Registrations view (by division). */
 export const LIST = {
-  total: (n: number): string => `Registrations · ${n}`,
+  /** "38 registered · 9 have no team" (registrations needing a division count as having no team); "· …" is left out at 0. */
+  total: (n: number, noTeam: number): string =>
+    `${n} registered${noTeam === 0 ? "" : noTeam === 1 ? " · 1 has no team" : ` · ${noTeam} have no team`}`,
+  filterAll: (n: number): string => `All · ${n}`,
+  filterNone: (n: number): string => `No team · ${n}`,
   needsDivision: (n: number): string => `Needs a division · ${n}`,
   group: (name: string, n: number): string => `${name} · ${n}`,
-  rowTitle: (name: string, grade: SchoolGrade, outside: boolean): string =>
-    `${name} · ${gradeLine(grade)}${outside ? " · Outside range" : ""}`,
+  /** Under the No team filter: "3rd–4th · 3 of 14 have no team". */
+  groupNoTeam: (name: string, n: number, of: number): string =>
+    `${name} · ${n} of ${of} ${n === 1 ? "has" : "have"} no team`,
+  noneLeft: "Everyone has a team.",
+  /** `team` is the placed row's team name, or null for "No team"; `undefined` for a row that needs a division (no team part). */
+  rowTitle: (name: string, grade: SchoolGrade, outside: boolean, team?: string | null): string =>
+    `${name} · ${gradeLine(grade)}${team === undefined ? "" : ` · ${team ?? "No team"}`}${outside ? " · Outside range" : ""}`,
   rowSubtitle: (guardians: readonly string[], at: string): string =>
     `${guardians.join(", ")} · ${dayOf(at)}`,
   showAll: (n: number): string => `Show all ${n}`,
@@ -182,6 +191,16 @@ export const SEASONS = {
   by: (name: string, isMe: boolean, at: string): string =>
     `Registered by ${isMe ? "you" : name} on ${dayOf(at)}`,
   noTeam: "Team not assigned yet",
+  team: (name: string): string => `Team: ${name}`,
+  /** "Coach: Ray Dawson (head)", "Coaches: Luis Ortega (head), Kendra Price"; the label comes from role data, one person takes the singular. */
+  staff: (g: {
+    label: string;
+    pluralLabel: string;
+    people: readonly { firstName: string; lastName: string; isHead: boolean }[];
+  }): string =>
+    `${g.people.length === 1 ? g.label : g.pluralLabel}: ${g.people
+      .map((p) => `${p.firstName} ${p.lastName}${p.isHead ? " (head)" : ""}`)
+      .join(", ")}`,
   withdraw: "Withdraw",
   ask: (org: string): string => `To withdraw, ask ${org}.`,
   confirm: {
@@ -207,3 +226,15 @@ export const REFUSED = {
 /** Is this gone-notice the registrations one (shown on the org page) rather than Kids' "no longer an admin"? */
 export const isLostRegistrationsNotice = (message: string): boolean =>
   message.startsWith(LIST.lostAccessPrefix);
+
+/** The Team card on one registration (010 US2-2/3). */
+export const TEAM_CARD = {
+  heading: "Team",
+  option: (team: string, n: number): string =>
+    `${team} · ${n === 0 ? "No players" : n === 1 ? "1 player" : `${n} players`}`,
+  now: "now",
+  none: "No team",
+  save: "Save team",
+  needsDivision: (child: string): string => `Place ${child} in a division first.`,
+  label: "Team",
+} as const;
