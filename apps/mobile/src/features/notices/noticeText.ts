@@ -1,5 +1,11 @@
 import type { NoticeItem } from "@sm/contracts";
-import { FIELD_LABELS, possessive, relationshipLabel, withArticle } from "@sm/domain";
+import {
+  FIELD_LABELS,
+  possessive,
+  relationshipLabel,
+  scheduleNoticeSentence,
+  withArticle,
+} from "@sm/domain";
 
 /** "first name and date of birth": names of changed fields only, never values (FR-027). */
 function fieldList(fields: readonly string[] | undefined): string {
@@ -259,6 +265,15 @@ export function noticeSentence(n: NoticeItem): string {
       return `${org} took ${child} off ${n.params.teamName ?? "a team"} for ${season}.`;
     case "registration_removed":
       return `${org} removed ${possessive(child)} registration for ${season}.`;
+    case "schedule_event_added":
+    case "schedule_event_changed":
+    case "schedule_event_cancelled":
+    case "schedule_event_removed":
+    case "staff_schedule_event_added":
+    case "staff_schedule_event_changed":
+    case "staff_schedule_event_cancelled":
+    case "staff_schedule_event_removed":
+      return scheduleNoticeSentence(n.kind, n.params);
     case "possible_duplicate_child":
       return `${child} may be a duplicate of a child you already added: same name and date of birth. Merging comes later.`;
   }

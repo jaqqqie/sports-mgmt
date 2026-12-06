@@ -10,6 +10,7 @@ export interface MappedError {
     staffCount?: number;
     registrationCount?: number;
     playerCount?: number;
+    eventCount?: number;
   };
 }
 
@@ -60,8 +61,15 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   season_ended: "This season has ended.",
   season_has_registrations: "This season has registrations. Archive it instead.",
   team_has_players: "Take this team's players off it first.",
+  team_has_events: "Cancel or delete this team's events to come first.",
+  season_events_outside: "Some events fall outside these dates.",
+  event_ended: "This event has ended.",
+  event_cancelled: "This event was cancelled.",
   internal: "Something went wrong.",
 };
+
+const SCHEDULE_DETAIL =
+  /^(kind|date|startTime|endTime|arriveTime|location|opponent|homeAway|notes|firstDate|untilDate|weekdays|reason|reasonText):([a-z_]+)(?::([0-9]+))?$/;
 
 export function problem(
   code: ApiErrorCode,
@@ -109,6 +117,11 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
     const n = err.detail !== undefined && /^[0-9]+$/.test(err.detail) ? Number(err.detail) : 0;
     return n >= 1 ? { ...base, error: { ...base.error, playerCount: n } } : base;
   }
+  if (code === "SM047" || code === "SM048") {
+    const base = problem(m.code, m.status);
+    const n = err.detail !== undefined && /^[1-9][0-9]*$/.test(err.detail) ? Number(err.detail) : 0;
+    return n >= 1 ? { ...base, error: { ...base.error, eventCount: n } } : base;
+  }
   if (code === "SM029") {
     const base = problem("division_not_empty", m.status);
     const n = err.detail !== undefined && /^[0-9]+$/.test(err.detail) ? Number(err.detail) : 0;
@@ -126,6 +139,15 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
   }
   if (code === "SM009" && err.detail === "already_open") {
     return problem("validation_failed", m.status, { state: "already_open" });
+  }
+  // 011: `<field>:<reason>[:<n>]`, after 010's exact details above (none of them has a colon).
+  if (code === "SM009" && err.detail !== undefined) {
+    const f = SCHEDULE_DETAIL.exec(err.detail);
+    if (f?.[1] !== undefined && f[2] !== undefined) {
+      const base = problem("validation_failed", m.status, { [f[1]]: f[2] });
+      const n = f[3] !== undefined ? Number(f[3]) : 0;
+      return n >= 1 ? { ...base, error: { ...base.error, eventCount: n } } : base;
+    }
   }
   if (code === "SM024") return problem("name_taken", m.status, { name: "taken" });
   return problem(m.code, m.status);

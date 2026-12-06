@@ -59,3 +59,10 @@
 ## Amendments
 
 - **2026-12-02 (specs/006-staff-roles, user decision on staff notices):** the push body is still a constant with no names, dates, org or team, but it is now chosen by notice kind from a fixed list in `packages/contracts/src/push.ts` (`PUSH_BODIES`). Every existing kind keeps "You have a new update."; the six `staff_*` kinds have their own sentence (for example "You've been added to a team. Open the app to see it."). The lock screen therefore shows the kind of staff event, never who or where. `app.dispatch_claim` returns the notice kind so the dispatcher can pick the body; `data` stays `{ v: 1, noticeId }`.
+
+## Amendment (Accepted, 011 plan gate, 2026-12-06, specs/011-schedules)
+
+- **Urgent notices are sent time-sensitive.** `app.notice.urgent` (true when a schedule change, cancellation or deletion hits an event starting within 24 hours) is returned by `app.dispatch_claim`. The builder then adds `interruptionLevel: "time-sensitive"` to the message. This is an iOS field (`UNNotificationInterruptionLevel`, supported by `expo-server-sdk` 8.0.0 and Expo's push service). It needs the app's `com.apple.developer.usernotifications.time-sensitive` entitlement, which means a client rebuild; the `personal` variant drops it with the other paid entitlements. On Android the message is unchanged (already `priority: "high"`).
+- **What the providers learn**: that this notice is urgent, and nothing else. There are still no names, team, place or time. The flag is the only new field, and `PushMessage` stays a strict schema.
+- **Staff schedule bodies**: the four `staff_schedule_event_*` kinds get constant bodies in `STAFF_PUSH_BODIES`: "A team event was added.", "…was changed.", "…was cancelled.", "…was removed.", each followed by " Open the app to see it.". The lock screen shows that a team event changed, never which team or when (as 006's staff bodies).
+- **Guardian bodies stay "You have a new update."** for the four `schedule_event_*` kinds, as `push.guardian_notices.v1` promises (011 FR-016).

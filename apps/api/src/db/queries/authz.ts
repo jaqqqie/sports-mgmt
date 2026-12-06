@@ -33,6 +33,13 @@ export async function requireAdminArea(tx: Tx, orgId: string): Promise<void> {
   if (!r.usable) throw ApiProblem.of("mfa_required");
 }
 
+/** True when I can use this one permission in this org right now (one `has_permission` call, not one per permission: T103). */
+export async function canUse(tx: Tx, orgId: string, permission: PermissionKey): Promise<boolean> {
+  const rows = await tx<{ usable: boolean }[]>`
+    select authz.has_permission(${orgId}::uuid, ${permission}::app.permission_key) as usable`;
+  return rows[0]?.usable === true;
+}
+
 /** The permissions I can use in this org right now, in `PERMISSION_KEYS` order. */
 export async function permissionsIn(tx: Tx, orgId: string): Promise<PermissionKey[]> {
   const rows = await tx<{ name: PermissionKey }[]>`

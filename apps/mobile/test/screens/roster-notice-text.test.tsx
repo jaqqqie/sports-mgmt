@@ -6,7 +6,6 @@
  *  registration_team_taken_off  "Boerne Youth Chargers took Ava off 3rd–4th Navy for Fall 2027."
  *  registration_moved + fromTeamName  009's sentence + " Ella is no longer on 3rd–4th Navy."; without it, 009's sentence alone.
  * Pure function tests. Kinds and params the contracts add (T005) are cast (`as never`) so the file compiles before then.
- * Excluded from jest and tsc until T025 lands the wording.
  */
 import { describe, expect, it } from "@jest/globals";
 import type { NoticeItem } from "@sm/contracts";

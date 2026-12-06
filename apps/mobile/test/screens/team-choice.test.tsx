@@ -3,7 +3,6 @@
  * `@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/registrations/[registrationId]`): radios with `checked`, the "now" marker in the label, the count in the label,
  * targets of at least 44 pt, a header for the card, Save team disabled until the choice differs from what is saved. Behaviour of the saves is in
  * registration-view-team.test.tsx. Test ids: registration-team-heading, registration-team-option-<teamId|none>, registration-team-save.
- * Excluded from jest and tsc until T029 lands the card.
  */
 import { describe, expect, it } from "@jest/globals";
 import View from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/registrations/[registrationId]";

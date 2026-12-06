@@ -9,6 +9,7 @@ import { ActionError, LoadError } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
 import { Button, Heading, Screen, type TextField } from "@/ui";
 import { ConflictBanner } from "./ConflictBanner";
+import { SeasonEventsOutsideDialog } from "./SeasonEventsOutsideDialog";
 import { type SeasonFieldErrors, SeasonFields, type SeasonFieldValues } from "./SeasonFields";
 import { seasonsApi } from "./seasonsApi";
 import { useSeason, useSeasonCache, useSeasonFailure } from "./useSeasonQueries";
@@ -82,6 +83,12 @@ function EditSeasonBody({
   const onFailure = useSeasonFailure(orgId, season.id);
   const [initial] = useState(() => valuesOf(season));
   const [values, setValues] = useState(initial);
+  // 011: the service refused because events would fall outside the typed dates; null = no refusal showing.
+  const [outside, setOutside] = useState<{
+    count: number;
+    startDate: string;
+    endDate: string;
+  } | null>(null);
   const [errors, setErrors] = useState<SeasonFieldErrors>({});
   const nameRef = useRef<ComponentRef<typeof TextField>>(null);
   useFocusWhenReady(nameRef, true, { keyboard: true });
@@ -119,6 +126,8 @@ function EditSeasonBody({
       } else if (isApiError(error, "edit_conflict") && error.editConflict) {
         onConflict(error.editConflict);
         cache.conflicted(error.editConflict);
+      } else if (isApiError(error, "season_events_outside")) {
+        setOutside({ count: error.eventCount ?? 1, startDate: v.startDate, endDate: v.endDate });
       } else {
         onFailure(error);
       }
@@ -141,7 +150,9 @@ function EditSeasonBody({
   };
 
   const actionError =
-    isApiError(save.error, "name_taken") || isApiError(save.error, "edit_conflict")
+    isApiError(save.error, "name_taken") ||
+    isApiError(save.error, "edit_conflict") ||
+    isApiError(save.error, "season_events_outside")
       ? null
       : save.error;
   return (
@@ -168,6 +179,7 @@ function EditSeasonBody({
         loading={save.isPending}
         onPress={submit}
       />
+      <SeasonEventsOutsideDialog refusal={outside} onClose={() => setOutside(null)} />
       {discard}
     </>
   );

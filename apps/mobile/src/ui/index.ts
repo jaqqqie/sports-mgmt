@@ -18,9 +18,11 @@ export { FilterButton } from "./FilterButton";
 export { IconButton, type IconButtonProps, type IconName } from "./IconButton";
 export { ListItem, type ListItemProps } from "./ListItem";
 export { useStackScreenOptions } from "./navigation";
+export { PressableRow } from "./PressableRow";
 export { Screen, type ScreenProps } from "./Screen";
 export { StackedText } from "./StackedText";
 export { Stepper, type StepperProps } from "./Stepper";
+export { StruckText } from "./StruckText";
 export {
   Heading,
   type HeadingProps,
@@ -30,4 +32,5 @@ export {
   type TextTone,
 } from "./Text";
 export { TextField, type TextFieldProps } from "./TextField";
+export { TimeField, type TimeFieldProps } from "./TimeField";
 export { makeStyles, ThemeProvider, useTheme } from "./theme";

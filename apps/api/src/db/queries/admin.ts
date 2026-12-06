@@ -533,7 +533,41 @@ function toActivityItem(r: ActivityRow): OrgActivityItem {
     ...teamAndSeason(r, staff),
     staff,
     registration: registrationParts(r),
+    ...scheduleParts(r),
   };
+}
+
+const isScheduleAction = (action: string) => action.startsWith("team_event.");
+const EVENT_KINDS = new Set(["game", "practice"]);
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * 011: the names and date of a `team_event.*` entry, from the payload snapshot (data-model §4). Null for an entry whose snapshot
+ * lacks a valid kind or date: the page leaves that line out rather than show an invented "practice on 1970-01-01".
+ */
+function readSchedule(r: ActivityRow): NonNullable<OrgActivityItem["schedule"]> | null {
+  const added = r.action === "team_event.added";
+  const side = added ? r.after : r.before;
+  const kind = asText(side?.kind) ?? asText(r.after?.kind);
+  const events = Array.isArray(r.after?.events) ? (r.after.events as { date?: unknown }[]) : [];
+  const date = added ? asText(events[0]?.date) : asText(r.before?.date);
+  if (kind === null || !EVENT_KINDS.has(kind) || date === null || !ISO_DATE.test(date)) return null;
+  const count = added && typeof r.after?.count === "number" ? r.after.count : 1;
+  const cancelled = r.action === "team_event.cancelled";
+  const reason = cancelled ? asText(r.after?.reason) : null;
+  return {
+    teamName: asText(r.after?.teamName) ?? "",
+    eventKind: kind as "game" | "practice",
+    eventCount: Math.max(1, count),
+    eventDate: date,
+    reason: reason as NonNullable<OrgActivityItem["schedule"]>["reason"],
+    reasonText: cancelled ? asText(r.after?.reasonText) : null,
+  };
+}
+
+function scheduleParts(r: ActivityRow): { schedule?: NonNullable<OrgActivityItem["schedule"]> } {
+  const schedule = isScheduleAction(r.action) ? readSchedule(r) : null;
+  return schedule === null ? {} : { schedule };
 }
 
 const isRegistrationAction = (action: string) => action.startsWith("registration");
@@ -766,7 +800,7 @@ export async function listOrgActivity(
   cursor: Cursor | null,
 ): Promise<OrgActivityResponse> {
   const after = cursor
-    ? tx`and (e.occurred_at, e.id) < (${cursor.t}::timestamptz, ${cursor.id}::bigint)`
+    ? tx`and (e.occurred_at, e.id) < (${cursor.t}::text::timestamptz, ${cursor.id}::bigint)`
     : tx``;
   const rows = await tx<ActivityRow[]>`
     select e.id::text as id, e.occurred_at,
@@ -803,12 +837,17 @@ export async function listOrgActivity(
      order by e.occurred_at desc, e.id desc
      limit ${limit + 1}::int`;
   // Registration entries are for readers of registrations (research R12): another admin-area role sees none.
-  const mayReadRegistrations = (await permissionsIn(tx, orgId)).includes("registrations.read");
+  const permissions = await permissionsIn(tx, orgId);
+  const mayReadRegistrations = permissions.includes("registrations.read");
+  // 011: `team_event.*` entries are for `schedules.read` holders (ADR 0015 amendment).
+  const mayReadSchedules = permissions.includes("schedules.read");
   const page = rows
     .slice(0, limit)
     .filter(
       (r) =>
-        KNOWN_ACTIONS.has(r.action) && (mayReadRegistrations || !isRegistrationAction(r.action)),
+        KNOWN_ACTIONS.has(r.action) &&
+        (mayReadRegistrations || !isRegistrationAction(r.action)) &&
+        (!isScheduleAction(r.action) || (mayReadSchedules && readSchedule(r) !== null)),
     );
   const lastRow = rows[Math.min(limit, rows.length) - 1];
   return {

@@ -46,6 +46,8 @@ export const ADULT_KEYS = {
   adminPushPromptAnswered: "adminPushPromptAnswered",
   /** "true" once this adult answered the staff-notices ask (acceptance screen or first Teams open), yes or no (006, plan D19). */
   staffPushPromptAnswered: "staffPushPromptAnswered",
+  /** The staff-notices wording version this adult last answered on this phone (011: a wording that doesn't cover schedule alerts asks again). */
+  staffPushPromptVersion: "staffPushPromptVersion",
 } as const;
 export type AdultKey = (typeof ADULT_KEYS)[keyof typeof ADULT_KEYS];
 

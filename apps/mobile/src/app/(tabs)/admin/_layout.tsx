@@ -27,6 +27,15 @@ export default function AdminLayout() {
           name="[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/add-players"
           options={{ presentation: "fullScreenModal" }}
         />
+        {/* Add event and Edit event (011): full-screen forms over the team page and the event page; Cancel closes them with `back()`. */}
+        <Stack.Screen
+          name="[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/add-event"
+          options={{ presentation: "fullScreenModal" }}
+        />
+        <Stack.Screen
+          name="[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/events/[eventId]/edit"
+          options={{ presentation: "fullScreenModal" }}
+        />
       </Stack>
     </AdminGate>
   );

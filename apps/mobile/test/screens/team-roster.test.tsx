@@ -7,7 +7,6 @@
  * Data: `fake-api/rosters.ts` (SC-004's example: 3rd–4th Navy holds Adams, Brooks (grade 2: Outside range), Chen, Davis, Nguyen).
  * Test ids proposed (see the header of fake-api/rosters.ts): roster-card, roster-heading, roster-no-team-line, roster-add, roster-row-<id>, roster-remove-<id>,
  * roster-empty, roster-conflict, roster-remove-dialog/-words/-confirm/-cancel.
- * Excluded from jest and tsc until T023 lands the card.
  */
 import { describe, expect, it } from "@jest/globals";
 import { userEvent } from "@testing-library/react-native";

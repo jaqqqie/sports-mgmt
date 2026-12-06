@@ -13,6 +13,10 @@ export const STAFF_PUSH_BODIES = {
   staff_removed: "Your staff role changed. Open the app to see it.",
   staff_invite_rejected: "An invite you accepted wasn't confirmed. Open the app to see it.",
   staff_role_removed: "Your staff role changed. Open the app to see it.",
+  staff_schedule_event_added: "A team event was added. Open the app to see it.",
+  staff_schedule_event_changed: "A team event was changed. Open the app to see it.",
+  staff_schedule_event_cancelled: "A team event was cancelled. Open the app to see it.",
+  staff_schedule_event_removed: "A team event was removed. Open the app to see it.",
 } as const;
 export const PUSH_BODIES = [PUSH_BODY, ...Object.values(STAFF_PUSH_BODIES)] as const;
 
@@ -44,5 +48,7 @@ export const PushMessage = z.strictObject({
   priority: z.literal("high"),
   ttl: z.literal(604800),
   channelId: z.literal("notices"),
+  /** 011: set on an urgent notice (iOS Time Sensitive). */
+  interruptionLevel: z.literal("time-sensitive").optional(),
 });
 export type PushMessage = z.infer<typeof PushMessage>;

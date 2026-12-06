@@ -8,6 +8,7 @@ import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { InviteRowActions, type SheetInvite } from "@/features/admin/InviteRowActions";
 import { LoadError } from "@/features/common/errors";
 import { RosterCard } from "@/features/rosters/RosterCard";
+import { ScheduleCard } from "@/features/schedules/ScheduleCard";
 import { useSeason } from "@/features/seasons/useSeasonQueries";
 import { findTeam, useTeamVanished } from "@/features/teams/teamLookup";
 import { DIVISION_PAGE, TEAM_VIEW } from "@/features/teams/wording";
@@ -25,7 +26,7 @@ const BASE = "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/te
 /**
  * The admin team page (K1, FR-016), between the division page and Edit team: the name as the heading, the division's
  * range and limit, the season, one card per team-scoped role (the Coaches card: head, then assistants by name, then
- * pending invites; Add a coach with FR-011's limit), the Roster card (010) and Edit team. A team of an
+ * pending invites; Add a coach with FR-011's limit), the Schedule card (011), the Roster card (010) and Edit team. A team of an
  * archived season, or an archived team, is read-only: nothing adds, and rows open no sheet (SI-14).
  * Focus: the heading on open; on return, the card heading of the role that opened the picker, or Edit team when that
  * opened the view above. A write in the picker or sheet posts its line (`postTeamNotice`), shown in `team-page-notice`.
@@ -183,6 +184,10 @@ export function TeamPage({
               {...(manage ? { onOpen: openEntry } : {})}
             />
           ))}
+          <ScheduleCard
+            scope={{ kind: "admin", orgId, seasonId, divisionId, teamId }}
+            remember={remember}
+          />
           <RosterCard
             orgId={orgId}
             seasonId={seasonId}

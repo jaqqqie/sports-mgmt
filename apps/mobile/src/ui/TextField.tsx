@@ -33,9 +33,18 @@ export type TextFieldProps = Omit<
   /** Error text: shown under the field, announced, and given the `<testID>-error` testID. */
   error?: string | undefined;
   hint?: string;
+  /** Read the error as part of the accessible name ("Location. Enter a location."), not only as the hint (011). Default: the name is the label. */
+  errorInLabel?: boolean;
 };
 
-export function TextField({ label, error, hint, testID, ...input }: TextFieldProps) {
+export function TextField({
+  label,
+  error,
+  hint,
+  errorInLabel = false,
+  testID,
+  ...input
+}: TextFieldProps) {
   const styles = useStyles();
   const theme = useTheme();
   return (
@@ -46,8 +55,8 @@ export function TextField({ label, error, hint, testID, ...input }: TextFieldPro
       <TextInput
         {...input}
         testID={testID}
-        accessibilityLabel={label}
-        accessibilityHint={error ?? hint}
+        accessibilityLabel={errorInLabel && error ? `${label}. ${error}` : label}
+        accessibilityHint={errorInLabel && error ? hint : (error ?? hint)}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         placeholderTextColor={theme.color.textMuted}
         selectionColor={theme.color.accent}

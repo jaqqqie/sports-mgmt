@@ -5,7 +5,7 @@
  *    then, when the role needs MFA, "This role needs a second sign-in step. After an admin confirms you, you'll set it up on this phone."
  *    (`admin-accept-mfa-line`);
  *  - the alerts ask right after Accept describes confirmation and removal only, never teams, and records wording version
- *    `push.staff_notices.invite_org.v1` (R8); a team role keeps `push.staff_notices.invite.v1`;
+ *    `push.staff_notices.invite_org.v1` (R8); a team role keeps `push.staff_notices.invite.v2`;
  *  - the waiting state and the header title are the 006 rules read from the role's data.
  * Ids reused from 006: admin-accept-sentence, admin-accept-role-line, admin-accept-mfa-line, admin-accept-button, admin-accept-waiting,
  * invite-notifications-prompt / -heading / -not-now / -allow.
@@ -31,6 +31,7 @@ jest.mock("expo-constants", () => ({
 
 const ALICE = "00000000-0000-4000-8000-0000000000a1";
 const answeredKey = `${ADULT_KEYS.staffPushPromptAnswered}.${ALICE}`;
+const versionKey = `${ADULT_KEYS.staffPushPromptVersion}.${ALICE}`;
 
 const base = {
   state: "valid",
@@ -197,13 +198,14 @@ describe("[FR-016, R8] the alerts ask after Accept for an org-wide role", () => 
     expect(allText(r)).toMatch(/team/i);
     await press(r, "invite-notifications-not-now");
     expect(r.api.callsTo("POST", "/v1/consent")[0]?.body).toMatchObject({
-      consentWordingVersion: "push.staff_notices.invite.v1",
+      consentWordingVersion: "push.staff_notices.invite.v2",
     });
   });
 
   it("already answered on this phone: straight to the wait", async () => {
     const device = createFakeDevice();
     device.secureStore.set(answeredKey, "true");
+    device.secureStore.set(versionKey, "push.staff_notices.invite_org.v1");
     const r = await open(registrarInvite, { device });
     await press(r, "admin-accept-button");
     expect(r.queryByTestId("invite-notifications-prompt")).toBeNull();

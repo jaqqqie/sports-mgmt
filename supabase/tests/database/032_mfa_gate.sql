@@ -14,7 +14,7 @@
 -- factor, boundary (7 days - 1 s is fresh; 7 days + 1 s is not), jon (no factor), a revoked session (US3-4), plus the
 -- non-admins olga and kim (removed, with a factor and a fresh check still in place). Control rows prove the gate opens.
 begin;
-select plan(349);
+select plan(355);
 
 select tests.seed_world_or_diag();
 
@@ -150,8 +150,9 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                                                'add_team','update_team','archive_team','restore_team','delete_team',
                                                'assign_staff','set_staff_position','unassign_staff','remove_staff','step_down','remove_person_from_staff',
                                                'open_registration','close_registration','set_registration_close_date','place_registration','remove_registration',
-                                               'set_registration_team','add_registrations_to_team')$$),
-  '<none>', '[SC-005, FR-006] no other app function demands the MFA gate (the five registration commands are gated in 080 section 5, the two roster commands in section 6 below): the table covers every function that does (a new admin command must be added here)');
+                                               'set_registration_team','add_registrations_to_team',
+                                               'add_team_events','schedule_event_open')$$),
+  '<none>', '[SC-005, FR-006] no other app function demands the MFA gate (the five registration commands are gated in 080 section 5, the two roster commands in section 6 below, the four schedule commands in section 7: add_team_events and schedule_event_open, which change, cancel and delete call): the table covers every function that does (a new admin command must be added here)');
 select is(tests.qrows($$select n from unnest(array['create_admin_invite','reshare_admin_invite','revoke_admin_invite','get_admin_acceptance',
                            'confirm_admin_acceptance','reject_admin_acceptance','remove_admin','leave_org','reset_admin_mfa']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = n
@@ -330,6 +331,22 @@ select is(tests.err_as('hal_nocheck', $$select app.set_registration_team(tests.o
   'SM016/SM016/SM016/SM016', '[US1-3, FR-007, SC-005] without a fresh check (none on this session, or 7 days + 1 minute old) both roster commands are refused with SM016, before anything else is looked at');
 select is(tests.q_as('luis', $$select count(*) from app.my_team_roster(tests.team_id('Chargers', 'Fall 2027', '3rd–4th Navy'))$$), '0',
   '[data-model 010 §2.2] luis (a coach, no second step) reads his team''s roster: no MFA needed (an empty roster here, the Fall 2027 world has no registrations)');
+
+
+-- 7. Feature 011: the schedule permissions and commands (data-model 011 §2.2, §2.8, §3.4)
+select is(tests.qrows($$select key::text || ':' || needs_mfa::text from app.permission where key::text in ('schedules.read', 'schedules.manage', 'own_team_schedules.read', 'own_team_practices.manage')$$),
+  tests.srt('schedules.read:true', 'schedules.manage:true', 'own_team_schedules.read:false', 'own_team_practices.manage:false'), '[FR-008, 011 §2.2] schedules.* need the second step; the two own_team_ permissions do not (like own_teams.read)');
+select is(tests.err_as('hal_nocheck', $$select * from app.add_team_events(tests.org_id('Chargers'), tests.team_id('Chargers', 'Fall 2027', '3rd–4th Navy'), 'org', gen_random_uuid(), '{}'::jsonb, null)$$) || '/'
+          || tests.err_as('hal_stale', $$select * from app.add_team_events(tests.org_id('Chargers'), tests.team_id('Chargers', 'Fall 2027', '3rd–4th Navy'), 'org', gen_random_uuid(), '{}'::jsonb, null)$$), 'SM016/SM016',
+  '[SC-005, FR-008] without a fresh check (none on this session, or 7 days + 1 minute old) an admin''s add is SM016, before the body is looked at');
+select is(tests.q_as('hal', $$select count(*) from app.team_schedule(tests.team_id('Chargers', 'Fall 2027', '3rd–4th Navy'))$$) || '/' || tests.q_as('hal_stale', $$select count(*) from app.team_schedule(tests.team_id('Chargers', 'Fall 2027', '3rd–4th Navy'))$$)
+          || '/' || tests.q_as('hal_nocheck', $$select count(*) from app.team_schedule(tests.team_id('Chargers', 'Fall 2027', '3rd–4th Navy'))$$), '0/ERROR:SM001/ERROR:SM001',
+  '[FR-008, data-model 011 §3.4] team_schedule: hal (fresh) is answered (an empty schedule: 0 rows); the same admin on a stale or unchecked session is SM001 (schedules.read needs the check) unless he coaches the team');
+select is(tests.q_as('luis', $$select count(*) from app.team_schedule(tests.team_id('Chargers', 'Fall 2027', '3rd–4th Navy'))$$), '0', '[FR-008] a coach (no second step at all) reads his team''s schedule: own_team_schedules.read needs none');
+select is(tests.q_as('hal', $$select count(*) from app.team_event$$) || '/' || tests.q_as('hal_stale', $$select count(*) from app.team_event$$) || '/' || tests.q_as('jon', $$select count(*) from app.team_event$$), '0/0/0',
+  '[FR-008, 011 §2.8] the team_event policy goes through authz.my_org_ids_with (an admin without a fresh check reads zero rows, not an error)');
+select is(tests.qrows($$select c.relname || ':' || pol.polname from pg_policy pol join pg_class c on c.oid = pol.polrelid
+                         where c.relname = 'team_event' and c.relnamespace = 'app'::regnamespace and pg_get_expr(pol.polqual, pol.polrelid) !~ 'my_org_ids_with'$$), '<none>', '[SC-005, 011 §2.8] team_event_select reads only through authz.my_org_ids_with(''schedules.read'')');
 
 select * from finish();
 rollback;

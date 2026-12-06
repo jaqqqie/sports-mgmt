@@ -5,6 +5,7 @@ export * from "./orgActivity.js";
 export * from "./phone.js";
 export * from "./registration.js";
 export * from "./relationship.js";
+export * from "./schedule.js";
 export * from "./season.js";
 export * from "./staff.js";
 export * from "./team.js";

@@ -1,0 +1,217 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-AS1..AS4, SC-001] an admin adds a game, then Tuesday and Thursday practices that repeat weekly, each in one save"
+tags: [schedules, us1]
+---
+# Covers: [US1-AS1] the team page's Schedule card above the Roster card: "Nothing on the schedule yet" and Add event; [US1-AS2] Add event: title "Add event", header "3rd–4th Navy · Fall 2027", Game first, Save top right;
+#   [US1-AS3] a game (date, start 9:00 AM, end 10:30 AM, arrive by 8:15 AM, Helotes Hawks, Home, Champion HS Stadium) saves, the form goes back to the team page and the card reads "1 to come · 1 game" with the game's row;
+#   [US1-AS4, SC-001] Practice with "Repeats every week", Tuesday and Thursday, the first and until dates: the preview "<n> practices", its summary and the button "Add <n> practices"; ONE save puts them all on the schedule
+#   ("<n+1> to come · 1 game"). The announcements ("Added a game on Sat, …", "Added <n> practices.") are spoken, not drawn: their text is covered by the mobile tests. SC-001's 60 seconds is timed at the first run (release blocker 27(a)).
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; Hal (EMAIL, Hal Admin) co-admin with no second step. "Fall 2027" (starts in 7 days, four grade divisions, registration open) with the teams
+#   3rd–4th Navy, Gold and White and K–2nd Navy. Luis Ortega (harness) is head coach of 3rd–4th Navy; Priya Ortega (harness) is the guardian of Ava Nguyen, who is on Navy. No events. GAME_LABEL, FIRST_LABEL, UNTIL_LABEL: the calendar day labels
+#   of the game (a Saturday), the first Monday on or after the season's second day, and 41 days after it; PRACTICE_COUNT, PRACTICE_SUMMARY: what the preview shows for Tuesdays and Thursdays between them.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "3rd.4th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: "3rd.4th Navy.*"
+- tapOn:
+    id: division-team-row
+    text: "3rd.4th Navy.*"
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+# US1-AS1: the Schedule card, empty
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-heading
+- assertVisible:
+    id: schedule-heading
+    text: "Schedule"
+- assertVisible:
+    id: schedule-empty
+    text: "Nothing on the schedule yet"
+- assertVisible:
+    id: schedule-add-event
+    text: "Add event"
+# US1-AS2: the form
+- tapOn:
+    id: schedule-add-event
+- extendedWaitUntil:
+    visible:
+      id: add-event-title
+    timeout: 15000
+- assertVisible:
+    id: add-event-title
+    text: "Add event"
+- assertVisible:
+    id: add-event-header
+    text: "3rd.4th Navy · Fall 2027"
+- assertVisible:
+    id: add-event-kind-game
+    selected: true
+- assertVisible:
+    id: add-event-save
+    text: "Save"
+# US1-AS3: a game
+- runFlow:
+    file: _lib/pick-date.yaml
+    env:
+      FIELD: add-event-date
+      LABEL: ${GAME_LABEL}
+- runFlow:
+    file: _lib/pick-time.yaml
+    env:
+      FIELD: add-event-start
+      TIME24: "09:00"
+- runFlow:
+    file: _lib/pick-time.yaml
+    env:
+      FIELD: add-event-end
+      TIME24: "10:30"
+- runFlow:
+    file: _lib/pick-time.yaml
+    env:
+      FIELD: add-event-arrive
+      TIME24: "08:15"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: add-event-opponent
+- tapOn:
+    id: add-event-opponent
+- inputText: "Helotes Hawks"
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- tapOn:
+    id: add-event-home
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: add-event-location
+- tapOn:
+    id: add-event-location
+- inputText: "Champion HS Stadium"
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- tapOn:
+    id: add-event-save
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-heading
+- assertVisible:
+    id: schedule-counts
+    text: "1 to come · 1 game"
+- assertVisible:
+    id: schedule-row-.*
+    text: ".*Helotes Hawks.*"
+- assertNotVisible:
+    id: schedule-empty
+# US1-AS4, SC-001: Practice, Repeats every week, Tuesdays and Thursdays, one save
+- tapOn:
+    id: schedule-add-event
+- extendedWaitUntil:
+    visible:
+      id: add-event-title
+    timeout: 15000
+- tapOn:
+    id: add-event-kind-practice
+- assertVisible:
+    id: add-event-kind-practice
+    selected: true
+- runFlow:
+    file: _lib/pick-time.yaml
+    env:
+      FIELD: add-event-start
+      TIME24: "18:00"
+- runFlow:
+    file: _lib/pick-time.yaml
+    env:
+      FIELD: add-event-end
+      TIME24: "19:30"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: add-event-location
+- tapOn:
+    id: add-event-location
+- inputText: "Boerne City Park, Field 3"
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: add-event-repeat
+- tapOn:
+    id: add-event-repeat
+- assertVisible:
+    id: add-event-repeat
+    checked: true
+- runFlow:
+    file: _lib/pick-date.yaml
+    env:
+      FIELD: add-event-first
+      LABEL: ${FIRST_LABEL}
+- runFlow:
+    file: _lib/pick-date.yaml
+    env:
+      FIELD: add-event-until
+      LABEL: ${UNTIL_LABEL}
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: add-event-day-2
+- tapOn:
+    id: add-event-day-2
+- tapOn:
+    id: add-event-day-4
+- assertVisible:
+    id: add-event-day-2
+    checked: true
+- assertVisible:
+    id: add-event-day-4
+    checked: true
+- extendedWaitUntil:
+    visible:
+      id: add-event-preview
+      text: "${PRACTICE_COUNT} practices"
+    timeout: 15000
+- assertVisible:
+    id: add-event-preview-summary
+    text: "${PRACTICE_SUMMARY}"
+- assertVisible:
+    id: add-event-save
+    text: "Add ${PRACTICE_COUNT} practices"
+- tapOn:
+    id: add-event-save
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 20000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-heading
+- assertVisible:
+    id: schedule-counts
+    text: "${TO_COME_AFTER} to come · 1 game"
+# RUNNER: via the API: the team has 1 game and 12 practices to come; exactly two team_event.added entries (the game, and the whole repeat in one save); Priya has two schedule_event_added notices, none urgent, and Luis two staff_schedule_event_added.

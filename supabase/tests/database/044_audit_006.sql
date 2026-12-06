@@ -7,7 +7,7 @@
 -- The world is tests.seed_world_or_diag() including tests.seed_staff() (data-model 006 §11): Chargers Fall 2027 with luis head and kendra assistant on 3rd–4th Navy,
 -- ray head on 3rd–4th Gold, ida assistant on K–2nd Navy, Ashley Moore's pending invite on Gold. olga (001 outsider) is the new coach.
 begin;
-select plan(67);
+select plan(69);
 
 select tests.seed_world_or_diag();
 
@@ -193,6 +193,13 @@ select is(tests.q($$select count(*) from audit.entry where action like 'staff.%'
 select is(tests.q($$select count(*) from audit.entry_sensitive where entry_id in (select id from audit.entry where action like 'staff.%' or action like 'role.%')$$), '0', '[Principle II] staff and role entries hold nothing sensitive (names and labels only, no contact)');
 select is(tests.q($$select count(*) from audit.entry where (action like 'staff.%' or action = 'admin_invite.created') and (before::text ~ '@invite|\+1415' or after::text ~ '@invite|\+1415')$$), '0',
   '[Principle II, 002 FR-024] no payload carries an invitee''s phone or email');
+
+
+-- 011: role payloads (data-model 011 §2.4)
+select is(tests.q($$select (after -> 'positionPermissions') = '{"head":["own_team_practices.manage"],"assistant":[]}'::jsonb from audit.entry where action = 'role.changed' and after ->> 'key' = 'coach' order by id desc limit 1$$), 'true',
+  '[011 §2.4] the coach''s newest role.changed entry carries positionPermissions (head: the practice permission, assistant: none)');
+select is(tests.q($$select count(*) from audit.entry where action = 'role.changed' and after ->> 'key' in ('org_admin', 'registrar', 'treasurer', 'league_admin') and after ? 'positionPermissions'$$), '0',
+  '[011 §2.4] roles without position permissions keep a byte-identical payload: no positionPermissions key');
 
 select * from finish();
 rollback;

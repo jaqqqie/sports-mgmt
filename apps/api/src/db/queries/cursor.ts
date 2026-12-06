@@ -1,8 +1,9 @@
 import { ApiProblem } from "../../middleware/errors.js";
 
 /**
- * Opaque keyset cursor: base64url of `{ t, id }`. `t` is the timestamp as text with microseconds (a JS Date
- * would round it and could skip or repeat a row). It holds no personal data.
+ * Opaque keyset cursor: base64url of `{ t, id }`. `t` is the timestamp as text with microseconds. It goes back to SQL as
+ * `${t}::text::timestamptz`: a bare `::timestamptz` parameter is serialised by postgres.js through a JS Date, which cuts it to
+ * milliseconds and could skip or repeat a row. It holds no personal data.
  */
 export interface Cursor {
   t: string;

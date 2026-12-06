@@ -7,7 +7,7 @@
  * Data: `fake-api/rosters.ts` (Lily Tran: 3rd–4th, no team; Leo Ortega: on 3rd–4th Gold; Mia Castillo: needs a division).
  * Test ids proposed: registration-team-heading, registration-team-option-<teamId|none>, registration-team-save, registration-team-needs-division,
  * registration-team-text, registration-team-conflict; 009's registration-child-heading and registration-division stay.
- * Excluded from jest and tsc until T029 lands the card. (The choice's radio and a11y semantics are in team-choice.test.tsx.)
+ * (The choice's radio and a11y semantics are in team-choice.test.tsx.)
  */
 import { describe, expect, it } from "@jest/globals";
 import View from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/registrations/[registrationId]";

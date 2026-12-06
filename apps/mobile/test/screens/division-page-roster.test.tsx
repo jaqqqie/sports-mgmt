@@ -5,7 +5,7 @@
  * `<gradeLine> · Age <n>`, `Assign` (label `Assign <First Last>`); not shown at 0. Counts come from `DivisionRoster` only (one source per view, contracts/api.md "The path of each new key").
  * Data: `fake-api/rosters.ts` (3rd–4th: Navy 5, Gold 4, White 2; no team: Isaiah Brown, Zoe Martinez, Lily Tran). `ros.seasonCountSkew` makes the SeasonDetail's counts wrong on purpose.
  * Test ids: 005's division-teams-card, division-teams-heading, division-team-row; proposed: division-noteam-card, division-noteam-heading, division-noteam-row-<registrationId>, division-assign-<registrationId>.
- * Excluded from jest and tsc until T028 lands the card. (The Assign sheet itself is in assign-sheet.test.tsx.)
+ * (The Assign sheet itself is in assign-sheet.test.tsx.)
  */
 import { describe, expect, it } from "@jest/globals";
 import DivisionPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/index";

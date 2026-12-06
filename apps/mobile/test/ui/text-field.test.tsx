@@ -36,6 +36,27 @@ describe("[FR-030] TextField", () => {
     expect(styleOf(msg).color).toBe(themeFor("light").color.danger);
   });
 
+  it("[T101] an error is in the accessible name or in the hint, never both", async () => {
+    const field = (errorInLabel: boolean) =>
+      renderApp(
+        <TextField
+          testID="place"
+          label="Place"
+          value=""
+          onChangeText={() => {}}
+          error="Enter a place"
+          hint="Where it is"
+          errorInLabel={errorInLabel}
+        />,
+      ).then((r) => r.byTestId("place").props as Record<string, unknown>);
+    const inLabel = await field(true);
+    expect(inLabel.accessibilityLabel).toBe("Place. Enter a place");
+    expect(inLabel.accessibilityHint).toBe("Where it is");
+    const inHint = await field(false);
+    expect(inHint.accessibilityLabel).toBe("Place");
+    expect(inHint.accessibilityHint).toBe("Enter a place");
+  });
+
   it("does not disable font scaling", async () => {
     const r = await renderApp(<TextField label="Email" value="" onChangeText={() => {}} />);
     const input = r.view.getByLabelText("Email");

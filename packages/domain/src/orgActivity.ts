@@ -1,5 +1,6 @@
 import { possessive } from "./activity.js";
 import { methodPhrase, OPERATOR_NAME, renamed, str, who } from "./activityParts.js";
+import { scheduleActivitySentence } from "./schedule.js";
 import {
   type DivisionBasis,
   formatShortDate,
@@ -61,6 +62,18 @@ export type OrgActivityItemInput = {
   team?: { name: string } | null | undefined;
   /** Staff events and invites of a non-admin role (006); `null`/absent reads as the admin role. */
   staff?: OrgActivityStaffInput | null | undefined;
+  /** 011: a `team_event.*` action's snapshot. */
+  schedule?:
+    | {
+        teamName: string;
+        eventKind: "game" | "practice";
+        eventCount: number;
+        eventDate: string;
+        reason: string | null;
+        reasonText: string | null;
+      }
+    | null
+    | undefined;
   /** 009: names from the audit payload snapshot; dates are YYYY-MM-DD. */
   registration?:
     | {
@@ -472,6 +485,15 @@ export function orgActivitySentence(
       return `${actor} moved ${item.registration?.childName ?? "a child"} from ${item.registration?.fromTeamName ?? "a team"} to ${item.registration?.teamName ?? "a team"}`;
     case "registration.team_taken_off":
       return `${actor} took ${item.registration?.childName ?? "a child"} off ${item.registration?.teamName ?? "a team"}`;
+    case "team_event.added":
+    case "team_event.changed":
+    case "team_event.cancelled":
+    case "team_event.deleted": {
+      const text = item.schedule
+        ? scheduleActivitySentence(actor, item.action, item.schedule)
+        : null;
+      return text ?? `${actor} made a change`;
+    }
     default:
       return `${actor} made a change`;
   }

@@ -96,7 +96,7 @@ export async function listActivity(
   cursor: Cursor | null,
 ): Promise<ActivityResponse> {
   const after = cursor
-    ? tx`and (e.occurred_at, e.id) < (${cursor.t}::timestamptz, ${cursor.id}::bigint)`
+    ? tx`and (e.occurred_at, e.id) < (${cursor.t}::text::timestamptz, ${cursor.id}::bigint)`
     : tx``;
   const rows = await tx<Row[]>`
     select e.id::text as id, e.occurred_at,

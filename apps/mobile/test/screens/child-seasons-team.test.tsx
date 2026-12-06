@@ -5,7 +5,6 @@
  * `<pluralLabel>: <First Last> (head), <First Last>` for several ("Coach: Ray Dawson (head)", "Coaches: Luis Ortega (head), Kendra Price"); nothing when the team has no staff;
  * `Team not assigned yet` when on no team. No contact details, no other child on the team. Uses 009's `registrationApi` fake: `team` rides on the child's Seasons items.
  * Test ids: 009's child-season-row; proposed: child-season-team ("Team: …" / "Team not assigned yet"), child-season-staff (one per staff group).
- * Excluded from jest and tsc until T037 lands the lines.
  */
 import { describe, expect, it } from "@jest/globals";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";

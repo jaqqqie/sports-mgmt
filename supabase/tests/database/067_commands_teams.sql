@@ -6,7 +6,7 @@
 -- The order of refusals (§6.2): SM001/SM016 -> SM023 -> SM009 (null version) / SM022 -> SM026 -> SM030 -> SM009 / SM023 divisionId
 -- -> SM024 -> SM028 -> write.
 begin;
-select plan(122);
+select plan(129);
 
 create function tests.w067() returns void language plpgsql as $f$
 declare v_l uuid; w text;
@@ -275,6 +275,50 @@ select is(tests.err_as('pia', tests.at('db1', 'tafter', 'After')), 'SM023', '[Ed
 select is(tests.err_as('quin', tests.dt('t1', 6)), 'SM001', '[Principle I] Owls'' admin aimed at Eagles: SM001');
 select is(tests.err_as('zed', tests.dt('t1', 6)), 'SM001', '[§6.2] no role: SM001');
 select is(tests.q($$select count(*) from app.notice where kind::text like 'team%'$$), '0', '[FR-011] no team notices');
+
+-- ---------------------------------------------------------------------------------------------------------
+-- 011: events keep a team in place (data-model 011 §3.5): move and archive count the events still to come (SM047 with the count, after the players
+-- check, which 086 and 091 cover), delete counts every event, before the staff check. Relative dates: season e1 runs today+30 .. today+120 and
+-- nothing here expires. tA: one practice; tM: two practices, one cancelled; tB: one cancelled practice; tC: one cancelled practice and a pending coach invite.
+-- ---------------------------------------------------------------------------------------------------------
+create function tests.d067(p_off int) returns text language sql stable as $f$ select (app.org_today(tests.org_id('Eagles 067')) + 30 + p_off)::text $f$;
+create function tests.ev067() returns void language plpgsql as $f$
+declare t text; i int; v_org uuid := tests.org_id('Eagles 067');
+begin
+  perform tests.become_owner();
+  perform tests.authenticate_as_adult('pia');
+  perform app.create_season(v_org, tests.uid('s067:e1'), 'Events 067', 'tackle_football'::app.sport, tests.d067(0)::date, tests.d067(90)::date, tests.d067(0)::date, null);
+  perform app.add_division(v_org, tests.uid('s067:e1'), tests.uid('s067:ed1'), 'D1', 'grade'::app.division_basis, 0, 2, null);
+  perform app.add_division(v_org, tests.uid('s067:e1'), tests.uid('s067:ed2'), 'D2', 'grade'::app.division_basis, 3, 5, null);
+  foreach t in array array['tA', 'tM', 'tB', 'tC'] loop
+    perform app.add_team(v_org, tests.uid('s067:ed1'), tests.uid('s067:' || t), 'Team ' || t);
+  end loop;
+  for i in 1..5 loop
+    perform app.add_team_events(v_org, tests.uid('s067:' || (array['tA', 'tM', 'tM', 'tB', 'tC'])[i]), 'org', tests.uid('s067:ev' || i),
+      jsonb_build_object('kind', 'practice', 'date', tests.d067(9 + i), 'startTime', '18:00', 'endTime', '19:30', 'arriveTime', null, 'location', 'Field', 'notes', null), null);
+  end loop;
+  -- tM's second practice, tB's and tC's only one: cancelled (they stay on the schedule)
+  perform app.cancel_team_event(v_org, tests.uid('s067:ev3'), 'org', 1, 'weather', null);
+  perform app.cancel_team_event(v_org, tests.uid('s067:ev4'), 'org', 1, 'weather', null);
+  perform app.cancel_team_event(v_org, tests.uid('s067:ev5'), 'org', 1, 'weather', null);
+  perform app.create_admin_invite(v_org, tests.uid('s067:inv'), 'zed', 'email'::app.contact_kind, 'zed@invite.example.test', tests.admin_token('zed'), 'coach',
+    tests.uid('s067:tC'), 'head'::app.team_position);
+  perform tests.become_owner();
+end $f$;
+select is(tests.rb('select tests.ev067()', $$tests.err_detail_as('pia', tests.art('tA', 1))$$), 'SM047:1',
+  '[011 §3.5, FR-007] archiving a team with an event still to come: SM047 with the count (1)');
+select is(tests.rb('select tests.ev067()', $$tests.err_detail_as('pia', tests.art('tM', 1))$$), 'SM047:1',
+  '[011 §3.5] the count is of events to come that are NOT cancelled: tM has two events, one cancelled: 1');
+select is(tests.rb('select tests.ev067()', $$tests.err_as('pia', tests.art('tB', 1))$$), 'none',
+  '[011 §3.5, US6] a team whose events are all cancelled archives (cancelled events stay readable on the archived team)');
+select is(tests.rb('select tests.ev067()', format($$tests.err_detail_as('pia', tests.ut('tA', 1, %L))$$, format('{"divisionId":"%s"}', tests.uid('s067:ed2')))), 'SM047:1',
+  '[011 §3.5] moving a team with an event to come to another division: SM047 (the events belong to the team, and so do the divisions of its season)');
+select is(tests.rb('select tests.ev067()', $$tests.err_detail_as('pia', tests.dt('tB', 1))$$), 'SM047:1',
+  '[011 §3.5] deleting a team counts EVERY event, cancelled included: SM047 with the count (1)');
+select is(tests.rb('select tests.ev067()', $$tests.err_as('pia', tests.dt('tC', 1))$$), 'SM047',
+  '[011 §3.5] the events check comes before the staff check: tC has a pending coach invite as well and is refused with SM047, not SM032');
+select is(tests.rb('select tests.ev067()', $$tests.err_as('pia', tests.ut('tA', 1, '{"name":"Renamed tA"}'))$$), 'none',
+  '[011 §3.5] a rename with events present saves (only a division move is refused)');
 
 select * from finish();
 rollback;

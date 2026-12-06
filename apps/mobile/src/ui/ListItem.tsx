@@ -24,6 +24,10 @@ const useStyles = makeStyles((t) => ({
 export type ListItemProps = {
   title: string;
   subtitle?: string;
+  /** A short label above the title (the Activity row's "Urgent"); it is part of `accessibilityLabel` only when the caller puts it there. */
+  eyebrow?: { text: string; testID?: string | undefined } | undefined;
+  /** Test id of the subtitle text (a screen test reads what the row says under the title). */
+  subtitleTestID?: string | undefined;
   /** Spoken label when the visible text is not enough ("Sam Rivera, managing guardian"). Defaults to title + subtitle. */
   accessibilityLabel?: string;
   /** Present: the row is a button. Absent: it is plain content, not a control. */
@@ -42,6 +46,8 @@ export type ListItemProps = {
 export function ListItem({
   title,
   subtitle,
+  eyebrow,
+  subtitleTestID,
   accessibilityLabel,
   onPress,
   leading,
@@ -61,9 +67,14 @@ export function ListItem({
           <StackedText title={title} subtitle={subtitle} />
         ) : (
           <>
+            {eyebrow ? (
+              <Text variant="caption" tone="accent" testID={eyebrow.testID}>
+                {eyebrow.text}
+              </Text>
+            ) : null}
             <Text variant="body">{title}</Text>
             {subtitle ? (
-              <Text variant="caption" tone="muted">
+              <Text variant="caption" tone="muted" testID={subtitleTestID}>
                 {subtitle}
               </Text>
             ) : null}

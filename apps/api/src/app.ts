@@ -10,6 +10,7 @@ import { requestId } from "./middleware/request-id.js";
 import { activityRoutes } from "./routes/activity.js";
 import { adminRoutes } from "./routes/admin.js";
 import { adminInviteRoutes } from "./routes/admin-invites.js";
+import { childScheduleRoutes } from "./routes/child-schedule.js";
 import { childrenRoutes } from "./routes/children.js";
 import { coachRoutes } from "./routes/coach.js";
 import { guardiansRoutes } from "./routes/guardians.js";
@@ -23,8 +24,10 @@ import { noticesRoutes } from "./routes/notices.js";
 import { pushRegistrationRoutes } from "./routes/push-registrations.js";
 import { registrationRoutes } from "./routes/registrations.js";
 import { rosterRoutes } from "./routes/rosters.js";
+import { scheduleRoutes } from "./routes/schedules.js";
 import { seasonsRoutes } from "./routes/seasons.js";
 import { staffRoutes } from "./routes/staff.js";
+import { teamScheduleRoutes } from "./routes/team-schedule.js";
 import { teamsRoutes } from "./routes/teams.js";
 
 /**
@@ -63,6 +66,9 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   v1.route("/", teamsRoutes(deps));
   v1.route("/", staffRoutes(deps));
   v1.route("/", coachRoutes(deps));
+  v1.route("/", scheduleRoutes(deps));
+  v1.route("/", teamScheduleRoutes(deps));
+  v1.route("/", childScheduleRoutes(deps));
   app.route("/v1", v1);
 
   return app;

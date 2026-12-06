@@ -48,4 +48,39 @@ export const queryKeys = {
   person: (orgId: string, adultId: string) => ["admin", "orgs", orgId, "people", adultId] as const,
   myTeams: ["teams"] as const,
   myTeam: (teamId: string) => ["teams", teamId] as const,
+  // 011: schedules. Admin keys sit under the season key (a deleted season drops them); coach keys under the team key; the guardian's under
+  // `child` (contracts/api.md "The path of each new key").
+  adminTeamSchedule: (orgId: string, seasonId: string, teamId: string, past: boolean) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "team", teamId, "schedule", { past }] as const,
+  adminTeamScheduleAll: (orgId: string, seasonId: string, teamId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "team", teamId, "schedule"] as const,
+  adminEvent: (orgId: string, seasonId: string, teamId: string, eventId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "team", teamId, "event", eventId] as const,
+  adminEventForm: (orgId: string, seasonId: string, teamId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "team", teamId, "event-form"] as const,
+  adminSeasonSchedule: (
+    orgId: string,
+    seasonId: string,
+    filters: { divisionId: string | null; teamId: string | null; past: boolean },
+  ) => ["admin", "orgs", orgId, "seasons", seasonId, "schedule", filters] as const,
+  adminSeasonScheduleAll: (orgId: string, seasonId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "schedule"] as const,
+  adminScheduleSummary: (orgId: string, seasonId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "schedule-summary"] as const,
+  coachTeamSchedule: (teamId: string, past: boolean) =>
+    ["teams", teamId, "schedule", { past }] as const,
+  coachTeamScheduleAll: (teamId: string) => ["teams", teamId, "schedule"] as const,
+  coachEvent: (teamId: string, eventId: string) => ["teams", teamId, "event", eventId] as const,
+  coachEventForm: (teamId: string) => ["teams", teamId, "event-form"] as const,
+  // The guardian's keys sit under `child(childId)`, so `handleChildGone` and `LeaveAction` (`removeQueries` on it) drop them too.
+  // `isChildScheduleKey` picks them all, whatever the child.
+  childSchedules: (childId: string) => ["children", childId, "schedules"] as const,
+  childTeamSchedule: (childId: string, teamId: string, past: boolean) =>
+    ["children", childId, "schedules", "team", teamId, "schedule", { past }] as const,
+  childEvent: (childId: string, teamId: string, eventId: string) =>
+    ["children", childId, "schedules", "team", teamId, "event", eventId] as const,
 };
+
+/** Any guardian schedule entry of any child (the Next boxes, a team's schedule, an event): for `invalidateQueries({ predicate })`. */
+export const isChildScheduleKey = (queryKey: readonly unknown[]): boolean =>
+  queryKey[0] === "children" && queryKey[2] === "schedules";

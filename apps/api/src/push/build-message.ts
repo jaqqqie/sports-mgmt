@@ -11,6 +11,8 @@ export function buildPushMessage(input: {
   noticeId: string;
   title: string;
   kind: NoticeKind;
+  /** 011: an urgent notice is sent as iOS Time Sensitive; the key is absent otherwise (006's message unchanged). */
+  urgent?: boolean | undefined;
 }): PushMessage {
   return PushMessage.parse({
     to: input.to,
@@ -21,5 +23,6 @@ export function buildPushMessage(input: {
     priority: "high",
     ttl: 604800,
     channelId: "notices",
+    ...(input.urgent === true ? { interruptionLevel: "time-sensitive" as const } : {}),
   });
 }

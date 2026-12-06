@@ -280,7 +280,7 @@ describe("notices [FR-024] [FR-025]", () => {
     ).toBe(true);
   });
   it("002: kinds, admin audience, new params and targets", () => {
-    expect(NOTICE_KINDS).toHaveLength(43);
+    expect(NOTICE_KINDS).toHaveLength(51);
     expect(NOTICE_KINDS.slice(12)[0]).toBe("admin_invite_sent");
     expect(NOTICE_KINDS.slice(26, 27)).toEqual(["league_renamed"]);
     expect(NOTICE_KINDS.slice(27, 35)).toEqual([
@@ -405,9 +405,9 @@ describe("push registrations and health", () => {
     ).toBe(false);
     expect(RecordConsentRequest.safeParse({ ...a, purpose: "marketing" }).success).toBe(false);
   });
-  it("006: staff_notices consent accepts both wording versions, yes or no", () => {
-    expect(STAFF_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.v1");
-    expect(STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite.v1");
+  it("006: staff_notices consent accepts the v2 and invite_org wording versions, yes or no", () => {
+    expect(STAFF_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.v2");
+    expect(STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite.v2");
     expect(STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite_org.v1");
     const base = {
       installationId: u(1),
@@ -431,10 +431,11 @@ describe("push registrations and health", () => {
         consentWordingVersion: ADMIN_PUSH_CONSENT_WORDING_VERSION,
       }).success,
     ).toBe(false);
-    expect(
-      RecordConsentRequest.safeParse({ ...base, consentWordingVersion: "push.staff_notices.v2" })
-        .success,
-    ).toBe(false);
+    for (const old of ["push.staff_notices.v1", "push.staff_notices.invite.v1"]) {
+      expect(RecordConsentRequest.safeParse({ ...base, consentWordingVersion: old }).success).toBe(
+        false,
+      );
+    }
   });
   it("health", () => {
     expect(HealthResponse.parse({ ok: true, db: "ok" })).toBeTruthy();
@@ -720,7 +721,7 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
   it("org activity: only org audit actions; actors", () => {
     const r = { items: [activity], nextCursor: null };
     expect(OrgActivityResponse.parse(r)).toEqual(r);
-    expect(ORG_AUDIT_ACTIONS).toHaveLength(51);
+    expect(ORG_AUDIT_ACTIONS).toHaveLength(55);
     expect(ORG_AUDIT_ACTIONS.slice(32, 40)).toEqual([
       "admin_invite.closed_already_on_team",
       "staff.assigned",

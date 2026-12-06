@@ -31,3 +31,19 @@
 - Adding a per-org zone is one column and one function body; every caller already passes the org.
 - Anything that needs an instant ("the deadline is 11:59 PM org time") converts with the same zone function, server-side.
 - `app.org_today` is SECURITY DEFINER and callable by any signed-in user with no admin check. That reveals nothing while every org shares one zone; **when a per-org zone arrives, add an org-membership check (or read the zone through RLS)**, or any signed-in user can learn any org's time zone (security review, 2026-12-02).
+
+## Amendment (Accepted, 011 plan gate, 2026-12-06, specs/011-schedules): wall-clock times
+
+- **Event times are org-local wall times**, stored as `date` + `time` (`event_date`, `start_time`, `end_time`, `arrive_time` on `app.team_event`). On the wire they are `YYYY-MM-DD` and `HH:MM` (24 h). A 6:00 PM practice stays 6:00 PM across a clock change, because the wall time is the record.
+- **Instants are derived, never entered.** A BEFORE trigger sets `starts_at` and `ends_at` (`timestamptz`) with `app.org_local_instant(org, date, time)`, which reads the zone from `app.org_time_zone` (still the only place a zone is resolved):
+  - `v := (date + time) at time zone tz`;
+  - if `v` read back in `tz` isn't the same wall time, the time **doesn't exist** (the spring gap). The function returns null and the command refuses the field (`<field>:nonexistent`);
+  - if `v - 1 hour` also reads back as the same wall time, the time is in the **repeated** autumn hour, and the **first** of the two (daylight time) is taken;
+  - otherwise `v`.
+
+  Postgres on its own reads both cases as standard time (the second reading, and a shifted gap time), which is why this function exists.
+- **"Ended" and "to come" use the server clock**: an event has ended when `ends_at <= now()`, and is to come otherwise (in progress included). Reads take `p_at timestamptz default now()` so tests fix the clock. The API also sends `today` (`org_today`) for week labels; the phone never decides either.
+- **Consequences**:
+  - When a per-org zone arrives, a zone change must recompute `starts_at`/`ends_at` for that org's rows in the same transaction. A plain `update … set event_date = event_date` does **not** work: `app.team_event_derive` refuses updates to ended, cancelled and archived events, and every update needs an audit entry. The zone change needs a dedicated `ops.` function that sets the instants directly behind a transaction-local flag the trigger checks, writing one audit entry per org (011 security review).
+  - The one-hour step assumes a one-hour clock change, true for every US zone. A zone with a 30-minute change would compare offsets instead.
+  - Times are whole minutes (CHECK). An event can't cross midnight (`end_time > start_time`).

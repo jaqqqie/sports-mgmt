@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AdminInviteRow, CursorQuery, IsoDate, IsoDateTime, Name, Uuid } from "./common.js";
 import { InviteContact, TokenRequest } from "./invites.js";
 import { MfaMethod } from "./mfa.js";
+import { CancelReason, EventKind } from "./schedules.js";
 import { DivisionBasis, SeasonsSummary } from "./seasons.js";
 import { PermissionKey, StaffInviteRow, StaffSummary, TeamPosition } from "./staff.js";
 
@@ -158,6 +159,10 @@ export const ORG_AUDIT_ACTIONS = [
   "registration.team_put_on",
   "registration.team_moved",
   "registration.team_taken_off",
+  "team_event.added",
+  "team_event.changed",
+  "team_event.cancelled",
+  "team_event.deleted",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;
@@ -258,6 +263,17 @@ export const OrgActivityItem = z.object({
       fromTeamName: z.string().nullable(),
     })
     .nullable(),
+  /** 011: sent on `team_event.*` only; `eventDate` = the first added, or the event's date before the change. */
+  schedule: z
+    .object({
+      teamName: z.string(),
+      eventKind: EventKind,
+      eventCount: z.number().int().min(1),
+      eventDate: IsoDate,
+      reason: CancelReason.nullable(),
+      reasonText: z.string().nullable(),
+    })
+    .optional(),
 });
 export type OrgActivityItem = z.infer<typeof OrgActivityItem>;
 

@@ -102,3 +102,15 @@ export const TEAM_VIEW = {
 export const TEAM_GONE = "This team was removed.";
 
 export const ARCHIVED_TEAMS = { title: "Archived teams" } as const;
+
+/** 011: the OK-only refusal when a team still has events on its schedule (contracts "Wording", row "Team has events"). */
+export const TEAM_HAS_EVENTS = {
+  /** Move and archive: the events still to come (not cancelled), counted by the service. */
+  toCome: (team: string, n: number): string =>
+    `${team} has ${n} ${n === 1 ? "event" : "events"} to come.`,
+  toComeMessage: "Cancel or delete them first, then try again.",
+  /** Delete: any event, past or cancelled, blocks it, so no count. */
+  onSchedule: (team: string): string => `${team} has events on its schedule.`,
+  onScheduleMessage: "Archive it instead.",
+  ok: "OK",
+} as const;

@@ -17,6 +17,7 @@ import { PLANS_008 } from "./plans-008.ts";
 import { PLANS_008B } from "./plans-008b.ts";
 import { PLANS_009 } from "./plans-009.ts";
 import { PLANS_010 } from "./plans-010.ts";
+import { PLANS_011 } from "./plans-011.ts";
 
 export interface Ctx {
   h: Harness;
@@ -135,7 +136,7 @@ export async function biometric(c: Ctx, kind: "match" | "nomatch"): Promise<void
 }
 
 export function planFor(base: string): Plan {
-  // Built on each call: plans-001/002/004/005/006/007/008/008b/009/010 import this module's helpers, so nothing here may run at import time.
+  // Built on each call: plans-001/002/004/005/006/007/008/008b/009/010/011 import this module's helpers, so nothing here may run at import time.
   const p = {
     ...PLANS_001,
     ...PLANS_002,
@@ -147,6 +148,7 @@ export function planFor(base: string): Plan {
     ...PLANS_008B,
     ...PLANS_009,
     ...PLANS_010,
+    ...PLANS_011,
   }[base];
   if (!p) throw new Error(`no runner plan for flow ${base}`);
   return p;

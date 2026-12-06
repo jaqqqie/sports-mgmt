@@ -189,7 +189,8 @@ export const renderApp: RenderApp = async (element: ReactElement, options = {}) 
   harness.device = device;
   harness.auth = api.auth;
   harness.params = params;
-  harness.router.calls.length = 0;
+  // A new array per render: an earlier render's `router.calls` keeps what it recorded (the stack tests read several screens' calls at the end).
+  harness.router.calls = [];
   harness.prevent.length = 0;
   harness.nav.left = false;
   harness.stackRoutes = 2;

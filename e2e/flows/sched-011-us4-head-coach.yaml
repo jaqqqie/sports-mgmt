@@ -1,0 +1,149 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US4-AS1..AS4, SC-002] a head coach adds a practice, finds no buttons on a game, and cancels a practice in 5 taps from the Teams tab"
+tags: [schedules, coach, us4]
+---
+# Covers: [US4-AS1] Teams, the team row, the Schedule card above the Roster card: "3 to come · 1 game", Add practice and "Games are set by Boerne Youth Chargers."; [US4-AS3] Add practice: title "Add practice", no Game/Practice segments, a date, the times,
+#   the place, Save goes back to the team page ("4 to come · 1 game"); [US4-AS4] the game's page has no Edit event, Cancel event or Delete and no History; [US4-AS3, SC-002] cancel a practice in 5 taps counted from the Teams tab: (1) the team row, (2) the
+#   practice's row, (3) Cancel event, (4) a reason, (5) the confirm button; the page then says "Cancelled · Weather". Answers the Teams-tab notifications re-ask through _lib/open-teams.yaml. The service refusals of AS4 and AS5 are checked via the API.
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin. "Fall 2027" (starts tomorrow, four grade divisions, registration open) with the teams 3rd–4th Navy, Gold, White and K–2nd Navy. Luis Ortega (EMAIL, a coach)
+#   is head coach and Kendra Price (harness) assistant of 3rd–4th Navy; Priya Ortega (harness) is the guardian of Ava Nguyen, on Navy. Navy has practices P1 (day+2) and P2 (day+3) and a game G1 (day+4, 9:00–10:30 AM, Helotes Hawks, home, arrive by 8:15 AM);
+#   Gold has a practice. NEW_LABEL is the calendar label of day+6, where the new practice goes. P1_ID, P2_ID, G1_ID, GOLD_ID are the ids.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-teams.yaml
+- tapOn:
+    id: my-teams-row
+    text: "3rd.4th Navy.*"
+- extendedWaitUntil:
+    visible:
+      id: coach-team-heading
+    timeout: 15000
+# US4-AS1: the card
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-heading
+- assertVisible:
+    id: schedule-card
+- assertVisible:
+    id: schedule-counts
+    text: "3 to come · 1 game"
+- assertVisible:
+    id: schedule-add-practice
+    text: "Add practice"
+- assertNotVisible:
+    id: schedule-add-event
+- assertVisible:
+    id: schedule-coach-line
+    text: "Games are set by Boerne Youth Chargers\\."
+# US4-AS3: Add practice
+- tapOn:
+    id: schedule-add-practice
+- extendedWaitUntil:
+    visible:
+      id: add-event-title
+    timeout: 15000
+- assertVisible:
+    id: add-event-title
+    text: "Add practice"
+- assertNotVisible:
+    id: add-event-kind-game
+- assertNotVisible:
+    id: add-event-kind-practice
+- runFlow:
+    file: _lib/pick-date.yaml
+    env:
+      FIELD: add-event-date
+      LABEL: ${NEW_LABEL}
+- runFlow:
+    file: _lib/pick-time.yaml
+    env:
+      FIELD: add-event-start
+      TIME24: "18:00"
+- runFlow:
+    file: _lib/pick-time.yaml
+    env:
+      FIELD: add-event-end
+      TIME24: "19:30"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: add-event-location
+- tapOn:
+    id: add-event-location
+- inputText: "Boerne City Park, Field 3"
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- tapOn:
+    id: add-event-save
+- extendedWaitUntil:
+    visible:
+      id: coach-team-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-heading
+- assertVisible:
+    id: schedule-counts
+    text: "4 to come · 1 game"
+# US4-AS4: a game has no buttons and no History
+- tapOn:
+    id: schedule-row-${G1_ID}
+- extendedWaitUntil:
+    visible:
+      id: event-title
+    timeout: 15000
+- assertVisible:
+    id: event-title
+    text: "Game vs Helotes Hawks"
+- assertNotVisible:
+    id: event-edit
+- assertNotVisible:
+    id: event-cancel
+- assertNotVisible:
+    id: event-delete
+- assertNotVisible:
+    id: history-card
+# SC-002: back at the Teams root, then 5 taps to cancel practice P1
+- tapOn:
+    id: tab-teams
+- extendedWaitUntil:
+    visible:
+      id: my-teams-heading
+    timeout: 15000
+- tapOn:
+    id: my-teams-row
+    text: "3rd.4th Navy.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-row-${P1_ID}
+- tapOn:
+    id: schedule-row-${P1_ID}
+- extendedWaitUntil:
+    visible:
+      id: event-cancel
+    timeout: 15000
+- tapOn:
+    id: event-cancel
+- extendedWaitUntil:
+    visible:
+      id: cancel-sheet-title
+    timeout: 15000
+- tapOn:
+    id: cancel-sheet-reason-weather
+- tapOn:
+    id: cancel-sheet-confirm
+- extendedWaitUntil:
+    notVisible:
+      id: cancel-sheet
+    timeout: 15000
+- assertVisible:
+    id: event-cancelled
+    text: "Cancelled · Weather"
+# RUNNER: via the API: as Luis, his team has 3 to come (1 game) and 1 cancelled and he can add practices but not games; Kendra reads it with no Add practice and her add is refused (404); Luis's game add and Gold's schedule are refused (404); five team_event.added entries (four seeded, one on the phone) and one team_event.cancelled; Priya has four added notices and one cancelled.

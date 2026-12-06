@@ -4,7 +4,8 @@ import { type ComponentRef, useEffect, useRef, useState } from "react";
 import type { ScrollView } from "react-native";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
-import { signOut } from "@/auth/session";
+import { ADULT_KEYS, setAdultSecure } from "@/auth/secure-storage";
+import { currentAdultId, signOut } from "@/auth/session";
 import { ACCOUNT } from "@/features/coach/wording";
 import { failureBanner } from "@/features/common/errors";
 import {
@@ -24,6 +25,7 @@ import {
   isPushAvailable,
   recordAdminNoticesConsent,
   recordStaffNoticesConsent,
+  STAFF_CONSENT_VERSIONS,
   unregisterAllPhones,
   unregisterThisPhone,
 } from "@/push/registration";
@@ -101,6 +103,15 @@ export default function Account() {
     setBusy(true);
     try {
       const nowOn = await recordStaffNoticesConsent(next);
+      // 011 R14: a choice made here answers the current (schedule) wording, so the Teams tab doesn't ask again.
+      const adult = await currentAdultId();
+      if (adult && (nowOn || !next)) {
+        await setAdultSecure(
+          ADULT_KEYS.staffPushPromptVersion,
+          adult,
+          STAFF_CONSENT_VERSIONS.teams,
+        );
+      }
       if (next && !nowOn) {
         setMessage({
           kind: "error",

@@ -385,7 +385,7 @@ describe("[FR-025, US3-4] who is NOT told", () => {
 });
 
 describe("[Principle VII, ADR 0009] the staff_notices consent", () => {
-  it("both wording versions are accepted and recorded; anything else is 422", async () => {
+  it("both v2 wording versions are accepted and recorded; v1 and anything else is 422", async () => {
     const a = await w.signIn("sn-consent");
     expect(
       (
@@ -403,18 +403,19 @@ describe("[Principle VII, ADR 0009] the staff_notices consent", () => {
         granted,
         consentWordingVersion,
       });
-    expect((await post("push.staff_notices.v1")).status).toBe(204);
-    expect((await post("push.staff_notices.invite.v1")).status).toBe(204);
-    expectError(await post("push.staff_notices.v2"), 422, "validation_failed");
+    expect((await post("push.staff_notices.v2")).status).toBe(204);
+    expect((await post("push.staff_notices.invite.v2")).status).toBe(204);
+    expectError(await post("push.staff_notices.v1"), 422, "validation_failed");
+    expectError(await post("push.staff_notices.invite.v1"), 422, "validation_failed");
     expectError(await post("push.admin_notices.v1"), 422, "validation_failed");
-    expectError(await post("push.staff_notices.v1", "admin_notices"), 422, "validation_failed");
+    expectError(await post("push.staff_notices.v2", "admin_notices"), 422, "validation_failed");
     const rows = await w.sql<{ granted: boolean; wording_version: string }>(
       "select granted, wording_version from app.consent_event where adult_id = $1 and purpose = 'staff_notices' order by id",
       [a.userId],
     );
     expect(rows).toEqual([
-      { granted: true, wording_version: "push.staff_notices.v1" },
-      { granted: true, wording_version: "push.staff_notices.invite.v1" },
+      { granted: true, wording_version: "push.staff_notices.v2" },
+      { granted: true, wording_version: "push.staff_notices.invite.v2" },
     ]);
   });
 

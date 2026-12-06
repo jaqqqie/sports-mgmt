@@ -1,7 +1,7 @@
 -- 053_commands_push.sql  (T022, tests-first; FR-024, FR-034, Principle VII)
 -- Push registration commands and the outbox rows notices create. Source: data-model §3.9, §3.10, §3.11, §6.2.
 begin;
-select plan(29);
+select plan(31);
 
 select tests.seed_or_diag();
 
@@ -91,6 +91,9 @@ select tests.q_as('api_service', $$select count(*) from app.dispatch_claim(100)$
 select is(tests.q($$select count(*) from app.push_outbox where status = 'pending' and push_registration_id is null$$) || '/'
           || tests.q($$select count(*) from app.push_outbox where status = 'undeliverable' and push_registration_id is null and receipt_checked_at is not null$$), '0/2',
   '[§3.11, §7b.10] dispatch_claim marks it undeliverable (stamped, so the 24 h cleanup deletes it)');
+
+select is(tests.q($$select pg_get_function_result('app.dispatch_claim(integer)'::regprocedure) ~ 'urgent boolean\)$'$$), 'true', '[011 §3.5, R15] the claim result ends with the urgent column');
+select is(tests.q($$select count(*) from app.notice where urgent and kind::text !~ 'schedule_event'$$), '0', '[011 §2.10, R15] urgent is false for every notice kind that existed before 011: only a schedule change, cancel or delete sets it');
 
 select * from finish();
 rollback;

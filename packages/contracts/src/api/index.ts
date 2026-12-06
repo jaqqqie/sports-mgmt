@@ -11,5 +11,6 @@ export * from "./notices.js";
 export * from "./push-registrations.js";
 export * from "./registrations.js";
 export * from "./rosters.js";
+export * from "./schedules.js";
 export * from "./seasons.js";
 export * from "./staff.js";

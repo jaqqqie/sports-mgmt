@@ -282,7 +282,7 @@ export const recordAdminNoticesConsent = (granted: boolean): Promise<boolean> =>
     granted,
   );
 
-const STAFF_CONSENT_VERSIONS = {
+export const STAFF_CONSENT_VERSIONS = {
   teams: STAFF_PUSH_CONSENT_WORDING_VERSION,
   invite: STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION,
   invite_org: STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION,
@@ -290,8 +290,8 @@ const STAFF_CONSENT_VERSIONS = {
 
 /**
  * Staff notices consent for THIS phone (006 FR-025; purpose `staff_notices`, separate from guardian and admin notices).
- * `variant` picks the wording version the person saw: "teams" (the Teams-tab ask, `push.staff_notices.v1`, the default and
- * the Account switch) "invite" (the ask right after a team-role Accept, `push.staff_notices.invite.v1`) or "invite_org"
+ * `variant` picks the wording version the person saw: "teams" (the Teams-tab ask, `push.staff_notices.v2`, the default and
+ * the Account switch) "invite" (the ask right after a team-role Accept, `push.staff_notices.invite.v2`) or "invite_org"
  * (after an org-wide role's Accept, `push.staff_notices.invite_org.v1`, 007).
  */
 export const recordStaffNoticesConsent = (

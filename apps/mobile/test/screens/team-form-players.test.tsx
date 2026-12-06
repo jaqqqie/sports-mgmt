@@ -5,7 +5,6 @@
  * `team-delete-refused`). The pre-check reads `SeasonDetail.Team.playerCount` (only `TeamForm` reads it); a server 409 `team_has_players` with `error.playerCount` shows the same dialog.
  * With no players, 005's flows work as today. Test ids proposed: team-has-players-dialog, team-has-players-words, team-has-players-confirm; 005's team-division-option, team-save,
  * team-archive, team-delete (and their -dialog/-confirm) stay.
- * Excluded from jest and tsc until T040 lands the dialog.
  */
 import { describe, expect, it } from "@jest/globals";
 import { userEvent } from "@testing-library/react-native";
