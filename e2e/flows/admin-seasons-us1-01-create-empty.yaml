@@ -150,6 +150,14 @@ tags: [admin, seasons, us1]
     visibilityPercentage: 20
     element:
       id: org-activity-card
-- assertVisible: ".*You created Fall 2027.*"
 - assertVisible: ".*You added 8U to Fall 2027.*"
+# the card lists the latest 5 entries and this flow made 6 (first run, 2026-12-06): the create is under See all
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-activity-see-all
+- tapOn:
+    id: org-activity-see-all
+- scrollUntilVisible:
+    element: ".*You created Fall 2027.*"
 # RUNNER: via the API: the org has one season, Fall 2027, with 5 divisions.

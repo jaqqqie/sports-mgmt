@@ -66,7 +66,13 @@ appId: com.example.sportsmgmt.e2e
       id: division-save
 - tapOn:
     id: division-save
+# Back on the season page, which keeps its scroll position: its heading is usually scrolled off (first run,
+# 2026-12-06). Wait for the form to close, then for the season page's Add a division button.
 - extendedWaitUntil:
-    visible:
-      id: season-name-heading
+    notVisible:
+      id: division-save
     timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-add-division

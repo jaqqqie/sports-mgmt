@@ -5,24 +5,44 @@ Simulator and Maestro runs were paused by the user on 2026-12-01. 004 merged on 
 
 ## 0. Before anything
 
-- [ ] Rebuild the iOS and Android dev clients: 004 adds the native module `@react-native-community/datetimepicker` 9.2.1 (Expo SDK 58's pin; no config plugin).
+- [ ] Rebuild the iOS and Android dev clients (2026-12-06: the iOS **e2e** client was rebuilt with a fresh prebuild and the module is in; the dev clients were not rebuilt yet): 004 adds the native module `@react-native-community/datetimepicker` 9.2.1 (Expo SDK 58's pin; no config plugin).
 - [ ] Confirm T070's flows exist and `pnpm --filter @sm/e2e e2e:validate` is green (they are written after PR #4 / 003 merges).
 
 ## 1. Flows (both phones; `scripts/verify --flows admin-seasons,a11y-03`)
 
 | Flow | Covers | Result |
 |---|---|---|
-| `admin-seasons-us1-01-create-empty` | US1-1..5, SC-002 | |
-| `admin-seasons-us1-02-validation` | US1-6 | |
-| `admin-seasons-us1-03-status-order` | US1-7, two seasons at once | |
-| `admin-seasons-us2-01-copy` | US2-1..4, SC-001 | |
-| `admin-seasons-us3-01-edit-remove` | US3-1..3 | |
-| `admin-seasons-us3-02-archive-restore-delete` | US3-4, US3-5; Archive/Delete return to the org page (one org **and** two orgs) | |
-| `admin-seasons-us3-03-conflict` | US3-6, FR-014 | |
-| `admin-seasons-nav-01-wizard` | step-2 Back keeps entries; Cancel discard; **Admin tab leaves without the discard dialog** | |
-| `admin-seasons-nav-02-removed-while-open` | removed while open → message → Kids; season deleted by a co-admin → back to the org page without a second copy of it | |
-| `admin-seasons-edge-limit` | 30 divisions | |
-| `a11y-03-seasons-tour` | SC-005, dark + largest text | |
+| `admin-seasons-us1-01-create-empty` | US1-1..5, SC-002 | pass, iPhone 15 (2026-12-06) |
+| `admin-seasons-us1-02-validation` | US1-6 | pass, iPhone 15 (2026-12-06) |
+| `admin-seasons-us1-03-status-order` | US1-7, two seasons at once | pass, iPhone 15 (2026-12-06) |
+| `admin-seasons-us2-01-copy` | US2-1..4, SC-001 | pass, iPhone 15 (2026-12-06) |
+| `admin-seasons-us3-01-edit-remove` | US3-1..3 | pass, iPhone 15 (2026-12-06) |
+| `admin-seasons-us3-02-archive-restore-delete` | US3-4, US3-5; Archive/Delete return to the org page (one org **and** two orgs) | one org: pass, iPhone 15 (2026-12-06). Two orgs: **open**, see note below |
+| `admin-seasons-us3-03-conflict` | US3-6, FR-014 | pass, iPhone 15 (2026-12-06) |
+| `admin-seasons-nav-01-wizard` | step-2 Back keeps entries; Cancel discard; **Admin tab leaves without the discard dialog** | pass, iPhone 15 (2026-12-06) |
+| `admin-seasons-nav-02-removed-while-open` | removed while open → message → Kids; season deleted by a co-admin → back to the org page without a second copy of it | pass, iPhone 15 (2026-12-06) |
+| `admin-seasons-edge-limit` | 30 divisions | pass, iPhone 15 (2026-12-06) |
+| `a11y-03-seasons-tour` | SC-005, dark + largest text | pass, iPhone 15 dark pass (2026-12-06); screenshots not yet reviewed by eye |
+
+### First run notes (2026-12-06, iPhone 15 only)
+
+The flows were written blind; most failures were flow mistakes, fixed in the flows:
+- The season page keeps its scroll position when returned to, so waits for its heading now scroll up to it; rows and
+  buttons below the fold (Restore since 005/011 added cards above it) are scrolled to.
+- The org Activity card lists the latest 5 entries: checks scroll the whole card into view, and older entries are read
+  under See all.
+- Dialogs read their title and message as one element (ConfirmDialog), so titles are matched as a prefix.
+- The division form focuses its name field when the push ends; a fast tap on another field lost the typing to it.
+- iOS calendar labels, "Next Month", the steppers' `-inc`/`-dec` buttons and the step-2 Back all worked as written.
+
+App fixes: the copy preview's rows are one accessible element each (VoiceOver read name and summary as two stops, and the
+row's testID carried no text), and a dialog whose title ends in `?`/`.`/`!` no longer gets a stray period in its spoken
+label ("Archive Fall 2026?. It leaves…").
+
+Open: `us3-02` with two orgs. After Restore, Back to the org page shrinks it and XCUITest reports the season rows about
+half a screen too high, so the tap on Spring 2027 Flag lands above the screen (the page itself is right; one org passes).
+The flow now scrolls for real before the tap; that fix has not run yet (machine load stopped the session). Run:
+`scripts/verify --flows admin-seasons-us3-02`.
 
 ## 2. Timings (recorded pass, second run only)
 
@@ -34,7 +54,7 @@ Simulator and Maestro runs were paused by the user on 2026-12-01. 004 merged on 
 - [ ] (b) VoiceOver and TalkBack read the label, the value, the "Opens a calendar" hint and the days, and can pick a day.
 - [ ] (c) Largest Dynamic Type / font scale: sheet and calendar not clipped (the sheet scrolls), light and dark.
 - [ ] (d) Phone set to UTC+13 and to UTC−10: the chosen calendar day is stored unchanged.
-- [ ] (e) `_lib/pick-date.yaml` drives the calendar; if not, switch on the e2e text-entry alias (plan R6).
+- [x] (e) `_lib/pick-date.yaml` drives the calendar (2026-12-06: it does, on iPhone 15; no text-entry alias needed); if not, switch on the e2e text-entry alias (plan R6).
 
 ## 4. Also unproven without a device
 

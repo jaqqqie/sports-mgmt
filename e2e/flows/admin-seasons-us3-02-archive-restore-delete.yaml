@@ -80,7 +80,8 @@ tags: [admin, seasons, us3]
       id: season-archive
 - tapOn:
     id: season-archive
-- assertVisible: "Archive Fall 2026?"
+# a dialog reads its title and message as one element (ConfirmDialog), so match the title as a prefix
+- assertVisible: "Archive Fall 2026\\?.*"
 - tapOn:
     id: season-archive-confirm
 - extendedWaitUntil:
@@ -125,8 +126,11 @@ tags: [admin, seasons, us3]
     visible:
       id: season-archived-banner
     timeout: 15000
-- assertVisible:
-    id: season-restore
+# Restore sits at the end of the page, below the Registration and Schedule cards (first run, 2026-12-06)
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-restore
 - assertNotVisible:
     id: season-edit
 - assertNotVisible:
@@ -140,8 +144,10 @@ tags: [admin, seasons, us3]
     notVisible:
       id: season-archived-banner
     timeout: 15000
-- assertVisible:
-    id: season-edit
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-edit
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
@@ -163,6 +169,17 @@ tags: [admin, seasons, us3]
     element:
       id: org-season-row
       text: "Spring 2027 Flag.*"
+# The page shrinks when the restored season leaves the archive row, and XCUITest then reports the rows' frames about
+# half a screen too high (two-orgs, first run 2026-12-06): the tap lands above the screen. A real scroll refreshes them.
+- waitForAnimationToEnd:
+    timeout: 5000
+- scroll
+- scrollUntilVisible:
+    direction: UP
+    centerElement: true
+    element:
+      id: org-season-row
+      text: "Spring 2027 Flag.*"
 - tapOn:
     id: org-season-row
     text: "Spring 2027 Flag.*"
@@ -176,7 +193,8 @@ tags: [admin, seasons, us3]
       id: season-delete
 - tapOn:
     id: season-delete
-- assertVisible: "Delete Spring 2027 Flag?"
+# a dialog reads its title and message as one element (ConfirmDialog), so match the title as a prefix
+- assertVisible: "Delete Spring 2027 Flag\\?.*"
 - tapOn:
     id: season-delete-confirm
 - extendedWaitUntil:

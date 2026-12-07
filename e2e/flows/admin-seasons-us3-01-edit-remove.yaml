@@ -64,10 +64,11 @@ tags: [admin, seasons, us3]
       id: season-edit-save
 - tapOn:
     id: season-edit-save
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-06)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
 - assertVisible: "Fall 2027 Tackle"
 # change the 3rd-4th division to Grades 3-5
 - scrollUntilVisible:
@@ -112,10 +113,11 @@ tags: [admin, seasons, us3]
     id: division-page-limits
     text: "Grades 3.5 · Max 100 lb"
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-06)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
 - assertVisible:
     id: season-division-row
     text: "3rd.4th.*Grades 3.5 · Max 100 lb.*"
@@ -138,19 +140,28 @@ tags: [admin, seasons, us3]
       id: division-page-remove
 - tapOn:
     id: division-page-remove
-- assertVisible: "Remove 6th from Fall 2027 Tackle?"
+# a dialog reads its title and message as one element (ConfirmDialog), so match the title as a prefix
+- assertVisible: "Remove 6th from Fall 2027 Tackle\\?.*"
 - tapOn:
     id: division-page-remove-confirm
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-06)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
+# the end of the division list, where 6th was
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-add-division
 - assertNotVisible:
     id: season-division-row
     text: "6th.*"
-- assertVisible:
-    id: season-division-row
-    text: "5th.*"
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: season-division-row
+      text: "5th.*"
 # one activity entry for each change
 - tapOn: "Back"
 - extendedWaitUntil:
@@ -163,6 +174,11 @@ tags: [admin, seasons, us3]
     visibilityPercentage: 20
     element:
       id: org-activity-card
+# the whole card on screen: the scroll above stops once a fifth of it shows (first run, 2026-12-06)
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-activity-see-all
 - assertVisible: ".*You changed Fall 2027 Tackle's name and end date.*"
 - assertVisible: ".*You removed 6th from Fall 2027 Tackle.*"
 # RUNNER: via the API: the season is Fall 2027 Tackle and its divisions are K-2nd, 3rd-4th and 5th.

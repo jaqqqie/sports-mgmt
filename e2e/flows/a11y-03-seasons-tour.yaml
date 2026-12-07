@@ -162,10 +162,11 @@ tags: [admin, seasons, a11y]
       id: division-save
 - takeScreenshot: a11y-seasons-division-form-end
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-06)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:

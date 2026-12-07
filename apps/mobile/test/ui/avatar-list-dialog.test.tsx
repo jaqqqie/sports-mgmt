@@ -54,7 +54,7 @@ describe("[FR-030] ConfirmDialog", () => {
     // Focus lands on the accessible alert wrapper (its label carries title and message), not on the inner Text.
     expect(r.focus.testID()).toBe("confirm-words");
     expect(r.view.getByRole("alert").props.accessibilityLabel).toBe(
-      "Discard changes?. You have typed changes that are not saved.",
+      "Discard changes? You have typed changes that are not saved.",
     );
     await userEvent.press(r.view.getByRole("button", { name: "Keep editing" }));
     expect(onCancel).toHaveBeenCalledTimes(1);

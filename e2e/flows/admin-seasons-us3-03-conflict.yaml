@@ -73,10 +73,11 @@ tags: [admin, seasons, us3, edge]
     commands:
       - tapOn:
           id: discard-confirm
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-06)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
 # a division: open the 5th, then Ida changes its weight limit
 - scrollUntilVisible:
     centerElement: true

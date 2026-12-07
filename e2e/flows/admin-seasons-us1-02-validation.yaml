@@ -51,9 +51,12 @@ tags: [admin, seasons, us1, edge]
     id: season-new-end-error
 - assertVisible:
     id: season-new-asof-error
-- assertVisible:
-    id: season-new-step
-    text: "Step 1 of 2"
+# still on step 1: the form scrolls to the errors, so the step label sits above the screen (first run, 2026-12-06)
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: season-new-step
+      text: "Step 1 of 2"
 # an end date before the start date
 - tapOn:
     id: season-new-name
@@ -93,9 +96,12 @@ tags: [admin, seasons, us1, edge]
 - assertVisible:
     id: season-new-end-error
 - assertVisible: ".*can't be before the start date.*"
-- assertVisible:
-    id: season-new-step
-    text: "Step 1 of 2"
+# still on step 1: the form scrolls to the errors, so the step label sits above the screen (first run, 2026-12-06)
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: season-new-step
+      text: "Step 1 of 2"
 # leave the wizard: something was typed, so it asks
 - scrollUntilVisible:
     centerElement: true
@@ -196,8 +202,9 @@ tags: [admin, seasons, us1, edge]
 - tapOn: "Back"
 - tapOn:
     id: discard-confirm
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-06)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
 # RUNNER: via the API: no season was added by the refused wizard and the season still has only its one division.

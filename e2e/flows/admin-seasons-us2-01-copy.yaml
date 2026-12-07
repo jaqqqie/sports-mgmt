@@ -56,18 +56,27 @@ tags: [admin, seasons, us2]
       id: season-name-heading
     timeout: 20000
 - assertVisible: "Fall 2028"
-- assertVisible:
-    id: season-division-row
-    text: "K.2nd.*Grades K.2 · Max 75 lb.*"
-- assertVisible:
-    id: season-division-row
-    text: "3rd.4th.*Grades 3.4 · Max 100 lb.*"
-- assertVisible:
-    id: season-division-row
-    text: "5th.*Grade 5 · Max 120 lb.*"
-- assertVisible:
-    id: season-division-row
-    text: "6th.*Grade 6 · Max 130 lb.*"
+# rows below the fold are scrolled to (first run, 2026-12-06)
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "K.2nd.*Grades K.2 · Max 75 lb.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "3rd.4th.*Grades 3.4 · Max 100 lb.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "5th.*Grade 5 · Max 120 lb.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "6th.*Grade 6 · Max 130 lb.*"
 # one activity entry for the copy, naming the source
 - tapOn: "Back"
 - extendedWaitUntil:
@@ -118,10 +127,16 @@ tags: [admin, seasons, us2]
       id: division-edit
 - tapOn:
     id: division-edit
+# the form focuses its name field (with the keyboard) when the push ends; let that settle before editing another field,
+# or the late focus takes the typing (first run, 2026-12-06; Maestro does not report `focused` on iOS)
 - extendedWaitUntil:
     visible:
       id: division-name
     timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -146,13 +161,16 @@ tags: [admin, seasons, us2]
     id: division-page-limits
     text: "Grade 5 · Max 125 lb"
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-06)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
-- assertVisible:
-    id: season-division-row
-    text: "5th.*Max 125 lb.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "5th.*Max 125 lb.*"
 # Fall 2027 is unchanged
 - tapOn: "Back"
 - extendedWaitUntil:
@@ -171,7 +189,9 @@ tags: [admin, seasons, us2]
     visible:
       id: season-name-heading
     timeout: 15000
-- assertVisible:
-    id: season-division-row
-    text: "5th.*Max 120 lb.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "5th.*Max 120 lb.*"
 # RUNNER: via the API: both seasons have four divisions and Fall 2027's 5th is still 120 lb.
