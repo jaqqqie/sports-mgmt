@@ -5,12 +5,13 @@ appId: com.example.sportsmgmt.e2e
 # org page (one org) or the org list; 008b: or the league page (one league) or the sectioned Admin root.
 - extendedWaitUntil:
     visible:
-      id: "admin-push-later|org-name-heading|admin-org-list|league-name-heading|admin-orgs-title"
+      id: "admin-push-heading|admin-push-later|org-name-heading|admin-org-list|league-name-heading|admin-orgs-title"
     timeout: 20000
+# at the largest text size "Not now" is below the fold, so the prompt is recognised by its heading (2026-12-06)
 - runFlow:
     when:
       visible:
-        id: admin-push-later
+        id: "admin-push-heading|admin-push-later"
     commands:
       - scrollUntilVisible:
           centerElement: true

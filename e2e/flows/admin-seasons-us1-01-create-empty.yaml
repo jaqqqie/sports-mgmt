@@ -54,8 +54,11 @@ tags: [admin, seasons, us1]
 - assertVisible: "Fall 2027"
 - assertVisible:
     id: season-divisions-empty
-- assertVisible:
-    id: season-add-division
+# below the fold on the SE (first SE run, 2026-12-06)
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-add-division
 - runFlow:
     file: _lib/add-division.yaml
     env:
@@ -106,34 +109,50 @@ tags: [admin, seasons, us1]
       TO_INC: "4"
       TO_DEC: "0"
       WEIGHT: ""
-# rows in the season's order: grades by range, then ages
-- assertVisible:
-    id: season-division-row
-    text: "K.2nd.*Grades K.2 · Max 75 lb.*"
-- assertVisible:
-    id: season-division-row
-    text: "3rd.4th.*Grades 3.4 · Max 100 lb.*"
-- assertVisible:
-    id: season-division-row
-    text: "5th.*Grade 5 · Max 120 lb.*"
-- assertVisible:
-    id: season-division-row
-    text: "6th.*Grade 6 · Max 130 lb.*"
-- assertVisible:
-    id: season-division-row
-    text: "8U.*Ages 7.8 · as of Sep 1, .*"
-- assertVisible:
-    id: season-division-row
-    text: "3rd.4th.*"
-    below:
+# rows in the season's order: grades by range, then ages. The page is at the end of the list (Add a division); each
+# row is scrolled to from the bottom up, as the SE shows about two at a time (first SE run, 2026-12-06)
+- scrollUntilVisible:
+    direction: UP
+    centerElement: true
+    element:
       id: season-division-row
-      text: "K.2nd.*"
+      text: "8U.*Ages 7.8 · as of Sep 1, .*"
 - assertVisible:
     id: season-division-row
     text: "8U.*"
     below:
       id: season-division-row
       text: "6th.*"
+- scrollUntilVisible:
+    direction: UP
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "6th.*Grade 6 · Max 130 lb.*"
+- scrollUntilVisible:
+    direction: UP
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "5th.*Grade 5 · Max 120 lb.*"
+- scrollUntilVisible:
+    direction: UP
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "3rd.4th.*Grades 3.4 · Max 100 lb.*"
+- scrollUntilVisible:
+    direction: UP
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "K.2nd.*Grades K.2 · Max 75 lb.*"
+- assertVisible:
+    id: season-division-row
+    text: "3rd.4th.*"
+    below:
+      id: season-division-row
+      text: "K.2nd.*"
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:

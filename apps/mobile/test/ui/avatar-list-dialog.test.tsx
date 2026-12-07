@@ -1,8 +1,8 @@
 /** T033 [FR-030] Avatar, ListItem and ConfirmDialog primitives. */
 import { describe, expect, it, jest } from "@jest/globals";
-import { userEvent } from "@testing-library/react-native";
-import { Avatar, ConfirmDialog, ListItem } from "@/ui";
-import { tapSize } from "../_support";
+import { userEvent, within } from "@testing-library/react-native";
+import { Avatar, ConfirmDialog, ListItem, Text } from "@/ui";
+import { LARGEST_TEXT, tapSize } from "../_support";
 import { expectAccessible } from "../a11y";
 import { renderApp } from "../render";
 
@@ -32,6 +32,26 @@ describe("[FR-030] ListItem", () => {
   it("without onPress it is not a button", async () => {
     const r = await renderApp(<ListItem title="Alice Rivera" />);
     expect(r.view.queryByRole("button")).toBeNull();
+  });
+
+  // 004 a11y-03 on the SE at the largest text: beside the text, a trailing label squeezed it into a column two letters wide.
+  it.each([
+    [1, false],
+    [LARGEST_TEXT, true],
+  ])("at font scale %s the trailing label is under the title: %s", async (fontScale, below) => {
+    const r = await renderApp(
+      <ListItem
+        title="Fall 2027"
+        subtitle="Tackle football · Oct 7, 2026 – Jan 5, 2027"
+        trailing={<Text testID="status">Current</Text>}
+      />,
+      { fontScale },
+    );
+    // the text column: the nearest element holding both the title and the subtitle
+    let column = r.view.getByText("Fall 2027").parent;
+    while (column && within(column).queryByText(/Tackle football/) === null) column = column.parent;
+    expect(column).toBeTruthy();
+    expect(column ? within(column).queryByTestId("status") !== null : null).toBe(below);
   });
 });
 

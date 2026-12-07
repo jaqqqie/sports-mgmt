@@ -88,8 +88,11 @@ tags: [admin, seasons, us3]
     visible:
       id: org-seasons-card
     timeout: 20000
-- assertVisible:
-    id: org-name-heading
+# the org page keeps its scroll position: on the SE its heading is above the screen (first SE run, 2026-12-06)
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: org-name-heading
 - assertNotVisible:
     id: admin-orgs-title
 - assertNotVisible:

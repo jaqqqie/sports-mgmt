@@ -89,10 +89,16 @@ tags: [admin, seasons, us3]
       id: division-edit
 - tapOn:
     id: division-edit
+# the form focuses its name field (with the keyboard) when the push ends; let that settle and put the keyboard down
+# before tapping the steppers, or the layout shift makes the tap miss (first SE run, 2026-12-06)
 - extendedWaitUntil:
     visible:
       id: division-name
     timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -118,9 +124,11 @@ tags: [admin, seasons, us3]
     direction: UP
     element:
       id: season-name-heading
-- assertVisible:
-    id: season-division-row
-    text: "3rd.4th.*Grades 3.5 · Max 100 lb.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "3rd.4th.*Grades 3.5 · Max 100 lb.*"
 # remove the 6th
 - scrollUntilVisible:
     centerElement: true

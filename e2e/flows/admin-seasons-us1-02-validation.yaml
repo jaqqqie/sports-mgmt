@@ -41,16 +41,28 @@ tags: [admin, seasons, us1, edge]
       id: season-new-next
 - tapOn:
     id: season-new-next
-- assertVisible:
-    id: season-new-name-error
+# each error is scrolled to: on the SE they don't fit one screen (first SE run, 2026-12-06)
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: season-new-name-error
 - assertVisible: "Enter a season name."
-- assertVisible: "Choose a sport."
-- assertVisible:
-    id: season-new-start-error
-- assertVisible:
-    id: season-new-end-error
-- assertVisible:
-    id: season-new-asof-error
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      text: "Choose a sport."
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-new-start-error
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-new-end-error
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-new-asof-error
 # still on step 1: the form scrolls to the errors, so the step label sits above the screen (first run, 2026-12-06)
 - scrollUntilVisible:
     direction: UP

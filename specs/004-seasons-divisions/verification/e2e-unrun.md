@@ -12,17 +12,17 @@ Simulator and Maestro runs were paused by the user on 2026-12-01. 004 merged on 
 
 | Flow | Covers | Result |
 |---|---|---|
-| `admin-seasons-us1-01-create-empty` | US1-1..5, SC-002 | pass, iPhone 15 (2026-12-06) |
-| `admin-seasons-us1-02-validation` | US1-6 | pass, iPhone 15 (2026-12-06) |
-| `admin-seasons-us1-03-status-order` | US1-7, two seasons at once | pass, iPhone 15 (2026-12-06) |
-| `admin-seasons-us2-01-copy` | US2-1..4, SC-001 | pass, iPhone 15 (2026-12-06) |
-| `admin-seasons-us3-01-edit-remove` | US3-1..3 | pass, iPhone 15 (2026-12-06) |
-| `admin-seasons-us3-02-archive-restore-delete` | US3-4, US3-5; Archive/Delete return to the org page (one org **and** two orgs) | pass, one org and two orgs, iPhone 15 (2026-12-06) |
-| `admin-seasons-us3-03-conflict` | US3-6, FR-014 | pass, iPhone 15 (2026-12-06) |
-| `admin-seasons-nav-01-wizard` | step-2 Back keeps entries; Cancel discard; **Admin tab leaves without the discard dialog** | pass, iPhone 15 (2026-12-06) |
-| `admin-seasons-nav-02-removed-while-open` | removed while open → message → Kids; season deleted by a co-admin → back to the org page without a second copy of it | pass, iPhone 15 (2026-12-06) |
-| `admin-seasons-edge-limit` | 30 divisions | pass, iPhone 15 (2026-12-06) |
-| `a11y-03-seasons-tour` | SC-005, dark + largest text | pass, iPhone 15 dark pass (2026-12-06); screenshots not yet reviewed by eye |
+| `admin-seasons-us1-01-create-empty` | US1-1..5, SC-002 | pass, iPhone 15 and SE (2026-12-06) |
+| `admin-seasons-us1-02-validation` | US1-6 | pass, iPhone 15 and SE (2026-12-06) |
+| `admin-seasons-us1-03-status-order` | US1-7, two seasons at once | pass, iPhone 15 and SE (2026-12-06) |
+| `admin-seasons-us2-01-copy` | US2-1..4, SC-001 | pass, iPhone 15 and SE (2026-12-06) |
+| `admin-seasons-us3-01-edit-remove` | US3-1..3 | pass, iPhone 15 and SE (2026-12-06) |
+| `admin-seasons-us3-02-archive-restore-delete` | US3-4, US3-5; Archive/Delete return to the org page (one org **and** two orgs) | pass, one org and two orgs, iPhone 15 and SE (2026-12-06) |
+| `admin-seasons-us3-03-conflict` | US3-6, FR-014 | pass, iPhone 15 and SE (2026-12-06) |
+| `admin-seasons-nav-01-wizard` | step-2 Back keeps entries; Cancel discard; **Admin tab leaves without the discard dialog** | pass, iPhone 15 and SE (2026-12-06) |
+| `admin-seasons-nav-02-removed-while-open` | removed while open → message → Kids; season deleted by a co-admin → back to the org page without a second copy of it | pass, iPhone 15 and SE (2026-12-06) |
+| `admin-seasons-edge-limit` | 30 divisions | pass, iPhone 15 and SE (2026-12-06) |
+| `a11y-03-seasons-tour` | SC-005, dark + largest text | dark iPhone 15: pass, screenshots reviewed (2026-12-06). Largest text on the SE: **open**, see notes |
 
 ### First run notes (2026-12-06, iPhone 15 only)
 
@@ -43,8 +43,23 @@ label ("Archive Fall 2026?. It leaves…").
 a screen too high, so a tap aimed from them lands above the screen (the page itself is right). The flow scrolls for real
 before the tap, which refreshes the frames. Both variants pass.
 
-Still open from this checklist: the SE pass (light-se smoke set and xxxl-se for a11y-03), Android, §2 timings, §3 (a)–(d)
-and §4 by hand, and a look at a11y-03's screenshots.
+SE pass (2026-12-06): the same kinds of flow fixes for the smaller screen (scroll to rows, errors and buttons below the
+fold; settle the division form before tapping its steppers), and the shared `_lib/mfa-after-setup.yaml` now knows the
+admin notifications prompt by its heading (its "Not now" is below the fold at the largest text).
+
+App fix from the largest-text pass: a `ListItem` trailing label (the season row's "Current", "Ended …") squeezed the
+row's text into a column two letters wide; from font scale 1.3 it goes under the text (jest-covered).
+
+Open, largest text on the SE (`a11y-03`, xxxl-se pass):
+- **The iOS inline calendar is clipped on the right** (Saturday's column and the next-month arrow are cut off): §3(c)
+  fails. Needs a design call (a full-width sheet at large text, or the spinner style) and a device check.
+- The tour itself still stops after the calendar sheet: the wizard's late name-field focus and stale XCUITest frames move
+  the form under it. Its screenshots up to the calendar were taken and reviewed.
+
+Dark-pass screenshots (iPhone 15) reviewed by eye 2026-12-06: no clipping or contrast problems. Noted for §3(d): with no
+start date chosen, the calendar opens on the phone's **UTC** day (`todayIso`), so on a US evening it preselects tomorrow.
+
+Still open from this checklist: Android, §2 timings, §3 (a)–(d) and §4 by hand, and the two largest-text items above.
 
 ## 2. Timings (recorded pass, second run only)
 

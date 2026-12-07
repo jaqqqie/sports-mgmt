@@ -40,11 +40,17 @@ tags: [admin, seasons, a11y]
     element:
       id: org-seasons-archived-row
 - takeScreenshot: a11y-seasons-org-card-end
-# wizard step 1, with the calendar sheet open
+# wizard step 1, with the calendar sheet open. New season sits above the archive row scrolled to above; at the largest
+# text on the SE a fast scroll up passes it, so go to the top and come down to it (first SE run, 2026-12-06)
+- scrollUntilVisible:
+    direction: UP
+    timeout: 60000
+    speed: 90
+    element:
+      id: org-name-heading
 - scrollUntilVisible:
     centerElement: true
     timeout: 60000
-    speed: 90
     element:
       id: org-season-new
 - tapOn:
@@ -54,10 +60,22 @@ tags: [admin, seasons, a11y]
       id: season-new-name
     timeout: 15000
 - takeScreenshot: a11y-seasons-wizard-step1
+# the wizard focuses its name field (keyboard up) when the push ends, which scrolls the form back to the top; let that
+# settle and put the keyboard down before going to the start date (largest text on the SE, 2026-12-06)
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+# closing the keyboard leaves XCUITest's frames stale (the scroll below "finds" the field without moving and the tap
+# lands on nothing); a short real swipe in the empty left margin (not on a field, which would raise the keyboard
+# again) refreshes them
+- swipe:
+    start: 2%, 60%
+    end: 2%, 50%
+# at the normal speed: a fast scroll jumps past the field at the largest text
 - scrollUntilVisible:
     centerElement: true
     timeout: 60000
-    speed: 90
     element:
       id: season-new-start
 - tapOn:
