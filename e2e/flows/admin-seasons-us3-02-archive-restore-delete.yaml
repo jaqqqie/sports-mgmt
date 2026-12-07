@@ -201,8 +201,11 @@ tags: [admin, seasons, us3]
     visible:
       id: org-seasons-card
     timeout: 20000
-- assertVisible:
-    id: org-name-heading
+# the org page keeps its scroll position (scrolled above, before opening Spring 2027 Flag)
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: org-name-heading
 - assertNotVisible:
     id: season-name-heading
 - assertNotVisible:

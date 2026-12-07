@@ -17,7 +17,7 @@ Simulator and Maestro runs were paused by the user on 2026-12-01. 004 merged on 
 | `admin-seasons-us1-03-status-order` | US1-7, two seasons at once | pass, iPhone 15 (2026-12-06) |
 | `admin-seasons-us2-01-copy` | US2-1..4, SC-001 | pass, iPhone 15 (2026-12-06) |
 | `admin-seasons-us3-01-edit-remove` | US3-1..3 | pass, iPhone 15 (2026-12-06) |
-| `admin-seasons-us3-02-archive-restore-delete` | US3-4, US3-5; Archive/Delete return to the org page (one org **and** two orgs) | one org: pass, iPhone 15 (2026-12-06). Two orgs: **open**, see note below |
+| `admin-seasons-us3-02-archive-restore-delete` | US3-4, US3-5; Archive/Delete return to the org page (one org **and** two orgs) | pass, one org and two orgs, iPhone 15 (2026-12-06) |
 | `admin-seasons-us3-03-conflict` | US3-6, FR-014 | pass, iPhone 15 (2026-12-06) |
 | `admin-seasons-nav-01-wizard` | step-2 Back keeps entries; Cancel discard; **Admin tab leaves without the discard dialog** | pass, iPhone 15 (2026-12-06) |
 | `admin-seasons-nav-02-removed-while-open` | removed while open → message → Kids; season deleted by a co-admin → back to the org page without a second copy of it | pass, iPhone 15 (2026-12-06) |
@@ -39,10 +39,12 @@ App fixes: the copy preview's rows are one accessible element each (VoiceOver re
 row's testID carried no text), and a dialog whose title ends in `?`/`.`/`!` no longer gets a stray period in its spoken
 label ("Archive Fall 2026?. It leaves…").
 
-Open: `us3-02` with two orgs. After Restore, Back to the org page shrinks it and XCUITest reports the season rows about
-half a screen too high, so the tap on Spring 2027 Flag lands above the screen (the page itself is right; one org passes).
-The flow now scrolls for real before the tap; that fix has not run yet (machine load stopped the session). Run:
-`scripts/verify --flows admin-seasons-us3-02`.
+`us3-02` with two orgs: after Restore, Back to the org page shrinks it and XCUITest reports the season rows about half
+a screen too high, so a tap aimed from them lands above the screen (the page itself is right). The flow scrolls for real
+before the tap, which refreshes the frames. Both variants pass.
+
+Still open from this checklist: the SE pass (light-se smoke set and xxxl-se for a11y-03), Android, §2 timings, §3 (a)–(d)
+and §4 by hand, and a look at a11y-03's screenshots.
 
 ## 2. Timings (recorded pass, second run only)
 
