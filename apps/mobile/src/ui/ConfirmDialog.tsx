@@ -60,7 +60,7 @@ function DialogBody({
             ref={wordsRef}
             accessible
             accessibilityRole="alert"
-            accessibilityLabel={`${title}. ${message}`}
+            accessibilityLabel={`${title}${/[.?!]$/.test(title) ? "" : "."} ${message}`}
             style={styles.words}
             testID={`${testIDPrefix}-words`}
           >

@@ -140,7 +140,8 @@ export function CopyChoice({
         <Card testID="season-new-preview">
           <Heading level="heading">{STEP2.youllGet}</Heading>
           {selected.divisions.map((d) => (
-            <View key={d.name} testID="season-new-preview-row" style={styles.row}>
+            // One element per division: VoiceOver reads name and summary together, and the row's testID carries its text.
+            <View key={d.name} testID="season-new-preview-row" style={styles.row} accessible>
               <Text>{d.name}</Text>
               <Text tone="muted" variant="caption">
                 {copyTeams && selected.teamCount > 0

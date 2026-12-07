@@ -1,5 +1,5 @@
 import type { ComponentRef, ReactNode, Ref } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { StackedText } from "./StackedText";
 import { Text } from "./Text";
 import { makeStyles } from "./theme";
@@ -20,6 +20,9 @@ const useStyles = makeStyles((t) => ({
   pressed: { opacity: 0.7 },
   text: { flex: 1, gap: t.space.xs },
 }));
+
+/** From this font scale a trailing label goes under the text: beside it, it squeezed the text into a narrow column (004 a11y-03, iPhone SE). */
+const TRAILING_BELOW_FONT_SCALE = 1.3;
 
 export type ListItemProps = {
   title: string;
@@ -58,6 +61,8 @@ export function ListItem({
   ref,
 }: ListItemProps) {
   const styles = useStyles();
+  const { fontScale } = useWindowDimensions();
+  const trailingBelow = fontScale >= TRAILING_BELOW_FONT_SCALE;
   const label = accessibilityLabel ?? (subtitle ? `${title}, ${subtitle}` : title);
   const body = (
     <>
@@ -80,8 +85,9 @@ export function ListItem({
             ) : null}
           </>
         )}
+        {trailingBelow ? trailing : null}
       </View>
-      {trailing}
+      {trailingBelow ? null : trailing}
       {onPress && chevron ? (
         <Text variant="heading" tone="muted" accessible={false} importantForAccessibility="no">
           {"›"}
