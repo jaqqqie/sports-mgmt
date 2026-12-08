@@ -4,14 +4,15 @@
  */
 
 /** The core set's main flows: every pass-1 (light iPhone 15) flow of `scripts/verify`. */
-export const MAIN = /^(us\d|edge|nav|admin-|coach-|chat-012-(?!a11y))/;
+/** `office-` moved in from PENDING when blocker 21 passed on both phones (2026-12-08). */
+export const MAIN = /^(us\d|edge|nav|admin-|coach-|office-|chat-012-(?!a11y))/;
 
 /**
- * Main flows of 007–011 that have never passed (blockers 21, 25, 26, 27). They run only when named with
+ * Main flows of 009–011 that have never passed (blockers 25, 26, 27). They run only when named with
  * `--only` (`scripts/verify --flows reg-009-`), never in the default core set; move a prefix into MAIN
  * once its blocker's flows pass on both phones.
  */
-export const PENDING = /^(reg-|roster-|sched-|office-)/;
+export const PENDING = /^(reg-|roster-|sched-)/;
 
 /**
  * Core set (user decision 2026-11-29: the full two-phone run took ~2 h 05 min): the SE runs only the flows
