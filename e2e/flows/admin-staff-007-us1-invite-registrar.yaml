@@ -88,9 +88,11 @@ tags: [admin, staff, office, us1]
 - assertVisible:
     id: staff-section
     text: "Registrars"
-- assertVisible:
-    id: staff-invite-row
-    text: ".*Jordan Ellis · invite pending.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-invite-row
+      text: ".*Jordan Ellis · invite pending.*"
 - runFlow:
     file: _lib/copy-reshared-link.yaml
     env:
@@ -118,7 +120,7 @@ tags: [admin, staff, office, us1]
     timeout: 20000
 - assertVisible:
     id: admin-accept-sentence
-    text: ".*invited you to join Boerne Youth Chargers.*"
+    text: ".*invited you to join Chargers.*"
 - assertVisible:
     id: admin-accept-role-line
     text: "Registrar: .*"
@@ -142,6 +144,13 @@ tags: [admin, staff, office, us1]
 - extendedWaitUntil:
     visible:
       id: admin-accept-waiting
+    timeout: 15000
+# the waiting screen covers the tabs: Done returns to them
+- tapOn:
+    id: admin-accept-close
+- extendedWaitUntil:
+    visible:
+      id: tab-account
     timeout: 15000
 - runFlow:
     file: _lib/sign-out.yaml

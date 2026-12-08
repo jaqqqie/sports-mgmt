@@ -516,7 +516,9 @@ async function runFlow(
           switch (act.t) {
             case "session": {
               const addr = act.who === 2 ? c.env.EMAIL2 : c.env.EMAIL;
-              const who = Object.values(c.s).find(
+              // Personas sit on `c.s` itself (ida, hal, coach) or in `c.s.people` (the spec's named staff, 006/007).
+              const people = (c.s.people ?? {}) as Record<string, unknown>;
+              const who = [...Object.values(c.s), ...Object.values(people)].find(
                 (v): v is Persona => v instanceof Persona && v.email === addr,
               );
               if (!who) throw new Error("session link: the plan has no persona for that address");

@@ -129,6 +129,16 @@ export class Harness {
     }
   }
 
+  /**
+   * A new harness session for `p`, replacing its token. Needed after the phone set up `p`'s first second-step factor:
+   * gotrue then ends the adult's other sessions, the harness's included (a 401 on the next check). The new session has
+   * not passed the second step, so admin routes of a role that needs it answer 403 `mfa_required`; non-admin routes
+   * (`/v1/me`) and the "permission not held" 404 answer as usual.
+   */
+  async reSignIn(p: Persona): Promise<void> {
+    p.token = (await this.newSession(p.email)).accessToken;
+  }
+
   /** One random password per persona, set on first use; never logged, never leaves this process. */
   private readonly passwords = new Map<string, string>();
 

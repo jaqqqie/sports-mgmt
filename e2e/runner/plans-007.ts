@@ -76,6 +76,8 @@ export const PLANS_007: Record<string, Plan> = {
           !page.invites.some((i) => i.inviteeName === "Jordan Ellis"),
           "the invite is closed once confirmed",
         );
+        // Jordan set up the second step on the phone, which ended the harness's session: sign it in again.
+        await c.h.reSignIn(jordan);
         const me = await jordan.get<{
           admin: { orgCount: number; receivesUpdates: boolean };
           teams: { count: number; memberOrgCount: number };
@@ -100,14 +102,18 @@ export const PLANS_007: Record<string, Plan> = {
     checks: [
       async (c) => {
         const priya = c.s.people.priya as Persona;
-        const org = await priya.get<{ permissions: string[]; staff: unknown }>(
-          `/v1/admin/orgs/${c.s.orgId}`,
+        // Priya set up the second step on the phone, which ended the harness's session; the new one has not passed
+        // it, so her permissions are read from the database rather than the (second-step-gated) org detail.
+        await c.h.reSignIn(priya);
+        const perms = await c.h.sql<{ p: string }>(
+          `select distinct rp.permission_key::text as p
+             from app.membership m join app.role_permission rp on rp.role_key = m.role
+            where m.organization_id = $1 and m.adult_id = $2 and m.status = 'active' order by 1`,
+          [c.s.orgId, priya.userId],
         );
         assert(
-          org.status === 200 &&
-            org.body.permissions.join() === "season_setup.read" &&
-            org.body.staff === null,
-          "Priya reads season setup only",
+          perms.map((r) => r.p).join() === "season_setup.read",
+          `Priya reads season setup only (${perms.map((r) => r.p).join()})`,
         );
         const staff = await priya.get(`/v1/admin/orgs/${c.s.orgId}/staff`);
         assert(staff.status === 404, `the Staff page is not hers (${staff.status})`);
