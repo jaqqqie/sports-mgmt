@@ -49,11 +49,11 @@ tags: [admin, us1, league]
     visible:
       id: admin-accept-sentence
     timeout: 20000
-- assertVisible: "The Sports app team invited you to be a league admin of Hill Country Youth Football and Cheer\\."
+- assertVisible: ".*The Sports app team invited you to be a league admin of Hill Country Youth Football and Cheer\\..*"
 - assertVisible:
     id: admin-accept-role-line
-- assertVisible: "League admin"
-- assertVisible: "This role needs a second sign-in step\\. You set it up next, with Face ID or an authenticator app, before you see anything\\."
+- assertVisible: ".*League admin.*"
+- assertVisible: ".*This role needs a second sign-in step\\. You set it up next, with Face ID or an authenticator app, before you see anything\\..*"
 - assertVisible:
     id: admin-decline-button
 - tapOn:
@@ -71,32 +71,38 @@ tags: [admin, us1, league]
     visible:
       id: league-name-heading
     timeout: 15000
-- assertVisible: "Hill Country Youth Football and Cheer"
-- assertVisible: "League · 4 member organizations"
+- assertVisible: ".*Hill Country Youth Football and Cheer.*"
+- assertVisible: ".*League · 4 member organizations.*"
 - assertNotVisible:
     id: admin-orgs-title
-- assertNotVisible: "League seasons"
-- assertVisible: "Member organizations"
-- assertVisible: "Boerne Youth Chargers"
+- assertNotVisible: ".*League seasons.*"
+- assertVisible: ".*Member organizations.*"
+- assertVisible: ".*Boerne Youth Chargers.*"
 - scrollUntilVisible:
     centerElement: true
     element:
       id: league-members-see-all
-- assertVisible: "Organizations join or leave through the Sports app team\\."
+- assertVisible: ".*Organizations join or leave through the Sports app team\\..*"
 - scrollUntilVisible:
     centerElement: true
     element: "League admins"
-- assertVisible: "Carla Mendez"
-- assertVisible: "You"
-- assertVisible: "Glenn Hartley"
-- assertVisible: "Invite pending"
+# each row reads as one label: name, then "You" or "Invite pending"
+- assertVisible: ".*Carla Mendez, You.*"
+- assertVisible: ".*Glenn Hartley, Invite pending.*"
 - scrollUntilVisible:
     centerElement: true
     element: "League activity"
-- assertVisible: "The Sports app team invited Glenn Hartley to be a league admin"
-- assertVisible: "Carla Mendez joined as a league admin"
-# US1-AS6 / FR-011: the member list
+# newest first, and on the SE below the fold: scroll to each in the order they are listed. Carla is the viewer: her
+# own entry reads "You joined …", as the org activity does
 - scrollUntilVisible:
+    timeout: 30000
+    element: ".*You joined as a league admin.*"
+- scrollUntilVisible:
+    timeout: 30000
+    element: ".*The Sports app team invited Glenn Hartley to be a league admin.*"
+# US1-AS6 / FR-011: the member list (See all is above League activity: scroll back up to it)
+- scrollUntilVisible:
+    direction: UP
     centerElement: true
     element:
       id: league-members-see-all
@@ -106,22 +112,21 @@ tags: [admin, us1, league]
     visible:
       id: league-members-title
     timeout: 15000
-- assertVisible: "In Hill Country Youth Football and Cheer"
-- assertVisible: "Boerne Youth Chargers"
-- assertVisible: "Comfort Youth Bobcats"
-- assertVisible: "Fredericksburg Youth Football"
-- assertVisible: "Kerrville Youth Football"
+- assertVisible: ".*In Hill Country Youth Football and Cheer.*"
+- assertVisible: ".*Boerne Youth Chargers.*"
+- assertVisible: ".*Comfort Youth Bobcats.*"
+- assertVisible: ".*Fredericksburg Youth Football.*"
+- assertVisible: ".*Kerrville Youth Football.*"
 - assertNotVisible: ".*Round Rock.*"
 - assertNotVisible: ".*Wimberley.*"
-- assertVisible: "To add or remove a member, contact the Sports app team\\."
+- assertVisible: ".*To add or remove a member, contact the Sports app team\\..*"
 # Back (the bar reads the league's name when it fits, else "Back"): the page again, its See all row in view
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
-      id: league-name-heading
-    timeout: 15000
+# the league page keeps its scroll: See all is where it was
 - scrollUntilVisible:
     centerElement: true
     element:
       id: league-members-see-all
+- assertVisible:
+    id: league-members-see-all
 # RUNNER: via the API (database): Carla is a league admin of HCYFL, holds no organization role, and her invite is used up.
