@@ -457,6 +457,28 @@ export class Harness {
     });
   }
 
+  /**
+   * Plants `adult` (an active coach of the org) as head of `teamId`, switching the table's user triggers off: the commands
+   * never let a head be added while an invite holds the slot (006 §6.5), so FR-014's "head taken at confirm" only arises in a
+   * race. pgTAP 069 plants it the same way (`tests.plant69`).
+   */
+  async plantHead(orgId: string, teamId: string, adult: Persona, actorId: string): Promise<void> {
+    await this.owner.begin(async (tx) => {
+      await tx.unsafe("set constraints all immediate");
+      await tx.unsafe("alter table app.team_assignment disable trigger user");
+      const r = await tx.unsafe(
+        `insert into app.team_assignment (organization_id, team_id, membership_id, adult_id, role_key, position,
+                                          created_by_adult_id, updated_by_adult_id)
+           select m.organization_id, $2, m.id, m.adult_id, m.role, 'head', $4, $4
+             from app.membership m
+            where m.organization_id = $1 and m.adult_id = $3 and m.role = $5 and m.status = 'active'`,
+        [orgId, teamId, adult.userId, actorId, COACH_ROLE],
+      );
+      await tx.unsafe("alter table app.team_assignment enable trigger user");
+      if (r.count !== 1) throw new Error(`plantHead inserted ${r.count} rows`);
+    });
+  }
+
   async adultByEmail(email: string): Promise<string | undefined> {
     const r = await this.sql<{ id: string }>(
       "select a.id from app.adult a join auth.users u on u.id = a.id where lower(u.email) = lower($1)",

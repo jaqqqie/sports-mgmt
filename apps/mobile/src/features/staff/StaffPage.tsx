@@ -158,7 +158,11 @@ export function StaffPage({ orgId }: { orgId: string }) {
               testID="staff-invite"
               onPress={() =>
                 open(holder("invite"), () =>
-                  router.push({ pathname: `${ORG}/staff/invite`, params: { orgId } }),
+                  // The season this page shows: step 1 hands it to step 2, which lists its teams (blocker 18).
+                  router.push({
+                    pathname: `${ORG}/staff/invite`,
+                    params: { orgId, ...(shownSeasonId ? { seasonId: shownSeasonId } : {}) },
+                  }),
                 )
               }
             />

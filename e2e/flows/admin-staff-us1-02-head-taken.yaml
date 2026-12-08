@@ -3,7 +3,7 @@ name: "[US1-3, US1-4, FR-014] inviting from a team page skips step 1 and presets
 tags: [admin, staff, us1, edge]
 ---
 # Covers: [US1-3] Add a coach, Invite a new coach on a team page opens step 2 with the team already chosen and no step 1 or season choice; [US1-4] on 3rd–4th Navy (Luis Ortega is head) Head coach can't be
-#   chosen and the form says "Luis Ortega is head coach"; on 3rd–4th White Hal invites Ashley as head coach, copies the link, Ashley accepts (harness), the harness makes Ray Dawson head of 3rd–4th White,
+#   chosen and the form says "Luis Ortega is head coach"; on 3rd–4th White Hal invites Ashley as head coach, copies the link, Ashley accepts (harness), the harness plants Ray Dawson as head of 3rd–4th White (the API refuses it while the invite holds the slot),
 #   and the confirmation says "Ray Dawson is now head coach of 3rd–4th White." with Confirm as assistant [FR-014]; the team page then lists Ashley as assistant.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL
 # divisions and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Luis Ortega is head coach of 3rd-4th Navy and Ray Dawson head coach of 3rd-4th Gold (active coaches).
@@ -71,15 +71,19 @@ tags: [admin, staff, us1, edge]
       id: staff-picker-title
     timeout: 15000
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: team-page-heading
-    timeout: 15000
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: division-page-heading
-    timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -133,7 +137,7 @@ tags: [admin, staff, us1, edge]
       ROW: team-staff-row
       ROW_TEXT: ".*Ashley Moore.*"
 # RUNNER: xcrun simctl pbpaste -> ADMIN_INVITE_URL.
-# RUNNER: via the API, as Ashley: accept the copied link (awaiting confirmation); then make Ray Dawson head coach of 3rd-4th White (the head is taken before Hal confirms).
+# RUNNER: via the API, as Ashley: accept the copied link (awaiting confirmation); then plant Ray Dawson as head coach of 3rd-4th White directly (the head is taken before Hal confirms; the API never allows it, FR-014 race).
 - tapOn:
     id: tab-activity
 - extendedWaitUntil:

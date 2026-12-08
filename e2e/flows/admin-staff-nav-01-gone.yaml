@@ -125,9 +125,8 @@ tags: [admin, coach, staff, nav, edge]
     visible:
       id: staff-sheet-conflict
     timeout: 20000
-- assertVisible:
-    id: staff-sheet-conflict
-    text: ".*Ida Admin changed this a moment ago.*Here's what's saved now.*"
+# the sentence is text inside the conflict box (the box's own element has no label)
+- assertVisible: ".*Ida Admin changed this a moment ago.*Here's what's saved now.*"
 - assertVisible:
     id: staff-sheet-make-assistant
 - tapOn:

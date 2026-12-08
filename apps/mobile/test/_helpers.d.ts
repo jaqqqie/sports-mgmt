@@ -187,6 +187,8 @@ export interface RouterSpy {
   readonly calls: ReadonlyArray<{
     method: "push" | "replace" | "navigate" | "dismissTo" | "back" | "dismiss" | "dismissAll";
     href: string | null;
+    /** `navigate(href, { withAnchor: true })`: the stack's initial route is put under the page. */
+    withAnchor?: true;
   }>;
   /**
    * The last href passed to push/replace/navigate/dismissTo, normalised to `pathname?query` with dynamic

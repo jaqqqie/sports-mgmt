@@ -8,14 +8,19 @@ type Href = string | { pathname: string; params?: Record<string, string | undefi
 const record = (
   method: "push" | "replace" | "navigate" | "dismissTo" | "back" | "dismiss" | "dismissAll",
   href: Href | null,
+  options?: { withAnchor?: boolean },
 ) => {
-  harness.router.calls.push({ method, href: href === null ? null : normaliseHref(href) });
+  harness.router.calls.push({
+    method,
+    href: href === null ? null : normaliseHref(href),
+    ...(options?.withAnchor ? { withAnchor: true } : {}),
+  });
 };
 
 export const router = {
   push: (href: Href) => record("push", href),
   replace: (href: Href) => record("replace", href),
-  navigate: (href: Href) => record("navigate", href),
+  navigate: (href: Href, options?: { withAnchor?: boolean }) => record("navigate", href, options),
   dismissTo: (href: Href) => record("dismissTo", href),
   back: () => record("back", null),
   dismiss: () => record("dismiss", null),

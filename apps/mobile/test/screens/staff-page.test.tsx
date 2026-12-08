@@ -47,6 +47,7 @@ import {
   TID,
   team,
 } from "../seasons-support";
+import { queryParams } from "../stack-sim";
 import { role, staffPerson, teamStaffEntry } from "../staff-support";
 
 /* ---- local fixtures ---- */
@@ -457,7 +458,14 @@ describe("[FR-013] permissions", () => {
     const r = await open();
     expect(textOf(r.byTestId("staff-invite"))).toContain("Invite staff");
     await press(r, "staff-invite");
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/${ORG1}/staff/invite`);
+    expect(r.router.lastHref()?.split("?")[0]).toBe(`/(tabs)/admin/${ORG1}/staff/invite`);
+  });
+
+  it("[US1-1, blocker 18] Invite staff carries the season the page shows, so step 2 lists its teams", async () => {
+    const r = await open();
+    expect(textOf(r.byTestId("staff-season-choice"))).toContain("Fall 2027");
+    await press(r, "staff-invite");
+    expect(queryParams(r.router.lastHref() ?? "").seasonId).toBe(SID.fall27);
   });
 
   it("[FR-003] hides Invite staff without staff.manage (a read-only staff viewer)", async () => {

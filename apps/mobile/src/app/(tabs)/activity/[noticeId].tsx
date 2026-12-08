@@ -134,13 +134,15 @@ export default function NoticeDetail() {
             <Button
               label="Open team"
               testID="notice-open-team"
-              // `dismissTo`, not `push`: it switches to the Teams tab and pops to a team page already in that stack,
-              // so repeated opens leave one page, not a pile of copies with an extra Back each.
+              // `navigate`, not `dismissTo`: the tab navigator does not handle POP_TO, so a `dismissTo` from Activity into
+              // the Teams tab did nothing on the phone (blocker 18). NAVIGATE switches tabs; in the Teams stack it takes
+              // over a team page already on top instead of stacking a copy, and pushes otherwise. `withAnchor` puts the
+              // Teams root under the page when Teams was never opened, so Back and a re-tap of Teams reach it.
               onPress={() =>
-                router.dismissTo({
-                  pathname: "/(tabs)/teams/[teamId]",
-                  params: { teamId: target.teamId },
-                })
+                router.navigate(
+                  { pathname: "/(tabs)/teams/[teamId]", params: { teamId: target.teamId } },
+                  { withAnchor: true },
+                )
               }
             />
           ) : null}
@@ -169,7 +171,11 @@ export default function NoticeDetail() {
             <Button
               label="Open my teams"
               testID="notice-open-teams"
-              onPress={() => router.dismissTo("/(tabs)/teams")}
+              // Switch to Teams (NAVIGATE: a cross-tab `dismissTo` is a no-op), then pop its stack to the root.
+              onPress={() => {
+                router.navigate("/(tabs)/teams");
+                router.dismissAll();
+              }}
             />
           ) : null}
         </>

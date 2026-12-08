@@ -47,18 +47,27 @@ tags: [admin, staff, us4]
     id: staff-view-by-team
 - assertVisible:
     id: staff-invite
-- assertVisible:
-    id: staff-section
-    text: "Coaches"
-- assertVisible:
-    id: staff-person-row
-    text: "Luis Ortega, .*Head coach, 3rd.4th Navy.*"
-- assertVisible:
-    id: staff-person-row
-    text: "Kendra Price, .*Assistant, 3rd.4th Navy.*"
-- assertVisible:
-    id: staff-person-row
-    text: "Ray Dawson, .*Head coach, 3rd.4th Gold and 5th Navy.*"
+# 007 put the Registrars and Treasurers sections above Coaches: scroll to each row
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-section
+      text: "Coaches"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-person-row
+      text: "Luis Ortega, .*Head coach, 3rd.4th Navy.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-person-row
+      text: "Kendra Price, .*Assistant, 3rd.4th Navy.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-person-row
+      text: "Ray Dawson, .*Head coach, 3rd.4th Gold and 5th Navy.*"
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -68,7 +77,7 @@ tags: [admin, staff, us4]
     centerElement: true
     element:
       id: staff-invite-row
-      text: ".*Ashley Moore · invite pending · 3rd.4th White.*"
+      text: ".*Ashley Moore · invite pending.*3rd.4th White.*"
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -78,12 +87,16 @@ tags: [admin, staff, us4]
     element:
       id: staff-gap-row
       text: "K.2nd Navy"
-- assertVisible:
-    id: staff-gap-row
-    text: "K.2nd Gold"
-- assertVisible:
-    id: staff-gap-row
-    text: "5th Gold"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-gap-row
+      text: "K.2nd Gold"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-gap-row
+      text: "5th Gold"
 - assertNotVisible:
     id: staff-gap-row
     text: "3rd.4th White"
@@ -123,18 +136,19 @@ tags: [admin, staff, us4]
       id: staff-view-by-team
 - tapOn:
     id: staff-view-by-team
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    centerElement: true
+    element:
       id: staff-division-heading
-    timeout: 15000
-- assertVisible:
-    id: staff-division-heading
-    text: "K.2nd.*"
-- assertVisible:
-    id: staff-team-row
-    text: "K.2nd Navy, No coach"
-- assertVisible:
-    id: staff-team-add
+      text: "K.2nd.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-team-row
+      text: "K.2nd Navy, No coach"
+- scrollUntilVisible:
+    element:
+      id: staff-team-add
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -164,10 +178,12 @@ tags: [admin, staff, us4]
       id: staff-picker-title
     timeout: 15000
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: staff-heading
-    timeout: 15000
 # a person row opens their staff page; Back returns to the Staff page
 - scrollUntilVisible:
     direction: UP
@@ -177,6 +193,11 @@ tags: [admin, staff, us4]
       id: staff-view-by-role
 - tapOn:
     id: staff-view-by-role
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-person-row
+      text: "Luis Ortega, .*"
 - tapOn:
     id: staff-person-row
     text: "Luis Ortega, .*"
@@ -188,7 +209,9 @@ tags: [admin, staff, us4]
     id: staff-member-name
     text: "Luis Ortega"
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: staff-heading
-    timeout: 15000
