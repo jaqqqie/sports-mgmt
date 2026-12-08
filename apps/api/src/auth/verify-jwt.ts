@@ -5,6 +5,8 @@ export interface VerifiedClaims {
   role: "authenticated";
   sessionId: string;
   aal?: string;
+  /** Expiry in seconds since the epoch (jose already checked it); the live socket closes with 4001 then. */
+  exp: number;
 }
 
 /** Thrown for every rejected token. The message is fixed and never contains the token or its claims. */
@@ -53,11 +55,14 @@ export function createJwtVerifier(
       ) {
         throw new UnauthenticatedError();
       }
+      const exp = payload.exp;
+      if (typeof exp !== "number") throw new UnauthenticatedError();
       const aal = payload.aal;
       return {
         sub: payload.sub,
         role: "authenticated",
         sessionId,
+        exp,
         ...(typeof aal === "string" ? { aal } : {}),
       };
     } catch {

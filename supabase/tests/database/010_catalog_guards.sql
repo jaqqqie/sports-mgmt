@@ -3,13 +3,13 @@
 -- column minimisation, and "every table has a matrix row" (constitution I, II, IV).
 -- Source of truth: data-model.md §1-§4, §6.1, §6.2; plan.md Testing strategy (010 row); ADR 0003.
 -- Feature 002 (data-model.md §1-§6, plan.md "Pinned lists"): the counts below are the 002 totals (21 tables, 23
--- relations (010: 36; 011: 38), 19 authz functions (011: 26), 35 authenticated commands, 9 api_service-only attestation functions, schema ops).
+-- relations (010: 36; 011: 38; 012: 46), 19 authz functions (011: 26; 012: 28), 35 authenticated commands, 9 api_service-only attestation functions, schema ops).
 --
 -- Tests marked GUARD hold today (they protect a dependency or a rule that must keep holding); everything
 -- else is expected to fail until migrations 01-10 exist. Each check goes through tests.q / tests.qrows so a
 -- missing object fails one test instead of aborting the file.
 begin;
-select plan(190);
+select plan(204);
 
 select tests.seed_world_or_diag();   -- not needed by the catalog checks; keeps every file on the same world
 
@@ -27,8 +27,9 @@ select tables_are('app',
         'mfa_factor','mfa_check','mfa_failure','season','division','team',
         'permission','role','role_permission','team_assignment',
         'league_invite','league_invite_contact','league_membership',
-        'registration_window','season_registration','team_spot','team_event','role_position_permission'],
-  '[FR-001, FR-005, FR-009, data-model 002 §3, 004 §3, 005 §3, 006 §3, 009 §2, 010 §2.5, 011 §2] app holds exactly the thirty-four tables of the 001 + 002 + 004 + 005 + 006 + 008b + 009 + 010 + 011 data models');
+        'registration_window','season_registration','team_spot','team_event','role_position_permission',
+        'chat_room','chat_post','chat_post_history','chat_mention','chat_reaction','chat_room_state','chat_report','chat_viewer'],
+  '[FR-001, FR-005, FR-009, data-model 002 §3, 004 §3, 005 §3, 006 §3, 009 §2, 010 §2.5, 011 §2] app holds exactly the forty-two tables of the 001 + 002 + 004 + 005 + 006 + 008b + 009 + 010 + 011 + 012 data models');
 select has_schema('ops', '[FR-003, data-model 002 §1] schema ops (operator functions) exists');
 select tables_are('ops', array[]::name[], '[data-model 002 §1] ops holds functions only, no tables');
 select tables_are('audit', array['entry','entry_sensitive'],
@@ -50,18 +51,19 @@ select enum_has_labels('app', 'notice_kind',
         'staff_confirmed','staff_assigned','staff_position_changed','staff_unassigned','staff_removed','staff_invite_rejected','staff_role_removed','org_league_changed',
         'registration_made','registration_withdrawn','registration_placed','registration_moved','registration_removed',
         'registration_team_put_on','registration_team_moved','registration_team_taken_off',
-        'schedule_event_added','schedule_event_changed','schedule_event_cancelled','schedule_event_removed','staff_schedule_event_added','staff_schedule_event_changed','staff_schedule_event_cancelled','staff_schedule_event_removed'],
-  '[FR-019, FR-024, 006 §3.8] enum notice_kind lists every notice event, the 001 ones, the fifteen admin/org ones (002 data-model §2) the seven staff ones (006 + 007 staff_role_removed), the five registration ones (009) and the three roster ones (010 §1) and the eight schedule ones (011 §1)');
+        'schedule_event_added','schedule_event_changed','schedule_event_cancelled','schedule_event_removed','staff_schedule_event_added','staff_schedule_event_changed','staff_schedule_event_cancelled','staff_schedule_event_removed',
+        'admin_chat_post_reported','chat_report_closed','staff_chat_report_closed','admin_chat_report_closed'],
+  '[FR-019, FR-024, 006 §3.8] enum notice_kind lists every notice event, the 001 ones, the fifteen admin/org ones (002 data-model §2) the seven staff ones (006 + 007 staff_role_removed), the five registration ones (009) and the three roster ones (010 §1) and the eight schedule ones (011 §1) and the four chat ones (012 §1)');
 select enum_has_labels('app', 'notice_audience', array['managing','guardian','subject','admin'], '[data-model 002 §2] enum notice_audience gains admin');
 select enum_has_labels('app', 'push_platform', array['ios','android'], '[data-model §2] enum push_platform');
 select enum_has_labels('app', 'push_status',
-  array['pending','sent','delivered','failed','undeliverable','skipped_no_consent'], '[Principle VII] enum push_status');
+  array['pending','sent','delivered','failed','undeliverable','skipped_no_consent','skipped_chat_rule'], '[Principle VII] enum push_status');
 select enum_has_labels('app', 'consent_channel', array['push'], '[Principle VII] enum consent_channel');
 select enum_has_labels('app', 'consent_purpose', array['guardian_notices','admin_notices','staff_notices'], '[FR-020, Principle VII] enum consent_purpose gains admin_notices and staff_notices');
 select hasnt_type('app', 'membership_role', '[FR-006, data-model 006 §3.4] enum membership_role is gone: the role is a key in app.role');
 select enum_has_labels('app', 'permission_key',
-  array['season_setup.read','season_setup.manage','staff.read','staff.manage','activity.read','admin_mfa.manage','own_teams.read','league.read','league_admins.read','league_activity.read','registrations.read','registrations.manage','rosters.manage','own_team_rosters.read','schedules.read','schedules.manage','own_team_schedules.read','own_team_practices.manage'],
-  '[FR-001, data-model 006 §2, 008b §1, 009 §1, 010 §1] enum permission_key: the seven permissions, the three league permissions, the two registration permissions, the two roster permissions and the four schedule permissions (011 §1)');
+  array['season_setup.read','season_setup.manage','staff.read','staff.manage','activity.read','admin_mfa.manage','own_teams.read','league.read','league_admins.read','league_activity.read','registrations.read','registrations.manage','rosters.manage','own_team_rosters.read','schedules.read','schedules.manage','own_team_schedules.read','own_team_practices.manage','team_chats.read','team_chats.moderate','chat_reports.manage','own_team_chat.participate','own_team_chat.moderate'],
+  '[FR-001, data-model 006 §2, 008b §1, 009 §1, 010 §1] enum permission_key: the seven permissions, the three league permissions, the two registration permissions, the two roster permissions and the four schedule permissions (011 §1) and the five chat permissions (012 §1)');
 select enum_has_labels('app', 'school_grade', array['pre_k','k','1','2','3','4','5','6','7','8','9','10','11','12','not_in_school'], '[009 §2.1] enum school_grade');
 select enum_has_labels('app', 'registration_status', array['active','withdrawn','removed'], '[009 §2.1] enum registration_status');
 select enum_has_labels('app', 'registration_window_status', array['open','closed'], '[009 §2.1] enum registration_window_status');
@@ -81,23 +83,23 @@ select enum_has_labels('app', 'division_basis', array['grade','age'], '[FR-007, 
 -- 2. Principle I: RLS on, no DML grants
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-                     where n.nspname in ('app','audit') and c.relkind in ('r','p') and c.relrowsecurity$$), '36',
-  '[Principle I, FR-023] row-level security is enabled on all 36 tables in app and audit (no table exempt, season, division and team included)');
+                     where n.nspname in ('app','audit') and c.relkind in ('r','p') and c.relrowsecurity$$), '44',
+  '[Principle I, FR-023] row-level security is enabled on all 44 tables in app and audit (no table exempt, season, division and team included)');
 
 select is(tests.q($$select count(*) filter (where has_table_privilege(r.rolname, c.oid, p.priv)) || ' of ' || count(*)
                       from pg_class c join pg_namespace n on n.oid = c.relnamespace
                       cross join (values ('anon'),('authenticated'),('service_role')) r(rolname)
                       cross join (values ('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE')) p(priv)
                      where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$),
-  '0 of 456',
-  '[data-model §1, §5.2] anon, authenticated and service_role hold no INSERT/UPDATE/DELETE/TRUNCATE on any of the 38 relations (3 roles x 38 x 4)');
+  '0 of 552',
+  '[data-model §1, §5.2] anon, authenticated and service_role hold no INSERT/UPDATE/DELETE/TRUNCATE on any of the 46 relations (3 roles x 46 x 4)');
 
 select is(tests.q($$select count(*) filter (where has_any_column_privilege(r.rolname, c.oid, p.priv)) || ' of ' || count(*)
                       from pg_class c join pg_namespace n on n.oid = c.relnamespace
                       cross join (values ('anon'),('authenticated'),('service_role')) r(rolname)
                       cross join (values ('INSERT'),('UPDATE')) p(priv)
                      where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$),
-  '0 of 228',
+  '0 of 276',
   '[data-model §5.2] no column-level INSERT/UPDATE grant either (3 roles x 38 x 2)');
 
 select is(tests.q($$select string_agg(n.nspname || '.' || c.relname || ':' || p.priv, ',' order by n.nspname, c.relname, p.priv)
@@ -113,8 +115,8 @@ select is(tests.q($$select count(*) filter (where has_table_privilege(r.rolname,
                              || ' of ' || count(*)
                       from pg_class c join pg_namespace n on n.oid = c.relnamespace
                       cross join (values ('service_role')) r(rolname)
-                     where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$), '0 of 38',
-  '[data-model §1] service_role has no grant on any of the 38 relations in app/audit (it only calls the Auth Admin API)');
+                     where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$), '0 of 46',
+  '[data-model §1] service_role has no grant on any of the 46 relations in app/audit (it only calls the Auth Admin API)');
 
 select is(tests.q($$select has_schema_privilege('authenticated','app','USAGE') and has_schema_privilege('authenticated','authz','USAGE')
                        and has_schema_privilege('authenticated','audit','USAGE')$$), 'true',
@@ -168,7 +170,7 @@ select is(tests.q($$select count(*) filter (where not exists (select 1 from unne
                      where n.nspname in ('app','authz') and p.prosecdef$$), '0/true',
   '[data-model §6] every SECURITY DEFINER function in app/authz sets search_path = ''''');
 select is(tests.q($$select count(*) filter (where not (p.prosecdef and p.provolatile = 's')) || '/' || count(*)
-                      from pg_proc p where p.pronamespace = 'authz'::regnamespace$$), '0/26',
+                      from pg_proc p where p.pronamespace = 'authz'::regnamespace$$), '0/28',
   '[data-model §6.1, 002 §6.1] every authz function is STABLE SECURITY DEFINER (7 from 001 + 8 for 002, replaced by 12 for 006, + 5 for 008b, + 2 for 011: both new ones are stable security definer: data-model §3.1, tasks T046)');
 select is(tests.q($$select count(*) filter (where not p.prosecdef or p.provolatile <> 'v') || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'app'::regnamespace
@@ -255,11 +257,11 @@ select is(tests.qrows($$select n from unnest(array['current_adult_id','current_a
                            'my_mfa_managed_adult_ids','my_staff_adult_ids','my_org_ids_with','my_org_ids_holding','my_team_ids_with',
                            'holds_permission','has_permission',
                            'my_league_ids_with','my_league_ids_holding','has_league_permission','holds_league_permission','my_league_area_ids',
-                           'my_child_team_ids','can_read_team_schedule']) n
+                           'my_child_team_ids','can_read_team_schedule','can_read_chat','can_post_chat']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'authz'::regnamespace and p.proname = n)$$), '<none>',
-  '[FR-006, data-model 006 §5] all twenty-six authz functions exist (my_child_team_ids and can_read_team_schedule for 011; 7 + current_session_id, mfa_fresh, my_admin_area_org_ids[_mfa], my_admin_area_league_ids_mfa, my_mfa_managed_adult_ids, my_staff_adult_ids, my_org_ids_with, my_org_ids_holding, my_team_ids_with, holds_permission, has_permission)');
-select is(tests.q($$select count(*) from pg_proc p where p.pronamespace = 'authz'::regnamespace$$), '26',
-  '[data-model 006 §5, 008b §2.6] authz holds exactly 26 functions (a new one needs a decision and a new count here)');
+  '[FR-006, data-model 006 §5] all twenty-eight authz functions exist (can_read_chat and can_post_chat for 012; my_child_team_ids and can_read_team_schedule for 011; 7 + current_session_id, mfa_fresh, my_admin_area_org_ids[_mfa], my_admin_area_league_ids_mfa, my_mfa_managed_adult_ids, my_staff_adult_ids, my_org_ids_with, my_org_ids_holding, my_team_ids_with, holds_permission, has_permission)');
+select is(tests.q($$select count(*) from pg_proc p where p.pronamespace = 'authz'::regnamespace$$), '28',
+  '[data-model 006 §5, 008b §2.6] authz holds exactly 28 functions (a new one needs a decision and a new count here)');
 select is(tests.qrows($$select n from unnest(array['audit.require_entry','audit.forbid_mutation']) n
                          where not exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
                                             where s.nspname || '.' || p.proname = n)$$), '<none>',
@@ -289,6 +291,7 @@ select is(tests.qrows($$select n from unnest(array['me','create_adult_profile','
                            'open_registration','close_registration','set_registration_close_date','register_child','withdraw_registration','place_registration','remove_registration',
                            'season_registration_rows','registration_for_org','registration_guardians_for_org','registration_link','registration_link_children','my_child_registrations',
                            'set_registration_team','add_registrations_to_team','my_team_roster','age_on','season_roster_counts',
+                           'send_chat_post','edit_chat_post','remove_chat_post','set_chat_reaction','mark_chat_read','set_chat_mute','report_chat_post','close_chat_report','chat_typing','chat_watch','chat_unwatch','chat_room_access','chat_room_header','chat_posts','chat_changes','my_chat_rooms','my_chat_badge','chat_room_people','chat_post_reactors','chat_post_room','chat_post','chat_room_max_rev','chat_report_post_is_mine','my_chat_consent_asks','chat_report_detail',
                            'add_team_events','change_team_event','cancel_team_event','delete_team_event','practice_dates','preview_practices','team_schedule','team_schedule_counts','team_event_detail','team_event_audience','team_event_history','team_schedule_header','team_event_last_change','season_schedule','season_schedule_counts','my_child_schedules','schedule_locations','schedule_notice_target']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = n
                                              and has_function_privilege('authenticated', p.oid, 'EXECUTE'))$$), '<none>',
@@ -309,18 +312,19 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                               'open_registration','close_registration','set_registration_close_date','register_child','withdraw_registration','place_registration','remove_registration',
                               'season_registration_rows','registration_for_org','registration_guardians_for_org','registration_link','registration_link_children','my_child_registrations',
                               'set_registration_team','add_registrations_to_team','my_team_roster','age_on','season_roster_counts',
+                           'send_chat_post','edit_chat_post','remove_chat_post','set_chat_reaction','mark_chat_read','set_chat_mute','report_chat_post','close_chat_report','chat_typing','chat_watch','chat_unwatch','chat_room_access','chat_room_header','chat_posts','chat_changes','my_chat_rooms','my_chat_badge','chat_room_people','chat_post_reactors','chat_post_room','chat_post','chat_room_max_rev','chat_report_post_is_mine','my_chat_consent_asks','chat_report_detail',
                            'add_team_events','change_team_event','cancel_team_event','delete_team_event','practice_dates','preview_practices','team_schedule','team_schedule_counts','team_event_detail','team_event_audience','team_event_history','team_schedule_header','team_event_last_change','season_schedule','season_schedule_counts','my_child_schedules','schedule_locations','schedule_notice_target')$$), '<none>',
   '[FR-006, data-model 002 §6.2] authenticated can execute nothing else in app: no attestation function, no helper (app.org_activity is the one optional read; invite_effective_status is the pure helper from 001)');
 select is(tests.q($$select count(*) filter (where not has_function_privilege('authenticated', p.oid, 'EXECUTE')) || '/' || count(*)
-                      from pg_proc p where p.pronamespace = 'authz'::regnamespace$$), '0/26',
-  '[data-model §6.1] authenticated can execute all 26 authz functions');
+                      from pg_proc p where p.pronamespace = 'authz'::regnamespace$$), '0/28',
+  '[data-model §6.1] authenticated can execute all 28 authz functions');
 select is(tests.q($$select count(*) filter (where not has_function_privilege('api_service', p.oid, 'EXECUTE')) || '/' || count(*)
-                      from pg_proc p where p.pronamespace = 'authz'::regnamespace$$), '0/26',
-  '[data-model 002 §6.1] api_service can execute all 26 authz functions (the attestation functions rely on them)');
+                      from pg_proc p where p.pronamespace = 'authz'::regnamespace$$), '0/28',
+  '[data-model 002 §6.1] api_service can execute all 28 authz functions (the attestation functions rely on them)');
 select is(tests.q($$select count(*) filter (where has_function_privilege(r.rolname, p.oid, 'EXECUTE')) || '/' || count(*)
                       from pg_proc p cross join (values ('anon'),('service_role'),('sm_operator')) r(rolname)
-                     where p.pronamespace = 'authz'::regnamespace$$), '0/78',
-  '[data-model 002 §6.1] anon, service_role and sm_operator cannot execute any authz function (3 x 26)');
+                     where p.pronamespace = 'authz'::regnamespace$$), '0/84',
+  '[data-model 002 §6.1] anon, service_role and sm_operator cannot execute any authz function (3 x 28)');
 select is(tests.q($$select count(*) filter (where has_function_privilege('authenticated', p.oid, 'EXECUTE')) || '/' || (count(*) >= 4)
                       from pg_proc p where p.pronamespace = 'app'::regnamespace
                        and p.proname in ('notify','record_system_event','dispatch_claim','dispatch_mark')$$), '0/true',
@@ -385,8 +389,8 @@ select is(tests.q($$select count(*) filter (where has_table_privilege('sm_operat
                            || ' of ' || count(*)
                       from pg_class c join pg_namespace n on n.oid = c.relnamespace
                       cross join (values ('SELECT'),('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE')) p(priv)
-                     where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$), '0 of 190',
-  '[data-model 002 §1] sm_operator holds no privilege of any kind on the 38 relations in app/audit (38 x 5)');
+                     where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$), '0 of 230',
+  '[data-model 002 §1] sm_operator holds no privilege of any kind on the 46 relations in app/audit (46 x 5)');
 select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = 'ops'::regnamespace
                            and (not has_function_privilege('sm_operator', p.oid, 'EXECUTE')
                                 or has_function_privilege('authenticated', p.oid, 'EXECUTE') or has_function_privilege('api_service', p.oid, 'EXECUTE')
@@ -616,22 +620,22 @@ select is(tests.q($$select count(*) from pg_class where relnamespace = 'public':
   'GUARD [ADR 0001] the public schema holds no tables or views (the Data API must never expose data)');
 select hasnt_extension('pg_graphql', 'GUARD [ADR 0001] pg_graphql is absent');
 
-select is(tests.q($$select count(*) from pg_tables where schemaname in ('app','audit')$$), '36',
-  '[Principle I] there are 36 tables in app and audit (the matrix below must cover each)');
+select is(tests.q($$select count(*) from pg_tables where schemaname in ('app','audit')$$), '44',
+  '[Principle I] there are 44 tables in app and audit (the matrix below must cover each)');
 select is(tests.q($$select count(*) filter (where (select count(distinct m.op) from tests.matrix m where m.tbl = t.schemaname || '.' || t.tablename) < 4)
                          || '/' || count(*) from pg_tables t where t.schemaname in ('app','audit')$$),
-  '0/36',
+  '0/44',
   '[Principle I, plan 010] every app/audit table has matrix rows for SELECT, INSERT, UPDATE and DELETE (a new table without a row fails here)');
 select is(tests.q($$select count(*) filter (where not exists (select 1 from tests.matrix m where m.tbl = t.schemaname || '.' || t.tablename and m.persona = 'alice'))
                          || '/' || count(*) from pg_tables t where t.schemaname in ('app','audit')$$),
-  '0/36', '[Principle I] each table is in the matrix for the persona alice');
+  '0/44', '[Principle I] each table is in the matrix for the persona alice');
 select is(tests.q($$select count(*) filter (where not exists (select 1 from tests.matrix m where m.tbl = t.schemaname || '.' || t.tablename and m.persona = p.persona))
                          || '/' || count(*) from pg_tables t cross join (values ('hal'),('ida'),('dana'),('kim'),('sm_operator')) p(persona)
                         where t.schemaname in ('app','audit')$$),
-  '0/180', '[Principle I, SC-004] each table is in the matrix for the 002 personas hal, ida, dana, kim and sm_operator too (5 x 36)');
+  '0/220', '[Principle I, SC-004] each table is in the matrix for the 002 personas hal, ida, dana, kim and sm_operator too (5 x 44)');
 select is(tests.q($$select count(*) from tests.matrix_tables() mt where not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
                                 where n.nspname || '.' || c.relname = mt.tbl)$$), '0',
-  '[Principle I] every relation the matrix names exists (36 tables and 2 views, no stale name)');
+  '[Principle I] every relation the matrix names exists (44 tables and 2 views, no stale name)');
 
 select enum_has_labels('app', 'team_spot_end_reason', array['taken_off','moved','registration_ended','division_changed'], '[010 §2.1] enum team_spot_end_reason');
 select is(tests.q($$select count(*) from unnest(array['registration.team_put_on','registration.team_moved','registration.team_taken_off']) a
@@ -669,6 +673,47 @@ select is(tests.q($$select count(*) filter (where has_function_privilege('authen
                        and p.proname in ('org_local_instant', 'team_event_derive', 'bump_team_event_version', 'write_schedule_audit', 'event_fields_json', 'notify_schedule', 'team_event_rows', 'notice_wordings',
                                          'require_team_permission', 'define_role_positions')$$), '0/10',
   '[011 §3.3, §3.6, P22 sibling] the nine internal helpers and ops.define_role_positions exist and are granted to no role');
+
+-- 012 (data-model §2.1, §2.5, §2.6, §2.7, §3.2, §3.7; pins P12, P14, P16, P19)
+select enum_has_labels('app', 'chat_place', array['team_staff','org_moderator','family'], '[012 §2.1] enum chat_place');
+select enum_has_labels('app', 'chat_emoji', array['thumbs_up','heart','laugh','wow','sad','pray'], '[012 §2.1] enum chat_emoji, in display order');
+select enum_has_labels('app', 'chat_history_kind', array['edited','removed'], '[012 §2.1] enum chat_history_kind');
+select is(tests.qrows($$select relname from pg_class where relnamespace = 'app'::regnamespace and relkind = 'S' and relname in ('chat_post_seq', 'chat_rev_seq')$$),
+  tests.srt('chat_post_seq', 'chat_rev_seq'), '[012 §2.1] the two sequences exist');
+select is(tests.qrows($$select tablename || ':' || policyname from pg_policies where schemaname = 'app' and tablename like 'chat\_%'$$),
+  tests.srt('chat_room:chat_room_select', 'chat_post:chat_post_select', 'chat_mention:chat_mention_select', 'chat_reaction:chat_reaction_select', 'chat_room_state:chat_room_state_select', 'chat_report:chat_report_select'),
+  '[012 §2.6] six SELECT policies and no other; chat_post_history and chat_viewer have none');
+select is(tests.q($$select string_agg(c.relname || ':' || has_table_privilege('authenticated', c.oid, 'SELECT')::text || has_table_privilege('authenticated', c.oid, 'INSERT')::text || has_table_privilege('api_service', c.oid, 'SELECT')::text, ',' order by c.relname)
+                      from pg_class c where c.relnamespace = 'app'::regnamespace and c.relname like 'chat\_%' and c.relkind = 'r'$$),
+  'chat_mention:truefalsefalse,chat_post:truefalsefalse,chat_post_history:falsefalsefalse,chat_reaction:truefalsefalse,chat_report:truefalsefalse,chat_room:truefalsefalse,chat_room_state:truefalsefalse,chat_viewer:falsefalsefalse',
+  '[012 §2.6] authenticated may only SELECT the six tables with a policy and nothing on chat_post_history and chat_viewer; api_service has nothing directly');
+select is(tests.q($$select is_nullable from information_schema.columns where table_schema = 'app' and table_name = 'push_outbox' and column_name = 'notice_id'$$) || '/'
+          || tests.q($$select count(*) from pg_constraint where conrelid = 'app.push_outbox'::regclass and conname = 'push_outbox_one_subject' and contype = 'c'$$) || '/'
+          || tests.q($$select count(*) from information_schema.columns where table_schema = 'app' and table_name = 'notice' and column_name = 'chat_report_id'$$),
+  'YES/1/1', '[012 §2.5] push_outbox.notice_id is nullable with the one-subject CHECK; notice has chat_report_id');
+select is(tests.qrows($$select pg_get_constraintdef(oid) from pg_constraint where conrelid = 'app.notice'::regclass and contype = 'f' and pg_get_constraintdef(oid) like '%chat_report%'$$),
+  'FOREIGN KEY (chat_report_id) REFERENCES app.chat_report(id) ON DELETE SET NULL', '[012 FR-022] notice.chat_report_id is set null when the report goes with its team');
+-- A1 (P14 sibling): the viewer sweep is api_service only
+select is(tests.q($$select has_function_privilege('api_service', 'app.chat_viewer_sweep()', 'EXECUTE')::text || '/' || has_function_privilege('authenticated', 'app.chat_viewer_sweep()', 'EXECUTE')::text
+                       || '/' || has_function_privilege('anon', 'app.chat_viewer_sweep()', 'EXECUTE')::text || '/' || has_function_privilege('service_role', 'app.chat_viewer_sweep()', 'EXECUTE')::text$$),
+  'true/false/false/false', '[012 §3.7, P14] app.chat_viewer_sweep() is executable by api_service and nobody else');
+-- A2 (P16 sibling): the 18 internal functions are granted to no role
+select is(tests.q($$select count(*) filter (where has_function_privilege('authenticated', p.oid, 'EXECUTE') or has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('public', p.oid, 'EXECUTE')
+                                                 or has_function_privilege('service_role', p.oid, 'EXECUTE') or has_function_privilege('api_service', p.oid, 'EXECUTE') or has_function_privilege('sm_operator', p.oid, 'EXECUTE')) || '/' || count(*)
+                      from pg_proc p where p.pronamespace = 'app'::regnamespace
+                       and p.proname in ('chat_normalize_text', 'chat_member_rooms', 'chat_member_place', 'adult_holds_permission', 'chat_moderator_tag', 'chat_people', 'chat_room_lock', 'chat_room_archived',
+                                         'chat_live', 'chat_push_wordings', 'chat_push_purpose', 'chat_queue_push', 'write_chat_audit', 'notify_chat', 'chat_post_rows', 'chat_unread_floor', 'chat_check_mentions', 'chat_my_rooms_core')$$), '0/18',
+  '[012 §3.7, P16] the eighteen internal chat functions (the 16 of data-model §3.7 plus chat_check_mentions and chat_my_rooms_core) are granted to no role');
+select is(tests.q($$select count(*) filter (where p.prosecdef and p.provolatile = 's') || '/' || count(*) from pg_proc p where p.pronamespace = 'authz'::regnamespace and p.proname in ('can_read_chat', 'can_post_chat')$$), '2/2',
+  '[012 §3.2] authz.can_read_chat and can_post_chat are STABLE SECURITY DEFINER');
+select is(tests.q($$select has_function_privilege('authenticated', 'authz.can_read_chat(uuid)', 'EXECUTE')::text || has_function_privilege('api_service', 'authz.can_post_chat(uuid)', 'EXECUTE')::text
+                       || has_function_privilege('anon', 'authz.can_read_chat(uuid)', 'EXECUTE')::text$$), 'truetruefalse', '[012 §3.2, P13] granted to authenticated and api_service only');
+-- A3 (P19 sibling): the four chat audit actions are in the action CHECK
+select is(tests.q($$select count(*) from unnest(array['chat_post.edited', 'chat_post.removed', 'chat_report.made', 'chat_report.closed']) a
+                     where exists (select 1 from pg_constraint c where c.conrelid = 'audit.entry'::regclass and c.contype = 'c' and pg_get_constraintdef(c.oid) like '%''' || a || '''%')$$), '4',
+  '[012 §2.7, P19] the audit action check lists the four chat actions');
+select is(tests.q($$select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'dispatch_claim' and pg_get_function_result(p.oid) like '%chat_post_id uuid)'$$), '1',
+  '[012 §3.6, P45] dispatch_claim returns chat_post_id (appended last)');
 
 select * from finish();
 rollback;

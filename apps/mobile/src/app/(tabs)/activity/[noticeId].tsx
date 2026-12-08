@@ -69,6 +69,18 @@ export default function NoticeDetail() {
     });
   }, [adminTarget, router]);
 
+  // 012: opened from a push, a chat report notice replaces itself with the report page, so Back lands on Activity.
+  const reportTarget = fromPush && data?.target.type === "chat_report" ? data.target : null;
+  const reportRedirected = useRef(false);
+  useEffect(() => {
+    if (!reportTarget || reportRedirected.current) return;
+    reportRedirected.current = true;
+    router.replace({
+      pathname: "/(tabs)/activity/chat-report/[reportId]",
+      params: { reportId: reportTarget.reportId, orgId: reportTarget.organizationId },
+    });
+  }, [reportTarget, router]);
+
   const missing = isApiError(notice.error, "not_found");
   useEffect(() => {
     if (missing) router.replace("/(tabs)/activity");
@@ -143,6 +155,13 @@ export default function NoticeDetail() {
             <Button
               label="Open schedule"
               testID="notice-open-schedule"
+              onPress={() => routes.open(data)}
+            />
+          ) : null}
+          {target?.type === "chat_report" ? (
+            <Button
+              label="Open report"
+              testID="notice-open-report"
               onPress={() => routes.open(data)}
             />
           ) : null}

@@ -395,7 +395,7 @@ describe("the Seasons card and the admin schemas [FR-011, FR-013, FR-016]", () =
 describe("pinned lists and error codes [FR-010, FR-019, FR-020, data-model §1, §4]", () => {
   it("PERMISSION_KEYS: the two new keys are appended, in the database enum's order", () => {
     expect(PERMISSION_KEYS.slice(10, 12)).toEqual(["registrations.read", "registrations.manage"]);
-    expect(PERMISSION_KEYS).toHaveLength(18);
+    expect(PERMISSION_KEYS).toHaveLength(23);
   });
   it("NOTICE_KINDS: the five registration kinds are appended, in the database enum's order", () => {
     expect(NOTICE_KINDS.slice(35, 40)).toEqual([

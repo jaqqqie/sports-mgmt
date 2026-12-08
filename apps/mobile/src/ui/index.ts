@@ -17,12 +17,14 @@ export { DateField, type DateFieldProps } from "./DateField";
 export { FilterButton } from "./FilterButton";
 export { IconButton, type IconButtonProps, type IconName } from "./IconButton";
 export { ListItem, type ListItemProps } from "./ListItem";
+export { MessageField, type MessageFieldProps } from "./MessageField";
 export { useStackScreenOptions } from "./navigation";
 export { PressableRow } from "./PressableRow";
 export { Screen, type ScreenProps } from "./Screen";
 export { StackedText } from "./StackedText";
 export { Stepper, type StepperProps } from "./Stepper";
 export { StruckText } from "./StruckText";
+export { Tappable, type TappableProps } from "./Tappable";
 export {
   Heading,
   type HeadingProps,

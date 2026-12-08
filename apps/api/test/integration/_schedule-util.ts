@@ -20,8 +20,10 @@ import {
   EventForm,
   EventVersionResponse,
   PreviewPracticesResponse,
+  PUSH_CONSENT_WORDING_VERSION,
   SeasonSchedule,
   SeasonScheduleSummary,
+  STAFF_PUSH_CONSENT_WORDING_VERSION,
   TeamSchedule,
 } from "@sm/contracts";
 import { expect } from "vitest";
@@ -660,6 +662,19 @@ export async function consentV1(w: World, actor: Actor, granted = true): Promise
   );
 }
 
+/**
+ * A coach whose latest staff consent is `push.staff_notices.v2` (the 011 ask), inserted through SQL: the API now refuses v2 (012), but
+ * `app.notice_wordings` still lists it, so schedule pushes still reach this coach (R6).
+ */
+export async function consentV2(w: World, actor: Actor, granted = true): Promise<void> {
+  await registerPhone(actor);
+  await w.sql(
+    `insert into app.consent_event (adult_id, channel, purpose, installation_id, granted, wording_version)
+     values ($1::uuid, 'push', 'staff_notices', $2::uuid, $3, 'push.staff_notices.v2')`,
+    [actor.userId, actor.installationId, granted],
+  );
+}
+
 /** This phone's push registration, with no consent recorded. */
 export async function registerPhone(actor: Actor): Promise<void> {
   const put = await actor.put(`/v1/push-registrations/${actor.installationId}`, {
@@ -669,10 +684,10 @@ export async function registerPhone(actor: Actor): Promise<void> {
   expect(put.status, JSON.stringify(put.body)).toBe(204);
 }
 
-/** The staff consent through the API (`push.staff_notices.v2` by default; `invite.v2` for the invite ask). */
+/** The staff consent through the API (`push.staff_notices.v3` by default; `invite.v3` for the invite ask). */
 export async function staffConsent(
   actor: Actor,
-  wording = "push.staff_notices.v2",
+  wording: string = STAFF_PUSH_CONSENT_WORDING_VERSION,
   granted = true,
 ): Promise<void> {
   await registerPhone(actor);
@@ -686,12 +701,12 @@ export async function staffConsent(
   expect(c.status, JSON.stringify(c.body)).toBe(204);
 }
 
-/** The guardian's push registration with 001's consent (`push.guardian_notices.v1`). */
+/** The guardian's push registration with 001's consent (`push.guardian_notices.v2`). */
 export async function guardianPhone(actor: Actor): Promise<void> {
   const put = await actor.put(`/v1/push-registrations/${actor.installationId}`, {
     expoPushToken: actor.pushToken,
     platform: "ios",
-    consentWordingVersion: "push.guardian_notices.v1",
+    consentWordingVersion: PUSH_CONSENT_WORDING_VERSION,
   });
   expect(put.status, JSON.stringify(put.body)).toBe(204);
 }

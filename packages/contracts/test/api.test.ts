@@ -280,7 +280,7 @@ describe("notices [FR-024] [FR-025]", () => {
     ).toBe(true);
   });
   it("002: kinds, admin audience, new params and targets", () => {
-    expect(NOTICE_KINDS).toHaveLength(51);
+    expect(NOTICE_KINDS).toHaveLength(55);
     expect(NOTICE_KINDS.slice(12)[0]).toBe("admin_invite_sent");
     expect(NOTICE_KINDS.slice(26, 27)).toEqual(["league_renamed"]);
     expect(NOTICE_KINDS.slice(27, 35)).toEqual([
@@ -372,9 +372,15 @@ describe("push registrations and health", () => {
     expect(
       PutPushRegistrationRequest.safeParse({
         ...b,
-        consentWordingVersion: "push.guardian_notices.v1",
+        consentWordingVersion: "push.guardian_notices.v2",
       }).success,
     ).toBe(true);
+    expect(
+      PutPushRegistrationRequest.safeParse({
+        ...b,
+        consentWordingVersion: "push.guardian_notices.v1",
+      }).success,
+    ).toBe(false);
     expect(PutPushRegistrationRequest.safeParse({ ...b, platform: "web" }).success).toBe(false);
     expect(
       PutPushRegistrationRequest.safeParse({ ...b, consentWordingVersion: "v2" }).success,
@@ -386,7 +392,7 @@ describe("push registrations and health", () => {
       ...base,
       purpose: "guardian_notices",
       granted: false,
-      consentWordingVersion: "push.guardian_notices.v1",
+      consentWordingVersion: "push.guardian_notices.v2",
     };
     expect(RecordConsentRequest.safeParse(g).success).toBe(true);
     expect(RecordConsentRequest.safeParse({ ...g, granted: true }).success).toBe(false);
@@ -396,18 +402,18 @@ describe("push registrations and health", () => {
       granted: true,
       consentWordingVersion: ADMIN_PUSH_CONSENT_WORDING_VERSION,
     };
-    expect(ADMIN_PUSH_CONSENT_WORDING_VERSION).toBe("push.admin_notices.v1");
+    expect(ADMIN_PUSH_CONSENT_WORDING_VERSION).toBe("push.admin_notices.v2");
     expect(RecordConsentRequest.parse(a)).toEqual(a);
     expect(RecordConsentRequest.safeParse({ ...a, granted: false }).success).toBe(true);
     expect(
-      RecordConsentRequest.safeParse({ ...a, consentWordingVersion: "push.guardian_notices.v1" })
+      RecordConsentRequest.safeParse({ ...a, consentWordingVersion: "push.guardian_notices.v2" })
         .success,
     ).toBe(false);
     expect(RecordConsentRequest.safeParse({ ...a, purpose: "marketing" }).success).toBe(false);
   });
-  it("006: staff_notices consent accepts the v2 and invite_org wording versions, yes or no", () => {
-    expect(STAFF_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.v2");
-    expect(STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite.v2");
+  it("006: staff_notices consent accepts the v3 and invite_org wording versions, yes or no", () => {
+    expect(STAFF_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.v3");
+    expect(STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite.v3");
     expect(STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite_org.v1");
     const base = {
       installationId: u(1),
@@ -431,7 +437,12 @@ describe("push registrations and health", () => {
         consentWordingVersion: ADMIN_PUSH_CONSENT_WORDING_VERSION,
       }).success,
     ).toBe(false);
-    for (const old of ["push.staff_notices.v1", "push.staff_notices.invite.v1"]) {
+    for (const old of [
+      "push.staff_notices.v1",
+      "push.staff_notices.invite.v1",
+      "push.staff_notices.v2",
+      "push.staff_notices.invite.v2",
+    ]) {
       expect(RecordConsentRequest.safeParse({ ...base, consentWordingVersion: old }).success).toBe(
         false,
       );

@@ -1,4 +1,5 @@
 /** POST /v1/consent (FR-034, Principle VII): the pre-prompt "no" is recorded without a push token. */
+import { PUSH_CONSENT_WORDING_VERSION } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { World } from "./_harness.js";
 import { expectError } from "./_util.js";
@@ -12,7 +13,7 @@ afterAll(async () => {
   await w.close();
 });
 
-const WORDING = "push.guardian_notices.v1";
+const WORDING = PUSH_CONSENT_WORDING_VERSION;
 
 describe("POST /v1/consent", () => {
   it("records a declined consent with no registration, and the dispatcher would not send", async () => {

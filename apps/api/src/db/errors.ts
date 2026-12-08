@@ -65,11 +65,17 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   season_events_outside: "Some events fall outside these dates.",
   event_ended: "This event has ended.",
   event_cancelled: "This event was cancelled.",
+  chat_post_removed: "This message was removed.",
+  chat_edit_window_closed: "This message can't be edited any more.",
+  chat_already_reported: "You've already reported this message.",
   internal: "Something went wrong.",
 };
 
 const SCHEDULE_DETAIL =
   /^(kind|date|startTime|endTime|arriveTime|location|opponent|homeAway|notes|firstDate|untilDate|weekdays|reason|reasonText):([a-z_]+)(?::([0-9]+))?$/;
+
+/** 012: `<field>:<reason>` (contracts "Errors"); no count. 011's `notes` is a different field, so the two lists never overlap. */
+const CHAT_DETAIL = /^(postId|text|quotePostId|mentions|reportId|note|through|around):([a-z_]+)$/;
 
 export function problem(
   code: ApiErrorCode,
@@ -147,6 +153,12 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
       const base = problem("validation_failed", m.status, { [f[1]]: f[2] });
       const n = f[3] !== undefined ? Number(f[3]) : 0;
       return n >= 1 ? { ...base, error: { ...base.error, eventCount: n } } : base;
+    }
+  }
+  if (code === "SM009" && err.detail !== undefined) {
+    const f = CHAT_DETAIL.exec(err.detail);
+    if (f?.[1] !== undefined && f[2] !== undefined) {
+      return problem("validation_failed", m.status, { [f[1]]: f[2] });
     }
   }
   if (code === "SM024") return problem("name_taken", m.status, { name: "taken" });

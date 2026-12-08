@@ -38,8 +38,8 @@ const ID_PREFIX = { invite: "invite", invite_org: "invite", teams: "teams" } as 
 
 /**
  * The staff-alerts ask (FR-025, Principle VII; plan D19), one component in two places. Variant `invite` is shown on the
- * acceptance screen right after a coach invitee taps Accept (wording `push.staff_notices.invite.v2`; `invite_org` after an org-wide role's Accept, `push.staff_notices.invite_org.v1`, no teams); variant `teams` is
- * the fallback on the first Teams-tab open (`push.staff_notices.v2`). Says what is sent before the phone's own permission
+ * acceptance screen right after a coach invitee taps Accept (wording `push.staff_notices.invite.v3`; `invite_org` after an org-wide role's Accept, `push.staff_notices.invite_org.v1`, no teams); variant `teams` is
+ * the fallback on the first Teams-tab open (`push.staff_notices.v3`). Says what is sent before the phone's own permission
  * is asked, then records the answer under purpose `staff_notices`. Either answer marks the adult as asked on this phone
  * (`ADULT_KEYS.staffPushPromptAnswered`) and stores the wording version they answered (`staffPushPromptVersion`) and calls `onDone`; a failed "Turn on alerts" stays here with an error so the
  * person can try again. The caller shows this only when push is available. Focus: the heading.

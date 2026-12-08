@@ -43,17 +43,17 @@ create function tests.aid094(p_who text, p_team text) returns text language sql 
 create function tests.aver094(p_who text, p_team text) returns text language sql as $f$
   select format('tests.assignment_version(%L, ''Chargers'', ''Reg Fall'', %L)', p_who, p_team) $f$;
 
-select is(tests.q($$select count(*) from app.team_event$$) || '/' || tests.q($$select count(*) from app.role_position_permission$$), '8/1',
-  'premise: the 011 world exists (8 events) and the coach role has exactly one position row, so the checks below are not vacuous');
+select is(tests.q($$select count(*) from app.team_event$$) || '/' || tests.q($$select count(*) from app.role_position_permission$$), '8/2',
+  'premise: the 011 world exists (8 events) and the coach role has exactly two position rows (the practice permission and 012''s own_team_chat.moderate), so the checks below are not vacuous');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 1. The data: one row, the head position of the coach role (data-model §2.5); readable by everyone with a session
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.qrows($$select role_key || ':' || position::text || ':' || permission_key::text from app.role_position_permission$$), 'coach:head:own_team_practices.manage',
-  '[FR-008, ADR 0017] the practice permission is given to "a coach in the head position" as data');
-select is(tests.qrows($$select permission_key::text from app.role_permission where role_key = 'coach'$$), tests.srt('own_teams.read', 'own_team_rosters.read', 'own_team_schedules.read'),
-  '[FR-008, US4-AS1] the coach role holds the schedule read role-wide (every coach reads the team''s schedule) and the practice permission is NOT among its role-wide permissions');
-select is(tests.q_as('hal', $$select count(*) from app.role_position_permission$$) || '/' || tests.q_as('alice', $$select count(*) from app.role_position_permission$$), '1/1',
+select is(tests.qrows($$select role_key || ':' || position::text || ':' || permission_key::text from app.role_position_permission$$), tests.srt('coach:head:own_team_practices.manage', 'coach:head:own_team_chat.moderate'),
+  '[FR-008, ADR 0017, 012 §2.4] the practice permission and own_team_chat.moderate are given to "a coach in the head position" as data');
+select is(tests.qrows($$select permission_key::text from app.role_permission where role_key = 'coach'$$), tests.srt('own_teams.read', 'own_team_rosters.read', 'own_team_schedules.read', 'own_team_chat.participate'),
+  '[FR-008, US4-AS1, 012 §2.4] the coach role holds the schedule read role-wide (every coach reads the team''s schedule) and the practice permission is NOT among its role-wide permissions');
+select is(tests.q_as('hal', $$select count(*) from app.role_position_permission$$) || '/' || tests.q_as('alice', $$select count(*) from app.role_position_permission$$), '2/2',
   '[data-model §2.3] product data, readable by every signed-in persona (the policy is true), like role_permission');
 
 -- ---------------------------------------------------------------------------------------------------------

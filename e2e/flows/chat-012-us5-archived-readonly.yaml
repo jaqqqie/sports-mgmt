@@ -1,0 +1,59 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US5-AS5] an archived season's room is listed under Archived, reads, and has no composer"
+tags: [chat, us5]
+---
+# Covers: [US5-AS5] with Fall 2027 archived, its 3rd–4th Navy room sits under "Archived", below the active Spring 2028 room; it opens with the history, shows "This season is archived. The chat is read-only." in place of the composer, and
+#   no Send; the active room still has its composer. A post to the archived room is refused (409), checked via the API.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin. Two seasons: "Fall 2027" (archived after the post below) and "Spring 2028", each with a 3rd–4th Navy. Luis Ortega (harness; head coach) posted
+#   "Great game on Saturday, everyone" in the Fall 2027 Navy. Rob Brooks (EMAIL; harness-created) is the guardian of Ella Brooks (Fall 2027 Navy) and Sam Brooks (Spring 2028 Navy); Tanya Brooks and Carlos Garza (harness) are guardians
+#   on the Fall team too. OLD_TEAM is the archived room's team id, NEW_TEAM the active one's.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-chat.yaml
+- assertVisible:
+    id: chat-room-row-${NEW_TEAM}
+    text: ".*Spring 2028.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: chat-archived-heading
+- assertVisible:
+    id: chat-archived-heading
+    text: "Archived"
+- assertVisible:
+    id: chat-room-row-${OLD_TEAM}
+    text: ".*Fall 2027.*"
+- tapOn:
+    id: chat-room-row-${OLD_TEAM}
+- extendedWaitUntil:
+    visible:
+      id: chat-room-title
+    timeout: 15000
+- assertVisible:
+    id: chat-text-.*
+    text: "Great game on Saturday, everyone"
+- assertVisible:
+    id: chat-readonly-bar
+    text: "This season is archived. The chat is read-only."
+- assertNotVisible:
+    id: chat-composer
+- assertNotVisible:
+    id: chat-send
+# RUNNER: via the API: the old room is under archived, still reads, and refuses a post (409); the new room is active.
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: chat-heading
+    timeout: 15000
+- tapOn:
+    id: chat-room-row-${NEW_TEAM}
+- extendedWaitUntil:
+    visible:
+      id: chat-composer
+    timeout: 15000
+- assertNotVisible:
+    id: chat-readonly-bar

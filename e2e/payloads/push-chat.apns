@@ -1,0 +1,4 @@
+{
+  "aps": { "alert": { "title": "Sports", "body": "You have a new update." } },
+  "body": { "v": 1, "chatPostId": "00000000-0000-4000-8000-000000000000" }
+}

@@ -256,7 +256,7 @@ describe("[D19] the staff-alerts ask right after Accept", () => {
     expect(r.api.callsTo("POST", "/v1/consent")[0]?.body).toMatchObject({
       purpose: "staff_notices",
       granted: false,
-      consentWordingVersion: "push.staff_notices.invite.v2",
+      consentWordingVersion: "push.staff_notices.invite.v3",
     });
     expect(r.queryByTestId("admin-accept-waiting")).not.toBeNull();
   });
@@ -269,7 +269,7 @@ describe("[D19] the staff-alerts ask right after Accept", () => {
     expect(r.api.callsTo("POST", "/v1/consent")[0]?.body).toMatchObject({
       purpose: "staff_notices",
       granted: true,
-      consentWordingVersion: "push.staff_notices.invite.v2",
+      consentWordingVersion: "push.staff_notices.invite.v3",
     });
     expect(device.secureStore.get(answeredKey)).toBe("true");
     expect(r.queryByTestId("admin-accept-waiting")).not.toBeNull();

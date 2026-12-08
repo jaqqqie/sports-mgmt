@@ -5,7 +5,7 @@
  *    then, when the role needs MFA, "This role needs a second sign-in step. After an admin confirms you, you'll set it up on this phone."
  *    (`admin-accept-mfa-line`);
  *  - the alerts ask right after Accept describes confirmation and removal only, never teams, and records wording version
- *    `push.staff_notices.invite_org.v1` (R8); a team role keeps `push.staff_notices.invite.v2`;
+ *    `push.staff_notices.invite_org.v1` (R8); a team role keeps `push.staff_notices.invite.v3`;
  *  - the waiting state and the header title are the 006 rules read from the role's data.
  * Ids reused from 006: admin-accept-sentence, admin-accept-role-line, admin-accept-mfa-line, admin-accept-button, admin-accept-waiting,
  * invite-notifications-prompt / -heading / -not-now / -allow.
@@ -198,7 +198,7 @@ describe("[FR-016, R8] the alerts ask after Accept for an org-wide role", () => 
     expect(allText(r)).toMatch(/team/i);
     await press(r, "invite-notifications-not-now");
     expect(r.api.callsTo("POST", "/v1/consent")[0]?.body).toMatchObject({
-      consentWordingVersion: "push.staff_notices.invite.v2",
+      consentWordingVersion: "push.staff_notices.invite.v3",
     });
   });
 

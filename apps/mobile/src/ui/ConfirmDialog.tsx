@@ -22,7 +22,8 @@ const useStyles = makeStyles((t) => ({
 export type ConfirmDialogProps = {
   visible: boolean;
   title: string;
-  message: string;
+  /** Omitted: the title is the whole question. */
+  message?: string;
   confirmLabel: string;
   /** Omitted: an OK-only dialog (a refusal). Android back and dismiss still call `onCancel`. */
   cancelLabel?: string;
@@ -32,6 +33,8 @@ export type ConfirmDialogProps = {
   destructive?: boolean;
   /** The confirm button ignores taps (a write is in flight). */
   confirmDisabled?: boolean;
+  /** A failure line under the words (a retry's reason), announced when it appears; testID `<prefix>-error`. */
+  error?: string | null;
   /** testIDs become `<prefix>-dialog`, `<prefix>-confirm`, `<prefix>-cancel`. Default "confirm". */
   testIDPrefix?: string;
 };
@@ -45,6 +48,7 @@ function DialogBody({
   onCancel,
   destructive,
   confirmDisabled = false,
+  error = null,
   testIDPrefix,
 }: Omit<ConfirmDialogProps, "visible"> & { testIDPrefix: string }) {
   const styles = useStyles();
@@ -60,13 +64,24 @@ function DialogBody({
             ref={wordsRef}
             accessible
             accessibilityRole="alert"
-            accessibilityLabel={`${title}${/[.?!]$/.test(title) ? "" : "."} ${message}`}
+            accessibilityLabel={
+              message === undefined
+                ? title
+                : `${title}${/[.?!]$/.test(title) ? "" : "."} ${message}`
+            }
             style={styles.words}
             testID={`${testIDPrefix}-words`}
           >
             <Heading level="heading">{title}</Heading>
-            <Text variant="body">{message}</Text>
+            {message === undefined ? null : <Text variant="body">{message}</Text>}
           </View>
+          {error ? (
+            <View accessibilityRole="alert" accessibilityLiveRegion="polite">
+              <Text variant="caption" tone="danger" testID={`${testIDPrefix}-error`}>
+                {error}
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.actions}>
             <Button
               label={confirmLabel}

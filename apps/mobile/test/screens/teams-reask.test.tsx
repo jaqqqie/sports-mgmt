@@ -33,8 +33,10 @@ const versionKey = (adult = ALICE) =>
   `${(ADULT_KEYS as Record<string, string>).staffPushPromptVersion}.${adult}`;
 const answeredKey = (adult = ALICE) => `${ADULT_KEYS.staffPushPromptAnswered}.${adult}`;
 const V1 = "push.staff_notices.v1";
-const V2 = "push.staff_notices.v2";
+const V2 = "push.staff_notices.v2"; // still a schedule wording: an adult on it is not asked again
 const INVITE_V2 = "push.staff_notices.invite.v2";
+const V3 = "push.staff_notices.v3";
+const INVITE_V3 = "push.staff_notices.invite.v3";
 const STACK = <View testID="teams-stack" />;
 const openGate = (device = createFakeDevice(), api = newApi()) =>
   renderApp(<TeamsGate>{STACK}</TeamsGate>, { api, device });
@@ -42,14 +44,14 @@ const consentBody = (r: { api: ReturnType<typeof newApi> }) =>
   r.api.callsTo("POST", "/v1/consent")[0]?.body;
 
 const V2_BODY =
-  "We'll tell you on this phone when an admin adds you to a team, changes your position or removes you, and when your team's schedule changes. Alerts never include names or team names. You can turn them off in Account.";
+  "We'll tell you on this phone when an admin adds you to a team, changes your position or removes you, when your team's schedule changes, and when there's a new message in your team's chat. Alerts never include names or team names. You can turn them off in Account.";
 const INVITE_V2_BODY =
-  "We'll tell you on this phone when an admin confirms you, adds you to a team, changes your position or removes you, and when your team's schedule changes. Alerts never include names or team names. You can turn them off in Account.";
+  "We'll tell you on this phone when an admin confirms you, adds you to a team, changes your position or removes you, when your team's schedule changes, and when there's a new message in your team's chat. Alerts never include names or team names. You can turn them off in Account.";
 const HINT_V2 =
-  "Alerts when an admin adds you to a team, changes your position or removes you, and when your team's schedule changes. They never include names.";
+  "Alerts when an admin adds you to a team, changes your position or removes you, when your team's schedule changes, and when there's a new message in your team's chat. They never include names.";
 
 describe("[US4-AS5, research R14] who is asked again", () => {
-  it("an adult with no stored version is asked, even though 006 marked them answered: the v2 text, the v2 heading", async () => {
+  it("an adult with no stored version is asked, even though 006 marked them answered: the v3 text, the v3 heading", async () => {
     const device = createFakeDevice();
     device.secureStore.set(answeredKey(), "true");
     const r = await openGate(device);
@@ -79,6 +81,16 @@ describe("[US4-AS5, research R14] who is asked again", () => {
     expect(r.api.callsTo("POST", "/v1/consent")).toEqual([]);
   });
 
+  it("an adult on v3 or invite.v3 is not asked", async () => {
+    for (const stored of [V3, INVITE_V3]) {
+      const device = createFakeDevice();
+      device.secureStore.set(versionKey(), stored);
+      const r = await openGate(device);
+      expect(r.queryByTestId("teams-notifications-prompt")).toBeNull();
+      expect(r.queryByTestId("teams-stack")).not.toBeNull();
+    }
+  });
+
   it("an adult on invite.v2 is not asked either", async () => {
     const device = createFakeDevice();
     device.secureStore.set(versionKey(), INVITE_V2);
@@ -96,7 +108,7 @@ describe("[US4-AS5, research R14] who is asked again", () => {
 });
 
 describe("[US4-AS5, FR-016] answering the re-ask", () => {
-  it("'Turn on alerts' asks the OS, records staff_notices under push.staff_notices.v2, stores the version, shows the stack; the next open does not ask", async () => {
+  it("'Turn on alerts' asks the OS, records staff_notices under push.staff_notices.v3, stores the version, shows the stack; the next open does not ask", async () => {
     const device = createFakeDevice();
     device.secureStore.set(answeredKey(), "true");
     device.secureStore.set(versionKey(), V1);
@@ -108,15 +120,15 @@ describe("[US4-AS5, FR-016] answering the re-ask", () => {
       channel: "push",
       purpose: "staff_notices",
       granted: true,
-      consentWordingVersion: V2,
+      consentWordingVersion: V3,
     });
-    expect(device.secureStore.get(versionKey())).toBe(V2);
+    expect(device.secureStore.get(versionKey())).toBe(V3);
     expect(r.queryByTestId("teams-stack")).not.toBeNull();
     const again = await openGate(device);
     expect(again.queryByTestId("teams-notifications-prompt")).toBeNull();
   });
 
-  it("'Not now' records a no under v2 without asking the OS, and stores the version too: not asked again", async () => {
+  it("'Not now' records a no under v3 without asking the OS, and stores the version too: not asked again", async () => {
     const device = createFakeDevice();
     device.secureStore.set(versionKey(), V1);
     const r = await openGate(device);
@@ -125,9 +137,9 @@ describe("[US4-AS5, FR-016] answering the re-ask", () => {
     expect(consentBody(r)).toMatchObject({
       purpose: "staff_notices",
       granted: false,
-      consentWordingVersion: V2,
+      consentWordingVersion: V3,
     });
-    expect(device.secureStore.get(versionKey())).toBe(V2);
+    expect(device.secureStore.get(versionKey())).toBe(V3);
     expect(r.queryByTestId("teams-stack")).not.toBeNull();
     const again = await openGate(device);
     expect(again.queryByTestId("teams-notifications-prompt")).toBeNull();
@@ -136,7 +148,7 @@ describe("[US4-AS5, FR-016] answering the re-ask", () => {
   it("a failed 'Turn on alerts' stays on the prompt and stores no version, so the next open asks again (a good answer on another phone stores it)", async () => {
     const good = createFakeDevice();
     await press(await openGate(good), "teams-notifications-allow");
-    expect(good.secureStore.get(versionKey())).toBe(V2);
+    expect(good.secureStore.get(versionKey())).toBe(V3);
     const device = createFakeDevice();
     const r = await openGate(device);
     r.api.fail("POST", "/v1/consent", { status: 500, code: "internal" });
@@ -157,28 +169,28 @@ describe("[plan gate Q2] the invite ask", () => {
     }).then((r) => ({ r, onDone, device }));
   };
 
-  it("says the invite v2 text", async () => {
+  it("says the invite v3 text", async () => {
     const { r } = await openInvite();
     expect(allText(r)).toContain(INVITE_V2_BODY);
   });
 
-  it("'Turn on alerts' records push.staff_notices.invite.v2 and stores it; 'Not now' records a no under it and stores it too", async () => {
+  it("'Turn on alerts' records push.staff_notices.invite.v3 and stores it; 'Not now' records a no under it and stores it too", async () => {
     const yes = await openInvite();
     await press(yes.r, "invite-notifications-allow");
     expect(consentBody(yes.r)).toMatchObject({
       purpose: "staff_notices",
       granted: true,
-      consentWordingVersion: INVITE_V2,
+      consentWordingVersion: INVITE_V3,
     });
-    expect(yes.device.secureStore.get(versionKey())).toBe(INVITE_V2);
+    expect(yes.device.secureStore.get(versionKey())).toBe(INVITE_V3);
     expect(yes.onDone).toHaveBeenCalledTimes(1);
     const no = await openInvite();
     await press(no.r, "invite-notifications-not-now");
-    expect(consentBody(no.r)).toMatchObject({ granted: false, consentWordingVersion: INVITE_V2 });
-    expect(no.device.secureStore.get(versionKey())).toBe(INVITE_V2);
+    expect(consentBody(no.r)).toMatchObject({ granted: false, consentWordingVersion: INVITE_V3 });
+    expect(no.device.secureStore.get(versionKey())).toBe(INVITE_V3);
   });
 
-  it("after the invite ask the Teams tab does not ask again (invite.v2 is a schedule wording)", async () => {
+  it("after the invite ask the Teams tab does not ask again (invite.v3 is a schedule wording)", async () => {
     const { device, r } = await openInvite();
     await press(r, "invite-notifications-allow");
     const teams = await openGate(device);
@@ -218,22 +230,22 @@ describe("[plan gate Q2] the Account switch", () => {
     );
   });
 
-  it("turning it on records staff_notices under push.staff_notices.v2", async () => {
+  it("turning it on records staff_notices under push.staff_notices.v3", async () => {
     const r = await openAccount();
     await press(r, "account-staff-notifications-switch");
     expect(r.api.callsTo("POST", "/v1/consent").at(-1)?.body).toMatchObject({
       purpose: "staff_notices",
       granted: true,
-      consentWordingVersion: V2,
+      consentWordingVersion: V3,
     });
   });
 
-  it("turning it on stores push.staff_notices.v2 as the answered version, and the Teams tab then doesn't ask", async () => {
+  it("turning it on stores push.staff_notices.v3 as the answered version, and the Teams tab then doesn't ask", async () => {
     const device = createFakeDevice();
     const r = await openAccount(device);
     expect(device.secureStore.get(versionKey())).toBeNull();
     await press(r, "account-staff-notifications-switch");
-    expect(device.secureStore.get(versionKey())).toBe(V2);
+    expect(device.secureStore.get(versionKey())).toBe(V3);
     const gate = await openGate(device);
     expect(gate.queryByTestId("teams-notifications-prompt")).toBeNull();
     expect(gate.queryByTestId("teams-stack")).not.toBeNull();
@@ -246,7 +258,7 @@ describe("[plan gate Q2] the Account switch", () => {
     device.secureStore.set(versionKey(), V1);
     await press(r, "account-staff-notifications-switch");
     expect(r.api.callsTo("POST", "/v1/consent").at(-1)?.body).toMatchObject({ granted: false });
-    expect(device.secureStore.get(versionKey())).toBe(V2);
+    expect(device.secureStore.get(versionKey())).toBe(V3);
     const gate = await openGate(device);
     expect(gate.queryByTestId("teams-notifications-prompt")).toBeNull();
   });

@@ -202,7 +202,9 @@ export async function request<T = void>(
     if (parsed.success) {
       code = parsed.data.error.code;
       fields = parsed.data.error.fields;
-      conflict = parsed.data.error.conflict;
+      const c = parsed.data.error.conflict;
+      // `changedAt` is null when the server doesn't know when (a chat edit conflict): the banners read "a moment ago", as for a conflict with no body.
+      conflict = c && { ...c, changedAt: c.changedAt ?? new Date().toISOString() };
       teamCount = parsed.data.error.teamCount;
       staffCount = parsed.data.error.staffCount;
       registrationCount = parsed.data.error.registrationCount;

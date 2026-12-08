@@ -7,7 +7,11 @@
  * Contract: specs/007-office-staff/contracts/api.md §1, §2, §3; data-model §3.1, §3.2, §4, §5.
  */
 import { randomUUID } from "node:crypto";
-import { NoticesResponse, STAFF_PUSH_BODIES } from "@sm/contracts";
+import {
+  NoticesResponse,
+  STAFF_PUSH_BODIES,
+  STAFF_PUSH_CONSENT_WORDING_VERSION,
+} from "@sm/contracts";
 import { orgActivitySentence } from "@sm/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
@@ -219,7 +223,7 @@ describe("[US4-3, FR-012, R4] Remove as <role>", () => {
       channel: "push",
       purpose: "staff_notices",
       granted: true,
-      consentWordingVersion: "push.staff_notices.v2",
+      consentWordingVersion: STAFF_PUSH_CONSENT_WORDING_VERSION,
     });
     expect(c.status, JSON.stringify(c.body)).toBe(204);
     await w.runDispatcher();

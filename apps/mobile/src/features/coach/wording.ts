@@ -47,10 +47,10 @@ export const COACH_TEAM = {
   changed: "Your place on this team changed. Here's what's current.",
 } as const;
 
-/** The alerts ask right after Accept (wording version `push.staff_notices.invite.v2`). */
+/** The alerts ask right after Accept (wording version `push.staff_notices.invite.v3`). */
 export const INVITE_ALERTS_PROMPT = {
   title: "Want a heads-up when an admin confirms you?",
-  body: "We'll tell you on this phone when an admin confirms you, adds you to a team, changes your position or removes you, and when your team's schedule changes. Alerts never include names or team names. You can turn them off in Account.",
+  body: "We'll tell you on this phone when an admin confirms you, adds you to a team, changes your position or removes you, when your team's schedule changes, and when there's a new message in your team's chat. Alerts never include names or team names. You can turn them off in Account.",
 } as const;
 
 /** The alerts ask right after Accept of an org-wide role (wording version `push.staff_notices.invite_org.v1`, 007): no teams. */
@@ -59,10 +59,10 @@ export const INVITE_ORG_ALERTS_PROMPT = {
   body: "We'll tell you on this phone when an admin confirms you or removes you. Alerts never include names. You can turn them off in Account.",
 } as const;
 
-/** The alerts ask on the first Teams-tab open (wording version `push.staff_notices.v2`). */
+/** The alerts ask on the first Teams-tab open (wording version `push.staff_notices.v3`). */
 export const TEAMS_PROMPT = {
   title: "Get alerts about your teams?",
-  body: "We'll tell you on this phone when an admin adds you to a team, changes your position or removes you, and when your team's schedule changes. Alerts never include names or team names. You can turn them off in Account.",
+  body: "We'll tell you on this phone when an admin adds you to a team, changes your position or removes you, when your team's schedule changes, and when there's a new message in your team's chat. Alerts never include names or team names. You can turn them off in Account.",
   allow: "Turn on alerts",
   notNow: "Not now",
 } as const;
@@ -76,5 +76,5 @@ export const ALERTS_PROMPT = {
 export const ACCOUNT = {
   staffNotices: "Team notifications on this phone",
   staffNoticesHint:
-    "Alerts when an admin adds you to a team, changes your position or removes you, and when your team's schedule changes. They never include names.",
+    "Alerts when an admin adds you to a team, changes your position or removes you, when your team's schedule changes, and when there's a new message in your team's chat. They never include names.",
 } as const;

@@ -26,6 +26,27 @@ interface Row {
   st_coach_team: boolean | null;
   st_child_id: string | null;
   st_event_exists: boolean | null;
+  chat_report_id: string | null;
+  chat_report_holder: boolean;
+}
+
+/** 012: the four chat kinds; only the first has a target (the report page), and only for a holder of chat_reports.manage. */
+const CHAT_REPORT_KINDS: ReadonlySet<string> = new Set([
+  "admin_chat_post_reported",
+  "chat_report_closed",
+  "staff_chat_report_closed",
+  "admin_chat_report_closed",
+]);
+
+function chatReportTarget(r: Row): NoticeItem["target"] {
+  if (
+    r.kind === "admin_chat_post_reported" &&
+    r.chat_report_id &&
+    r.organization_id &&
+    r.chat_report_holder
+  )
+    return { type: "chat_report", organizationId: r.organization_id, reportId: r.chat_report_id };
+  return { type: "none" };
 }
 
 /** 011: the eight schedule kinds; their target comes from app.schedule_notice_target (research R17). */
@@ -81,8 +102,10 @@ function staffTarget(r: Row): NoticeItem["target"] {
 function toItem(r: Row): NoticeItem {
   // The target is computed now, so a notice about a child I lost opens nothing (spec: navigation, last bullet).
   let target: NoticeItem["target"] = { type: "none" };
-  // The schedule branch is first: a staff schedule notice carries organization_id (would read as admin_org).
-  if (SCHEDULE_KINDS.has(r.kind)) target = scheduleTarget(r);
+  // The chat branch is first: an admin_chat_post_reported notice carries organization_id (would read as admin_org).
+  if (CHAT_REPORT_KINDS.has(r.kind)) target = chatReportTarget(r);
+  // The schedule branch is next: a staff schedule notice carries organization_id (would read as admin_org).
+  else if (SCHEDULE_KINDS.has(r.kind)) target = scheduleTarget(r);
   else if (STAFF_KINDS.has(r.kind)) target = staffTarget(r);
   else if (r.confirmable && r.invite_id)
     target = { type: "confirm_acceptance", inviteId: r.invite_id };
@@ -130,7 +153,8 @@ const columns = (tx: Tx) => tx`
      and app.admin_invite_awaiting_for_me(n.admin_invite_id),
      false) as admin_confirmable,
   -- 006: the staff notice's team, and whether I may still open it (a team of mine now, ended or archived: no).
-  n.team_id, n.urgent, n.team_event_id,
+  n.team_id, n.urgent, n.team_event_id, n.chat_report_id,
+  coalesce(n.organization_id in (select authz.my_org_ids_holding('chat_reports.manage'::app.permission_key)), false) as chat_report_holder,
   st.coach_team as st_coach_team, st.child_id as st_child_id, st.event_exists as st_event_exists,
   coalesce(n.team_id in (select authz.my_team_ids_with('own_teams.read'::app.permission_key)), false) as in_my_team,
   (select count(*)::int from authz.my_team_ids_with('own_teams.read'::app.permission_key)) as my_teams_count`;

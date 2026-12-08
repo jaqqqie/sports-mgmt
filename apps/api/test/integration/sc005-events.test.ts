@@ -6,11 +6,21 @@
  * Reading of §3.13 used here (flagged in the stage-4 report): `invite_accepted` goes to the active guardians other than the
  * managing guardian (who gets `acceptance_awaiting_confirmation`) and other than the actor.
  */
-import { CreateInviteResponse, NoticesResponse, PushMessage } from "@sm/contracts";
+import {
+  CreateInviteResponse,
+  NoticesResponse,
+  PUSH_CONSENT_WORDING_VERSION,
+  PushMessage,
+} from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import { parsed, tokenFromInviteUrl, yearsAgo } from "./_util.js";
 import { createWorld } from "./setup.js";
+
+/** 012: a message's data is a notice's or a chat post's; these tests read notices only. */
+function noticeIdOf(m: { data: object }): string | undefined {
+  return "noticeId" in m.data ? (m.data.noticeId as string) : undefined;
+}
 
 let w: World;
 beforeAll(async () => {
@@ -33,7 +43,7 @@ async function scene(tag: string): Promise<Cast> {
     const res = await who.put(`/v1/push-registrations/${who.installationId}`, {
       expoPushToken: who.pushToken,
       platform: "ios",
-      consentWordingVersion: "push.guardian_notices.v1",
+      consentWordingVersion: PUSH_CONSENT_WORDING_VERSION,
     });
     expect(res.status).toBe(204);
   }
@@ -229,7 +239,13 @@ describe("[SC-005] each FR-024 event: one audit entry, the intended notices, one
 
     // pushes: one message per notice per registered phone, no more, and nothing personal in them
     const expectedIds = Object.values(newIds).flat().sort();
-    const sentIds = w.push.messages.map((m) => PushMessage.parse(m).data.noticeId).sort();
+    // Only this world's phones: every world's dispatcher claims any queued row in the shared DB, so a file running
+    // beside this one can hand this world's fake sender a push for its own adults (seen in 012's full run).
+    const mine = new Set([s.a.pushToken, s.b.pushToken, s.c.pushToken]);
+    const sentIds = w.push.messages
+      .filter((m) => mine.has(m.to))
+      .map((m) => noticeIdOf(PushMessage.parse(m)))
+      .sort();
     expect(sentIds).toEqual(expectedIds);
     const tokenOf: Record<string, string> = {
       a: s.a.pushToken,
@@ -238,7 +254,7 @@ describe("[SC-005] each FR-024 event: one audit entry, the intended notices, one
     };
     for (const [label, ids] of Object.entries(newIds)) {
       for (const id of ids)
-        expect(w.push.messages.filter((m) => m.data.noticeId === id).map((m) => m.to)).toEqual([
+        expect(w.push.messages.filter((m) => noticeIdOf(m) === id).map((m) => m.to)).toEqual([
           tokenOf[label],
         ]);
     }

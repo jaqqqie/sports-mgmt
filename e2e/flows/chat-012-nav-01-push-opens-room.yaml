@@ -1,0 +1,82 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-AS8, nav] a chat push opens the room at that post, and Back returns to the Chat root"
+tags: [chat, nav, us1]
+---
+# Covers: [US1-AS8] tapping a chat push ({ v: 1, chatPostId } under "body", e2e/payloads/push-chat.apns) opens the room at that post, with the stack [Chat root, room]; Back returns to the Chat root, not to Kids.
+#   The notification permission comes from the Chat tab's guardian ask: "Allow" there brings iOS's own dialog. The simulator cannot register for Expo push (no projectId), so the ask may end in its error line; the flow
+#   then answers "Not now". The banner tap is the one step UNCONFIRMED until the first run (001 research S2: Maestro cannot always drive a banner; the fallback is the jest test of pushTargetFromResponse, T029).
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (harness; head coach) of Navy posted three messages: "Welcome to the
+#   Navy chat", "Thursday's practice moves to Field 4" (POST_ID) and "Snacks are covered this week". Rob Brooks (EMAIL; harness-created) is the guardian of Ella Brooks, and Carlos Garza (harness) of Mateo Garza, both on Navy.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- tapOn:
+    id: tab-chat
+- extendedWaitUntil:
+    visible:
+      id: "chat-heading|chat-guardian-heading"
+    timeout: 20000
+- runFlow:
+    when:
+      visible:
+        id: chat-guardian-heading
+    commands:
+      - tapOn:
+          id: chat-guardian-allow
+      - runFlow:
+          when:
+            visible: "Allow"
+          commands:
+            - tapOn: "Allow"
+      - extendedWaitUntil:
+          visible:
+            id: "chat-heading|chat-guardian-error"
+          timeout: 15000
+      - runFlow:
+          when:
+            visible:
+              id: chat-guardian-heading
+          commands:
+            - tapOn:
+                id: chat-guardian-not-now
+- extendedWaitUntil:
+    visible:
+      id: chat-heading
+    timeout: 15000
+- tapOn:
+    id: tab-kids
+- extendedWaitUntil:
+    visible:
+      id: "kids-title|kids-empty"
+    timeout: 15000
+- pressKey: home
+# RUNNER: via simctl: xcrun simctl push with e2e/payloads/push-chat.apns, its chatPostId set to POST_ID.
+# The banner is SpringBoard's and is gone by the time this segment starts; pulling down from the top shows the lock screen with the push on it, and a tap at its place slides it aside and a second tap on "Open" opens it
+# (Maestro's text tap does not land on a lock-screen notification).
+- swipe:
+    start: 30%,1%
+    end: 30%,75%
+    duration: 600
+- tapOn:
+    point: "50%,81%"
+# on the lock screen the first tap slides the entry aside and shows "Open"
+- tapOn:
+    point: "15%,81%"
+- extendedWaitUntil:
+    visible:
+      id: chat-room-title
+    timeout: 30000
+- assertVisible:
+    id: chat-post-${POST_ID}
+- assertVisible:
+    id: chat-text-${POST_ID}
+    text: "Thursday's practice moves to Field 4"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: chat-heading
+    timeout: 15000
+- assertNotVisible:
+    id: chat-room-title

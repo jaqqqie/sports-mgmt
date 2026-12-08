@@ -14,7 +14,7 @@
 -- factor, boundary (7 days - 1 s is fresh; 7 days + 1 s is not), jon (no factor), a revoked session (US3-4), plus the
 -- non-admins olga and kim (removed, with a factor and a fresh check still in place). Control rows prove the gate opens.
 begin;
-select plan(355);
+select plan(356);
 
 select tests.seed_world_or_diag();
 
@@ -151,8 +151,9 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                                                'assign_staff','set_staff_position','unassign_staff','remove_staff','step_down','remove_person_from_staff',
                                                'open_registration','close_registration','set_registration_close_date','place_registration','remove_registration',
                                                'set_registration_team','add_registrations_to_team',
-                                               'add_team_events','schedule_event_open')$$),
-  '<none>', '[SC-005, FR-006] no other app function demands the MFA gate (the five registration commands are gated in 080 section 5, the two roster commands in section 6 below, the four schedule commands in section 7: add_team_events and schedule_event_open, which change, cancel and delete call): the table covers every function that does (a new admin command must be added here)');
+                                               'add_team_events','schedule_event_open',
+                                               'send_chat_post','remove_chat_post','close_chat_report')$$),
+  '<none>', '[SC-005, FR-006] no other app function demands the MFA gate (the five registration commands are gated in 080 section 5, the two roster commands in section 6 below, the four schedule commands in section 7: add_team_events and schedule_event_open, which change, cancel and delete call; 012: send_chat_post, remove_chat_post and close_chat_report are gated in 096): the table covers every function that does (a new admin command must be added here)');
 select is(tests.qrows($$select n from unnest(array['create_admin_invite','reshare_admin_invite','revoke_admin_invite','get_admin_acceptance',
                            'confirm_admin_acceptance','reject_admin_acceptance','remove_admin','leave_org','reset_admin_mfa']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = n
@@ -347,6 +348,9 @@ select is(tests.q_as('hal', $$select count(*) from app.team_event$$) || '/' || t
   '[FR-008, 011 §2.8] the team_event policy goes through authz.my_org_ids_with (an admin without a fresh check reads zero rows, not an error)');
 select is(tests.qrows($$select c.relname || ':' || pol.polname from pg_policy pol join pg_class c on c.oid = pol.polrelid
                          where c.relname = 'team_event' and c.relnamespace = 'app'::regnamespace and pg_get_expr(pol.polqual, pol.polrelid) !~ 'my_org_ids_with'$$), '<none>', '[SC-005, 011 §2.8] team_event_select reads only through authz.my_org_ids_with(''schedules.read'')');
+
+select is(tests.qrows($$select key::text || ':' || needs_mfa::text from app.permission where key::text in ('team_chats.read', 'team_chats.moderate', 'chat_reports.manage', 'own_team_chat.participate', 'own_team_chat.moderate')$$),
+  tests.srt('team_chats.read:true', 'team_chats.moderate:true', 'chat_reports.manage:true', 'own_team_chat.participate:false', 'own_team_chat.moderate:false'), '[012 P58, §2.2] the three admin chat permissions need the second step; the two own_team_chat ones do not');
 
 select * from finish();
 rollback;

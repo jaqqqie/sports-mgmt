@@ -8,6 +8,7 @@ import { createApp } from "../../src/app.js";
 import { loadConfig } from "../../src/config.js";
 import { buildAasa } from "../../src/links/aasa.js";
 import { buildAssetLinks } from "../../src/links/assetlinks.js";
+import type { ChatLive } from "../../src/live/chat-live.js";
 import { createLogger } from "../../src/middleware/logging.js";
 import { createRateLimiter } from "../../src/middleware/rate-limit.js";
 
@@ -55,6 +56,13 @@ describe("buildAssetLinks [contracts/links.md]", () => {
   });
 });
 
+const noChatLive: ChatLive = {
+  open: () => ({ onMessage: async () => {}, onClose: async () => {} }),
+  onNotify: () => {},
+  stop: async () => {},
+  size: () => 0,
+};
+
 describe("the link host routes", () => {
   const config = loadConfig({
     NODE_ENV: "test",
@@ -88,6 +96,7 @@ describe("the link host routes", () => {
     kickDispatcher: () => {},
     logWrite: () => {},
     logger: createLogger({ write: () => {} }, "silent"),
+    chatLive: noChatLive,
   });
 
   it("serves both documents with the 002 content, unauthenticated", async () => {

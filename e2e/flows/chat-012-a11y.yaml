@@ -1,0 +1,94 @@
+appId: com.example.sportsmgmt.e2e
+name: "[a11y, SC-005] the Chat list, the room, the composer near 1,000 characters, the menu and room info in dark mode and at the largest content size"
+tags: [chat, a11y]
+---
+# Covers: Principle XI: the Chat screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE): the list with a mention and a grey count, the room (a reply with a quote, an
+#   edited post, a removed post, a mention, a reaction chip), the composer at 940 characters ("60 left"), the long-press menu and room info. Screenshots are kept in the run's debug output for the manual contrast and clipping look.
+#   The recorded VoiceOver pass stays release blocker 28(b).
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (EMAIL; head coach) and Kendra Price (harness; assistant) of Navy; Rob Brooks (harness)
+#   is the guardian of Ella Brooks, Tanya Brooks (harness) the second guardian, Carlos Garza (harness) of Mateo Garza, all on Navy. The room has Rob's question (OTHERS_POST), Carlos's edited offer, Luis's quoted reply with a 👍 from Rob,
+#   Kendra's post mentioning Luis and Tanya's removed post. LONG_TEXT is 940 characters of ordinary words.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-chat.yaml
+- extendedWaitUntil:
+    visible:
+      id: chat-list
+    timeout: 15000
+- takeScreenshot: a11y-chat-list
+- tapOn:
+    id: chat-room-row-.*
+- extendedWaitUntil:
+    visible:
+      id: chat-posts
+    timeout: 15000
+- takeScreenshot: a11y-chat-room
+# the menu on another adult's post
+- scrollUntilVisible:
+    direction: UP
+    timeout: 60000
+    speed: 90
+    element:
+      id: chat-post-${OTHERS_POST}
+- longPressOn:
+    id: chat-post-${OTHERS_POST}
+- extendedWaitUntil:
+    visible:
+      id: chat-menu
+    timeout: 10000
+- takeScreenshot: a11y-chat-menu
+# At the largest text the menu is taller than the sheet and scrolls; at the normal size it fits and a swipe would land on the dimmed area and close it.
+- runFlow:
+    when:
+      notVisible:
+        id: chat-menu-report
+    commands:
+      - scrollUntilVisible:
+          centerElement: false
+          timeout: 60000
+          speed: 90
+          element:
+            id: chat-menu-report
+- tapOn:
+    id: chat-menu-close
+# the composer near the limit
+- tapOn:
+    id: chat-composer
+- inputText: ${LONG_TEXT}
+- extendedWaitUntil:
+    visible:
+      id: chat-counter
+      text: "[0-9]+ left"
+    timeout: 10000
+- takeScreenshot: a11y-chat-composer-counter
+- eraseText: 1000
+# room info
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- tapOn:
+    id: chat-room-title
+- extendedWaitUntil:
+    visible:
+      id: chat-info-heading
+    timeout: 10000
+- takeScreenshot: a11y-chat-room-info
+- runFlow:
+    when:
+      notVisible:
+        id: chat-info-mute
+    commands:
+      - scrollUntilVisible:
+          centerElement: false
+          timeout: 60000
+          speed: 90
+          element:
+            id: chat-info-mute
+- takeScreenshot: a11y-chat-room-info-end
+- tapOn:
+    id: chat-info-close
+- assertVisible:
+    id: chat-room-title

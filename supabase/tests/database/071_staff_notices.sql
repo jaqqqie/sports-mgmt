@@ -5,7 +5,7 @@
 -- The world is tests.seed_world_or_diag() including tests.seed_staff() (data-model 006 §11). olga, fay and jon (001 / 002 personas with a profile and no Chargers role)
 -- are the people invited. Source: data-model 006 §3.8; contracts "Notices" and "Push"; spec FR-025.
 begin;
-select plan(83);
+select plan(85);
 
 select tests.seed_world_or_diag();
 
@@ -144,12 +144,14 @@ select is(tests.q($$select app.notice_purpose('child_updated')::text || '/' || a
 select is(tests.err_as('luis', $$select app.record_consent_for(tests.installation('luis'), 'staff_notices', true, 'push.staff_notices.v1')$$), 'none', '[FR-025, ADR 0009] the Teams-tab ask is recorded');
 select is(tests.err_as('luis', $$select app.record_consent_for(tests.installation('luis', 2), 'staff_notices', true, 'push.staff_notices.invite.v1')$$), 'none', '[FR-025] so is the ask on the invite acceptance screen');
 select is(tests.err_as('luis', $$select app.record_consent_for(tests.installation('luis'), 'staff_notices', true, 'push.admin_notices.v1')$$), 'SM009', '[ADR 0009] another purpose''s wording is refused (SM009)');
-select is(tests.err_as('luis', $$select app.record_consent_for(tests.installation('luis'), 'staff_notices', true, 'push.staff_notices.v3')$$), 'SM009', '[ADR 0009] an unknown version is refused (SM009)');
+select is(tests.err_as('luis', $$select app.record_consent_for(tests.installation('luis'), 'staff_notices', true, 'push.staff_notices.v4')$$), 'SM009', '[ADR 0009] an unknown version is refused (SM009)');
 select is(tests.err_as('luis', $$select app.record_consent_for(tests.installation('luis'), 'admin_notices', true, 'push.staff_notices.v1')$$), 'SM009', '[ADR 0009] and a staff wording does not record an admin consent (SM009)');
 select is(tests.q($$select string_agg(purpose::text || ':' || granted::text || ':' || wording_version, ',' order by id) from app.consent_event where adult_id = tests.uid('luis')$$),
   'staff_notices:true:push.staff_notices.v1,staff_notices:true:push.staff_notices.invite.v1', '[Principle VII] append-only, per purpose, with the wording version');
 select is(tests.rb('', format('tests.err_as(%L, %L)', 'luis', $q$select app.record_consent_for(tests.installation('luis'), 'staff_notices', true, 'push.staff_notices.v2')$q$)), 'none', '[FR-016, 011 §3.5] the Teams-tab re-ask wording v2 is recorded');
 select is(tests.rb('', format('tests.err_as(%L, %L)', 'luis', $q$select app.record_consent_for(tests.installation('luis', 2), 'staff_notices', true, 'push.staff_notices.invite.v2')$q$)), 'none', '[FR-016, plan gate Q2] ... and so is the invite ask''s v2');
+select is(tests.rb('', format('tests.err_as(%L, %L)', 'luis', $q$select app.record_consent_for(tests.installation('luis'), 'staff_notices', true, 'push.staff_notices.v3')$q$)), 'none', '[012 R6, P47] the chat wording v3 is recorded');
+select is(tests.rb('', format('tests.err_as(%L, %L)', 'luis', $q$select app.record_consent_for(tests.installation('luis', 2), 'staff_notices', true, 'push.staff_notices.invite.v3')$q$)), 'none', '[012 R6, P47] ... and so is the invite ask''s v3');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- H. Push: one outbox row per registration; the dispatcher checks the consent of the notice's own purpose, per phone
@@ -195,7 +197,7 @@ select is(tests.qrows_as('api_service', $$select expo_push_token from app.dispat
 select is(tests.qrows($$select status from tests.new_outbox() where recipient = 'ida'$$), tests.srt('skipped_no_consent', 'skipped_no_consent'), '[Principle VII] skipped_no_consent');
 select is(tests.err_as('hal', $$select * from app.dispatch_claim(10)$$) || '/' || tests.err_as('anon', $$select * from app.dispatch_claim(10)$$), '42501/42501', '[data-model §1] still api_service only');
 select is(tests.q($$select pg_get_function_result('app.dispatch_claim(integer)'::regprocedure)$$),
-  'TABLE(outbox_id bigint, expo_push_token text, notice_id uuid, consent_granted boolean, notice_kind app.notice_kind, urgent boolean)', '[§3.8, 011 §3.5] the claim''s result gains notice_kind, so the API picks the push body, and urgent');
+  'TABLE(outbox_id bigint, expo_push_token text, notice_id uuid, consent_granted boolean, notice_kind app.notice_kind, urgent boolean, chat_post_id uuid)', '[§3.8, 011 §3.5] the claim''s result gains notice_kind, so the API picks the push body, and urgent');
 select is(tests.q($$select has_function_privilege('api_service', 'app.dispatch_claim(integer)', 'EXECUTE')::text || '/' || has_function_privilege('authenticated', 'app.dispatch_claim(integer)', 'EXECUTE')::text$$), 'true/false',
   '[§1, §3.8] re-created with the same grants: api_service only');
 select is(tests.q($$select count(*) from app.push_outbox o join app.notice n on n.id = o.notice_id where n.kind::text like 'staff\_%' and n.recipient_adult_id in (tests.uid('luis'), tests.uid('kendra'), tests.uid('ray'), tests.uid('hal'))$$), '0',

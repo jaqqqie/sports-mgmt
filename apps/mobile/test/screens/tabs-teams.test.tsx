@@ -44,7 +44,9 @@ describe("[FR-019] the Teams tab", () => {
   it("a coach (a team, no admin role): Kids, Teams, Activity, Account, with no Admin tab", async () => {
     captured.length = 0;
     await renderApp(<TabsLayout />, { api: newApi({ me: coachMe(1) }) });
-    expect(names()).toEqual(["kids", "teams", "activity", "account", "admin"]); // routes, in order
+    // routes, in order; Chat (012) is declared between Teams and Activity but hidden: the fake answers 404 to the badge read (P116)
+    expect(names()).toEqual(["kids", "teams", "chat", "activity", "account", "admin"]);
+    expect(shown("chat")).toBe(false);
     expect(["kids", "teams", "activity", "account"].every(shown)).toBe(true);
     expect(shown("admin")).toBe(false);
     expect(tab("teams")?.options).toMatchObject({
@@ -58,7 +60,7 @@ describe("[FR-019] the Teams tab", () => {
   it("[US3-2] an admin who also coaches (Marcus) sees all five tabs: Kids, Teams, Activity, Account, Admin", async () => {
     captured.length = 0;
     await renderApp(<TabsLayout />, { api: newApi({ me: coachMe(1, 1) }) });
-    expect(names()).toEqual(["kids", "teams", "activity", "account", "admin"]);
+    expect(names()).toEqual(["kids", "teams", "chat", "activity", "account", "admin"]);
     expect(["kids", "teams", "activity", "account", "admin"].filter(shown)).toEqual([
       "kids",
       "teams",

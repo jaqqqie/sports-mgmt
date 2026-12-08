@@ -27,11 +27,21 @@ export function pushBodyFor(kind: NoticeKind): (typeof PUSH_BODIES)[number] {
     : PUSH_BODY;
 }
 
-/** What the phone receives in `data`. Exactly `{ v: 1, noticeId }`. */
-export const PushData = z.strictObject({
+/** What the phone receives in `data` for a notice. Exactly `{ v: 1, noticeId }`. */
+export const NoticePushData = z.strictObject({
   v: z.literal(1),
   noticeId: z.uuid(),
 });
+export type NoticePushData = z.infer<typeof NoticePushData>;
+
+/** 012: what the phone receives for a chat post. Exactly `{ v: 1, chatPostId }`. */
+export const ChatPushData = z.strictObject({
+  v: z.literal(1),
+  chatPostId: z.uuid(),
+});
+export type ChatPushData = z.infer<typeof ChatPushData>;
+
+export const PushData = z.union([NoticePushData, ChatPushData]);
 export type PushData = z.infer<typeof PushData>;
 
 /**

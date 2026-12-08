@@ -23,6 +23,7 @@ describe("[US1-9] the tab bar", () => {
     expect([...new Set(captured.map((c) => c.name))]).toEqual([
       "kids",
       "teams",
+      "chat",
       "activity",
       "account",
       "admin",

@@ -3,7 +3,7 @@
  * ADR 0008/0009). Tests-first: `./setup.js`, the dispatcher and the routes do not exist yet.
  * The fake sender stands in for Expo (PUSH_SENDER=fake); `w.runDispatcher()` / `w.runReceiptCheck()` run one pass.
  */
-import { NoticesResponse, PushMessage } from "@sm/contracts";
+import { NoticesResponse, PUSH_CONSENT_WORDING_VERSION, PushMessage } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import { expectError, parsed } from "./_util.js";
@@ -17,7 +17,7 @@ afterAll(async () => {
   await w.close();
 });
 
-const WORDING = "push.guardian_notices.v1";
+const WORDING = PUSH_CONSENT_WORDING_VERSION;
 
 async function register(a: Actor, consent = true) {
   const res = await a.put(`/v1/push-registrations/${a.installationId}`, {

@@ -1,5 +1,6 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
+import { clearDrafts } from "@/features/chat/drafts";
 import { getSecure, SECURE_KEYS, setSecure } from "./secure-storage";
 import { getAuth } from "./supabase";
 
@@ -67,11 +68,13 @@ export async function signOut(scope: SignOutScope, before?: () => Promise<void>)
   }
   const { error } = await getAuth().signOut({ scope });
   if (error && scope === "global") throw error;
+  clearDrafts();
 }
 
 /** Called by the API client after a 401 that a refresh did not fix: local sign-out, back to sign-in. */
 export async function sessionExpired(): Promise<void> {
   await getAuth().signOut({ scope: "local" });
+  clearDrafts();
 }
 
 /** FR-005: a session unused for more than this is ended on the phone. */
@@ -98,6 +101,7 @@ export async function enforceInactivityLimit(now: number = Date.now()): Promise<
   const last = raw === null ? null : Number.parseInt(raw, 10);
   if (last !== null && Number.isFinite(last) && isInactiveTooLong(last, now)) {
     await getAuth().signOut({ scope: "local" });
+    clearDrafts();
     return true;
   }
   if (raw === null) await touchLastActive(now);

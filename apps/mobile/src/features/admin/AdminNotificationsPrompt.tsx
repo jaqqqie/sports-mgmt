@@ -62,7 +62,7 @@ export function AdminNotificationsPrompt({ onDone }: { onDone: () => void }) {
       </Heading>
       <Text variant="body">
         {available
-          ? "We'll tell you when admins are invited, join, leave, or change their second sign-in step. Notifications never include names. They only say there's an update, and you open the app to read it. You can change this any time in Account."
+          ? "We'll tell you when admins are invited, join, leave, or change their second sign-in step, and when there's a new message in a team chat you've posted in. Notifications never include names. They only say there's an update, and you open the app to read it. You can change this any time in Account."
           : "Notifications aren't available in this build. Admin updates still appear in the Activity tab."}
       </Text>
       {failed ? (

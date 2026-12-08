@@ -196,8 +196,8 @@ select is(tests.q($$select count(*) from audit.entry where (action like 'staff.%
 
 
 -- 011: role payloads (data-model 011 §2.4)
-select is(tests.q($$select (after -> 'positionPermissions') = '{"head":["own_team_practices.manage"],"assistant":[]}'::jsonb from audit.entry where action = 'role.changed' and after ->> 'key' = 'coach' order by id desc limit 1$$), 'true',
-  '[011 §2.4] the coach''s newest role.changed entry carries positionPermissions (head: the practice permission, assistant: none)');
+select is(tests.q($$select (after -> 'positionPermissions') = '{"head":["own_team_practices.manage","own_team_chat.moderate"],"assistant":[]}'::jsonb from audit.entry where action = 'role.changed' and after ->> 'key' = 'coach' order by id desc limit 1$$), 'true',
+  '[011 §2.4] the coach''s newest role.changed entry carries positionPermissions (head: the practice permission and own_team_chat.moderate, assistant: none; the entry of migration 71 is the newest, 012 §2.4)');
 select is(tests.q($$select count(*) from audit.entry where action = 'role.changed' and after ->> 'key' in ('org_admin', 'registrar', 'treasurer', 'league_admin') and after ? 'positionPermissions'$$), '0',
   '[011 §2.4] roles without position permissions keep a byte-identical payload: no positionPermissions key');
 

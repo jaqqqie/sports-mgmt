@@ -9,7 +9,11 @@ import { ERROR_MESSAGES, mapDbError } from "../db/errors.js";
  * `error.conflict`. 004 sends the current season page; 007's staff removals send only who and when (contracts/api.md
  * §2: `current` is omitted and the app refetches the person).
  */
-export type ConflictInfo = Omit<EditConflict, "current"> & { current?: EditConflict["current"] };
+export type ConflictInfo = Omit<EditConflict, "current" | "changedAt"> & {
+  current?: EditConflict["current"];
+  /** Null only on a 012 chat post edit conflict (no invented time). */
+  changedAt: EditConflict["changedAt"] | null;
+};
 
 /** A response the code means to send: `{ error: { code, message, fields? } }` (contracts/api.md Errors). */
 export class ApiProblem extends Error {
@@ -57,19 +61,29 @@ export function fieldsFromZod(error: z.ZodError): Record<string, string> {
 }
 
 /** Parses a JSON body against a contract schema: 400 `bad_request` on malformed JSON, 422 on schema errors. */
-export async function parseJson<S extends z.ZodType>(c: Context, schema: S): Promise<z.output<S>> {
+export async function parseJson<S extends z.ZodType>(
+  c: Context,
+  schema: S,
+  mapFields: FieldsMapper = fieldsFromZod,
+): Promise<z.output<S>> {
   let raw: unknown;
   try {
     raw = await c.req.json();
   } catch {
     throw ApiProblem.of("bad_request");
   }
-  return parseWith(schema, raw);
+  return parseWith(schema, raw, mapFields);
 }
 
-export function parseWith<S extends z.ZodType>(schema: S, raw: unknown): z.output<S> {
+export type FieldsMapper = (error: z.ZodError) => Record<string, string>;
+
+export function parseWith<S extends z.ZodType>(
+  schema: S,
+  raw: unknown,
+  mapFields: FieldsMapper = fieldsFromZod,
+): z.output<S> {
   const out = schema.safeParse(raw);
-  if (!out.success) throw ApiProblem.of("validation_failed", { fields: fieldsFromZod(out.error) });
+  if (!out.success) throw ApiProblem.of("validation_failed", { fields: mapFields(out.error) });
   return out.data;
 }
 

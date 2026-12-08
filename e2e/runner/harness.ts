@@ -586,6 +586,107 @@ export class Harness {
       throw new Error(`season ${command} answered ${r.status}`);
   }
 
+  // ---------- 012 team chat (public API only; contracts/api.md "Room and posts", "Reports") ----------
+
+  /** `p` posts in a team's room (`POST /v1/chat/rooms/{teamId}/posts`, 201). `mentionAdultIds` must appear as "@Name" in `text`. */
+  async chatPost(
+    p: Persona,
+    teamId: string,
+    text: string,
+    f: { quotePostId?: string | null; mentionAdultIds?: string[] } = {},
+  ): Promise<{ id: string; cursor: string; version: number }> {
+    const r = await p.post<{ post: { id: string; cursor: string; version: number } }>(
+      `/v1/chat/rooms/${teamId}/posts`,
+      {
+        postId: randomUUID(),
+        text,
+        quotePostId: f.quotePostId ?? null,
+        mentionAdultIds: f.mentionAdultIds ?? [],
+      },
+    );
+    if (r.status !== 201) throw new Error(`chat post answered ${r.status}`);
+    return r.body.post;
+  }
+
+  /** `p` edits their own post (`PATCH /v1/chat/posts/{id}`); returns the new version. */
+  async chatEdit(
+    p: Persona,
+    postId: string,
+    text: string,
+    expectedVersion = 1,
+    mentionAdultIds: string[] = [],
+  ): Promise<number> {
+    const r = await p.call<{ post: { version: number } }>("PATCH", `/v1/chat/posts/${postId}`, {
+      expectedVersion,
+      text,
+      mentionAdultIds,
+    });
+    if (r.status !== 200) throw new Error(`chat edit answered ${r.status}`);
+    return r.body.post.version;
+  }
+
+  /** `p` mutes or unmutes a room (`PUT /v1/chat/rooms/{teamId}/mute`, 204). */
+  async chatMute(p: Persona, teamId: string, muted: boolean): Promise<void> {
+    const r = await p.call("PUT", `/v1/chat/rooms/${teamId}/mute`, { muted });
+    if (r.status !== 204) throw new Error(`chat mute answered ${r.status}`);
+  }
+
+  /** `p` reports a post (`POST /v1/chat/posts/{id}/report`, 201); returns the report id. */
+  async chatReport(p: Persona, postId: string, note: string | null): Promise<string> {
+    const reportId = randomUUID();
+    const r = await p.post(`/v1/chat/posts/${postId}/report`, { reportId, note });
+    if (r.status !== 201) throw new Error(`chat report answered ${r.status}`);
+    return reportId;
+  }
+
+  /** `p` removes a post (`POST /v1/chat/posts/{id}/remove`, 200). */
+  async chatRemove(p: Persona, postId: string, reportId?: string): Promise<void> {
+    const r = await p.post(`/v1/chat/posts/${postId}/remove`, reportId ? { reportId } : {});
+    if (r.status !== 200) throw new Error(`chat remove answered ${r.status}`);
+  }
+
+  /**
+   * Registers a phone for `p` (a harness-side installation, never the simulator's) and records the "yes" a chat push needs:
+   * the purpose and wording of the recipient's place (contracts "Wording": guardian v2, staff v3, admin v2).
+   */
+  async registerChatPush(
+    p: Persona,
+    purpose: "guardian_notices" | "staff_notices" | "admin_notices",
+  ): Promise<void> {
+    const installationId = randomUUID();
+    const wording = {
+      guardian_notices: "push.guardian_notices.v2",
+      staff_notices: "push.staff_notices.v3",
+      admin_notices: "push.admin_notices.v2",
+    }[purpose];
+    // A guardian's "yes" rides on the registration (`/v1/consent` takes only a guardian's "no"); staff and admins answer through `/v1/consent`.
+    const put = await p.call("PUT", `/v1/push-registrations/${installationId}`, {
+      expoPushToken: `ExponentPushToken[${rand(10)}]`,
+      platform: "ios",
+      ...(purpose === "guardian_notices" ? { consentWordingVersion: wording } : {}),
+    });
+    if (put.status !== 204) throw new Error(`push registration answered ${put.status}`);
+    if (purpose === "guardian_notices") return;
+    const consent = await p.post("/v1/consent", {
+      installationId,
+      channel: "push",
+      purpose,
+      granted: true,
+      consentWordingVersion: wording,
+    });
+    if (consent.status !== 204) throw new Error(`consent answered ${consent.status}`);
+  }
+
+  /** The push rows a chat post queued, by recipient adult (`app.push_outbox`: the e2e API runs the fake sender, which keeps no log a runner can read). */
+  async chatOutbox(postId: string): Promise<{ adult_id: string; status: string }[]> {
+    return this.sql<{ adult_id: string; status: string }>(
+      `select r.adult_id, o.status::text as status
+         from app.push_outbox o join app.push_registration r on r.id = o.push_registration_id
+        where o.chat_post_id = $1::uuid order by o.id`,
+      [postId],
+    );
+  }
+
   /** A team added by `p` (`POST …/divisions/{id}/teams` with a client id, 201; a replay answers 200). */
   async addTeam(
     p: Persona,

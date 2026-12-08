@@ -66,3 +66,17 @@
 - **What the providers learn**: that this notice is urgent, and nothing else. There are still no names, team, place or time. The flag is the only new field, and `PushMessage` stays a strict schema.
 - **Staff schedule bodies**: the four `staff_schedule_event_*` kinds get constant bodies in `STAFF_PUSH_BODIES`: "A team event was added.", "…was changed.", "…was cancelled.", "…was removed.", each followed by " Open the app to see it.". The lock screen shows that a team event changed, never which team or when (as 006's staff bodies).
 - **Guardian bodies stay "You have a new update."** for the four `schedule_event_*` kinds, as `push.guardian_notices.v1` promises (011 FR-016).
+
+## Amendment (Accepted, 012 plan gate, 2026-12-07, specs/012-team-chat)
+
+- **Chat posts push without a notice.** A post queues `app.push_outbox` rows keyed by `chat_post_id` (`notice_id` becomes nullable; a CHECK requires exactly one of the two). The recipients are each member and each admin who has posted in the room, except the sender and anyone who muted the room without being mentioned. Rows cascade with the post.
+- **Every rule is checked again at send.** `app.dispatch_claim` decides each chat row through `app.chat_push_purpose(post, adult)`:
+  - the recipient must still be in the room (012 FR-021);
+  - not muted, unless the post mentions them;
+  - not viewing the room right now (`app.chat_viewer`, ADR 0018);
+  - the room not archived.
+
+  A failed rule marks the row `skipped_chat_rule` (a new `push_status`). A recipient who passes needs a consent for the purpose that fits their place in the room (ADR 0009 amendment), or the row ends `skipped_no_consent`.
+- **Data**: `{ v: 1, chatPostId: <random uuid> }`, a second strict branch of `PushData`. **Body**: the constant `PUSH_BODY` ("You have a new update."). The message has no names, team, text, time or mention flag, and no `interruptionLevel`. The app fetches the post through `GET /v1/chat/posts/{postId}/room` and opens the room behind the biometric lock.
+- **What the providers learn**: the same as for a notice, an opaque id and a constant sentence. Posts, mentions and reactions never leave our API and database.
+- The four report notice kinds (`admin_chat_post_reported` and the three `*chat_report_closed`) are ordinary notices with `PUSH_BODY`.

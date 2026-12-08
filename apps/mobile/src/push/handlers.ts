@@ -29,12 +29,18 @@ export function configureNotifications(): void {
   }
 }
 
-/** The notice id in a tapped push, or null when the payload is not exactly `{ v: 1, noticeId }`. */
-export function noticeIdFromResponse(
+export type PushTarget =
+  | { kind: "notice"; noticeId: string }
+  | { kind: "chat"; chatPostId: string };
+
+/** What a tapped push points at, or null when the payload is neither `{ v: 1, noticeId }` nor `{ v: 1, chatPostId }`. */
+export function pushTargetFromResponse(
   response: Notifications.NotificationResponse | null | undefined,
-): string | null {
+): PushTarget | null {
   const parsed = PushData.safeParse(response?.notification.request.content.data);
-  return parsed.success ? parsed.data.noticeId : null;
+  if (!parsed.success) return null;
+  if ("chatPostId" in parsed.data) return { kind: "chat", chatPostId: parsed.data.chatPostId };
+  return { kind: "notice", noticeId: parsed.data.noticeId };
 }
 
 let lastHandled: string | null = null;
@@ -44,7 +50,8 @@ let lastHandled: string | null = null;
  *  - a tapped push (warm or cold start) opens `/(tabs)/activity/[noticeId]`; the lock gate is above the
  *    navigator, so it still shows first. The detail screen (`from=push`) fetches the notice and, for
  *    `confirm_acceptance`, replaces itself with the child profile and the confirm screen above it.
- *  - a push received in the foreground refreshes the notices list;
+ *  - a tapped chat push returns the Chat stack to its root, then opens `/(tabs)/chat/open/[postId]` (the resolver replaces itself with the room);
+ *  - a push received in the foreground refreshes the notices list and the chat queries;
  *  - this phone's registration is refreshed (token, last seen).
  */
 export function useNotificationResponses(): void {
@@ -55,17 +62,31 @@ export function useNotificationResponses(): void {
   useEffect(() => {
     if (status !== "signedIn") return;
     const open = (response: Notifications.NotificationResponse | null) => {
-      const noticeId = noticeIdFromResponse(response);
+      const target = pushTargetFromResponse(response);
       const key = response
         ? `${response.notification.request.identifier}:${response.actionIdentifier}`
         : null;
-      if (!noticeId || key === lastHandled) return;
+      if (!target || key === lastHandled) return;
       lastHandled = key;
-      router.push({ pathname: "/(tabs)/activity/[noticeId]", params: { noticeId, from: "push" } });
+      if (target.kind === "chat") {
+        // Return the Chat stack to its root first: a room already open would otherwise stay under the new one (the same room twice, or
+        // two rooms deep), and Back must reach the Chat root (spec "Navigation and focus contract").
+        router.dismissTo("/(tabs)/chat");
+        router.push({
+          pathname: "/(tabs)/chat/open/[postId]",
+          params: { postId: target.chatPostId },
+        });
+        return;
+      }
+      router.push({
+        pathname: "/(tabs)/activity/[noticeId]",
+        params: { noticeId: target.noticeId, from: "push" },
+      });
     };
     const tapped = Notifications.addNotificationResponseReceivedListener(open);
     const received = Notifications.addNotificationReceivedListener(() => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.notices });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.chatAll });
     });
     void Notifications.getLastNotificationResponseAsync().then(open);
     void syncPushRegistration();

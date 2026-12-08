@@ -1,0 +1,145 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US6-AS1..AS6] a guardian reports an edited post with a note; an admin reads the report from Activity, removes the post and closes the report"
+tags: [chat, admin, us6]
+---
+# Covers: [US6-AS1] a long-press on another's post has Report, which opens "Report this message to Boerne Youth Chargers' admins?" with a note field; [US6-AS2] sending closes the sheet and the post stays as it was (the sentence "Reported." is
+#   announced); [US6-AS3] Hal's Activity has the notice (checked via the API: the sender and the reporter get none); [US6-AS4, AS6] the report page shows the team, the reporter and note, the post, its earlier text and, once removed,
+#   its removed text; Remove message, then Close report ("Closed by Hal Admin"); Back returns to Activity; [US6-AS5] one audit entry for each. The second sign-in step is set up on the phone before Activity.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; Hal (EMAIL2, Hal Admin) joined as co-admin and has no second step yet. "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (harness; head coach)
+#   of Navy; Rob Brooks (EMAIL; harness-created) is the guardian of Ella Brooks and Carlos Garza (harness) of Mateo Garza, both on Navy. Carlos posted "Does anyone have Ella's mom's number? It's 555-0100" and edited it to "Does anyone
+#   have the Brooks family's number?" (REPORTED_POST).
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-chat.yaml
+- tapOn:
+    id: chat-room-row-.*
+- extendedWaitUntil:
+    visible:
+      id: chat-post-${REPORTED_POST}
+    timeout: 15000
+- longPressOn:
+    id: chat-post-${REPORTED_POST}
+- extendedWaitUntil:
+    visible:
+      id: chat-menu-report
+    timeout: 10000
+- tapOn:
+    id: chat-menu-report
+- extendedWaitUntil:
+    visible:
+      id: chat-report-sheet
+    timeout: 10000
+- assertVisible:
+    id: chat-report-question
+    text: "Report this message to Boerne Youth Chargers.*admins.*"
+- tapOn:
+    id: chat-report-note
+- inputText: "Not OK to post about another family's number here"
+- tapOn:
+    id: chat-report-confirm
+- extendedWaitUntil:
+    notVisible:
+      id: chat-report-sheet
+    timeout: 15000
+- assertVisible:
+    id: chat-text-${REPORTED_POST}
+    text: "Does anyone have the Brooks family's number\\?"
+- assertNotVisible:
+    id: chat-removed-${REPORTED_POST}
+# RUNNER: via the API: Hal has one report notice (REPORT_NOTICE), Carlos and Rob have none, one chat_report.made entry, the post is untouched.
+- runFlow:
+    file: _lib/sign-out.yaml
+# RUNNER: session link for $EMAIL2 -> SESSION_LINK
+- runFlow:
+    file: _lib/switch-user.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- tapOn:
+    id: tab-admin
+- runFlow:
+    file: _lib/mfa-passkey-setup.yaml
+- tapOn:
+    id: tab-activity
+- extendedWaitUntil:
+    visible:
+      id: notice-row-${REPORT_NOTICE}
+    timeout: 30000
+- tapOn:
+    id: notice-row-${REPORT_NOTICE}
+# A report notice's row opens the report page itself (openNotice, the same target a push takes); the notice's own detail is not on this path.
+- extendedWaitUntil:
+    visible:
+      id: report-page-heading
+    timeout: 15000
+- assertVisible:
+    id: report-page-heading
+    text: "Reported message"
+- assertVisible:
+    id: report-page-team
+    text: "3rd.4th Navy · Fall 2027"
+- assertVisible:
+    id: report-page-reporter
+    text: "Reported by Rob Brooks"
+- assertVisible:
+    id: report-page-note
+    text: ".*another family's number.*"
+# the post's card is a plain container: it is checked by id, and its text on its own
+- assertVisible:
+    id: report-page-post
+- assertVisible: "Does anyone have the Brooks family's number\\?"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: report-page-earlier-heading
+- assertVisible:
+    id: report-page-earlier-0
+- assertVisible: ".*555-0100.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: report-page-remove
+- tapOn:
+    id: report-page-remove
+- runFlow:
+    when:
+      visible:
+        id: chat-remove-dialog
+    commands:
+      - tapOn:
+          id: chat-remove-confirm
+- extendedWaitUntil:
+    visible:
+      id: report-page-removed-heading
+    timeout: 15000
+- assertVisible:
+    id: report-page-removed-text
+    text: ".*Brooks family's number.*"
+- assertNotVisible:
+    id: report-page-remove
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: report-page-close
+- tapOn:
+    id: report-page-close
+- extendedWaitUntil:
+    visible:
+      id: report-page-closed
+    timeout: 15000
+- assertVisible:
+    id: report-page-closed
+    text: "Closed by Hal Admin.*"
+- assertNotVisible:
+    id: report-page-close
+# opened from Activity, so the header's Back is the "Back to Activity" button
+- tapOn:
+    id: back-to-activity
+- extendedWaitUntil:
+    visible:
+      id: activity-title
+    timeout: 15000
+# RUNNER: via the API: one chat_post.removed and one chat_report.closed entry, the post is removed, Rob has the closed notice, and a guardian cannot read the report.

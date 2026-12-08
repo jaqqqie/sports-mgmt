@@ -13,6 +13,7 @@ const Env = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(8787),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   DATABASE_URL: url,
+  DATABASE_LISTEN_URL: url.optional(),
   SUPABASE_URL: url,
   SUPABASE_SECRET_KEY: text,
   SUPABASE_JWT_SECRET: text.optional(),
@@ -38,6 +39,8 @@ export interface Config {
   port: number;
   logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
   databaseUrl: string;
+  /** The LISTEN connection (ADR 0018): a session connection when hosted. Defaults to `databaseUrl`. */
+  databaseListenUrl: string;
   supabaseUrl: string;
   /** Used only by src/admin/auth-admin.ts. */
   supabaseSecretKey: string;
@@ -124,6 +127,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     port: e.PORT,
     logLevel: e.LOG_LEVEL,
     databaseUrl: e.DATABASE_URL,
+    databaseListenUrl: e.DATABASE_LISTEN_URL ?? e.DATABASE_URL,
     supabaseUrl: e.SUPABASE_URL.replace(/\/+$/, ""),
     supabaseSecretKey: e.SUPABASE_SECRET_KEY,
     supabaseJwtSecret: e.SUPABASE_JWT_SECRET,

@@ -391,6 +391,7 @@ describe("[US2-1, US2-2, FR-004] after the check: season setup and nothing else"
       "own_teams.read",
       "own_team_rosters.read",
       "own_team_schedules.read",
+      "own_team_chat.participate",
     ]);
     expect((await orgDetail(sw.priya.actor, o)).staff).toBeNull();
     expectError(await sw.priya.actor.get(`/v1/admin/orgs/${o}/staff`), 404, "not_found");
