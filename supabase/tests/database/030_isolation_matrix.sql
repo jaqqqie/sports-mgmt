@@ -1,7 +1,7 @@
 -- 030_isolation_matrix.sql  (T021, tests-first; SC-004, FR-028, Principle I check; extended for 002 by T010)
 -- Persona x table x operation matrix (rows live in tests.matrix, defined with their hand computation in
 -- 00001_helpers.sql) plus named access checks across two households. Source: data-model.md §4, §5.2, §5.3.
--- Features 002 + 004 + 005: 26 personas x 38 relations x 4 operations (008b adds three, 009 two, 010 one: app.team_spot, 011 two: app.team_event and app.role_position_permission; the team_event cell is 0 by construction in seed_world, 090 is the non-vacuous proof), on the world of tests.seed_world() (3 orgs in 2 leagues,
+-- Features 002 + 004 + 005: 26 personas x 46 relations x 4 operations (012 adds eight: the chat tables, 0 by construction in seed_world, 096 is the non-vacuous proof; 008b adds three, 009 two, 010 one: app.team_spot, 011 two: app.team_event and app.role_position_permission; the team_event cell is 0 by construction in seed_world, 090 is the non-vacuous proof), on the world of tests.seed_world() (3 orgs in 2 leagues,
 -- admin-and-guardian dana; data-model 002 §9). The named org checks are in 031; the MFA gate in 032.
 begin;
 select plan((select count(*)::int from tests.matrix) + 42);
@@ -9,7 +9,7 @@ select plan((select count(*)::int from tests.matrix) + 42);
 select tests.seed_world_or_diag();
 
 -- ---------------------------------------------------------------------------------------------------------
--- 1. The matrix: 26 personas x 38 relations x 4 operations (3952 cells)
+-- 1. The matrix: 26 personas x 46 relations x 4 operations (4784 cells)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.matrix_check(m.persona, m.tbl, m.op, m.expect), m.expect,
           format('[SC-004] %s %s %s', m.persona, m.tbl, m.op))
@@ -82,8 +82,8 @@ select is(tests.q($$select count(*) from app.child where first_name = 'Hacked'$$
 -- ---------------------------------------------------------------------------------------------------------
 -- 4. Feature 002: who the database thinks you are, as an admin (data-model 002 §5.1, §6.1)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.q($$select count(*) from tests.matrix$$), '3952',
-  '[SC-004] the matrix holds 26 personas x 38 relations x 4 operations = 3952 cells (a new table or persona changes this on purpose)');
+select is(tests.q($$select count(*) from tests.matrix$$), '4784',
+  '[SC-004] the matrix holds 26 personas x 46 relations x 4 operations = 4784 cells (a new table or persona changes this on purpose)');
 select is(tests.q_as('hal', $$select authz.mfa_fresh()$$) || '/' || tests.q_as('ida', $$select authz.mfa_fresh()$$) || '/' || tests.q_as('dana', $$select authz.mfa_fresh()$$),
   'true/true/true', '[FR-007] hal (passkey), ida (TOTP) and dana (passkey) have a fresh check on their main session');
 select is(tests.q_as('hal_stale', $$select authz.mfa_fresh()$$) || '/' || tests.q_as('hal_nocheck', $$select authz.mfa_fresh()$$) || '/' || tests.q_as('jon', $$select authz.mfa_fresh()$$),

@@ -1,0 +1,222 @@
+import type { ChatEmoji, ChatPost } from "@sm/contracts";
+import { chatTagLabel, initials, postA11yLabel, textSegments, timeLabel } from "@sm/domain";
+import { Fragment, type ReactNode, useMemo, useRef } from "react";
+import { Linking, PanResponder, View } from "react-native";
+import { Avatar, makeStyles, Tappable, Text } from "@/ui";
+import type { PostActions } from "./postActions";
+import { QuoteBlock } from "./QuoteBlock";
+import { ReactionChips } from "./ReactionChips";
+import { COMPOSER, MENU, ROOM } from "./wording";
+
+const useStyles = makeStyles((t) => ({
+  row: { flexDirection: "row" as const, gap: t.space.md, paddingVertical: t.space.xs },
+  gutter: { width: t.size.avatar },
+  body: { flex: 1, gap: t.space.xs },
+  head: {
+    flexDirection: "row" as const,
+    flexWrap: "wrap" as const,
+    alignItems: "baseline" as const,
+    gap: t.space.sm,
+  },
+  content: { gap: t.space.xs, paddingVertical: t.space.xs },
+}));
+
+/** A swipe to the right by this much (and mostly horizontal) starts a reply (US2-1). */
+const SWIPE_REPLY_DX = 64;
+
+/** A post as the room draws it: the post, and whether it is still being sent. */
+export type PostView = { post: ChatPost; pending?: "sending" | "failed" };
+
+/**
+ * One post (US1-4): an avatar and the sender's name and tag on the first of a group, the time on every post, the quote, the text with
+ * highlighted mentions and tappable links, the reaction chips, and for a pending post its "Sending…" / "Not sent. Tap to retry." state.
+ * The labelled element (`chat-post-<id>`) reads "Name, tag, time: text"; a long press opens the menu, and every action of the menu and the
+ * swipe is also an accessibility action (FR-031).
+ */
+export function PostRow({
+  view,
+  startsGroup,
+  actions,
+  readOnly,
+  highlighted,
+  postRef,
+  removedRef,
+  onMenu,
+  onAction,
+  onJump,
+  onToggle,
+  onWho,
+  onRetry,
+}: {
+  view: PostView;
+  startsGroup: boolean;
+  actions: PostActions;
+  readOnly: boolean;
+  highlighted: boolean;
+  postRef: (node: unknown) => void;
+  removedRef: (node: unknown) => void;
+  onMenu: () => void;
+  /** `reply` and the others of the menu, as accessibility actions and for the swipe. */
+  onAction: (name: "reply" | "react" | "edit" | "copy" | "remove" | "report") => void;
+  onJump: (postId: string) => void;
+  onToggle: (emoji: ChatEmoji, mine: boolean) => void;
+  onWho: (emoji: ChatEmoji) => void;
+  onRetry: () => void;
+}) {
+  const styles = useStyles();
+  const { post, pending } = view;
+  const segments = useMemo(
+    () => (post.text === null ? [] : textSegments(post.text, post.mentions)),
+    [post.text, post.mentions],
+  );
+  const links = segments.flatMap((s) => (s.kind === "link" ? [s.href] : []));
+  const quote = post.quote;
+
+  const replyRef = useRef(onAction);
+  replyRef.current = onAction;
+  const canReply = actions.reply && pending === undefined;
+  const canReplyRef = useRef(canReply);
+  canReplyRef.current = canReply;
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) =>
+          canReplyRef.current && g.dx > 12 && Math.abs(g.dx) > 2 * Math.abs(g.dy),
+        onPanResponderRelease: (_e, g) => {
+          if (canReplyRef.current && g.dx >= SWIPE_REPLY_DX) replyRef.current("reply");
+        },
+      }),
+    [],
+  );
+
+  const accessibilityActions = [
+    ...(pending === undefined && actions.reply ? [{ name: "reply", label: MENU.reply }] : []),
+    ...(pending === undefined && actions.react ? [{ name: "react", label: MENU.react }] : []),
+    ...(pending === undefined && actions.edit ? [{ name: "edit", label: MENU.edit }] : []),
+    ...(pending === undefined && actions.copy ? [{ name: "copy", label: MENU.copy }] : []),
+    ...(pending === undefined && actions.remove ? [{ name: "remove", label: MENU.remove }] : []),
+    ...(pending === undefined && actions.report ? [{ name: "report", label: MENU.report }] : []),
+    ...(quote && !quote.removed ? [{ name: "quote", label: "Go to quoted message" }] : []),
+    ...links.map((href, i) => ({ name: `link:${i}`, label: `Open ${href}` })),
+  ];
+  const onA11yAction = (name: string) => {
+    if (name === "quote" && quote) onJump(quote.postId);
+    else if (name.startsWith("link:")) {
+      const href = links[Number(name.slice(5))];
+      if (href) void Linking.openURL(href);
+    } else onAction(name as Parameters<typeof onAction>[0]);
+  };
+
+  // A post still being sent has no time yet (its `localTime` is a placeholder): the label leaves the time out.
+  const base =
+    pending === undefined
+      ? postA11yLabel(post)
+      : `${post.sender.name}, ${chatTagLabel(post.sender)}: ${post.text ?? ""}`;
+  const label = `${base}${quote ? `, reply to ${quote.senderName}` : ""}`;
+  const time = pending === undefined ? timeLabel(post.localTime) : null;
+
+  let text: ReactNode;
+  if (post.removed || post.text === null) {
+    text = (
+      <Text ref={removedRef} tone="muted" testID={`chat-removed-${post.id}`}>
+        {ROOM.removed}
+      </Text>
+    );
+  } else {
+    text = (
+      <Text testID={`chat-text-${post.id}`}>
+        {segments.map((s, i) => {
+          const key = `${i}-${s.kind}`;
+          if (s.kind === "mention")
+            return (
+              <Text key={key} tone="accent" testID={`chat-mention-${post.id}-${s.adultId}`}>
+                {s.text}
+              </Text>
+            );
+          if (s.kind === "link")
+            return (
+              <Text
+                key={key}
+                tone="accent"
+                accessibilityRole="link"
+                testID={`chat-link-${post.id}`}
+                onPress={() => void Linking.openURL(s.href)}
+              >
+                {s.text}
+              </Text>
+            );
+          return <Fragment key={key}>{s.text}</Fragment>;
+        })}
+      </Text>
+    );
+  }
+
+  return (
+    <View style={styles.row} {...swipe.panHandlers}>
+      <View style={styles.gutter}>
+        {startsGroup ? (
+          <Avatar
+            initials={initials(post.sender.name)}
+            label={post.sender.name}
+            testID={`chat-avatar-${post.id}`}
+          />
+        ) : null}
+      </View>
+      <View style={styles.body}>
+        <Tappable
+          ref={postRef}
+          label={label}
+          testID={`chat-post-${post.id}`}
+          highlighted={highlighted}
+          {...(pending === undefined ? { onLongPress: onMenu } : null)}
+          actions={accessibilityActions}
+          onAction={onA11yAction}
+        >
+          <View style={styles.content}>
+            <View style={styles.head}>
+              {startsGroup ? (
+                <>
+                  <Text variant="label" testID={`chat-sender-${post.id}`}>
+                    {post.sender.name}
+                  </Text>
+                  <Text variant="caption" tone="muted" testID={`chat-tag-${post.id}`}>
+                    {chatTagLabel(post.sender)}
+                  </Text>
+                </>
+              ) : null}
+              {time ? (
+                <Text variant="caption" tone="muted" testID={`chat-time-${post.id}`}>
+                  {time}
+                </Text>
+              ) : null}
+              {post.edited && !post.removed ? (
+                <Text variant="caption" tone="muted" testID={`chat-edited-${post.id}`}>
+                  {ROOM.edited}
+                </Text>
+              ) : null}
+            </View>
+            {quote ? (
+              <QuoteBlock postId={post.id} quote={quote} onPress={() => onJump(quote.postId)} />
+            ) : null}
+            {text}
+          </View>
+        </Tappable>
+        {pending === undefined ? (
+          <ReactionChips post={post} disabled={readOnly} onToggle={onToggle} onWho={onWho} />
+        ) : null}
+        {pending === "sending" ? (
+          <Text variant="caption" tone="muted" testID={`chat-status-${post.id}`}>
+            {COMPOSER.sending}
+          </Text>
+        ) : null}
+        {pending === "failed" ? (
+          <Tappable label={COMPOSER.notSent} testID={`chat-status-${post.id}`} onPress={onRetry}>
+            <Text variant="label" importantForAccessibility="no">
+              {COMPOSER.notSent}
+            </Text>
+          </Tappable>
+        ) : null}
+      </View>
+    </View>
+  );
+}

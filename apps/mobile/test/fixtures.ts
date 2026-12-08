@@ -281,3 +281,19 @@ export const acceptance: AcceptanceResponse = {
   acceptedAt: "2026-11-29T09:00:00.000Z",
   expiresAt: "2026-12-06T09:00:00.000Z",
 };
+
+/** 012: an admin is told a message was reported; the target opens the report page. */
+export const CHAT_REPORT_ID = "c1000000-0000-4000-8000-000000000001";
+export function chatReportNotice(over: Partial<NoticeItem> = {}): NoticeItem {
+  const organizationId = "0a000000-0000-4000-8000-000000000001";
+  return notice({
+    id: "f1000000-0000-4000-8000-0000000000c1",
+    kind: "admin_chat_post_reported",
+    audience: "admin",
+    childId: null,
+    organizationId,
+    params: { orgName: "Boerne Youth Chargers", teamName: "3rd–4th Navy" },
+    target: { type: "chat_report", organizationId, reportId: CHAT_REPORT_ID },
+    ...over,
+  });
+}

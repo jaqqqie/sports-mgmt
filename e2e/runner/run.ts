@@ -72,7 +72,7 @@ interface Pass {
   contentSize: string;
   match: RegExp;
 }
-const MAIN = /^(us\d|edge|nav|admin-|coach-)/;
+const MAIN = /^(us\d|edge|nav|admin-|coach-|chat-012-(?!a11y))/;
 /**
  * Core set (user decision 2026-11-29: the full two-phone run took ~2 h 05 min): the SE runs only the flows
  * where a small screen most often breaks (keyboard over fields, long forms, sheets, scroll-to-tap).
@@ -100,14 +100,14 @@ const ALL_PASSES: Pass[] = [
     device: "iPhone 15",
     appearance: "dark",
     contentSize: "large",
-    match: /^a11y-/,
+    match: /^(a11y-|chat-012-a11y)/,
   },
   {
     id: "xxxl-se",
     device: "iPhone SE (3rd generation)",
     appearance: "light",
     contentSize: "accessibility-extra-extra-extra-large",
-    match: /^a11y-/,
+    match: /^(a11y-|chat-012-a11y)/,
   },
   { id: "ipad", device: "iPad (A16)", appearance: "light", contentSize: "large", match: /^ipad-/ },
 ];

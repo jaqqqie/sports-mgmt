@@ -92,7 +92,7 @@ select is(tests.q($$select count(*) from app.push_outbox where status = 'pending
           || tests.q($$select count(*) from app.push_outbox where status = 'undeliverable' and push_registration_id is null and receipt_checked_at is not null$$), '0/2',
   '[§3.11, §7b.10] dispatch_claim marks it undeliverable (stamped, so the 24 h cleanup deletes it)');
 
-select is(tests.q($$select pg_get_function_result('app.dispatch_claim(integer)'::regprocedure) ~ 'urgent boolean\)$'$$), 'true', '[011 §3.5, R15] the claim result ends with the urgent column');
+select is(tests.q($$select pg_get_function_result('app.dispatch_claim(integer)'::regprocedure) ~ 'chat_post_id uuid\)$'$$), 'true', '[012 §3.6, 011 §3.5, R15] the claim result ends with the chat_post_id column (appended last)');
 select is(tests.q($$select count(*) from app.notice where urgent and kind::text !~ 'schedule_event'$$), '0', '[011 §2.10, R15] urgent is false for every notice kind that existed before 011: only a schedule change, cancel or delete sets it');
 
 select * from finish();

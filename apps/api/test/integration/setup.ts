@@ -17,6 +17,7 @@ import { createApp } from "../../src/app.js";
 import { createJwtVerifier } from "../../src/auth/verify-jwt.js";
 import { loadConfig } from "../../src/config.js";
 import { createPool } from "../../src/db/pool.js";
+import type { ChatLive } from "../../src/live/chat-live.js";
 import { createLogger } from "../../src/middleware/logging.js";
 import { createRateLimiter } from "../../src/middleware/rate-limit.js";
 import { createDispatcher } from "../../src/push/dispatcher.js";
@@ -103,7 +104,17 @@ function yearsAgoIso(years: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export async function createWorld(opts: { limiterNow?: () => number } = {}): Promise<World> {
+/** The world app opens no sockets: a no-op `chatLive` unless a test passes a real one (`chat-live.test.ts` builds its own app). */
+const noChatLive: ChatLive = {
+  open: () => ({ onMessage: async () => {}, onClose: async () => {} }),
+  onNotify: () => {},
+  stop: async () => {},
+  size: () => 0,
+};
+
+export async function createWorld(
+  opts: { limiterNow?: () => number; chatLive?: ChatLive } = {},
+): Promise<World> {
   const stack = readStackEnv();
 
   // The API connects as `api_service` with a password made up for this run and set through the owner URL.
@@ -196,6 +207,7 @@ export async function createWorld(opts: { limiterNow?: () => number } = {}): Pro
     kickDispatcher: () => dispatcher.kick(), // a no-op: the loop is never started in tests
     logWrite,
     logger,
+    chatLive: opts.chatLive ?? noChatLive,
   });
 
   const admin = createClient(stack.apiUrl, stack.secretKey, authOptions);

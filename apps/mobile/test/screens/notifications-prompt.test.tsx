@@ -42,7 +42,7 @@ describe("[FR-034] explanation comes before the permission", () => {
     expect(puts[0]?.body).toEqual({
       expoPushToken: device.push.token,
       platform: "ios",
-      consentWordingVersion: "push.guardian_notices.v1",
+      consentWordingVersion: "push.guardian_notices.v2",
     });
     expect(r.router.lastHref()).toMatch(/kids|^\/$/);
   });
@@ -62,7 +62,7 @@ describe("[FR-034] explanation comes before the permission", () => {
       channel: "push",
       purpose: "guardian_notices",
       granted: false,
-      consentWordingVersion: "push.guardian_notices.v1",
+      consentWordingVersion: "push.guardian_notices.v2",
     });
     expect(r.router.lastHref()).toMatch(/kids|^\/$/);
   });

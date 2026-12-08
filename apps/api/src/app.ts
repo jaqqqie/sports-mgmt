@@ -10,6 +10,9 @@ import { requestId } from "./middleware/request-id.js";
 import { activityRoutes } from "./routes/activity.js";
 import { adminRoutes } from "./routes/admin.js";
 import { adminInviteRoutes } from "./routes/admin-invites.js";
+import { chatRoutes } from "./routes/chat.js";
+import { chatLiveRoutes } from "./routes/chat-live.js";
+import { chatReportRoutes } from "./routes/chat-reports.js";
 import { childScheduleRoutes } from "./routes/child-schedule.js";
 import { childrenRoutes } from "./routes/children.js";
 import { coachRoutes } from "./routes/coach.js";
@@ -69,6 +72,9 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   v1.route("/", scheduleRoutes(deps));
   v1.route("/", teamScheduleRoutes(deps));
   v1.route("/", childScheduleRoutes(deps));
+  v1.route("/", chatRoutes(deps));
+  v1.route("/", chatReportRoutes(deps));
+  v1.route("/", chatLiveRoutes(deps));
   app.route("/v1", v1);
 
   return app;

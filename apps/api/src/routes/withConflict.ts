@@ -148,3 +148,22 @@ export async function withEventConflict<T>(
     throw ApiProblem.of("edit_conflict", { conflict });
   }
 }
+
+/**
+ * 012 chat edits: SM022's `detail` is the post. Only the sender edits, so the change was always theirs and no name is needed:
+ * `409 edit_conflict` with `{ changedBy: null, changedAt: null }` (no time is invented); the app refetches the post.
+ */
+export async function withChatConflict<T>(
+  deps: AppDeps,
+  c: Parameters<typeof asCaller>[1],
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  try {
+    return await asCaller(deps.sql, c, fn);
+  } catch (err) {
+    if ((err as { code?: string } | null)?.code !== "SM022") throw err;
+    throw ApiProblem.of("edit_conflict", {
+      conflict: { changedBy: null, changedAt: null },
+    });
+  }
+}

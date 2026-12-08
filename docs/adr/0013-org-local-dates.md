@@ -47,3 +47,8 @@
   - When a per-org zone arrives, a zone change must recompute `starts_at`/`ends_at` for that org's rows in the same transaction. A plain `update … set event_date = event_date` does **not** work: `app.team_event_derive` refuses updates to ended, cancelled and archived events, and every update needs an audit entry. The zone change needs a dedicated `ops.` function that sets the instants directly behind a transaction-local flag the trigger checks, writing one audit entry per org (011 security review).
   - The one-hour step assumes a one-hour clock change, true for every US zone. A zone with a 30-minute change would compare offsets instead.
   - Times are whole minutes (CHECK). An event can't cross midnight (`end_time > start_time`).
+
+## Amendment (Accepted, 012 plan gate, 2026-12-07, specs/012-team-chat): instants shown to people
+
+- Chat posts, reports and their edits are **instants** (`timestamptz`), not wall times. Every read that shows one to a person also returns its org-local `localDate` (`YYYY-MM-DD`) and `localTime` (`HH:MM`), computed in SQL with `app.org_time_zone`, plus the org's `today` (`app.org_today`). The phone builds "4:12 PM", "Yesterday", "Sat", "Aug 28" and the day separators from those strings in `@sm/domain`, without `Intl`. It uses the ISO instant only for durations (5-minute grouping, the 15-minute edit window).
+- An adult in rooms of two orgs gets each room's own `today`, so the labels stay right when a per-org zone arrives.

@@ -1,0 +1,754 @@
+import {
+  CHAT_TYPING_SHOW_MS,
+  type ChatEmoji,
+  type ChatPost,
+  type ChatRoomHeader,
+} from "@sm/contracts";
+import { groupPosts } from "@sm/domain";
+import { useQueryClient } from "@tanstack/react-query";
+import * as Clipboard from "expo-clipboard";
+import { randomUUID } from "expo-crypto";
+import { Stack } from "expo-router";
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { KeyboardAvoidingView, Platform, View } from "react-native";
+import { announce } from "@/a11y/announce";
+import { focusNode, useFocusWhenReady } from "@/a11y/focus";
+import { isApiError, isNetworkError } from "@/api/client";
+import { queryKeys } from "@/api/keys";
+import { useRefreshOnFocus } from "@/api/refresh-on-focus";
+import { AlertText, LoadError } from "@/features/common/errors";
+import { ConfirmDialog, makeStyles, Tappable, Text } from "@/ui";
+import { AdminBanner } from "./AdminBanner";
+import { ChatMfaNeeded } from "./ChatMfaNeeded";
+import { Composer, type OutgoingPost } from "./Composer";
+import { type ChatPeopleData, chatApi } from "./chatApi";
+import { chatErrorMessage, isArchivedRefusal } from "./errors";
+import { lostRoom, type RoomContext } from "./lostAccess";
+import { type ListRow, PostList } from "./PostList";
+import { PostMenuSheet } from "./PostMenuSheet";
+import { PostRow, type PostView } from "./PostRow";
+import { allowedActions } from "./postActions";
+import { ReactorsSheet } from "./ReactorsSheet";
+import { ReadOnlyBar } from "./ReadOnlyBar";
+import { ReportSheet } from "./ReportSheet";
+import { RoomInfoSheet } from "./RoomInfoSheet";
+import { TypingLine } from "./TypingLine";
+import { useAdultId } from "./useAdultId";
+import { useChatLive } from "./useChatLive";
+import { usePeople } from "./usePeople";
+import { useRoomHeader } from "./useRoomHeader";
+import { useRoomPosts } from "./useRoomPosts";
+import { REMOVE, ROOM } from "./wording";
+
+const useStyles = makeStyles((t) => ({
+  root: { flex: 1, backgroundColor: t.color.background },
+  titleRow: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: t.space.sm,
+    paddingHorizontal: t.space.lg,
+    paddingVertical: t.space.xs,
+    backgroundColor: t.color.surface,
+    borderBottomWidth: t.size.hairline,
+    borderBottomColor: t.color.border,
+  },
+  titleButton: { flexShrink: 1 },
+  stack: {
+    gap: t.space.sm,
+    paddingHorizontal: t.space.lg,
+    paddingVertical: t.space.xs,
+  },
+}));
+
+type Pending = { item: OutgoingPost; status: "sending" | "failed" };
+
+/** What a `FocusRequest` points at. */
+type FocusRequest = { kind: "post" | "removed"; id: string };
+
+const findPerson = (people: ChatPeopleData | undefined, adultId: string) =>
+  people
+    ? [...people.coaches, ...people.admins, ...people.families].find((p) => p.adultId === adultId)
+    : undefined;
+
+/**
+ * The room (spec US1 to US6; plan "Flows (app)"), the same screen in the Chat tab, the Admin stack (opened from the team page) and the Activity
+ * stack (opened from a report). One owner for the screen's state: the header, the window of posts, pending sends, the open sheet, the reply
+ * or edit in progress, who is typing.
+ *
+ * Focus on open: the admin banner (admin stack, an admin reading a room they're not in), else the post opened at (`at`), else the first
+ * unread post (under "New messages"), else the newest post; never the keyboard. Lost access (a 404 from the header, the posts or the changes)
+ * announces the sentence and leaves for the stack's root, once. The second-step screen replaces the room while the header or the posts
+ * answer 403 `mfa_required`; the header is read again when the screen is focused again.
+ */
+export function RoomScreen({
+  teamId,
+  context,
+  at,
+}: {
+  teamId: string;
+  context: RoomContext;
+  /** Open around this post (a push, or Open in chat on a report). */
+  at?: string | undefined;
+}) {
+  const styles = useStyles();
+  const qc = useQueryClient();
+  const adultId = useAdultId();
+  const [viewerId] = useState(() => randomUUID());
+  const { query: headerQuery, header, notFound, mfaNeeded } = useRoomHeader(teamId);
+
+  const lost = useRef(false);
+  const goLost = useCallback(() => {
+    if (lost.current) return;
+    lost.current = true;
+    lostRoom(context);
+  }, [context]);
+  useEffect(() => {
+    if (notFound) goLost();
+  }, [notFound, goLost]);
+
+  const [postsMfa, setPostsMfa] = useState(false);
+  const needsCheck = mfaNeeded || postsMfa;
+  // The header of an earlier visit is still cached on a reopen; its first-unread mark is old (posts came in while the list was showing), so
+  // the posts, and the "New messages" divider that comes from the mark, wait for the header read made on this open.
+  const ready = header !== undefined && headerQuery.isFetchedAfterMount && !mfaNeeded;
+  const people = usePeople(teamId, ready);
+
+  /* ---- read marks ---- */
+  const sentByMe = useRef(false);
+  const lastMarked = useRef<string | null>(null);
+  const headerRef = useRef<ChatRoomHeader | undefined>(header);
+  headerRef.current = header;
+  const markThrough = useCallback(
+    (cursor: string) => {
+      const h = headerRef.current;
+      if (!h || !(h.access === "member" || h.adminPosted || sentByMe.current)) return;
+      if (lastMarked.current === cursor) return;
+      lastMarked.current = cursor;
+      chatApi
+        .markRead(teamId, cursor)
+        .then(() => {
+          void qc.invalidateQueries({ queryKey: queryKeys.chatBadge });
+          void qc.invalidateQueries({ queryKey: queryKeys.chatRooms });
+        })
+        .catch(() => {
+          if (lastMarked.current === cursor) lastMarked.current = null;
+        });
+    },
+    [teamId, qc],
+  );
+
+  /* ---- typing ---- */
+  const [typing, setTyping] = useState<Map<string, number>>(new Map());
+  const peopleRef = useRef(people.data);
+  peopleRef.current = people.data;
+  const onTyping = useCallback(
+    (id: string, on: boolean) => {
+      if (!on) {
+        setTyping((m) => {
+          if (!m.has(id)) return m;
+          const next = new Map(m);
+          next.delete(id);
+          return next;
+        });
+        return;
+      }
+      if (id === adultId || !findPerson(peopleRef.current, id)) return;
+      setTyping((m) => new Map(m).set(id, Date.now() + CHAT_TYPING_SHOW_MS));
+    },
+    [adultId],
+  );
+  const typingCount = typing.size;
+  useEffect(() => {
+    if (typingCount === 0) return;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      setTyping((m) => {
+        const next = new Map([...m].filter(([, until]) => until > now));
+        return next.size === m.size ? m : next;
+      });
+    }, 1_000);
+    return () => clearInterval(timer);
+  }, [typingCount]);
+
+  /* ---- posts ---- */
+  const posts = useRoomPosts({
+    teamId,
+    ready: ready && !postsMfa,
+    at,
+    firstUnread: header?.firstUnread ?? null,
+    viewerId,
+    onNotFound: goLost,
+    onMfa: () => setPostsMfa(true),
+    onNewPosts: (added) => {
+      setTyping((m) => {
+        const next = new Map(m);
+        for (const p of added) next.delete(p.sender.adultId);
+        return next.size === m.size ? m : next;
+      });
+      const newest = added.at(-1);
+      if (newest) markThrough(newest.cursor);
+    },
+  });
+  const { refetch: refetchHeader } = headerQuery;
+  const live = useChatLive({
+    teamId,
+    viewerId,
+    enabled: ready && !needsCheck,
+    onChanged: posts.refreshChanges,
+    onDenied: () => void refetchHeader(),
+    onTyping,
+  });
+
+  // Read again on focus. The callback must stay the same function: `useFocusEffect` runs it again whenever its identity changes.
+  const stale = useRef({ postsMfa, retry: posts.retry });
+  stale.current = { postsMfa, retry: posts.retry };
+  const refresh = useCallback(() => {
+    void refetchHeader();
+    if (stale.current.postsMfa) {
+      setPostsMfa(false);
+      stale.current.retry();
+    }
+  }, [refetchHeader]);
+  useRefreshOnFocus(refresh);
+
+  // The first page is in: a room that had something unread is read through its newest post (the divider stays for this visit).
+  const initialMarked = useRef(false);
+  const { status: postsStatus } = posts;
+  const newestInWindow = posts.posts.at(-1);
+  useEffect(() => {
+    if (postsStatus !== "ready" || initialMarked.current) return;
+    initialMarked.current = true;
+    if (headerRef.current?.firstUnread != null && newestInWindow)
+      markThrough(newestInWindow.cursor);
+  }, [postsStatus, newestInWindow, markThrough]);
+
+  /* ---- focus, highlight, scroll ---- */
+  const postRefs = useRef(new Map<string, unknown>());
+  const removedRefs = useRef(new Map<string, unknown>());
+  const titleNode = useRef<unknown>(null);
+  const bannerNode = useRef<unknown>(null);
+  const composerFocus = useRef(0);
+  const [composerFocusNonce, setComposerFocusNonce] = useState(0);
+  const [focusReq, setFocusReq] = useState<FocusRequest | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [scroll, setScroll] = useState<{ id: string } | null>(null);
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(highlightTimer.current), []);
+  const refSetter = (map: { current: Map<string, unknown> }, id: string) => (node: unknown) => {
+    if (node) map.current.set(id, node);
+    else map.current.delete(id);
+  };
+  useEffect(() => {
+    if (!focusReq || !posts.posts.some((p) => p.id === focusReq.id)) return;
+    const node = (focusReq.kind === "post" ? postRefs : removedRefs).current.get(focusReq.id);
+    if (node) {
+      focusNode(node);
+      setFocusReq(null);
+    }
+  }, [focusReq, posts.posts]);
+
+  // Where focus lands on open, decided once when the first page is in.
+  const [openTarget, setOpenTarget] = useState<string | null>(null);
+  const [initialScrollId, setInitialScrollId] = useState<string | null>(null);
+  useEffect(() => {
+    if (postsStatus !== "ready" || openTarget !== null) return;
+    const list = posts.posts;
+    const byAt = at ? list.find((p) => p.id === at) : undefined;
+    const byDivider = posts.divider ? list.find((p) => p.cursor === posts.divider) : undefined;
+    const target = byAt ?? byDivider ?? list.at(-1);
+    setOpenTarget(target?.id ?? "empty");
+    setInitialScrollId(byAt?.id ?? byDivider?.id ?? null);
+  }, [postsStatus, openTarget, posts.posts, posts.divider, at]);
+
+  const moderator = header?.access === "moderator";
+  const bannerFirst = context === "admin" && moderator;
+  const emptyRef = useRef<unknown>(null);
+  const targetRef = useMemo(
+    () => ({
+      get current() {
+        return openTarget === "empty"
+          ? emptyRef.current
+          : openTarget
+            ? postRefs.current.get(openTarget)
+            : null;
+      },
+    }),
+    [openTarget],
+  );
+  const bannerRef = useMemo(
+    () => ({
+      get current() {
+        return bannerNode.current;
+      },
+    }),
+    [],
+  );
+  useFocusWhenReady(
+    bannerFirst ? bannerRef : targetRef,
+    bannerFirst ? header !== undefined : openTarget !== null,
+  );
+
+  const focusPost = (id: string) => focusNode(postRefs.current.get(id));
+  const jump = async (postId: string) => {
+    if (!(await posts.jumpTo(postId))) return;
+    setHighlightId(postId);
+    clearTimeout(highlightTimer.current);
+    highlightTimer.current = setTimeout(() => setHighlightId(null), 1_500);
+    setScroll({ id: postId });
+    setFocusReq({ kind: "post", id: postId });
+  };
+
+  /* ---- what is open ---- */
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [replyTo, setReplyTo] = useState<ChatPost | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [whoId, setWhoId] = useState<string | null>(null);
+  const [removeId, setRemoveId] = useState<string | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [reportId, setReportId] = useState<string | null>(null);
+  // KeyboardAvoidingView measures its own frame against its parent, not the window; the native header sits above it, so without this offset
+  // the composer stays under the keyboard by the header's height.
+  const frameRef = useRef<ComponentRef<typeof View>>(null);
+  const [topOffset, setTopOffset] = useState(0);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [mutedNow, setMutedNow] = useState<boolean | null>(null);
+  const [roomError, setRoomError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const restoreNonce = useRef(0);
+  const [restore, setRestore] = useState<{ text: string; nonce: number; error?: string } | null>(
+    null,
+  );
+
+  const byId = (id: string | null) => (id ? posts.posts.find((p) => p.id === id) : undefined);
+  const menuPost = byId(menuId);
+  const removePost = byId(removeId);
+  const reportPost = byId(reportId);
+  const editingPost = byId(editingId) ?? null;
+
+  const readOnly = header?.readOnly === true;
+  const canPost = header?.can.post === true && !readOnly;
+
+  const refetchHeaderNow = () =>
+    qc.invalidateQueries({ queryKey: queryKeys.chatRoom(teamId), exact: true });
+  /** A refused write: the room turned read-only, or the post is gone (the header and changes will say), or a sentence. */
+  const writeFailed = (e: unknown) => {
+    if (isArchivedRefusal(e)) {
+      announce(chatErrorMessage(e));
+      void refetchHeaderNow();
+    } else if (isApiError(e, "not_found")) {
+      void refetchHeaderNow();
+      void posts.refreshChanges();
+    } else if (isApiError(e, "mfa_required")) setPostsMfa(true);
+    else setRoomError(chatErrorMessage(e));
+  };
+
+  /* ---- sending ---- */
+  const sendItem = async (item: OutgoingPost) => {
+    try {
+      const res = await chatApi.send(teamId, {
+        postId: item.postId,
+        text: item.text,
+        quotePostId: item.quotePostId,
+        mentionAdultIds: item.mentionAdultIds,
+      });
+      sentByMe.current = true;
+      posts.upsert(res.post);
+      setPending((p) => p.filter((x) => x.item.postId !== item.postId));
+      if (posts.newerCursor !== null) void posts.goLatest();
+      if (headerRef.current?.access === "moderator" && !headerRef.current.adminPosted)
+        void refetchHeaderNow();
+      void qc.invalidateQueries({ queryKey: queryKeys.chatRooms });
+    } catch (e) {
+      if (isApiError(e, "not_found")) {
+        goLost();
+        return;
+      }
+      if (isApiError(e, "mfa_required")) {
+        setPostsMfa(true);
+        return;
+      }
+      const transient =
+        isNetworkError(e) || (isApiError(e) && (e.status >= 500 || e.code === "rate_limited"));
+      if (transient) {
+        setPending((p) =>
+          p.map((x) => (x.item.postId === item.postId ? { ...x, status: "failed" } : x)),
+        );
+        return;
+      }
+      // Refused for good: nothing was sent. The text goes back to the composer; a closed room turns read-only in place.
+      setPending((p) => p.filter((x) => x.item.postId !== item.postId));
+      if (isArchivedRefusal(e)) {
+        setRestore({ text: item.text, nonce: ++restoreNonce.current });
+        void refetchHeaderNow();
+      } else
+        setRestore({ text: item.text, nonce: ++restoreNonce.current, error: chatErrorMessage(e) });
+    }
+  };
+  const send = (item: OutgoingPost) => {
+    setNotice(null);
+    setRoomError(null);
+    setPending((p) => [...p, { item, status: "sending" }]);
+    void sendItem(item);
+  };
+  const retry = (item: OutgoingPost) => {
+    setPending((p) =>
+      p.map((x) => (x.item.postId === item.postId ? { ...x, status: "sending" } : x)),
+    );
+    void sendItem(item);
+  };
+  const saveEdit = async (post: ChatPost, text: string, mentionAdultIds: string[]) => {
+    try {
+      const res = await chatApi.edit(post.id, {
+        expectedVersion: post.version,
+        text,
+        mentionAdultIds,
+      });
+      posts.upsert(res.post);
+    } catch (e) {
+      if (isApiError(e, "edit_conflict") || isApiError(e, "chat_post_removed"))
+        void posts.refreshChanges();
+      else if (isArchivedRefusal(e)) void refetchHeaderNow();
+      else if (isApiError(e, "not_found")) void refetchHeaderNow();
+      throw e;
+    }
+  };
+
+  /* ---- post actions ---- */
+  const react = async (post: ChatPost, emoji: ChatEmoji, mine: boolean) => {
+    try {
+      const res = await chatApi.react(post.id, emoji, !mine);
+      posts.upsert(res.post);
+      setRoomError(null);
+    } catch (e) {
+      writeFailed(e);
+    }
+  };
+  const closeMenu = (id: string | null) => {
+    setMenuId(null);
+    if (id) focusPost(id);
+  };
+  const onMenuAction = (
+    post: ChatPost,
+    name: "reply" | "react" | "edit" | "copy" | "remove" | "report",
+  ) => {
+    if (name === "react") {
+      setMenuId(post.id);
+      return;
+    }
+    setMenuId(null);
+    if (name === "reply") {
+      setEditingId(null);
+      setReplyTo(post);
+      setComposerFocusNonce(++composerFocus.current);
+    } else if (name === "edit") {
+      setReplyTo(null);
+      setEditingId(post.id);
+      setComposerFocusNonce(++composerFocus.current);
+    } else if (name === "copy") {
+      if (post.text !== null) void Clipboard.setStringAsync(post.text);
+      focusPost(post.id);
+    } else if (name === "remove") {
+      setRemoveError(null);
+      setRemoveId(post.id);
+    } else if (name === "report") setReportId(post.id);
+  };
+  const confirmRemove = async () => {
+    if (!removePost) return;
+    setRemoveBusy(true);
+    setRemoveError(null);
+    try {
+      const res = await chatApi.remove(removePost.id);
+      posts.upsert(res.post);
+      setRemoveId(null);
+      announce(ROOM.removedAnnounce);
+      setFocusReq({ kind: "removed", id: removePost.id });
+    } catch (e) {
+      if (isArchivedRefusal(e) || isApiError(e, "not_found")) {
+        setRemoveId(null);
+        writeFailed(e);
+      } else setRemoveError(chatErrorMessage(e));
+    } finally {
+      setRemoveBusy(false);
+    }
+  };
+  const submitReport = async (id: string, report: string, note: string | null) => {
+    await chatApi.report(id, { reportId: report, note });
+    setReportId(null);
+    announce(ROOM.reportedAnnounce);
+    setNotice(ROOM.reported);
+    focusPost(id);
+  };
+  const toggleMute = async (next: boolean) => {
+    setMutedNow(next);
+    try {
+      await chatApi.mute(teamId, next);
+      qc.setQueryData<ChatRoomHeader>(queryKeys.chatRoom(teamId), (h) =>
+        h ? { ...h, muted: next } : h,
+      );
+      void qc.invalidateQueries({ queryKey: queryKeys.chatBadge });
+      void qc.invalidateQueries({ queryKey: queryKeys.chatRooms });
+    } catch (e) {
+      setRoomError(chatErrorMessage(e));
+    } finally {
+      setMutedNow(null);
+    }
+  };
+
+  /* ---- what is drawn ---- */
+  const windowIds = new Set(posts.posts.map((p) => p.id));
+  const names = [...typing.keys()].flatMap((id) => {
+    const p = findPerson(people.data, id);
+    return p ? [p.name] : [];
+  });
+
+  if (needsCheck) {
+    return (
+      <View style={styles.root} testID="chat-room">
+        <Stack.Screen options={{ title: "" }} />
+        <ChatMfaNeeded />
+      </View>
+    );
+  }
+
+  const meName = adultId ? (findPerson(people.data, adultId)?.name ?? "You") : "You";
+  const pendingViews: PostView[] = pending
+    .filter((p) => !windowIds.has(p.item.postId))
+    .map((p) => ({
+      pending: p.status,
+      post: {
+        id: p.item.postId,
+        cursor: "",
+        version: 1,
+        sender: {
+          adultId: adultId ?? "",
+          name: meName,
+          place: header?.me.place ?? "family",
+          tag: header?.me.tag ?? null,
+        },
+        at: new Date(Date.now()).toISOString(),
+        localDate: header?.today ?? "",
+        localTime: "00:00",
+        text: p.item.text,
+        removed: false,
+        edited: false,
+        quote: p.item.quote,
+        mentions: [],
+        reactions: [],
+        editableUntil: null,
+        can: { edit: false, remove: false, report: false, react: false },
+        reportedByMe: false,
+      } satisfies ChatPost,
+    }));
+  const views: PostView[] = [...posts.posts.map((post) => ({ post })), ...pendingViews];
+  const startsGroup = groupPosts(views.map((v) => v.post)).map((g) => g.startsGroup);
+  const now = Date.now();
+  const rows: ListRow[] = [];
+  let prevDate: string | null = null;
+  views.forEach((v, i) => {
+    const p = v.post;
+    if (p.localDate !== prevDate) {
+      rows.push({ kind: "day", date: p.localDate });
+      prevDate = p.localDate;
+    }
+    const dividerHere =
+      posts.divider !== null && v.pending === undefined && p.cursor === posts.divider;
+    if (dividerHere) rows.push({ kind: "divider" });
+    rows.push({
+      kind: "post",
+      id: p.id,
+      node: (
+        <PostRow
+          view={v}
+          startsGroup={(startsGroup[i] ?? true) || dividerHere}
+          actions={allowedActions(p, { readOnly, canPost, now })}
+          readOnly={readOnly}
+          highlighted={highlightId === p.id}
+          postRef={refSetter(postRefs, p.id)}
+          removedRef={refSetter(removedRefs, p.id)}
+          onMenu={() => setMenuId(p.id)}
+          onAction={(name) => onMenuAction(p, name)}
+          onJump={(id) => void jump(id)}
+          onToggle={(emoji, mine) => void react(p, emoji, mine)}
+          onWho={() => setWhoId(p.id)}
+          onRetry={() => {
+            const item = pending.find((x) => x.item.postId === p.id)?.item;
+            if (item) retry(item);
+          }}
+        />
+      ),
+    });
+  });
+
+  const archivedBy = header?.season.archived ? "season" : "team";
+  return (
+    <View
+      ref={frameRef}
+      style={styles.root}
+      collapsable={false}
+      testID="chat-room-frame"
+      onLayout={() => frameRef.current?.measureInWindow((_x, y) => setTopOffset(y))}
+    >
+      <KeyboardAvoidingView
+        style={styles.root}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={topOffset}
+        testID="chat-room"
+      >
+        {/* On iOS 26 a rightward swipe anywhere pops the screen; the post's swipe-to-reply needs it, so Back by swipe is limited to the left edge. */}
+        <Stack.Screen options={{ title: "", gestureResponseDistance: { end: 30 } }} />
+        {header ? (
+          <View style={styles.titleRow}>
+            <Tappable
+              ref={(node) => {
+                titleNode.current = node;
+              }}
+              label={header.team.name}
+              hint={ROOM.roomInfo}
+              onPress={() => setInfoOpen(true)}
+              testID="chat-room-title"
+            >
+              <Text variant="heading" numberOfLines={1}>
+                {header.team.name}
+              </Text>
+            </Tappable>
+            <Text variant="heading" tone="muted" importantForAccessibility="no" accessible={false}>
+              {"›"}
+            </Text>
+          </View>
+        ) : null}
+        {moderator ? (
+          <AdminBanner
+            bannerRef={(node) => {
+              bannerNode.current = node;
+            }}
+          />
+        ) : null}
+        {headerQuery.isError && !notFound ? (
+          <View style={styles.stack}>
+            <LoadError error={headerQuery.error} onRetry={() => void headerQuery.refetch()} />
+          </View>
+        ) : null}
+        {posts.status === "error" ? (
+          <View style={styles.stack}>
+            <LoadError error={posts.error} onRetry={posts.retry} />
+          </View>
+        ) : null}
+        {header && posts.status !== "error" ? (
+          <PostList
+            rows={rows}
+            today={header.today}
+            initialId={initialScrollId}
+            scrollRequest={scroll}
+            hasOlder={posts.olderCursor !== null}
+            loadingOlder={posts.loadingOlder}
+            onOlder={() => void posts.loadOlder()}
+            hasNewer={posts.newerCursor !== null}
+            onNewer={() => void posts.loadNewer()}
+            empty={posts.status === "ready" && views.length === 0}
+            emptyRef={(node) => {
+              emptyRef.current = node;
+            }}
+          />
+        ) : null}
+        {roomError ? (
+          <View style={styles.stack}>
+            <AlertText message={roomError} testID="chat-room-error" />
+          </View>
+        ) : null}
+        {notice ? (
+          <View style={styles.stack}>
+            <Text tone="muted" testID="chat-room-notice">
+              {notice}
+            </Text>
+          </View>
+        ) : null}
+        <View style={styles.stack}>
+          <TypingLine names={names} />
+        </View>
+        {header && readOnly ? <ReadOnlyBar team={archivedBy === "team"} /> : null}
+        {header && !readOnly && header.can.post ? (
+          <Composer
+            teamId={teamId}
+            adultId={adultId}
+            people={people.data}
+            replyTo={replyTo}
+            onStopReply={() => setReplyTo(null)}
+            editing={editingPost}
+            onCancelEdit={() => setEditingId(null)}
+            onSend={send}
+            onSaveEdit={saveEdit}
+            onTyping={live.sendTyping}
+            onTypingStop={live.sendTypingStop}
+            restore={restore}
+            focusNonce={composerFocusNonce}
+          />
+        ) : null}
+        {menuPost ? (
+          <PostMenuSheet
+            post={menuPost}
+            actions={allowedActions(menuPost, { readOnly, canPost, now })}
+            onReact={(emoji) => {
+              const mine = menuPost.reactions.find((r) => r.emoji === emoji)?.mine ?? false;
+              closeMenu(menuPost.id);
+              void react(menuPost, emoji, mine);
+            }}
+            onAction={(name) => onMenuAction(menuPost, name)}
+            onClose={() => closeMenu(menuPost.id)}
+          />
+        ) : null}
+        {whoId ? (
+          <ReactorsSheet
+            postId={whoId}
+            onClose={() => {
+              const id = whoId;
+              setWhoId(null);
+              focusPost(id);
+            }}
+          />
+        ) : null}
+        {removePost ? (
+          <ConfirmDialog
+            visible
+            testIDPrefix="chat-remove"
+            title={REMOVE.question}
+            {...(removePost.sender.adultId !== adultId ? { message: REMOVE.everyone } : null)}
+            confirmLabel={REMOVE.confirm}
+            cancelLabel={REMOVE.cancel}
+            destructive
+            confirmDisabled={removeBusy}
+            error={removeError}
+            onConfirm={() => void confirmRemove()}
+            onCancel={() => {
+              setRemoveId(null);
+              focusPost(removePost.id);
+            }}
+          />
+        ) : null}
+        {reportPost && header ? (
+          <ReportSheet
+            orgName={header.org.name}
+            onSubmit={(report, note) => submitReport(reportPost.id, report, note)}
+            onCancel={() => {
+              setReportId(null);
+              focusPost(reportPost.id);
+            }}
+          />
+        ) : null}
+        {infoOpen && header ? (
+          <RoomInfoSheet
+            header={header}
+            people={people.data}
+            muted={mutedNow ?? header.muted}
+            onMute={(next) => void toggleMute(next)}
+            onClose={() => {
+              setInfoOpen(false);
+              focusNode(titleNode.current);
+            }}
+          />
+        ) : null}
+      </KeyboardAvoidingView>
+    </View>
+  );
+}

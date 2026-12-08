@@ -73,6 +73,12 @@ export function useNoticeRoutes() {
           pathname: "/(tabs)/kids/[childId]/teams/[teamId]/schedule",
           params: { childId: target.childId, teamId: target.teamId },
         });
+      } else if (target.type === "chat_report") {
+        markOpenedFromActivity(target.reportId);
+        router.push({
+          pathname: "/(tabs)/activity/chat-report/[reportId]",
+          params: { reportId: target.reportId, orgId: target.organizationId },
+        });
       } else {
         router.push({ pathname: "/(tabs)/activity/[noticeId]", params: { noticeId: n.id } });
       }

@@ -4,6 +4,7 @@ import { useInitialFocus } from "@/a11y/focus";
 import { finalRoute, markOnboarded } from "@/onboarding/next";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { useNoBack } from "@/onboarding/useNoBack";
+import { GUARDIAN_NOTICES_PROMPT } from "@/push/consentWording";
 import { enablePush, isPushAvailable, recordPushDeclined } from "@/push/registration";
 import { Banner, Button, Heading, Screen, Text } from "@/ui";
 
@@ -68,7 +69,7 @@ export default function Notifications() {
       </Heading>
       <Text testID="notifications-explanation" variant="body">
         {available
-          ? "We'll send a notification when something changes for one of your children, like a new guardian or an edit to their details. Notifications never include names or dates of birth. They only say there's an update, and you open the app to read it. You can turn them off any time in Account."
+          ? GUARDIAN_NOTICES_PROMPT.body
           : "Notifications aren't available in this build. Updates still appear in the Activity tab, which never includes more than you can already see."}
       </Text>
       {failed ? (

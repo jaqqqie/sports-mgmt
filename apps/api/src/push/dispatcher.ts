@@ -34,8 +34,10 @@ export interface Dispatcher {
 interface Claimed {
   outbox_id: string;
   expo_push_token: string;
-  notice_id: string;
-  notice_kind: NoticeKind;
+  notice_id: string | null;
+  notice_kind: NoticeKind | null;
+  /** 012: set on a chat row (notice_id and notice_kind are then null). */
+  chat_post_id: string | null;
   consent_granted: boolean;
   urgent: boolean;
 }
@@ -96,6 +98,18 @@ export function createDispatcher(deps: {
    * The claim has already committed (it leased the rows for 5 minutes), so the send happens with no open
    * transaction, and a crash after a send retries after the lease instead of sending twice at once.
    */
+  function subjectOf(row: Claimed) {
+    if (row.chat_post_id !== null) return { kind: "chat" as const, chatPostId: row.chat_post_id };
+    if (row.notice_id === null || row.notice_kind === null)
+      throw new Error("claimed row has no subject");
+    return {
+      kind: "notice" as const,
+      noticeId: row.notice_id,
+      noticeKind: row.notice_kind,
+      urgent: row.urgent,
+    };
+  }
+
   async function sendBatch(claimed: Claimed[]): Promise<void> {
     const toSend: { row: Claimed; message: PushMessage }[] = [];
     const invalid: Claimed[] = [];
@@ -106,10 +120,8 @@ export function createDispatcher(deps: {
           row,
           message: buildPushMessage({
             to: row.expo_push_token,
-            noticeId: row.notice_id,
             title,
-            kind: row.notice_kind,
-            urgent: row.urgent,
+            subject: subjectOf(row),
           }),
         });
       } catch {
@@ -150,14 +162,14 @@ export function createDispatcher(deps: {
     for (let i = 0; i < MAX_BATCHES_PER_PASS; i++) {
       const claimed = await sql<Claimed[]>`
         select outbox_id::text as outbox_id, expo_push_token, notice_id::text as notice_id, notice_kind::text as notice_kind,
-               consent_granted, urgent
+               chat_post_id::text as chat_post_id, consent_granted, urgent
           from app.dispatch_claim(${BATCH})`;
       if (claimed.length > 0) await sendBatch(claimed);
       if (claimed.length < BATCH) break;
     }
     // Terminal rows are kept 24 h (data-model §3.11, §7b.8).
     await sql`delete from app.push_outbox
-               where status in ('delivered', 'failed', 'undeliverable', 'skipped_no_consent')
+               where status in ('delivered', 'failed', 'undeliverable', 'skipped_no_consent', 'skipped_chat_rule')
                  and coalesce(receipt_checked_at, sent_at, created_at) < now() - interval '24 hours'`;
   }
 

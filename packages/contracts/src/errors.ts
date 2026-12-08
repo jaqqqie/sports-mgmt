@@ -53,6 +53,9 @@ export const SM_CODES = [
   "SM048",
   "SM049",
   "SM050",
+  "SM051",
+  "SM052",
+  "SM053",
 ] as const;
 export type SmCode = (typeof SM_CODES)[number];
 
@@ -108,6 +111,9 @@ export const API_ERROR_CODES = [
   "season_events_outside",
   "event_ended",
   "event_cancelled",
+  "chat_post_removed",
+  "chat_edit_window_closed",
+  "chat_already_reported",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -164,6 +170,9 @@ export const HTTP_STATUS_BY_ERROR_CODE: Record<ApiErrorCode, number> = {
   season_events_outside: 409,
   event_ended: 409,
   event_cancelled: 409,
+  chat_post_removed: 409,
+  chat_edit_window_closed: 409,
+  chat_already_reported: 409,
 };
 
 export type SmMapping = {
@@ -225,6 +234,9 @@ export const SM_MAPPING: Record<SmCode, SmMapping> = {
   SM048: { name: "season_events_outside", code: "season_events_outside", status: 409 },
   SM049: { name: "event_ended", code: "event_ended", status: 409 },
   SM050: { name: "event_cancelled", code: "event_cancelled", status: 409 },
+  SM051: { name: "chat_post_removed", code: "chat_post_removed", status: 409 },
+  SM052: { name: "chat_edit_window_closed", code: "chat_edit_window_closed", status: 409 },
+  SM053: { name: "chat_already_reported", code: "chat_already_reported", status: 409 },
 };
 
 export function isSmCode(value: unknown): value is SmCode {
@@ -237,7 +249,11 @@ export const ApiErrorSchema = z.object({
     message: z.string(),
     fields: z.record(z.string(), z.string()).optional(),
     /** 007: `current` is omitted on the two staff removals (no season to show); season and team edits still send it. */
-    conflict: EditConflict.extend({ current: EditConflict.shape.current.optional() }).optional(),
+    /** 012: a chat post edit conflict has no known time, so `changedAt` is null there (and only there). */
+    conflict: EditConflict.extend({
+      current: EditConflict.shape.current.optional(),
+      changedAt: EditConflict.shape.changedAt.nullable(),
+    }).optional(),
     /** `division_not_empty`: how many teams (archived included) the division still holds. */
     teamCount: z.number().int().min(1).optional(),
     /** `team_has_staff`: how many people and open invites the team still has. */

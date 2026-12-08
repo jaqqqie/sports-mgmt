@@ -3,6 +3,7 @@ import type { AuthAdmin } from "./admin/auth-admin.js";
 import type { VerifiedClaims } from "./auth/verify-jwt.js";
 import type { Config } from "./config.js";
 import type { Sql } from "./db/pool.js";
+import type { ChatLive } from "./live/chat-live.js";
 import type { RateLimiter } from "./middleware/rate-limit.js";
 
 /** Everything the app needs from outside. The tests and `index.ts` build their own (plan: factory with injected deps). */
@@ -18,4 +19,6 @@ export interface AppDeps {
   /** Where the access log and dispatcher log lines go (one JSON line per call). */
   logWrite: (line: string) => void;
   logger: Logger;
+  /** This process's live chat sockets (ADR 0018). Tests that don't open a socket pass a no-op. */
+  chatLive: ChatLive;
 }

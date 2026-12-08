@@ -2,10 +2,10 @@
  * T012 [US3] [FR-025] Staff notices: the alerts ask (plan D19) and the notice texts.
  *  - The first Teams open: `TeamsGate` (`@/features/coach/TeamsGate`) shows the prompt before the Teams stack for an adult
  *    who hasn't answered on this phone; "Turn on alerts" asks the OS and records `staff_notices` with
- *    `push.staff_notices.v2`; "Not now" records a no; asked once per adult per phone (a second adult is asked; an admin
+ *    `push.staff_notices.v3`; "Not now" records a no; asked once per adult per phone (a second adult is asked; an admin
  *    who answered the admin prompt is still asked); no prompt when push isn't available.
  *  - The ask right after Accept: `StaffNotificationsPrompt variant="invite"` (`@/features/coach/StaffNotificationsPrompt`)
- *    records `push.staff_notices.invite.v2`; answering here means the Teams tab doesn't ask again, and the reverse.
+ *    records `push.staff_notices.invite.v3`; answering here means the Teams tab doesn't ask again, and the reverse.
  *    (Accept-screen wiring, "admin invite / already_on_team / push unavailable / already answered: no prompt", is in
  *    `admin-accept-invite.test.tsx`, which T050 owns.)
  *  - FR-025 in-app notice sentences for the six staff kinds, with the fallbacks, and the note for removal.
@@ -58,11 +58,11 @@ describe("[D19] the first Teams open", () => {
     expect(r.focus.testID()).toBe("teams-notifications-heading");
     expect(allText(r)).toContain("Get alerts about your teams?");
     expect(allText(r)).toContain(
-      "We'll tell you on this phone when an admin adds you to a team, changes your position or removes you, and when your team's schedule changes. Alerts never include names or team names. You can turn them off in Account.",
+      "We'll tell you on this phone when an admin adds you to a team, changes your position or removes you, when your team's schedule changes, and when there's a new message in your team's chat. Alerts never include names or team names. You can turn them off in Account.",
     );
   });
 
-  it("'Turn on alerts' asks the OS, registers this phone, records staff_notices under push.staff_notices.v2, marks it answered, shows the stack", async () => {
+  it("'Turn on alerts' asks the OS, registers this phone, records staff_notices under push.staff_notices.v3, marks it answered, shows the stack", async () => {
     const device = createFakeDevice();
     const r = await openGate(device);
     await press(r, "teams-notifications-allow");
@@ -73,7 +73,7 @@ describe("[D19] the first Teams open", () => {
       channel: "push",
       purpose: "staff_notices",
       granted: true,
-      consentWordingVersion: "push.staff_notices.v2",
+      consentWordingVersion: "push.staff_notices.v3",
     });
     expect(device.secureStore.get(answeredKey())).toBe("true");
     expect(r.queryByTestId("teams-stack")).not.toBeNull();
@@ -88,7 +88,7 @@ describe("[D19] the first Teams open", () => {
     expect(consentBody(r)).toMatchObject({
       purpose: "staff_notices",
       granted: false,
-      consentWordingVersion: "push.staff_notices.v2",
+      consentWordingVersion: "push.staff_notices.v3",
     });
     expect(r.api.callsTo("PUT", /push-registrations/)).toEqual([]);
     expect(device.secureStore.get(answeredKey())).toBe("true");
@@ -185,11 +185,11 @@ describe("[D19] the ask right after Accept (variant invite)", () => {
     expect(r.focus.testID()).toBe("invite-notifications-heading");
     expect(allText(r)).toContain("Want a heads-up when an admin confirms you?");
     expect(allText(r)).toContain(
-      "We'll tell you on this phone when an admin confirms you, adds you to a team, changes your position or removes you, and when your team's schedule changes. Alerts never include names or team names. You can turn them off in Account.",
+      "We'll tell you on this phone when an admin confirms you, adds you to a team, changes your position or removes you, when your team's schedule changes, and when there's a new message in your team's chat. Alerts never include names or team names. You can turn them off in Account.",
     );
   });
 
-  it("'Turn on alerts' records staff_notices under push.staff_notices.invite.v2 and calls onDone", async () => {
+  it("'Turn on alerts' records staff_notices under push.staff_notices.invite.v3 and calls onDone", async () => {
     const { render, device, onDone } = open();
     const r = await render();
     await press(r, "invite-notifications-allow");
@@ -199,7 +199,7 @@ describe("[D19] the ask right after Accept (variant invite)", () => {
       channel: "push",
       purpose: "staff_notices",
       granted: true,
-      consentWordingVersion: "push.staff_notices.invite.v2",
+      consentWordingVersion: "push.staff_notices.invite.v3",
     });
     expect(device.secureStore.get(answeredKey())).toBe("true");
     expect(onDone).toHaveBeenCalledTimes(1);
@@ -213,7 +213,7 @@ describe("[D19] the ask right after Accept (variant invite)", () => {
     expect(consentBody(r)).toMatchObject({
       purpose: "staff_notices",
       granted: false,
-      consentWordingVersion: "push.staff_notices.invite.v2",
+      consentWordingVersion: "push.staff_notices.invite.v3",
     });
     expect(onDone).toHaveBeenCalledTimes(1);
   });

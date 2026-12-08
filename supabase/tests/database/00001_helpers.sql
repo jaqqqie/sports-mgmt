@@ -1929,6 +1929,248 @@ begin
 end $$;
 -- ===== END 011 helpers =====
 
+-- ===== 012 helpers: header =====
+-- Load order inside a test file: `select tests.seed_all_012();` (the 011 world, then seed_chat). Files that only need the world before chat
+-- call `select tests.seed_all_011();`. The 012 world is built ONLY through the public commands (data-model 012 §8).
+-- One property of that is load-bearing for every test of "unread": a pgTAP file runs in ONE transaction, so `now()` is the same instant for
+-- every post, assignment, guardianship and spot. A post counts as unread only when `created_at > joined_at` (gate Q6), so in the pure world
+-- nothing is unread for anyone. The tests that count unread call tests.chat_age_paths() (joins moved three days back) and
+-- tests.chat_later(post) (a post after a later join) as the owner, inside tests.rb blocks.
+-- Hand counts of the world (used by 096-100; Reg Fall teams are the ones with children, Fall 2027 teams have coaches only):
+--   Navy = Chargers 'Reg Fall' 3rd-4th Navy: head luis, assistant kendra, C1 (guardians alice, bob). Gold: head ray, assistant ida, C4 (alice).
+--   Wim = Wimberley 3rd-4th Wim: C1 (alice, bob); admin pia (not a member). Reg8U = Mustangs 8U Reg: C3 (dana); dana is also a Mustangs admin.
+--   Posts (seq order) in Navy: L1 luis; A1 alice (quotes L1); K1 kendra (mentions luis); A2 alice (REMOVED by luis, head coach);
+--     A3 alice (EDITED once); H1 hal (an admin, not a member: place org_moderator, tag Admin) = 6 posts, 1 removed, 1 edited.
+--   Gold: G1 ray. Wim: W1 pia (org_moderator). Reg8U: D1 dana (family: the member place wins over her admin role).
+--   Reactions on L1: bob thumbs_up, bob heart, kendra thumbs_up. Mentions: K1 -> luis. luis muted Navy.
+--   Report: bob reported K1 (reporter_place family); notices admin_chat_post_reported to hal and ida (minus the reporter bob and the sender kendra).
+--   chat_room rows 4; chat_post 9; chat_post_history 2; chat_mention 1; chat_reaction 3; chat_room_state 7; chat_report 1; chat_viewer 0.
+
+-- ===== BEGIN 012 helpers =====
+
+-- Team ids by label. 'Navy', 'Gold', 'White', 'Wim', 'Reg8U', 'Navy27' are 010's (tests.tm); the rest are 006's Fall 2027 teams.
+create or replace function tests.chat_team(p_label text) returns uuid
+language sql stable as $$
+  select case p_label
+    when 'Navy' then tests.tm('Navy') when 'Gold' then tests.tm('Gold') when 'White' then tests.tm('White')
+    when 'Wim' then tests.tm('Wim') when 'Reg8U' then tests.tm('Reg8U') when 'Navy27' then tests.tm('Navy27')
+    when 'Gold27' then tests.team_id('Chargers', 'Fall 2027', '3rd–4th Gold')
+    when 'K2Navy27' then tests.team_id('Chargers', 'Fall 2027', 'K–2nd Navy')
+    when 'White27' then tests.team_id('Chargers', 'Fall 2027', '3rd–4th White')        -- archived team
+    when 'Stars' then tests.team_id('Rams', 'Fall 2027 Cheer', 'Mini Stars')
+    when 'Mustang27' then tests.team_id('Mustangs', 'Fall 2027', '8U Navy')
+  end
+$$;
+
+
+-- The n-th post (1-based, by seq) of a room, or null. Owner-side read, so a test can ask while acting as a persona.
+create or replace function tests.chat_post(p_team text, p_n int) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select p.id into v from app.chat_post p where p.team_id = tests.chat_team(p_team) order by p.seq offset p_n - 1 limit 1;
+  return v;
+exception when others then
+  return null;
+end $$;
+
+-- The id tests.chat_send gives a post (deterministic from room label, sender and text), so a check can name a post it sent in the same rolled-back block.
+create or replace function tests.chat_id(p_team text, p_persona text, p_body text) returns uuid
+language sql immutable as $$ select tests.uid('chat:' || p_team || ':' || p_persona || ':' || md5(p_body)) $$;
+
+-- Sends as p_persona through app.send_chat_post and returns the post id (deterministic from room, sender and text, so a replay is the same id).
+-- p_mentions null = none. Leaves the session as the owner.
+create or replace function tests.chat_send(p_persona text, p_team text, p_body text, p_quote uuid default null, p_mentions uuid[] default null) returns uuid
+language plpgsql as $$
+declare v_id uuid := tests.chat_id(p_team, p_persona, p_body);
+begin
+  perform tests.authenticate_as_adult(p_persona);
+  perform app.send_chat_post(tests.chat_team(p_team), v_id, p_body, p_quote, coalesce(p_mentions, '{}'::uuid[]));
+  perform tests.become_owner();
+  return v_id;
+end $$;
+
+-- The organization id of a team label, and the seq of a post (owner-side reads, so a persona's command can name them).
+create or replace function tests.chat_org(p_team text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select t.organization_id into v from app.team t where t.id = tests.chat_team(p_team);
+  return v;
+end $$;
+create or replace function tests.chat_seq(p_post uuid) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare v bigint;
+begin
+  select p.seq into v from app.chat_post p where p.id = p_post;
+  return v;
+exception when others then
+  return null;
+end $$;
+
+-- The 1-based place of a post in its room by seq (owner-side read; null when unknown).
+create or replace function tests.chat_idx(p_post uuid) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare v bigint;
+begin
+  select count(*) into v from app.chat_post p where p.team_id = (select x.team_id from app.chat_post x where x.id = p_post) and p.seq <= (select x.seq from app.chat_post x where x.id = p_post);
+  return nullif(v, 0);
+exception when others then
+  return null;
+end $$;
+
+-- Opens the room as p_persona (one viewer id per persona and room): presence for push suppression (research R5). Leaves the owner.
+create or replace function tests.set_viewer(p_persona text, p_team text) returns void
+language plpgsql as $$
+begin
+  perform tests.authenticate_as_adult(p_persona);
+  perform app.chat_watch(tests.chat_team(p_team), tests.uid('viewer:' || p_persona || ':' || p_team));
+  perform tests.become_owner();
+end $$;
+
+-- Owner-side clock edits, for the tests that need time to pass inside one transaction. `session_replication_role = replica` skips user triggers
+-- (chat_post_guard refuses created_at changes; the audit-coverage trigger) for the statement only; the CHECKs still apply (quickstart step 8).
+create or replace function tests.chat_set_created_at(p_post uuid, p_at timestamptz) returns void
+language plpgsql as $$
+begin
+  perform tests.become_owner();
+  execute 'set local session_replication_role = replica';
+  update app.chat_post set created_at = p_at where id = p_post;
+  execute 'set local session_replication_role = origin';
+end $$;
+
+-- A post that was sent after every join of the world (and after earlier posts): created_at = now() + p_by.
+create or replace function tests.chat_later(p_post uuid, p_by interval default interval '1 minute') returns void
+language plpgsql as $$
+begin
+  perform tests.chat_set_created_at(p_post, now() + p_by);
+end $$;
+
+-- Moves the start of every membership, assignment, guardianship and team spot back p_by (default three days), so posts sent "now" count as after the join.
+-- Rows added AFTER this call start at now(): the posts that exist then are "before they joined" (gate Q6).
+create or replace function tests.chat_age_paths(p_by interval default interval '3 days') returns void
+language plpgsql as $$
+begin
+  perform tests.become_owner();
+  execute 'set local session_replication_role = replica';
+  update app.membership set started_at = started_at - p_by;
+  update app.team_assignment set created_at = created_at - p_by;
+  update app.guardianship set started_at = started_at - p_by;
+  update app.team_spot set started_at = started_at - p_by;
+  execute 'set local session_replication_role = origin';
+end $$;
+
+-- Chat push rows since tests.mark(): recipient test identifier, status, and the post's text (null when removed). Not tests.new_outbox(): that one
+-- inner-joins notice, so chat rows are invisible to it (pin P24).
+create or replace function tests.new_chat_outbox()
+returns table (recipient text, status text, chat_post_id uuid)
+language plpgsql security definer set search_path = '' as $$
+begin
+  return query
+    select u.raw_user_meta_data ->> 'test_identifier', o.status::text, o.chat_post_id
+      from app.push_outbox o
+      join app.push_registration r on r.id = o.push_registration_id
+      join auth.users u on u.id = r.adult_id
+     where o.chat_post_id is not null and o.id not in (select s.id from tests.seen_outbox s);
+end $$;
+
+-- 'recipient:status' of the new chat rows of one post, sorted.
+create or replace function tests.chat_outbox_of(p_post uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v text;
+begin
+  select coalesce(string_agg(u.raw_user_meta_data ->> 'test_identifier' || ':' || o.status::text, ',' order by u.raw_user_meta_data ->> 'test_identifier', o.status::text), '<none>')
+    into v
+    from app.push_outbox o
+    join app.push_registration r on r.id = o.push_registration_id
+    join auth.users u on u.id = r.adult_id
+   where o.chat_post_id = p_post and o.id not in (select s.id from tests.seen_outbox s);
+  return v;
+exception when others then
+  return 'ERROR:' || sqlstate;
+end $$;
+
+-- A phone for p_who on the given consent wording: register_push (no consent in the call) then record_consent_for. Leaves the owner.
+-- p_purpose: guardian_notices | staff_notices | admin_notices. A guardian's consent goes through record_consent (app.record_consent_for is for staff/admin).
+create or replace function tests.chat_phone(p_who text, p_purpose text, p_version text, p_granted boolean default true) returns void
+language plpgsql as $$
+begin
+  perform tests.authenticate_as_adult(p_who);
+  perform app.register_push(tests.installation(p_who), tests.push_token(p_who), 'ios'::app.push_platform, null);
+  if p_purpose = 'guardian_notices' then
+    perform app.record_consent(tests.installation(p_who), p_granted, p_version);
+  else
+    perform app.record_consent_for(tests.installation(p_who), p_purpose::app.consent_purpose, p_granted, p_version);
+  end if;
+  perform tests.become_owner();
+end $$;
+
+-- The 012 world, on top of seed_all_011 (see the header for the cast). Public commands only; ends with tests.mark().
+create or replace function tests.seed_chat() returns void
+language plpgsql as $$
+declare l1 uuid; a1 uuid; k1 uuid; a2 uuid; a3 uuid; h1 uuid; v_navy uuid := tests.chat_team('Navy');
+begin
+  perform tests.become_owner();
+
+  l1 := tests.chat_send('luis', 'Navy', 'Thursday''s practice moves to Field 4 — Field 3 is being reseeded.');
+  a1 := tests.chat_send('alice', 'Navy', 'Got it, thank you!', l1);
+  perform tests.authenticate_as_adult('bob');
+  perform app.set_chat_reaction(l1, 'thumbs_up'::app.chat_emoji, true);
+  perform app.set_chat_reaction(l1, 'heart'::app.chat_emoji, true);
+  perform tests.authenticate_as_adult('kendra');
+  perform app.set_chat_reaction(l1, 'thumbs_up'::app.chat_emoji, true);
+  k1 := tests.chat_send('kendra', 'Navy', '@Luis Ortega can you confirm the new field with the other coach?', null, array[tests.uid('luis')]);
+  perform tests.authenticate_as_adult('luis');
+  perform app.set_chat_mute(v_navy, true);
+
+  a2 := tests.chat_send('alice', 'Navy', 'Can anyone carpool on Thursday? Call me at 210-555-0142.');
+  a3 := tests.chat_send('alice', 'Navy', 'Practice is at 5 on Thursday');
+  perform tests.authenticate_as_adult('alice');
+  perform app.edit_chat_post(a3, 1, 'Practice is at 5:30 on Thursday', '{}'::uuid[]);
+  h1 := tests.chat_send('hal', 'Navy', 'Welcome, families. Please keep the chat friendly.');
+
+  perform tests.authenticate_as_adult('bob');
+  perform app.report_chat_post(tests.uid('seed012:report'), k1, 'Not appropriate for this chat');
+  perform tests.authenticate_as_adult('luis');
+  perform app.remove_chat_post(a2, null);
+
+  perform tests.chat_send('ray', 'Gold', 'Gold practice is at 6 PM.');
+  perform tests.chat_send('pia', 'Wim', 'Welcome to the 3rd–4th Wim chat.');
+  perform tests.chat_send('dana', 'Reg8U', 'Reg 8U: please bring a water bottle.');
+
+  perform tests.become_owner();
+  perform tests.mark();
+end $$;
+
+-- As seed_schedules_or_diag: a failing 012 seed (the commands do not exist yet) is rolled back and reported as a TAP comment, so the file's tests
+-- fail one by one for the right reason instead of the whole file aborting.
+create or replace function tests.seed_chat_or_diag() returns text
+language plpgsql as $$
+declare v_state text; v_msg text;
+begin
+  begin
+    perform tests.seed_chat();
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    v_state := sqlstate;
+    perform tests.become_owner();
+    return '# 012 SEED FAILED (' || v_state || '): ' || replace(v_msg, E'\n', ' ');
+  end;
+  return '# chat seeded (012)';
+end $$;
+
+-- Every file of 095-100 starts with `select tests.seed_all_012();`: the 011 world (each failing stage reported) then the 012 add-on.
+create or replace function tests.seed_all_012() returns text
+language plpgsql as $$
+declare v text;
+begin
+  v := tests.seed_all_011();
+  if v like '#%FAILED%' then return v; end if;
+  return tests.seed_chat_or_diag();
+end $$;
+
+-- ===== END 012 helpers =====
+
 -- The 002 files start with `select tests.seed_world_or_diag();`. The 001 world is seeded first; if only the 002 part
 -- fails (the 002 migrations are missing), the 001 world stays, so the checks on 001 data keep their meaning.
 create or replace function tests.seed_world_or_diag() returns text
@@ -2002,7 +2244,10 @@ language sql immutable as $$
          -- feature 010 (data-model 010 §8)
          (36, 'app.team_spot'),
          -- feature 011 (data-model 011 §8)
-         (37, 'app.team_event'), (38, 'app.role_position_permission')
+         (37, 'app.team_event'), (38, 'app.role_position_permission'),
+         -- feature 012 (data-model 012 §8)
+         (39, 'app.chat_room'), (40, 'app.chat_post'), (41, 'app.chat_post_history'), (42, 'app.chat_mention'), (43, 'app.chat_reaction'),
+         (44, 'app.chat_room_state'), (45, 'app.chat_report'), (46, 'app.chat_viewer')
 $$;
 
 truncate tests.matrix;
@@ -2091,38 +2336,41 @@ truncate tests.matrix;
 -- Feature 011 (data-model 011 §8): columns 37..38 = app.team_event | app.role_position_permission; nobody holds an event in seed_world(): team_event 0 for every persona
 --            with a session (the non-vacuous proof is 090 on tests.seed_schedules), role_position_permission 1 (the coach role's one head-position row; the policy is true), 42501 for the
 --            four roles; permission | role_permission 18 | 20 (schedules.read and schedules.manage on the org admin role, own_team_schedules.read on the coach role).
---            3952 cells = 26 personas x 38 relations x 4 operations.
+-- Feature 012 (data-model 012 §8): columns 39..46 = chat_room | chat_post | chat_post_history | chat_mention | chat_reaction | chat_room_state | chat_report | chat_viewer.
+--            seed_world() holds no chat row: 0 for the six tables with a policy for every persona with a session, 42501 (no grant) on chat_post_history and chat_viewer
+--            for every persona, 42501 for the four roles on all eight; permission | role_permission 23 | 24 (five chat keys; org admin +3, coach +1), role_position_permission 2.
+--            4784 cells = 26 personas x 46 relations x 4 operations. The non-vacuous proof of the chat cells is 096 on tests.seed_chat.
 --  notice       = own rows only: 'own_only' for every admin; mia 1 (admin_acceptance_awaiting_confirmation, subject); lee 0.
 insert into tests.matrix (persona, tbl, op, expect)
 select s.persona, t.tbl, 'SELECT', (s.base || s.ext)[t.ord]
   from (values
-    ('alice',        array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('bob',          array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('gus',          array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('dana',         array['3','1','1','1','1','2','2','2','own_only','1','1','hidden','18','hidden'], array['1','1','3','3','3','3','1','hidden','hidden','1','1','1','18','5','20','1','0','0','hidden','0','0','0','0','1']),
-    ('evan',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('fay',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('olga',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('nina',         array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('alice_revoked',array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('hal',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','42','hidden'], array['1','1','8','10','10','10','2','hidden','hidden','3','4','4','18','5','20','5','0','0','hidden','0','0','0','0','1']),
-    ('hal_stale',    array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('hal_nocheck',  array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('ida',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','51','hidden'], array['2','2','10','12','12','12','2','hidden','hidden','4','5','5','18','5','20','6','0','0','hidden','0','0','0','0','1']),
-    ('jon',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('kim',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('lee',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('mia',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('luis',         array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','18','5','20','1','0','0','hidden','0','0','0','0','1']),
-    ('kendra',       array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','18','5','20','1','0','0','hidden','0','0','0','0','1']),
-    ('ray',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','2','0','0','0','0','hidden','hidden','0','0','0','18','5','20','2','0','0','hidden','0','0','0','0','1']),
-    ('cody',         array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('rex',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','18','5','20','0','0','0','hidden','0','0','0','0','1']),
-    ('anon',          array_fill('42501'::text, array[14]), array_fill('42501'::text, array[24])),
-    ('service_role',  array_fill('42501'::text, array[14]), array_fill('42501'::text, array[24])),
-    ('sm_operator',   array_fill('42501'::text, array[14]), array_fill('42501'::text, array[24])),
+    ('alice',        array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('bob',          array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('gus',          array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('dana',         array['3','1','1','1','1','2','2','2','own_only','1','1','hidden','18','hidden'], array['1','1','3','3','3','3','1','hidden','hidden','1','1','1','23','5','24','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('evan',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('fay',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('olga',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('nina',         array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('alice_revoked',array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('hal',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','42','hidden'], array['1','1','8','10','10','10','2','hidden','hidden','3','4','4','23','5','24','5','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('hal_stale',    array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('hal_nocheck',  array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('ida',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','51','hidden'], array['2','2','10','12','12','12','2','hidden','hidden','4','5','5','23','5','24','6','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('jon',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('kim',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('lee',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('mia',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('luis',         array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','23','5','24','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('kendra',       array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','23','5','24','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('ray',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','2','0','0','0','0','hidden','hidden','0','0','0','23','5','24','2','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('cody',         array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('rex',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('anon',          array_fill('42501'::text, array[14]), array_fill('42501'::text, array[32])),
+    ('service_role',  array_fill('42501'::text, array[14]), array_fill('42501'::text, array[32])),
+    ('sm_operator',   array_fill('42501'::text, array[14]), array_fill('42501'::text, array[32])),
     ('api_service',   array['42501','42501','42501','42501','42501','42501','42501','42501','42501','allowed','allowed','allowed','42501','42501'],
-                      array_fill('42501'::text, array[24]))
+                      array_fill('42501'::text, array[32]))
   ) as s(persona, base, ext)
   cross join tests.matrix_tables() t;
 

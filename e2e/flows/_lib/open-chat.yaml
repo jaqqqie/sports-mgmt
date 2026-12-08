@@ -1,0 +1,35 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (012). Starts signed in on any tab; opens the Chat tab. The first open shows the push ask of the adult's place in the Chat root's place when push is available and not yet answered
+# (guardian, staff or admin, FR-017); it is answered "Not now". Ends on the Chat root.
+- tapOn:
+    id: tab-chat
+- extendedWaitUntil:
+    visible:
+      id: "chat-heading|chat-guardian-heading|teams-notifications-heading|admin-push-heading"
+    timeout: 20000
+- runFlow:
+    when:
+      visible:
+        id: chat-guardian-heading
+    commands:
+      - tapOn:
+          id: chat-guardian-not-now
+- runFlow:
+    when:
+      visible:
+        id: teams-notifications-heading
+    commands:
+      - tapOn:
+          id: teams-notifications-not-now
+- runFlow:
+    when:
+      visible:
+        id: admin-push-heading
+    commands:
+      - tapOn:
+          id: admin-push-later
+- extendedWaitUntil:
+    visible:
+      id: chat-heading
+    timeout: 15000

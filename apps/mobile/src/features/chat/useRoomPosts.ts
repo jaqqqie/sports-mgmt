@@ -1,0 +1,293 @@
+import type { ChatPost } from "@sm/contracts";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { isApiError } from "@/api/client";
+import { chatApi } from "./chatApi";
+
+/** One contiguous window of the room's posts, oldest first (contracts "ChatPostsPage / ChatChanges / ChatPost" path). */
+type Window = { posts: ChatPost[]; olderCursor: string | null; newerCursor: string | null };
+
+/** A post's change reaches the quotes of it elsewhere in the window (a removed post's quotes read "Message removed"; an edit shows). */
+function withQuotes(posts: ChatPost[], changed: ChatPost): ChatPost[] {
+  return posts.map((p) =>
+    p.quote?.postId === changed.id
+      ? {
+          ...p,
+          quote: {
+            ...p.quote,
+            removed: changed.removed,
+            text: changed.removed ? null : changed.text,
+          },
+        }
+      : p,
+  );
+}
+
+/** A post's `seq`, read from its cursor (base64url of `{"v":1,"s":"<seq>"}`); NaN when the cursor isn't one. */
+export function seqOf(cursor: string): number {
+  try {
+    const b64 = cursor.replace(/-/g, "+").replace(/_/g, "/");
+    const parsed = JSON.parse(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, "="))) as {
+      s?: unknown;
+    };
+    return Number(parsed.s);
+  } catch {
+    return Number.NaN;
+  }
+}
+
+/** `post` placed by seq among `posts` (oldest first); at the end when either seq can't be read. */
+function insertBySeq(posts: ChatPost[], post: ChatPost): ChatPost[] {
+  const seq = seqOf(post.cursor);
+  if (Number.isNaN(seq)) return [...posts, post];
+  const at = posts.findIndex((x) => seqOf(x.cursor) > seq);
+  return at < 0 ? [...posts, post] : [...posts.slice(0, at), post, ...posts.slice(at)];
+}
+
+export type RoomPosts = {
+  status: "waiting" | "loading" | "ready" | "error";
+  error: unknown;
+  posts: ChatPost[];
+  olderCursor: string | null;
+  newerCursor: string | null;
+  loadingOlder: boolean;
+  /** The first unread post's cursor when the room was opened (the divider), `null` for none or when opened at a post. */
+  divider: string | null;
+  loadOlder: () => Promise<void>;
+  /** The next page after the window's end ("New messages ↓"). */
+  loadNewer: () => Promise<void>;
+  /** The window's end becomes the room's newest post. */
+  goLatest: () => Promise<void>;
+  /** Make `postId` part of the window (loading the page around it when it is older); false when it can't be found. */
+  jumpTo: (postId: string) => Promise<boolean>;
+  /** A command's answer (send, edit, remove, react): replaces the post by id, or appends it when the window ends at the newest post. */
+  upsert: (post: ChatPost) => void;
+  /** Fetch what changed since the last read; merges by id (contracts: replace by id, append new ones only at the room's end). */
+  refreshChanges: () => Promise<void>;
+  retry: () => void;
+};
+
+/**
+ * The room's posts: one window of pages, merged with `changes` by id. The first page is anchored at the first unread post, or around a
+ * post (`at`, from a push or the report page). A 404 is lost access (`onNotFound`) and a 403 `mfa_required` the second-step screen
+ * (`onMfa`). New posts from `changes` (not those already in the window) are reported to `onNewPosts`.
+ */
+export function useRoomPosts(opts: {
+  teamId: string;
+  /** The room's header has answered: the adult can read the room. */
+  ready: boolean;
+  at: string | undefined;
+  firstUnread: string | null;
+  viewerId: string;
+  onNotFound: () => void;
+  onMfa: () => void;
+  onNewPosts: (posts: ChatPost[]) => void;
+}): RoomPosts {
+  const { teamId, ready, at, firstUnread, viewerId } = opts;
+  const [status, setStatus] = useState<RoomPosts["status"]>("waiting");
+  const [error, setError] = useState<unknown>(null);
+  const [win, setWin] = useState<Window | null>(null);
+  const [divider, setDivider] = useState<string | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const winRef = useRef<Window | null>(null);
+  const cursor = useRef<string | null>(null);
+  const alive = useRef(true);
+  const cb = useRef(opts);
+  cb.current = opts;
+  const loadingOlderRef = useRef(false);
+  const loadingNewerRef = useRef(false);
+  const loadingRef = useRef(false);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  const put = useCallback((next: Window) => {
+    winRef.current = next;
+    setWin(next);
+  }, []);
+
+  const fail = useCallback((e: unknown): void => {
+    if (!alive.current) return;
+    if (isApiError(e, "not_found")) cb.current.onNotFound();
+    else if (isApiError(e, "mfa_required")) {
+      setStatus("waiting"); // the first page is read again once the header answers (the second step was done)
+      cb.current.onMfa();
+    } else {
+      setError(e);
+      setStatus((s) => (s === "ready" ? s : "error"));
+    }
+  }, []);
+
+  const load = useCallback(async () => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    setStatus("loading");
+    setError(null);
+    try {
+      let page: Awaited<ReturnType<typeof chatApi.posts>>;
+      try {
+        page = await chatApi.posts(teamId, at ? { around: at } : { anchor: "unread" });
+      } catch (e) {
+        // A post that isn't in this room (a stale push): open the room at its first unread post instead.
+        if (at && isApiError(e, "validation_failed")) {
+          page = await chatApi.posts(teamId, { anchor: "unread" });
+        } else throw e;
+      }
+      if (!alive.current) return;
+      cursor.current = page.changesCursor;
+      setDivider(at ? null : firstUnread);
+      put({ posts: page.posts, olderCursor: page.olderCursor, newerCursor: page.newerCursor });
+      setStatus("ready");
+    } catch (e) {
+      fail(e);
+    } finally {
+      loadingRef.current = false;
+    }
+  }, [teamId, at, firstUnread, put, fail]);
+
+  useEffect(() => {
+    if (ready && winRef.current === null) void load();
+  }, [ready, load]);
+
+  const loadOlder = useCallback(async () => {
+    const cur = winRef.current;
+    if (!cur?.olderCursor || loadingOlderRef.current) return;
+    loadingOlderRef.current = true;
+    setLoadingOlder(true);
+    try {
+      const page = await chatApi.posts(teamId, { before: cur.olderCursor });
+      if (!alive.current) return;
+      const now = winRef.current ?? cur;
+      put({ ...now, posts: [...page.posts, ...now.posts], olderCursor: page.olderCursor });
+    } catch (e) {
+      fail(e);
+    } finally {
+      loadingOlderRef.current = false;
+      if (alive.current) setLoadingOlder(false);
+    }
+  }, [teamId, put, fail]);
+
+  const loadNewer = useCallback(async () => {
+    const cur = winRef.current;
+    if (!cur?.newerCursor || loadingNewerRef.current) return;
+    loadingNewerRef.current = true;
+    try {
+      const page = await chatApi.posts(teamId, { after: cur.newerCursor });
+      if (!alive.current) return;
+      const now = winRef.current ?? cur;
+      put({ ...now, posts: [...now.posts, ...page.posts], newerCursor: page.newerCursor });
+    } catch (e) {
+      fail(e);
+    } finally {
+      loadingNewerRef.current = false;
+    }
+  }, [teamId, put, fail]);
+
+  const goLatest = useCallback(async () => {
+    try {
+      const page = await chatApi.posts(teamId, { anchor: "latest" });
+      if (!alive.current) return;
+      put({ posts: page.posts, olderCursor: page.olderCursor, newerCursor: page.newerCursor });
+    } catch (e) {
+      fail(e);
+    }
+  }, [teamId, put, fail]);
+
+  const jumpTo = useCallback(
+    async (postId: string): Promise<boolean> => {
+      if (winRef.current?.posts.some((p) => p.id === postId)) return true;
+      try {
+        const page = await chatApi.posts(teamId, { around: postId });
+        if (!alive.current) return false;
+        put({ posts: page.posts, olderCursor: page.olderCursor, newerCursor: page.newerCursor });
+        return page.posts.some((p) => p.id === postId);
+      } catch (e) {
+        if (!isApiError(e, "validation_failed")) fail(e);
+        return false;
+      }
+    },
+    [teamId, put, fail],
+  );
+
+  /** Merge posts into the window, kept ordered by seq (a `changes` page may list a post before an older one); returns the ones that were new to it. */
+  const merge = useCallback(
+    (changed: ChatPost[]): ChatPost[] => {
+      const cur = winRef.current;
+      if (!cur) return [];
+      let posts = cur.posts;
+      const added: ChatPost[] = [];
+      for (const p of changed) {
+        const i = posts.findIndex((x) => x.id === p.id);
+        if (i >= 0) posts = withQuotes([...posts.slice(0, i), p, ...posts.slice(i + 1)], p);
+        else if (cur.newerCursor === null) {
+          posts = insertBySeq(posts, p);
+          added.push(p);
+        }
+      }
+      put({ ...cur, posts });
+      return added;
+    },
+    [put],
+  );
+
+  const upsert = useCallback(
+    (post: ChatPost) => {
+      const added = merge([post]);
+      if (added.length > 0) cb.current.onNewPosts(added);
+    },
+    [merge],
+  );
+
+  const running = useRef(false);
+  const again = useRef(false);
+  const refreshChanges = useCallback(async () => {
+    if (cursor.current === null) return;
+    if (running.current) {
+      again.current = true;
+      return;
+    }
+    running.current = true;
+    try {
+      do {
+        again.current = false;
+        let more = true;
+        while (more && cursor.current !== null) {
+          const res = await chatApi.changes(teamId, cursor.current, viewerId);
+          if (!alive.current) return;
+          cursor.current = res.next;
+          const added = merge(res.posts);
+          if (added.length > 0) cb.current.onNewPosts(added);
+          more = res.more;
+        }
+      } while (again.current);
+    } catch (e) {
+      fail(e);
+    } finally {
+      running.current = false;
+    }
+  }, [teamId, viewerId, merge, fail]);
+
+  const retry = useCallback(() => {
+    if (winRef.current === null) void load();
+  }, [load]);
+
+  return {
+    status,
+    error,
+    posts: win?.posts ?? [],
+    olderCursor: win?.olderCursor ?? null,
+    newerCursor: win?.newerCursor ?? null,
+    loadingOlder,
+    divider,
+    loadOlder,
+    loadNewer,
+    goLatest,
+    jumpTo,
+    upsert,
+    refreshChanges,
+    retry,
+  };
+}

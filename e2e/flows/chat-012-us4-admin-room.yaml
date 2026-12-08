@@ -1,0 +1,80 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US4-AS1..AS3] an admin opens a team's chat from the team page, reads it as a non-member, posts, and finds the room in the Chat tab"
+tags: [chat, admin, us4]
+---
+# Covers: [US4-AS1] the admin team page has a Team chat row ("Last message …") below the Schedule card and opens the room; [US4-AS2] the banner says the admin is not a member; [US4-AS3] Hal's first post is tagged "Admin" and the room is then in his
+#   Chat tab; Back from the admin room returns to the team page. The second sign-in step is set up first (the Admin tab), so the room opens with a fresh check.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. "Fall 2027" (four divisions; registration open) with the teams
+#   3rd–4th Navy and Gold. Luis Ortega (harness; head coach) of Navy; Rob Brooks (harness) is the guardian of Ella Brooks and Carlos Garza (harness) of Mateo Garza, both on Navy; Rob posted "Is practice still on for Thursday?". NAVY_ID is Navy's team id.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- runFlow:
+    file: _lib/open-division.yaml
+    env:
+      DIVISION: "3rd.4th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: division-team-row
+      text: "3rd.4th Navy.*"
+- tapOn:
+    id: division-team-row
+    text: "3rd.4th Navy.*"
+- extendedWaitUntil:
+    visible:
+      id: team-page-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-chat-row
+- assertVisible:
+    id: team-chat-row
+    text: ".*Team chat.*Last message.*"
+- tapOn:
+    id: team-chat-row
+- extendedWaitUntil:
+    visible:
+      id: chat-room-banner
+    timeout: 15000
+- assertVisible:
+    id: chat-room-banner
+    text: "You're not a member of this room.*"
+- assertVisible:
+    id: chat-text-.*
+    text: "Is practice still on for Thursday\\?"
+- tapOn:
+    id: chat-composer
+- inputText: "Picture day is Saturday at 9 AM"
+- tapOn:
+    id: chat-send
+- extendedWaitUntil:
+    visible:
+      id: chat-tag-.*
+      text: "Admin"
+    timeout: 15000
+- assertVisible:
+    id: chat-text-.*
+    text: "Picture day is Saturday at 9 AM"
+# Back to the team page (still scrolled to where the chat row was), which shows the room's newest message time
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: team-chat-row
+    timeout: 15000
+- assertVisible:
+    id: team-chat-row
+    text: ".*Team chat.*Last message.*"
+# RUNNER: via the API: Hal's post is in the room once; he reads it as a moderator who can remove; the room is in his Chat tab; Rob cannot read Gold's room.
+- runFlow:
+    file: _lib/open-chat.yaml
+- assertVisible:
+    id: chat-room-row-${NAVY_ID}
+    text: ".*3rd.4th Navy.*"

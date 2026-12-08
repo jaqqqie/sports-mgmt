@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Uuid } from "./common.js";
 
-export const PUSH_CONSENT_WORDING_VERSION = "push.guardian_notices.v1";
+export const PUSH_CONSENT_WORDING_VERSION = "push.guardian_notices.v2";
 
 export const PushRegistrationParams = z.object({ installationId: Uuid });
 
@@ -16,11 +16,11 @@ export const DeletePushRegistrationQuery = z.object({
   optOut: z.enum(["true", "false"]).transform((v) => v === "true"),
 });
 
-export const ADMIN_PUSH_CONSENT_WORDING_VERSION = "push.admin_notices.v1";
+export const ADMIN_PUSH_CONSENT_WORDING_VERSION = "push.admin_notices.v2";
 
-export const STAFF_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.v2";
+export const STAFF_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.v3";
 /** Asked on the invite acceptance screen (D19). */
-export const STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.invite.v2";
+export const STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.invite.v3";
 /** 007: asked on accepting an org-wide non-admin role (registrar, treasurer). */
 export const STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.invite_org.v1";
 
@@ -28,7 +28,16 @@ export const STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices
 export const SCHEDULE_PUSH_WORDINGS = [
   "push.staff_notices.v2",
   "push.staff_notices.invite.v2",
+  "push.staff_notices.v3",
+  "push.staff_notices.invite.v3",
 ] as const;
+
+/** 012: the wording versions that cover chat pushes, per purpose; the same lists as `app.chat_push_wordings`. */
+export const CHAT_PUSH_WORDINGS = {
+  guardian_notices: ["push.guardian_notices.v2"],
+  staff_notices: ["push.staff_notices.v3", "push.staff_notices.invite.v3"],
+  admin_notices: ["push.admin_notices.v2"],
+} as const;
 
 /**
  * POST /v1/consent. Guardian purpose: only the user's "no" on the pre-prompt, recorded without a push

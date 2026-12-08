@@ -134,3 +134,23 @@ The role-shaped functions (`my_admin_org_ids*`, `my_co_admin_adult_ids`, `is_org
 - **Coaches and guardians read schedules through column-limited definer reads** (`app.team_schedule`, `team_event_detail`, `my_child_schedules`), gated by `authz.can_read_team_schedule`. They never see who added or changed an event. `app.team_event`'s policy names `schedules.read` only.
 - **Commands carry the path they act on**: `p_as = 'org'` checks `schedules.manage`; `'coach'` checks `own_team_practices.manage` on the team and allows practices only. The same adult can act either way, from the Admin tab or the Teams tab.
 - **Residual**: `audit_entry_select` lets `activity.read` holders read `team_event.*` entries (event fields and actor names, no child data). The org activity API drops them for a reader without `schedules.read`. Giving `activity.read` to a role without `schedules.read` must revisit this, as with registrations (009 amendment).
+
+## Amendment (Accepted, 012 plan gate, 2026-12-07, specs/012-team-chat)
+
+- **Five permissions come with team chat** (gate Q2):
+  - `team_chats.read` (area `admin`, `needs_mfa`): open and read any team chat of the org;
+  - `team_chats.moderate` (`admin`, `needs_mfa`): post in any room and remove any post;
+  - `chat_reports.manage` (`admin`, `needs_mfa`): receive report notices, read reports with their earlier and removed text, close them;
+  - `own_team_chat.participate` (`teams`): be in the room of each team I'm assigned to (read, post, react, report);
+  - `own_team_chat.moderate` (`teams`): remove any post in my team's room.
+- **Grants, in migration 71**: the org admin role gets the three admin ones; the coach role gets `own_team_chat.participate`; the coach role's **head position** gets `own_team_chat.moderate` ([0017](0017-permissions-by-team-position.md)). Registrar, treasurer and league admin gain nothing. The coach description is unchanged.
+- **`assert_role_definitions` refuses**:
+  - `team_chats.read` without `season_setup.read`;
+  - `team_chats.moderate` or `chat_reports.manage` without `team_chats.read`;
+  - `own_team_chat.participate` without `own_teams.read`;
+  - `own_team_chat.moderate` (role-wide or by position) without `own_team_chat.participate` role-wide;
+  - `own_team_chat.participate` granted by position.
+- **Families aren't a role.** Guardians are members through their children's registrations; no permission is involved.
+- **Members read rooms through column-limited definer reads** gated by `authz.can_read_chat`. The chat tables' policies name `team_chats.read` and `chat_reports.manage` only.
+- **Report recipients are chosen by permission** (holders of `chat_reports.manage`), not by "admin role" (`staff.manage`).
+- **Residual**: `audit_entry_select` lets `activity.read` holders read `chat_post.*` and `chat_report.*` entries. These hold ids and names (including who reported), never text. The org activity API doesn't list them. Giving `activity.read` to a role without `chat_reports.manage` must revisit this, as with registrations and schedules.

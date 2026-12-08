@@ -326,6 +326,8 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                           and p.proname !~ '^(set_registration_team|add_registrations_to_team|season_roster_counts)$'   -- 010: refused for priya and tom in Part 3 below; the count is a read (zero rows, 088)
                           and p.proname !~ '^(add_team_events|change_team_event|cancel_team_event|delete_team_event|preview_practices|schedule_locations|season_schedule|season_schedule_counts|team_event_history)$'   -- 011: refused for priya and tom in Part 4 below (change, cancel and delete in 090)
                           and p.proname !~ '^(org_local_instant|schedule_event_open|schedule_fields)$'   -- 011: internal helpers, granted to no role
+                          and p.proname !~ '^(adult_holds_permission|chat_moderator_tag)$'   -- 012: internal helpers, granted to no role
+                          and p.proname !~ '^(close_chat_report|chat_report_detail)$'   -- 012: refused for priya, tom and carla, and zero rows, in 096 (no persona but an org admin holds chat_reports.manage)
                           and p.proname not in (select substring(sql from 'app\.([a-z_]+)\(') from tests.g72_cmds())$$), '<none>',
   '[SC-003] every app function that takes an org (except notice and audit helpers) is in the refused list above: "cover every existing org-data write"');
 select is(tests.q($$select count(*) from pg_proc where pronamespace = 'app'::regnamespace and proname = 'remove_person_from_staff'$$), '1', '[FR-013, data-model §3.2] the new command exists');
@@ -361,7 +363,7 @@ select is(tests.q_as('priya', $$select count(*) from app.my_team_roster(tests.te
 select is(tests.q_as('priya', $$select count(*) from app.season_roster_counts(tests.org_id('Chargers'), tests.season_id('Chargers', 'Fall 2027'))$$) || '/' || tests.q_as('tom', $$select count(*) from app.season_roster_counts(tests.org_id('Chargers'), tests.season_id('Chargers', 'Fall 2027'))$$), '0/0',
   '[FR-010, spec Edge Cases] the registrar and the treasurer get no roster counts (no registrations.read)');
 
-select is(tests.q($$select pg_get_function_result('app.dispatch_claim(integer)'::regprocedure) ~ 'urgent boolean\)$'$$), 'true', '[011 §3.5, R15] the claim result ends with the urgent column');
+select is(tests.q($$select pg_get_function_result('app.dispatch_claim(integer)'::regprocedure) ~ 'chat_post_id uuid\)$'$$), 'true', '[012 §3.6, 011 §3.5, R15] the claim result ends with the chat_post_id column (appended last)');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- Part 4 (011, FR-008): the office roles get nothing from schedules (data-model 011 §8; 090 has the event-bound commands on a world with events)

@@ -300,7 +300,7 @@ select is(tests.q($$select string_agg(app.notice_purpose(k)::text, ',' order by 
 select is(tests.q($$select string_agg(app.notice_purpose(k)::text, ',' order by k::text) from unnest(array['staff_schedule_event_added', 'staff_schedule_event_changed', 'staff_schedule_event_cancelled', 'staff_schedule_event_removed']::app.notice_kind[]) k$$),
   'staff_notices,staff_notices,staff_notices,staff_notices', '[FR-016, P31] the four staff kinds belong to staff_notices (the function''s staff prefix)');
 select is(tests.q($$select array_to_string(app.notice_wordings('staff_schedule_event_added'), ',')$$) || '|' || tests.q($$select app.notice_wordings('schedule_event_added')::text$$) || '|' || tests.q($$select app.notice_wordings('staff_assigned')::text$$),
-  'push.staff_notices.v2,push.staff_notices.invite.v2|<null>|<null>',
+  'push.staff_notices.v2,push.staff_notices.invite.v2,push.staff_notices.v3,push.staff_notices.invite.v3|<null>|<null>',
   '[R13, FR-016] only the four staff schedule kinds name wordings (v2 and invite.v2); every other kind, the guardian schedule kinds and 006''s staff_assigned included, accepts any version');
 select is(tests.q($$select count(*) from unnest(enum_range(null::app.notice_kind)) k where k::text like '%schedule\_event\_%' and app.notice_wordings(k) is not null$$), '4', '[R13] exactly four kinds have a wording list');
 select is(tests.err_as('hal', $$select app.notice_wordings('staff_schedule_event_added')$$) || '/' || tests.err_as('luis', $$select app.notice_purpose('schedule_event_added')$$), '42501/42501',
@@ -310,7 +310,7 @@ select is(tests.err_as('hal', $$select app.notice_wordings('staff_schedule_event
 -- 7. dispatch_claim: the new column, the wording check, the guardian and coach paths (R13, R15, FR-016, SC-006)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select pg_get_function_result('app.dispatch_claim(integer)'::regprocedure)$$),
-  'TABLE(outbox_id bigint, expo_push_token text, notice_id uuid, consent_granted boolean, notice_kind app.notice_kind, urgent boolean)',
+  'TABLE(outbox_id bigint, expo_push_token text, notice_id uuid, consent_granted boolean, notice_kind app.notice_kind, urgent boolean, chat_post_id uuid)',
   '[R15, P32] the claim gains urgent (the push builder adds interruptionLevel only when true)');
 select is(tests.q($$select has_function_privilege('api_service', 'app.dispatch_claim(integer)', 'EXECUTE')::text || '/' || has_function_privilege('authenticated', 'app.dispatch_claim(integer)', 'EXECUTE')::text$$), 'true/false',
   '[R2, P26] dropped and created again, it is granted to api_service only');

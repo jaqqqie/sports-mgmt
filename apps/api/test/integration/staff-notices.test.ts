@@ -29,6 +29,11 @@ import {
 } from "./_util.js";
 import { createWorld } from "./setup.js";
 
+/** 012: a message's data is a notice's or a chat post's; these tests read notices only. */
+function noticeIdOf(m: { data: object }): string | undefined {
+  return "noticeId" in m.data ? (m.data.noticeId as string) : undefined;
+}
+
 let w: World;
 beforeAll(async () => {
   w = await createWorld();
@@ -305,7 +310,7 @@ describe("[FR-025] each event: the notice in Activity and one constant-text push
       expect(n?.organizationId).toBe(sw.org.orgId);
       expect(n?.params).toMatchObject(params);
       expect(n?.target).toEqual(target);
-      const msgs = sentTo(coach).filter((m) => m.data.noticeId === n?.id);
+      const msgs = sentTo(coach).filter((m) => noticeIdOf(m) === n?.id);
       expect(msgs).toHaveLength(1);
       const msg = PushMessage.parse(msgs[0]);
       expect(msg.body).toBe(STAFF_PUSH_BODIES[c.kind]);
@@ -385,7 +390,7 @@ describe("[FR-025, US3-4] who is NOT told", () => {
 });
 
 describe("[Principle VII, ADR 0009] the staff_notices consent", () => {
-  it("both v2 wording versions are accepted and recorded; v1 and anything else is 422", async () => {
+  it("both v3 wording versions are accepted and recorded; v2, v1 and anything else is 422", async () => {
     const a = await w.signIn("sn-consent");
     expect(
       (
@@ -403,19 +408,25 @@ describe("[Principle VII, ADR 0009] the staff_notices consent", () => {
         granted,
         consentWordingVersion,
       });
-    expect((await post("push.staff_notices.v2")).status).toBe(204);
-    expect((await post("push.staff_notices.invite.v2")).status).toBe(204);
+    expect((await post(STAFF_PUSH_CONSENT_WORDING_VERSION)).status).toBe(204);
+    expect((await post(STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION)).status).toBe(204);
+    expectError(await post("push.staff_notices.v2"), 422, "validation_failed");
+    expectError(await post("push.staff_notices.invite.v2"), 422, "validation_failed");
     expectError(await post("push.staff_notices.v1"), 422, "validation_failed");
     expectError(await post("push.staff_notices.invite.v1"), 422, "validation_failed");
     expectError(await post("push.admin_notices.v1"), 422, "validation_failed");
-    expectError(await post("push.staff_notices.v2", "admin_notices"), 422, "validation_failed");
+    expectError(
+      await post(STAFF_PUSH_CONSENT_WORDING_VERSION, "admin_notices"),
+      422,
+      "validation_failed",
+    );
     const rows = await w.sql<{ granted: boolean; wording_version: string }>(
       "select granted, wording_version from app.consent_event where adult_id = $1 and purpose = 'staff_notices' order by id",
       [a.userId],
     );
     expect(rows).toEqual([
-      { granted: true, wording_version: "push.staff_notices.v2" },
-      { granted: true, wording_version: "push.staff_notices.invite.v2" },
+      { granted: true, wording_version: STAFF_PUSH_CONSENT_WORDING_VERSION },
+      { granted: true, wording_version: STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION },
     ]);
   });
 

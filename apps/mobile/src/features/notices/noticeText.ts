@@ -1,5 +1,6 @@
 import type { NoticeItem } from "@sm/contracts";
 import {
+  chatNoticeSentence,
   FIELD_LABELS,
   possessive,
   relationshipLabel,
@@ -274,6 +275,14 @@ export function noticeSentence(n: NoticeItem): string {
     case "staff_schedule_event_cancelled":
     case "staff_schedule_event_removed":
       return scheduleNoticeSentence(n.kind, n.params);
+    case "admin_chat_post_reported":
+    case "chat_report_closed":
+    case "staff_chat_report_closed":
+    case "admin_chat_report_closed":
+      return chatNoticeSentence(n.kind, {
+        orgName: org,
+        teamName: n.params.teamName ?? "a team",
+      });
     case "possible_duplicate_child":
       return `${child} may be a duplicate of a child you already added: same name and date of birth. Merging comes later.`;
   }

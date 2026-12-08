@@ -3,11 +3,18 @@
  *  - guardians get `PUSH_BODY` only; coaches get the four `STAFF_PUSH_BODIES` for schedule kinds;
  *  - an urgent notice is sent with `interruptionLevel: "time-sensitive"`, a non-urgent one has no such key;
  *  - a coach whose latest consent is `push.staff_notices.v1` gets no schedule push (`skipped_no_consent`) and still gets `staff_assigned`;
- *    v2 and invite.v2 are sent; a later v2 answer turns it on;
+ *    v3 and invite.v3 are sent, and so is v2 inserted through SQL (R6); a later v3 answer turns it on;
  *  - an opt-out (staff or guardian) stops it, as `skipped_no_consent`;
  *  - no name, team, place or time is in any message.
  */
-import { PUSH_BODY, PushMessage, STAFF_PUSH_BODIES } from "@sm/contracts";
+import {
+  PUSH_BODY,
+  PUSH_CONSENT_WORDING_VERSION,
+  PushMessage,
+  STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION,
+  STAFF_PUSH_BODIES,
+  STAFF_PUSH_CONSENT_WORDING_VERSION,
+} from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import { coachOf } from "./_roster-util.js";
@@ -19,6 +26,7 @@ import {
   cancelOk,
   changeOk,
   consentV1,
+  consentV2,
   deleteOk,
   type Families,
   GOLD,
@@ -48,9 +56,10 @@ afterAll(async () => {
 let sw: ScheduleWorld;
 let fam: Families;
 let luis: Actor; // staff consent v1
-let kendra: Actor; // v2
-let vera: Actor; // invite.v2
-let olin: Actor; // v2, then opted out
+let kendra: Actor; // v3
+let vera: Actor; // invite.v3
+let olin: Actor; // v3, then opted out
+let wes: Actor; // v2, inserted through SQL (the API refuses v2 now; R6: v2 still covers schedules)
 const N = () => adminScope(sw, sw.team[NAVY] as string);
 const date = (n: number) => shiftIso(sw.today, n);
 const sentTo = (a: Actor) => w.push.messages.filter((m) => m.to === a.pushToken);
@@ -77,10 +86,13 @@ beforeAll(async () => {
   olin = (
     await coachOf(w, sw, "sp-olin", NAVY, "assistant", { firstName: "Olin", lastName: "Burke" })
   ).coach;
+  wes = (await coachOf(w, sw, "sp-wes", NAVY, "assistant", { firstName: "Wes", lastName: "Lund" }))
+    .coach;
   await consentV1(w, luis);
-  await staffConsent(kendra, "push.staff_notices.v2");
-  await staffConsent(vera, "push.staff_notices.invite.v2");
-  await staffConsent(olin, "push.staff_notices.v2");
+  await staffConsent(kendra, STAFF_PUSH_CONSENT_WORDING_VERSION);
+  await staffConsent(vera, STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION);
+  await staffConsent(olin, STAFF_PUSH_CONSENT_WORDING_VERSION);
+  await consentV2(w, wes);
   await guardianPhone(fam.alice);
   await guardianPhone(fam.bob);
   const off = await fam.bob.post("/v1/consent", {
@@ -88,14 +100,14 @@ beforeAll(async () => {
     channel: "push",
     purpose: "guardian_notices",
     granted: false,
-    consentWordingVersion: "push.guardian_notices.v1",
+    consentWordingVersion: PUSH_CONSENT_WORDING_VERSION,
   });
   expect(off.status, JSON.stringify(off.body)).toBe(204);
-  await staffConsent(olin, "push.staff_notices.v2", false); // the latest answer is "no"
+  await staffConsent(olin, STAFF_PUSH_CONSENT_WORDING_VERSION, false); // the latest answer is "no"
 }, 300_000);
 
 describe("[FR-016, US5-6, ADR 0008] who is sent what", () => {
-  it("a non-urgent change: the guardian gets 'You have a new update.', coaches on v2 and invite.v2 the changed body; no time-sensitive key anywhere", async () => {
+  it("a non-urgent change: the guardian gets 'You have a new update.', coaches on v3, invite.v3 and (through SQL) v2 the changed body; no time-sensitive key anywhere", async () => {
     const id = (await addOk(sw.admin, N(), practiceBody(date(10)))).out.eventIds[0] as string;
     await dispatched(async () => {
       await changeOk(sw.admin, N(), id, 1, { location: "Field 9" });
@@ -104,7 +116,7 @@ describe("[FR-016, US5-6, ADR 0008] who is sent what", () => {
     expect(toAlice).toHaveLength(1);
     expect(PushMessage.safeParse(toAlice[0]).success).toBe(true);
     expect(toAlice[0]?.body).toBe(PUSH_BODY);
-    for (const coach of [kendra, vera]) {
+    for (const coach of [kendra, vera, wes]) {
       const m = sentTo(coach);
       expect(m, coach.label).toHaveLength(1);
       expect(m[0]?.body).toBe(STAFF_PUSH_BODIES.staff_schedule_event_changed);
@@ -234,8 +246,8 @@ describe("[FR-016, ADR 0009] consent decides", () => {
     expect(sentTo(kendra)).toHaveLength(1);
   });
 
-  it("answering v2 later turns schedule pushes on from the next save", async () => {
-    await staffConsent(luis, "push.staff_notices.v2");
+  it("answering v3 later turns schedule pushes on from the next save", async () => {
+    await staffConsent(luis, STAFF_PUSH_CONSENT_WORDING_VERSION);
     await dispatched(async () => void (await addOk(sw.admin, N(), practiceBody(date(42)))));
     expect(sentTo(luis).map((m) => m.body)).toEqual([STAFF_PUSH_BODIES.staff_schedule_event_added]);
   });

@@ -56,6 +56,10 @@ export const NOTICE_KINDS = [
   "staff_schedule_event_changed",
   "staff_schedule_event_cancelled",
   "staff_schedule_event_removed",
+  "admin_chat_post_reported",
+  "chat_report_closed",
+  "staff_chat_report_closed",
+  "admin_chat_report_closed",
 ] as const;
 export const NoticeKind = z.enum(NOTICE_KINDS);
 export type NoticeKind = z.infer<typeof NoticeKind>;
@@ -144,6 +148,8 @@ export const NoticeTarget = z.discriminatedUnion("type", [
   z.object({ type: z.literal("team_schedule"), teamId: Uuid }),
   z.object({ type: z.literal("child_event"), childId: Uuid, teamId: Uuid, eventId: Uuid }),
   z.object({ type: z.literal("child_schedule"), childId: Uuid, teamId: Uuid }),
+  /** 012: the admin opens the report page. */
+  z.object({ type: z.literal("chat_report"), organizationId: Uuid, reportId: Uuid }),
   z.object({ type: z.literal("none") }),
 ]);
 export type NoticeTarget = z.infer<typeof NoticeTarget>;

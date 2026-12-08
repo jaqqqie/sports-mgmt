@@ -39,3 +39,9 @@
 - Team-scoped checks must use `my_team_ids_with` (or a function built on it). A new helper that reads `role_permission` directly for a team question would miss position permissions. Reviews check this.
 - `own_team_schedules.read` is never granted by position (`assert_role_definitions` rule 8, 011 data-model §2.3). Schedule notices and the cancel sheet's coach count find a team's coaches through the role-wide grant, so a position-only grant would leave some coaches out.
 - The roles list the app reads (`RoleDefinition.permissions`) still shows role-wide permissions only. A screen that ever needs to describe position permissions adds them to that schema.
+
+## Amendment (Accepted, 012 plan gate, 2026-12-07, specs/012-team-chat)
+
+- **Second use**: the coach role's `head` position holds `own_team_chat.moderate` (remove any post in my team's room). It is checked with `authz.my_team_ids_with`, so it follows `set_staff_position` on the next statement, and giving it to assistants is one `ops.define_role_positions` call.
+- **`own_team_chat.participate` is never granted by position** (`assert_role_definitions`). Room membership must be computable without a session (pushes are decided by the dispatcher) and must include archived teams (read-only rooms stay readable), so `app.chat_member_rooms(adult)` reads `role_permission` and `team_assignment` directly. That is the case this ADR's consequences warn about ("a new helper that reads `role_permission` directly for a team question would miss position permissions"). The refusal makes it safe, as rule 8 does for `own_team_schedules.read`.
+- Any later sessionless or archive-including team reader follows the same pattern: refuse position grants of the permission it reads, or read `role_position_permission` too.

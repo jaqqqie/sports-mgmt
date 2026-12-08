@@ -6,6 +6,7 @@ import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
+import { useChatBadge } from "@/features/chat/useChatBadge";
 import { markLeavingViaTab } from "@/features/common/leaveViaTab";
 import { makeStyles, Text, useTheme } from "@/ui";
 
@@ -25,10 +26,21 @@ import { makeStyles, Text, useTheme } from "@/ui";
  *    Switching to another tab removes no screen, so it never asks and the stack is kept.
  *  - The `teams` tab (after Kids) shows while `me.teams.count > 0`; the default tab-press behaviour applies. If it is the
  *    focused tab when it goes, the app lands on Kids.
+ *  - The `chat` tab (012, between Teams and Activity) shows once `GET /v1/chat/badge` says `showTab`, and carries the unread count drawn
+ *    in the label (the icon slot that would draw the navigator's own badge is dropped below), with the accessibility label
+ *    "Chat, 3 unread".
  *  - Labels only, no icons (an icon without a label is not accessible; three labels fit).
  */
 const useStyles = makeStyles((t) => ({
   label: { alignItems: "center" as const, alignSelf: "stretch" as const, gap: t.space.xs },
+  labelRow: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.xs },
+  badge: {
+    minWidth: t.space.lg,
+    paddingHorizontal: t.space.xs,
+    borderRadius: t.radius.full,
+    backgroundColor: t.color.accent,
+    alignItems: "center" as const,
+  },
   underline: {
     height: t.space.xs,
     alignSelf: "stretch" as const,
@@ -38,22 +50,45 @@ const useStyles = makeStyles((t) => ({
   none: { height: t.space.xs, alignSelf: "stretch" as const },
 }));
 
-function TabLabel({ title, focused }: { title: string; focused: boolean }) {
+function TabLabel({
+  title,
+  focused,
+  badge,
+}: {
+  title: string;
+  focused: boolean;
+  /** The chat tab's unread count ("3", "99+"); the tab's own accessibility label says it, so this is not read twice. */
+  badge?: string | undefined;
+}) {
   const styles = useStyles();
   return (
     <View style={styles.label}>
-      <Text
-        variant="label"
-        tone={focused ? "default" : "muted"}
-        numberOfLines={1}
-        // At the largest sizes "Account" is wider than a third of an SE screen (T076): shrink to fit
-        // the tab rather than clip. Fills the tab width (label `alignSelf: stretch`) so iOS can measure.
-        adjustsFontSizeToFit
-        minimumFontScale={0.7}
-        maxFontSizeMultiplier={TAB_LABEL_MAX_FONT_SCALE}
-      >
-        {title}
-      </Text>
+      <View style={styles.labelRow}>
+        <Text
+          variant="label"
+          tone={focused ? "default" : "muted"}
+          numberOfLines={1}
+          // At the largest sizes "Account" is wider than a third of an SE screen (T076): shrink to fit
+          // the tab rather than clip. Fills the tab width (label `alignSelf: stretch`) so iOS can measure.
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          maxFontSizeMultiplier={TAB_LABEL_MAX_FONT_SCALE}
+        >
+          {title}
+        </Text>
+        {badge ? (
+          <View style={styles.badge} importantForAccessibility="no-hide-descendants">
+            <Text
+              variant="caption"
+              tone="onAccent"
+              numberOfLines={1}
+              maxFontSizeMultiplier={TAB_LABEL_MAX_FONT_SCALE}
+            >
+              {badge}
+            </Text>
+          </View>
+        ) : null}
+      </View>
       <View style={focused ? styles.underline : styles.none} />
     </View>
   );
@@ -65,6 +100,7 @@ const TAB_LABEL_MAX_FONT_SCALE = 2;
 const TABS = [
   { name: "kids", title: "Kids", testID: "tab-kids" },
   { name: "teams", title: "Teams", testID: "tab-teams" },
+  { name: "chat", title: "Chat", testID: "tab-chat" },
   { name: "activity", title: "Activity", testID: "tab-activity" },
   { name: "account", title: "Account", testID: "tab-account" },
   { name: "admin", title: "Admin", testID: "tab-admin" },
@@ -81,6 +117,7 @@ export default function TabsLayout() {
   const router = useRouter();
   const segments: readonly string[] = useSegments();
   const onTeams = segments[1] === "teams";
+  const chat = useChatBadge();
   const meLoaded = me.data !== undefined;
   // A coach who loses their last team while on Teams lands on Kids (spec "Navigation"); on another tab nothing moves.
   useEffect(() => {
@@ -127,12 +164,20 @@ export default function TabsLayout() {
           options={{
             title,
             // `href: null` hides the tab (and its route from the bar) without removing the route.
-            ...((name === "admin" && !showAdmin) || (name === "teams" && !showTeams)
+            ...((name === "admin" && !showAdmin) ||
+            (name === "teams" && !showTeams) ||
+            (name === "chat" && !chat.showTab)
               ? { href: null }
               : null),
-            tabBarAccessibilityLabel: title,
+            tabBarAccessibilityLabel: name === "chat" ? chat.a11yLabel : title,
             tabBarButtonTestID: testID,
-            tabBarLabel: ({ focused }) => <TabLabel title={title} focused={focused} />,
+            tabBarLabel: ({ focused }) => (
+              <TabLabel
+                title={title}
+                focused={focused}
+                badge={name === "chat" ? chat.badge : undefined}
+              />
+            ),
             // Labels only (see above): the JS tab bar otherwise draws a placeholder triangle icon.
             tabBarIcon: () => null,
           }}

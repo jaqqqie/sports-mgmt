@@ -24,6 +24,9 @@ import { installPush } from "./push";
 import { createSeasonsFake, installSeasons, type SeasonsFake } from "./seasons";
 import { installStaff } from "./staff";
 
+// 012: `chatOn(api, init)` wraps any fake the way `schedules.ts` does (it answers the chat routes and passes the rest on).
+export { type ChatApi, chatOn, navyChat } from "./chat";
+
 const AREAS: Array<(t: RouteTable) => void> = [
   installAccount,
   installAdmin,

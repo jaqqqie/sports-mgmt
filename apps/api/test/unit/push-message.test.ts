@@ -2,7 +2,7 @@
  * T029 push message builder (contracts/push.md "Rules", FR-024, ADR 0008). Tests-first: `src/push/build-message.ts`
  * does not exist yet. It is the ONLY place a message is built and it validates against `PushMessage` before every send.
  *
- * Interface: buildPushMessage({ to: string; noticeId: string; title: string }): PushMessage
+ * Interface: buildPushMessage({ to, title, subject: { kind: "notice", noticeId, noticeKind, urgent? } | { kind: "chat", chatPostId } }): PushMessage
  *   Throws on an invalid noticeId (not a uuid) or an empty token/title. Any other property of the input is ignored.
  */
 import {
@@ -23,9 +23,8 @@ describe("push message [FR-024, contracts/push.md]", () => {
   it("is exactly the contract message", () => {
     const msg = buildPushMessage({
       to: TOKEN,
-      noticeId: NOTICE,
       title: "Sports",
-      kind: "child_updated",
+      subject: { kind: "notice", noticeId: NOTICE, noticeKind: "child_updated" },
     });
     expect(msg).toEqual({
       to: TOKEN,
@@ -53,9 +52,8 @@ describe("push message [FR-024, contracts/push.md]", () => {
     };
     const msg = buildPushMessage({
       to: TOKEN,
-      noticeId: NOTICE,
       title: "Sports",
-      kind: "child_updated",
+      subject: { kind: "notice", noticeId: NOTICE, noticeKind: "child_updated" },
       ...personal,
     } as never);
     const text = JSON.stringify(msg);
@@ -76,9 +74,8 @@ describe("push message [FR-024, contracts/push.md]", () => {
   it("has no subtitle, badge, categoryId or mutableContent in this slice", () => {
     const msg = buildPushMessage({
       to: TOKEN,
-      noticeId: NOTICE,
       title: "Sports",
-      kind: "child_updated",
+      subject: { kind: "notice", noticeId: NOTICE, noticeKind: "child_updated" },
     }) as Record<string, unknown>;
     for (const key of ["subtitle", "badge", "categoryId", "mutableContent"])
       expect(key in msg).toBe(false);
@@ -88,13 +85,16 @@ describe("push message [FR-024, contracts/push.md]", () => {
     expect(() =>
       buildPushMessage({
         to: TOKEN,
-        noticeId: "not-a-uuid",
         title: "Sports",
-        kind: "child_updated",
+        subject: { kind: "notice", noticeId: "not-a-uuid", noticeKind: "child_updated" },
       }),
     ).toThrow();
     expect(() =>
-      buildPushMessage({ to: "", noticeId: NOTICE, title: "Sports", kind: "child_updated" }),
+      buildPushMessage({
+        to: "",
+        title: "Sports",
+        subject: { kind: "notice", noticeId: NOTICE, noticeKind: "child_updated" },
+      }),
     ).toThrow();
   });
 
@@ -108,8 +108,8 @@ describe("push message [FR-024, contracts/push.md]", () => {
     };
     const msg = buildPushMessage({
       to: TOKEN,
-      noticeId: notice.id,
       title: "Sports",
+      subject: { kind: "notice", noticeId: notice.id, noticeKind: "child_updated" },
       ...notice,
     } as never);
     expect(msg).toEqual({
@@ -137,7 +137,11 @@ describe("push message [FR-024, contracts/push.md]", () => {
 
   it("[006 Q2, ADR 0008] the body is chosen by notice kind from a fixed list; the rest of the message is unchanged", () => {
     for (const kind of NOTICE_KINDS) {
-      const msg = buildPushMessage({ to: TOKEN, noticeId: NOTICE, title: "Sports", kind });
+      const msg = buildPushMessage({
+        to: TOKEN,
+        title: "Sports",
+        subject: { kind: "notice", noticeId: NOTICE, noticeKind: kind },
+      });
       expect(msg.body).toBe(pushBodyFor(kind));
       expect(PUSH_BODIES).toContain(msg.body);
       expect(PushMessage.safeParse(msg).success).toBe(true);
@@ -153,9 +157,8 @@ describe("push message [FR-024, contracts/push.md]", () => {
   it("[006] a message with any other body is refused by the schema", () => {
     const msg = buildPushMessage({
       to: TOKEN,
-      noticeId: NOTICE,
       title: "Sports",
-      kind: "staff_assigned",
+      subject: { kind: "notice", noticeId: NOTICE, noticeKind: "staff_assigned" },
     });
     expect(PushMessage.safeParse({ ...msg, body: "Dana added you to 3rd-4th Navy." }).success).toBe(
       false,

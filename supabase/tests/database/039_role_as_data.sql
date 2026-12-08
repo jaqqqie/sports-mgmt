@@ -4,7 +4,7 @@
 -- next request (US5-2), and a role holding an MFA permission is held to the MFA check whatever its name (FR-008).
 -- The world is tests.seed_world_or_diag() including tests.seed_staff() (data-model 006 §11). olga (001 outsider with a profile) becomes the team manager.
 begin;
-select plan(62);
+select plan(68);
 
 select tests.seed_world_or_diag();
 
@@ -179,6 +179,34 @@ select is(tests.rb($$select ops.define_role_positions('coach', array[]::app.perm
   '[FR-008] taking it away from the head position stops luis on the next request');
 select is(tests.rb($$select ops.define_role('sched_viewer', 'Viewer', 'Viewers', 'Reads schedules', true, 'org', true, null, null, 60::smallint, array['season_setup.read', 'schedules.read']::app.permission_key[])$$, $$tests.q('select count(*) from app.permission where key = ''schedules.read'' and exists (select 1 from app.role_permission where role_key = ''sched_viewer'' and permission_key = key)')$$), '1',
   '[FR-008, SC-005] a role defined with season_setup.read + schedules.read holds the permission as data (an invitee in it would read every schedule through the unchanged team_event policy; the read itself is 090''s)');
+
+-- ---------------------------------------------------------------------------------------------------------
+-- 012: roles are data (data-model §8 row 039). Each block is rolled back (tests.rb).
+-- ---------------------------------------------------------------------------------------------------------
+-- luis (head, Fall 2027 Navy) posts; kendra (assistant) tries to remove it: refused until the ASSISTANT position holds own_team_chat.moderate
+select is(tests.rb($$select tests.chat_send('luis', 'Navy27', 'Field change')$$, $$tests.err_as('kendra', format('select app.remove_chat_post(%L, null)', tests.chat_id('Navy27', 'luis', 'Field change')))$$), 'SM001',
+  '[012, ADR 0017] control: the assistant cannot remove another''s post (own_team_chat.moderate is the head position''s, as data)');
+select is(tests.rb($$select tests.chat_send('luis', 'Navy27', 'Field change'); select ops.define_role_positions('coach', array['own_team_practices.manage', 'own_team_chat.moderate']::app.permission_key[], array['own_team_chat.moderate']::app.permission_key[])$$,
+                   $$tests.err_as('kendra', format('select app.remove_chat_post(%L, null)', tests.chat_id('Navy27', 'luis', 'Field change')))$$), 'none',
+  '[012, ADR 0017] ops.define_role_positions gives the ASSISTANT position own_team_chat.moderate: kendra removes luis''s post with no code or policy change');
+-- a role the code has never heard of, holding season_setup.read and team_chats.read, reads a room (after the second step)
+select is(tests.rb($$select ops.define_role('chatreader', 'Chat reader', 'Chat readers', 'Reads team chats', true, 'org', true, null, null, 90::smallint, array['season_setup.read', 'team_chats.read']::app.permission_key[]);
+                     select tests.add_staff('Chargers', 'hal', 'olga', 'chatreader', null, null, 'olga_cr'); select tests.enroll_mfa('olga'); select tests.pass_mfa('olga')$$,
+                   $$tests.q_as('olga', 'select count(*) from app.chat_room_header(tests.chat_team(''Navy27''))')$$), '1',
+  '[012, SC-005] a role defined with season_setup.read and team_chats.read reads a team''s room: no code or policy names it');
+-- taking own_team_chat.participate from the coach role empties coaches' rooms (the position row that needs it is dropped in the same step)
+select is(tests.rb($$select tests.chat_send('luis', 'Navy27', 'Field change')$$, $$tests.q_as('luis', 'select count(*) > 0 from app.my_chat_rooms(now())')$$), 'true',
+  '[012 FR-001] control: luis has a room (head coach of Navy)');
+select is(tests.rb($$select ops.define_role_positions('coach', array['own_team_practices.manage']::app.permission_key[], '{}'::app.permission_key[]);
+                     select ops.define_role(r.key, r.label, r.plural_label, r.description, r.needs_mfa, r.scope, r.invitable, r.head_label, r.assistant_label, r.sort_order,
+                                            array(select rp.permission_key from app.role_permission rp where rp.role_key = 'coach' and rp.permission_key <> 'own_team_chat.participate'))
+                       from app.role r where r.key = 'coach'$$,
+                   $$tests.q_as('luis', 'select count(*) from app.my_chat_rooms(now())')$$), '0',
+  '[012 FR-001] without own_team_chat.participate the coach role gives no room: luis''s list is empty (the block is rolled back, which restores it)');
+select is(tests.deferred_err($$select ops.define_role(r.key, r.label, r.plural_label, r.description, r.needs_mfa, r.scope, r.invitable, r.head_label, r.assistant_label, r.sort_order,
+                                            array(select rp.permission_key from app.role_permission rp where rp.role_key = 'coach' and rp.permission_key <> 'own_team_chat.participate'))
+                       from app.role r where r.key = 'coach'$$), 'SM031',
+  '[012 §2.3 rule 4] taking participate away while the head position still holds own_team_chat.moderate is refused at commit');
 
 select * from finish();
 rollback;

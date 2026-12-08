@@ -1,6 +1,7 @@
 /** Small shared helpers for the integration tests. Pure functions, no I/O. */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
+  ADMIN_PUSH_CONSENT_WORDING_VERSION,
   AdminInviteAcceptResponse,
   AdminInviteCreateResponse,
   ApiErrorSchema,
@@ -12,6 +13,7 @@ import {
   NoticesResponse,
   OrgActivityResponse,
   OrgDetail,
+  PUSH_CONSENT_WORDING_VERSION,
   type SeasonCreateRequest,
   SeasonDetail,
   type SeasonUpdateRequest,
@@ -79,8 +81,8 @@ export function yearsAgo(years: number, plusDays = 0): string {
 export { SoftAuthenticator, totpCode };
 export const RP_ID = "links.example.invalid";
 export const RP_ORIGIN = "https://links.example.invalid";
-export const ADMIN_WORDING = "push.admin_notices.v1";
-export const GUARDIAN_WORDING = "push.guardian_notices.v1";
+export const ADMIN_WORDING = ADMIN_PUSH_CONSENT_WORDING_VERSION;
+export const GUARDIAN_WORDING = PUSH_CONSENT_WORDING_VERSION;
 const DAY_MS = 86_400_000;
 
 export { DAY_MS };

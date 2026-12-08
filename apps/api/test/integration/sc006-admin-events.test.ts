@@ -27,6 +27,11 @@ import {
 } from "./_util.js";
 import { createWorld } from "./setup.js";
 
+/** 012: a message's data is a notice's or a chat post's; these tests read notices only. */
+function noticeIdOf(m: { data: object }): string | undefined {
+  return "noticeId" in m.data ? (m.data.noticeId as string) : undefined;
+}
+
 let w: World;
 beforeAll(async () => {
   w = await createWorld();
@@ -307,11 +312,11 @@ describe("[SC-006] each FR-019 event: one audit entry, the intended notices, one
 
     // pushes: one per notice per registered phone, to that person's phone only, carrying nothing personal
     const expectedIds = Object.values(fresh).flat().sort();
-    const sentIds = w.push.messages.map((m) => PushMessage.parse(m).data.noticeId).sort();
+    const sentIds = w.push.messages.map((m) => noticeIdOf(PushMessage.parse(m))).sort();
     expect(sentIds).toEqual(expectedIds);
     for (const [label, ids] of Object.entries(fresh))
       for (const id of ids)
-        expect(w.push.messages.filter((m) => m.data.noticeId === id).map((m) => m.to)).toEqual([
+        expect(w.push.messages.filter((m) => noticeIdOf(m) === id).map((m) => m.to)).toEqual([
           people[label]?.pushToken,
         ]);
     const text = JSON.stringify(w.push.messages);

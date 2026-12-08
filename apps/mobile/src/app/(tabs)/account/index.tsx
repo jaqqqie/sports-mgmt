@@ -283,7 +283,7 @@ export default function Account() {
           label="Notifications on this phone"
           description={
             pushAvailable
-              ? "Updates about your children. They never include names or dates of birth."
+              ? "Updates about your children, and when there's a new message in their team's chat. They never include names or dates of birth."
               : "Not available in this build."
           }
           value={pushOn}
@@ -296,7 +296,7 @@ export default function Account() {
             label="Admin notifications on this phone"
             description={
               pushAvailable
-                ? "Alerts about admins joining or leaving and sign-in changes in your organization. They never include names."
+                ? "Alerts about admins joining or leaving and sign-in changes in your organization, and when there's a new message in a team chat you've posted in. They never include names."
                 : "Not available in this build."
             }
             value={adminNoticesOn}

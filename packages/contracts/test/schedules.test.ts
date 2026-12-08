@@ -412,12 +412,14 @@ describe("push bodies [FR-016]", () => {
 });
 
 describe("consent wording versions [FR-016, R13, P62]", () => {
-  it("the staff constants are v2, and SCHEDULE_PUSH_WORDINGS lists the two that cover schedules", () => {
-    expect(STAFF_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.v2");
-    expect(STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite.v2");
+  it("the staff constants are v3, and SCHEDULE_PUSH_WORDINGS lists the four that cover schedules", () => {
+    expect(STAFF_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.v3");
+    expect(STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite.v3");
     expect([...SCHEDULE_PUSH_WORDINGS]).toEqual([
       "push.staff_notices.v2",
       "push.staff_notices.invite.v2",
+      "push.staff_notices.v3",
+      "push.staff_notices.invite.v3",
     ]);
   });
   const staff = (consentWordingVersion: string) => ({
@@ -428,24 +430,26 @@ describe("consent wording versions [FR-016, R13, P62]", () => {
     consentWordingVersion,
   });
   it.each([
-    "push.staff_notices.v2",
-    "push.staff_notices.invite.v2",
+    "push.staff_notices.v3",
+    "push.staff_notices.invite.v3",
     "push.staff_notices.invite_org.v1",
   ])("the API accepts %s", (version) => {
     expect(RecordConsentRequest.safeParse(staff(version)).success).toBe(true);
   });
-  it.each(["push.staff_notices.v1", "push.staff_notices.invite.v1", "push.staff_notices.v3"])(
-    "the API no longer accepts %s",
-    (version) => {
-      expect(RecordConsentRequest.safeParse(staff("push.staff_notices.v2")).success).toBe(true); // control
-      expect(RecordConsentRequest.safeParse(staff(version)).success).toBe(false);
-    },
-  );
+  it.each([
+    "push.staff_notices.v1",
+    "push.staff_notices.invite.v1",
+    "push.staff_notices.v2",
+    "push.staff_notices.invite.v2",
+  ])("the API no longer accepts %s", (version) => {
+    expect(RecordConsentRequest.safeParse(staff("push.staff_notices.v3")).success).toBe(true); // control
+    expect(RecordConsentRequest.safeParse(staff(version)).success).toBe(false);
+  });
 });
 
 describe("notices [FR-013, FR-014, FR-015, R16, R17]", () => {
   it("the eight kinds are appended, guardian kinds then staff kinds", () => {
-    expect(NOTICE_KINDS.slice(-8)).toEqual([
+    expect(NOTICE_KINDS.slice(-12, -4)).toEqual([
       "schedule_event_added",
       "schedule_event_changed",
       "schedule_event_cancelled",
@@ -457,7 +461,7 @@ describe("notices [FR-013, FR-014, FR-015, R16, R17]", () => {
     ]);
   });
   it("the four permissions are appended in enum order", () => {
-    expect(PERMISSION_KEYS.slice(-4)).toEqual([
+    expect(PERMISSION_KEYS.slice(-9, -5)).toEqual([
       "schedules.read",
       "schedules.manage",
       "own_team_schedules.read",
@@ -582,9 +586,9 @@ describe("errors SM047-SM050 [FR-005, FR-012, contracts 'Errors']", () => {
     expect(API_ERROR_CODES).toContain(code);
     expect(HTTP_STATUS_BY_ERROR_CODE[code]).toBe(409);
   });
-  it("the list ends at SM050 with no gap", () => {
-    expect(SM_CODES.at(-1)).toBe("SM050");
-    expect(SM_CODES).toHaveLength(50);
+  it("the list ends at SM053 with no gap", () => {
+    expect(SM_CODES.at(-1)).toBe("SM053");
+    expect(SM_CODES).toHaveLength(53);
   });
   it("ApiErrorSchema.error.eventCount is a count of at least 1", () => {
     const e = (eventCount: number) => ({

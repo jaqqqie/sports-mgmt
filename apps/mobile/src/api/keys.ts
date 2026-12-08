@@ -79,6 +79,18 @@ export const queryKeys = {
     ["children", childId, "schedules", "team", teamId, "schedule", { past }] as const,
   childEvent: (childId: string, teamId: string, eventId: string) =>
     ["children", childId, "schedules", "team", teamId, "event", eventId] as const,
+  // 012: chat. Everything under ["chat"] so one invalidation (a push received in the foreground) refreshes all of it. The report page
+  // sits under the org key, like the other admin reads.
+  chatAll: ["chat"] as const,
+  chatBadge: ["chat", "badge"] as const,
+  chatRooms: ["chat", "rooms"] as const,
+  chatConsentAsks: (installationId: string) => ["chat", "consent-asks", installationId] as const,
+  chatRoom: (teamId: string) => ["chat", "room", teamId] as const,
+  chatPostRoom: (postId: string) => ["chat", "post", postId, "room"] as const,
+  chatPeople: (teamId: string) => ["chat", "room", teamId, "people"] as const,
+  chatReactors: (postId: string) => ["chat", "post", postId, "reactors"] as const,
+  chatReport: (orgId: string, reportId: string) =>
+    ["admin", "orgs", orgId, "chat-reports", reportId] as const,
 };
 
 /** Any guardian schedule entry of any child (the Next boxes, a team's schedule, an event): for `invalidateQueries({ predicate })`. */

@@ -3,7 +3,7 @@
 -- 'guardian_notices'; the dispatcher checks the purpose of the notice it is about to send. Source: data-model 002 §2,
 -- §3.11 (notice_purpose), §6.3 (record_consent_for, replaced dispatch_claim); 001 §3.10, §3.11; contracts/push.md.
 begin;
-select plan(91);
+select plan(96);
 
 select tests.seed_world_or_diag();
 select tests.err($$delete from app.push_outbox$$);   -- the seed queued admin notices for dana's phone; start from an empty queue
@@ -13,7 +13,7 @@ select tests.err($$delete from app.push_outbox$$);   -- the seed queued admin no
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select p.provolatile::text from pg_proc p where p.oid = 'app.notice_purpose(app.notice_kind)'::regprocedure$$), 'i',
   '[data-model 002 §6.1] app.notice_purpose is immutable');
-select is(tests.q($$select count(*) from unnest(enum_range(null::app.notice_kind))$$), '51', '[FR-019, 006 §2, 007, 008, 009, 010, 011] 51 notice kinds: 12 from 001, 16 admin or org kinds, 7 staff kinds, 5 registration kinds, 3 roster kinds and 8 schedule kinds (the four staff_schedule_ ones follow the staff_ prefix to staff_notices, the four schedule_event_ ones fall to guardian_notices through the generated check below)');
+select is(tests.q($$select count(*) from unnest(enum_range(null::app.notice_kind))$$), '55', '[FR-019, 006 §2, 007, 008, 009, 010, 011, 012] 55 notice kinds (+ the four chat kinds): 12 from 001, 16 admin or org kinds, 7 staff kinds, 5 registration kinds, 3 roster kinds and 8 schedule kinds (the four staff_schedule_ ones follow the staff_ prefix to staff_notices, the four schedule_event_ ones fall to guardian_notices through the generated check below)');
 select is(app_purpose, case when k ~ '^admin_' or k in ('org_renamed', 'league_renamed', 'org_league_changed') then 'admin_notices' when k ~ '^staff_' then 'staff_notices' else 'guardian_notices' end,
           format('[FR-020, Principle VII] notice kind %s belongs to purpose %s', k, case when k ~ '^admin_' or k in ('org_renamed', 'league_renamed', 'org_league_changed') then 'admin_notices' when k ~ '^staff_' then 'staff_notices' else 'guardian_notices' end))
   from (select k::text as k, tests.q(format('select app.notice_purpose(%L::app.notice_kind)::text', k)) as app_purpose
@@ -113,7 +113,7 @@ select is(tests.qrows($$select recipient || ':' || notice_kind || ':' || status 
 
 -- the claim's shape did not change
 select is(tests.q($$select pg_get_function_result('app.dispatch_claim(integer)'::regprocedure)$$),
-  'TABLE(outbox_id bigint, expo_push_token text, notice_id uuid, consent_granted boolean, notice_kind app.notice_kind, urgent boolean)',
+  'TABLE(outbox_id bigint, expo_push_token text, notice_id uuid, consent_granted boolean, notice_kind app.notice_kind, urgent boolean, chat_post_id uuid)',
   '[data-model 002 §6.3] the replaced app.dispatch_claim keeps its signature and gains notice_kind (006 §3.8) and urgent (011 §3.5) in its result');
 select is(tests.err_as('hal', $$select * from app.dispatch_claim(10)$$) || '/' || tests.err_as('anon', $$select * from app.dispatch_claim(10)$$), '42501/42501',
   '[data-model 002 §6.3] still api_service only');
@@ -124,6 +124,8 @@ select tests.mark();
 select tests.err_as('bob', $$select app.update_child(tests.child_id('C1'), '{"firstName":"C1w"}'::jsonb)$$);
 select is(tests.qrows_as('api_service', $$select expo_push_token || ':' || consent_granted::text from app.dispatch_claim(100)$$), tests.srt(tests.push_token('alice') || ':true'),
   '[FR-034, data-model 002 §8] a plain guardian notice still follows a guardian yes: bob edits C1, alice (guardian_notices yes) is claimed, resolved to the guardian purpose as before');
+
+select is(tests.err_as('hal', $$select app.record_consent_for(tests.installation('hal'), 'admin_notices', true, 'push.admin_notices.v2')$$), 'none', '[012 R6, P56] admin v2 is accepted next to v1');
 
 select * from finish();
 rollback;

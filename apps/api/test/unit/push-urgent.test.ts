@@ -57,10 +57,8 @@ describe("[FR-015] urgent adds exactly interruptionLevel: time-sensitive", () =>
     ] as const) {
       const msg = buildPushMessage({
         to: TOKEN,
-        noticeId: NOTICE,
         title: "Sports",
-        kind,
-        urgent: true,
+        subject: { kind: "notice", noticeId: NOTICE, noticeKind: kind, urgent: true },
       });
       expect(msg).toEqual({ ...reference(body), interruptionLevel: "time-sensitive" });
       expect(Object.keys(msg).sort()).toEqual(
@@ -73,12 +71,14 @@ describe("[FR-015] urgent adds exactly interruptionLevel: time-sensitive", () =>
   it("urgent: false and urgent absent leave the message byte for byte as 006 sent it", () => {
     const base = {
       to: TOKEN,
-      noticeId: NOTICE,
       title: "Sports",
-      kind: "schedule_event_changed",
+      subject: { kind: "notice", noticeId: NOTICE, noticeKind: "schedule_event_changed" },
     } as const;
     const absent = buildPushMessage(base);
-    const falsy = buildPushMessage({ ...base, urgent: false });
+    const falsy = buildPushMessage({
+      ...base,
+      subject: { ...base.subject, urgent: false },
+    });
     expect(JSON.stringify(falsy)).toBe(JSON.stringify(absent));
     expect(JSON.stringify(absent)).toBe(JSON.stringify(reference(PUSH_BODY)));
     expect(absent).not.toHaveProperty("interruptionLevel");
@@ -86,10 +86,8 @@ describe("[FR-015] urgent adds exactly interruptionLevel: time-sensitive", () =>
     // a pre-011 kind too
     const old = buildPushMessage({
       to: TOKEN,
-      noticeId: NOTICE,
       title: "Sports",
-      kind: "child_updated",
-      urgent: false,
+      subject: { kind: "notice", noticeId: NOTICE, noticeKind: "child_updated", urgent: false },
     });
     expect(JSON.stringify(old)).toBe(JSON.stringify(reference(PUSH_BODY)));
   });
@@ -97,10 +95,13 @@ describe("[FR-015] urgent adds exactly interruptionLevel: time-sensitive", () =>
   it("the message schema is still strict: another level or key is refused", () => {
     const msg = buildPushMessage({
       to: TOKEN,
-      noticeId: NOTICE,
       title: "Sports",
-      kind: "schedule_event_changed",
-      urgent: true,
+      subject: {
+        kind: "notice",
+        noticeId: NOTICE,
+        noticeKind: "schedule_event_changed",
+        urgent: true,
+      },
     });
     expect(PushMessage.safeParse({ ...msg, interruptionLevel: "critical" }).success).toBe(false);
     expect(PushMessage.safeParse({ ...msg, interruptionLevel: "active" }).success).toBe(false);
@@ -115,10 +116,8 @@ describe("[FR-016, ADR 0008] the body comes from the kind, never from the notice
       for (const urgent of [true, false, undefined]) {
         const msg = buildPushMessage({
           to: TOKEN,
-          noticeId: NOTICE,
           title: "Sports",
-          kind,
-          urgent,
+          subject: { kind: "notice", noticeId: NOTICE, noticeKind: kind, urgent },
         });
         expect(msg.body, `${kind} ${urgent}`).toBe(pushBodyFor(kind));
         expect(PUSH_BODIES).toContain(msg.body);
@@ -152,10 +151,13 @@ describe("[FR-016, ADR 0008] the body comes from the kind, never from the notice
     for (const urgent of [true, false]) {
       const msg = buildPushMessage({
         to: TOKEN,
-        noticeId: NOTICE,
         title: "Sports",
-        kind: "schedule_event_cancelled",
-        urgent,
+        subject: {
+          kind: "notice",
+          noticeId: NOTICE,
+          noticeKind: "schedule_event_cancelled",
+          urgent,
+        },
         ...personal,
       } as never);
       const text = JSON.stringify(msg);

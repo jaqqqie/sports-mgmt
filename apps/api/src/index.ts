@@ -1,5 +1,7 @@
-import { serve } from "@hono/node-server";
+import { serve, type WebSocketServerLike } from "@hono/node-server";
+import { CHAT_LIVE_MESSAGE_MAX_BYTES } from "@sm/contracts";
 import { createRemoteJWKSet } from "jose";
+import { WebSocketServer } from "ws";
 import { createAuthAdmin } from "./admin/auth-admin.js";
 import { startMaintenance } from "./admin/maintenance.js";
 import { createSweep } from "./admin/sweep.js";
@@ -7,6 +9,8 @@ import { createApp } from "./app.js";
 import { createJwtVerifier } from "./auth/verify-jwt.js";
 import { ConfigError, loadConfig } from "./config.js";
 import { createPool } from "./db/pool.js";
+import { createChatLive } from "./live/chat-live.js";
+import { createChatListener } from "./live/listener.js";
 import { createLogger } from "./middleware/logging.js";
 import { createRateLimiter } from "./middleware/rate-limit.js";
 import { createDispatcher } from "./push/dispatcher.js";
@@ -58,6 +62,17 @@ const authAdmin = createAuthAdmin({
 });
 const sweep = createSweep({ sql, authAdmin, log: logger });
 
+const chatLive = createChatLive({
+  sql,
+  log: logger,
+  isListening: () => chatListener.isListening(),
+});
+const chatListener = createChatListener({
+  databaseListenUrl: config.databaseListenUrl,
+  live: chatLive,
+  log: logger,
+});
+
 const app = createApp({
   config,
   sql,
@@ -67,16 +82,27 @@ const app = createApp({
   kickDispatcher: () => dispatcher.kick(),
   logWrite,
   logger,
+  chatLive,
 });
 
-const server = serve({ fetch: app.fetch, port: config.port });
+// ws's `options.noServer` is `boolean | undefined`; node-server's structural type wants `boolean` (works at runtime, spike F5).
+const wss = new WebSocketServer({ noServer: true, maxPayload: CHAT_LIVE_MESSAGE_MAX_BYTES });
+const server = serve({
+  fetch: app.fetch,
+  port: config.port,
+  websocket: { server: wss as unknown as WebSocketServerLike },
+});
 dispatcher.start();
+void chatListener.start();
 sweep.start();
 startMaintenance({ sql, logger });
 logger.info({ port: config.port }, "api listening");
 
 async function shutdown(): Promise<void> {
   server.close();
+  await chatLive.stop();
+  await chatListener.stop();
+  wss.close();
   sweep.stop();
   await dispatcher.stop();
   await sql.end({ timeout: 5 });
