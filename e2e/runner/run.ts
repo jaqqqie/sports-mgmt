@@ -5,7 +5,9 @@
  *   -> install -> warm-up flow -> each flow as segments (`# RUNNER:` comments, e2e/flows/TESTIDS.md) -> summary.
  *
  * Exit code is non-zero when any flow still fails after its one retry. Flags (all optional):
- *   --only a,b        run flows whose name contains one of the words
+ *   --only a,b        run flows whose name contains one of the words; also the not-yet-passing
+ *                     reg-/roster-/sched-/office- flows (select.ts PENDING), which the default never runs
+ *   --list            print each pass's flows and exit (no stack, no simulator)
  *   --pass id,id      run only these passes (light-iphone15, light-se, dark-iphone15, xxxl-se, ipad)
  *   --all             every main flow on the SE too (also E2E_ALL=1; `scripts/verify --e2e-all`). Default
  *                     is the core set: all main flows on the iPhone 15, the SE smoke set on the SE (~1 h).
@@ -34,6 +36,7 @@ import { fileURLToPath } from "node:url";
 import { Harness, Persona, rand, type StackEnv, startTotpHelper } from "./harness.ts";
 import { Mailpit } from "./mailpit.ts";
 import { type Ctx, planFor, type State } from "./plans.ts";
+import { type PassKind, selectFlows } from "./select.ts";
 import { SESSION_MARKER } from "./validate.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "");
@@ -70,15 +73,8 @@ interface Pass {
   device: string;
   appearance: "light" | "dark";
   contentSize: string;
-  match: RegExp;
+  kind: PassKind;
 }
-const MAIN = /^(us\d|edge|nav|admin-|coach-|chat-012-(?!a11y))/;
-/**
- * Core set (user decision 2026-11-29: the full two-phone run took ~2 h 05 min): the SE runs only the flows
- * where a small screen most often breaks (keyboard over fields, long forms, sheets, scroll-to-tap).
- */
-const SE_SMOKE =
-  /^(us1-01-signin-code|us1-05-add-child|us2-01-invite-share|us2-03-accept-confirm|us3-01-remove|us3-03-handoff|nav-03-child-back-to-kids|nav-04-tab-switch-keeps-stack|admin-us1-01-first-admin-passkey|admin-us2-02-accept-confirm|admin-us3-02-coadmin-reset|admin-seasons-us2-01-copy|admin-teams-us1-01-add|admin-staff-us1-01-invite-coach|coach-us3-01-teams-tab)\./;
 const ALL = flag("all") || process.env.E2E_ALL === "1";
 const ALL_PASSES: Pass[] = [
   {
@@ -86,30 +82,30 @@ const ALL_PASSES: Pass[] = [
     device: "iPhone 15",
     appearance: "light",
     contentSize: "large",
-    match: MAIN,
+    kind: "main",
   },
   {
     id: "light-se",
     device: "iPhone SE (3rd generation)",
     appearance: "light",
     contentSize: "large",
-    match: ALL ? MAIN : SE_SMOKE,
+    kind: "se",
   },
   {
     id: "dark-iphone15",
     device: "iPhone 15",
     appearance: "dark",
     contentSize: "large",
-    match: /^(a11y-|chat-012-a11y)/,
+    kind: "a11y",
   },
   {
     id: "xxxl-se",
     device: "iPhone SE (3rd generation)",
     appearance: "light",
     contentSize: "accessibility-extra-extra-extra-large",
-    match: /^(a11y-|chat-012-a11y)/,
+    kind: "a11y",
   },
-  { id: "ipad", device: "iPad (A16)", appearance: "light", contentSize: "large", match: /^ipad-/ },
+  { id: "ipad", device: "iPad (A16)", appearance: "light", contentSize: "large", kind: "ipad" },
 ];
 
 mkdirSync(LOGS, { recursive: true });
@@ -703,6 +699,14 @@ async function main(): Promise<number> {
   const passSel = opt("pass")?.split(",");
   const parallel = flag("parallel");
   const passes = ALL_PASSES.filter((p) => !passSel || passSel.includes(p.id));
+  if (flag("list")) {
+    const files = readdirSync(FLOWS).sort();
+    for (const p of passes) {
+      const fl = selectFlows(p.kind, files, { only, all: ALL });
+      console.log(`${p.id} (${fl.length}): ${fl.map((f) => f.replace(/\.yaml$/, "")).join(" ")}`);
+    }
+    return 0;
+  }
 
   const stack = ensureStack();
   if (!flag("skip-reset")) {
@@ -763,10 +767,7 @@ async function main(): Promise<number> {
       let w = await maestro(udid, join(wd, "warmup.yaml"), {}, `${pass.id}__warmup`);
       if (!w.ok) w = await maestro(udid, join(wd, "warmup.yaml"), {}, `${pass.id}__warmup2`);
       if (!w.ok) log(`pass ${pass.id}: warm-up failed twice; continuing`);
-      const flows = allFlows.filter(
-        (f) =>
-          !f.startsWith("_") && pass.match.test(f) && (!only || only.some((o) => f.includes(o))),
-      );
+      const flows = selectFlows(pass.kind, allFlows, { only, all: ALL });
       flowsPerPass[pass.id] = 0;
       for (const f of flows) {
         const variants = planFor(f.replace(/\.yaml$/, "")).variants;
