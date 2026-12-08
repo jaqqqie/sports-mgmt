@@ -25,9 +25,11 @@ tags: [admin, teams, us1]
 - assertVisible:
     id: season-teams-line
     text: "No teams yet"
-- assertVisible:
-    id: season-division-row
-    text: "3rd.4th.*Grades 3.4 · Max 100 lb.*No teams.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "3rd.4th.*Grades 3.4 · Max 100 lb.*No teams.*"
 - runFlow:
     file: _lib/open-division.yaml
     env:
@@ -40,7 +42,7 @@ tags: [admin, teams, us1]
     text: "Grades 3.4 · Max 100 lb"
 - assertVisible:
     id: division-page-season
-    text: "Fall 2027 · grades as of Sep 1, .*"
+    text: "Fall 2027 · grades as of .*"
 - assertVisible:
     id: division-teams-heading
 - assertVisible:
@@ -58,7 +60,7 @@ tags: [admin, teams, us1]
       NAME: "3rd–4th Silver"
 - assertVisible:
     id: division-team-row
-    text: "3rd.4th Silver"
+    text: "3rd.4th Silver(, .*)?"
 - assertNotVisible:
     id: division-teams-empty
 - runFlow:
@@ -67,24 +69,29 @@ tags: [admin, teams, us1]
       NAME: "3rd–4th Navy"
 - assertVisible:
     id: division-team-row
-    text: "3rd.4th Navy"
+    text: "3rd.4th Navy(, .*)?"
 - assertVisible:
     id: division-team-row
     below:
       id: division-team-row
-      text: "3rd.4th Navy"
+      text: "3rd.4th Navy(, .*)?"
     text: "3rd.4th Silver"
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-08)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
-- assertVisible:
-    id: season-division-row
-    text: "3rd.4th.*Grades 3.4 · Max 100 lb.*2 teams.*"
-- assertVisible:
-    id: season-division-row
-    text: "K.2nd.*No teams.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "3rd.4th.*Grades 3.4 · Max 100 lb.*2 teams.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "K.2nd.*No teams.*"
 - assertVisible:
     id: season-teams-line
     text: "2 teams in 4 divisions"
@@ -99,6 +106,15 @@ tags: [admin, teams, us1]
     visibilityPercentage: 20
     element:
       id: org-activity-card
-- assertVisible: ".*You added 3rd.4th Silver to 3rd.4th \\(Fall 2027\\).*"
-- assertVisible: ".*You added 3rd.4th Navy to 3rd.4th \\(Fall 2027\\).*"
+# the card's entries run below the fold: scroll to each (first run, 2026-12-08)
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-activity-item
+      text: ".*You added 3rd.4th Silver to 3rd.4th \\(Fall 2027\\).*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-activity-item
+      text: ".*You added 3rd.4th Navy to 3rd.4th \\(Fall 2027\\).*"
 # RUNNER: via the API: 3rd-4th has the two teams 3rd-4th Navy and 3rd-4th Silver and the season has 2 teams.

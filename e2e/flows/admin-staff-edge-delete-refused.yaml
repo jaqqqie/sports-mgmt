@@ -27,10 +27,10 @@ tags: [admin, staff, edge]
     centerElement: true
     element:
       id: division-team-row
-      text: "3rd.4th Navy"
+      text: "3rd.4th Navy(, .*)?"
 - tapOn:
     id: division-team-row
-    text: "3rd.4th Navy"
+    text: "3rd.4th Navy(, .*)?"
 - extendedWaitUntil:
     visible:
       id: team-page-heading
@@ -78,7 +78,7 @@ tags: [admin, staff, edge]
     timeout: 15000
 - assertVisible:
     id: division-team-row
-    text: "3rd.4th Navy"
+    text: "3rd.4th Navy(, .*)?"
 # RUNNER: via the API: 3rd-4th Navy still exists and Luis Ortega is still its head coach.
 - tapOn: "Back"
 - extendedWaitUntil:

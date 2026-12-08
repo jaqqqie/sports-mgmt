@@ -61,32 +61,37 @@ tags: [admin, teams, us4]
 - assertVisible:
     id: season-teams-line
     text: "8 teams in 4 divisions"
-- assertVisible:
-    id: season-division-row
-    text: "5th.*2 teams.*"
-- assertVisible:
-    id: season-division-row
-    text: "3rd.4th.*3 teams.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "5th.*2 teams.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "3rd.4th.*3 teams.*"
 - runFlow:
     file: _lib/open-division.yaml
     env:
       DIVISION: "K.2nd.*"
 - assertVisible:
     id: division-team-row
-    text: "K.2nd Red"
+    text: "K.2nd Red(, .*)?"
 - assertVisible:
     id: division-team-row
-    text: "K.2nd Blue"
+    text: "K.2nd Blue(, .*)?"
 - assertNotVisible:
     id: division-team-row
-    text: "K.2nd Old"
+    text: "K.2nd Old(, .*)?"
 - assertNotVisible:
     id: division-archived-teams-row
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-08)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
 - runFlow:
     file: _lib/open-division.yaml
     env:
@@ -95,14 +100,18 @@ tags: [admin, teams, us4]
     centerElement: true
     element:
       id: division-team-row
-      text: "5th Gold"
+      text: "5th Gold(, .*)?"
 - tapOn:
     id: division-team-row
-    text: "5th Gold"
+    text: "5th Gold(, .*)?"
 - extendedWaitUntil:
     visible:
       id: team-page-heading
     timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-page-edit
 - tapOn:
     id: team-page-edit
 - extendedWaitUntil:
@@ -122,10 +131,10 @@ tags: [admin, teams, us4]
 - tapOn:
     id: team-save
 # Saving goes back to the team page (006); Back returns to the division page.
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: team-page-heading
-    timeout: 15000
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
@@ -133,12 +142,13 @@ tags: [admin, teams, us4]
     timeout: 15000
 - assertVisible:
     id: division-team-row
-    text: "5th Gold Two"
+    text: "5th Gold Two(, .*)?"
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-08)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
@@ -178,8 +188,8 @@ tags: [admin, teams, us4]
       DIVISION: "5th.*"
 - assertVisible:
     id: division-team-row
-    text: "5th Gold"
+    text: "5th Gold(, .*)?"
 - assertNotVisible:
     id: division-team-row
-    text: "5th Gold Two"
+    text: "5th Gold Two(, .*)?"
 # RUNNER: via the API: Fall 2027 still has its 8 teams; Fall 2028 has 8 teams, its 5th lists 5th Gold Two and 5th Navy, and no archived team.

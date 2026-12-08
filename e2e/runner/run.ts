@@ -267,7 +267,20 @@ function bootOnly(udid: string, exclusive: boolean): void {
     for (const d of ds)
       if (exclusive && d.state === "Booted" && d.udid !== udid) simctl(["shutdown", d.udid], true);
   simctl(["boot", udid], true);
-  simctl(["bootstatus", udid, "-b"], true);
+  // `bootstatus -b` can wait forever for "boot finished" on a simulator that is up and running apps
+  // (2026-12-07, blocker 17: 8 h 40 min on an iPhone 15 whose launchd answered). Wait at most 5 min,
+  // then go on if launchd answers.
+  const st = spawnSync("xcrun", ["simctl", "bootstatus", udid, "-b"], {
+    stdio: "ignore",
+    timeout: 300_000,
+  });
+  if (st.status === 0) return;
+  const up = spawnSync("xcrun", ["simctl", "spawn", udid, "launchctl", "print", "system"], {
+    stdio: "ignore",
+    timeout: 30_000,
+  });
+  if (up.status !== 0) throw new Error(`simulator ${udid} did not finish booting`);
+  log(`bootstatus did not report boot finished in 5 min; launchd answers, going on`);
 }
 
 function shutdownAll(): void {
@@ -457,7 +470,11 @@ async function runFlow(
       udid,
       scheme: SCHEME,
       linksHost: LINKS_HOST,
-      env: { TOTP_URL: `http://127.0.0.1:${HELPER_PORT}/totp/${udid}` },
+      env: {
+        TOTP_URL: `http://127.0.0.1:${HELPER_PORT}/totp/${udid}`,
+        // "true" on the accessibility text sizes (xxxl-se): a flow can take another tap path where rows outgrow the screen.
+        LARGEST_TEXT: String(pass.contentSize.startsWith("accessibility")),
+      },
       copied: {},
       s: {} as State,
       variant,

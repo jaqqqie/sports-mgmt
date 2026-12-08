@@ -84,10 +84,10 @@ tags: [admin, staff, us1, edge]
     centerElement: true
     element:
       id: division-team-row
-      text: "3rd.4th White"
+      text: "3rd.4th White(, .*)?"
 - tapOn:
     id: division-team-row
-    text: "3rd.4th White"
+    text: "3rd.4th White(, .*)?"
 - extendedWaitUntil:
     visible:
       id: team-page-heading

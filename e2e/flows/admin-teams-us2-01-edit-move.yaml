@@ -29,14 +29,18 @@ tags: [admin, teams, us2]
     centerElement: true
     element:
       id: division-team-row
-      text: "3rd.4th White"
+      text: "3rd.4th White(, .*)?"
 - tapOn:
     id: division-team-row
-    text: "3rd.4th White"
+    text: "3rd.4th White(, .*)?"
 - extendedWaitUntil:
     visible:
       id: team-page-heading
     timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-page-edit
 - tapOn:
     id: team-page-edit
 - extendedWaitUntil:
@@ -68,6 +72,8 @@ tags: [admin, teams, us2]
 - tapOn:
     id: team-division-option
     text: "5th"
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -75,10 +81,10 @@ tags: [admin, teams, us2]
 - tapOn:
     id: team-save
 # Saving goes back to the team page (006), now named 5th White and in the 5th; Back returns to the division page it came from.
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: team-page-heading
-    timeout: 15000
 - assertVisible:
     id: team-page-heading
     text: "5th White"
@@ -92,27 +98,32 @@ tags: [admin, teams, us2]
     timeout: 15000
 - assertNotVisible:
     id: division-team-row
-    text: "3rd.4th White"
+    text: "3rd.4th White(, .*)?"
 - assertNotVisible:
     id: division-team-row
-    text: "5th White"
+    text: "5th White(, .*)?"
 - assertVisible:
     id: division-team-row
-    text: "3rd.4th Navy"
+    text: "3rd.4th Navy(, .*)?"
 - assertVisible:
     id: division-team-row
-    text: "3rd.4th Gold"
+    text: "3rd.4th Gold(, .*)?"
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-08)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
-- assertVisible:
-    id: season-division-row
-    text: "3rd.4th.*2 teams.*"
-- assertVisible:
-    id: season-division-row
-    text: "5th.*3 teams.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "3rd.4th.*2 teams.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "5th.*3 teams.*"
 - assertVisible:
     id: season-teams-line
     text: "5 teams in 4 divisions"
@@ -122,18 +133,19 @@ tags: [admin, teams, us2]
       DIVISION: "5th.*"
 - assertVisible:
     id: division-team-row
-    text: "5th White"
+    text: "5th White(, .*)?"
 - assertVisible:
     id: division-team-row
-    text: "5th Navy"
+    text: "5th Navy(, .*)?"
 - assertVisible:
     id: division-team-row
-    text: "5th Gold"
+    text: "5th Gold(, .*)?"
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-08)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:

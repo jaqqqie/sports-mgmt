@@ -21,10 +21,33 @@ tags: [admin, teams, a11y]
     env:
       SEASON: "Fall 2027.*"
 - takeScreenshot: a11y-teams-season-page
+# at the largest text a division row (about 320 pt) is too tall for Maestro to centre or to land wholly in view between
+# swipes (the shared sub-flow's centerElement fails), and a half-visible row's centre can sit under the tab bar: scroll until
+# half shows (its top, coming up from below) and tap near its top edge. Other sizes use the shared sub-flow (xxxl SE first
+# run, 2026-12-08). LARGEST_TEXT comes from the runner.
 - runFlow:
+    when:
+      true: ${LARGEST_TEXT == 'true'}
+    commands:
+      - scrollUntilVisible:
+          visibilityPercentage: 50
+          element:
+            id: season-division-row
+            text: "3rd.4th.*"
+      - tapOn:
+          id: season-division-row
+          text: "3rd.4th.*"
+          point: "50%,10%"
+- runFlow:
+    when:
+      true: ${LARGEST_TEXT != 'true'}
     file: _lib/open-division.yaml
     env:
       DIVISION: "3rd.4th.*"
+- extendedWaitUntil:
+    visible:
+      id: division-page-heading
+    timeout: 15000
 - takeScreenshot: a11y-teams-division-page
 - scrollUntilVisible:
     centerElement: true
@@ -59,25 +82,36 @@ tags: [admin, teams, a11y]
       id: team-name
     timeout: 15000
 - takeScreenshot: a11y-teams-add-team
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-new-cancel
 - tapOn:
     id: team-new-cancel
-- extendedWaitUntil:
-    visible:
+# back on the division page, which keeps its scroll position (first run, 2026-12-08)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: division-page-heading
-    timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     element:
       id: division-team-row
-      text: "3rd.4th Navy"
+      text: "3rd.4th Navy(, .*)?"
 - tapOn:
     id: division-team-row
-    text: "3rd.4th Navy"
+    text: "3rd.4th Navy(, .*)?"
 - extendedWaitUntil:
     visible:
       id: team-page-heading
     timeout: 15000
 - takeScreenshot: a11y-teams-team-page
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-page-edit
 - tapOn:
     id: team-page-edit
 - extendedWaitUntil:
@@ -100,15 +134,17 @@ tags: [admin, teams, a11y]
     commands:
       - tapOn:
           id: discard-confirm
-- extendedWaitUntil:
-    visible:
+# back on the team page, which keeps its scroll position (first run, 2026-12-08)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: team-page-heading
-    timeout: 15000
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# back on the division page, which keeps its scroll position (first run, 2026-12-08)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: division-page-heading
-    timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     timeout: 60000
@@ -129,6 +165,10 @@ tags: [admin, teams, a11y]
       id: team-page-heading
     timeout: 15000
 - takeScreenshot: a11y-teams-archived-team-page
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-page-edit
 - tapOn:
     id: team-page-edit
 - extendedWaitUntil:
