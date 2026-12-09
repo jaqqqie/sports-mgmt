@@ -3,26 +3,27 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { selectFlows } from "../runner/select.ts";
+import { PENDING, selectFlows } from "../runner/select.ts";
 
 const FILES = readdirSync(fileURLToPath(new URL("../flows", import.meta.url))).sort();
-const PREFIXES = ["sched-011-"];
+const MOVED = /^(office-|reg-|roster-|sched-)/;
 
-for (const p of PREFIXES) {
-  test(`--only ${p} selects every ${p} flow on the iPhone 15 and the SE`, () => {
+test("nothing is pending since blocker 27: no flow is held out of the core set", () => {
+  assert.deepEqual(
+    FILES.filter((f) => PENDING.test(f)),
+    [],
+  );
+});
+
+test("the moved prefixes (blockers 21, 25, 26, 27) run in the core set on the iPhone 15 and with --all on the SE", () => {
+  for (const p of ["office-007-", "reg-009-", "roster-010-", "sched-011-"]) {
     const all = FILES.filter((f) => f.startsWith(p));
     assert.ok(all.length > 0, `no ${p} flows on disk`);
-    assert.deepEqual(selectFlows("main", FILES, { only: [p] }), all);
-    assert.deepEqual(selectFlows("se", FILES, { only: [p] }), all);
-  });
-}
-
-test("the default core set does not run the pending prefixes", () => {
-  for (const kind of ["main", "se"] as const) {
-    for (const all of [false, true]) {
-      const sel = selectFlows(kind, FILES, { all });
-      assert.ok(sel.length > 0);
-      assert.ok(!sel.some((f) => /^(sched-)/.test(f)), `${kind} all=${all}`);
+    const main = selectFlows("main", FILES);
+    const se = selectFlows("se", FILES, { all: true });
+    for (const f of all) {
+      assert.ok(main.includes(f), `${f} main`);
+      assert.ok(se.includes(f), `${f} se --all`);
     }
   }
 });
@@ -33,18 +34,15 @@ test("chat-012-a11y stays out of the main passes and in the a11y passes", () => 
   assert.ok(selectFlows("a11y", FILES).includes("chat-012-a11y.yaml"));
 });
 
-test("pending flows never reach the a11y or iPad passes", () => {
+test("main flows never reach the a11y or iPad passes", () => {
   assert.deepEqual(selectFlows("a11y", FILES, { only: ["sched-011-"] }), []);
   assert.deepEqual(selectFlows("ipad", FILES, { only: ["sched-011-"] }), []);
 });
 
-test("the core set: main runs the pre-blocker-29 flows plus the office-, reg- and roster- flows (blockers 21, 25, 26)", () => {
+test("the core set: main runs the pre-blocker-29 flows plus the office-, reg-, roster- and sched- flows (blockers 21, 25–27)", () => {
   const old = /^(us\d|edge|nav|admin-|coach-|chat-012-(?!a11y))/;
   const expected = FILES.filter(
-    (f) =>
-      f.endsWith(".yaml") &&
-      !f.startsWith("_") &&
-      (old.test(f) || /^(office-|reg-|roster-)/.test(f)),
+    (f) => f.endsWith(".yaml") && !f.startsWith("_") && (old.test(f) || MOVED.test(f)),
   );
   assert.deepEqual(selectFlows("main", FILES), expected);
   assert.ok(expected.includes("office-007-us2-readonly.yaml"));
