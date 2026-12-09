@@ -36,8 +36,9 @@ tags: [registration, us1]
     timeout: 10000
 - assertVisible: "Open registration for Fall 2027"
 - assertVisible: "Families can register until the end of this day, Central time\\. Leave empty to keep it open until the season ends\\."
+# the calendar opens on the season's end; the close date is before it
 - runFlow:
-    file: _lib/pick-date.yaml
+    file: _lib/pick-date-back.yaml
     env:
       FIELD: registration-sheet-date
       LABEL: ${CLOSE_LABEL}
@@ -112,10 +113,15 @@ tags: [registration, us1]
 - assertVisible: "Register Leo"
 - tapOn:
     id: register-grade-3
-- assertVisible:
-    id: register-recommended-${D34}
-- assertVisible: "Not sure: let Boerne Youth Chargers choose"
-- assertVisible: "Boerne Youth Chargers can move Leo if needed\\."
+# the division choices are under the grade list: scroll to each
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: register-recommended-${D34}
+- scrollUntilVisible:
+    element: "Not sure: let Boerne Youth Chargers choose"
+- scrollUntilVisible:
+    element: "Boerne Youth Chargers can move Leo if needed\\."
 # US1-AS5: exactly what the org will see, before Register
 - scrollUntilVisible:
     centerElement: true

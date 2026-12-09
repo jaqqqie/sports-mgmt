@@ -27,14 +27,18 @@ tags: [admin, staff, edge]
     centerElement: true
     element:
       id: division-team-row
-      text: "3rd.4th Navy"
+      text: "3rd.4th Navy(, .*)?"
 - tapOn:
     id: division-team-row
-    text: "3rd.4th Navy"
+    text: "3rd.4th Navy(, .*)?"
 - extendedWaitUntil:
     visible:
       id: team-page-heading
     timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-page-edit
 - tapOn:
     id: team-page-edit
 - extendedWaitUntil:
@@ -64,27 +68,33 @@ tags: [admin, staff, edge]
 - assertVisible:
     id: team-name
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: team-page-heading
-    timeout: 15000
 - assertVisible:
     id: team-staff-row
     text: "Luis Ortega · Head coach"
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: division-page-heading
-    timeout: 15000
 - assertVisible:
     id: division-team-row
-    text: "3rd.4th Navy"
+    text: "3rd.4th Navy(, .*)?"
 # RUNNER: via the API: 3rd-4th Navy still exists and Luis Ortega is still its head coach.
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: season-name-heading
-    timeout: 15000
 - runFlow:
     file: _lib/open-division.yaml
     env:

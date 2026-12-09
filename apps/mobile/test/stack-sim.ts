@@ -3,10 +3,13 @@
  * (the jest router mock only records calls, so a test of the final route name alone can't tell a correct `dismissTo`
  * from one that replaced the current screen). Mirrors `react-navigation/routers/StackRouter.js`:
  *  - `push` adds a route; `replace` swaps the top; `back` and `dismiss` pop one; `dismissAll` keeps the first.
+ *  - `navigate(href)` (NAVIGATE) takes over the top route when it has the same NAME, and pushes otherwise.
  *  - `dismissTo(href)` (POP_TO) pops to the nearest route of the same NAME (the file, not the params) from the top and
  *    gives it the new params; when no route of that name is in the stack it REPLACES THE CURRENT screen (a page that
  *    was never opened takes the place of the one the user is on). `crossTab` models a stack that is not the one the call
- *    came from (Teams, from Activity): its navigator gets NAVIGATE with `pop`, which pushes when the route is absent.
+ *    came from (Teams, from Activity): the tab navigator does not handle POP_TO, so `dismissTo`, `dismissAll`, `back`
+ *    and `dismiss` change nothing there until a `push` or `navigate` has switched to that tab (seen on the phone in
+ *    release blocker 18: a cross-tab `dismissTo` did nothing).
  * A route's name is its path with every id (a segment containing a digit) blanked, so "/staff/<adult>" and "/staff" differ.
  */
 export type NavCall = { method: string; href: string | null };
@@ -24,9 +27,17 @@ export function applyNav(
   { crossTab = false }: { crossTab?: boolean } = {},
 ): string[] {
   let s = [...stack];
+  let away = crossTab;
   for (const { method, href } of calls) {
     if (method === "push" || method === "navigate") {
-      if (href) s.push(href);
+      away = false;
+      if (!href) continue;
+      const top = s[s.length - 1];
+      if (method === "navigate" && top !== undefined && routeName(top) === routeName(href))
+        s = [...s.slice(0, -1), href];
+      else s.push(href);
+    } else if (away) {
+      // another tab's stack: nothing but a tab switch reaches it
     } else if (method === "replace") {
       if (href) s = [...s.slice(0, -1), href];
     } else if (method === "back" || method === "dismiss") {
@@ -37,7 +48,6 @@ export function applyNav(
       const name = routeName(href);
       const at = s.map(routeName).lastIndexOf(name);
       if (at >= 0) s = [...s.slice(0, at), href];
-      else if (crossTab) s.push(href);
       else s = [...s.slice(0, -1), href];
     }
   }

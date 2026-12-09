@@ -26,6 +26,7 @@ import type { RenderedApp } from "../_helpers";
 import { allText, itIsAccessibleLargest, newApi, press, textOf } from "../_support";
 import { renderApp } from "../render";
 import {
+  archivedTeam,
   coltsSeason,
   controls,
   fall26,
@@ -279,6 +280,18 @@ describe("Edit team and read-only states", () => {
     await press(r, "team-page-edit");
     expect(r.router.lastHref()).toBe(
       `/(tabs)/admin/${ORG1}/seasons/${SID.fall27}/divisions/${G.g34}/teams/${TID(1)}/edit`,
+    );
+  });
+
+  it("[FR-004] an archived team in an open season keeps Edit team, which leads to Restore (blocker 17 first run)", async () => {
+    const s = season({
+      g34: [archivedTeam({ id: TID(4), name: "3rd–4th Old", divisionId: G.g34, staff: [] })],
+    });
+    const r = await open(TID(4), newApi(world(s)));
+    expect(r.queryByTestId("team-staff-add")).toBeNull();
+    await press(r, "team-page-edit");
+    expect(r.router.lastHref()).toBe(
+      `/(tabs)/admin/${ORG1}/seasons/${SID.fall27}/divisions/${G.g34}/teams/${TID(4)}/edit`,
     );
   });
 

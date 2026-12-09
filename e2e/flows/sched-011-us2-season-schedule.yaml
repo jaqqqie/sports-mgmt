@@ -3,7 +3,7 @@ name: "[US2-AS1..AS4] an admin reads the season schedule, filters by division an
 tags: [schedules, us2]
 ---
 # Covers: [US2-AS1] the season page's Schedule card: "3 events to come · 1 cancelled" and See schedule; [US2-AS2] the view "Fall 2027 schedule" lists every team's events, including the cancelled one ("Cancelled · Lightning");
-#   [US2-AS3] the division filter (All divisions, then 3rd–4th) hides K–2nd Navy's game, the team filter ("All 2 teams", then one team) hides Gold's practice, and the counts follow the filters;
+#   [US2-AS3] the division filter (All divisions, then 3rd–4th) hides K–2nd Navy's game, the team filter ("All 3 teams", then one team) hides Gold's practice, and the counts follow the filters;
 #   [US2-AS4] a row opens the event page; Back returns to the list with the division still selected.
 # RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; Hal (EMAIL, Hal Admin) co-admin with no second step. "Fall 2027" (starts tomorrow, four grade divisions) with the teams
 #   3rd–4th Navy, Gold and White and K–2nd Navy. Practices: Navy on day+2 (cancelled for lightning) and day+4, Gold on day+3; K–2nd Navy's game on day+5. TH_DIVISION, NAVY_ID, GOLD_EV, K2_EV, NAVY_CANCELLED_EV are the ids.
@@ -77,7 +77,7 @@ tags: [schedules, us2]
     text: "2 events to come · 1 cancelled"
 - assertVisible:
     id: season-schedule-team-all
-    text: "All 2 teams"
+    text: "All 3 teams"
 - tapOn:
     id: season-schedule-team-${NAVY_ID}
 - assertVisible:
@@ -90,6 +90,10 @@ tags: [schedules, us2]
 - assertVisible:
     id: season-schedule-row-${GOLD_EV}
 # US2-AS4: an event, then Back keeps the filter
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-schedule-row-${GOLD_EV}
 - tapOn:
     id: season-schedule-row-${GOLD_EV}
 - extendedWaitUntil:
@@ -103,10 +107,12 @@ tags: [schedules, us2]
     id: event-team-line
     text: "3rd.4th Gold · Fall 2027"
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# the list keeps its scroll: up to its title
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: season-schedule-title
-    timeout: 15000
 - assertVisible:
     id: season-schedule-division-${TH_DIVISION}
     selected: true

@@ -42,13 +42,16 @@ tags: [admin, teams, edge]
     id: division-archived-teams-row
     text: "Archived teams \\(1\\)"
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-08)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
-- assertVisible:
-    id: season-division-row
-    text: "5th.*19 teams.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "5th.*19 teams.*"
 - runFlow:
     file: _lib/open-division.yaml
     env:
@@ -57,14 +60,18 @@ tags: [admin, teams, edge]
     centerElement: true
     element:
       id: division-team-row
-      text: "3rd.4th Navy"
+      text: "3rd.4th Navy(, .*)?"
 - tapOn:
     id: division-team-row
-    text: "3rd.4th Navy"
+    text: "3rd.4th Navy(, .*)?"
 - extendedWaitUntil:
     visible:
       id: team-page-heading
     timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-page-edit
 - tapOn:
     id: team-page-edit
 - extendedWaitUntil:
@@ -79,6 +86,8 @@ tags: [admin, teams, edge]
 - tapOn:
     id: team-division-option
     text: "5th"
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -97,10 +106,10 @@ tags: [admin, teams, edge]
       - tapOn:
           id: discard-confirm
 # Edit team's Back returns to the team page (006), and Back again to the division page.
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: team-page-heading
-    timeout: 15000
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
@@ -108,13 +117,14 @@ tags: [admin, teams, edge]
     timeout: 15000
 - assertVisible:
     id: division-team-row
-    text: "3rd.4th Navy"
+    text: "3rd.4th Navy(, .*)?"
 # RUNNER: via the API: 3rd-4th Navy is still the only team of 3rd-4th (the refused move wrote nothing).
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-08)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
@@ -148,7 +158,7 @@ tags: [admin, teams, edge]
     id: division-page-remove
 - assertVisible:
     id: division-team-row
-    text: "Old Active"
+    text: "Old Active(, .*)?"
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -160,31 +170,23 @@ tags: [admin, teams, edge]
     centerElement: true
     element:
       id: division-team-row
-      text: "Old Active"
+      text: "Old Active(, .*)?"
 - tapOn:
     id: division-team-row
-    text: "Old Active"
+    text: "Old Active(, .*)?"
 - extendedWaitUntil:
     visible:
       id: team-page-heading
     timeout: 15000
 - assertNotVisible:
     id: team-staff-add
-- tapOn:
+# a team of an archived season has no Edit team at all since 006 (SI-14; first run, 2026-12-08)
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: roster-card
+- assertNotVisible:
     id: team-page-edit
-- extendedWaitUntil:
-    visible:
-      id: team-view-heading
-    timeout: 15000
-- assertNotVisible:
-    id: team-restore
-- assertNotVisible:
-    id: team-save
-- tapOn: "Back"
-- extendedWaitUntil:
-    visible:
-      id: team-page-heading
-    timeout: 15000
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
@@ -209,11 +211,10 @@ tags: [admin, teams, edge]
     timeout: 15000
 - assertNotVisible:
     id: team-staff-add
-- tapOn:
-    id: team-page-edit
-- extendedWaitUntil:
-    visible:
-      id: team-view-heading
-    timeout: 15000
+# no Edit team (so no Restore) for a team of an archived season since 006 (SI-14; first run, 2026-12-08)
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: roster-card
 - assertNotVisible:
-    id: team-restore
+    id: team-page-edit

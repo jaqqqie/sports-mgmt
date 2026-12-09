@@ -32,10 +32,10 @@ tags: [admin, us2, league]
     id: admin-leagues-heading
 - assertVisible:
     id: admin-orgs-heading
-- assertNotVisible: "Choose an organization\\."
-- assertVisible: "Hill Country Youth Football and Cheer"
-- assertVisible: "League admin · 4 member organizations"
-- assertVisible: "Boerne Youth Chargers"
+- assertNotVisible: ".*Choose an organization\\..*"
+- assertVisible: ".*Hill Country Youth Football and Cheer.*"
+- assertVisible: ".*League admin · 4 member organizations.*"
+- assertVisible: ".*Boerne Youth Chargers.*"
 # the league row, then Back to it
 - tapOn:
     id: admin-league-row
@@ -43,7 +43,7 @@ tags: [admin, us2, league]
     visible:
       id: league-name-heading
     timeout: 15000
-- assertVisible: "League · 4 member organizations"
+- assertVisible: ".*League · 4 member organizations.*"
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
@@ -60,7 +60,7 @@ tags: [admin, us2, league]
     timeout: 15000
 - assertNotVisible:
     id: mfa-check-heading
-- assertNotVisible: "Comfort Youth Bobcats"
+- assertNotVisible: ".*Comfort Youth Bobcats.*"
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:

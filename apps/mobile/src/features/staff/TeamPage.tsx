@@ -92,10 +92,14 @@ export function TeamPage({
   const remember = useReturnFocus(fallback.current as RefObject<unknown>);
 
   // Edit team (and what it reaches) needs one of the team's own edit rights: office staff read the page and have none (007 FR-005).
+  // An archived team's only right is restore, and Restore lives on the view Edit team opens (005 FR-004).
   const editable =
     s !== undefined &&
     s.archived === null &&
-    (team?.can.edit === true || team?.can.archive === true || team?.can.delete === true);
+    (team?.can.edit === true ||
+      team?.can.archive === true ||
+      team?.can.delete === true ||
+      team?.can.restore === true);
   const manage = team?.can.addStaff === true;
   const staff = team?.staff ?? null;
   const cards =

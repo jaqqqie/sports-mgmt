@@ -93,10 +93,12 @@ tags: [admin, staff, office, us4]
 - assertVisible: ".*Priya Natarajan comes off K.2nd Navy\\..*"
 - tapOn:
     id: staff-member-remove-confirm
-- extendedWaitUntil:
-    visible:
+# back on the Staff page, which keeps its scroll: the notice is at the top
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: staff-notice
-    timeout: 20000
 - assertVisible:
     id: staff-notice
     text: "Removed Priya Natarajan from staff."
@@ -104,16 +106,25 @@ tags: [admin, staff, office, us4]
     id: staff-person-row
     text: "Priya Natarajan, .*"
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: org-name-heading
-    timeout: 15000
 - scrollUntilVisible:
     timeout: 60000
     speed: 90
     visibilityPercentage: 20
     element:
       id: org-activity-card
-- assertVisible: ".*You removed Priya Natarajan as registrar.*"
-- assertVisible: ".*You removed Priya Natarajan from staff \\(was coach of K.2nd Navy\\).*"
+# newest first: scroll to each in the order they are listed
+- scrollUntilVisible:
+    timeout: 30000
+    element:
+      text: ".*You removed Priya Natarajan from staff \\(was coach of K.2nd Navy\\).*"
+- scrollUntilVisible:
+    timeout: 30000
+    element:
+      text: ".*You removed Priya Natarajan as registrar.*"
 # RUNNER: via the API: Priya is off the Staff page and holds no membership; Tom Becker is untouched.

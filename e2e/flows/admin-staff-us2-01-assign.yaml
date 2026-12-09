@@ -78,20 +78,26 @@ tags: [admin, staff, us2]
 - assertNotVisible:
     id: team-staff-empty
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: division-page-heading
-    timeout: 15000
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: season-name-heading
-    timeout: 15000
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: org-name-heading
-    timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -105,14 +111,18 @@ tags: [admin, staff, us2]
     visible:
       id: staff-heading
     timeout: 15000
-- assertVisible:
-    id: staff-person-row
-    text: "Ray Dawson, .*Head coach, 3rd.4th Gold and 5th Navy.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-person-row
+      text: "Ray Dawson, .*Head coach, 3rd.4th Gold and 5th Navy.*"
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: org-name-heading
-    timeout: 15000
 - scrollUntilVisible:
     timeout: 60000
     speed: 90

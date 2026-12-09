@@ -5,7 +5,12 @@ import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useSession } from "@/auth/session";
 import { failureBanner } from "@/features/common/errors";
-import { type InviteHref, nextOnboardingRoute, type OnboardingRoute } from "@/onboarding/next";
+import {
+  anchored,
+  type InviteHref,
+  nextOnboardingRoute,
+  type OnboardingRoute,
+} from "@/onboarding/next";
 import { Banner, Screen } from "@/ui";
 
 /**
@@ -39,5 +44,5 @@ export default function Index() {
   }
   if (!me.data) return null;
   if (!me.data.profile) return <Redirect href="/(onboarding)/profile" />;
-  return next ? <Redirect href={next} /> : null;
+  return next ? <Redirect href={next} withAnchor={anchored(next)} /> : null;
 }

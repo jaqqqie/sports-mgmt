@@ -158,20 +158,33 @@ describe("[FR-025] staff notices", () => {
     expect(r.queryByTestId("notice-open-teams")).toBeNull();
   });
 
-  it("[006 fix 4] 'Open team' pops to a team page already in the Teams stack instead of stacking a copy", async () => {
+  it("[006 fix 4, blocker 18] 'Open team' switches to Teams and takes over a team page on top instead of stacking a copy", async () => {
     const r = await open(staff("staff_assigned", { type: "my_team", teamId: TEAM }));
     await press(r, "notice-open-team");
     await press(r, "notice-open-team");
-    expect(r.router.calls.map((c) => c.method)).toEqual(["dismissTo", "dismissTo"]);
+    // NAVIGATE, not POP_TO: the tab navigator does not handle POP_TO, so a cross-tab dismissTo did nothing on the phone.
+    expect(r.router.calls.map((c) => c.method)).toEqual(["navigate", "navigate"]);
+    // With the Teams root under the page: Teams never opened on this phone has no stack yet, and Back must reach My teams.
+    expect(r.router.calls.every((c) => c.withAnchor === true)).toBe(true);
     const other = "/(tabs)/teams/e1000000-0000-4000-8000-000000000009";
-    // Teams already holds [root, another team]: opening this team replaces that page, and a second open adds nothing.
-    const stack = applyNav(["/(tabs)/teams", other], r.router.calls, { crossTab: true });
-    expect(stack).toEqual(["/(tabs)/teams", `/(tabs)/teams/${TEAM}`]);
+    // Teams already shows another team: this team takes its place, and a second open adds nothing.
+    expect(applyNav(["/(tabs)/teams", other], r.router.calls, { crossTab: true })).toEqual([
+      "/(tabs)/teams",
+      `/(tabs)/teams/${TEAM}`,
+    ]);
     // With nothing open yet it pushes exactly one page onto the root.
     expect(applyNav(["/(tabs)/teams"], r.router.calls, { crossTab: true })).toEqual([
       "/(tabs)/teams",
       `/(tabs)/teams/${TEAM}`,
     ]);
+  });
+
+  it("[blocker 18] the stack model: a cross-tab dismissTo leaves the Teams stack as it was", () => {
+    expect(
+      applyNav(["/(tabs)/teams"], [{ method: "dismissTo", href: `/(tabs)/teams/${TEAM}` }], {
+        crossTab: true,
+      }),
+    ).toEqual(["/(tabs)/teams"]);
   });
 
   it("my_teams: 'Open my teams' goes to the Teams root", async () => {
@@ -181,17 +194,15 @@ describe("[FR-025] staff notices", () => {
     expect(r.queryByTestId("notice-open-team")).toBeNull();
   });
 
-  it("[006 fix 4] 'Open my teams' pops the Teams stack back to its root: one page, no extra Back", async () => {
+  it("[006 fix 4, blocker 18] 'Open my teams' switches to Teams and pops its stack to the root: one page, no extra Back", async () => {
     const r = await open(staff("staff_unassigned", { type: "my_teams" }));
     await press(r, "notice-open-teams");
-    expect(r.router.calls.map((c) => c.method)).toEqual(["dismissTo"]);
+    expect(r.router.calls.map((c) => c.method)).toEqual(["navigate", "dismissAll"]);
     expect(
       applyNav(
         ["/(tabs)/teams", "/(tabs)/teams/e1000000-0000-4000-8000-000000000009"],
         r.router.calls,
-        {
-          crossTab: true,
-        },
+        { crossTab: true },
       ),
     ).toEqual(["/(tabs)/teams"]);
   });

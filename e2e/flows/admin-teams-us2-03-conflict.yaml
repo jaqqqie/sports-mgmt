@@ -28,14 +28,18 @@ tags: [admin, teams, us2, edge]
     centerElement: true
     element:
       id: division-team-row
-      text: "5th Navy"
+      text: "5th Navy(, .*)?"
 - tapOn:
     id: division-team-row
-    text: "5th Navy"
+    text: "5th Navy(, .*)?"
 - extendedWaitUntil:
     visible:
       id: team-page-heading
     timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-page-edit
 - tapOn:
     id: team-page-edit
 - extendedWaitUntil:
@@ -48,6 +52,8 @@ tags: [admin, teams, us2, edge]
 - runFlow:
     file: _lib/dismiss-keyboard.yaml
 # RUNNER: via the API, as Ida: rename 5th Navy to 5th Navy Two (the team changes under Hal's open form).
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -70,10 +76,11 @@ tags: [admin, teams, us2, edge]
     commands:
       - tapOn:
           id: discard-confirm
-- extendedWaitUntil:
-    visible:
+# back on the team page, which keeps its scroll position (first run, 2026-12-08)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: team-page-heading
-    timeout: 15000
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
@@ -81,8 +88,8 @@ tags: [admin, teams, us2, edge]
     timeout: 15000
 - assertVisible:
     id: division-team-row
-    text: "5th Navy Two"
+    text: "5th Navy Two(, .*)?"
 - assertNotVisible:
     id: division-team-row
-    text: "5th Navy Blue"
+    text: "5th Navy Blue(, .*)?"
 # RUNNER: via the API: the 5th has 5th Gold and 5th Navy Two (Hal's refused save wrote nothing).

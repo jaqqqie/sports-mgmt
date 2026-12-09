@@ -47,10 +47,16 @@ tags: [registration, nav]
     timeout: 20000
 - assertVisible: "Fall 2027"
 - assertVisible: "Boerne Youth Chargers"
-- assertVisible:
-    id: signup-no-children
-    text: "You haven't added a child yet\\."
-# Add a child, then back to this page with the child listed
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: signup-no-children
+      text: "You haven't added a child yet\\."
+# Add a child, then back to this page with the child listed (the button sits under the tab bar until scrolled to)
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: signup-add-child
 - tapOn:
     id: signup-add-child
 - runFlow:
@@ -74,13 +80,17 @@ tags: [registration, nav]
       id: add-child-submit
 - tapOn:
     id: add-child-submit
-- extendedWaitUntil:
-    visible:
-      id: signup-season-heading
+# back on the link page, which keeps its scroll: Leo is listed where the children are; the page's heading is above
+- scrollUntilVisible:
     timeout: 20000
+    element: ".*Leo Mendes.*"
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
+      id: signup-season-heading
 - assertNotVisible:
     id: kids-title
-- assertVisible: "Leo Mendes"
 - assertNotVisible:
     id: signup-no-children
 # Back from the link page: the Kids list
@@ -89,5 +99,5 @@ tags: [registration, nav]
     visible:
       id: kids-title
     timeout: 15000
-- assertVisible: "Leo"
+- assertVisible: ".*Leo Mendes.*"
 # RUNNER: via the API: Carla has one child, Leo Mendes, and no registration (nothing was registered by this flow).

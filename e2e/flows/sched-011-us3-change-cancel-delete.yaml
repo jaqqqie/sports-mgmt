@@ -89,6 +89,11 @@ tags: [schedules, us3]
     env:
       FIELD: add-event-start
       TIME24: ${NEW_TIME24}
+# Save is in the bar at the top of the form, above where the fields were scrolled to
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: add-event-save
 - tapOn:
     id: add-event-save
 - extendedWaitUntil:
@@ -98,9 +103,12 @@ tags: [schedules, us3]
 - assertVisible:
     id: event-when
     text: ".*· ${NEW_START_TEXT}.*"
-- assertVisible:
-    id: event-changed
-    text: "Changed: was ${OLD_START}"
+# the Changed line follows the saved event's reload (slower on the SE)
+- extendedWaitUntil:
+    visible:
+      id: event-changed
+      text: "Changed: was ${OLD_START_HM}.*"
+    timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -154,10 +162,12 @@ tags: [schedules, us3]
 - assertVisible:
     id: event-delete
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: team-page-heading
-    timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -166,6 +176,10 @@ tags: [schedules, us3]
     id: schedule-row-${A_ID}
     text: ".*Cancelled · Lightning.*"
 # US3-AS5: delete practice B
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-row-${B_ID}
 - tapOn:
     id: schedule-row-${B_ID}
 - extendedWaitUntil:
@@ -183,10 +197,12 @@ tags: [schedules, us3]
     text: ".*Delete this practice\\?.*"
 - tapOn:
     id: event-delete-confirm
-- extendedWaitUntil:
-    visible:
+# back on the team page, which keeps its scroll: up to its heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: team-page-heading
-    timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     element:

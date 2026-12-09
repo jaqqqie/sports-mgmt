@@ -38,6 +38,8 @@ tags: [admin, teams, us1]
 - assertVisible:
     id: team-name-hint
     text: "Each team in the season needs its own name."
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -125,7 +127,7 @@ tags: [admin, teams, us1]
     visible:
       id: discard-dialog
     timeout: 15000
-- assertVisible: "Discard this team?"
+- assertVisible: "Discard this team\\?.*"
 - tapOn:
     id: discard-cancel
 - extendedWaitUntil:
@@ -148,11 +150,9 @@ tags: [admin, teams, us1]
     timeout: 15000
 - assertVisible:
     id: division-team-row
-    text: "5th Navy"
+    text: "5th Navy(, .*)?"
+# Maestro matches text without case, so "5th navy" would match 5th Navy: check there is no second row instead (first run, 2026-12-08)
 - assertNotVisible:
     id: division-team-row
-    text: "5th navy"
-- assertNotVisible:
-    id: division-team-row
-    text: "3rd.4th GOLD"
+    index: 1
 # RUNNER: via the API: no team was added: the season has 3 active teams and the 5th has only 5th Navy.

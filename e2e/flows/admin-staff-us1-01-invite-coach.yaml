@@ -68,9 +68,11 @@ tags: [admin, staff, us1]
 - assertVisible:
     id: staff-notice
     text: "Invited Ashley Moore."
-- assertVisible:
-    id: staff-invite-row
-    text: ".*Ashley Moore · invite pending · 3rd.4th White.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: staff-invite-row
+      text: ".*Ashley Moore · invite pending.*3rd.4th White.*"
 - runFlow:
     file: _lib/copy-reshared-link.yaml
     env:
@@ -93,6 +95,13 @@ tags: [admin, staff, us1]
     env:
       LINK: ${ADMIN_INVITE_URL}
       ROLE_LINE: "Coach: head coach of 3rd.4th White \\(Fall 2027\\)"
+# the waiting screen covers the tabs: Done returns to them
+- tapOn:
+    id: admin-accept-close
+- extendedWaitUntil:
+    visible:
+      id: tab-account
+    timeout: 15000
 - runFlow:
     file: _lib/sign-out.yaml
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -144,9 +153,19 @@ tags: [admin, staff, us1]
     visibilityPercentage: 20
     element:
       id: org-activity-card
-- assertVisible: ".*You invited Ashley Moore to be head coach of 3rd.4th White \\(Fall 2027\\).*"
-- assertVisible: ".*Ashley Moore accepted the invite to be head coach of 3rd.4th White \\(Fall 2027\\) and is waiting for confirmation.*"
-- assertVisible: ".*Ashley Moore joined as head coach of 3rd.4th White \\(Fall 2027\\).*"
+# newest first, and on the SE below the fold: scroll to each in the order they are listed
+- scrollUntilVisible:
+    timeout: 30000
+    element:
+      text: ".*Ashley Moore joined as head coach of 3rd.4th White \\(Fall 2027\\).*"
+- scrollUntilVisible:
+    timeout: 30000
+    element:
+      text: ".*Ashley Moore accepted the invite to be head coach of 3rd.4th White \\(Fall 2027\\) and is waiting for confirmation.*"
+- scrollUntilVisible:
+    timeout: 30000
+    element:
+      text: ".*You invited Ashley Moore to be head coach of 3rd.4th White \\(Fall 2027\\).*"
 - scrollUntilVisible:
     direction: UP
     timeout: 60000

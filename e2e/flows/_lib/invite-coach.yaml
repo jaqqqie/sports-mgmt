@@ -4,6 +4,12 @@ appId: com.example.sportsmgmt.e2e
 # empty when the team is already chosen because the flow came from a team page) and POSITION (head | assistant). Starts on
 # Invite step 2 (the name field is on screen); fills it, taps Create invite link and drags the share sheet down (opening it is
 # a manual check, as 001). The app then goes back to the opener (Staff page or team page): the caller waits for its notice.
+# The caller may have scrolled down to the team options: scroll back up to the name field first.
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
+      id: staff-invite-name
 - tapOn:
     id: staff-invite-name
 - inputText: ${INVITEE}

@@ -90,7 +90,13 @@ tags: [chat, us2]
     timeout: 15000
 - assertNotVisible:
     id: chat-edit-bar
-# US2-AS5: remove it
+# US2-AS5: remove it (on the SE the keyboard stays up after the edit and the post sits at the composer's edge)
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: chat-post-${OWN_POST}
 - longPressOn:
     id: chat-post-${OWN_POST}
 - extendedWaitUntil:

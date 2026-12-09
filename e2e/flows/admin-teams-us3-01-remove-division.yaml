@@ -34,8 +34,8 @@ tags: [admin, teams, us3]
     visible:
       id: division-remove-refused-dialog
     timeout: 15000
-- assertVisible: "3rd.4th still has 3 teams"
-- assertVisible: "Move them to another division or delete them, then remove 3rd.4th."
+- assertVisible: "3rd.4th still has 3 teams.*"
+- assertVisible: ".*Move them to another division or delete them, then remove 3rd.4th.*"
 - assertNotVisible:
     id: division-page-remove-dialog
 - tapOn:
@@ -56,6 +56,9 @@ tags: [admin, teams, us3]
     visible:
       id: division-name
     timeout: 15000
+# the form focuses the name field; on the SE the keyboard covers the steppers (first run, 2026-12-08)
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
 - assertNotVisible:
     id: division-remove
 - scrollUntilVisible:
@@ -79,15 +82,18 @@ tags: [admin, teams, us3]
     text: "Grades 3.5 · Max 100 lb"
 - assertVisible:
     id: division-team-row
-    text: "3rd.4th Navy"
+    text: "3rd.4th Navy(, .*)?"
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-08)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
-- assertVisible:
-    id: season-division-row
-    text: "3rd.4th.*Grades 3.5 · Max 100 lb.*3 teams.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "3rd.4th.*Grades 3.5 · Max 100 lb.*3 teams.*"
 - runFlow:
     file: _lib/open-division.yaml
     env:
@@ -105,21 +111,24 @@ tags: [admin, teams, us3]
     visible:
       id: division-page-remove-dialog
     timeout: 15000
-- assertVisible: "Remove 6th from Fall 2027?"
+- assertVisible: "Remove 6th from Fall 2027\\?.*"
 - tapOn:
     id: division-page-remove-confirm
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-08)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
 - assertNotVisible:
     id: division-page-heading
 - assertNotVisible:
     id: season-division-row
     text: "6th.*"
-- assertVisible:
-    id: season-division-row
-    text: "5th.*2 teams.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "5th.*2 teams.*"
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
@@ -131,5 +140,9 @@ tags: [admin, teams, us3]
     visibilityPercentage: 20
     element:
       id: org-activity-card
-- assertVisible: ".*You removed 6th from Fall 2027.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-activity-item
+      text: ".*You removed 6th from Fall 2027.*"
 # RUNNER: via the API: Fall 2027's divisions are K-2nd, 3rd-4th (Grades 3-5, 3 teams) and 5th.

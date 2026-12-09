@@ -116,6 +116,7 @@ export const PLANS_006: Record<string, Plan> = {
   "admin-staff-us1-01-invite-coach": {
     seed: async (c) => {
       await staffWorld(c);
+      await person(c, "ashley");
       onPhone(c, "ashley");
     },
     checks: [
@@ -152,11 +153,17 @@ export const PLANS_006: Record<string, Plan> = {
     },
     checks: [
       async (c) => {
-        // Ashley accepts the link Hal copied (head of 3rd–4th White), then Ray is made head of 3rd–4th White before Hal confirms.
+        // Ashley accepts the link Hal copied (head of 3rd–4th White), then Ray is planted as head of 3rd–4th White before Hal
+        // confirms (the API refuses it while Ashley's invite holds the slot; FR-014 covers the race).
         const url = c.copied.ADMIN_INVITE_URL as string;
         const state = await c.h.acceptAdminInvite(c.s.coach, c.h.adminTokenOf(url));
         assert(state === "awaiting_confirmation", "Ashley waits for confirmation");
-        await assign(c, "ray", `${TH} White`, "head");
+        await c.h.plantHead(
+          c.s.orgId,
+          team(c, `${TH} White`),
+          c.s.people.ray as Persona,
+          c.s.ida.userId,
+        );
       },
       async (c) => {
         assert(

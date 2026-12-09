@@ -29,14 +29,18 @@ tags: [admin, teams, nav, edge]
     centerElement: true
     element:
       id: division-team-row
-      text: "3rd.4th Gold"
+      text: "3rd.4th Gold(, .*)?"
 - tapOn:
     id: division-team-row
-    text: "3rd.4th Gold"
+    text: "3rd.4th Gold(, .*)?"
 - extendedWaitUntil:
     visible:
       id: team-page-heading
     timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-page-edit
 - tapOn:
     id: team-page-edit
 - extendedWaitUntil:
@@ -49,6 +53,8 @@ tags: [admin, teams, nav, edge]
 - runFlow:
     file: _lib/dismiss-keyboard.yaml
 # RUNNER: via the API, as Ida: delete 3rd-4th Gold (it is open on Hal's phone).
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -68,19 +74,23 @@ tags: [admin, teams, nav, edge]
     text: "3rd.4th Gold.*"
 - assertVisible:
     id: division-team-row
-    text: "3rd.4th Navy"
+    text: "3rd.4th Navy(, .*)?"
 - scrollUntilVisible:
     centerElement: true
     element:
       id: division-team-row
-      text: "3rd.4th Navy"
+      text: "3rd.4th Navy(, .*)?"
 - tapOn:
     id: division-team-row
-    text: "3rd.4th Navy"
+    text: "3rd.4th Navy(, .*)?"
 - extendedWaitUntil:
     visible:
       id: team-page-heading
     timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-page-edit
 - tapOn:
     id: team-page-edit
 - extendedWaitUntil:
@@ -96,6 +106,8 @@ tags: [admin, teams, nav, edge]
     id: team-division-option
     text: "6th"
 # RUNNER: via the API, as Ida: remove the 6th division (empty; it is Hal's chosen move target).
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -122,6 +134,8 @@ tags: [admin, teams, nav, edge]
 - tapOn:
     id: team-division-option
     text: "5th"
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -129,10 +143,10 @@ tags: [admin, teams, nav, edge]
 - tapOn:
     id: team-save
 # Saving goes back to the team page (006), now in the 5th; Back returns to the 3rd-4th division page.
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: team-page-heading
-    timeout: 15000
 - assertVisible:
     id: team-page-division
     text: "5th.*"
@@ -143,12 +157,13 @@ tags: [admin, teams, nav, edge]
     timeout: 15000
 - assertNotVisible:
     id: division-team-row
-    text: "3rd.4th Navy"
+    text: "3rd.4th Navy(, .*)?"
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# back on the season page, which keeps its scroll position: scroll up to its heading (first run, 2026-12-08)
+- scrollUntilVisible:
+    direction: UP
+    element:
       id: season-name-heading
-    timeout: 15000
 - runFlow:
     file: _lib/open-division.yaml
     env:
@@ -161,10 +176,15 @@ tags: [admin, teams, nav, edge]
     commands:
       - tapOn:
           id: division-add-team
-      - extendedWaitUntil:
-          visible:
-            id: team-name
-          timeout: 15000
+      # let the form finish sliding in before checking for it (SE first run, 2026-12-08)
+      - waitForAnimationToEnd:
+          timeout: 5000
+# the app may already see the division gone and return to the season page at the tap (first run, 2026-12-08)
+- runFlow:
+    when:
+      visible:
+        id: team-name
+    commands:
       - tapOn:
           id: team-name
       - inputText: "K–2nd Red"
@@ -176,18 +196,21 @@ tags: [admin, teams, nav, edge]
             id: team-save
       - tapOn:
           id: team-save
-- extendedWaitUntil:
-    visible:
-      id: season-name-heading
+- scrollUntilVisible:
+    direction: UP
     timeout: 20000
+    element:
+      id: season-name-heading
 - assertNotVisible:
     id: division-page-heading
 - assertNotVisible:
     id: season-division-row
     text: "K.2nd.*"
-- assertVisible:
-    id: season-division-row
-    text: "3rd.4th.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: "3rd.4th.*"
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:

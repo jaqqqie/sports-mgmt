@@ -13,7 +13,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { Stack, useRouter } from "expo-router";
-import { type ComponentRef, useRef, useState } from "react";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
@@ -68,7 +68,13 @@ function Form({ page, child, code }: { page: Open; child: LinkChild; code: strin
   const [picked, setPicked] = useState<string | null>(null);
   const gradeRef = useRef<ComponentRef<typeof Text>>(null);
   useFocusWhenReady(gradeRef, true);
-  const { dialog, markSaved } = useDiscardGuard(grade !== null, { discardOnTabTap: true });
+  // The id of the registration just made: the form leaves on the render after it, when the guard is off. Leaving in
+  // onSuccess itself let the guard catch the pop and replay it after the push, which popped the child's page too and
+  // left the Kids list (release blocker 25).
+  const [registered, setRegistered] = useState<string | null>(null);
+  const { dialog, markSaved } = useDiscardGuard(grade !== null && registered === null, {
+    discardOnTabTap: true,
+  });
 
   const name = displayName(child);
   const org = page.orgName;
@@ -101,14 +107,19 @@ function Form({ page, child, code }: { page: Open; child: LinkChild; code: strin
         queryKey: queryKeys.registrationLink(code),
         refetchType: "none",
       });
-      // The form and the link page are replaced by the child's page: back from it is the Kids list.
-      router.dismissTo("/(tabs)/kids");
-      router.push({
-        pathname: "/(tabs)/kids/[childId]",
-        params: { childId: child.id, registered: done.registrationId },
-      });
+      setRegistered(done.registrationId);
     },
   });
+
+  // The form and the link page are replaced by the child's page: back from it is the Kids list.
+  useEffect(() => {
+    if (registered === null) return;
+    router.dismissTo("/(tabs)/kids");
+    router.push({
+      pathname: "/(tabs)/kids/[childId]",
+      params: { childId: child.id, registered },
+    });
+  }, [registered, router, child.id]);
 
   const failure = register.error;
   const failureText = (): { offline: boolean; message: string } | null => {

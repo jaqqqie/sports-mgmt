@@ -32,15 +32,21 @@ tags: [schedules, coach, us4]
 - assertVisible:
     id: schedule-counts
     text: "3 to come · 1 game"
-- assertVisible:
-    id: schedule-add-practice
-    text: "Add practice"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-add-practice
+      text: "Add practice"
 - assertNotVisible:
     id: schedule-add-event
 - assertVisible:
     id: schedule-coach-line
     text: "Games are set by Boerne Youth Chargers\\."
 # US4-AS3: Add practice
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-add-practice
 - tapOn:
     id: schedule-add-practice
 - extendedWaitUntil:
@@ -75,15 +81,25 @@ tags: [schedules, coach, us4]
       id: add-event-location
 - tapOn:
     id: add-event-location
+# the keyboard comes up slower on the SE: wait before typing so no text is lost
+- waitForAnimationToEnd:
+    timeout: 3000
 - inputText: "Boerne City Park, Field 3"
 - runFlow:
     file: _lib/dismiss-keyboard.yaml
+# Save is in the bar at the top of the form, above where the fields were scrolled to
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: add-event-save
 - tapOn:
     id: add-event-save
-- extendedWaitUntil:
-    visible:
+# back on the coach team page, which keeps its scroll: up to its heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: coach-team-heading
-    timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -92,6 +108,10 @@ tags: [schedules, coach, us4]
     id: schedule-counts
     text: "4 to come · 1 game"
 # US4-AS4: a game has no buttons and no History
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-row-${G1_ID}
 - tapOn:
     id: schedule-row-${G1_ID}
 - extendedWaitUntil:

@@ -129,6 +129,16 @@ export class Harness {
     }
   }
 
+  /**
+   * A new harness session for `p`, replacing its token. Needed after the phone set up `p`'s first second-step factor:
+   * gotrue then ends the adult's other sessions, the harness's included (a 401 on the next check). The new session has
+   * not passed the second step, so admin routes of a role that needs it answer 403 `mfa_required`; non-admin routes
+   * (`/v1/me`) and the "permission not held" 404 answer as usual.
+   */
+  async reSignIn(p: Persona): Promise<void> {
+    p.token = (await this.newSession(p.email)).accessToken;
+  }
+
   /** One random password per persona, set on first use; never logged, never leaves this process. */
   private readonly passwords = new Map<string, string>();
 
@@ -454,6 +464,28 @@ export class Harness {
         [inviteId],
       );
       await tx.unsafe("alter table app.admin_invite enable trigger user");
+    });
+  }
+
+  /**
+   * Plants `adult` (an active coach of the org) as head of `teamId`, switching the table's user triggers off: the commands
+   * never let a head be added while an invite holds the slot (006 §6.5), so FR-014's "head taken at confirm" only arises in a
+   * race. pgTAP 069 plants it the same way (`tests.plant69`).
+   */
+  async plantHead(orgId: string, teamId: string, adult: Persona, actorId: string): Promise<void> {
+    await this.owner.begin(async (tx) => {
+      await tx.unsafe("set constraints all immediate");
+      await tx.unsafe("alter table app.team_assignment disable trigger user");
+      const r = await tx.unsafe(
+        `insert into app.team_assignment (organization_id, team_id, membership_id, adult_id, role_key, position,
+                                          created_by_adult_id, updated_by_adult_id)
+           select m.organization_id, $2, m.id, m.adult_id, m.role, 'head', $4, $4
+             from app.membership m
+            where m.organization_id = $1 and m.adult_id = $3 and m.role = $5 and m.status = 'active'`,
+        [orgId, teamId, adult.userId, actorId, COACH_ROLE],
+      );
+      await tx.unsafe("alter table app.team_assignment enable trigger user");
+      if (r.count !== 1) throw new Error(`plantHead inserted ${r.count} rows`);
     });
   }
 
