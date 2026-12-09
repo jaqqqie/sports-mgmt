@@ -29,7 +29,10 @@ tags: [chat, nav, us1]
           when:
             visible: "Allow"
           commands:
-            - tapOn: "Allow"
+            # iOS's dialog can close between the check and the tap (seen on the SE): the tap is optional
+            - tapOn:
+                text: "Allow"
+                optional: true
       - extendedWaitUntil:
           visible:
             id: "chat-heading|chat-guardian-error"

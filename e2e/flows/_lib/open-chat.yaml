@@ -13,6 +13,10 @@ appId: com.example.sportsmgmt.e2e
       visible:
         id: chat-guardian-heading
     commands:
+      # at the largest text the answer buttons are below the fold (and at the scroll's end, so not centred)
+      - scrollUntilVisible:
+          element:
+            id: chat-guardian-not-now
       - tapOn:
           id: chat-guardian-not-now
 - runFlow:
@@ -20,6 +24,10 @@ appId: com.example.sportsmgmt.e2e
       visible:
         id: teams-notifications-heading
     commands:
+      # at the largest text the answer buttons are below the fold (and at the scroll's end, so not centred)
+      - scrollUntilVisible:
+          element:
+            id: teams-notifications-not-now
       - tapOn:
           id: teams-notifications-not-now
 - runFlow:
@@ -27,6 +35,10 @@ appId: com.example.sportsmgmt.e2e
       visible:
         id: admin-push-heading
     commands:
+      # at the largest text the answer buttons are below the fold (and at the scroll's end, so not centred)
+      - scrollUntilVisible:
+          element:
+            id: admin-push-later
       - tapOn:
           id: admin-push-later
 - extendedWaitUntil:
