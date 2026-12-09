@@ -360,6 +360,8 @@ export const PLANS_011: Record<string, Plan> = {
       const old = t12(s.start);
       const next = t12(s.later);
       c.env.OLD_START = old.text;
+      // "Changed: was 12:30–2:30 PM": a practice's old range drops the start's AM/PM when both ends share it
+      c.env.OLD_START_HM = `${old.h}:${old.m}`;
       c.env.NEW_TIME24 = s.later;
       c.env.NEW_START_TEXT = `${next.h}:${next.m}`;
     },
@@ -613,8 +615,10 @@ export const PLANS_011: Record<string, Plan> = {
       await addEvent(c, `${TH} Navy`, practice(addDays(end, -1)));
       await addEvent(c, `${TH} Navy`, practice(end));
       c.env.NEW_END_LABEL = dayLabel(newEnd);
-      // the dialog's range is the typed one: the start without a year, the new end with it (contracts "Season events outside")
-      c.env.OUTSIDE_RANGE = `${monDay(start)} – ${monDay(newEnd)}, ${newEnd.slice(0, 4)}`;
+      // the dialog's range (contracts "Season events outside"): the start without a year, the new end with it; when the
+      // range crosses a year the start carries its year too, as the app writes it ("Dec 10, 2026 – Mar 7, 2027")
+      const startYear = start.slice(0, 4) === newEnd.slice(0, 4) ? "" : `, ${start.slice(0, 4)}`;
+      c.env.OUTSIDE_RANGE = `${monDay(start)}${startYear} – ${monDay(newEnd)}, ${newEnd.slice(0, 4)}`;
     },
     checks: [
       async (c) => {

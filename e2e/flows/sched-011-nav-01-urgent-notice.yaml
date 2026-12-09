@@ -38,7 +38,9 @@ tags: [schedules, nav, us3, us5]
 - assertVisible:
     id: event-cancelled
     text: "Cancelled · Lightning"
-- tapOn: "Back"
+# opened from Activity's notice over the Teams tab: the header control reads "Back to Activity"
+- tapOn:
+    id: back-to-activity
 - extendedWaitUntil:
     visible:
       id: activity-title

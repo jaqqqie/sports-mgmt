@@ -33,6 +33,10 @@ tags: [schedules, us6]
     visible:
       id: team-page-heading
     timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-page-edit
 - tapOn:
     id: team-page-edit
 - extendedWaitUntil:
@@ -46,6 +50,14 @@ tags: [schedules, us6]
       id: team-archive
 - tapOn:
     id: team-archive
+# the app asks to confirm first (it can't count events to come itself); the refusal comes from the server after it
+- runFlow:
+    when:
+      visible:
+        id: team-archive-dialog
+    commands:
+      - tapOn:
+          id: team-archive-confirm
 - extendedWaitUntil:
     visible:
       id: team-has-events-dialog
@@ -68,6 +80,14 @@ tags: [schedules, us6]
       id: team-delete
 - tapOn:
     id: team-delete
+# the app asks to confirm first (it can't count events to come itself); the refusal comes from the server after it
+- runFlow:
+    when:
+      visible:
+        id: team-delete-dialog
+    commands:
+      - tapOn:
+          id: team-delete-confirm
 - extendedWaitUntil:
     visible:
       id: team-has-events-dialog
@@ -87,20 +107,26 @@ tags: [schedules, us6]
     id: team-name
 # Back to the season page
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: team-page-heading
-    timeout: 15000
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: division-page-heading
-    timeout: 15000
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: season-name-heading
-    timeout: 15000
 # US6-AS3: a shorter season end
 - scrollUntilVisible:
     centerElement: true

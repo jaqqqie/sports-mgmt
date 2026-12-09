@@ -17,7 +17,8 @@ appId: com.example.sportsmgmt.e2e
     id: ${FIELD}-text
 - eraseText: 8
 - inputText: ${TIME24}
-- hideKeyboard
+# the keyboard covers the sheet's Done: Enter puts it down (hideKeyboard fails on iOS's number and punctuation pads)
+- pressKey: Enter
 - tapOn:
     id: ${FIELD}-done
 - extendedWaitUntil:

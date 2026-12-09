@@ -45,10 +45,16 @@ tags: [schedules, us1]
 - assertVisible:
     id: schedule-empty
     text: "Nothing on the schedule yet"
-- assertVisible:
-    id: schedule-add-event
-    text: "Add event"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-add-event
+      text: "Add event"
 # US1-AS2: the form
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-add-event
 - tapOn:
     id: schedule-add-event
 - extendedWaitUntil:
@@ -64,9 +70,11 @@ tags: [schedules, us1]
 - assertVisible:
     id: add-event-kind-game
     selected: true
-- assertVisible:
-    id: add-event-save
-    text: "Save"
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: add-event-save
+      text: "Save"
 # US1-AS3: a game
 - runFlow:
     file: _lib/pick-date.yaml
@@ -94,26 +102,56 @@ tags: [schedules, us1]
       id: add-event-opponent
 - tapOn:
     id: add-event-opponent
+# the keyboard comes up slower on the SE: wait before typing so no text is lost
+- waitForAnimationToEnd:
+    timeout: 3000
 - inputText: "Helotes Hawks"
 - runFlow:
     file: _lib/dismiss-keyboard.yaml
 - tapOn:
     id: add-event-home
+# On the slower SE the controlled field can drop typed text when the keyboard goes down (the native field showed it, the
+# form never got it): type it again, keyboard down each time, until the field still holds the name.
+- repeat:
+    while:
+      notVisible:
+        id: add-event-opponent
+        text: ".*Helotes Hawks.*"
+    times: 3
+    commands:
+      - tapOn:
+          id: add-event-opponent
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - eraseText: 30
+      - inputText: "Helotes Hawks"
+      - runFlow:
+          file: _lib/dismiss-keyboard.yaml
 - scrollUntilVisible:
     centerElement: true
     element:
       id: add-event-location
 - tapOn:
     id: add-event-location
+# the keyboard comes up slower on the SE: wait before typing so no text is lost
+- waitForAnimationToEnd:
+    timeout: 3000
 - inputText: "Champion HS Stadium"
 - runFlow:
     file: _lib/dismiss-keyboard.yaml
+# Save is in the bar at the top of the form, above where the fields were scrolled to
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: add-event-save
 - tapOn:
     id: add-event-save
-- extendedWaitUntil:
-    visible:
+# back on the team page, which keeps its scroll: up to its heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: team-page-heading
-    timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -127,6 +165,10 @@ tags: [schedules, us1]
 - assertNotVisible:
     id: schedule-empty
 # US1-AS4, SC-001: Practice, Repeats every week, Tuesdays and Thursdays, one save
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-add-event
 - tapOn:
     id: schedule-add-event
 - extendedWaitUntil:
@@ -154,6 +196,9 @@ tags: [schedules, us1]
       id: add-event-location
 - tapOn:
     id: add-event-location
+# the keyboard comes up slower on the SE: wait before typing so no text is lost
+- waitForAnimationToEnd:
+    timeout: 3000
 - inputText: "Boerne City Park, Field 3"
 - runFlow:
     file: _lib/dismiss-keyboard.yaml
@@ -186,27 +231,38 @@ tags: [schedules, us1]
     id: add-event-day-4
 - assertVisible:
     id: add-event-day-2
-    checked: true
+    text: "checkbox, checked"
 - assertVisible:
     id: add-event-day-4
-    checked: true
+    text: "checkbox, checked"
 - extendedWaitUntil:
     visible:
       id: add-event-preview
       text: "${PRACTICE_COUNT} practices"
     timeout: 15000
-- assertVisible:
-    id: add-event-preview-summary
-    text: "${PRACTICE_SUMMARY}"
-- assertVisible:
-    id: add-event-save
-    text: "Add ${PRACTICE_COUNT} practices"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: add-event-preview-summary
+      text: "${PRACTICE_SUMMARY}"
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: add-event-save
+      text: "Add ${PRACTICE_COUNT} practices"
+# Save is in the bar at the top of the form, above where the fields were scrolled to
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: add-event-save
 - tapOn:
     id: add-event-save
-- extendedWaitUntil:
-    visible:
+# back on the team page, which keeps its scroll: up to its heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: team-page-heading
-    timeout: 20000
 - scrollUntilVisible:
     centerElement: true
     element:

@@ -93,8 +93,10 @@ tags: [schedules, guardian, us5]
       id: team-schedule-title
     timeout: 15000
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: child-heading
-    timeout: 15000
 # RUNNER: via the API: Priya reads Leo's team schedule (3 events, the cancelled one included, naming Leo), the game's event with no History and every can false, and the Next box (the cancelled E1 is next, E2 is nextOpen); Gold's schedule and event are refused (404) whatever the ids.
