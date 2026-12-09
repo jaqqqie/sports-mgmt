@@ -31,6 +31,10 @@ tags: [rosters, us5]
     visible:
       id: team-page-heading
     timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: team-page-edit
 - tapOn:
     id: team-page-edit
 - extendedWaitUntil:
@@ -79,10 +83,12 @@ tags: [rosters, us5]
 - assertVisible:
     id: team-name
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: team-page-heading
-    timeout: 15000
 - assertVisible:
     id: team-page-heading
     text: "3rd.4th White"

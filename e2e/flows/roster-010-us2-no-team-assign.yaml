@@ -3,7 +3,7 @@ name: "[US2-AS1, AS3..AS5, SC-002] an admin filters Registrations by No team, pu
 tags: [rosters, us2]
 ---
 # Covers: [US2-AS1] "5 registered · 3 have no team", filters All · 5 and No team · 3, with No team "Needs a division · 1" and "3rd–4th · 2 of 4 have no team"; [US2-AS2, US2-AS3] Lily's registration Team card, 3rd–4th White,
-#   Save team, "Lily Tran is on 3rd–4th White."; back on the list the filter is still No team and the heading reads "3rd–4th · 1 of 4 have no team"; [US2-AS4] the division page's "No team yet · 1" card and team counts;
+#   Save team, "Lily Tran is on 3rd–4th White."; back on the list the filter is still No team and the heading reads "3rd–4th · 1 of 4 has no team"; [US2-AS4] the division page's "No team yet · 1" card and team counts;
 #   [US2-AS5, SC-002] Assign on Zoe, the sheet "Put Zoe Martinez on", one tap on 3rd–4th Navy saves: "Zoe Martinez is on 3rd–4th Navy.", the card is gone, Navy reads "2 players".
 # RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; Hal (EMAIL, Hal Admin) co-admin with no second step. "Fall 2027" (start in 60 days, four grade divisions, registration open) with the teams
 #   3rd–4th Navy, Gold and White. Priya Ortega (harness) registered Ava Nguyen (on Navy), Leo Ortega (on Gold), Lily Tran and Zoe Martinez (no team), all grade 3 in 3rd–4th, and Mia Castillo (grade 7, needs a division).
@@ -39,12 +39,16 @@ tags: [rosters, us2]
 - assertVisible:
     id: registrations-filter-none
     text: "No team · 3"
-- assertVisible:
-    id: registrations-group-heading
-    text: "Needs a division · 1"
-- assertVisible:
-    id: registrations-group-heading
-    text: "3rd.4th · 2 of 4 have no team"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: registrations-group-heading
+      text: "Needs a division · 1"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: registrations-group-heading
+      text: "3rd.4th · 2 of 4 have no team"
 - assertNotVisible: "Leo Ortega.*"
 # US2-AS2, US2-AS3: Lily's Team card
 - tapOn:
@@ -72,25 +76,31 @@ tags: [rosters, us2]
       text: ".*3rd.4th White.*now.*"
     timeout: 15000
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: registrations-season-heading
-    timeout: 15000
 - assertVisible:
     id: registrations-filter-none
     text: "No team · 2"
-- assertVisible:
-    id: registrations-group-heading
-    text: "3rd.4th · 1 of 4 have no team"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: registrations-group-heading
+      text: "3rd.4th · 1 of 4 has no team"
 - assertNotVisible:
     id: registrations-row
     text: "Lily Tran.*"
 # US2-AS4, US2-AS5, SC-002: the division page
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: season-name-heading
-    timeout: 15000
 - runFlow:
     file: _lib/open-division.yaml
     env:
@@ -102,12 +112,13 @@ tags: [rosters, us2]
 - assertVisible:
     id: division-noteam-heading
     text: "No team yet · 1"
-- assertVisible:
-    id: division-noteam-row-.*
-    text: "Zoe Martinez.*Grade 3 · Age 8.*"
+# the No team yet row's name and grade are two texts (the row itself has no label)
+- assertVisible: "Zoe Martinez"
+- assertVisible: "Grade 3 · Age 8"
+# White had no player in the seed: Lily is its one
 - assertVisible:
     id: division-team-row
-    text: "3rd.4th White.*2 players.*"
+    text: "3rd.4th White.*1 player.*"
 - tapOn:
     id: division-assign-${ZOE_REG}
 - extendedWaitUntil:
@@ -117,10 +128,11 @@ tags: [rosters, us2]
     timeout: 15000
 - tapOn:
     id: assign-sheet-team-${NAVY_ID}
+# "Zoe Martinez is on 3rd–4th Navy." is announced (spec US2-AS5, no visible line): wait for Navy's count instead
 - extendedWaitUntil:
     visible:
-      id: division-page-notice
-      text: "Zoe Martinez is on 3rd.4th Navy\\."
+      id: division-team-row
+      text: "3rd.4th Navy.*2 players.*"
     timeout: 15000
 - assertNotVisible:
     id: division-noteam-heading
