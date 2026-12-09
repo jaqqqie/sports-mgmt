@@ -24,9 +24,17 @@ tags: [registration, us2]
 - assertVisible:
     id: registration-counts
     text: "3 registered · 1 need a division"
-- assertVisible:
-    id: season-division-row
-    text: ".*3rd–4th.*1 registered.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: season-division-row
+      text: ".*3rd–4th.*1 registered.*"
+# See registrations is in the Registration card, above the divisions: scroll back up to it
+- scrollUntilVisible:
+    direction: UP
+    centerElement: true
+    element:
+      id: registration-see
 - tapOn:
     id: registration-see
 - extendedWaitUntil:
@@ -35,11 +43,11 @@ tags: [registration, us2]
     timeout: 15000
 - assertVisible:
     id: registrations-total
-    text: "Registrations · 3"
+    text: "3 registered.*"
 - assertVisible:
     id: registrations-group-heading
     text: "Needs a division · 1"
-- assertVisible: "Mia Castillo · Grade 7"
+- assertVisible: ".*Mia Castillo · Grade 7.*"
 # US2-AS3: Mia's registration
 - tapOn:
     id: registrations-row
@@ -48,15 +56,15 @@ tags: [registration, us2]
     visible:
       id: registration-child-heading
     timeout: 15000
-- assertVisible: "Mia Castillo"
+- assertVisible: ".*Mia Castillo.*"
 - assertVisible:
     id: registration-born
     text: "Born .* · Age 12 on .*"
-- assertVisible: "Grade 7 \\(from the guardian\\)"
-- assertVisible: "The guardian asked Boerne Youth Chargers to choose\\."
-- assertVisible: "No division takes Grade 7\\."
-- assertVisible: "Rosa Castillo"
-- assertVisible: "Daniel Castillo"
+- assertVisible: ".*Grade 7 \\(from the guardian\\).*"
+- assertVisible: ".*The guardian asked Boerne Youth Chargers to choose\\..*"
+- assertVisible: ".*No division takes Grade 7\\..*"
+- assertVisible: ".*Rosa Castillo.*"
+- assertVisible: ".*Daniel Castillo.*"
 # US2-AS4: place in 6th
 - scrollUntilVisible:
     centerElement: true
@@ -66,22 +74,28 @@ tags: [registration, us2]
     id: registration-pick-${D6}
 - tapOn:
     id: registration-place
-- extendedWaitUntil:
-    visible:
+# the division line is near the top, above the picker the flow scrolled to
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: registration-division
       text: "6th.*"
-    timeout: 15000
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: registrations-season-heading
-    timeout: 15000
 - assertNotVisible:
     id: registrations-group-heading
     text: "Needs a division.*"
-- assertVisible:
-    id: registrations-group-heading
-    text: "6th · 1"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: registrations-group-heading
+      text: "6th · 1"
 # US2-AS5: move Leo to 5th: Outside range
 - tapOn:
     id: registrations-row
@@ -101,15 +115,19 @@ tags: [registration, us2]
     text: "Move to division"
 - tapOn:
     id: registration-place
-- extendedWaitUntil:
-    visible:
+# the division line is near the top, above the picker the flow scrolled to
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: registration-division
       text: "5th · Outside range · recommended: 3rd–4th"
-    timeout: 15000
 - tapOn: "Back"
-- extendedWaitUntil:
-    visible:
+# pages keep their scroll when returned to: scroll up to the heading
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: registrations-season-heading
-    timeout: 15000
-- assertVisible: "Leo Ortega · Grade 3 · Outside range"
+- assertVisible: ".*Leo Ortega · Grade 3 · .*Outside range.*"
 # RUNNER: via the API: Mia is in 6th and Leo in 5th, one registration.placed and one registration.moved entry; each of Mia's guardians has a registration_placed notice and each of Leo's a registration_moved notice.

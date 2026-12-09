@@ -23,10 +23,14 @@ tags: [registration, us3]
     element:
       id: child-seasons-heading
 - assertVisible: "Fall 2027 · Boerne Youth Chargers"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-season-withdraw
 - tapOn:
     id: child-season-withdraw
-- assertVisible: "Withdraw Sofia from Fall 2027\\?"
-- assertVisible: "The other guardians are told\\."
+# dialogs read title and message as one element
+- assertVisible: "Withdraw Sofia from Fall 2027\\? The other guardians are told\\."
 - tapOn:
     id: withdraw-confirm
 - extendedWaitUntil:
@@ -78,8 +82,8 @@ tags: [registration, us3]
       id: registration-remove
 - tapOn:
     id: registration-remove
-- assertVisible: "Remove Leo’s registration for Fall 2027\\?"
-- assertVisible: "The guardians are told\\."
+# dialogs read title and message as one element
+- assertVisible: "Remove Leo’s registration for Fall 2027\\? The guardians are told\\."
 - tapOn:
     id: registration-remove-confirm
 # the view is replaced by Registrations, the removed row gone, the group heading focused
@@ -96,8 +100,8 @@ tags: [registration, us3]
 # US3-AS5: close
 - tapOn:
     id: registration-close
-- assertVisible: "Close registration for Fall 2027\\?"
-- assertVisible: "Families can't register until you open it again\\. Registrations stay\\."
+# dialogs read title and message as one element
+- assertVisible: "Close registration for Fall 2027\\? Families can't register until you open it again\\. Registrations stay\\."
 - tapOn:
     id: registration-close-confirm
 - extendedWaitUntil:

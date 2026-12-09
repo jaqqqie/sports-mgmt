@@ -13,6 +13,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { userEvent } from "@testing-library/react-native";
 import { View } from "react-native";
+import Notifications from "@/app/(onboarding)/notifications";
 import RegistrationPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/registrations/[registrationId]";
 import RegistrationsList from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/registrations/index";
 import Form from "@/app/(tabs)/kids/sign-up/[childId]";
@@ -20,8 +21,9 @@ import SignUp from "@/app/(tabs)/kids/sign-up/index";
 import { loadPendingInviteEntry, savePendingInvite } from "@/auth/pendingInvite";
 import { markLeavingViaTab } from "@/features/common/leaveViaTab";
 import { inviteFromUrl } from "@/onboarding/captureInvite";
-import { finalRoute } from "@/onboarding/next";
-import { press } from "../_support";
+import { anchored, finalRoute } from "@/onboarding/next";
+import { newApi, press } from "../_support";
+import { harness } from "../fake-api/harness";
 import {
   CODE,
   DIVS,
@@ -32,6 +34,7 @@ import {
   regSeasonWorld,
   row,
 } from "../fake-api/registrations";
+import { aliceMe } from "../fixtures";
 import { createFakeDevice, renderApp } from "../render";
 import { ORG1, SID } from "../seasons-support";
 import { applyNav } from "../stack-sim";
@@ -60,6 +63,13 @@ describe("[stack 1] [US1-AS6] Register replaces the form and the link page with 
     const stack = applyNav([KIDS, LINK, FORM], calls(r));
     expect(stack).toEqual([KIDS, `${KIDS}/${REG.leo}?registered=${id}`]);
     expect(applyNav(stack, [BACK])).toEqual([KIDS]);
+  });
+
+  it("[blocker 25] the discard guard is off before the form leaves: a guarded pop would be replayed after the push and take the child's page too", async () => {
+    const { r } = await registerLeo();
+    expect(calls(r).map((c) => c.method)).toEqual(["dismissTo", "push"]);
+    // the latest usePreventRemove registration (the render that navigated) no longer blocks leaving
+    expect(harness.prevent[0]?.prevent).toBe(false);
   });
 });
 
@@ -154,6 +164,24 @@ describe("[stack 5] [research R18] a pending registration link and where first s
       params: { t: "T".repeat(43) },
     });
   });
+  it("[blocker 25] first sign-in ends on the sign-up page WITH the Kids list under it (withAnchor), so Back reaches Kids", async () => {
+    const device = createFakeDevice();
+    const r = await renderApp(<Notifications />, { api: newApi({ me: aliceMe }), device });
+    await savePendingInvite(CODE, Date.now(), "registration" as never);
+    await press(r, "notifications-skip");
+    const last = r.router.calls.at(-1);
+    expect(last?.method).toBe("replace");
+    expect(last?.href).toBe(LINK);
+    expect(last?.withAnchor).toBe(true);
+  });
+
+  it("[blocker 25] only routes inside a tab are anchored: the accept screens keep their own stack", () => {
+    expect(anchored({ pathname: "/(tabs)/kids/sign-up" })).toBe(true);
+    expect(anchored("/(tabs)/kids")).toBe(true);
+    expect(anchored({ pathname: "/admin-invite/accept" })).toBe(false);
+    expect(anchored({ pathname: "/invite/accept" })).toBe(false);
+  });
+
   it("a registration link in a message is recognised for the signed-out capture: { kind: 'registration', token: <code> }", async () => {
     expect(inviteFromUrl(`sportsmgmt://r#c=${CODE}`)).toEqual({
       kind: "registration",

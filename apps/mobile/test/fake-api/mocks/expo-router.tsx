@@ -19,7 +19,7 @@ const record = (
 
 export const router = {
   push: (href: Href) => record("push", href),
-  replace: (href: Href) => record("replace", href),
+  replace: (href: Href, options?: { withAnchor?: boolean }) => record("replace", href, options),
   navigate: (href: Href, options?: { withAnchor?: boolean }) => record("navigate", href, options),
   dismissTo: (href: Href) => record("dismissTo", href),
   back: () => record("back", null),
@@ -120,10 +120,10 @@ export function usePreventRemove(
   );
 }
 
-export function Redirect({ href }: { href: Href }) {
+export function Redirect({ href, withAnchor }: { href: Href; withAnchor?: boolean }) {
   useEffect(() => {
-    record("replace", href);
-  }, [href]);
+    record("replace", href, { withAnchor: withAnchor === true });
+  }, [href, withAnchor]);
   return null;
 }
 

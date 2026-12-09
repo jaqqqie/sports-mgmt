@@ -187,7 +187,7 @@ export interface RouterSpy {
   readonly calls: ReadonlyArray<{
     method: "push" | "replace" | "navigate" | "dismissTo" | "back" | "dismiss" | "dismissAll";
     href: string | null;
-    /** `navigate(href, { withAnchor: true })`: the stack's initial route is put under the page. */
+    /** `navigate`/`replace(href, { withAnchor: true })` or `<Redirect withAnchor>`: the stack's initial route is put under the page. */
     withAnchor?: true;
   }>;
   /**

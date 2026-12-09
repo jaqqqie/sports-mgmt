@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { useInitialFocus } from "@/a11y/focus";
-import { finalRoute, markOnboarded } from "@/onboarding/next";
+import { anchored, finalRoute, markOnboarded } from "@/onboarding/next";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { useNoBack } from "@/onboarding/useNoBack";
 import { GUARDIAN_NOTICES_PROMPT } from "@/push/consentWording";
@@ -26,7 +26,8 @@ export default function Notifications() {
   const finish = async () => {
     await markOnboarded();
     allowLeaving();
-    router.replace(await finalRoute());
+    const route = await finalRoute();
+    router.replace(route, anchored(route) ? { withAnchor: true } : undefined);
   };
 
   const allow = async () => {

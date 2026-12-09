@@ -1,0 +1,28 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (009). As pick-date.yaml, but for a day BEFORE the month the calendar opens on: it taps "Previous Month".
+# The registration sheet's close-date calendar opens on the season's end (its `initialValue`), and the close date a flow
+# picks lies before it. Needs env FIELD and LABEL, as pick-date.yaml.
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: ${FIELD}
+- tapOn:
+    id: ${FIELD}
+- extendedWaitUntil:
+    visible:
+      id: ${FIELD}-sheet
+    timeout: 10000
+- repeat:
+    while:
+      notVisible: ${LABEL}
+    times: 24
+    commands:
+      - tapOn: "Previous Month"
+- tapOn: ${LABEL}
+- tapOn:
+    id: ${FIELD}-done
+- extendedWaitUntil:
+    notVisible:
+      id: ${FIELD}-sheet
+    timeout: 10000

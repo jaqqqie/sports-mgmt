@@ -74,6 +74,15 @@ export async function finalRoute(): Promise<"/(tabs)/kids" | InviteHref> {
     : acceptInviteHref(entry.token);
 }
 
+/**
+ * Whether opening `href` at the end of first sign-in (or from the entry route) must put its tab's root under it: a route
+ * inside a tab (the Kids tab's sign-up page of a registration link) opened by replace has no Back otherwise
+ * (`withAnchor` adds the stack's `initialRouteName`; release blocker 25). Routes outside the tabs keep their own stack.
+ */
+export function anchored(href: string | { pathname: string }): boolean {
+  return (typeof href === "string" ? href : href.pathname).startsWith("/(tabs)/");
+}
+
 /** The signed-in adult answered the pre-prompt: their first-sign-in prompts are done on this phone. */
 export async function markOnboarded(): Promise<void> {
   const adult = await currentAdultId();
