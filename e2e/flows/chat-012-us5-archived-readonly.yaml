@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US5-AS5] an archived season's room is listed under Archived, reads, and has no composer"
-tags: [chat, us5]
+tags: [chat]
 ---
 # Covers: [US5-AS5] with Fall 2027 archived, its 3rd–4th Navy room sits under "Archived", below the active Spring 2028 room; it opens with the history, shows "This season is archived. The chat is read-only." in place of the composer, and
 #   no Send; the active room still has its composer. A post to the archived room is refused (409), checked via the API.

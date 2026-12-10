@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-4..6] an admin archives a team, restores it from the archived list, and deletes another"
-tags: [admin, teams, us2]
+tags: [teams]
 ---
 # Covers: [US2-4..6] Archive team asks "Archive 5th Gold?" and the team leaves the Teams card ("Archived teams (1)" appears); the archived list opens it read-only with
 #   Restore team, which returns it to the Teams card; Delete team asks "Delete 5th White?" and removes it; each step writes an Activity line.

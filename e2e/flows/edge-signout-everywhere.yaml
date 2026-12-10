@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[FR-005] sign out everywhere ends the other phone's session"
-tags: [us3, edge]
+tags: [auth]
 ---
 # RUNNER: seed adult EMAIL (Alice) with child Sam via the API; the harness holds a SECOND live session for her
 # (the "old phone", admin generateLink + verifyOtp) and checks it works: GET /v1/children -> 200.

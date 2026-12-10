@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US3-4, US3-5] archive, restore and delete: Archive and Delete return to the org page (one org and two orgs)"
-tags: [admin, seasons, us3]
+tags: [seasons]
 ---
 # Covers: [US3-4, US3-5] Archive season (after asking) leaves the Seasons card and returns to the org page; "Archived seasons (1)" lists
 #   it and its page is read-only with Restore season; Restore brings it back; a season with divisions offers no Delete; an empty

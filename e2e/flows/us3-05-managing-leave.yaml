@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US3-5] the managing guardian is asked to hand off before leaving"
-tags: [us3]
+tags: [guardians]
 ---
 # RUNNER: seed Alice (EMAIL, managing) and Bob (guardian) of child Sam Rivera via the API.
 # RUNNER: session link for $EMAIL -> SESSION_LINK

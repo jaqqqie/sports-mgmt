@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[nav] Kids -> child -> Back returns to Kids (scroll kept); the current tab pressed again returns to its root, then scrolls to the top"
-tags: [nav]
+tags: [navigation, kids]
 ---
 # RUNNER: seed Alice (EMAIL, managing) with child Sam Rivera via the API, plus at least 12 more children (Alice adds them),
 # so the Kids list is longer than one screen on every phone.

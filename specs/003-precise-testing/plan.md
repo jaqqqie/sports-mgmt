@@ -26,23 +26,74 @@
     - It waits on a verify lock that now lives in the shared git dir.
     - It writes a `latest.json` that the SessionStart hook prints.
 
+## Re-check against main (2026-12-09, before PR B)
+
+PR A shipped. This plan dates from 2026-12-01, before features 004–012. The facts are research R23–R29 and S6. What changed in PR B:
+
+1. **Areas: 9 → 18** (D5, C2). Added `seasons`, `teams`, `staff` (006 and 007 office), `coach`, `league` (008/008b), `registration`, `rosters`, `schedules`, `chat`. The admin route tree now nests other areas' screens, so C2 lists sub-path rules first.
+2. **Tag rule** (C2): tag what the flow asserts, not what it passes through. Otherwise every 004–012 flow is `admin`, and an admin PR runs about 60 flows.
+3. **Flows: 51 → 114** (B2 re-tags all 114). Today's tags are feature words plus story ids; none are area names.
+4. **Migrations: 23 → 73.** Each existing one is mapped by number (C2). A new migration stays unmapped until its feature claims it in `RULES`, which is one line per feature.
+5. **Code location** (C3/C4): `selectRuns`, `firstPassOf` and `ALL_PASSES` go into the pure `e2e/runner/select.ts`, which exists since blocker 29. Tests use node:test via the existing `tsx --test`, not Vitest. **No new devDependency.**
+6. **`PENDING`** (C4): a flow named in `E2E_FLOWS` runs even if it's pending, like `--only`. A branch's new flows must pass in its own PR check.
+7. **Lock** (C5): the shared lock replaces `FULL_LOCK` only. `INTEG_LOCK` stays.
+8. **S6 done:** plain `node` runs the CLIs (60 ms).
+9. **Budget re-measured** (R28–R29): flows average about 95–105 s here, not the 80 s estimated. Per area, with about 7.5 min fixed cost (unmeasured since 002, probably more) and about 5 min for the 3 core journeys:
+
+| Area size (iPhone 15 runs) | Areas | Estimated PR check |
+|---|---|---|
+| 3–4 | league, registration, rosters | about 18–20 min |
+| 5–7 | kids, coach, guardians, admin-mfa, schedules, chat | about 21–26 min |
+| 8–10 | auth, guardian-invites, notices, seasons, teams | about 27–31 min |
+| 12–13 (+ a dark tour) | staff, admin, navigation | about 33–36 min |
+| shared | every main flow on iPhone 15 (107) | **about 3 h** |
+| `--all` (overnight, release) | about 227 runs on 5 passes | **about 6 h** |
+
+   - SC-001's "≤ 12 min for ≤ 3 flows" band can't be met with 3 core journeys at these flow times. The user's 2026-12-09 brief asks for "about 15–30 min for a one-area change", which matches the table except for the three largest areas. **The user decides how to restate SC-001** (spec "Changed after approval").
+   - Shared mode is about as long as today's full check, minus the SE and largest-text passes. It isn't a speed-up. Only the rebalance (fewer flows) shortens it.
+10. **Decided 2026-12-09:** SC-001 restated as proposed in item 9 (≤ 20 / ≤ 30 / about 35 min); 18 areas and the C2 tag rule accepted; **Story 3 (the overnight run) deferred** until the features and the phone-test rebalance are done. PR B is Story 2 only. Lane B5, T032's status line and the shared-git-dir lock move to that later work. The `verify: == <step>` lines, `--all` and the `summary.json` fields stay in PR B, because they're useful on their own. Until the overnight run exists, the unselected flows run only in a manual `--all`. That's the release check (release-blockers item 6), and the user can run it at a quiet moment. A mis-tagged flow or a largest-text regression is then caught at that run, not within a day (Constitution XI trade, below).
+11. **The overnight run is about 6 h**, not 3–4 (Risk 5). With a 01:00 start it ends about 07:00, later under the other project's load. **The user decides the start hour** (recommended: 00:00).
+
+### Review round (2026-12-09, stage 7)
+
+- **Import expansion** (principal finding 2): folders don't bound areas. 73 modules are imported by other areas' code (for example `db/queries/seasons.ts` is used by the schedules, rosters and registration routes). With the overnight run deferred, nothing else catches that before `--all`.
+  - So `select` also adds the areas of every file that imports a changed file, transitively, stopping at `shared` importers (root layouts, `app.ts`, the contracts index).
+  - Area sets grow; the counts are in `verification/` after the fix.
+- **Other fixes:**
+  - `kids/*/invite.tsx` → guardian-invites; `kids/*/{hand-off,remove}.tsx` → guardians.
+  - `_lib/*.js` refs are followed, and `e2e/flows/**` is no longer a blanket `none`.
+  - `validate.ts` → shared (the runner imports it).
+  - `check` fails a flow no pass runs (`unrunnable:`).
+  - The base never silently falls back to `HEAD`.
+  - The wiring test uses a temp repo.
+  - `scripts/verify`: `--fast` passes repo-relative paths, `--all` clears an inherited selection, and `--e2e-plan` is always dry.
+  - ADR 0012 gains the deferral amendment.
+
+### Found here that matters for the next feature (UI redo + test rebalance); not done here
+
+- **Every UI-redo slice is a shared-mode PR.** Tokens, fonts, the row component, the tab bar and loading/error states live in `packages/theme`, `apps/mobile/src/ui/**`, `features/common/**` and `(tabs)/_layout.tsx`, all `shared`. Each slice's PR check then runs all 107 iPhone 15 flows (about 3 h) until the rebalance cuts the flow count. **Do the rebalance first, or in slice (a).** At about 25 journey flows, shared mode costs about 50 min.
+- **Flows that assert copy or layout will break in bulk.** About 20 `admin-seasons`/`admin-teams` flows already needed scroll and centering fixes at largest text (blocker 17). The redo should expect to rewrite, not patch, those.
+- **Area tags are per flow.** When the rebalance merges flows into journeys, each journey's tags become the union of what it asserts. A journey spanning 4–5 areas joins all of their PR sets. Keep journeys to one or two areas, or accept larger sets.
+- **`SE_SMOKE`, `A11Y` and `MAIN` in `select.ts` name flows by prefix.** The rebalance must update them together with `CORE` and the C2 tag table, or `cli.ts check` reports `missing core`.
+- **Component tests are `none` in the area map** (`apps/*/test/**`), so moving screen details into jest-expo makes those checks cheap on every PR: they always run in the non-phone part.
+
 ## Technical Context
 
 **Language/Version**: unchanged: TypeScript ~6.0.3, Node 22.23.5, bash 3.2 for `scripts/`. New tooling modules are **erasable-syntax TypeScript run by plain `node`** (built-in type stripping, S6), so launchd and the hooks need no `tsx`.
 
-**Primary Dependencies**: no new runtime packages. `@sm/e2e` gains devDependency `vitest ^5.1.0` (already in the lockfile via `@sm/api`) and a `test:unit` script. Also used: supabase-js (`auth.admin.updateUserById`, `signInWithPassword`, `refreshSession`), Maestro, `xcrun simctl`, `launchctl`, `pmset`, `git worktree`.
+**Primary Dependencies**: no new runtime packages and, after the re-check, no new devDependency: `@sm/e2e` already has a `test:unit` script (`tsx --test`, node:test), which the new tests join. Also used: supabase-js (`auth.admin.updateUserById`, `signInWithPassword`, `refreshSession`), Maestro, `xcrun simctl`, `launchctl`, `pmset`, `git worktree`.
 
 **Storage**: no database change. Files: the lock and nightly state in `<git-common-dir>/sm-verify/`, the nightly worktree at `../sports-mgmt-nightly`, the plist in `~/Library/LaunchAgents/`.
 
-**Testing**: Vitest in `e2e/test/**` (selection, map, tags, nightly due-logic, results, plist, status text, a temp-git-repo diff fixture). jest-expo for the link handler and the alias. A bash test for the lock. `e2e/runner/validate.ts` extended and wired into `--quick`.
+**Testing**: node:test (via `tsx --test`) in `e2e/test/**` (selection, map, tags, nightly due-logic, results, plist, status text, a temp-git-repo diff fixture). jest-expo for the link handler and the alias. A bash test for the lock. `e2e/runner/validate.ts` extended and wired into `--quick`.
 
 **Target Platform**: the user's MacBook (macOS 26.6, one simulator at a time, FR-011), iOS 26.5 simulators. **Project Type**: dev tooling in the monorepo; the only app-code change is in the test build.
 
-**Performance Goals**: SC-001 as restated after approval: one-area PR ≤ 12 min for an area of ≤ 3 flows, ≤ 20 min up to about 8, about 30 min for admin (15) until it's split (D6); SC-002 phone-test average −20 %; SC-005 `--all` no slower.
+**Performance Goals**: SC-001 as restated 2026-12-09: one-area PR ≤ 20 min for an area of ≤ 4 flows, ≤ 30 min up to about 10, about 35 min for staff, admin and navigation until they're split; SC-002 phone-test average −20 %; SC-005 `--all` no slower.
 
 **Constraints**: one simulator and one Supabase stack (FR-011). No secrets or personal data in logs or URLs, apart from local throwaway test tokens (D2). Loading a launchd job is a user step.
 
-**Scale/Scope**: 51 flows (71 runs in today's default set, R13), 9 areas, about 45 files in PR A (38 flows) and about 30 in PR B.
+**Scale/Scope**: 51 flows at planning (71 runs in the default set, R13), 9 areas, about 45 files in PR A (38 flows). **PR B after the re-check:** 114 flows (135 runs in the core set, R23), 18 areas, about 30 tooling files plus the `tags:` line of all 114 flows.
 
 ## Constitution Check
 
@@ -52,6 +103,7 @@
 | II–VIII, X, XII | No data, messaging, payment, document or rule change. Personas stay `@example.test`. | N/A |
 | IX Third parties | No new outbound call. The nightly runs `git fetch origin` only. | Pass |
 | XI Accessibility | Every PR still runs the ESLint a11y rules and the jest a11y tests. The dark-mode tours run on PRs touching the areas they visit. The largest-text SE pass moves to overnight and release. A red overnight result is fixed before new work (FR-009). **Trade:** a largest-text regression in a non-shared change is caught within a day, not before merge. The user approves it at this gate. | Pass (trade stated) |
+| XI, after the 2026-12-09 deferral | With no overnight run, the largest-text SE pass and the unselected flows run only in `--all` (before each release, release-blockers item 6). Release still requires that pass, so XI holds at release. **Trade:** a regression is found at the next `--all`, not the next morning. The user chose this 2026-12-09. | Pass (trade stated) |
 | XIII Mobile-first | Unchanged. | N/A |
 | Secrets | The link carries a local, single-use refresh token for a throwaway user on the local stack. The module holds no keys. The release bundle is grep-checked (D3). | Pass |
 | Workflow: "`scripts/verify` is the single definition of green" | Plain `scripts/verify` stays the PR green. `--all` is the overnight and release check (ADR 0012). **No amendment needed.** | Pass |
@@ -68,7 +120,7 @@ apps/mobile/  metro.config.js · metro.e2e-alias.js (new, replaces metro.passkey
 packages/test-authenticator/src/  (marker constant)
 scripts/  verify · checks/no-e2e-in-release.sh (A) · lib/lock.sh · tests/verify-lock.test.sh · nightly (B)
 e2e/runner/  harness.ts · run.ts · validate.ts · plans.ts → plans.ts + plans-001.ts + plans-002.ts
-e2e/flows/  _lib/start-signed-in.yaml · _lib/switch-user.yaml (new) · 38 flows converted (A) · 51 re-tagged (B) · TESTIDS.md
+e2e/flows/  _lib/start-signed-in.yaml · _lib/switch-user.yaml (new) · 38 flows converted (A) · 114 re-tagged (B; 51 at planning) · TESTIDS.md
 e2e/selection/{areas,glob,flows,git,select,cli}.ts · e2e/nightly/{due,result,status,plist,compare,cli}.ts · e2e/test/**   (B)
 e2e/package.json · e2e/tsconfig.json · turbo.json · apps/mobile/package.json
 .claude/hooks/session-context.sh · CLAUDE.md · .claude/skills/feature/SKILL.md · .claude/agents/tester.md · docs/release-blockers.md   (B6)
@@ -129,6 +181,7 @@ e2e/package.json · e2e/tsconfig.json · turbo.json · apps/mobile/package.json
 
 **D5. The area model** (FR-003, FR-004; C2).
 - **Nine areas:** `auth`, `kids`, `guardian-invites`, `guardians`, `admin`, `admin-mfa`, `notices`, `navigation`, `a11y`.
+  - **Re-check 2026-12-09: 18.** Plus `seasons`, `teams`, `staff`, `coach`, `league`, `registration`, `rosters`, `schedules`, `chat`, one per feature 004–012 (007 office joins `staff`; 008 and 008b are `league`). Rules and sizes are in C2.
   - `guardians` (remove, hand off, leave) is split from `guardian-invites` so that neither is 15 flows.
 - **One map file:** `e2e/selection/areas.ts`, typed data with comments.
   - First-match rules map **every** tracked and untracked path to areas, `shared`, `none` or `plans`.
@@ -136,7 +189,7 @@ e2e/package.json · e2e/tsconfig.json · turbo.json · apps/mobile/package.json
 - **`plans`:** `e2e/runner/plans*.ts` select the flows whose quoted key appears in a changed hunk. A hunk with no key, such as a shared seed helper, counts as shared.
   - This matters because every feature that adds flows edits a plans file.
 - **Flow tags:** each flow's `tags:` hold only area names; story ids stay in `name:`. The table is in C2.
-- **Flow runs per area:** auth 9, kids 5, guardian-invites 14 runs (11 files), guardians 7, admin 15, admin-mfa 7, notices 6, navigation 6, a11y 3.
+- **Flow runs per area:** auth 9, kids 5, guardian-invites 14 runs (11 files), guardians 7, admin 15, admin-mfa 7, notices 6, navigation 6, a11y 3. (At planning; for all 18 areas after the re-check, see C2 "Area sizes".)
 - **Rejected:**
   - Deriving areas from `_lib` use: every admin flow runs `mfa-passkey-setup`, so admin-mfa would always mean 17 flows.
   - A JSON or YAML map: no types, no comments, and YAML needs a parser.
@@ -265,9 +318,17 @@ verify: phone tests: base origin/main@1a2b3c4, 9 changed files
 - `--ref` exists only for the SC-004 trial.
 
 **D14. Rule text** (FR-010; applied word for word by lane B6).
+- **Re-check 2026-12-09, Story 3 deferred: these replace the overnight sentences below until it ships.**
+  - CLAUDE.md, `--all`: "`scripts/verify --all` (every check, every phone test on every phone setup, about 6 h: the release check; run it at a quiet moment, never beside another project's simulator work)".
+  - CLAUDE.md, Verification contract, second sentence: "Phone tests the PR check doesn't choose run only in `scripts/verify --all`: before a release, or when the user asks."
+  - Not added: the `scripts/nightly …` commands line, SKILL.md's stage 0 bullet and its stage 8 sentence.
+  - SKILL.md line 12: "the PR check (`scripts/verify`); `scripts/verify --all` covers every other phone test before a release".
+  - release-blockers item 6: "`scripts/verify --all` green on the release commit: every phone test on every phone setup, about 6 h."
+  - The rest of D14 stands as written.
 - **`CLAUDE.md`, key commands.**
   - "`scripts/verify` (the PR check: all non-phone checks plus the phone tests chosen from the branch's changes against `origin/main` and the core journeys; prints what it chose and why)".
-  - "`scripts/verify --all` (every check, every phone test on every phone setup, 3 h+: the overnight run on `main` and the release check)".
+  - "`scripts/verify --all` (every check, every phone test on every phone setup, about 6 h: the overnight run on `main` and the release check)".
+  - Re-check 2026-12-09: CLAUDE.md's current line for plain `scripts/verify` says "e2e core set, about 1 h uncached". It goes, replaced by the sentence above, and so does the `--e2e-all` line ("about 2 h"). `--flows` stays as it is.
   - "`scripts/nightly status | run-now | postpone | cancel`".
   - Drop `--e2e-all`.
 - **`CLAUDE.md`, Verification contract.**
@@ -289,7 +350,7 @@ verify: phone tests: base origin/main@1a2b3c4, 9 changed files
 2. **SC-002 may land near 20 %.** Estimate: 38 flows × ~20 s, 7 × 60 s waits removed, ~11 switches × 25 s, ~38 fewer Maestro restarts = 1,500–1,900 s of ~7,900 s (19–24 %). S2 replaces the guess.
 3. **A locked screen or closed lid at 01:00 may break the simulators** (S4). Fallback, the user's call: "don't lock on power, leave the lid open", or the run happens at the next unlock.
 4. **The overnight run takes the stack, port 8787 and the simulators.** `bootOnly(exclusive)` shuts other simulators down; a dev server or simulator left running at night is stopped or makes the run a didn't-run. Stated in the quickstart and the 5-min notice.
-5. **`--all` with 002's flows on the SE is unmeasured** (~3–4 h est.): a 1 am start ends ~4–5 am. SC-005 measures it.
+5. **`--all` is about 6 h now** (re-check R29: about 227 runs at about 95 s). A 1 am start ends about 7 am, later under the other project's load. The user picks the start hour (recommended 00:00); SC-005 measures it.
 6. **A mis-tagged flow passes the PR and fails overnight.** Fixing the tag is part of the fix (spec edge case); the `_lib` and `plans` rules narrow the gap.
 7. **Test-only paths differ from real ones:** `amr` (unread, R6) and skipped onboarding screens (covered by the 13 real flows).
 8. **Disk:** worktree, ~5 GB derived data, logs. The 15 GiB precheck makes a full disk a didn't-run, not a red.
@@ -324,9 +385,9 @@ verify: phone tests: base origin/main@1a2b3c4, 9 changed files
 
 | Lane | Owns | Needs (verbatim in the brief) |
 |---|---|---|
-| B1 selection | `e2e/selection/**`, `e2e/test/selection/**`, `e2e/package.json`, `e2e/tsconfig.json` | C2, C3 |
-| B2 tags | the `tags:` lines of all 51 flows, the tag section of `TESTIDS.md` | C2's table |
-| B3 runner | `e2e/runner/run.ts`, `e2e/test/runner/**` | C4 |
+| B1 selection | `e2e/selection/**`, `e2e/test/selection/**`, `e2e/package.json`, `e2e/tsconfig.json` | C2, C3; imports `firstPassOf` from B3's `select.ts` (B3 lands it first, or B1 builds against the C3 signature) |
+| B2 tags | the `tags:` lines of all 114 flows, the tag section of `TESTIDS.md` | C2's table and tag rule |
+| B3 runner | `e2e/runner/run.ts`, `e2e/runner/select.ts`, `e2e/test/select.test.ts` (re-check: the pure helpers live in `select.ts`) | C3's `firstPassOf`, C4 |
 | B4 verify/lock | `scripts/verify`, `scripts/lib/lock.sh`, `scripts/tests/verify-lock.test.sh`, `turbo.json` | C3, C4, C5 |
 | B5 nightly | `scripts/nightly`, `e2e/nightly/**`, `e2e/test/nightly/**`, `specs/003-precise-testing/quickstart.md` | C4 summary fields, C5, C6 |
 | B6 rules + hook | `.claude/hooks/session-context.sh`, `CLAUDE.md`, `.claude/skills/feature/SKILL.md`, `.claude/agents/tester.md`, `docs/release-blockers.md`, the ADR 0006 status line | D14, C6 sentences |

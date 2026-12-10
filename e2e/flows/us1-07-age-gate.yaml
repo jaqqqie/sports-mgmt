@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-7] under 18: no profile, sign-in account deleted at once"
-tags: [us1]
+tags: [auth]
 ---
 # RUNNER: env EMAIL = fresh address.
 - launchApp:

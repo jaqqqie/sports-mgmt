@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[nav] a team, a move target or a division removed while open returns to the nearest page that still exists"
-tags: [admin, teams, nav, edge]
+tags: [teams, navigation]
 ---
 # Covers: navigation contract and Edge Cases: (a) Edit team open and Ida deletes the team: Hal's save returns to the division page; (b) Hal picks the 6th as the move target and Ida
 #   removes the 6th: the save is refused with "That division was removed. Choose again.", the list refreshes, and choosing the 5th then moves the team; (c) a

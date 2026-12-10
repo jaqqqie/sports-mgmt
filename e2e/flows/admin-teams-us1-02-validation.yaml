@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-4] the add form refuses an empty, an over-long and a duplicate team name and says what to fix"
-tags: [admin, teams, us1]
+tags: [teams]
 ---
 # Covers: [US1-4] on Add a team an empty name ("Enter a team name."), 41 characters ("Use 40 characters or fewer.") and a name another team of the season
 #   already has, ignoring case, in the same division or another, archived included ("Another team in this season is called ...") each show next to the field and save

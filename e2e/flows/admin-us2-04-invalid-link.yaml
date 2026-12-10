@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: '[US2-4] an invite link that was revoked, declined, accepted or expired shows "no longer valid" and nothing about the organization'
-tags: [admin, us2]
+tags: [admin]
 ---
 # Covers: [US2-4] four variants (the runner runs this flow once per variant): revoked, declined, accepted (by someone
 #   else, awaiting confirmation), expired (older than 7 days). The person opening the link learns nothing about the org.

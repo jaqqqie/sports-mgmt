@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-AS1, AS2, AS4, AS5, AS6, SC-002] a head coach posts, a guardian sees the badge, the divider and replies by swiping, and the coach's open room shows it without leaving"
-tags: [chat, us1]
+tags: [chat]
 ---
 # Covers: [US1-AS2] the Chat tab lists 3rd–4th Navy with the newest post; [US1-AS3] an empty room says "No messages yet. Say hello to the team."; [US1-AS5] Luis types and taps Send, the post shows with its time; [US1-AS1, SC-002] the guardian's
 #   Chat tab badge reads 1 (accessibility label "Chat, 1 unread") and the row's unread count 1; [US1-AS4] the room opens at the "New messages" divider; [US2-AS2] swiping the post right starts a reply that shows the quote, and the sent

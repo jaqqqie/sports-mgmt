@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-7, FR-012] a stale team save is refused with who changed it, and nothing is overwritten"
-tags: [admin, teams, us2, edge]
+tags: [teams]
 ---
 # Covers: [US2-7, FR-012] Hal has Edit team open on 5th Navy; Ida renames it; Hal's save is refused with "Ida Admin changed this a moment ago. Here's what's saved now."
 #   and the form shows the saved name; leaving the form saves nothing.

@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-1..5, SC-002] an admin creates Fall 2027 empty and adds the four HCYFL divisions and an age division"
-tags: [admin, seasons, us1]
+tags: [seasons]
 ---
 # Covers: [US1-1..5] the org page shows "No seasons yet"; New season, wizard step 1 then step 2 with Start empty; the season page opens with
 #   no divisions; four grade divisions and one age division are added and listed in grade order with their wording; the org page then

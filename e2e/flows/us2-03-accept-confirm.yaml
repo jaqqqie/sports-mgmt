@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-3] accept, wait for confirmation, then the managing guardian confirms"
-tags: [us2]
+tags: [guardian-invites]
 ---
 # RUNNER: seed Alice (EMAIL2, managing) with child Sam; harness creates a pending invite for "Carlos Mendez"
 # (grandparent, intended contact carlos.invited@example.test); INVITE_URL = custom-scheme link. EMAIL = a seeded adult with a profile (the

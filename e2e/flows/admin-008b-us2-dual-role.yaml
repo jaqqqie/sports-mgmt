@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-AS1..AS3, FR-009, FR-016] a league admin who is also an org admin: League and Organizations sections, one second step, Back returns focus to the row"
-tags: [admin, us2, league]
+tags: [league]
 ---
 # Covers: [US2-AS1] the Admin root shows the title Admin, a League section (Hill Country Youth Football and Cheer, "League admin
 #   · 4 member organizations") and an Organizations section (Boerne Youth Chargers, with its league's name); [FR-009] two in total,

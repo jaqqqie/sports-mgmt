@@ -110,16 +110,24 @@ One agent with the stack up, about 1 h. It records results in `specs/003-precise
 ### PR A close-out
 
 - [x] T015 [US1] Full `scripts/verify` (today's rules, nothing else running). It must be green.
-- [ ] T016 [US1] DEFERRED by the user 2026-12-01: the machine was shared with another project's simulator work, so timing waits for a quiet machine (bulk validation later). The T015 run gives a first reading (`verification/sc-002.md`). SC-002 and SC-005: one `scripts/verify --e2e-all`, then compare against `verification/baseline-002-core.json` and `baseline-001-all.json` on matching (pass, flow) pairs with retried runs excluded. Until US3's `compare` exists, use a scratch script and keep its output in `verification/sc-002.md`. Pass: mean −20 % or more, and matched pairs no slower in total.
+- [ ] T016 [US1] **Re-check 2026-12-09:** the first green `--all` run on a quiet machine is this run (with US3 deferred, a manual or pre-release `--all`), so there's no separate timing run. Compare with the scratch script until `compare` exists. DEFERRED by the user 2026-12-01: the machine was shared with another project's simulator work, so timing waits for a quiet machine (bulk validation later). The T015 run gives a first reading (`verification/sc-002.md`). SC-002 and SC-005: one `scripts/verify --e2e-all`, then compare against `verification/baseline-002-core.json` and `baseline-001-all.json` on matching (pass, flow) pairs with retried runs excluded. Until US3's `compare` exists, use a scratch script and keep its output in `verification/sc-002.md`. Pass: mean −20 % or more, and matched pairs no slower in total.
 - [x] T017 [US1] Reviews: security-reviewer (the token in the link, incl. S1b: a parent token stays reusable until its child is used; the absence check) and principal-engineer, in parallel. The principal also confirms FR-011 (nothing needs a second simulator or database stack); fix, re-run T015. Then offer the user commit + PR A.
 
 **Checkpoint**: PR A merged. US2 and US3 start on a fresh branch off `main` (or on the same branch after a rebase, whichever the user prefers).
 
 ## Phase 4: Foundational for PR B (spikes; blocks US2 and US3)
 
-- [ ] T018 Spike S6 (research.md S6). Run `node` on a tiny erasable-syntax `.ts` CLI under Node 22.23.5 and time its start-up. If it's under 300 ms, plain `node` it is; otherwise `--experimental-strip-types`, or tsx. Record the choice for lanes B1, B3, B5 and B6.
-- [ ] T019 Spike S5 (research.md S5). `git worktree add --detach ../sports-mgmt-nightly origin/main` + `pnpm install --frozen-lockfile`; record the time and the `du`. Then `supabase stop` / `start -x …` from the worktree and check which checkout the templates mount comes from. Leave the worktree in place for T031.
-- [ ] T020 Spike S4, **USER PRESENT**. The user loads a trial LaunchAgent (`! launchctl bootstrap …` and `kickstart`; agents don't load launchd jobs). The trial runs `scripts/verify --flows nav-03` in the nightly worktree with:
+- [x] T039 Re-check spec, plan, contracts and tasks against `main` at `49872d4` (2026-12-09): features 004–012, 114 flows, 73 migrations. Branch `003-precise-testing` was re-created off `main` the same day, and `.specify/feature.json` points here. Results: research R23–R29, plan "Re-check against main", C2 (18 areas, sub-path rules, tag rule, the 004–012 tag table), C3/C4 (`select.ts`), C5 (`FULL_LOCK`), and spec "Changed after approval" (two proposals).
+- [x] T040 **USER DECISION** at the re-check gate. Decided 2026-12-09: (a) SC-001 ≤ 20 / ≤ 30 / about 35 min, as proposed; (b) **Story 3 deferred** (not in PR B) until the features and the phone-test rebalance are finished, because another project uses the simulators and the flows are about to change; (c) 18 areas and the C2 tag rule accepted. The questions were:
+  - (a) SC-001's restated bands (spec "Changed after approval");
+  - (b) the overnight start hour (00:00 recommended);
+  - (c) the 18 areas and the tag rule (C2).
+
+  Record the answers in spec "Changed after approval", then strike "proposed".
+
+- [x] T018 Spike S6 (research.md S6). Done 2026-12-09: plain `node`, 0.05–0.07 s; research "S6: plain `node`…". Run `node` on a tiny erasable-syntax `.ts` CLI under Node 22.23.5 and time its start-up. If it's under 300 ms, plain `node` it is; otherwise `--experimental-strip-types`, or tsx. Record the choice for lanes B1, B3, B5 and B6.
+- [ ] ~~DEFERRED 2026-12-09 with Story 3~~ T019 Spike S5 (research.md S5). `git worktree add --detach ../sports-mgmt-nightly origin/main` + `pnpm install --frozen-lockfile`; record the time and the `du`. Then `supabase stop` / `start -x …` from the worktree and check which checkout the templates mount comes from. Leave the worktree in place for T031.
+- [ ] ~~DEFERRED 2026-12-09 with Story 3~~ T020 Spike S4, **USER PRESENT**. The user loads a trial LaunchAgent (`! launchctl bootstrap …` and `kickstart`; agents don't load launchd jobs). The trial runs `scripts/verify --flows nav-03` in the nightly worktree with:
   - (a) the screen locked;
   - (b) the display asleep;
   - (c) the lid closed on AC.
@@ -134,37 +142,44 @@ One agent with the stack up, about 1 h. It records results in `specs/003-precise
 
 ### Lane B1: selection (owns `e2e/selection/**`, `e2e/test/selection/**`, `e2e/package.json`, `e2e/tsconfig.json`; brief: C2, C3, T018 result)
 
-- [ ] T021 [P] [US2] Tests first in `e2e/test/selection/`:
+- [x] T021 [P] [US2] (Done 2026-12-09: 5 files, 97 cases, red on missing modules.) Tests first in `e2e/test/selection/`:
   - glob semantics (`*` one segment, `**` any) and each rule's example paths;
   - `select()` cases: one-area, shared, docs-only, tests-only, a changed flow, a changed `_lib` file with a transitive user, and a `plans` hunk with and without a quoted key;
   - `git.test.ts` on a **temp git repo** (`main`, a branch commit, an unstaged edit, an untracked file, a delete, a rename) asserting the changed set;
   - `check` passes on the real tree and fails naming a temp untracked `apps/mobile/src/zzz.ts`.
 
-  Add `vitest` as a devDependency and a `test:unit` script to `e2e/package.json`.
-- [ ] T022 [US2] Implement C2 and C3:
+  Add the new files to the existing `test:unit` script in `e2e/package.json` (`tsx --test`, node:test; no Vitest, re-check R24). `cli.ts` and its modules import with `.ts` specifiers so plain `node` runs them (S6).
+- [x] T022 [US2] (Done 2026-12-09: 122 unit tests; `cli.ts check` clean over 1,407 paths; migration 10 → shared; a plans hunk selects its enclosing plan; trials in a scratch worktree: one-area seasons → 16 runs, docs-only → none, plan-body edit → that flow only.) Implement C2 and C3:
   - `e2e/selection/{areas,glob,flows,git,select,cli}.ts`;
-  - `RULES` finished until `cli.ts check` passes on the whole tree;
+  - `RULES` finished until `cli.ts check` passes on the whole tree (1,401 tracked files at the re-check): the 18 areas of C2, the 004–012 sub-path rules ordered before `seasons`, `kids`, `notices` and `admin`, and each of the 73 migrations mapped by number;
+  - a `select()` test per new area: one changed file from each of 004–012's areas selects that area's flows and no `admin` flows unless they're tagged so;
   - `CORE = ["us1-01-signin-code","us2-03-accept-confirm","admin-us2-02-accept-confirm"]`;
   - the stderr report in plan D7's format;
   - the exact stdout lines from C3.
 
 ### Lane B2: tags (owns the `tags:` line of all 51 flows and the tag section of `e2e/flows/TESTIDS.md`; brief: C2's table)
 
-- [ ] T023 [P] [US2] Replace each flow's `tags:` with its area names from C2's table, and keep story ids in `name:`. Update the tag section of `TESTIDS.md`. `cli.ts check` reports no `untagged` or `unknown tag` lines once B1 lands.
+- [x] T023 [P] [US2] (Done 2026-12-09: 114 flows, 3 deviations recorded in C2; `validate.ts` 0 problems.) Replace each of the **114** flows' `tags:` with its area names from C2's table (re-check rows included), and keep story ids in `name:`. For each 004–012 row, read the flow and apply C2's tag rule: add an area only for screens it asserts. Report any row you changed against the table. Update the tag section of `TESTIDS.md`. `cli.ts check` reports no `untagged` or `unknown tag` lines once B1 lands.
 
 ### Lane B3: runner (owns `e2e/runner/run.ts`, `e2e/test/runner/**`; brief: C4)
 
-- [ ] T024 [P] [US2] Tests first: `selectRuns()` and `firstPassOf()` table tests in `e2e/test/runner/`. They cover `E2E_FLOWS` exact names, empty passes skipped, zero runs overall → exit 1, and `--pass` beating `E2E_PASSES`.
-- [ ] T025 [US2] Implement C4 in `e2e/runner/run.ts`:
+- [x] T024 [P] [US2] (Done 2026-12-09: `e2e/test/select-runs.test.ts`, 9 cases; a separate file keeps the existing `select.test.ts` compiling.) Tests first: `selectRuns()` and `firstPassOf()` table tests in `e2e/test/select.test.ts` (re-check: the pure helpers live in `e2e/runner/select.ts`). They cover:
+  - `E2E_FLOWS` exact names;
+  - empty passes skipped;
+  - zero runs overall → exit 1;
+  - `--pass` beating `E2E_PASSES`;
+  - a `PENDING` flow named in `E2E_FLOWS` runs;
+  - `firstPassOf` for a main flow, an a11y tour (`dark-iphone15`) and `ipad-01`.
+- [x] T025 [US2] (Done 2026-12-09; one test fixed by the orchestrator: its "not an SE smoke flow" example was in SE_SMOKE.) Implement C4 in `e2e/runner/select.ts` and `e2e/runner/run.ts`:
   - `E2E_FLOWS` and `E2E_PASSES`;
-  - export `selectRuns` and `firstPassOf`;
+  - move the pass ids and kinds of `ALL_PASSES` into `select.ts` (`run.ts` keeps the device details); export `selectRuns` and `firstPassOf` from there. Land this first: B1's `cli.ts` imports it;
   - `summary.json` gains `commit`, `selection` and `results[].flaky`.
 
 ### Lane B4: verify and lock (owns `scripts/verify`, `scripts/lib/lock.sh`, `scripts/tests/verify-lock.test.sh`, `turbo.json`; brief: C3, C4, C5)
 
-- [ ] T026 [P] [US2] Tests first: `scripts/tests/verify-lock.test.sh` covers acquire, contention, a stale pid, and a wait timeout. It uses a temp git repo so the shared-git-dir path is real.
-- [ ] T027 [US2] Implement C5 and wire C3 and C4:
-  - `scripts/lib/lock.sh`, with the lock in `<git-common-dir>/sm-verify/lock/`;
+- [ ] ~~DEFERRED 2026-12-09 with Story 3~~ T026 [P] [US2] Tests first: `scripts/tests/verify-lock.test.sh` covers acquire, contention, a stale pid, and a wait timeout. It uses a temp git repo so the shared-git-dir path is real.
+- [x] T027 [US2] (Done 2026-12-09; lock.sh deferred with Story 3; dry-run helper `VERIFY_DRY_E2E=1 scripts/verify --e2e-plan`.) Implement C5 and wire C3 and C4:
+  - ~~`scripts/lib/lock.sh` (shared-git-dir lock)~~: deferred with Story 3 (it exists for the nightly worktree). `FULL_LOCK` stays; `--all` takes it like full;
   - `verify: == <step>` lines;
   - plain `scripts/verify` calls `cli.ts select` and passes `E2E_FLOWS`, `E2E_PASSES` and `E2E_COLD` to Turbo;
   - `--all`, with `--e2e-all` as a deprecated alias;
@@ -175,9 +190,11 @@ One agent with the stack up, about 1 h. It records results in `specs/003-precise
 
 ### Lane B6: rules and hook (owns `.claude/hooks/session-context.sh`, `CLAUDE.md`, `.claude/skills/feature/SKILL.md`, `.claude/agents/tester.md`, `docs/release-blockers.md`, the ADR 0006 status line; brief: D14 and C6's sentences)
 
-- [ ] T028 [P] [US2] Apply plan D14 word for word to `CLAUDE.md`, `SKILL.md`, `tester.md`, release-blockers item 6 and the ADR 0006 status line. The user approves the wording at the PR B review.
+- [x] T028 [P] [US2] (Done 2026-12-09, "Story 3 deferred" variant: CLAUDE.md key commands + Verification contract, SKILL.md line 12 and stage 6.1, tester.md, release-blockers item 6, ADR 0006 status; the user reviews the wording at PR B.) Apply plan D14 word for word, using its 2026-12-09 "Story 3 deferred" replacements in place of the overnight sentences, and the re-check notes (CLAUDE.md's "about 1 h" and `--e2e-all` lines go; `--all` is "about 6 h") to `CLAUDE.md`, `SKILL.md`, `tester.md`, release-blockers item 6 and the ADR 0006 status line. The user approves the wording at the PR B review.
 
-## Phase 6: User Story 3: overnight full run (PR B)
+## Phase 6: User Story 3: overnight full run (DEFERRED 2026-12-09)
+
+**Deferred by the user** until the features and the phone-test rebalance are finished (T040b). The tasks stay here as the design for that later work; PR B doesn't include them.
 
 **Goal**: every phone test runs on `main` at least once a day when it changed, without blocking the day's work, and the next session names any failure.
 
@@ -187,20 +204,21 @@ One agent with the stack up, about 1 h. It records results in `specs/003-precise
 
 ### Lane B5: nightly (owns `scripts/nightly`, `e2e/nightly/**`, `e2e/test/nightly/**`, `specs/003-precise-testing/quickstart.md`; brief: C4 summary fields, C5, C6, T019 and T020 results)
 
-- [ ] T029 [P] [US3] Tests first in `e2e/test/nightly/`. They cover:
+- [ ] ~~DEFERRED 2026-12-09 with Story 3~~ T029 [P] [US3] Tests first in `e2e/test/nightly/`. They cover:
   - `due()` across midnight, a missed window, on battery, postponed, forced, and last green = `main`;
   - `result` from fixture `summary.json` files and log tails (`failedStep` from the last `verify: == <step>`);
   - `plist` keys per C6;
   - every `status --brief` sentence with C6's leading words, including the 48 h suffix;
   - `compare` on matching (pass, flow) pairs, with retried runs excluded.
-- [ ] T030 [US3] Implement `e2e/nightly/{due,result,status,plist,compare,cli}.ts` and `scripts/nightly` (`install | uninstall | tick | run-now [--ref] | postpone [hours] | resume | cancel | status`), per plan D9–D13:
+- [ ] ~~DEFERRED 2026-12-09 with Story 3~~ T030 [US3] Implement `e2e/nightly/{due,result,status,plist,compare,cli}.ts` and `scripts/nightly` (`install | uninstall | tick | run-now [--ref] | postpone [hours] | resume | cancel | status`), per plan D9–D13:
   - prechecks, each recording a didn't-run with its reason;
   - `supabase stop` before and after the run;
   - `caffeinate -i -s scripts/verify --all` with `VERIFY_LOCK_WAIT=14400`;
+  - the due hour from T040(b) (`due(…, hour)`; default 1 until the user decides);
   - the tick re-execs the worktree's own `scripts/nightly run`;
   - keep the last 14 logs;
   - the missed-run notice with its 5-min wait.
-- [ ] T031 [US3] Write `specs/003-precise-testing/quickstart.md`:
+- [ ] ~~DEFERRED 2026-12-09 with Story 3~~ T031 [US3] Write `specs/003-precise-testing/quickstart.md`:
   - install, status, postpone, cancel and uninstall;
   - what the run takes over (stack, port 8787, simulators);
   - the S4 outcome (lock screen and lid);
@@ -208,31 +226,34 @@ One agent with the stack up, about 1 h. It records results in `specs/003-precise
 
 ### Lane B6 (continued)
 
-- [ ] T032 [US3] In `.claude/hooks/session-context.sh`, append `node e2e/nightly/cli.ts status --brief`, printing "status unavailable" if it fails. The hook still exits 0 and stays fast (under 1 s).
+- [ ] ~~DEFERRED 2026-12-09 with Story 3~~ T032 [US3] In `.claude/hooks/session-context.sh`, append `node e2e/nightly/cli.ts status --brief`, printing "status unavailable" if it fails. The hook still exits 0 and stays fast (under 1 s).
 
 ## Phase 7: Polish and close-out (PR B)
 
-- [ ] T033 Full `scripts/verify` on the PR B branch (nothing else running), using the new rules. The report must show `shared` mode (the branch touches `scripts/verify` and `e2e/runner/**`), so this run is also the first iPhone-15-only shared check.
-- [ ] T034 **USER STEP**: `! scripts/nightly install`. Then a dry run in the job's own environment: `scripts/nightly status`, then `scripts/nightly run-now --ref <scratch>`.
-- [ ] T035 SC-004 trial:
+- [x] T033 (Done 2026-12-09: shared mode, 119/120 passed; `admin-us2-03-revoke-reshare` was a flow bug from 010's taller org page, fixed and passed alone. Non-phone checks took 24.4 min, not 7.5: `verification/timings.md`.) Full `scripts/verify` on the PR B branch (nothing else running; **ask the user for a slot**: it holds the simulator about 3 h, and another project uses it), using the new rules. The report must show `shared` mode (the branch touches `scripts/verify` and `e2e/runner/**`), so this run is also the first iPhone-15-only shared check. That's about 107 flows, about 3 h (R29). Check the load first. If it fails only on timing or timeouts, re-run only the failing flows (`--flows <full prefixes>`), never the whole suite. From its `verify: == <step>` lines, record the non-phone fixed cost in `verification/timings.md`: the SC-001 estimates assume about 7.5 min.
+- [ ] ~~DEFERRED 2026-12-09 with Story 3~~ T034 **USER STEP**: `! scripts/nightly install`. Then a dry run in the job's own environment: `scripts/nightly status`, then `scripts/nightly run-now --ref <scratch>`.
+- [ ] ~~DEFERRED 2026-12-09 with Story 3~~ T035 SC-004 trial:
   1. Push `scratch/red-trial` (one flow broken, `TRIAL-FAULT`).
   2. Run `scripts/nightly run-now --ref scratch/red-trial`, then start a new session and confirm its first context names the flow and log path.
   3. Delete the scratch branch, locally and on origin.
 
   Record the result in `verification/trials.md`.
-- [ ] T036 Reviews: security-reviewer (launchd job, worktree, fetch, lock) and principal-engineer, in parallel. The principal also confirms FR-011 (the overnight run never boots a second simulator or stack); fix, re-run T033.
-- [ ] T037 ADR 0012 → Accepted when the user approves PR B. Offer commit + PR B, then `/retro`.
+- [x] T041 (Done 2026-12-09: 146 unit tests; `--quick` green; import expansion leaves route and screen files unchanged, and widens cross-area helpers to 50–74 flows, see `verification/selection-counts.md`.) Review fixes (2026-12-09): principal findings 1–11 and the security low finding, per plan "Review round". Owners: selection lane (e2e/selection, e2e/test/selection) and the orchestrator (scripts/verify, ADR 0012 amendment, SKILL wording).
+- [x] T036 (Done 2026-12-09: security found no exploitable issue, 1 low; principal 3 high, 3 medium, 5 low; all taken in T041.) Reviews: security-reviewer and principal-engineer, in parallel, on PR B as Story 2 only (re-check 2026-12-09: the launchd, worktree and fetch parts are deferred). The principal confirms FR-011, and that the deferral leaves no dangling nightly references in the rule text. Fix, then re-run the failing parts of T033 only.
+- [x] T037 (Done 2026-12-09: the user approved PR B; ADR 0012 Accepted. The user added the integration-test time (24 min before the first phone test, `verification/timings.md`) to the roadmap as its own item.) ADR 0012 → Accepted when the user approves PR B, with an amendment line: "Overnight tier deferred 2026-12-09 until the features and the phone-test rebalance are done; until then unselected flows run in `--all` before a release." The ADR's decision text stays as the target design. Offer commit + PR B, then `/retro`.
 - [ ] T038 After merge (tracked here, measured later):
   - SC-001 on the first real one-area feature branch, warm build, nothing else running: ≤ 12 min for an area of ≤ 3 flows, ≤ 20 min up to about 8, about 30 min for admin until it's split. Record it in that feature's `verification/timings.md` and copy it here.
-  - SC-003 after 7 days from `history.jsonl` against `git log origin/main --since=7.days`.
+  - ~~SC-003~~: deferred with Story 3.
 
 ## Dependencies
 
 - T000 is done. T001 waits for 002's merge.
 - Phase 2 (T002–T004) blocks US1.
 - In US1: A1 (T005–T006) ∥ A2 (T007–T008; T008 needs T006's markers) → A3a (T009–T012) → A3b ∥ A3c (T013 ∥ T014) → T015 → T016 → T017.
-- Phase 4 (T018–T020) blocks PR B. T020 needs the user present.
+- T039 (re-check) is done; T040 (user decision) blocks T022's final `RULES`, T023 and T030's due hour. Phase 4 (T018–T020) blocks PR B. T020 needs the user present.
+- Within PR B, T025's `select.ts` exports land before B1's `cli.ts select` can run (B1 tests can build against the C3 signature meanwhile).
 - In PR B, B1, B2, B3, B4, B5 and B6 run in parallel. B1 and B2 must be in the branch before B4's `--quick` wiring turns on.
+- T016 waits for the first green `--all` on a quiet machine.
 - US3's status line (T032) needs T030. T033 waits for every lane; T034 waits for T033; T035 waits for T034.
 
 ## Parallel examples

@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-6, FR-007] a new sign-in session asks for the passkey check; once passed it is not asked again in that session"
-tags: [admin, us1]
+tags: [admin-mfa]
 ---
 # Covers: [US1-6] an admin with a second step whose session has not passed the check sees the Face ID check with
 #   "I can't use Face ID here" (and no org data); [FR-007] once per sign-in session: switching tabs and back does not ask

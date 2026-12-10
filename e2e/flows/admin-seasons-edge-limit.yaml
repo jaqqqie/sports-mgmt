@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[FR-009] at 30 divisions Add a division explains the limit instead"
-tags: [admin, seasons, edge]
+tags: [seasons]
 ---
 # Covers: edge case "Many divisions": a season has at most 30 divisions; beyond that the season page explains the limit instead of
 #   offering Add a division.

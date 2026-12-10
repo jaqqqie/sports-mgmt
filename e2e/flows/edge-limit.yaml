@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[FR-023] at 8 guardians plus pending invites the invite button explains the limit"
-tags: [us2, edge]
+tags: [guardian-invites]
 ---
 # RUNNER: seed EMAIL (Alice, managing) with child Sam, 3 guardians and 5 pending invites via the API (8 in total).
 # RUNNER: session link for $EMAIL -> SESSION_LINK

@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[edge] opening an invite for a child you already guard closes it without changes"
-tags: [us2, edge]
+tags: [guardian-invites]
 ---
 # RUNNER: seed Alice (managing) and Bob (EMAIL, guardian) of child Sam; harness creates a pending invite for Sam;
 # INVITE_URL = its custom-scheme link. Bob is signed in below, then opens the link.

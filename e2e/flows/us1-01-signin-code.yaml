@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-1] sign in with email and code, then name and phone"
-tags: [us1]
+tags: [auth]
 ---
 # RUNNER: env EMAIL = a fresh, unique address (no account yet). Biometric enrollment is set on the simulator.
 - launchApp:

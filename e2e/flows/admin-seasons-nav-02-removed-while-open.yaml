@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[nav] a season deleted while open returns to the org page; losing admin access returns to Kids"
-tags: [admin, seasons, nav, edge]
+tags: [seasons, navigation]
 ---
 # Covers: navigation contract: with a season page open (a) a co-admin deletes the season: the next action sends the admin to the org page,
 #   with no second copy of it stacked; (b) Ida removes Hal from the org: the next action shows "You're no longer an admin of Chargers.",

@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-1..3, SC-001, SC-003] an admin opens a division, sees it has no teams, and adds two teams listed in name order"
-tags: [admin, teams, us1]
+tags: [teams]
 ---
 # Covers: [US1-1..3] the season page shows each division's team count and the total line; a division row opens the division page (heading, range and
 #   weight, season and "as of", the Teams card with "No teams yet"); Add a team adds "3rd–4th Silver" and "3rd–4th Navy" and the page lists them in name

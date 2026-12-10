@@ -1,6 +1,6 @@
 # 0006. Monorepo, tooling and the `scripts/verify` contract
 
-- Status: Accepted (2026-11-29)
+- Status: Accepted (2026-11-29). Its 2026-11-30 'Before a PR' rule is superseded by [0012](0012-tiered-verification.md).
 - Date: 2026-11-28
 - Feature: specs/001-family-profiles
 

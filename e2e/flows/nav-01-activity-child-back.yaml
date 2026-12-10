@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[nav] Activity -> child -> Back to Activity returns to the same scroll position"
-tags: [nav]
+tags: [navigation, notices]
 ---
 # RUNNER: seed Alice (EMAIL, managing) and Bob (guardian) of child Sam Rivera; Bob edits Sam 15 times, so Alice has more
 # child_updated notices than fit on one screen (their target is the child).

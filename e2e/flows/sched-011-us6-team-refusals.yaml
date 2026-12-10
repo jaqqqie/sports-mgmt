@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US6-AS1..AS3] archive and delete on a team with events, and a shorter season end, are refused with OK"
-tags: [schedules, us6]
+tags: [schedules, seasons]
 ---
 # Covers: [US6-AS1] Edit team on 3rd–4th White (two practices to come, no players), Archive team shows "3rd–4th White has 2 events to come. Cancel or delete them first, then try again." with OK only; [US6-AS2] Delete team shows
 #   "3rd–4th White has events on its schedule. Archive it instead." with OK only; OK closes each and the form stays; [US6-AS3] Edit season with an end date three days earlier shows "2 events fall outside <start> – <new end>, <year>. Move or delete

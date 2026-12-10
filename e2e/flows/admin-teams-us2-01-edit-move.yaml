@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-1..3] an admin renames a team and moves it to another division; one activity line names both"
-tags: [admin, teams, us2]
+tags: [teams]
 ---
 # Covers: [US2-1..3] tapping a team opens the team page (006) and its Edit team opens the form with its name and the Division choice (the season's divisions, the current one selected); renaming 3rd–4th White to
 #   5th White and moving it to the 5th saves and returns to the team page, then Back to the division page it came from, which no longer lists it; the 5th lists it;

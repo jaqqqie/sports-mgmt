@@ -1,0 +1,397 @@
+/**
+ * The area map (spec 003, C2/D5): which phone-test areas a changed file touches.
+ *
+ * First matching rule wins, and there is no catch-all: a path nobody claimed is reported by `cli.ts check`
+ * (a new file, and above all a new migration, is unmapped until its feature adds a line here; the author
+ * decides whether it is that feature's area or `shared`). Order matters, so the groups below run from the
+ * most specific to the most general:
+ *   1. none           files that can't change what the phone does
+ *   2. plans          e2e/runner/plans*.ts (selected by the flow keys in a changed hunk)
+ *   3. shared         code every screen leans on: any change runs every flow on iPhone 15
+ *   4. navigation     the per-tab `_layout.tsx` files
+ *   5. 004-012 areas  nested paths first (they sit inside the admin and kids route trees)
+ *   6. 001-002 areas  admin-mfa, admin, notices, guardians, guardian-invites, kids, auth
+ * Flow files (`e2e/flows/**`) are `none` here: `select.ts` selects a changed flow, and the flows that
+ * `runFlow` a changed `_lib` file, by name, so they need no area.
+ */
+import { matchGlob } from "./glob.ts";
+
+export const AREAS = [
+  "auth",
+  "kids",
+  "guardian-invites",
+  "guardians",
+  "admin",
+  "admin-mfa",
+  "notices",
+  "navigation",
+  "a11y",
+  "seasons",
+  "teams",
+  "staff",
+  "coach",
+  "league",
+  "registration",
+  "rosters",
+  "schedules",
+  "chat",
+] as const;
+export type Area = (typeof AREAS)[number];
+export type Target = { areas: Area[] } | "shared" | "none" | "plans";
+export interface Rule {
+  glob: string;
+  to: Target;
+  why?: string;
+}
+
+/** The three journeys that run with every selected change (plan D6): flow base names. */
+export const CORE: string[] = [
+  "us1-01-signin-code",
+  "us2-03-accept-confirm",
+  "admin-us2-02-accept-confirm",
+];
+
+const area = (...areas: Area[]): Target => ({ areas });
+const M = "apps/mobile/src";
+const T = `${M}/app/(tabs)`;
+const ADMIN = `${T}/admin`;
+const API = "apps/api/src";
+const Q = `${API}/db/queries`;
+const MIG = "supabase/migrations";
+/** One rule per glob; a list shares the target and the reason. */
+const rules = (to: Target, why: string, ...globs: string[]): Rule[] =>
+  globs.map((glob) => ({ glob, to, why }));
+
+export const RULES: Rule[] = [
+  // ---- 1. none: docs, tests, tooling, and flow files (select.ts handles those by name) ----
+  ...rules(
+    "none",
+    "documentation, specs and agent tooling",
+    "docs/**",
+    "specs/**",
+    ".specify/**",
+    ".claude/**",
+    "**/*.md",
+  ),
+  ...rules(
+    "none",
+    "unit, integration and database tests, and the lint plugin (they can't change the phone)",
+    "apps/*/test/**",
+    "packages/*/test/**",
+    "supabase/tests/**",
+    "packages/eslint-plugin-local/**",
+  ),
+  ...rules(
+    "none",
+    "verify's own checks and tooling",
+    "scripts/checks/**",
+    "scripts/lib/**",
+    "scripts/tests/**",
+    "e2e/selection/**",
+    "e2e/test/**",
+    "e2e/two-device/**", // run by hand with --two-device, never by verify
+  ),
+  ...rules(
+    "none",
+    "flow files and _lib sub-flows/scripts: select.ts selects a changed flow, and the flows that runFlow a changed _lib file or script, by name. Any other file under e2e/flows stays unmapped (TESTIDS.md is md, above)",
+    "e2e/flows/*.yaml",
+    "e2e/flows/_lib/*.{yaml,js}",
+  ),
+  ...rules(
+    "none",
+    "lint, format, ignore and env-example files",
+    "biome.json",
+    ".gitignore",
+    "supabase/.gitignore",
+    ".github/**",
+    "apps/mobile/{eslint.config.mjs,jest.config.js}",
+    "apps/*/vitest.config.*",
+    "apps/*/.env.example",
+    "apps/mobile/expo-env.d.ts",
+  ),
+
+  // ---- 2. plans ----
+  ...rules(
+    "plans",
+    "a hunk's quoted flow keys pick the flows; a hunk with none counts as shared",
+    "e2e/runner/plans*.ts",
+  ),
+
+  // ---- 3. shared: every iPhone 15 flow runs ----
+  ...rules(
+    "shared",
+    "repo and e2e runner",
+    "e2e/runner/**",
+    "e2e/package.json",
+    "e2e/tsconfig.json",
+    "e2e/payloads/**",
+    "scripts/verify",
+    "pnpm-lock.yaml",
+    "package.json",
+    "pnpm-workspace.yaml",
+    "turbo.json",
+    "tsconfig.base.json",
+    ".nvmrc",
+  ),
+  ...rules(
+    "shared",
+    "mobile app shell, UI kit, API client and session",
+    "apps/mobile/{app.config.ts,metro*.js,package.json,tsconfig.json,babel.config.js}",
+    "apps/mobile/assets/**",
+    `${M}/app/{_layout,index,+native-intent}.tsx`,
+    `${T}/_layout.tsx`,
+    `${M}/{ui,api,a11y,forms,e2e}/**`,
+    `${M}/features/common/**`,
+    `${M}/auth/{session.tsx,supabase.ts,secure-storage.ts}`,
+    `${M}/lock/{LockGate,PrivacyCover}.tsx`,
+    `${M}/config.ts`,
+  ),
+  ...rules(
+    "shared",
+    "theme, base contracts and domain, package manifests",
+    "packages/theme/**",
+    "packages/contracts/src/{index,errors,links}.ts",
+    "packages/contracts/src/api/{index,common}.ts",
+    "packages/*/package.json",
+    "packages/*/tsconfig.json",
+    "packages/domain/src/index.ts",
+    "packages/domain/src/activityParts.ts",
+  ),
+  ...rules(
+    "shared",
+    "API app wiring, middleware, auth, db plumbing, and the helpers every staff-facing route uses",
+    `${API}/{app,index,config,context,deps}.ts`,
+    `${API}/{middleware,auth}/**`,
+    `${API}/db/*.ts`,
+    `${Q}/cursor.ts`,
+    `${Q}/{authz,invite-rows}.ts`,
+    `${API}/routes/withConflict.ts`,
+    "apps/api/{package.json,build.mjs,tsconfig.json}",
+  ),
+  ...rules(
+    "shared",
+    "database config and seeds; migrations 01, 02, 06-10 (10 is the core commands, used across areas), 13, 14, 18-20 (base schema, audit, authz, RLS, invariants) and 38, 39, 41, 46, 54 (roles, permissions and authz used by every staff-facing area)",
+    "supabase/{config.jsonc,seed.sql,seed-roles.sql}",
+    `${MIG}/*_{01,02,06,07,08,09,10,13,14,18,19,20}_*.sql`,
+    `${MIG}/*_{38,39,41,46,54}_*.sql`,
+  ),
+
+  // ---- 4. navigation: the per-tab layouts (before the 004-012 and 001-002 area rules) ----
+  ...rules(
+    area("navigation"),
+    "stack layouts of each tab",
+    `${T}/*/_layout.tsx`,
+    `${M}/features/notices/{origin.ts,useOriginBack.tsx}`,
+  ),
+
+  // ---- 5. 004-012 areas. Nested paths first: they live inside the admin, kids and activity trees ----
+  // schedules (011)
+  ...rules(
+    area("schedules"),
+    "schedule screens nested in the admin, coach, kids routes",
+    `${ADMIN}/*/seasons/*/schedule.tsx`,
+    `${ADMIN}/**/teams/*/{schedule,add-event}.tsx`,
+    `${ADMIN}/**/teams/*/events/**`,
+    `${T}/teams/*/{schedule,add-practice}.tsx`,
+    `${T}/teams/*/events/**`,
+    `${T}/kids/*/teams/**`,
+    `${M}/features/schedules/**`,
+    `${API}/routes/{schedules,team-schedule,child-schedule}.ts`,
+    `${Q}/schedules.ts`,
+    "packages/contracts/src/api/schedules.ts",
+    "packages/domain/src/schedule.ts",
+    `${MIG}/*_{67,68,69}_*.sql`,
+  ),
+  // chat (012)
+  ...rules(
+    area("chat"),
+    "team chat",
+    `${T}/chat/**`,
+    `${ADMIN}/**/teams/*/chat.tsx`,
+    `${T}/activity/chat-{room,report}/**`,
+    `${M}/features/chat/**`,
+    `${API}/routes/{chat,chat-live,chat-reports}.ts`,
+    `${API}/live/**`,
+    `${Q}/{chat,chat-cursor}.ts`,
+    "packages/contracts/src/api/chat.ts",
+    "packages/domain/src/chat.ts",
+    `${MIG}/*_{70,71,72,73}_*.sql`,
+  ),
+  // rosters (010)
+  ...rules(
+    area("rosters"),
+    "team rosters",
+    `${ADMIN}/**/teams/*/add-players.tsx`,
+    `${M}/features/rosters/**`,
+    `${API}/routes/rosters.ts`,
+    `${Q}/{rosters,rosterCounts}.ts`,
+    "packages/contracts/src/api/rosters.ts",
+    `${MIG}/*_{64,65,66}_*.sql`,
+  ),
+  // registration (009)
+  ...rules(
+    area("registration"),
+    "season registration",
+    `${ADMIN}/*/seasons/*/registration{.tsx,s/**}`,
+    `${T}/kids/sign-up/**`,
+    `${M}/features/registration/**`,
+    `${API}/routes/registrations.ts`,
+    `${Q}/registrations.ts`,
+    "packages/contracts/src/api/registrations.ts",
+    "packages/domain/src/registration.ts",
+    `${MIG}/*_{61,62,63}_*.sql`,
+  ),
+  // staff (006 staff and roles, 007 office)
+  ...rules(
+    area("staff"),
+    "staff, roles and office",
+    `${ADMIN}/**/teams/*/add-staff.tsx`,
+    `${ADMIN}/*/staff/**`,
+    `${M}/features/staff/**`,
+    `${API}/routes/staff.ts`,
+    `${Q}/staff.ts`,
+    "packages/contracts/src/api/staff.ts",
+    "packages/domain/src/staff.ts",
+    `${MIG}/*_{36,37,40,42,43,44,45,47,48,49,50,51,52,53}_*.sql`,
+  ),
+  // teams (005)
+  ...rules(
+    area("teams"),
+    "teams (the rest of the team screens under a division)",
+    `${ADMIN}/*/seasons/*/divisions/*/teams/**`,
+    `${M}/features/teams/**`,
+    `${API}/routes/teams.ts`,
+    `${Q}/teams.ts`,
+    "packages/domain/src/team.ts",
+    `${MIG}/*_{30,31,32,33,34,35}_*.sql`,
+  ),
+  // seasons (004)
+  ...rules(
+    area("seasons"),
+    "seasons and divisions (the rest of the season tree)",
+    `${ADMIN}/*/seasons/**`,
+    `${M}/features/seasons/**`,
+    `${API}/routes/seasons.ts`,
+    `${Q}/seasons.ts`,
+    "packages/contracts/src/api/seasons.ts",
+    "packages/domain/src/season.ts",
+    `${MIG}/*_{24,25,26,27,28,29}_*.sql`,
+  ),
+  // coach (the coach's teams tab)
+  ...rules(
+    area("coach"),
+    "coach tab (the rest of the teams tab; its layout is navigation)",
+    `${T}/teams/**`,
+    `${M}/features/coach/**`,
+    `${API}/routes/coach.ts`,
+    `${Q}/coach.ts`,
+  ),
+  // league (008 standalone orgs, 008b league admin). LeaguePage sits in features/admin, so it must precede `admin`.
+  ...rules(
+    area("league"),
+    "league admin and standalone organisations",
+    `${ADMIN}/league/**`,
+    `${M}/features/admin/{LeaguePage,useLeagueQueries}.*`,
+    `${API}/routes/leagues.ts`,
+    `${Q}/leagues.ts`,
+    "packages/contracts/src/api/leagues.ts",
+    "packages/domain/src/leagueActivity.ts",
+    `${MIG}/*_{56,57,58,59,60}_*.sql`,
+  ),
+  ...rules(area("admin-mfa"), "MFA elsewhere (007)", `${MIG}/*_55_*.sql`),
+
+  // ---- 6. 001-002 areas ----
+  // guardian-invites and guardians: their screens sit in the kids tree, so they come before kids
+  ...rules(
+    area("guardian-invites"),
+    "inviting and accepting guardians",
+    `${T}/kids/*/confirm/**`,
+    `${T}/kids/*/invite.tsx`,
+    `${M}/app/invite/**`,
+    `${M}/features/invites/**`,
+    `${API}/routes/invites.ts`,
+    `${Q}/invites.ts`,
+    "packages/contracts/src/api/invites.ts",
+    `${MIG}/*_{04,11}_*.sql`,
+  ),
+  ...rules(
+    area("guardians"),
+    "remove, hand off, leave",
+    `${T}/kids/*/{hand-off,remove}.tsx`,
+    `${M}/features/guardians/**`,
+    `${API}/routes/guardians.ts`,
+    `${Q}/guardians.ts`,
+    "packages/contracts/src/api/guardians.ts",
+    `${MIG}/*_12_*.sql`,
+  ),
+  // admin-mfa is listed before admin: its screens sit in features/admin
+  ...rules(
+    area("admin-mfa"),
+    "admin second step (passkey, authenticator app)",
+    `${M}/mfa/**`,
+    `${M}/features/admin/{MfaCheck,MfaSetup,TotpSetup,AdminGate,gateState}.*`,
+    `${API}/mfa/**`,
+    `${API}/routes/mfa.ts`,
+    `${Q}/mfa.ts`,
+    "packages/contracts/src/api/mfa.ts",
+    "packages/test-authenticator/**",
+    `${MIG}/*_{16,22}_*.sql`,
+  ),
+  ...rules(
+    area("admin"),
+    "organisation admin",
+    `${ADMIN}/**`,
+    `${M}/app/admin-invite/**`,
+    `${M}/features/admin/**`,
+    `${API}/routes/{admin,admin-invites}.ts`,
+    `${Q}/admin.ts`,
+    `${API}/{admin,operator}/**`,
+    "packages/contracts/src/api/admin.ts",
+    "packages/domain/src/orgActivity.ts",
+    `${MIG}/*_{15,21,23}_*.sql`,
+  ),
+  ...rules(
+    area("notices"),
+    "activity tab, account tab, notices and push",
+    `${T}/{activity,account}/**`,
+    `${M}/features/notices/**`,
+    `${M}/push/**`,
+    `${API}/push/**`,
+    `${API}/routes/{notices,activity,push-registrations}.ts`,
+    `${Q}/{notices,activity}.ts`,
+    "packages/contracts/src/{push.ts,api/notices.ts,api/push-registrations.ts}",
+    "packages/domain/src/activity.ts",
+    `${MIG}/*_{05,17}_*.sql`,
+  ),
+  ...rules(
+    area("kids"),
+    "children",
+    `${T}/kids/**`,
+    `${M}/features/children/**`,
+    `${API}/routes/children.ts`,
+    `${Q}/children.ts`,
+    "packages/contracts/src/api/children.ts",
+    "packages/domain/src/{dob,relationship}.ts",
+    `${MIG}/*_03_*.sql`,
+  ),
+  ...rules(
+    area("auth"),
+    "sign-in, onboarding, lock screen, links, templates",
+    `${M}/app/{(auth),(onboarding),auth}/**`,
+    `${M}/auth/**`,
+    `${M}/onboarding/**`,
+    `${M}/lock/**`,
+    `${API}/routes/{me,links,health}.ts`,
+    `${Q}/me.ts`,
+    `${API}/links/**`,
+    "packages/contracts/src/api/{account,health}.ts",
+    "packages/domain/src/phone.ts",
+    "supabase/templates/**",
+  ),
+];
+
+/** The target of the first rule matching `path`, or undefined when nobody claimed it. */
+export function classify(path: string): Target | undefined {
+  for (const r of RULES) if (matchGlob(r.glob, path)) return r.to;
+  return undefined;
+}

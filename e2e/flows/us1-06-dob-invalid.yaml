@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-6] a date of birth of 19 or older, or in the future, is refused"
-tags: [us1]
+tags: [kids]
 ---
 # RUNNER: seed adult EMAIL with profile Alice Rivera and NO children via the API.
 # Fixed dates that stay invalid whenever the suite runs: 2000-01-01 is always 19+ before 2029; 2099-01-01 is always future.

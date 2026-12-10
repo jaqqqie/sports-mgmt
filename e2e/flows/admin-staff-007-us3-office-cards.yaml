@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US3-1..4] the Staff page shows one card per staff role: Registrars, Treasurers and Coaches, each person once, with what else they are"
-tags: [admin, staff, office, us3]
+tags: [staff]
 ---
 # Covers: [US3-1] By role lists the Registrars card (Priya Natarajan "Also a coach"; Jordan Ellis "invite pending"), the Treasurers card (Tom Becker "Treasurer") and the Coaches card, in that order, each titled with the role's plural
 #   label; [US3-2] Priya's row in Coaches reads "Assistant, K–2nd Navy · also registrar"; [US3-3] a person row opens the staff member page with a card per role; [US3-4] By team still lists coaches only.

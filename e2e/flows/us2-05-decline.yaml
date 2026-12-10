@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-5] decline an invite: closed, inviter notified, no access"
-tags: [us2]
+tags: [guardian-invites, notices]
 ---
 # RUNNER: seed Alice (managing, Sam) and a pending invite; INVITE_URL = custom-scheme link; EMAIL = fresh invitee.
 # RUNNER: session link for $EMAIL -> SESSION_LINK

@@ -3,8 +3,11 @@
 # all call this — never a stack-specific command directly — so "is it green?"
 # has exactly one answer.
 #
-#   scripts/verify                 full check: everything, incl. DB tests, API integration, e2e core set. The only green.
-#   scripts/verify --e2e-all       full check with every e2e flow on both phones (~2 h): before a release.
+#   scripts/verify                 the PR check, and the only green: non-phone checks (static, unit, build, DB tests, API
+#                                  integration) + the phone tests chosen from this branch's changes vs origin/main + the 3 core
+#                                  journeys (e2e/selection/cli.ts select). Only docs/specs/tooling/tests changed: no phone tests.
+#   scripts/verify --all           the release check: everything with every phone test in every setup (about 6 h).
+#   scripts/verify --e2e-all       deprecated alias of --all.
 #   scripts/verify --flows a,b     while building: only the e2e flows whose name contains a or b, on the
 #                                  iPhone 15 (DB reset, warm build, no retry, no Turbo cache). Never green.
 #   scripts/verify --quick         the working check: static checks, typecheck, unit tests; pgTAP if the
@@ -14,7 +17,7 @@
 # Needs Docker: pgTAP, db lint/advisors, API integration, e2e (full always; quick only if already running).
 # Needs Xcode + Maestro: e2e (full). Exit 0 = green. Non-zero = red; failures go to stderr.
 # Env: VERIFY_E2E=0 skips e2e (exit 4: NOT green). VERIFY_FORCE=1 bypasses the Turbo cache.
-# E2E core set (user decision 2026-11-29): every flow on iPhone 15 + an SE smoke set + dark/largest-text/iPad.
+# Full runs print "verify: == <step> (HH:MM:SS)" on stderr before each step. Selection rules: specs/003-precise-testing/contracts/tooling.md.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -129,6 +132,9 @@ fast() {
   if [[ ${#sql[@]} -gt 0 ]]; then
     scripts/checks/sql-static.sh supabase/migrations/*.sql
   fi
+  local existing=()
+  for f in "$@"; do [[ -f "$f" ]] && existing+=("${f#"$ROOT"/}"); done   # repo-relative: the hook passes absolute paths
+  if [[ ${#existing[@]} -gt 0 ]]; then node e2e/selection/cli.ts check-files "${existing[@]}"; fi
 }
 
 static_checks() {
@@ -141,6 +147,7 @@ static_checks() {
   scripts/checks/no-timestamptz-param.sh   # timestamps go to postgres.js as text, or microseconds are lost (011 retro)
   scripts/checks/test-emails.sh
   pnpm --filter @sm/e2e e2e:validate   # flow/plan consistency, and each flow signs in the right way (REAL_SIGN_IN)
+  node e2e/selection/cli.ts check      # every changed-file path maps to flows, every flow is tagged (003)
 }
 
 # The schema lint reads the catalog, not data, so it runs even when pgTAP is skipped for leftover data or a running integration
@@ -190,6 +197,45 @@ quick() {
   fi
 }
 
+step() { echo "verify: == $1 ($(date +%H:%M:%S))" >&2; }
+
+# The e2e step of a full run. --all (E2E_ALL=1): every flow in every pass, no selection. Plain: the phone tests that the
+# branch's changes call for (e2e/selection/cli.ts select; its report goes to stderr, four KEY=VALUE lines to stdout).
+# VERIFY_DRY_E2E=1 prints the turbo command instead of running it.
+e2e_run() {
+  local force=(); [[ "${VERIFY_FORCE:-0}" == 1 ]] && force=(--force)
+  if [[ "${VERIFY_DRY_E2E:-0}" == 1 ]]; then echo "would run: $* turbo e2e:ios"
+  else env "$@" node_modules/.bin/turbo run e2e:ios --output-logs=errors-only ${force[@]+"${force[@]}"}; fi
+}
+e2e_dispatch() {
+  # A selection left exported in the caller's shell must never narrow a run: --all would report green on a subset.
+  unset E2E_FLOWS E2E_PASSES E2E_MODE
+  if [[ "${E2E_ALL:-0}" == 1 ]]; then
+    e2e_run E2E_ALL=1
+    return
+  fi
+  unset E2E_ALL E2E_FLOWS E2E_PASSES E2E_MODE
+  local out line mode="" flows="" passes="" cold=0
+  out=$(node e2e/selection/cli.ts select) || die "e2e/selection/cli.ts select failed: not running the phone tests silently"
+  while IFS= read -r line; do
+    case "$line" in
+      E2E_MODE=*) mode=${line#*=} ;;
+      E2E_FLOWS=*) flows=${line#*=} ;;
+      E2E_PASSES=*) passes=${line#*=} ;;
+      E2E_COLD=*) cold=${line#*=} ;;
+    esac
+  done <<< "$out"
+  [[ "$cold" == 1 ]] && echo "verify: cold build adds about 6 min; not counted against the PR target" >&2
+  case "$mode" in
+    none) echo "verify: no phone tests (only docs/specs/tooling/tests changed)" >&2 ;;
+    selected)
+      [[ -n "$flows" && -n "$passes" ]] || die "select returned mode selected without flows or passes"
+      e2e_run E2E_MODE=selected "E2E_FLOWS=$flows" "E2E_PASSES=$passes" ;;
+    shared) e2e_run E2E_MODE=shared E2E_PASSES=light-iphone15,dark-iphone15 ;;
+    *) die "e2e/selection/cli.ts select printed no valid E2E_MODE (got '$mode')" ;;
+  esac
+}
+
 full() {
   guard_cases
   have_deps
@@ -198,18 +244,27 @@ full() {
   load_note start
   no_stage4_markers
   docker_up || die "Docker daemon not running — start Docker Desktop (open -a Docker). Full verify needs the local Supabase stack."
+  step static
   static_checks
+  step turbo
   turbo typecheck lint test:unit build
+  step release-bundle
   turbo @sm/mobile#check:release-bundle   # no e2e shortcut or soft authenticator in a release bundle (FR-001)
   # stdout carries keys and the DB password when not a TTY (spike S1): never let it reach logs.
+  step stack
   templates_fresh
   db_up || "${SB_START[@]}" >/dev/null
+  step db-reset
   pnpm exec supabase db reset            # re-applies migrations + seed.sql; wipes local data
   # Lint and advisors run before pgTAP, while the DB holds only the migrations (production's shape):
   # pgTAP leaves its helper schemas (`tests`, `test_overrides`) behind, and those are not ours to lint.
+  step db-lint
   pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
+  step advisors
   pnpm exec supabase db advisors --type security --fail-on warn
+  step pgtap
   pnpm exec supabase test db
+  step integration
   # A red run ends with the failing files in plain text: the no-timing-reruns rule re-runs exactly these, and the
   # log's colour codes broke a hand-written grep that then re-ran the whole suite (010 retro).
   local ilog; ilog=$(mktemp -t verify-integration.XXXXXX)
@@ -221,7 +276,8 @@ full() {
   # Leave the stack seeded and clean.
   pnpm exec supabase db reset >/dev/null
   if [[ "${VERIFY_E2E:-1}" == 1 ]]; then
-    turbo e2e:ios                        # cached on mobile/api/db/e2e inputs (decision D2)
+    step e2e
+    e2e_dispatch                         # cached on mobile/api/db/e2e inputs (decision D2)
     pnpm exec supabase db reset >/dev/null
   else
     echo "verify: e2e skipped (VERIFY_E2E=0) — this run is NOT green" >&2
@@ -259,7 +315,9 @@ case "${1:-}" in
   --fast) shift; fast "$@" ;;
   --quick) quick ;;
   "") full ;;
-  --e2e-all) export E2E_ALL=1; full ;;
+  --all) export E2E_ALL=1; full ;;
+  --e2e-all) echo "verify: --e2e-all is deprecated: use --all" >&2; export E2E_ALL=1; full ;;
+  --e2e-plan) have_deps; node_matches; VERIFY_DRY_E2E=1 e2e_dispatch ;;   # undocumented test seam: prints what the e2e step would run; never runs it
   --flows) shift; flows "${1:-}" ;;
   *) echo "verify: unknown option '$1'" >&2; exit 2 ;;
 esac

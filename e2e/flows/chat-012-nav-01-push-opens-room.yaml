@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-AS8, nav] a chat push opens the room at that post, and Back returns to the Chat root"
-tags: [chat, nav, us1]
+tags: [chat, navigation, notices]
 ---
 # Covers: [US1-AS8] tapping a chat push ({ v: 1, chatPostId } under "body", e2e/payloads/push-chat.apns) opens the room at that post, with the stack [Chat root, room]; Back returns to the Chat root, not to Kids.
 #   The notification permission comes from the Chat tab's guardian ask: "Allow" there brings iOS's own dialog. The simulator cannot register for Expo push (no projectId), so the ask may end in its error line; the flow

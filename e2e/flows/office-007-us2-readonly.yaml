@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-1..4, FR-004, FR-005, SC-003] a registrar sets up the second step, sees the club's seasons read-only, and finds no staff, activity or write controls"
-tags: [admin, staff, office, us2]
+tags: [staff]
 ---
 # Covers: [US2-1] a registrar opens Admin, sets up the second sign-in step (no admin-updates ask) and lands on the org page with the Seasons card only: no Staff row, Admins, Activity or backup-admin cards; [US2-2] the Seasons card has no
 #   New season button and its season rows open the season page, which has no add-division, edit, archive or delete controls; [US2-3] a division page has no add-team or edit controls and a team page has no Coaches card and no Edit

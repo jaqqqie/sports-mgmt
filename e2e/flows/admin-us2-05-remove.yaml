@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-5] an MFA-checked admin removes another admin: the removed admin loses access at once and is notified"
-tags: [admin, us2]
+tags: [admin, notices]
 ---
 # Covers: [US2-5] Hal removes Ida after confirming; Ida loses admin access at once (also on her other sessions) and is
 #   told who removed her; the remaining admin sees the change in Activity.

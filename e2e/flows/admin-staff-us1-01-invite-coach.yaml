@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-1..7, SC-001] an admin invites a coach from the Staff page, shares the link, the invitee accepts, the admin confirms and the coach has a Teams tab"
-tags: [admin, staff, us1]
+tags: [staff]
 ---
 # Covers: [US1-1..7] Invite staff step 1 ("What will they do?": Admin and Coach, each with its description) and step 2 (name, email, season, team with "No coach", As); Create invite link opens the
 #   share sheet (dragged down, as 001) and the Staff page shows "Invited Ashley Moore." and the row "Ashley Moore · invite pending · 3rd–4th White"; Share again + Copy link; the invitee opens the link on

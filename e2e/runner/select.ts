@@ -29,7 +29,8 @@ export type PassKind = "main" | "se" | "a11y" | "ipad";
 export function selectFlows(
   kind: PassKind,
   files: string[],
-  o: { only?: string[] | undefined; all?: boolean } = {},
+  o: { only?: string[] | undefined; all?: boolean | undefined } = {},
+  pendingRe: RegExp = PENDING,
 ): string[] {
   const named = (f: string) => !o.only || o.only.some((w) => f.includes(w));
   const base =
@@ -47,7 +48,82 @@ export function selectFlows(
     (f) =>
       f.endsWith(".yaml") &&
       !f.startsWith("_") &&
-      (base.test(f) || (pending && PENDING.test(f))) &&
+      (base.test(f) || (pending && pendingRe.test(f))) &&
       named(f),
   );
+}
+
+export interface Pass {
+  id: string;
+  device: string;
+  appearance: "light" | "dark";
+  contentSize: string;
+  kind: PassKind;
+}
+
+/** The five simulator passes, in run order (plain data; run.ts boots the devices). */
+export const ALL_PASSES: Pass[] = [
+  {
+    id: "light-iphone15",
+    device: "iPhone 15",
+    appearance: "light",
+    contentSize: "large",
+    kind: "main",
+  },
+  {
+    id: "light-se",
+    device: "iPhone SE (3rd generation)",
+    appearance: "light",
+    contentSize: "large",
+    kind: "se",
+  },
+  {
+    id: "dark-iphone15",
+    device: "iPhone 15",
+    appearance: "dark",
+    contentSize: "large",
+    kind: "a11y",
+  },
+  {
+    id: "xxxl-se",
+    device: "iPhone SE (3rd generation)",
+    appearance: "light",
+    contentSize: "accessibility-extra-extra-extra-large",
+    kind: "a11y",
+  },
+  { id: "ipad", device: "iPad (A16)", appearance: "light", contentSize: "large", kind: "ipad" },
+];
+
+/** The first pass (in `ALL_PASSES` order) that runs this flow (base or `.yaml` name). */
+export function firstPassOf(flow: string): string {
+  const file = flow.endsWith(".yaml") ? flow : `${flow}.yaml`;
+  const p = ALL_PASSES.find((x) => selectFlows(x.kind, [file], { all: true }).length > 0);
+  return (p ?? (ALL_PASSES[0] as Pass)).id;
+}
+
+/**
+ * The runs (pass + `.yaml` flow names) for a selection. `env.flows`: exact base names (E2E_FLOWS); each
+ * pass then keeps only those of its flows, and a named flow also runs when it matches `pending`.
+ * Passes with no flow are omitted; no runs at all gives `[]`.
+ */
+export function selectRuns(
+  allFlows: string[],
+  passes: Pass[],
+  env: {
+    flows?: string[] | undefined;
+    passes?: string[] | undefined;
+    only?: string[] | undefined;
+    all?: boolean | undefined;
+  },
+  pending: RegExp = PENDING,
+): { pass: string; flows: string[] }[] {
+  const names = env.flows ? new Set(env.flows.map((n) => `${n}.yaml`)) : undefined;
+  const only = names ? [...names] : env.only;
+  return passes
+    .filter((p) => !env.passes || env.passes.includes(p.id))
+    .map((p) => {
+      const sel = selectFlows(p.kind, allFlows, { only, all: env.all }, pending);
+      return { pass: p.id, flows: names ? sel.filter((f) => names.has(f)) : sel };
+    })
+    .filter((r) => r.flows.length > 0);
 }

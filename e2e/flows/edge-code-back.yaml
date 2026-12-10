@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-1] Back from the code screen returns to the email screen with the email kept"
-tags: [us1, edge]
+tags: [auth]
 ---
 # RUNNER: env EMAIL = fresh address. Stops after one code request: no second request (60 s per-address limit).
 - launchApp:

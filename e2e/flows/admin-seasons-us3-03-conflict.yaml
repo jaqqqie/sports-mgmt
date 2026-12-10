@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US3-6, FR-014] a stale save is refused with who changed it, and nothing is overwritten"
-tags: [admin, seasons, us3, edge]
+tags: [seasons]
 ---
 # Covers: [US3-6, FR-014] Hal has Edit season open; Ida saves a change to the season; Hal's save is refused with "Ida Admin changed this a
 #   moment ago. Here's what's saved now." and the form shows what is saved; the same for a division Hal has open (the 5th).

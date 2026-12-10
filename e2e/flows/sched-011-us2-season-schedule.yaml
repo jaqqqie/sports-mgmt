@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-AS1..AS4] an admin reads the season schedule, filters by division and team, opens an event and comes Back to the same filters"
-tags: [schedules, us2]
+tags: [schedules]
 ---
 # Covers: [US2-AS1] the season page's Schedule card: "3 events to come · 1 cancelled" and See schedule; [US2-AS2] the view "Fall 2027 schedule" lists every team's events, including the cancelled one ("Cancelled · Lightning");
 #   [US2-AS3] the division filter (All divisions, then 3rd–4th) hides K–2nd Navy's game, the team filter ("All 3 teams", then one team) hides Gold's practice, and the counts follow the filters;
