@@ -1,3 +1,4 @@
+// areas: staff
 /**
  * [US2-3, US2-4, FR-017, FR-022] Changing a coach's position: POST .../teams/:teamId/staff/:assignmentId/position.
  * Tests-first: routes/staff.ts and migrations 36-46 do not exist yet. Contract: contracts/api.md "Staff routes" and

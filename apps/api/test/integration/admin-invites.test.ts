@@ -1,3 +1,4 @@
+// areas: admin, guardian-invites, admin-mfa
 /**
  * Admin invites: the invitee side and the admin's side of creating and confirming (FR-013..FR-018, US1-1, US1-2,
  * US2-1..US2-4). Tests-first: routes/admin-invites.ts, routes/admin.ts and the 002 migrations do not exist yet.

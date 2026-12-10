@@ -1,3 +1,4 @@
+// areas: registration, seasons
 /**
  * [FR-008, SC-005, research R9] Two guardians tap Register for the same child at the same moment, fifty times: exactly one 201 and one 409
  * `already_registered` each time, never a 500 from the unique index; one audit entry and one notice per winner. And the other race the lock order

@@ -1,3 +1,4 @@
+// areas: rosters, registration, teams
 /**
  * [US5-AS1..AS6, FR-006, FR-007, FR-008, FR-009, FR-017, SC-006] Rosters stay consistent. Withdrawing, removing and moving a registration to another division
  * end its team spot in the same change, with 009's single audit entry and single notice (no second entry, no roster notice, FR-017); a team with players

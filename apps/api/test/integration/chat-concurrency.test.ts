@@ -1,3 +1,4 @@
+// areas: chat
 /**
  * [orchestrator, API-B finding] Concurrent sends: ten parallel sends by one adult to one room, distinct post ids. Every one is 201; the
  * sequence numbers are distinct and the room holds exactly those posts. A 500 here is a lock, deadlock or unmapped SQLSTATE.

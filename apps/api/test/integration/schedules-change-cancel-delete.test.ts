@@ -1,3 +1,4 @@
+// areas: schedules
 /**
  * [US3, FR-005, FR-006, FR-007, FR-013, FR-014, FR-015, ADR 0014] An admin changes, cancels and deletes an event: versions and the
  * `EventVersionResponse`, the 204, `event_ended` / `event_cancelled` / `team_archived` / `season_archived`, 410 for an event on another team

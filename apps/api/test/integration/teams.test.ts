@@ -1,3 +1,4 @@
+// areas: teams
 /**
  * [US1] Add the season's teams to its divisions (spec US1-1..5, FR-001, FR-002, FR-005, FR-009; contracts/api.md "Teams",
  * "Order of refusals on team routes", "Shared shapes"; plan "Testing strategy" > API > teams.test.ts).

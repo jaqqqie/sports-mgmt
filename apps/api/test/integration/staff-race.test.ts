@@ -1,3 +1,4 @@
+// areas: staff
 /**
  * [SC-007, FR-011, FR-022] A team never has two head coaches, including under concurrent changes: 20 rounds of two
  * admins racing for one head slot, by position change (same expected head) and by assignment (team with no head).

@@ -1,3 +1,4 @@
+// areas: rosters, coach
 /**
  * [US3-AS1..AS4, FR-010, FR-012, SC-005] The coach's roster: GET /v1/teams/:teamId gains `roster` (null when the caller holds no own_team_rosters.read on the team).
  * Each row is exactly firstName, lastName, grade, ageOnAsOf: no birth date, no "Outside range", no registration details, no guardian, no child or registration id,

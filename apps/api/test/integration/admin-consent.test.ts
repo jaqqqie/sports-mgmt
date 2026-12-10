@@ -1,3 +1,4 @@
+// areas: notices
 /**
  * Admin notices are pushed only under their own consent (FR-020, Principle VII, contracts/push.md). The guardian
  * "yes" never lets an admin notice through and the reverse; the latest answer for the purpose wins. Tests-first:

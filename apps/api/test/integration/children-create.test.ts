@@ -1,3 +1,4 @@
+// areas: kids, guardian-invites, guardians
 /**
  * T037 children (FR-007..FR-010, FR-013, FR-020, FR-033, US1-5, US1-6). Tests-first: `./setup.js` and the routes do not exist yet.
  */

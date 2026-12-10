@@ -1,3 +1,4 @@
+// areas: seasons
 /**
  * SC-004 / FR-012 / FR-013: every season and division change produces exactly one audit entry and exactly one line in the
  * org's activity, worded as in contracts/api.md "Wording", and NO notice and NO push (setup edits are not pushed).

@@ -1,3 +1,4 @@
+// areas: admin, admin-mfa, seasons, teams, staff, coach
 /**
  * [SC-004, FR-007, FR-009, US3-5] A coach reads and changes nothing outside FR-009: not the org page, not a season, a team,
  * the staff list, an invite, the activity, MFA status, nor any other team, including other teams of their own org.

@@ -1,3 +1,4 @@
+// areas: admin, admin-mfa, seasons, teams, staff, coach
 /**
  * SC-005 / FR-006 / US1-3 / US2-8: no admin action and no admin read succeeds without a passed MFA check, in 100% of
  * the attempts, including direct calls to the service. Table-driven: every admin route x every way a check can be

@@ -1,3 +1,4 @@
+// areas: staff, coach
 /**
  * [US2-5, US2-6, FR-017, FR-022] Remove from a team (POST .../staff/:assignmentId/remove), remove from staff
  * (POST .../memberships/:membershipId/remove-from-staff) and the person page (GET .../people/:adultId).

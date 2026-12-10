@@ -9,6 +9,8 @@ import { check, checkFiles } from "./check.ts";
 import { readFlows } from "./flows.ts";
 import { allFiles, baseRef, changedFiles, diffU0, shortSha, showAt } from "./git.ts";
 import { buildImporters } from "./imports.ts";
+import { selectInteg } from "./integ.ts";
+import { readIntegFiles } from "./integfiles.ts";
 import { plansHunks } from "./plans.ts";
 import { select } from "./select.ts";
 
@@ -36,13 +38,15 @@ function runSelect(args: string[]): number {
         oldLines: (f) => showAt(ROOT, ref, f)?.split("\n"),
       })
     : [];
+  const importers = buildImporters(ROOT, allFiles(ROOT));
   const sel = select({
     changed,
     flows: flows.map((f) => ({ ...f, tags: f.tags ?? [] })),
     libs,
     plansHunks: hunks,
-    importers: buildImporters(ROOT, allFiles(ROOT)),
+    importers,
   });
+  const integ = selectInteg({ changed, files: readIntegFiles(ROOT), importers });
   const cold = !existsSync(join(ROOT, ".e2e/derived")) || changed.some((p) => NATIVE.test(p));
   const head = `verify: phone tests: base ${base ?? "origin/main"}@${shortSha(ROOT, ref)}, ${changed.length} changed files`;
   const tail =
@@ -54,10 +58,15 @@ function runSelect(args: string[]): number {
       ? `${head}\n  ${sel.report}`
       : `${head}\n${sel.report.startsWith("  ") ? sel.report : `  ${sel.report}`}${tail}`,
   );
+  console.error(
+    `verify: integration tests: ${integ.mode === "none" ? "" : `${integ.mode}\n`}${integ.mode === "none" ? integ.report : integ.report.startsWith("  ") ? integ.report : `  ${integ.report}`}`,
+  );
   console.log(`E2E_MODE=${sel.mode}`);
   console.log(`E2E_FLOWS=${sel.flows.join(",")}`);
   console.log(`E2E_PASSES=${sel.passes.join(",")}`);
   console.log(`E2E_COLD=${cold ? 1 : 0}`);
+  console.log(`INTEG_MODE=${integ.mode}`);
+  console.log(`INTEG_FILES=${integ.files.join(",")}`);
   return 0;
 }
 

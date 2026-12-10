@@ -1,3 +1,4 @@
+// areas: auth, kids, guardian-invites, guardians, notices
 /**
  * T058 SC-003 and sign-out everywhere (FR-021, FR-005, US3-2). Tests-first: `./setup.js` and the routes do not exist yet.
  */

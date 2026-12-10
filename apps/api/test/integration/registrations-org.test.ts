@@ -1,3 +1,4 @@
+// areas: registration
 /**
  * [US2-AS1..AS6, FR-011..FR-015, FR-020] What the org sees and does: the Registrations list, one registration, place and move, the division and season
  * refusals (spec FR-012, FR-013, FR-014, FR-015, SC-004; contracts/api.md `SeasonRegistrationsResponse`, `RegistrationDetail`, `PlaceRegistrationRequest`, "Errors";

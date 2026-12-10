@@ -1,3 +1,4 @@
+// areas: admin
 /**
  * [US1-7, T062-G1] The invite lifecycle on an org-wide registrar invite (Jordan Ellis in `officeWorld`): revoke (204, one audit entry,
  * "cancelled the registrar invite for Jordan Ellis"), share again (the old link dies), accept then decline, and an invite that has expired.

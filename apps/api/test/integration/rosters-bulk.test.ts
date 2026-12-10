@@ -1,3 +1,4 @@
+// areas: rosters
 /**
  * [FR-003, US1-AS3, US1-AS4, US1-AS6] Add players is all or nothing: one bad row anywhere (stale, ended, wrong division, unknown, another org's) leaves
  * the whole save unwritten (no spot, no audit entry, no notice, no version change); a good save reports what it did per row (`result`), writes one entry per

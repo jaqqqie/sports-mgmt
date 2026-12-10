@@ -1,3 +1,4 @@
+// areas: schedules, coach
 /**
  * [US4, FR-008, FR-010, FR-011, SC-002, SC-005, R20, R24] Coaches. Luis (head of Navy) adds, changes, cancels and deletes practices,
  * including ones the org added, and may do nothing to a game (404 even with a stale version: the check comes before the version);

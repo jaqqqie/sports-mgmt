@@ -1,3 +1,4 @@
+// areas: schedules
 /**
  * [US5, US6-5, FR-009, FR-011, SC-005] The guardian's side: the Next boxes (`next`, `nextOpen` with a cancelled first event, `hasPast`),
  * the child's team schedule and event (no History, no audience, every `can` false), another team, another family, a child taken off the

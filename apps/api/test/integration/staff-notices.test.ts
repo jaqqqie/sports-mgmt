@@ -1,3 +1,4 @@
+// areas: staff, notices
 /**
  * [FR-025, Q2, D19, Principle VII, ADR 0009] The coach concerned is told in the Activity tab, and by push under the
  * separate `staff_notices` consent. Table-driven over the six kinds: the notice (kind, audience subject, params,

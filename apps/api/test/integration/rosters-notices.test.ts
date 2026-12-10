@@ -1,3 +1,4 @@
+// areas: rosters, notices
 /**
  * [FR-015, FR-016, FR-017, SC-006, US1-AS3..5, US4-AS2] Each put-on, move and take-off writes exactly one audit entry, one org activity line, one line in the
  * child's activity and one notice to every guardian of the child except the one who acted; no notice to a coach or an admin; push carries no names.

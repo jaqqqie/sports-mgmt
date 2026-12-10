@@ -1,3 +1,4 @@
+// areas: seasons
 /**
  * [US1] Set up a season and its divisions, over HTTP (004 contracts/api.md; spec US1-1..7, FR-001..FR-003, FR-006..FR-009,
  * Edge Cases). Tests-first: the season routes and migrations 24-29 do not exist yet, so every call here is 404 today.

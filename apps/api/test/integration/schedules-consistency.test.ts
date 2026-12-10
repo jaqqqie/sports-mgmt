@@ -1,3 +1,4 @@
+// areas: schedules, teams, seasons
 /**
  * [US6, FR-012, US6-4, US6-5] Schedules stay consistent when teams and seasons change:
  *  - move and archive with a non-cancelled event to come: 409 `team_has_events` with `eventCount` (the non-cancelled ones to come), after

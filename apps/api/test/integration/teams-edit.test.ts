@@ -1,3 +1,4 @@
+// areas: teams
 /**
  * [US2] Rename, move, archive, restore or delete a team (spec US2-1..7, FR-003, FR-004, FR-010, FR-012; contracts/api.md
  * "Teams" routes, "Errors", "Order of refusals on team routes"; data-model 5.3 and 6.2). Tests-first: the team routes and

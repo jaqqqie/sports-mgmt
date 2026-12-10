@@ -1,3 +1,4 @@
+// areas: teams, seasons
 /**
  * [SC-005, FR-010, FR-011] Every team change produces exactly one audit entry and exactly one line in the org's activity,
  * worded as in contracts/api.md "Wording" (spec FR-011 with the full actor name, "Changed after approval" SI-1), and NO

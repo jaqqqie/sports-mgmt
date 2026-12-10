@@ -1,3 +1,4 @@
+// areas: kids, guardian-invites, guardians, notices
 /**
  * T060 SC-005: every FR-024 event produces exactly one audit entry, a notice to every intended recipient (and no one else),
  * and exactly one fake push per notice for each recipient phone. Table-driven over data-model §3.13.

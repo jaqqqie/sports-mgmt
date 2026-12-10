@@ -1,3 +1,4 @@
+// areas: admin, staff
 /**
  * SC-004 / FR-023 / US2-8 over HTTP: three orgs in two leagues (O1 and O2 share a league), an adult who is both an admin
  * and a guardian, a removed admin who still has a fresh check, pending and awaiting invitees. No persona reads or

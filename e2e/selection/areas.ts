@@ -51,6 +51,16 @@ export const CORE: string[] = [
   "admin-us2-02-accept-confirm",
 ];
 
+/** The API integration files that run with every selected integration choice (spec 003b D3, FR-009): base names. */
+export const INTEG_CORE: string[] = [
+  "org-isolation",
+  "league-isolation",
+  "coach-isolation",
+  "access-after-removal",
+  "sc005-admin-gate",
+  "role-as-data",
+];
+
 const area = (...areas: Area[]): Target => ({ areas });
 const M = "apps/mobile/src";
 const T = `${M}/app/(tabs)`;

@@ -1,3 +1,4 @@
+// areas: notices
 /** POST /v1/consent (FR-034, Principle VII): the pre-prompt "no" is recorded without a push token. */
 import { PUSH_CONSENT_WORDING_VERSION } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

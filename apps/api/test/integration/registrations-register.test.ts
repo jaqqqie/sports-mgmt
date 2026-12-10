@@ -1,3 +1,4 @@
+// areas: registration
 /**
  * [US1-AS2..AS9, US3-AS4] The link page and registering a child (spec FR-004..FR-009, FR-016, FR-018, FR-020, FR-022; contracts/api.md "Guardian side",
  * `RegistrationLinkPage`, `RegisterRequest`, `ChildRegistrationsResponse`, "Errors"; data-model §3.3, §3.5; ADR 0014 replay).

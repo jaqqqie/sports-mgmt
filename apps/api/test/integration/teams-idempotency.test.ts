@@ -1,3 +1,4 @@
+// areas: teams, seasons
 /**
  * [US1 edge, spec Edge Cases "Retry after a lost connection", FR-012, ADR 0014] Adding a team, or creating a season with
  * teams, can be retried with the same id without making duplicates: 201 first, 200 on a replay with the page as it is now

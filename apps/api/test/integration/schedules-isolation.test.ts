@@ -1,3 +1,4 @@
+// areas: schedules, coach
 /**
  * [SC-005, FR-008..FR-011, Principles I, II, V] Isolation across three orgs: the Chargers (hal) and the Mustangs (dana) in one league
  * (the Mustangs joined hal's league with `setOrgLeague`), and standalone Wimberley (pia). 0 events outside FR-008..FR-011 on every

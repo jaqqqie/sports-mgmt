@@ -1,3 +1,4 @@
+// areas: guardians, kids
 /**
  * T058 remove, leave, hand-off (FR-014, FR-021, FR-022, FR-025, US3-1..US3-7). Tests-first: `./setup.js` and the routes do not exist yet.
  */

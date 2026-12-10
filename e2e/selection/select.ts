@@ -34,6 +34,33 @@ function passesOf(flows: string[]): string[] {
   return ALL_PASSES.map((p) => p.id).filter((id) => used.has(id));
 }
 
+/**
+ * Import expansion: the areas of every file that (transitively) imports a changed area file, each with the first
+ * importer that reached it. A `shared` or unmapped importer stops the walk (a root layout or an index file would
+ * otherwise make everything shared); `none` importers (tests) are ignored. Used by the phone and the integration choice.
+ */
+export function expandAreas(
+  areaFiles: Map<Area, string[]>,
+  importers: Record<string, string[]> | undefined,
+): Map<Area, string> {
+  const viaImport = new Map<Area, string>();
+  if (importers) {
+    const seen = new Set<string>();
+    const queue = [...areaFiles.values()].flat();
+    for (let f = queue.shift(); f !== undefined; f = queue.shift()) {
+      for (const imp of importers[f] ?? []) {
+        if (seen.has(imp)) continue;
+        seen.add(imp);
+        const to = classify(imp);
+        if (to === undefined || to === "shared" || to === "none" || to === "plans") continue;
+        for (const a of to.areas) if (!areaFiles.has(a) && !viaImport.has(a)) viaImport.set(a, imp);
+        queue.push(imp);
+      }
+    }
+  }
+  return viaImport;
+}
+
 export function select(input: SelectInput): Selection {
   const flowNames = new Set(input.flows.map((f) => f.name));
   const areaFiles = new Map<Area, string[]>();
@@ -76,24 +103,7 @@ export function select(input: SelectInput): Selection {
       report: `shared code changed (${list(sharedFiles, 1)}): every phone test on iPhone 15`,
     };
 
-  // Import expansion: the areas of every file that (transitively) imports a changed area file. A `shared` or
-  // unmapped importer stops the walk (a root layout or an index file would otherwise make everything shared);
-  // `none` importers (tests) are ignored.
-  const viaImport = new Map<Area, string>();
-  if (input.importers) {
-    const seen = new Set<string>();
-    const queue = [...areaFiles.values()].flat();
-    for (let f = queue.shift(); f !== undefined; f = queue.shift()) {
-      for (const imp of input.importers[f] ?? []) {
-        if (seen.has(imp)) continue;
-        seen.add(imp);
-        const to = classify(imp);
-        if (to === undefined || to === "shared" || to === "none" || to === "plans") continue;
-        for (const a of to.areas) if (!areaFiles.has(a) && !viaImport.has(a)) viaImport.set(a, imp);
-        queue.push(imp);
-      }
-    }
-  }
+  const viaImport = expandAreas(areaFiles, input.importers);
 
   // Flows that runFlow a changed _lib file, directly or through other _lib files.
   const affectedLibs = new Set(changedLibs);

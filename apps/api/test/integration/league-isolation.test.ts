@@ -1,3 +1,4 @@
+// areas: league, admin
 /**
  * 008b league isolation (specs/008b-league-admin FR-015, FR-016, SC-002, research R4a / I1), through the API.
  * World: three orgs in two leagues plus a standalone org (spec example data): HCYFL {Boerne Youth Chargers, Comfort Youth Bobcats,

@@ -1,3 +1,4 @@
+// areas: staff
 /**
  * [US2-1, US2-2, FR-017, FR-022, SI-19] Putting existing staff on a team: POST .../teams/:teamId/staff.
  * Tests-first: routes/staff.ts and migrations 36-46 do not exist yet. Contract: contracts/api.md "Staff routes".

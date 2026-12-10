@@ -1,3 +1,4 @@
+// areas: chat
 /**
  * [US2-1..US2-6, FR-008..FR-012, FR-010, SC-005, quickstart steps 4 and 8] What a member does with a post: quote it, react, edit it, remove it.
  * Contracts: contracts/api.md "Room and posts" (commands and their answers), data-model §3.4 (check order) and §4 (audit: one entry per edit and

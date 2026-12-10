@@ -1,3 +1,4 @@
+// areas: admin-mfa, admin
 /**
  * Fixes from the security and principal reviews (F1, F2/3a, 3b, 3c, F4): sessions end with every reset, parallel wrong
  * tries cannot overshoot the limit, exactly one lockout notice per window, the lock lasts 15 minutes from the lockout,

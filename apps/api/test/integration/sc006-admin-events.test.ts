@@ -1,3 +1,4 @@
+// areas: admin, notices
 /**
  * SC-006: every FR-019 event produces exactly one audit entry, a notice to every intended recipient (and no one
  * else), and exactly one fake push per notice for each recipient phone, with no names or ids in the push. Table-driven

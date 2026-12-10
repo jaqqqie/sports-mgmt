@@ -1,3 +1,4 @@
+// areas: teams, seasons
 /**
  * [US3] Divisions once they have teams (spec US3-1..3, FR-006, FR-007, SC-006; contracts/api.md "Errors" row
  * division_not_empty, "Changed 004 routes", "Order of refusals"; data-model 5.3 and 6.2 `remove_division`).

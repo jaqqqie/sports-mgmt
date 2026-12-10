@@ -1,3 +1,4 @@
+// areas: admin, admin-mfa
 /**
  * Managing admins (FR-012, FR-017, FR-022, FR-024, US2-5..US2-7, US3-3). Tests-first: routes/admin.ts and the 002
  * migrations do not exist yet. Admins are made through the operator functions and the public API, never by SQL inserts.

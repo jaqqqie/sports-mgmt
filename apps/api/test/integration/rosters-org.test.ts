@@ -1,3 +1,4 @@
+// areas: rosters, registration, teams
 /**
  * [US1-AS1..7, US2-AS1..6, FR-001..FR-004, FR-009, FR-011, SC-004] The org admin builds rosters: the division roster read, Add players (all or nothing),
  * the one-registration Team choice, counts, the version-first order (analysis F1) and what each change writes.

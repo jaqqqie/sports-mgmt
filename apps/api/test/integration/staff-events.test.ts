@@ -1,3 +1,4 @@
+// areas: staff, admin
 /**
  * [SC-006, FR-020, FR-021] Every staff change produces exactly one audit entry and one line in the org's activity,
  * worded as in contracts/api.md "Org activity" (the spec's FR-021 examples, with the full actor name). Invite events

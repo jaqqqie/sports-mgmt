@@ -1,3 +1,4 @@
+// areas: rosters, registration
 /**
  * [US4-AS1..AS4, FR-013, FR-014, Principle II and V] The guardian sees the child's team on the Seasons row: GET /v1/children/:childId/registrations gains `team`
  * ({name, staffGroups}, or null on no team). Coaches by name, head first, grouped by the role's own labels from data; never a contact, an id or a role key;

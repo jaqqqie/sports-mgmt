@@ -1,3 +1,4 @@
+// areas: guardian-invites, kids, guardians
 /**
  * T049 invites (FR-014..FR-018, FR-020, FR-023, US2-1..US2-8, edge cases). Tests-first: `./setup.js` and the routes do not exist yet.
  * Every scenario makes its own actors and child (unique e-mails); expiry is made by moving columns with `w.sql`.

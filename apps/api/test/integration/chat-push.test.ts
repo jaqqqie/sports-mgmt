@@ -1,3 +1,4 @@
+// areas: chat, notices
 /**
  * [SC-001, SC-004, FR-016, FR-019, FR-021, US3-2, US2-4, Principle VII, ADR 0008 amended] Push for chat posts, through the real dispatcher with
  * the fake sender. A post makes no notice; it queues `push_outbox` rows keyed by the post, and every rule is applied at send (the claim):

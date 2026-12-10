@@ -1,3 +1,4 @@
+// areas: chat, notices
 /**
  * [FR-017, Principle VII, ADR 0009 amended, plan gate Q5, quickstart step 6] Consent for chat pushes. The wording that names chat is a new
  * version per purpose (guardian v2, staff v3 / invite.v3, admin v2); a chat push goes out only on a phone whose LATEST answer is a yes under one

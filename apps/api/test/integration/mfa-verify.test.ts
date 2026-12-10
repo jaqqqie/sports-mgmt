@@ -1,3 +1,4 @@
+// areas: admin-mfa
 /**
  * The MFA check (FR-007, US1-6, research S1/S3d). Tests-first: `routes/mfa.ts` and the 002 migrations do not exist yet.
  * "Fresh" means: a check passed through OUR api in THIS session within 7 days (data-model §5.1); a biometric unlock,

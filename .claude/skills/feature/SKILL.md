@@ -9,7 +9,7 @@ You are the orchestrator (see the `orchestrate` skill for triage, parallelizatio
 
 Arguments: `$ARGUMENTS` — a feature description to start a new feature, or empty to resume the active one.
 
-**Which check when:** use `scripts/verify --quick` while working. Run the PR check (`scripts/verify`; `scripts/verify --all` covers every other phone test before a release) once, after the review fixes (stages 6–7 below); run it again only if fixes land after that run. CI runs it too once CI exists. Don't repeat a full run on an unchanged tree, and don't run one for a docs-only change.
+**Which check when:** use `scripts/verify --quick` while working. Run the PR check (`scripts/verify`; `scripts/verify --all` covers every other phone and integration test before a release) once, after the review fixes (stages 6–7 below); run it again only if fixes land after that run. CI runs it too once CI exists. Don't repeat a full run on an unchanged tree, and don't run one for a docs-only change.
 
 ## 0. Locate the stage
 
@@ -28,6 +28,8 @@ Arguments: `$ARGUMENTS` — a feature description to start a new feature, or emp
 | 8 Wrap-up | summary delivered |
 
 Tell the user in one line which stage you're resuming at and why.
+
+**A parked feature:** if commits that touch its scope merged to `main` after its plan was written, re-check spec, plan and tasks against `main` and re-run `speckit-analyze` before resuming. 003's Dec 1 plan sat while 004–012 merged: 50 migrations, nine features' files and 114 flows were missing from it.
 
 **Preconditions (check once):** `.specify/memory/constitution.md` has no `[PLACEHOLDER]`-style tokens left — if it does, run `speckit-constitution` with the user first. Repo is a git repo.
 
@@ -57,7 +59,7 @@ Tell the user in one line which stage you're resuming at and why.
 5b. When the plan adds an enum label or a role row, it lists every live function that branches on that enum or role (`pg_get_functiondef` of the current bodies, not old migrations), especially one with a default case a new value falls into silently. In 008a `app.notice_purpose` sent any unlisted notice kind to the guardian consent, and a lane found it by chance in stage 5.
 5c. When the plan lets a new kind of reader see rows of an existing table, it lists the columns that reader may see. Narrower than the whole row means a definer read function that returns only those columns (ADR 0015), and the table's policy gets no new branch. 008b's first plan added a league branch to `audit_entry_select`, which would have handed league admins other orgs' ids and admins' names; the stage-3 analyze caught it.
 5d. For each route the plan adds, the contracts doc lists the tables the route reads under RLS, and the plan checks the caller's role can read each one; when it can't, the plan uses a granted definer read instead. In 011 the contract had the coach routes read `app.team` under RLS, which a coach can't, and every coach route answered 404 until a fix lane found it. A new enum label, command argument value or path name never equals a role key (`coach`, `registrar`, …): 011's `p_as = 'coach'` tripped both role-literal checks and needed exemptions.
-6. If the design depends on what real data or a real provider looks like, run a throwaway spike (on a copy of the data, or against the provider's sandbox) before the gate, and state facts about the data only once measured. Any time or limit the plan or a runbook relies on (a migration, a job step, a provider rate limit) is measured in this feature or marked unmeasured; never copied from an older feature. When the plan bounds requests made per item of a list, read where the server builds that list and the client's refetch defaults before quoting a number.
+6. If the design depends on what real data or a real provider looks like, run a throwaway spike (on a copy of the data, or against the provider's sandbox) before the gate, and state facts about the data only once measured. Any time or limit the plan or a runbook relies on (a migration, a job step, a provider rate limit) is measured in this feature or marked unmeasured; never copied from an older feature. A target the user decides on rests only on measured figures: if a figure takes under about an hour to measure, measure it before the gate. 003's PR-check time bands assumed 7.5 min before the first phone test, marked unmeasured; it was 24. When the plan bounds requests made per item of a list, read where the server builds that list and the client's refetch defaults before quoting a number.
 7. **Gate:** summarize the approach, key decisions/ADRs, and risks. Wait for approval. When the goal is speed or cost, list the options considered with their cost and what each gives up before asking, not only the recommended one.
 
 ## 3. Tasks
@@ -77,7 +79,7 @@ Acceptance tests usually import modules that don't exist yet, which would turn `
 ## 5. Implement
 
 - Small feature / mostly sequential tasks → `speckit-implement` inline, or one `implementer`.
-- To check a story's e2e flows while building, use `scripts/verify --flows <words>` (minutes), not the full check (an hour or more). The full check comes at stage 6.
+- To check a story's e2e flows while building, use `scripts/verify --flows <words>` (minutes), not the PR check (plain `scripts/verify`: about 30 min for a one-area change, over 3 h when shared code changed). The PR check comes at stage 6.
 - Otherwise → group `[P]` tasks by file/module boundary and dispatch parallel `implementer`s (one message, multiple Agent calls), each with: task IDs, explicit file boundary, pointer to spec/plan/contracts, and "run `scripts/verify --quick` before reporting". Use `isolation: "worktree"` when boundaries overlap.
 - Frontend tasks with real design decisions → `ui-ux-designer`.
 - Check off tasks in `tasks.md` as they land. Sequential phases wait for the prior phase.

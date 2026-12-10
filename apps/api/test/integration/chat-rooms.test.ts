@@ -1,3 +1,4 @@
+// areas: chat
 /**
  * [US1-1..US1-10, US3-1, FR-001, FR-002, FR-006, FR-007, FR-015, FR-018, quickstart steps 3-5] The room and its reads: the Chat tab badge, the
  * room list, the room header, the posts with their cursors, send and its replay, the read point, Mute, and the people. The cast and the

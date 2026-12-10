@@ -1,3 +1,4 @@
+// areas: schedules, notices
 /**
  * [FR-015, FR-016, US5-6, Principle VII, ADR 0008, ADR 0009] Push for schedule notices, through the real dispatcher with the fake sender:
  *  - guardians get `PUSH_BODY` only; coaches get the four `STAFF_PUSH_BODIES` for schedule kinds;

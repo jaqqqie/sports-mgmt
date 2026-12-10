@@ -1,3 +1,4 @@
+// areas: registration, notices
 /**
  * [FR-019, FR-020, SC-005, US1-AS7, US2-AS4, US3-AS1, US3-AS3] Notices (in-app Activity plus push) for registrations: every OTHER guardian and no one else; none to the actor, to an
  * admin, to a removed guardian or to anyone for a window change; target = the child (organization_id null), so an admin-guardian's notice never opens the Admin tab.

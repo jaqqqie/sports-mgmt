@@ -1,3 +1,4 @@
+// areas: registration
 /**
  * [US1-AS1, US3-AS5, US3-AS6] Opening and closing registration (spec FR-001, FR-002, FR-003, FR-010, FR-011, FR-020, SC-002; contracts/api.md
  * "Admin side" window routes, `SeasonRegistration`, "Errors").
