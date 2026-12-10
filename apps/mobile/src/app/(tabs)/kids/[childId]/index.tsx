@@ -18,7 +18,17 @@ import { useOriginBack } from "@/features/notices/useOriginBack";
 import { SeasonsCard } from "@/features/registration/SeasonsCard";
 import { useChildRegistrations } from "@/features/registration/useRegistrationQueries";
 import { SEASONS } from "@/features/registration/wording";
-import { Avatar, Banner, Button, Card, Heading, makeStyles, Screen, Text } from "@/ui";
+import {
+  Avatar,
+  Button,
+  Card,
+  EmptyState,
+  Heading,
+  makeStyles,
+  Placeholder,
+  Screen,
+  Text,
+} from "@/ui";
 
 const ACTIVITY_PREVIEW = 5;
 
@@ -51,17 +61,18 @@ function ChildActivitySection({ child }: { child: ChildDetail }) {
   });
   const items = activity.data?.items.slice(0, ACTIVITY_PREVIEW) ?? [];
   return (
-    <View style={styles.section}>
+    <View style={styles.section} testID="child-activity-section">
       <Heading level="heading">Activity</Heading>
       {activity.isError ? (
-        <Banner
-          kind="error"
-          message="Couldn’t load the activity."
-          onRetry={() => void activity.refetch()}
-        />
+        <LoadError error={activity.error} onRetry={() => void activity.refetch()} />
       ) : null}
+      {activity.isPending ? <Placeholder /> : null}
       {activity.isSuccess && items.length === 0 ? (
-        <Text tone="muted">Nothing has changed yet.</Text>
+        <EmptyState
+          testID="child-activity-empty"
+          title="Nothing has changed yet."
+          body="Changes made here show up in this list."
+        />
       ) : null}
       <ActivityList items={items} childName={child.firstName} />
       {items.length > 0 ? (
@@ -206,6 +217,7 @@ export default function ChildProfile() {
       {child.isError ? (
         <LoadError error={child.error} onRetry={() => void child.refetch()} />
       ) : null}
+      {child.isPending ? <Placeholder /> : null}
       {child.data ? <Profile child={child.data} /> : null}
     </Screen>
   );

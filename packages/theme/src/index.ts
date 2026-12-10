@@ -15,7 +15,18 @@ export type ColorRole =
   | "onDanger"
   | "success"
   | "focusRing"
-  | "overlay";
+  | "overlay"
+  | "statusPositive"
+  | "onStatusPositive"
+  | "statusWarning"
+  | "onStatusWarning"
+  | "statusDanger"
+  | "onStatusDanger"
+  | "statusInfo"
+  | "onStatusInfo"
+  | "statusNeutral"
+  | "onStatusNeutral"
+  | "placeholder";
 export type SpaceStep = "none" | "xs" | "sm" | "md" | "lg" | "xl" | "xxl"; // none = 0
 export type RadiusStep = "none" | "sm" | "md" | "lg" | "full";
 export type TypeRole = "display" | "title" | "heading" | "body" | "label" | "caption";
@@ -70,6 +81,12 @@ const contrastPairs: Theme["contrastPairs"] = [
   { fg: "success", bg: "surface", use: "ui" },
   { fg: "focusRing", bg: "background", use: "ui" },
   { fg: "border", bg: "surface", use: "ui" },
+  // Status labels (014): a word on a tint; not derived from the org accent.
+  { fg: "onStatusPositive", bg: "statusPositive", use: "text" },
+  { fg: "onStatusWarning", bg: "statusWarning", use: "text" },
+  { fg: "onStatusDanger", bg: "statusDanger", use: "text" },
+  { fg: "onStatusInfo", bg: "statusInfo", use: "text" },
+  { fg: "onStatusNeutral", bg: "statusNeutral", use: "text" },
 ];
 
 export const light: Theme = {
@@ -88,6 +105,17 @@ export const light: Theme = {
     success: "#1A7A46",
     focusRing: "#1B58BA",
     overlay: "#0A0E1480",
+    statusPositive: "#D3EBDC",
+    onStatusPositive: "#145C35",
+    statusWarning: "#FFF3DC",
+    onStatusWarning: "#7A4100",
+    statusDanger: "#F5CFCB",
+    onStatusDanger: "#9A1C13",
+    statusInfo: "#E4EDFB",
+    onStatusInfo: "#1747A0",
+    statusNeutral: "#E3E7ED",
+    onStatusNeutral: "#121821",
+    placeholder: "#76818F66",
   },
   space,
   radius,
@@ -115,6 +143,17 @@ export const dark: Theme = {
     success: "#5FCB8B",
     focusRing: "#7BAAF0",
     overlay: "#000000A6",
+    statusPositive: "#173A28",
+    onStatusPositive: "#8FE0B0",
+    statusWarning: "#4A3510",
+    onStatusWarning: "#FFDFA8",
+    statusDanger: "#4A1D1A",
+    onStatusDanger: "#FF9C92",
+    statusInfo: "#1C3560",
+    onStatusInfo: "#A9C8F7",
+    statusNeutral: "#2A323D",
+    onStatusNeutral: "#D5DBE3",
+    placeholder: "#8794A566",
   },
   space,
   radius,

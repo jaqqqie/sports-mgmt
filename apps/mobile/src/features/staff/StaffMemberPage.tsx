@@ -15,7 +15,7 @@ import { ActionError, LoadError } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
 import { useIsScreenFocused } from "@/features/common/useIsFocused";
 import { conflictText } from "@/features/seasons/wording";
-import { Button, Card, ConfirmDialog, Heading, ListItem, Screen, Text } from "@/ui";
+import { Button, Card, ConfirmDialog, Heading, Row, Screen, Text } from "@/ui";
 import { staffApi } from "./staffApi";
 import { postStaffNotice } from "./staffNotice";
 import { postTeamNotice } from "./teamNotice";
@@ -333,7 +333,7 @@ export function StaffMemberPage({ orgId, adultId }: { orgId: string; adultId: st
                   {assignments.map((a) => {
                     const h = rowRef(a.assignmentId);
                     return (
-                      <ListItem
+                      <Row
                         key={a.assignmentId}
                         ref={(n) => {
                           h.current = n;

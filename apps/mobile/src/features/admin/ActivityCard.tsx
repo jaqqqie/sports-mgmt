@@ -3,7 +3,7 @@ import { leagueActivitySentence, orgActivitySentence } from "@sm/domain";
 import type { ComponentRef, ReactNode, Ref } from "react";
 import { View } from "react-native";
 import { formatWhen } from "@/features/common/format";
-import { Button, Card, Heading, ListItem, makeStyles, Text } from "@/ui";
+import { Button, Card, Heading, makeStyles, Row, Text } from "@/ui";
 
 const useStyles = makeStyles((t) => ({ list: { gap: t.space.sm } }));
 
@@ -21,7 +21,7 @@ export function ActivityLines({
   return (
     <View style={styles.list}>
       {lines.map((line) => (
-        <ListItem key={line.id} testID={testID} title={line.text} subtitle={formatWhen(line.at)} />
+        <Row key={line.id} testID={testID} title={line.text} subtitle={formatWhen(line.at)} />
       ))}
     </View>
   );

@@ -9,7 +9,7 @@ import { ActivityList } from "@/features/children/ActivityList";
 import { useChild } from "@/features/children/useChild";
 import { LoadError, retryTransient } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
-import { Button, Heading, Screen, Text } from "@/ui";
+import { Button, EmptyState, Heading, Placeholder, Screen, type Text } from "@/ui";
 
 /** Child activity, "See all" (FR-027): every audit entry for the child, newest first, plain language. */
 export default function ChildActivity() {
@@ -35,10 +35,13 @@ export default function ChildActivity() {
       </Heading>
       {feed.isError ? <LoadError error={feed.error} onRetry={() => void feed.refetch()} /> : null}
       {feed.isSuccess && items.length === 0 ? (
-        <Text tone="muted" testID="child-activity-empty">
-          Nothing has changed yet.
-        </Text>
+        <EmptyState
+          testID="child-activity-empty"
+          title="Nothing has changed yet."
+          body="Changes made here show up in this list."
+        />
       ) : null}
+      {feed.isPending ? <Placeholder /> : null}
       <ActivityList items={items} childName={child.data?.firstName ?? ""} />
       {feed.hasNextPage ? (
         <Button

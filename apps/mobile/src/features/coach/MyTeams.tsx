@@ -5,12 +5,12 @@ import { useInitialFocus, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
-import { Card, Heading, ListItem, Screen, Text } from "@/ui";
+import { Card, EmptyState, Heading, Placeholder, Row, Screen, Text } from "@/ui";
 import { useTeamsNotice } from "./teamsNotice";
 import { useMyTeams } from "./useMyTeams";
 import { MY_TEAMS, myTeamCaption } from "./wording";
 
-type RowRef = RefObject<ComponentRef<typeof ListItem> | null>;
+type RowRef = RefObject<ComponentRef<typeof Row> | null>;
 
 /**
  * The Teams tab root (US3-1, US3-4): "My teams", the teams the caller is on now, grouped by org (the org's name only when
@@ -68,12 +68,12 @@ export function MyTeams() {
         <LoadError error={teams.error} onRetry={() => void teams.refetch()} />
       ) : null}
       {empty ? (
-        <Card>
-          <Text testID="my-teams-empty">
-            {onlyOrg ? MY_TEAMS.empty(onlyOrg.org.name) : MY_TEAMS.emptyMany}
-          </Text>
-        </Card>
+        <EmptyState
+          testID="my-teams-empty"
+          title={onlyOrg ? MY_TEAMS.empty(onlyOrg.org.name) : MY_TEAMS.emptyMany}
+        />
       ) : null}
+      {teams.isPending ? <Placeholder /> : null}
       {withTeams.map(({ org, seasons }) => (
         <Card key={org.id}>
           {several ? (
@@ -91,7 +91,7 @@ export function MyTeams() {
                 {rows.map((row) => {
                   const ref = refFor(row.teamId);
                   return (
-                    <ListItem
+                    <Row
                       key={row.teamId}
                       ref={ref}
                       testID="my-teams-row"

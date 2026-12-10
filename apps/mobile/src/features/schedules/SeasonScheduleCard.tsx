@@ -3,9 +3,9 @@ import { type ComponentRef, type RefObject, useRef } from "react";
 import { isApiError } from "@/api/client";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
-import { Button, Card, Heading, Text } from "@/ui";
+import { Button, Card, EmptyState, Heading, Placeholder, Text } from "@/ui";
 import { useScheduleSummary } from "./useSeasonSchedule";
-import { SEASON_CARD, seasonCounts } from "./wording";
+import { SCHEDULE_EMPTY_BODY, SEASON_CARD, seasonCounts } from "./wording";
 
 /**
  * The Schedule card on the season page (US2-1; FR-006, FR-017): "<n> events to come · <m> cancelled" as the server counted them, or
@@ -30,16 +30,28 @@ export function SeasonScheduleCard({
     if (!query.data) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
   }
   const data = query.data;
-  if (!data) return null;
+  if (!data) {
+    if (!query.isPending) return null;
+    return (
+      <Card testID="season-schedule-card">
+        <Heading level="heading" testID="season-schedule-card-heading">
+          {SEASON_CARD.heading}
+        </Heading>
+        <Placeholder kind="card" />
+      </Card>
+    );
+  }
   return (
     <Card testID="season-schedule-card">
       <Heading level="heading" testID="season-schedule-card-heading">
         {SEASON_CARD.heading}
       </Heading>
       {data.toCome === 0 && data.cancelledToCome === 0 ? (
-        <Text tone="muted" testID="season-schedule-card-empty">
-          {SEASON_CARD.empty}
-        </Text>
+        <EmptyState
+          testID="season-schedule-card-empty"
+          title={SEASON_CARD.empty}
+          body={SCHEDULE_EMPTY_BODY}
+        />
       ) : (
         <Text tone="muted" testID="season-schedule-card-counts">
           {seasonCounts(data.toCome, data.cancelledToCome)}

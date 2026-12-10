@@ -6,7 +6,7 @@ import { useLeague } from "@/features/admin/useLeagueQueries";
 import { LEAGUE } from "@/features/admin/wording";
 import { LoadError } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
-import { Heading, ListItem, makeStyles, Screen, Text } from "@/ui";
+import { Heading, makeStyles, Placeholder, Row, Screen, Text } from "@/ui";
 
 const useStyles = makeStyles((t) => ({ list: { gap: t.space.sm } }));
 
@@ -28,6 +28,7 @@ export default function LeagueMembers() {
       {league.isError ? (
         <LoadError error={league.error} onRetry={() => void league.refetch()} />
       ) : null}
+      {league.isPending ? <Placeholder /> : null}
       {data ? (
         <>
           <Heading ref={titleRef} testID="league-members-title">
@@ -37,7 +38,7 @@ export default function LeagueMembers() {
           {data.members.length === 0 ? <Text tone="muted">{LEAGUE.membersEmpty}</Text> : null}
           <View style={styles.list}>
             {data.members.map((m) => (
-              <ListItem key={m.id} testID="league-member-row" title={m.name} />
+              <Row key={m.id} testID="league-member-row" title={m.name} />
             ))}
           </View>
           <Text tone="muted">{LEAGUE.membersExplain}</Text>

@@ -164,7 +164,8 @@ const open = (
     ...extra,
   });
 const staffRows = (r: RenderedApp) =>
-  r.view.queryAllByTestId("team-staff-row").map((n) => textOf(n).trim());
+  // 014: "invite pending" is a status label now; the row's spoken label (what the flows match) keeps the whole line.
+  r.view.queryAllByTestId("team-staff-row").map((n) => String(n.props.accessibilityLabel).trim());
 
 describe("[FR-016] what the team page shows", () => {
   it("[FR-023] focuses the team name heading, which reads the name", async () => {
@@ -265,7 +266,7 @@ describe("[US2-3] rows", () => {
     const r = await open();
     const row = r.view
       .getAllByTestId("team-staff-row")
-      .find((n) => /invite pending/.test(textOf(n)));
+      .find((n) => /invite pending/i.test(textOf(n)));
     if (!row) throw new Error("no row");
     await userEvent.press(row);
     await r.settle();

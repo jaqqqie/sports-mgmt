@@ -1,0 +1,44 @@
+/** Icon drawings: 24x24 canvas, drawn as strokes (width and caps set by `Icon`). Our own paths, no icon library (ADR 0020). */
+export type IconShape =
+  | { kind: "path"; d: string }
+  | { kind: "rect"; x: number; y: number; width: number; height: number; rx: number }
+  | { kind: "circle"; cx: number; cy: number; r: number };
+
+const path = (d: string): IconShape => ({ kind: "path", d });
+
+export const ICONS = {
+  chevron: [path("M9 6l6 6-6 6")],
+  back: [path("M15 6l-6 6 6 6")],
+  close: [path("M6 6l12 12M18 6L6 18")],
+  add: [path("M12 5v14M5 12h14")],
+  check: [path("M5 12.5l4.5 4.5L19 7.5")],
+  share: [path("M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6")],
+  copy: [
+    { kind: "rect", x: 9, y: 9, width: 11, height: 11, rx: 2 },
+    path("M5 15V6a1 1 0 0 1 1-1h9"),
+  ],
+  more: [path("M5 12h.01M12 12h.01M19 12h.01")],
+  "bell-off": [
+    path("M6.3 6.3A6 6 0 0 0 6 8c0 6-2.5 7.5-2.5 7.5h11M18 14.5c.3-1 .5-2.6.5-4.5a6 6 0 0 0-9-5.2"),
+    path("M10 19a2 2 0 0 0 4 0M3 3l18 18"),
+  ],
+  bell: [path("M6 8a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 14 6 8M10 19a2 2 0 0 0 4 0")],
+  home: [path("M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z")],
+  schedule: [
+    { kind: "rect", x: 3, y: 5, width: 18, height: 16, rx: 2 },
+    path("M3 10h18M8 3v4M16 3v4"),
+  ],
+  chat: [path("M4 5h16v11H9l-5 4z")],
+  family: [
+    { kind: "circle", cx: 9, cy: 8, r: 3 },
+    { kind: "circle", cx: 17, cy: 10, r: 2.5 },
+    path("M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 20c0-2.2 1-4 3-4s3 1.8 3 4"),
+  ],
+  manage: [
+    { kind: "rect", x: 5, y: 4, width: 14, height: 17, rx: 2 },
+    path("M9 4h6v3H9zM9 12h6M9 16h4"),
+  ],
+} as const satisfies Record<string, readonly IconShape[]>;
+
+export type IconName = keyof typeof ICONS;
+export const ICON_NAMES = Object.keys(ICONS) as IconName[];

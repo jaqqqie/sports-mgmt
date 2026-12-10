@@ -2,7 +2,7 @@ import type { ChildDetail, GuardianView, OpenInviteView } from "@sm/contracts";
 import { relationshipLabel } from "@sm/domain";
 import { View } from "react-native";
 import { initialsOf } from "@/features/common/format";
-import { Avatar, Button, ListItem, makeStyles } from "@/ui";
+import { Avatar, Button, makeStyles, Row } from "@/ui";
 
 const useStyles = makeStyles((t) => ({
   list: { gap: t.space.md },
@@ -39,7 +39,7 @@ function GuardianRow({
   const canHandOff = child.can.handOff && !guardian.isMe;
   return (
     <View style={styles.row}>
-      <ListItem
+      <Row
         testID={`guardian-row-${guardian.guardianshipId}`}
         title={title}
         subtitle={subtitle}
@@ -69,14 +69,27 @@ function GuardianRow({
   );
 }
 
+const INVITE_PENDING_STATUS = "Invite pending";
+
+const isAwaiting = (invite: OpenInviteView): boolean => invite.status === "awaiting_confirmation";
+
+/** Under the name: the relationship, and for an accepted invite what happens next. A pending one says so in a status label. */
 function inviteSubtitle(invite: OpenInviteView, managing: boolean): string {
   const relationship = relationshipLabel(invite.relationship);
-  if (invite.status === "awaiting_confirmation") {
+  if (isAwaiting(invite)) {
     return managing
       ? `${relationship} · Accepted, tap to confirm`
       : `${relationship} · Accepted, waiting for confirmation`;
   }
-  return `${relationship} · Invited, pending`;
+  return relationship;
+}
+
+/** The spoken label, as it always was: the name, the relationship and the invite's state in words. */
+function inviteLabel(invite: OpenInviteView, managing: boolean): string {
+  const subtitle = isAwaiting(invite)
+    ? inviteSubtitle(invite, managing)
+    : `${inviteSubtitle(invite, managing)} · Invited, pending`;
+  return `${invite.inviteeName}, ${subtitle}`;
 }
 
 /** Guardians, then the invites still open (only the managing guardian can act on those). */
@@ -89,11 +102,15 @@ export function GuardianList({ child, go }: { child: ChildDetail; go: Navigate }
         <GuardianRow key={g.guardianshipId} child={child} guardian={g} go={go} />
       ))}
       {child.openInvites.map((invite) => (
-        <ListItem
+        <Row
           key={invite.inviteId}
           testID={`invite-row-${invite.inviteId}`}
           title={invite.inviteeName}
           subtitle={inviteSubtitle(invite, managing)}
+          accessibilityLabel={inviteLabel(invite, managing)}
+          {...(isAwaiting(invite)
+            ? null
+            : { status: { tone: "warning", text: INVITE_PENDING_STATUS } })}
           leading={<Avatar initials={initialsOf(invite.inviteeName)} label={invite.inviteeName} />}
           {...(managing ? { onPress: () => go.openInvite(invite) } : null)}
         />

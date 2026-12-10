@@ -29,7 +29,7 @@ import {
   unregisterAllPhones,
   unregisterThisPhone,
 } from "@/push/registration";
-import { Avatar, Banner, Button, Card, Heading, ListItem, Screen, SwitchRow, Text } from "@/ui";
+import { Avatar, Banner, Button, Card, Heading, Row, Screen, SwitchRow, Text } from "@/ui";
 
 type Message = { kind: "offline" | "error"; message: string; retry?: () => void };
 
@@ -258,7 +258,7 @@ export default function Account() {
           </Text>
         </Card>
       ) : null}
-      <ListItem
+      <Row
         title="Edit my profile"
         subtitle="Name and phone number"
         onPress={() => router.push("/(tabs)/account/edit")}

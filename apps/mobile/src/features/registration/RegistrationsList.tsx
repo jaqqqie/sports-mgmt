@@ -5,7 +5,17 @@ import { View } from "react-native";
 import { focusNode, useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
-import { Button, FilterButton, Heading, ListItem, makeStyles, Screen, Text } from "@/ui";
+import {
+  Button,
+  EmptyState,
+  FilterButton,
+  Heading,
+  makeStyles,
+  Placeholder,
+  Row,
+  Screen,
+  Text,
+} from "@/ui";
 import { useSeasonRegistrations } from "./useRegistrationQueries";
 import { LIST } from "./wording";
 
@@ -22,7 +32,7 @@ type Group = {
   /** The rows still need a division: no team part in their title. */
   needsDivision: boolean;
 };
-type RowRef = RefObject<ComponentRef<typeof ListItem> | null>;
+type RowRef = RefObject<ComponentRef<typeof Row> | null>;
 
 /**
  * Registrations by division (O2; US2-2, FR-013): the heading line "38 registered · 9 have no team", the filters All and No team (010; the
@@ -126,6 +136,7 @@ export function RegistrationsList({
       {query.isError ? (
         <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
+      {query.isPending ? <Placeholder /> : null}
       {data ? (
         <>
           <Heading ref={headingRef} testID="registrations-season-heading">
@@ -166,14 +177,16 @@ export function RegistrationsList({
                   {g.title}
                 </Heading>
                 {g.rows.length === 0 ? (
-                  <Text tone="muted" testID="registrations-group-empty">
-                    {LIST.empty}
-                  </Text>
+                  <EmptyState
+                    testID="registrations-group-empty"
+                    title={LIST.empty}
+                    body="Families who sign up show up here."
+                  />
                 ) : null}
                 {visible.map((r) => {
                   const ref = rowRef(r.id);
                   return (
-                    <ListItem
+                    <Row
                       key={r.id}
                       ref={ref}
                       testID="registrations-row"

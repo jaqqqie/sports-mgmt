@@ -1,7 +1,16 @@
 import type { RoleDefinition, TeamStaffEntry } from "@sm/contracts";
 import type { ComponentRef, Ref } from "react";
-import { Button, type ButtonProps, Card, Heading, ListItem, type ListItemProps, Text } from "@/ui";
-import { positionLabel, TEAM_PAGE } from "./wording";
+import {
+  Button,
+  type ButtonProps,
+  Card,
+  EmptyState,
+  Heading,
+  Row,
+  type RowProps,
+  Text,
+} from "@/ui";
+import { positionLabel, STAFF, TEAM_PAGE } from "./wording";
 
 const byName = (a: { firstName: string; lastName: string }, b: typeof a): number =>
   `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, undefined, {
@@ -48,7 +57,7 @@ export function StaffCard({
   onOpen?: (entry: TeamStaffEntry) => void;
   headingRef: Ref<ComponentRef<typeof Heading>>;
   addRef: NonNullable<ButtonProps["ref"]>;
-  rowRef: (entry: TeamStaffEntry) => NonNullable<ListItemProps["ref"]>;
+  rowRef: (entry: TeamStaffEntry) => NonNullable<RowProps["ref"]>;
 }) {
   return (
     <Card testID="team-staff-card">
@@ -56,22 +65,29 @@ export function StaffCard({
         {role.pluralLabel}
       </Heading>
       {entries.length === 0 ? (
-        <Text tone="muted" testID="team-staff-empty">
-          {TEAM_PAGE.noStaff(role.label)}
-        </Text>
+        <EmptyState
+          testID="team-staff-empty"
+          title={TEAM_PAGE.noStaff(role.label)}
+          {...(canAdd ? { body: `${TEAM_PAGE.addStaff(role.label)} to this team.` } : {})}
+        />
       ) : (
         entries.map((e) => {
           const label = positionLabel(role, e.position);
           const name = e.kind === "member" ? `${e.firstName} ${e.lastName}` : e.inviteeName;
-          const title =
-            e.kind === "member" ? TEAM_PAGE.row(name, label) : TEAM_PAGE.pendingRow(name, label);
+          const title = TEAM_PAGE.row(name, label);
           return (
-            <ListItem
+            <Row
               key={entryId(e)}
               ref={rowRef(e)}
               testID="team-staff-row"
               chevron={false}
               title={title}
+              {...(e.kind === "invite"
+                ? {
+                    status: { tone: "warning" as const, text: STAFF.invitePendingLabel },
+                    accessibilityLabel: TEAM_PAGE.pendingRow(name, label),
+                  }
+                : {})}
               {...(onOpen ? { onPress: () => onOpen(e) } : {})}
             />
           );

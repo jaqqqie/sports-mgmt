@@ -8,7 +8,7 @@ import { ActionError } from "@/features/common/errors";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import { useSeasonCache, useSeasonFailure } from "@/features/seasons/useSeasonQueries";
 import { shareInviteMessage } from "@/features/staff/shareInvite";
-import { Button, Card, ConfirmDialog, Heading, makeStyles, Text } from "@/ui";
+import { Button, Card, ConfirmDialog, Heading, makeStyles, StatusLabel, Text } from "@/ui";
 import { registrationApi } from "./registrationApi";
 import { CARD } from "./wording";
 
@@ -38,7 +38,7 @@ export function RegistrationCard({
   const [conflict, setConflict] = useState<Pick<EditConflict, "changedBy" | "changedAt"> | null>(
     null,
   );
-  const statusRef = useRef<ComponentRef<typeof Text>>(null);
+  const statusRef = useRef<ComponentRef<typeof View>>(null);
   const seeRef = useRef<ComponentRef<typeof Button>>(null);
   const { can } = registration;
 
@@ -76,9 +76,14 @@ export function RegistrationCard({
   return (
     <Card testID="registration-card">
       <Heading level="heading">{CARD.title}</Heading>
-      <Text ref={statusRef} variant="label" testID="registration-status">
-        {CARD.status[registration.state]}
-      </Text>
+      {/* The wrapper is what a screen reader lands on when the sheet closes (`rememberOpener(statusRef)`). */}
+      <View ref={statusRef} accessible accessibilityLabel={CARD.status[registration.state]}>
+        <StatusLabel
+          testID="registration-status"
+          tone={registration.state === "open" ? "positive" : "neutral"}
+          text={CARD.status[registration.state]}
+        />
+      </View>
       {registration.state === "open" ? (
         <Text tone="muted" testID="registration-closes">
           {CARD.closes(registration.closeDate)}

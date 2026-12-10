@@ -10,7 +10,7 @@ import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { ActionError, isNotFound, LoadError, retryTransient } from "@/features/common/errors";
 import { useOriginBack } from "@/features/notices/useOriginBack";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
-import { Button, Card, ConfirmDialog, Heading, Screen, Text } from "@/ui";
+import { Button, Card, ConfirmDialog, Heading, Placeholder, Screen, StatusLabel, Text } from "@/ui";
 import { CancelSheet, isPageError } from "./CancelSheet";
 import { HistoryCard } from "./HistoryCard";
 import { eventRemoved, lostAccess } from "./lostAccess";
@@ -165,6 +165,7 @@ export function EventPage({ scope, eventId }: { scope: Scope; eventId: string })
       {query.isError && !isNotFound(query.error) && !isApiError(query.error, "gone") ? (
         <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
+      {query.isPending ? <Placeholder /> : null}
       {data && e ? (
         <>
           <Heading ref={titleRef} testID="event-title">
@@ -192,9 +193,11 @@ export function EventPage({ scope, eventId }: { scope: Scope; eventId: string })
             <Text testID="event-location">{e.location}</Text>
             {e.notes ? <Text testID="event-notes">{e.notes}</Text> : null}
             {e.cancelled ? (
-              <Text variant="label" testID="event-cancelled">
-                {cancelledLine(e.cancelled)}
-              </Text>
+              <StatusLabel
+                tone="danger"
+                testID="event-cancelled"
+                text={cancelledLine(e.cancelled)}
+              />
             ) : null}
             {changedText(e) ? <Text testID="event-changed">{changedText(e)}</Text> : null}
           </Card>

@@ -1,8 +1,8 @@
 import type { ScheduleEvent } from "@sm/contracts";
 import { changedText, dayLabel, eventLine } from "@sm/domain";
 import type { ComponentRef, Ref } from "react";
-import { PressableRow, StruckText, Text } from "@/ui";
-import { cancelledLine, SEASON_PAGE } from "./wording";
+import { Row, StruckText, Text } from "@/ui";
+import { CANCELLED_WORD, cancelledLine, SEASON_PAGE } from "./wording";
 
 /** One line of a row: the text, and whether a cancelled event draws it struck through. */
 type Line = { text: string; muted?: boolean; struck?: boolean; testID?: string };
@@ -53,11 +53,17 @@ export function EventRow({
   teamName?: string;
   onPress: () => void;
   testID: string;
-  ref?: Ref<ComponentRef<typeof PressableRow>>;
+  ref?: Ref<ComponentRef<typeof Row>>;
 }) {
   const { lines, label } = rowLines(event, mode, teamName);
   return (
-    <PressableRow {...(ref ? { ref } : null)} label={label} onPress={onPress} testID={testID}>
+    <Row
+      {...(ref ? { ref } : null)}
+      accessibilityLabel={label}
+      onPress={onPress}
+      testID={testID}
+      status={event.cancelled ? { tone: "danger", text: CANCELLED_WORD } : undefined}
+    >
       {lines.map((l) =>
         l.struck ? (
           <StruckText key={l.text} importantForAccessibility="no">
@@ -74,6 +80,6 @@ export function EventRow({
           </Text>
         ),
       )}
-    </PressableRow>
+    </Row>
   );
 }

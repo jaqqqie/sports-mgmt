@@ -4,7 +4,7 @@ import type { View } from "react-native";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
-import { Heading, ListItem, Screen } from "@/ui";
+import { Heading, Placeholder, Row, Screen } from "@/ui";
 import { useDivision } from "./useDivision";
 import { ARCHIVED_TEAMS } from "./wording";
 
@@ -46,13 +46,14 @@ export function ArchivedTeams({
       {query.isError ? (
         <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
+      {query.isPending ? <Placeholder /> : null}
       {division ? (
         <>
           <Heading ref={titleRef} testID="archived-teams-title">
             {ARCHIVED_TEAMS.title}
           </Heading>
           {items.map((t) => (
-            <ListItem
+            <Row
               key={t.id}
               ref={rowRef(t.id)}
               testID="archived-team-row"

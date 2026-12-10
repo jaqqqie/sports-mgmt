@@ -2,7 +2,7 @@ import type { ActivityItem } from "@sm/contracts";
 import { activityText } from "@sm/domain";
 import { View } from "react-native";
 import { formatWhen } from "@/features/common/format";
-import { ListItem, makeStyles } from "@/ui";
+import { makeStyles, Row } from "@/ui";
 
 const useStyles = makeStyles((t) => ({ list: { gap: t.space.sm } }));
 
@@ -21,7 +21,7 @@ export function ActivityList({
   return (
     <View style={styles.list}>
       {items.map((item) => (
-        <ListItem
+        <Row
           key={item.id}
           testID={`activity-item-${item.id}`}
           title={activityText(item, { childName })}

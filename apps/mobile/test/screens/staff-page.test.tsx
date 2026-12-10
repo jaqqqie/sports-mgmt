@@ -342,7 +342,7 @@ describe("[US4-2] By role", () => {
     const invite = texts(r, "staff-invite-row");
     expect(invite).toHaveLength(1);
     expect(invite[0]).toContain("Ashley Moore");
-    expect(invite[0]).toContain("invite pending");
+    expect(invite[0]).toMatch(/invite pending/i); // 014: shown as the "Invite pending" status label
     expect(invite[0]).toContain("3rd–4th White");
     expect(invite[0]).toMatch(/head coach/i);
   });

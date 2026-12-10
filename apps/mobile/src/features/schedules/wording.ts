@@ -22,9 +22,15 @@ export const scheduleCounts = (toCome: number, gamesToCome: number): string =>
 export const seasonCounts = (toCome: number, cancelled: number): string =>
   `${plural(toCome, "event")} to come${cancelled > 0 ? ` · ${cancelled} cancelled` : ""}`;
 
+/** The status word on a cancelled event's row. */
+export const CANCELLED_WORD = "Cancelled";
+
 /** "Cancelled · Lightning". */
 export const cancelledLine = (c: { reason: string; reasonText: string | null }): string =>
   `Cancelled · ${reasonLabel(c.reason, c.reasonText)}`;
+
+/** The line under every schedule empty title (plan.md wording table). */
+export const SCHEDULE_EMPTY_BODY = "Games and practices show up here once they're added.";
 
 export const CARD = {
   heading: "Schedule",

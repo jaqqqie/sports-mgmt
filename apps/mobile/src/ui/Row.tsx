@@ -1,7 +1,9 @@
 import type { ComponentRef, ReactNode, Ref } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
+import { Icon } from "./Icon";
 import { StackedText } from "./StackedText";
-import { Text } from "./Text";
+import { StatusLabel, type StatusLabelProps } from "./StatusLabel";
+import { MaxFontScaleContext, Text } from "./Text";
 import { makeStyles } from "./theme";
 
 const useStyles = makeStyles((t) => ({
@@ -21,22 +23,28 @@ const useStyles = makeStyles((t) => ({
   text: { flex: 1, gap: t.space.xs },
 }));
 
-/** From this font scale a trailing label goes under the text: beside it, it squeezed the text into a narrow column (004 a11y-03, iPhone SE). */
+/** From this font scale the trailing part and status go under the text: beside it, they squeezed the text into a narrow column (004 a11y-03, iPhone SE). */
 const TRAILING_BELOW_FONT_SCALE = 1.3;
+/** Row text stops growing at 2x (the canvas rule; the lint floor is 2). */
+const ROW_MAX_FONT_SCALE = 2;
 
-export type ListItemProps = {
-  title: string;
-  subtitle?: string;
-  /** A short label above the title (the Activity row's "Urgent"); it is part of `accessibilityLabel` only when the caller puts it there. */
+/** A row always has a spoken name: a title, or an explicit label when `children` draw the lines (an event or chat row). */
+type RowName =
+  | { title: string; accessibilityLabel?: string; children?: ReactNode }
+  | { title?: undefined; accessibilityLabel: string; children: ReactNode };
+
+export type RowProps = RowName & {
+  subtitle?: string | undefined;
+  /** A short label above the title; it is part of `accessibilityLabel` only when the caller puts it there. */
   eyebrow?: { text: string; testID?: string | undefined } | undefined;
   /** Test id of the subtitle text (a screen test reads what the row says under the title). */
   subtitleTestID?: string | undefined;
-  /** Spoken label when the visible text is not enough ("Sam Rivera, managing guardian"). Defaults to title + subtitle. */
-  accessibilityLabel?: string;
   /** Present: the row is a button. Absent: it is plain content, not a control. */
   onPress?: () => void;
   leading?: ReactNode;
   trailing?: ReactNode;
+  /** A status word on a tint. Visual only: hidden from accessibility, so put it in `accessibilityLabel` where it matters. */
+  status?: StatusLabelProps | undefined;
   /** Title and subtitle as one text run with a line break between (a name and its details), not two separate texts. */
   stacked?: boolean;
   /** Show a chevron on pressable rows (default true). */
@@ -46,7 +54,7 @@ export type ListItemProps = {
   ref?: Ref<ComponentRef<typeof Pressable>>;
 };
 
-export function ListItem({
+export function Row({
   title,
   subtitle,
   eyebrow,
@@ -55,45 +63,65 @@ export function ListItem({
   onPress,
   leading,
   trailing,
-  chevron = true,
+  status,
   stacked = false,
+  chevron = true,
   testID,
+  children,
   ref,
-}: ListItemProps) {
+}: RowProps) {
   const styles = useStyles();
   const { fontScale } = useWindowDimensions();
-  const trailingBelow = fontScale >= TRAILING_BELOW_FONT_SCALE;
-  const label = accessibilityLabel ?? (subtitle ? `${title}, ${subtitle}` : title);
+  const below = fontScale >= TRAILING_BELOW_FONT_SCALE;
+  const label = accessibilityLabel ?? (subtitle ? `${title ?? ""}, ${subtitle}` : (title ?? ""));
+  const statusLabel = status ? (
+    <View accessible={false} importantForAccessibility="no">
+      <StatusLabel {...status} />
+    </View>
+  ) : null;
   const body = (
-    <>
+    <MaxFontScaleContext.Provider value={ROW_MAX_FONT_SCALE}>
       {leading}
       <View style={styles.text}>
-        {stacked && subtitle ? (
+        {stacked && title && subtitle ? (
           <StackedText title={title} subtitle={subtitle} />
         ) : (
           <>
             {eyebrow ? (
-              <Text variant="caption" tone="accent" testID={eyebrow.testID}>
+              <Text
+                variant="caption"
+                tone="accent"
+                testID={eyebrow.testID}
+                maxFontSizeMultiplier={ROW_MAX_FONT_SCALE}
+              >
                 {eyebrow.text}
               </Text>
             ) : null}
-            <Text variant="body">{title}</Text>
+            {title ? (
+              <Text variant="body" maxFontSizeMultiplier={ROW_MAX_FONT_SCALE}>
+                {title}
+              </Text>
+            ) : null}
             {subtitle ? (
-              <Text variant="caption" tone="muted" testID={subtitleTestID}>
+              <Text
+                variant="caption"
+                tone="muted"
+                testID={subtitleTestID}
+                maxFontSizeMultiplier={ROW_MAX_FONT_SCALE}
+              >
                 {subtitle}
               </Text>
             ) : null}
           </>
         )}
-        {trailingBelow ? trailing : null}
+        {children}
+        {below ? statusLabel : null}
+        {below ? trailing : null}
       </View>
-      {trailingBelow ? null : trailing}
-      {onPress && chevron ? (
-        <Text variant="heading" tone="muted" accessible={false} importantForAccessibility="no">
-          {"›"}
-        </Text>
-      ) : null}
-    </>
+      {below ? null : statusLabel}
+      {below ? null : trailing}
+      {onPress && chevron ? <Icon name="chevron" tone="muted" /> : null}
+    </MaxFontScaleContext.Provider>
   );
   if (!onPress) {
     return (
