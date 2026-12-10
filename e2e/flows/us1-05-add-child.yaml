@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-5] add a child and become managing guardian"
-tags: [us1]
+tags: [kids]
 ---
 # RUNNER: seed adult EMAIL with profile Alice Rivera and NO children via the API.
 - launchApp:

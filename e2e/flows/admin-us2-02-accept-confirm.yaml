@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-2] co-admin accepts (harness), waits; an admin confirms from Activity after the MFA check; the new admin must set up a second step"
-tags: [admin, us2]
+tags: [admin, admin-mfa]
 ---
 # Covers: [US2-2] the invitee accepts and waits; every admin is notified; any MFA-checked admin sees the accepter's name
 #   and sign-in email, confirms, and only then is the invitee an admin (who then still has no second step).

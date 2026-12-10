@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-5, FR-002, FR-004] at 20 teams (archived included) the division explains the limit; a move into it is refused; an archived season is read-only"
-tags: [admin, teams, edge]
+tags: [teams]
 ---
 # Covers: [US1-5] the 5th has 19 active teams and 1 archived: Add a team is replaced by "A division can have up to 20 teams, archived ones included."; moving a team into the
 #   5th is refused with "5th already has 20 teams. Choose another division."; Edge Cases "archived season": Fall 2026 (archived) has a division with an active and an archived

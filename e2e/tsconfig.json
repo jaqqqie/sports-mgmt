@@ -6,5 +6,5 @@
     "types": ["node"],
     "allowImportingTsExtensions": true
   },
-  "include": ["runner", "test"]
+  "include": ["runner", "test", "selection"]
 }

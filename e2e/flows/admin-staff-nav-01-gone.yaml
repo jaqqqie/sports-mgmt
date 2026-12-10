@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[nav] a coach's team page when they come off the team or off staff while it is open; an admin's coach sheet when someone else swapped first"
-tags: [admin, coach, staff, nav, edge]
+tags: [staff, coach, navigation]
 ---
 # Covers: navigation contract: (a) Ray Dawson has 3rd–4th Gold open and an admin takes him off it: the next action shows "You're no longer on this team." and returns to Teams (he still has 5th Navy); (b) he has 5th Navy open
 #   and is removed from staff: "You're no longer a coach of 5th Navy." and Teams shows its empty state; (c) Hal has Kendra Price's sheet open on 3rd–4th Navy and Ida makes Kendra head coach first: his Make head coach is

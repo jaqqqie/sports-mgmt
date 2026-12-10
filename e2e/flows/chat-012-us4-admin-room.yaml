@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US4-AS1..AS3] an admin opens a team's chat from the team page, reads it as a non-member, posts, and finds the room in the Chat tab"
-tags: [chat, admin, us4]
+tags: [chat, teams]
 ---
 # Covers: [US4-AS1] the admin team page has a Team chat row ("Last message …") below the Schedule card and opens the room; [US4-AS2] the banner says the admin is not a member; [US4-AS3] Hal's first post is tagged "Admin" and the room is then in his
 #   Chat tab; Back from the admin room returns to the team page. The second sign-in step is set up first (the Admin tab), so the room opens with a fresh check.

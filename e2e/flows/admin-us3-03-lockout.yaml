@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US3-5, FR-008] five wrong codes lock the check for a while and notify the co-admin"
-tags: [admin, us3]
+tags: [admin-mfa]
 ---
 # Covers: [US3-5] five wrong authenticator codes -> "Too many tries. Wait a few minutes."; a right code is refused
 #   during the lock; the co-admin (Ida) gets an admin_mfa_locked_out notice. Checks made through our API only (the

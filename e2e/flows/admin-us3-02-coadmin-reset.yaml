@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US3-3] a co-admin resets another admin's second step; that admin must set up a new one"
-tags: [admin, us3]
+tags: [admin-mfa]
 ---
 # Covers: [US3-3] Hal (MFA-checked) opens Ida's detail, resets her second step and confirms; Ida's factor is removed, every admin is notified, and Ida has no admin access until she sets up again (the reset does not
 #   give Hal any access to Ida's account). Before that, [US3-1] "I can't use Face ID here" explains the two ways out

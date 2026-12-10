@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-AS1, AS3..AS7] an assistant coach reacts, edits her own post and removes it, and has no Remove or Edit on the head coach's post"
-tags: [chat, us2]
+tags: [chat]
 ---
 # Covers: [US2-AS1] a long-press opens the menu: the six reactions, Reply, Copy, Report; [US2-AS3] 👍 shows the chip "👍 1", highlighted because it includes Kendra; [US2-AS6] on Luis's post the menu has no Edit and no Remove;
 #   [US2-AS4] Edit on her own post opens the edit bar, Save shows "Edited"; [US2-AS5] Remove asks "Remove this message?", Remove leaves "Message removed"; [US2-AS7, AS6] one audit entry each, and the refusals of the direct calls are

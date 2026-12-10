@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[nav] the wizard: step 2 Back keeps entries, Cancel asks before discarding, the Admin tab leaves without asking"
-tags: [admin, seasons, nav]
+tags: [seasons, navigation]
 ---
 # Covers: navigation contract: step 2's Back returns to step 1 with the entries kept; Cancel on step 1 with something typed asks "Discard
 #   this season?" (Keep editing stays, Discard returns to the org page at the Seasons card, nothing saved); tapping the Admin tab

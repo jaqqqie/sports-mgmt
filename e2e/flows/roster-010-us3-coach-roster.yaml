@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US3-AS1, AS2, SC-003] a coach opens Teams, then their team, and sees each player's name, grade and age, with no Outside range mark and no other team's players"
-tags: [rosters, coach, us3]
+tags: [rosters, coach]
 ---
 # Covers: [US3-AS1, SC-003] Teams, the team row (2 taps from opening the app): "Roster · 3" with "Ella Brooks · Grade 2 · Age 7", "Isaiah Brown · Grade 4 · Age 9", "Ava Nguyen · Grade 3 · Age 8", sorted by last name;
 #   [US3-AS2] no "Outside range" text (Ella is grade 2 in 3rd–4th, which an admin sees marked), no birth date, and not Leo Ortega of 3rd–4th Gold. Rows open nothing. The service refusals of AS2 are checked via the API.

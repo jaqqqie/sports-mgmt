@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-1] create an invite: share sheet opens, guardian list shows Invited, pending"
-tags: [us2]
+tags: [guardian-invites]
 ---
 # RUNNER: seed adult EMAIL (Alice Rivera, managing) with child Sam Rivera via the API.
 # RUNNER: session link for $EMAIL -> SESSION_LINK

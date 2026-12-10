@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-2] open an invite link while signed out: sign in, land on the accept screen"
-tags: [us2]
+tags: [guardian-invites, auth]
 ---
 # RUNNER: seed Alice (managing) with Sam and a pending invite via the API; INVITE_URL = that invite's link rewritten to
 # the custom scheme (sportsmgmt://i#t=<token>). EMAIL = a fresh address (the invitee).

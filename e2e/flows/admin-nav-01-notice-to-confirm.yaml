@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[nav] after a restart: unlock, Activity notice, MFA check, then the confirmation; Back returns to Activity"
-tags: [admin, nav]
+tags: [navigation, admin, notices]
 ---
 # Covers: navigation contract "Confirm admin acceptance": from a notice the order is lock, MFA check, then the
 #   confirmation screen; Back returns to where it was opened from (Activity). The push-banner tap cannot be automated

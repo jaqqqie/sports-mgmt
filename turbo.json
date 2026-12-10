@@ -33,7 +33,7 @@
     },
     "e2e:ios": {
       "dependsOn": ["@sm/mobile#typecheck", "@sm/api#build"],
-      "env": ["E2E_ALL"],
+      "env": ["E2E_ALL", "E2E_FLOWS", "E2E_PASSES", "E2E_MODE"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/mobile/src/**",
@@ -45,7 +45,10 @@
         "$TURBO_ROOT$/supabase/migrations/**",
         "$TURBO_ROOT$/supabase/templates/**",
         "$TURBO_ROOT$/e2e/flows/**",
-        "$TURBO_ROOT$/e2e/runner/**"
+        "$TURBO_ROOT$/e2e/runner/**",
+        "!$TURBO_ROOT$/e2e/selection/**",
+        "!$TURBO_ROOT$/e2e/nightly/**",
+        "!$TURBO_ROOT$/e2e/test/**"
       ],
       "outputs": []
     }

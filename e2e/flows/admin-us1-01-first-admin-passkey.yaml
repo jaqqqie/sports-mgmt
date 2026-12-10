@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-1, US1-2, US1-4, US1-5, US1-7, FR-015] operator invite: sign up, accept (org, league, Sports app team, second step), passkey setup, org page, backup-admin card"
-tags: [admin, us1]
+tags: [admin, admin-mfa]
 ---
 # Covers: [US1-1] link while signed out -> sign in / sign up -> accept screen naming org and league; [FR-015] the accept
 #   screen shows who invited (Sports app team), the org, the league and that the role needs a second sign-in step;

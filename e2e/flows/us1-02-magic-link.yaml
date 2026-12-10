@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-2] sign in with the magic link instead of the code"
-tags: [us1]
+tags: [auth]
 ---
 # RUNNER: env EMAIL = fresh address.
 - launchApp:

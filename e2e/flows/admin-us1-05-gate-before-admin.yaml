@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-3] an admin without a second step is sent to setup; Cancel returns to the previous tab and nothing is shown or saved"
-tags: [admin, us1]
+tags: [admin-mfa]
 ---
 # Covers: [US1-3] opening the Admin tab without a second step shows setup and no organization data (the service refuses
 #   the same reads and writes: checked via the API); Cancel asks "Stop setting up?" and returns to the previous tab,

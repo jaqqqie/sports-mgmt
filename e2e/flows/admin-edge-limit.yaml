@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[FR-limit] at 10 admins plus pending invites the invite button explains the limit"
-tags: [admin, us2, edge]
+tags: [admin]
 ---
 # Covers: edge case "Many admins": at most 10 admins plus pending invites per org; beyond that the invite button
 #   explains the limit instead.

@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[a11y, FR-026] admin screens in dark mode and at the largest content size: setup, notifications prompt, org page, invite, detail"
-tags: [a11y]
+tags: [a11y, admin]
 ---
 # Covers: [FR-026] / Principle XI: the new admin screens render, scroll and keep their controls reachable in dark mode
 #   (iPhone 15) and at the largest content size (iPhone SE). Screenshots are kept in the run's debug output for the

@@ -9,6 +9,9 @@
  *                     reg-/roster-/sched-/office- flows (select.ts PENDING), which the default never runs
  *   --list            print each pass's flows and exit (no stack, no simulator)
  *   --pass id,id      run only these passes (light-iphone15, light-se, dark-iphone15, xxxl-se, ipad)
+ *   E2E_FLOWS=a,b     (env) run exactly these flows (base names), each on the passes that run it; a pass with
+ *                     none is skipped; zero runs overall exits 1. E2E_PASSES=id,id is --pass (--pass wins).
+ *                     E2E_MODE is only recorded in summary.json `selection`.
  *   --all             every main flow on the SE too (also E2E_ALL=1; `scripts/verify --e2e-all`). Default
  *                     is the core set: all main flows on the iPhone 15, the SE smoke set on the SE (~1 h).
  *   --skip-build      reuse the app already built in .e2e/derived
@@ -36,7 +39,7 @@ import { fileURLToPath } from "node:url";
 import { Harness, Persona, rand, type StackEnv, startTotpHelper } from "./harness.ts";
 import { Mailpit } from "./mailpit.ts";
 import { type Ctx, planFor, type State } from "./plans.ts";
-import { type PassKind, selectFlows } from "./select.ts";
+import { ALL_PASSES, type Pass, selectRuns } from "./select.ts";
 import { SESSION_MARKER } from "./validate.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "");
@@ -68,46 +71,7 @@ const DEVICES: Record<string, { type: string }> = {
   "iPad (A16)": { type: "com.apple.CoreSimulator.SimDeviceType.iPad-A16" },
 };
 
-interface Pass {
-  id: string;
-  device: string;
-  appearance: "light" | "dark";
-  contentSize: string;
-  kind: PassKind;
-}
 const ALL = flag("all") || process.env.E2E_ALL === "1";
-const ALL_PASSES: Pass[] = [
-  {
-    id: "light-iphone15",
-    device: "iPhone 15",
-    appearance: "light",
-    contentSize: "large",
-    kind: "main",
-  },
-  {
-    id: "light-se",
-    device: "iPhone SE (3rd generation)",
-    appearance: "light",
-    contentSize: "large",
-    kind: "se",
-  },
-  {
-    id: "dark-iphone15",
-    device: "iPhone 15",
-    appearance: "dark",
-    contentSize: "large",
-    kind: "a11y",
-  },
-  {
-    id: "xxxl-se",
-    device: "iPhone SE (3rd generation)",
-    appearance: "light",
-    contentSize: "accessibility-extra-extra-extra-large",
-    kind: "a11y",
-  },
-  { id: "ipad", device: "iPad (A16)", appearance: "light", contentSize: "large", kind: "ipad" },
-];
-
 mkdirSync(LOGS, { recursive: true });
 const log = (m: string) => console.log(`[e2e ${new Date().toISOString().slice(11, 19)}] ${m}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -715,16 +679,33 @@ async function main(): Promise<number> {
   }).unref();
   const timings: Record<string, number | string> = {};
   const only = opt("only")?.split(",");
-  const passSel = opt("pass")?.split(",");
+  const list = (v: string | undefined) => (v ? v.split(",").filter(Boolean) : undefined);
+  const envFlows = list(process.env.E2E_FLOWS);
+  const passSel = opt("pass")?.split(",") ?? list(process.env.E2E_PASSES);
   const parallel = flag("parallel");
-  const passes = ALL_PASSES.filter((p) => !passSel || passSel.includes(p.id));
+  const allFlows = readdirSync(FLOWS)
+    .filter((f) => f.endsWith(".yaml"))
+    .sort();
+  const selected = (ps: Pass[]) =>
+    selectRuns(allFlows, ps, { flows: envFlows, passes: passSel, only, all: ALL });
+  const filtered = ALL_PASSES.filter((p) => !passSel || passSel.includes(p.id));
   if (flag("list")) {
-    const files = readdirSync(FLOWS).sort();
-    for (const p of passes) {
-      const fl = selectFlows(p.kind, files, { only, all: ALL });
+    const runs = selected(ALL_PASSES);
+    for (const p of envFlows
+      ? filtered.filter((p) => runs.some((r) => r.pass === p.id))
+      : filtered) {
+      const fl = runs.find((r) => r.pass === p.id)?.flows ?? [];
       console.log(`${p.id} (${fl.length}): ${fl.map((f) => f.replace(/\.yaml$/, "")).join(" ")}`);
     }
     return 0;
+  }
+  const runsByPass = new Map(selected(ALL_PASSES).map((r) => [r.pass, r.flows]));
+  const passes = envFlows ? filtered.filter((p) => runsByPass.has(p.id)) : filtered;
+  if (envFlows && passes.length === 0) {
+    log(
+      `E2E_FLOWS selected zero runs (flows: ${envFlows.join(",")}; passes: ${passSel?.join(",") ?? "all"})`,
+    );
+    return 1;
   }
 
   const stack = ensureStack();
@@ -745,9 +726,6 @@ async function main(): Promise<number> {
   const flowsPerPass: Record<string, number> = {};
   let app = "";
   try {
-    const allFlows = readdirSync(FLOWS)
-      .filter((f) => f.endsWith(".yaml"))
-      .sort();
     const firstDevice = passes[0]?.device ?? "iPhone 15";
     if (!flag("skip-build")) {
       const derived = join(CACHE, "derived");
@@ -786,7 +764,7 @@ async function main(): Promise<number> {
       let w = await maestro(udid, join(wd, "warmup.yaml"), {}, `${pass.id}__warmup`);
       if (!w.ok) w = await maestro(udid, join(wd, "warmup.yaml"), {}, `${pass.id}__warmup2`);
       if (!w.ok) log(`pass ${pass.id}: warm-up failed twice; continuing`);
-      const flows = selectFlows(pass.kind, allFlows, { only, all: ALL });
+      const flows = runsByPass.get(pass.id) ?? [];
       flowsPerPass[pass.id] = 0;
       for (const f of flows) {
         const variants = planFor(f.replace(/\.yaml$/, "")).variants;
@@ -812,15 +790,33 @@ async function main(): Promise<number> {
   const failed = results.filter((r) => !r.ok);
   // A pass whose match pattern selected nothing must not pass silently. With an --only filter a pass
   // may legitimately have none, so then the run as a whole must have run something.
-  const emptyPasses = only
-    ? results.length === 0
-      ? passes.map((p) => p.id)
-      : []
-    : passes.filter((p) => (flowsPerPass[p.id] ?? 0) === 0).map((p) => p.id);
+  const emptyPasses =
+    only || envFlows
+      ? results.length === 0
+        ? passes.map((p) => p.id)
+        : []
+      : passes.filter((p) => (flowsPerPass[p.id] ?? 0) === 0).map((p) => p.id);
   for (const id of emptyPasses) log(`pass ${id} ran zero flows`);
+  const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
+  const selection =
+    envFlows || passSel
+      ? { mode: process.env.E2E_MODE ?? null, flows: envFlows ?? null, passes: passSel ?? null }
+      : null;
   const out = join(CACHE, "results");
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, "summary.json"), JSON.stringify({ timings, results }, null, 2));
+  writeFileSync(
+    join(out, "summary.json"),
+    JSON.stringify(
+      {
+        commit,
+        selection,
+        timings,
+        results: results.map((r) => ({ ...r, flaky: r.ok && r.attempts > 1 })),
+      },
+      null,
+      2,
+    ),
+  );
   const md = [
     "# e2e summary",
     "",

@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-9] two guardians edit; each sees the other's change; activity shows who and when"
-tags: [us2]
+tags: [kids, guardians]
 ---
 # RUNNER: seed Alice (EMAIL, managing) and Bob (EMAIL2, guardian) as guardians of child Sam Rivera via the API.
 # Alice and Bob take turns on one simulator, each signed in by a session link.

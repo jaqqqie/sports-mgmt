@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[nav] removed from the org on another device while on an admin page: message, back to Kids, Admin tab gone"
-tags: [admin, nav]
+tags: [navigation, admin]
 ---
 # Covers: navigation contract: losing admin access on an admin page shows "You're no longer an admin of Chargers." at the
 #   next screen load, returns to Kids, and the Admin tab disappears when no admin role remains.

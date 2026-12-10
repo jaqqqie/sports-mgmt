@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[a11y] smoke tour in dark mode and at the largest content size: key screens render, the tab bar is visible"
-tags: [a11y]
+tags: [a11y, auth, kids]
 ---
 # RUNNER: seed adult EMAIL (Alice Rivera, managing) with child Sam Rivera and guardian Bob Rivera (EMAIL2) via the API.
 # The runner sets appearance and content size on the simulator before the pass; launchApp below is the relaunch that

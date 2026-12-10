@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US3-1..3] a division with teams refuses Remove; an empty one is removed; Edit division returns to the division page"
-tags: [admin, teams, us3]
+tags: [teams]
 ---
 # Covers: [US3-1..3] Remove division on 3rd–4th (3 teams) shows "3rd–4th still has 3 teams" with only OK and changes nothing; Edit division changes the range, saves and returns
 #   to the division page showing it; the 6th (no teams) asks "Remove 6th from Fall 2027?", is removed and the app returns to the season page without a second copy of it.

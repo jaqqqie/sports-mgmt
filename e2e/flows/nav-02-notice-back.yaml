@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[nav] a notice opens its detail; Back returns to Activity"
-tags: [nav]
+tags: [navigation, notices]
 ---
 # RUNNER: seed Alice (EMAIL2, managing) and Bob (EMAIL, guardian) of child Sam Rivera; Alice removes Bob via the API, so
 # Bob's notice has nothing to open beyond the notice itself.

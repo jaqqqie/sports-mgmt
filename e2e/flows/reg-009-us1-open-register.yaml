@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-AS1..AS8, FR-001, FR-003, FR-006, FR-007, SC-001, SC-002] an admin opens registration with a close date and shares the link; a guardian registers Leo and lands on his page"
-tags: [registration, us1]
+tags: [registration]
 ---
 # Covers: [US1-AS1] Open registration from the season page's Registration card, with a close date; the card reads "Open" and "closes <date>"; Share registration link opens
 #   the system share sheet (a manual check, dragged down); [US1-AS2] the guardian opens the link: Fall 2027, the divisions, "Grades and ages as of", the close date, "Fees are paid to

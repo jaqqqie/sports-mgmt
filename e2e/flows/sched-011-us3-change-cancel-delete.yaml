@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US3-AS1, AS2, AS3, AS4, AS5, AS6] an admin moves a practice's start, cancels it for lightning (Urgent) and deletes another practice"
-tags: [schedules, us3]
+tags: [schedules]
 ---
 # Covers: [US3-AS1] the event page of a practice to come: Edit event, Cancel event and Delete, and the History card (admin only) with the add; [US3-AS2] Edit event: no Game/Practice, the start moved 30 minutes later, back on the event page
 #   with the new time and "Changed: was <old start>" and a second History row; [US3-AS3, AS6] Cancel event: the sheet asks "Cancel <day>'s practice?", shows the audience and "Urgent: it's within 24 hours" (the practice starts within 24 hours),

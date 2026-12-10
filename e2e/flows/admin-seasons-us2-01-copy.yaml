@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-1..4, SC-001] a new season copies last season's divisions and leaves the old season unchanged"
-tags: [admin, seasons, us2]
+tags: [seasons]
 ---
 # Covers: [US2-1..4] step 2 preselects Copy Fall 2027's divisions and previews them ("You'll get"); the new season has the same four
 #   divisions (the source has no team, so no team-names checkbox); one org activity entry names the source season; changing a division in Fall 2028

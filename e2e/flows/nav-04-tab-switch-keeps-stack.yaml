@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[nav] switching tabs keeps each tab's stack and scroll: Kids -> child profile scrolled -> Activity -> Kids"
-tags: [nav]
+tags: [navigation]
 ---
 # RUNNER: same seed as nav-01: Alice (EMAIL, managing) and Bob (guardian) of child Sam Rivera; Bob edits Sam 15 times, so the
 # child profile has enough activity to scroll on the small phone. (Bob's edits rename Sam, so the child is opened by row id.)

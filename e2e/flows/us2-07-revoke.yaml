@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-7] revoking a pending invite stops its link at once"
-tags: [us2]
+tags: [guardian-invites]
 ---
 # RUNNER: seed adult EMAIL (Alice, managing) with child Sam via the API.
 # RUNNER: session link for $EMAIL -> SESSION_LINK

@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US3-4, SI-16] a coach steps down from their team: confirm, back to Teams with the notice and the empty state; they stay on staff"
-tags: [coach, staff, us3]
+tags: [coach]
 ---
 # Covers: [US3-4] Step down from this team asks "Step down from 3rd–4th Navy?" / "You stay on staff at Chargers. An admin can add you back."; confirming returns to Teams with "You stepped down from 3rd–4th Navy."
 #   and, with no team left, "You're not on a team right now. An admin of Chargers can add you to one." (SI-16: the Teams tab stays until the next load); the org activity reads "Luis Ortega stepped down from

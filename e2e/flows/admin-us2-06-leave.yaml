@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: '[US2-6] with two admins, "Leave this organization": access is lost and the other admin is notified'
-tags: [admin, us2]
+tags: [admin]
 ---
 # Covers: [US2-6] Hal leaves Chargers (two admins); he loses admin access (the Admin tab goes) and Ida is notified.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal

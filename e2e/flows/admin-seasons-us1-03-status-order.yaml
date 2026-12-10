@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-7] seasons show Current, Upcoming or Ended, current first and newest start first; two can be current"
-tags: [admin, seasons, us1, edge]
+tags: [seasons]
 ---
 # Covers: [US1-7] and the edge case "two seasons at once": the card lists current seasons first, then upcoming, then ended, newest
 #   start first within each group, and each status is text.

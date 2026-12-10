@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-4] reject an acceptance: no access, invite closed"
-tags: [us2]
+tags: [guardian-invites]
 ---
 # RUNNER: same seed as us2-03 (Alice = EMAIL2, pending invite, INVITE_URL, EMAIL = fresh accepter).
 # RUNNER: session link for $EMAIL -> SESSION_LINK

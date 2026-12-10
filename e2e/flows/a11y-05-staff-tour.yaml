@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[a11y, SC-008] staff screens in dark mode and at the largest content size: Staff page, staff member page, both invite steps, team page, picker, sheet, Teams, coach team page"
-tags: [admin, coach, staff, a11y]
+tags: [a11y, staff]
 ---
 # Covers: [SC-008] / Principle XI: the staff and coach screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE). Five tabs on the SE at the largest
 #   size is unmeasured (plan risk R4): the tab bar is in the Teams screenshots. Screenshots are kept in the run's debug output for the manual contrast / clipping look. The recorded VoiceOver pass stays a release blocker.

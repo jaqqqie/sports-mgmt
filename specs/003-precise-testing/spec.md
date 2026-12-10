@@ -19,6 +19,7 @@ The people who build the app: the user (the product owner, who reviews and merge
 - **Per test:** a phone test run averages 111 s. On average 29 s of that is launching the app and signing in through the email-code screen. All 51 phone test files sign in that way, but only about 9 are about sign-in or first-time setup.
 - **What the PR rule requires today:** the full check before every PR (ADR 0006). So every PR waits over 2 hours, and the wait grows with each feature.
 - **The machine:** the user's laptop can't run many simulators at once. One phone test at a time stays the norm.
+- **Re-check 2026-12-09 (before PR B):** features 004–012 took the phone tests from 51 to 114, at about 95–105 s each on this machine. The core set (every main flow on iPhone 15 plus the SE smoke set and the dark and largest-text tours) is now 135 runs, about 3½ h by that arithmetic. A one-area PR check is estimated at 18–36 min depending on the area (plan, "Re-check against main").
 
 ## Delivery
 
@@ -26,6 +27,7 @@ Two PRs, each usable on its own:
 
 - **PR A, the sign-in shortcut (Story 1).** It speeds up every phone test, under the current rules.
 - **PR B, choosing tests by change, plus the overnight full run (Stories 2 and 3).** These ship together. Once a PR stops running every test, the overnight run is what keeps every test running at least once a day.
+- **Changed 2026-12-09 (the user):** PR B ships **Story 2 only**. Story 3 (the overnight run) is **deferred** until the features and the phone-test rebalance are finished. Until then, the tests a PR check doesn't choose run only when someone runs `scripts/verify --all` (before a release, release-blockers item 6). A break outside a PR's areas can therefore go unnoticed until that run.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -48,7 +50,7 @@ A phone test about, say, confirming a co-admin starts already signed in as the r
 
 ### User Story 2: The PR check runs only what the change can affect (Priority: P1)
 
-When a branch is ready, `scripts/verify` runs every fast check (everything except phone tests) and then only the phone tests linked to the code the branch changed, plus three core journeys. A PR that touches a small area (3 or fewer phone tests) finishes in about 12 minutes, an area of up to about 8 in about 20, and the largest area today (admin) in about 30 until it's split, and that result is what lets a PR merge.
+When a branch is ready, `scripts/verify` runs every fast check (everything except phone tests) and then only the phone tests linked to the code the branch changed, plus three core journeys. A PR that touches a small area (4 or fewer phone tests) finishes in about 20 minutes, an area of up to about 10 in about 30, and the largest areas (staff, admin, navigation) in about 35 until they're split (re-check 2026-12-09), and that result is what lets a PR merge.
 
 **Why this priority**: it's the change that takes the PR wait from hours to minutes, and it keeps the wait flat as features are added.
 
@@ -137,7 +139,7 @@ After work merges to `main`, the full suite runs in a separate copy of `main` at
 
 ### Measurable Outcomes
 
-- **SC-001**: A PR that changes one area (no native change, test app already built that day) passes `scripts/verify` on the user's laptop in **12 minutes or less** when that area has 3 or fewer phone tests, **20 minutes or less** when it has up to about 8, and about 30 minutes for a larger area (admin, 15 tests, until it's split into smaller areas), measured on a real branch after this ships. (About 7½ minutes of each run is fixed: the non-phone checks, the database reset, the app build check and the simulator boot.)
+- **SC-001**: A PR that changes one area (no native change, test app already built that day) passes `scripts/verify` on the user's laptop in **20 minutes or less** when that area has 4 or fewer phone tests, **30 minutes or less** when it has up to about 10, and about 35 minutes for the largest areas (staff, admin, navigation) until they're split, measured on a real branch after this ships. (About 7½ minutes of each run was fixed after 002: the non-phone checks, the database reset, the app build check and the simulator boot. T033 re-measures it.) *Restated 2026-12-09.*
 - **SC-002**: Average phone-test run time drops by at least 20% after Story 1, measured on the same set of tests before and after.
 - **SC-003**: Every phone test runs at least once per day on which `main` changed. After the first week, 7 overnight results exist with no unexplained gaps.
 - **SC-004**: The next session after a red overnight run names the failing tests in its first context, and the user doesn't have to find the log.
@@ -148,7 +150,7 @@ After work merges to `main`, the full suite runs in a separate copy of `main` at
 - The laptop is usually plugged in overnight. Runs that can't happen are reported, not hidden (FR-008).
 - The overnight run uses the same Docker database and simulators as the day's work (FR-011), so it relies on not overlapping with them. FR-007 makes it wait for any running check, rather than adding a second database copy.
 - The sign-in shortcut uses the test person's real session from the local auth server, which the test runner can already create. The plan settles how the session reaches the app.
-- The areas start coarse (about 8). They can split later as features grow.
+- The areas start coarse (about 8). They can split later as features grow. *Re-check 2026-12-09: features 004–012 bring it to 18, one per feature (plan, "Re-check against main").*
 - Moving the full run to the cloud is a later decision. GitHub's Mac machines can't run Docker, so it needs a different database setup. Android phone tests are also later.
 
 ## Out of Scope / Follow-ups
@@ -173,3 +175,6 @@ Agreed by the user at the plan gate, 2026-12-01. Each can be undone until PR B i
 | Real sign-in tests (FR-002) | 9 | 13 (+ us2-02, admin-us1-01, a11y-01, ipad-01) | Their subject is the signed-out or first-launch path |
 | Shared-code PRs (FR-005) | every phone test | every phone test on iPhone 15 only | Bounds the PR check; other setups run overnight |
 | SC-005 | against today's full run | test by test on matching runs | No earlier run of every test on every phone exists |
+| SC-001 (re-check, **decided by the user 2026-12-09**) | ≤ 12 min for ≤ 3 flows, ≤ 20 min up to about 8, about 30 min for admin | ≤ 20 min for areas of ≤ 4 phone tests, ≤ 30 min up to about 10, about 35 min for the three largest (staff, admin, navigation) until they're split | Flows average about 100 s, not the 80 s estimated, and 004–012 added 9 areas of 3–12 flows. The user's 2026-12-09 brief asks for about 15–30 min for a one-area change |
+| Story 3, the overnight run (FR-007–FR-009, SC-003, SC-004; **decided by the user 2026-12-09**) | ships with PR B | **deferred**: not in PR B; picked up after the features and the phone-test rebalance are finished | Another project uses the simulators at night, and the flows are about to be rebalanced, so a 6 h nightly would bottleneck both and test flows that are about to change |
+| Areas (FR-003/FR-004; **decided by the user 2026-12-09**) | 9 | 18, with the tag rule in C2 (tag what a flow asserts, not what it passes through) | Features 004–012 |

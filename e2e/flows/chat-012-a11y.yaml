@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[a11y, SC-005] the Chat list, the room, the composer near 1,000 characters, the menu and room info in dark mode and at the largest content size"
-tags: [chat, a11y]
+tags: [a11y, chat]
 ---
 # Covers: Principle XI: the Chat screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE): the list with a mention and a grey count, the room (a reply with a quote, an
 #   edited post, a removed post, a mention, a reaction chip), the composer at 940 characters ("60 left"), the long-press menu and room info. Screenshots are kept in the run's debug output for the manual contrast and clipping look.

@@ -89,6 +89,10 @@ Conventions the 002 flows rely on (change flow and screen together):
 
 Runner additions: `# RUNNER: xcrun simctl pbpaste -> ADMIN_INVITE_URL` (checks `sportsmgmt://a#t=<43>`; kept in `c.copied`/`ADMIN_INVITE_URL`). `TOTP_URL` is passed to every flow: the runner serves `GET http://127.0.0.1:${E2E_HELPER_PORT:-8788}/totp/<udid>` -> `{"code":"123456"}` from the setup key last copied on that simulator (`_lib/totp.js`; Maestro `http.get` from the simulator is UNCONFIRMED until research S2(b)). `pnpm --filter @sm/e2e e2e:validate` checks flows against the plans offline.
 
+## Area tags
+
+A flow's `tags:` line holds only area names from `AREAS` in `e2e/selection/areas.ts`, for example `tags: [seasons, navigation]`. Tag the area the flow is about, plus another area only when the flow asserts that area's screens, not when it merely passes through them. Story ids (`US1-3`, `edge`, `nav`) stay in `name:`, never in `tags:`.
+
 ## Runner contract (for T035)
 
 Each flow is one YAML file, run as segments. A comment line starting `# RUNNER:` is a segment boundary and an instruction.

@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-AS1..AS3, FR-001..FR-003] an org with no league: invite without a bracket, org page without a league line, Fall 2027 created"
-tags: [admin, us1, league]
+tags: [league]
 ---
 # Covers: [FR-001] the accept screen names the org with no "(league)" bracket; [FR-002] the org page shows the org's name and no
 #   league line; the admin goes on as for any org: first-admin second step, then a new season.

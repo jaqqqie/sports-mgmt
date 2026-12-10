@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US5-AS3] archive and delete on a team with players are refused with OK, and the team stays"
-tags: [rosters, us5]
+tags: [rosters]
 ---
 # Covers: [US5-AS3] Edit team on 3rd–4th White (two players), Archive team and Delete team each show "3rd–4th White has 2 players. Take them off the team first, then try again." with OK only (no archive or delete
 #   confirmation, no request); OK closes the dialog, the form and then the team page stay. Moving the team to another division shows the same refusal and is covered by the mobile tests.

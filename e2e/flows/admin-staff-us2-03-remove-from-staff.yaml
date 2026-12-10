@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-5, US2-6] an admin removes a coach from staff from their staff page; the coach, signed in on the same phone, loses the Teams tab"
-tags: [admin, staff, us2]
+tags: [staff]
 ---
 # Covers: [US2-5] the staff page shows the name, "Coach", the teams of Fall 2027 with head or assistant and Remove from staff; [US2-6] the confirmation reads "Remove Ray Dawson from staff?" / "Ray Dawson comes off
 #   3rd–4th Gold and 5th Navy."; confirming returns to the Staff page ("Removed Ray Dawson from staff.") and one Activity line says "removed Ray Dawson from staff (was coach of 3rd–4th Gold and 5th Navy)"; Ray, signed in

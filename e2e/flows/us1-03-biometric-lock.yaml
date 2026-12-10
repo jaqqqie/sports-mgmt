@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-3] biometric lock after a restart; data hidden until unlocked"
-tags: [us1]
+tags: [auth]
 ---
 # RUNNER: env EMAIL = fresh address. Simulator has Face ID enrolled (notifyutil enrollmentChanged).
 # The 5-minute background interval is covered by test/lock/machine.test.ts (299,999 / 300,001 ms);

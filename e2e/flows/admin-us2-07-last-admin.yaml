@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-7] the only admin cannot leave: refused with an explanation, still an admin"
-tags: [admin, us2]
+tags: [admin]
 ---
 # Covers: [US2-7] an org with one admin: Leave is refused ("An organization needs at least one admin. Ask the Sports app
 #   team for help.") and nothing changes.

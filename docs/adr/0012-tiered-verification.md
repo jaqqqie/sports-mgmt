@@ -1,8 +1,9 @@
 # 0012. Tiered verification: precise PR check, full suite overnight
 
-- Status: Proposed
+- Status: Accepted (2026-12-09, with PR B: the PR-check tier; the overnight tier is deferred, see the amendment)
 - Date: 2026-12-01
 - Feature: specs/003-precise-testing
+- Amendment (2026-12-09, with PR B): the overnight tier is **deferred** by the user until the features and the phone-test rebalance are finished (another project shares the simulators, and the flows are about to change). Until it ships, phone tests the PR check doesn't choose run only in `scripts/verify --all`, before a release or when the user asks; a regression outside a PR's areas is found at that run, not the next morning. To narrow that gap, a changed file also selects the areas of every file that imports it (transitively, stopping at `shared` files). The overnight sections below stay as the target design.
 - Supersedes: [0006](0006-monorepo-tooling-and-verify-contract.md)'s PR rule (Amendment 2026-11-30, "Before a PR: full `scripts/verify` (core set)"). The rest of 0006 stands: tooling, `--fast`, `--quick`, `--flows`, the Turbo task graph.
 
 ## Context

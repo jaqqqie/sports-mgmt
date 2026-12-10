@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[iPad] smoke: sign in, Kids, child profile, Activity, Account render in one centred column"
-tags: [ipad]
+tags: [a11y]
 ---
 # RUNNER: seed adult EMAIL (Alice Rivera, managing) with child Sam Rivera and guardian Bob Rivera (EMAIL2) via the API.
 # Run on an iPad simulator (iPad readiness, plan decision 2026-11-29): same flow as a phone, wide window.

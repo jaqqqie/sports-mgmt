@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-10] a non-managing guardian sees the details but no invite, remove or hand-off controls"
-tags: [us2]
+tags: [guardians]
 ---
 # RUNNER: seed Alice (managing) and Bob (EMAIL, guardian) as guardians of child Sam Rivera via the API.
 # RUNNER: session link for $EMAIL -> SESSION_LINK

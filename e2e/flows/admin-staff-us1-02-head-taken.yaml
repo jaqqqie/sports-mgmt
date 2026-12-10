@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-3, US1-4, FR-014] inviting from a team page skips step 1 and presets the team; Head coach is refused where one exists; a head taken before confirming becomes Confirm as assistant"
-tags: [admin, staff, us1, edge]
+tags: [staff]
 ---
 # Covers: [US1-3] Add a coach, Invite a new coach on a team page opens step 2 with the team already chosen and no step 1 or season choice; [US1-4] on 3rd–4th Navy (Luis Ortega is head) Head coach can't be
 #   chosen and the form says "Luis Ortega is head coach"; on 3rd–4th White Hal invites Ashley as head coach, copies the link, Ashley accepts (harness), the harness plants Ray Dawson as head of 3rd–4th White (the API refuses it while the invite holds the slot),

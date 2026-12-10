@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US4-1..4, SC-002] a new season copies last season's divisions and its team names; the old season is unchanged"
-tags: [admin, teams, us4]
+tags: [teams, seasons]
 ---
 # Covers: [US4-1..4] step 2 shows "Also copy team names (8 teams)" ticked with "Names only. Archived teams aren't copied." and the preview's team counts; the new season has
 #   four divisions and the 8 teams, none archived; renaming a Fall 2028 team leaves Fall 2027's alone; one Activity line says "copied 4 divisions and 8 teams".

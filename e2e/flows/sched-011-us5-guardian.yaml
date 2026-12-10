@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US5-AS1..AS3, AS5, SC-003] a guardian reaches the child's schedule in 3 taps and opens a changed game, read-only"
-tags: [schedules, guardian, us5]
+tags: [schedules, kids]
 ---
 # Covers: [US5-AS1] the child's Seasons row has a Next box: the first event is cancelled, so it is struck through with "Cancelled · Lightning" and the next event that is not cancelled is shown under it, with See schedule; [US5-AS2, SC-003] See schedule
 #   is reached in 3 taps from the app: (1) the Kids tab, (2) the child, (3) See schedule; the next event is visible after 2. The view is titled "3rd–4th Navy", headed "Leo · Boerne Youth Chargers · Fall 2027", lists the cancelled practice

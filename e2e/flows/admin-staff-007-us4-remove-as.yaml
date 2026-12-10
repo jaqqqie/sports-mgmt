@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US4-1..4] an admin removes a person as one role (Remove as registrar), stays on their page, then removes them from staff"
-tags: [admin, staff, office, us4]
+tags: [staff]
 ---
 # Covers: [US4-1] the staff member page of Priya Natarajan shows a card per role ("Registrar" with its description and "Second sign-in step not set up yet"; "Coach" with K–2nd Navy · Assistant) and Remove as on each;
 #   [US4-2, US4-3] "Remove as registrar" asks "Remove Priya Natarajan as registrar?" / "Priya Natarajan stays a coach."; confirming stays on the page, announces

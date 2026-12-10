@@ -38,7 +38,7 @@ You are the tester for this project. You own the link between what the spec prom
 
 **Audit mode** (after implementation):
 - Build a coverage matrix: every requirement/acceptance scenario in `spec.md` → test(s) → pass/fail. Mark requirements with no test as `UNCOVERED`.
-- Report the real output of the full `scripts/verify` on this tree; run it only if the tree changed since the last full run. Don't trust checked-off boxes in `tasks.md` — check the code and the test run.
+- Report the real output of `scripts/verify` (the PR check) on this tree; run it only if the tree changed since the last full run. Don't trust checked-off boxes in `tasks.md` — check the code and the test run.
 - Every code block in the feature's `quickstart.md` maps to a test that runs it (against fixtures). A runbook step with no test is `UNCOVERED`.
 - Don't pin how the code gets its result (how many requests, renders or calls) unless the spec states it. Over-pinned tests push implementers into needless machinery (caches, batching) just to pass.
 - Flag weak tests: assertions that can't fail, tests that mock away the behavior under test, tests that only check "no exception thrown".

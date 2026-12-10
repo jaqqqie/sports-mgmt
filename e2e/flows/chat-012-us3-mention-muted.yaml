@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-AS9, AS10, US3-AS1, AS2] a head coach mutes the room, still sees the mention, and mentions the assistant through the @ picker"
-tags: [chat, us3]
+tags: [chat]
 ---
 # Covers: [US1-AS9] the title opens room info: season, Coaches, "Families: 3" (a count, no names) and the Mute switch; [US1-AS10] Mute on: the Chat root row shows the muted mark; [US3-AS2] a muted coach still gets the push for a post
 #   that mentions him and none for one that does not (checked via the API: the outbox rows the fake sender took), and the row shows the grey count and the "@"; [US3-AS1] "@" in the composer opens the picker (coaches first), choosing

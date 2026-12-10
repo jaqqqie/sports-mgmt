@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[a11y, SC-005] seasons screens in dark mode and at the largest content size: org card, wizard, calendar sheet, season page, division form, archive list"
-tags: [admin, seasons, a11y]
+tags: [a11y, seasons]
 ---
 # Covers: [SC-005] / Principle XI: the seasons screens render, scroll and keep their controls reachable in dark mode
 #   (iPhone 15) and at the largest content size (iPhone SE), including the calendar sheet. Screenshots are kept in the run's debug

@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-AS1..AS4, SC-001] an admin adds a game, then Tuesday and Thursday practices that repeat weekly, each in one save"
-tags: [schedules, us1]
+tags: [schedules]
 ---
 # Covers: [US1-AS1] the team page's Schedule card above the Roster card: "Nothing on the schedule yet" and Add event; [US1-AS2] Add event: title "Add event", header "3rd–4th Navy · Fall 2027", Game first, Save top right;
 #   [US1-AS3] a game (date, start 9:00 AM, end 10:30 AM, arrive by 8:15 AM, Helotes Hawks, Home, Champion HS Stadium) saves, the form goes back to the team page and the card reads "1 to come · 1 game" with the game's row;

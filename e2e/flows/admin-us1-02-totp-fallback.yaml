@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-4b] passkeys unsupported: authenticator-app setup with a real code from the runner helper, then a TOTP check"
-tags: [admin, us1]
+tags: [admin-mfa]
 ---
 # Covers: [US1-4b] when the phone cannot use a passkey the admin sets up an authenticator app instead (setup key copied,
 #   current 6-digit code typed; the link shows only because passkeys are "unsupported", FR-009), and later passes the check with a code ([US1-6] code variant,

@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-8, US1-9] an admin who is also a guardian uses Kids, Activity and Account without a check; a non-admin has no Admin tab"
-tags: [admin, us1]
+tags: [admin]
 ---
 # Covers: [US1-8] Kids, Activity, Account (and a child) work for an admin without any MFA screen; [US1-9] an adult who
 #   is not an admin of any organization has no Admin tab.

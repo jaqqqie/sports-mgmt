@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-4] three failed biometric checks, then sign in by email instead"
-tags: [us1]
+tags: [auth]
 ---
 # RUNNER: seed adult EMAIL with profile Alice Rivera and child Sam Rivera (managing) via the API.
 # Simulator has Face ID enrolled. This flow signs in twice with the same EMAIL: the runner waits until 60 s

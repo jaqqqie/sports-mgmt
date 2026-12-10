@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US3-AS6, US5-AS4, nav] an urgent cancel is pinned first in Activity, opens the event, and Back returns to Activity with the row below the pinned area"
-tags: [schedules, nav, us3, us5]
+tags: [schedules, navigation, notices]
 ---
 # Covers: [US3-AS6] Activity shows the unread urgent notice in the pinned section above everything, with the "Urgent" label; [US5-AS4] the guardian's notice opens the child's event page ("Cancelled · Lightning"); Back returns to Activity
 #   (not to Kids), where the notice is read: the pinned section is gone and the row still carries "Urgent", now in its place by time.

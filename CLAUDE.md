@@ -19,7 +19,7 @@ Key commands (run from the repo root):
 - `pnpm --filter @sm/api dev` — API on :8787 · `pnpm --filter @sm/mobile ios` — app on the iOS simulator
 - `pnpm --filter @sm/api build` then `pnpm --filter @sm/api start` — production bundle on :8787
 - `pnpm --filter @sm/api operator <command>` — operator CLI (create league/org, first-admin invite, MFA reset, restore); needs `OPERATOR_DATABASE_URL` as `sm_operator` — `specs/002-org-admin-mfa/quickstart.md` §4
-- `scripts/verify --fast <files>` (no Docker) · `scripts/verify --quick` (no Docker; runs pgTAP only if the stack is up) · `scripts/verify` (needs Docker, Xcode, Maestro, JDK 21; e2e core set, about 1 h uncached) · `scripts/verify --flows us2,nav-03` (only those e2e flows on iPhone 15, a few minutes: while building; never green) · `scripts/verify --e2e-all` (every flow on both phones, about 2 h: before a release, `docs/release-blockers.md`)
+- `scripts/verify --fast <files>` (no Docker) · `scripts/verify --quick` (no Docker; runs pgTAP only if the stack is up) · `scripts/verify` (the PR check: all non-phone checks plus the phone tests chosen from the branch's changes against `origin/main` and the core journeys; prints what it chose and why; needs Docker, Xcode, Maestro, JDK 21) · `scripts/verify --flows us2,nav-03` (only those e2e flows on iPhone 15, a few minutes: while building; never green) · `scripts/verify --all` (every check, every phone test on every phone setup, about 6 h: the release check; run it at a quiet moment, never beside another project's simulator work; `docs/release-blockers.md`)
 
 ## How work flows here
 
@@ -37,7 +37,8 @@ Key commands (run from the repo root):
 
 - `scripts/verify --fast <files>` runs after every edit (PostToolUse hook).
 - `scripts/verify --quick` runs before the main session ends a turn with uncommitted changes (Stop hook), unless only specs, docs or `.claude/` tooling changed. It skips slow tests and is never green. Use it while working.
-- `scripts/verify` is the full check. Run it once in `/feature`, after the review fixes (stages 6–7), and before committing a code change. It is the check before a PR.
+- `scripts/verify` is the PR check and the only green for a PR. Run it at the start of `/feature` stage 6, after review fixes and before committing a code change. Phone tests the PR check doesn't choose run only in `scripts/verify --all`: before a release, or when the user asks.
+- Phone tests are chosen through `e2e/selection/areas.ts`: every source file maps to an area, `shared` or `none`, and every flow's `tags:` names its areas. An unmapped file or an untagged flow fails `--quick` (ADR 0012).
 - Filled in for the chosen stack (ADR 0006). Full needs Docker, Xcode and Maestro; `VERIFY_E2E=0` skips e2e and is not green.
 
 ## Guardrails (enforced by `.claude/hooks/guard.sh`)

@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US1-AS3, Edge: no children, nav] a registration link opened signed out goes through sign-in and lands on the link page; Add a child returns to it"
-tags: [registration, nav]
+tags: [registration, navigation]
 ---
 # Covers: [US1-AS3] the link opened while signed out: the sign-in screen first (the code is kept for the detour), then, after sign-in, the season's link page (opened over the Kids tab); [Edge: the link is opened by
 #   someone with no children] the page lists no child and offers Add a child; the child is added and Back from the add screen returns to the link page (not the Kids list), which now lists the child with Register;

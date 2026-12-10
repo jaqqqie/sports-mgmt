@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US3-3] hand off the managing role; the old managing guardian keeps access without controls"
-tags: [us3]
+tags: [guardians]
 ---
 # RUNNER: seed Alice (EMAIL, managing) and Bob (EMAIL2, guardian) of child Sam Rivera via the API.
 # RUNNER: session link for $EMAIL -> SESSION_LINK

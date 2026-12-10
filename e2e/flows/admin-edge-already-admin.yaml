@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[edge] an invite for someone who is already an admin of that org says so and changes nothing"
-tags: [admin, us2, edge]
+tags: [admin]
 ---
 # Covers: edge case "Invitee is already an admin of that org": the accept screen says so and the invite closes without
 #   changes.

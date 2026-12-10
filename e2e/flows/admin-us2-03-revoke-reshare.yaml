@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 name: "[US2-3] Share again and Revoke on an invite row: the old link stops working at once"
-tags: [admin, us2]
+tags: [admin]
 ---
 # Covers: [US2-3] "Share again" makes a new link (share sheet opens) and the old link stops working; "Revoke" removes the
 #   row and the link stops working. The old link is checked with the invitee lookup as Ida (a person with no role).
@@ -36,6 +36,13 @@ tags: [admin, us2]
     visible:
       id: org-invite-row
     timeout: 15000
+# Back leaves the org page scrolled to the bottom with the row under the status bar (the page grew in 010):
+# pull it down so the tap lands on the row
+- swipe:
+    start: 50%,30%
+    end: 50%,60%
+    duration: 400
+- waitForAnimationToEnd
 - tapOn:
     id: org-invite-row
 - tapOn:
@@ -63,6 +70,13 @@ tags: [admin, us2]
       id: org-invite-row
     timeout: 15000
 # RUNNER: via the API, as Ida: the first copied link now looks up as invalid (Share again replaced it).
+# Back leaves the org page scrolled to the bottom with the row under the status bar (the page grew in 010):
+# pull it down so the tap lands on the row
+- swipe:
+    start: 50%,30%
+    end: 50%,60%
+    duration: 400
+- waitForAnimationToEnd
 - tapOn:
     id: org-invite-row
 - tapOn:
