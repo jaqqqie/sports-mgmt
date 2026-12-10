@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useRef } from "react";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
-import { PressableRow, Text } from "@/ui";
+import { Row, Text } from "@/ui";
 import { chatApi } from "./chatApi";
 import { TEAM_CHAT_ROW } from "./wording";
 
@@ -42,11 +42,11 @@ export function TeamChatRow({
     ? TEAM_CHAT_ROW.last(chatListTime(h.lastPost.localDate, h.lastPost.localTime, h.today))
     : TEAM_CHAT_ROW.none;
   return (
-    <PressableRow
+    <Row
       ref={(node) => {
         row.current = node;
       }}
-      label={`${TEAM_CHAT_ROW.title}, ${last}`}
+      accessibilityLabel={`${TEAM_CHAT_ROW.title}, ${last}`}
       testID="team-chat-row"
       onPress={() => {
         remember(row);
@@ -58,6 +58,6 @@ export function TeamChatRow({
     >
       <Text variant="heading">{TEAM_CHAT_ROW.title}</Text>
       <Text tone="muted">{last}</Text>
-    </PressableRow>
+    </Row>
   );
 }

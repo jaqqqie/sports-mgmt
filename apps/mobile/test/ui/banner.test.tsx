@@ -22,16 +22,16 @@ describe("Banner", () => {
     expect(r.view.getByText("You're offline. Check your connection.")).toBeTruthy();
   });
 
-  it("[FR-030] Retry is a labelled button that calls onRetry", async () => {
+  it("[FR-030] Try again is a labelled button that calls onRetry", async () => {
     const onRetry = jest.fn();
     const r = await renderApp(<Banner kind="offline" message="Offline" onRetry={onRetry} />);
-    await userEvent.press(r.view.getByRole("button", { name: /retry/i }));
+    await userEvent.press(r.view.getByRole("button", { name: /try again/i }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("without onRetry there is no Retry button", async () => {
+  it("without onRetry there is no Try again button", async () => {
     const r = await renderApp(<Banner kind="error" message="Something went wrong" />);
-    expect(r.view.queryByRole("button", { name: /retry/i })).toBeNull();
+    expect(r.view.queryByRole("button", { name: /try again/i })).toBeNull();
   });
 
   it("[FR-032] an error banner uses the danger token for its accent, light and dark", async () => {

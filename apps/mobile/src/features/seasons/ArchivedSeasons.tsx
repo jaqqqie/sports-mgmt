@@ -3,7 +3,7 @@ import { type ComponentRef, useRef } from "react";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
-import { Heading, ListItem, Screen } from "@/ui";
+import { Heading, Placeholder, Row, Screen } from "@/ui";
 import { useArchivedSeasons } from "./useSeasonQueries";
 import { ARCHIVED, CARD, formatDateRange, SPORT_LABELS } from "./wording";
 
@@ -28,13 +28,14 @@ export function ArchivedSeasons({ orgId }: { orgId: string }) {
       {archived.isError ? (
         <LoadError error={archived.error} onRetry={() => void archived.refetch()} />
       ) : null}
+      {archived.isPending ? <Placeholder /> : null}
       {archived.isSuccess ? (
         <>
           <Heading ref={titleRef} testID="archived-seasons-title">
             {ARCHIVED.title}
           </Heading>
           {items.map((s) => (
-            <ListItem
+            <Row
               key={s.id}
               testID="archived-season-row"
               title={s.name}

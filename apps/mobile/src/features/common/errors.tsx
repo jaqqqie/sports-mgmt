@@ -1,7 +1,7 @@
 import type { ApiErrorCode } from "@sm/contracts";
 import { View } from "react-native";
 import { isApiError, isNetworkError } from "@/api/client";
-import { Banner, Text } from "@/ui";
+import { Banner, ErrorBox, Text } from "@/ui";
 
 /** The one wording for these failures (plan.md "Errors, offline, removal while open"; sign-in 429). */
 export const OFFLINE_MESSAGE = "You're offline. Check your connection.";
@@ -37,11 +37,11 @@ export const isNotFound = (error: unknown): boolean => isApiError(error) && erro
 export const retryTransient = (count: number, error: unknown): boolean =>
   !(isApiError(error) && error.status < 500) && count < 1;
 
-/** A screen's load failed: offline or error banner with Retry. */
+/** A screen's load failed: the error box with Try again. */
 export function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   if (isNotFound(error)) return null;
-  const { offline, message } = describeError(error);
-  return <Banner kind={offline ? "offline" : "error"} message={message} onRetry={onRetry} />;
+  const { message } = describeError(error);
+  return <ErrorBox message={message} onRetry={onRetry} />;
 }
 
 /** Error text that is announced when it appears (role alert, polite live region). */

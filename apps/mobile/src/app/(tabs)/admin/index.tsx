@@ -11,11 +11,11 @@ import { useAdminLeagues } from "@/features/admin/useLeagueQueries";
 import { LEAGUE } from "@/features/admin/wording";
 import { LoadError } from "@/features/common/errors";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
-import { Card, Heading, ListItem, makeStyles, Screen, Text } from "@/ui";
+import { EmptyState, Heading, makeStyles, Placeholder, Row, Screen, type Text } from "@/ui";
 
 const useStyles = makeStyles((t) => ({ list: { gap: t.space.sm }, section: { gap: t.space.sm } }));
 
-type RowRef = RefObject<ComponentRef<typeof ListItem> | null>;
+type RowRef = RefObject<ComponentRef<typeof Row> | null>;
 
 /** The sectioned Admin root, H3: League(s), then Organizations; each alphabetical, an empty section hidden. */
 function AdminList({
@@ -65,9 +65,7 @@ function AdminList({
         />
       ) : null}
       {!failed && total === 0 ? (
-        <Card testID="admin-orgs-empty">
-          <Text>You’re not an admin of any organization.</Text>
-        </Card>
+        <EmptyState testID="admin-orgs-empty" title="You’re not an admin of any organization." />
       ) : null}
       {leagueList.length > 0 ? (
         <View style={styles.section}>
@@ -78,7 +76,7 @@ function AdminList({
             {leagueList.map((l) => {
               const ref = rowRef(l.id);
               return (
-                <ListItem
+                <Row
                   key={l.id}
                   ref={ref}
                   testID="admin-league-row"
@@ -106,7 +104,7 @@ function AdminList({
             {orgList.map((o) => {
               const ref = rowRef(o.id);
               return (
-                <ListItem
+                <Row
                   key={o.id}
                   ref={ref}
                   testID="admin-org-row"
@@ -136,7 +134,14 @@ export default function AdminRoot() {
   const orgs = useAdminOrgs();
   useRefreshOnFocus(leagues.refetch);
   useRefreshOnFocus(orgs.refetch);
-  if (leagues.isPending || orgs.isPending) return null;
+  if (leagues.isPending || orgs.isPending) {
+    return (
+      <Screen>
+        <StatusBarSpacer />
+        <Placeholder />
+      </Screen>
+    );
+  }
   const leagueList = leagues.data?.leagues ?? [];
   const orgList = orgs.data?.orgs ?? [];
   if (!leagues.isError && !orgs.isError && leagueList.length + orgList.length === 1) {

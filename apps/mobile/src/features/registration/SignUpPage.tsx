@@ -7,7 +7,7 @@ import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { clearPendingInvite, loadPendingInviteEntry } from "@/auth/pendingInvite";
 import { LoadError } from "@/features/common/errors";
-import { Button, Card, Heading, ListItem, makeStyles, Screen, Text } from "@/ui";
+import { Button, Card, Heading, makeStyles, Row, Screen, Text } from "@/ui";
 import { useRegistrationLink } from "./useRegistrationQueries";
 import { SIGN_UP } from "./wording";
 
@@ -132,7 +132,7 @@ function OpenPage({
       <Card>
         <Heading level="heading">{SIGN_UP.divisions}</Heading>
         {page.divisions.map((d) => (
-          <ListItem
+          <Row
             key={d.id}
             testID="signup-division-row"
             title={d.name}

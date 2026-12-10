@@ -1,8 +1,7 @@
-/** T033 [FR-030] Avatar, ListItem and ConfirmDialog primitives. */
+/** T033 [FR-030] Avatar and ConfirmDialog primitives (ListItem's cases moved to row.test.tsx in 014). */
 import { describe, expect, it, jest } from "@jest/globals";
-import { userEvent, within } from "@testing-library/react-native";
-import { Avatar, ConfirmDialog, ListItem, Text } from "@/ui";
-import { LARGEST_TEXT, tapSize } from "../_support";
+import { userEvent } from "@testing-library/react-native";
+import { Avatar, ConfirmDialog } from "@/ui";
 import { expectAccessible } from "../a11y";
 import { renderApp } from "../render";
 
@@ -10,48 +9,6 @@ describe("[FR-030] Avatar", () => {
   it("shows initials and has a required accessible label (it is not decoration)", async () => {
     const r = await renderApp(<Avatar initials="SR" label="Sam Rivera" />);
     expect(r.view.getByLabelText("Sam Rivera")).toBeTruthy();
-  });
-});
-
-describe("[FR-030] ListItem", () => {
-  it("is a button with the given label when pressable, and a 44 pt target", async () => {
-    const onPress = jest.fn();
-    const r = await renderApp(
-      <ListItem
-        title="Sam Rivera"
-        accessibilityLabel="Sam Rivera, managing guardian"
-        onPress={onPress}
-      />,
-    );
-    const row = r.view.getByRole("button", { name: /Sam Rivera/ });
-    expect(tapSize(row).height).toBeGreaterThanOrEqual(44);
-    await userEvent.press(row);
-    expect(onPress).toHaveBeenCalledTimes(1);
-  });
-
-  it("without onPress it is not a button", async () => {
-    const r = await renderApp(<ListItem title="Alice Rivera" />);
-    expect(r.view.queryByRole("button")).toBeNull();
-  });
-
-  // 004 a11y-03 on the SE at the largest text: beside the text, a trailing label squeezed it into a column two letters wide.
-  it.each([
-    [1, false],
-    [LARGEST_TEXT, true],
-  ])("at font scale %s the trailing label is under the title: %s", async (fontScale, below) => {
-    const r = await renderApp(
-      <ListItem
-        title="Fall 2027"
-        subtitle="Tackle football · Oct 7, 2026 – Jan 5, 2027"
-        trailing={<Text testID="status">Current</Text>}
-      />,
-      { fontScale },
-    );
-    // the text column: the nearest element holding both the title and the subtitle
-    let column = r.view.getByText("Fall 2027").parent;
-    while (column && within(column).queryByText(/Tackle football/) === null) column = column.parent;
-    expect(column).toBeTruthy();
-    expect(column ? within(column).queryByTestId("status") !== null : null).toBe(below);
   });
 });
 

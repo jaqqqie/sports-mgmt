@@ -1,7 +1,7 @@
 import { CHAT_UNREAD_CAP, type ChatRoomRow } from "@sm/contracts";
 import { chatListTime } from "@sm/domain";
 import { View } from "react-native";
-import { makeStyles, PressableRow, Text } from "@/ui";
+import { makeStyles, Row, Text } from "@/ui";
 import { CHAT } from "./wording";
 
 const useStyles = makeStyles((t) => ({
@@ -15,7 +15,7 @@ export const unreadText = (n: number): string => (n >= CHAT_UNREAD_CAP ? "99+" :
 
 /**
  * One room in the Chat list (spec US1-2, CH1): the team, the season, the newest post as "<sender>: <preview>" (or "<sender>: Message
- * removed"), its time, the unread count (grey for a muted room, which also shows a muted mark) and "@" for an unread mention. The spoken
+ * removed"), its time, the unread count (grey for a muted room, which also shows a "Muted" label) and "@" for an unread mention. The spoken
  * label starts with the team and names the unread, muted and mention states.
  */
 export function ChatRoomRowView({
@@ -49,7 +49,17 @@ export function ChatRoomRowView({
     .filter((x): x is string => x !== null)
     .join(", ");
   return (
-    <PressableRow ref={rowRef} label={label} onPress={onPress} testID={`chat-room-row-${id}`}>
+    <Row
+      ref={rowRef}
+      accessibilityLabel={label}
+      onPress={onPress}
+      testID={`chat-room-row-${id}`}
+      status={
+        room.muted
+          ? { tone: "neutral", text: "Muted", icon: "bell-off", testID: `chat-row-muted-${id}` }
+          : undefined
+      }
+    >
       <View style={styles.top}>
         <View style={styles.grow}>
           <Text variant="label" numberOfLines={1}>
@@ -78,16 +88,6 @@ export function ChatRoomRowView({
             @
           </Text>
         ) : null}
-        {room.muted ? (
-          <Text
-            variant="caption"
-            tone="muted"
-            importantForAccessibility="no"
-            testID={`chat-row-muted-${id}`}
-          >
-            {"🔕"}
-          </Text>
-        ) : null}
         {room.unread > 0 ? (
           <Text
             variant="label"
@@ -98,6 +98,6 @@ export function ChatRoomRowView({
           </Text>
         ) : null}
       </View>
-    </PressableRow>
+    </Row>
   );
 }

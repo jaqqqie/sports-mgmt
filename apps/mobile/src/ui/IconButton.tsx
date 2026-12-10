@@ -1,20 +1,8 @@
 import type { ComponentRef, Ref } from "react";
 import { Pressable } from "react-native";
-import { Text } from "./Text";
+import { Icon } from "./Icon";
+import type { IconName } from "./icons";
 import { makeStyles } from "./theme";
-
-/** Glyphs, so there is no icon-font dependency. Decorative: the `label` is the accessible name. */
-const GLYPH = {
-  close: "✕",
-  back: "‹",
-  add: "+",
-  chevron: "›",
-  check: "✓",
-  share: "↑",
-  copy: "⧉",
-  more: "…",
-} as const;
-export type IconName = keyof typeof GLYPH;
 
 const useStyles = makeStyles((t) => ({
   base: {
@@ -58,9 +46,7 @@ export function IconButton({
       testID={testID}
       style={({ pressed }) => [styles.base, pressed && styles.pressed, disabled && styles.disabled]}
     >
-      <Text variant="heading" accessible={false} importantForAccessibility="no">
-        {GLYPH[icon]}
-      </Text>
+      <Icon name={icon} />
     </Pressable>
   );
 }

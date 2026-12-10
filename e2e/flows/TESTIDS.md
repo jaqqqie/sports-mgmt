@@ -20,13 +20,13 @@ Conventions that are decisions of the tests (change test and screen together):
 
 ## Shared
 
-| testID                                                                             | Element                                                                      |
-| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `banner`                                                                           | Banner primitive root (live region / alert); `banner-retry` its Retry button |
-| `screen` / `screen-content`                                                        | Screen primitive: background wrapper / the centred, max-width column         |
-| `discard-dialog`, `discard-confirm` ("Discard"), `discard-cancel` ("Keep editing") | discard confirmation on Add child, Edit child, Invite, Edit my profile       |
-| `tab-kids`, `tab-activity`, `tab-account`                                          | tab buttons                                                                  |
-| `tab-teams` (006)                                                                  | the Teams tab, after Kids, only while `GET /v1/me` `teams.count > 0`         |
+| testID                                                                             | Element                                                                                                                                   |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `banner`                                                                           | Banner primitive root (live region / alert) and the load error box (`LoadError`, 014) root; `banner-retry` the Try again button of either |
+| `screen` / `screen-content`                                                        | Screen primitive: background wrapper / the centred, max-width column                                                                      |
+| `discard-dialog`, `discard-confirm` ("Discard"), `discard-cancel` ("Keep editing") | discard confirmation on Add child, Edit child, Invite, Edit my profile                                                                    |
+| `tab-kids`, `tab-activity`, `tab-account`                                          | tab buttons                                                                                                                               |
+| `tab-teams` (006)                                                                  | the Teams tab, after Kids, only while `GET /v1/me` `teams.count > 0`                                                                      |
 
 ## Lock
 

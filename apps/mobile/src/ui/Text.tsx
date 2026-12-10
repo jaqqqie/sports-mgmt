@@ -1,5 +1,5 @@
 import type { ColorRole, TypeRole } from "@sm/theme";
-import { type ComponentProps, useMemo } from "react";
+import { type ComponentProps, createContext, useContext, useMemo } from "react";
 import { Text as RNText, type TextStyle } from "react-native";
 import { useTheme } from "./theme";
 
@@ -7,6 +7,9 @@ import { useTheme } from "./theme";
 export const MAX_FONT_SCALE = 3;
 /** The 32 pt display heading stops at 2x: at 3x a word such as "Account" no longer fits a phone and breaks mid-word. */
 export const DISPLAY_MAX_FONT_SCALE = 2;
+
+/** A cap that text below this point must not exceed (a Row sets 2): `Text` takes the lower of it and its own cap. */
+export const MaxFontScaleContext = createContext<number | null>(null);
 
 export type TextTone =
   | "default"
@@ -16,7 +19,7 @@ export type TextTone =
   | "success"
   | "onAccent"
   | "onDanger";
-const TONE_COLOR: Record<TextTone, ColorRole> = {
+export const TONE_COLOR: Record<TextTone, ColorRole> = {
   default: "text",
   muted: "textMuted",
   danger: "danger",
@@ -30,11 +33,15 @@ export type TextProps = Omit<ComponentProps<typeof RNText>, "style" | "allowFont
   /** Type style from the theme (`TypeRole`). `role` stays React Native's accessibility role. */
   variant?: TypeRole;
   tone?: TextTone;
+  /** A theme colour role; overrides `tone` (for colours no tone covers, such as a status label's ink). */
+  color?: ColorRole;
   align?: "left" | "center";
 };
 
-export function Text({ variant = "body", tone = "default", align, ...rest }: TextProps) {
+export function Text({ variant = "body", tone = "default", color, align, ...rest }: TextProps) {
   const t = useTheme();
+  const cap = useContext(MaxFontScaleContext);
+  const own = variant === "display" ? DISPLAY_MAX_FONT_SCALE : MAX_FONT_SCALE;
   const spec = t.type[variant];
   const style = useMemo<TextStyle>(
     () => ({
@@ -42,18 +49,12 @@ export function Text({ variant = "body", tone = "default", align, ...rest }: Tex
       lineHeight: spec.lineHeight,
       fontWeight: spec.fontWeight,
       fontFamily: t.font.family[spec.family],
-      color: t.color[TONE_COLOR[tone]],
+      color: t.color[color ?? TONE_COLOR[tone]],
       ...(align ? { textAlign: align } : null),
     }),
-    [spec, t, tone, align],
+    [spec, t, tone, color, align],
   );
-  return (
-    <RNText
-      maxFontSizeMultiplier={variant === "display" ? DISPLAY_MAX_FONT_SCALE : MAX_FONT_SCALE}
-      {...rest}
-      style={style}
-    />
-  );
+  return <RNText maxFontSizeMultiplier={Math.min(cap ?? own, own)} {...rest} style={style} />;
 }
 
 export type HeadingProps = Omit<TextProps, "variant" | "accessibilityRole"> & {

@@ -11,7 +11,7 @@ import { queryKeys } from "@/api/keys";
 import { ActionError, isNotFound, LoadError } from "@/features/common/errors";
 import { CoachRosterCard } from "@/features/rosters/CoachRosterCard";
 import { ScheduleCard } from "@/features/schedules/ScheduleCard";
-import { Button, Card, ConfirmDialog, Heading, makeStyles, Screen, Text } from "@/ui";
+import { Button, Card, ConfirmDialog, Heading, makeStyles, Placeholder, Screen, Text } from "@/ui";
 import { coachApi } from "./coachApi";
 import { postTeamsNotice } from "./teamsNotice";
 import { useCoachCache, useMyTeam } from "./useMyTeams";
@@ -128,6 +128,7 @@ export function CoachTeamPage({ teamId }: { teamId: string }) {
       {team.isError && !isNotFound(team.error) ? (
         <LoadError error={team.error} onRetry={() => void team.refetch()} />
       ) : null}
+      {team.isPending ? <Placeholder /> : null}
       {detail ? (
         <>
           <Heading ref={headingRef} testID="coach-team-heading">

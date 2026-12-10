@@ -8,14 +8,14 @@ import { isApiError } from "@/api/client";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
 import { useOriginBack } from "@/features/notices/useOriginBack";
-import { Button, Heading, makeStyles, Screen, Text } from "@/ui";
+import { Button, EmptyState, Heading, makeStyles, Placeholder, Screen, Text } from "@/ui";
 import { EventRow } from "./EventRow";
 import { lostAccess } from "./lostAccess";
 import { where } from "./routes";
 import type { Scope } from "./scheduleApi";
 import { useListReturn } from "./scheduleNotice";
 import { useTeamSchedule } from "./useTeamSchedule";
-import { TEAM_PAGE } from "./wording";
+import { SCHEDULE_EMPTY_BODY, TEAM_PAGE } from "./wording";
 
 const useStyles = makeStyles((t) => ({ week: { gap: t.space.sm } }));
 
@@ -114,9 +114,11 @@ export function TeamSchedulePage({ scope }: { scope: Scope }) {
             )}
           </Text>
           {nothing ? (
-            <Text tone="muted" testID="team-schedule-empty">
-              {TEAM_PAGE.empty}
-            </Text>
+            <EmptyState
+              testID="team-schedule-empty"
+              title={TEAM_PAGE.empty}
+              body={SCHEDULE_EMPTY_BODY}
+            />
           ) : null}
           {weeks.map((w) => (
             <View key={w.heading} style={styles.week}>
@@ -147,6 +149,7 @@ export function TeamSchedulePage({ scope }: { scope: Scope }) {
           ) : null}
         </>
       ) : null}
+      {query.isPending ? <Placeholder /> : null}
     </Screen>
   );
 }

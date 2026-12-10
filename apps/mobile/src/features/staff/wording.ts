@@ -78,6 +78,8 @@ export const STAFF = {
   season: (name: string): string => `Season: ${name}`,
   alsoAdmin: "also an admin",
   invitePending: "invite pending",
+  /** The status label on an invite row (the row's accessibility label keeps `invitePending`, which the flows match). */
+  invitePendingLabel: "Invite pending",
   noTeam: (label: string): string => `${label} · no team this season`,
   gapsTitle: (label: string): string => `Teams without ${a(label)}`,
   gapsNone: (label: string): string => `Every team has ${a(label)}.`,

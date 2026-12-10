@@ -20,10 +20,11 @@ import {
   Button,
   Card,
   Heading,
-  ListItem,
   makeStyles,
+  Placeholder,
   RadioGroup,
   RadioOption,
+  Row,
   Screen,
   Text,
 } from "@/ui";
@@ -134,6 +135,7 @@ export function StaffPage({ orgId }: { orgId: string }) {
       {query.isError && !isApiError(query.error, "gone") && !page ? (
         <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
+      {(query.isPending && !page) || rolesQuery.isPending ? <Placeholder /> : null}
       {page && rolesQuery.isSuccess ? (
         <>
           <Heading ref={headingRef} level="display" testID="staff-heading">
@@ -169,7 +171,7 @@ export function StaffPage({ orgId }: { orgId: string }) {
           ) : null}
           {hasSeasons && shownSeason ? (
             <>
-              <ListItem
+              <Row
                 testID="staff-season-choice"
                 title={STAFF.season(shownSeason.name)}
                 onPress={() => setChoosing((v) => !v)}
@@ -331,7 +333,7 @@ function RoleSection({
           !orgWide &&
           p.memberships.some((m) => roles.find((r) => r.key === m.roleKey)?.isAdmin === true);
         return (
-          <ListItem
+          <Row
             key={p.adultId}
             ref={(n) => {
               h.current = n;
@@ -347,14 +349,20 @@ function RoleSection({
         const h = holder(`invite-${i.inviteId}`);
         const where = [i.team?.name, positionLabel(role, i.position)].filter(Boolean).join(" · ");
         return (
-          <ListItem
+          <Row
             key={i.inviteId}
             ref={(n) => {
               h.current = n;
             }}
             testID="staff-invite-row"
-            title={`${i.inviteeName} · ${STAFF.invitePending}`}
+            title={i.inviteeName}
             subtitle={where}
+            status={{ tone: "warning", text: STAFF.invitePendingLabel }}
+            accessibilityLabel={
+              where
+                ? `${i.inviteeName} · ${STAFF.invitePending}, ${where}`
+                : `${i.inviteeName} · ${STAFF.invitePending}`
+            }
             onPress={() => onInvite(i, h)}
           />
         );
@@ -428,7 +436,7 @@ function ByTeam({
               const add = holder(`add-${t.id}`);
               return (
                 <View key={t.id} style={styles.team}>
-                  <ListItem
+                  <Row
                     ref={(n) => {
                       row.current = n;
                     }}

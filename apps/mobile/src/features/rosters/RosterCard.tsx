@@ -9,7 +9,17 @@ import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { ActionError, LoadError } from "@/features/common/errors";
 import { useRegistrationsFailure } from "@/features/registration/useRegistrationQueries";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
-import { Button, Card, ConfirmDialog, Heading, ListItem, makeStyles, Text } from "@/ui";
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  Heading,
+  makeStyles,
+  Placeholder,
+  Row,
+  Text,
+} from "@/ui";
 import { rosterApi } from "./rosterApi";
 import { refreshAfterRosterWrite, unknownConflict, useDivisionRoster } from "./useDivisionRoster";
 import { fullName, gradeAge, ROSTER } from "./wording";
@@ -59,7 +69,7 @@ export function RosterCard({
   const [conflict, setConflict] = useState<Pick<EditConflict, "changedBy" | "changedAt"> | null>(
     null,
   );
-  const rows = useRef(new Map<string, RefObject<ComponentRef<typeof ListItem> | null>>());
+  const rows = useRef(new Map<string, RefObject<ComponentRef<typeof Row> | null>>());
   const removes = useRef(new Map<string, RefObject<unknown>>());
   const rowRef = (id: string) => {
     let r = rows.current.get(id);
@@ -117,6 +127,7 @@ export function RosterCard({
     if (isApiError(query.error) && query.error.status === 404) return null;
     return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
   }
+  if (query.isPending) return <Placeholder kind="card" />;
   const roster: DivisionRoster | undefined = query.data;
   if (!roster) return null;
 
@@ -159,9 +170,11 @@ export function RosterCard({
         />
       ) : null}
       {players.length === 0 ? (
-        <Text tone="muted" testID="roster-empty">
-          {ROSTER.empty}
-        </Text>
+        <EmptyState
+          testID="roster-empty"
+          title={ROSTER.empty}
+          body="Add players from this division's sign-ups."
+        />
       ) : (
         players.map((p) => {
           const name = fullName(p.child);
@@ -170,7 +183,7 @@ export function RosterCard({
           return (
             <View key={p.registrationId} style={styles.row}>
               <View style={styles.rowMain}>
-                <ListItem
+                <Row
                   ref={ref}
                   testID={`roster-row-${p.registrationId}`}
                   chevron={false}

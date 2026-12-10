@@ -3,13 +3,13 @@ import { type ComponentRef, createRef, type RefObject, useRef } from "react";
 import { isApiError } from "@/api/client";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
-import { Button, Card, Heading, Text } from "@/ui";
+import { Button, Card, EmptyState, Heading, Placeholder, Text } from "@/ui";
 import { EventRow } from "./EventRow";
 import { where } from "./routes";
 import type { Scope } from "./scheduleApi";
 import { useDeletedNotice } from "./scheduleNotice";
 import { useTeamSchedule } from "./useTeamSchedule";
-import { CARD, scheduleCounts } from "./wording";
+import { CARD, SCHEDULE_EMPTY_BODY, scheduleCounts } from "./wording";
 
 const SHOWN = 3;
 
@@ -46,7 +46,18 @@ export function ScheduleCard({
     if (!query.data) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
   }
   const data = query.data;
-  if (!data) return null;
+  if (!data) {
+    // Before the first answer: the card's shell with a placeholder in it. A 404 or an error was handled above.
+    if (!query.isPending) return null;
+    return (
+      <Card testID="schedule-card">
+        <Heading ref={headingRef} level="heading" testID="schedule-heading">
+          {CARD.heading}
+        </Heading>
+        <Placeholder kind="card" />
+      </Card>
+    );
+  }
 
   const rowRef = (id: string) => {
     let r = rows.current.get(id);
@@ -72,9 +83,7 @@ export function ScheduleCard({
         {CARD.heading}
       </Heading>
       {empty ? (
-        <Text tone="muted" testID="schedule-empty">
-          {CARD.empty}
-        </Text>
+        <EmptyState testID="schedule-empty" title={CARD.empty} body={SCHEDULE_EMPTY_BODY} />
       ) : (
         <Text tone="muted" testID="schedule-counts">
           {scheduleCounts(data.counts.toCome, data.counts.gamesToCome)}

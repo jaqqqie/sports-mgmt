@@ -4,14 +4,14 @@ import { useEffect, useState } from "react";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useSession } from "@/auth/session";
-import { failureBanner } from "@/features/common/errors";
+import { describeError } from "@/features/common/errors";
 import {
   anchored,
   type InviteHref,
   nextOnboardingRoute,
   type OnboardingRoute,
 } from "@/onboarding/next";
-import { Banner, Screen } from "@/ui";
+import { ErrorBox, Screen } from "@/ui";
 
 /**
  * Entry route: sends the user where they belong.
@@ -38,7 +38,7 @@ export default function Index() {
   if (me.isError) {
     return (
       <Screen>
-        <Banner {...failureBanner(me.error)} onRetry={() => void me.refetch()} />
+        <ErrorBox message={describeError(me.error).message} onRetry={() => void me.refetch()} />
       </Screen>
     );
   }

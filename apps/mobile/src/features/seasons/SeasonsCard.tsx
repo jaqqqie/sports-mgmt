@@ -1,7 +1,8 @@
 import type { OrgDetail } from "@sm/contracts";
 import { statusLabel } from "@sm/domain";
 import { View } from "react-native";
-import { Button, Card, Heading, ListItem, makeStyles, Text } from "@/ui";
+import { Button, Card, EmptyState, Heading, makeStyles, Row } from "@/ui";
+import { seasonTone } from "./statusTone";
 import { CARD, formatDateRange, SPORT_LABELS } from "./wording";
 
 const useStyles = makeStyles((t) => ({ list: { gap: t.space.sm } }));
@@ -32,9 +33,11 @@ export function SeasonsCard({
     <Card testID="org-seasons-card">
       <Heading level="heading">{CARD.title}</Heading>
       {seasons.items.length === 0 ? (
-        <Text tone="muted" testID="org-seasons-empty">
-          {CARD.empty}
-        </Text>
+        <EmptyState
+          testID="org-seasons-empty"
+          title={CARD.empty}
+          body="Add a season to start registration and teams."
+        />
       ) : (
         <View style={styles.list}>
           {seasons.items.map((s) => {
@@ -45,17 +48,13 @@ export function SeasonsCard({
               CARD.divisionCount(s.divisionCount),
             ].join(" · ");
             return (
-              <ListItem
+              <Row
                 key={s.id}
                 testID="org-season-row"
                 title={s.name}
                 subtitle={detail}
                 accessibilityLabel={`${s.name}, ${SPORT_LABELS[s.sport]}, ${formatDateRange(s.startDate, s.endDate)}, ${status}, ${CARD.divisionCount(s.divisionCount)}`}
-                trailing={
-                  <Text variant="label" tone="muted" testID="org-season-status">
-                    {status}
-                  </Text>
-                }
+                status={{ tone: seasonTone(s.status), text: status, testID: "org-season-status" }}
                 onPress={() => go.openSeason(s.id)}
               />
             );
@@ -66,7 +65,7 @@ export function SeasonsCard({
         <Button label={CARD.newSeason} testID="org-season-new" onPress={go.newSeason} />
       ) : null}
       {seasons.archivedCount > 0 ? (
-        <ListItem
+        <Row
           testID="org-seasons-archived-row"
           title={CARD.archived(seasons.archivedCount)}
           onPress={go.openArchived}

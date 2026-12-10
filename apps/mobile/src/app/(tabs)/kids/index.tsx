@@ -4,13 +4,14 @@ import { Redirect, useFocusEffect, useRouter, useScrollToTop } from "expo-router
 import { type ComponentRef, useCallback, useRef } from "react";
 import type { ScrollView } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
-import { api, isNetworkError } from "@/api/client";
+import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { useSession } from "@/auth/session";
 import { setGoneNotice, useGoneNotice } from "@/features/admin/goneNotice";
+import { LoadError } from "@/features/common/errors";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
-import { Avatar, Banner, Button, Card, Heading, ListItem, Screen, Text } from "@/ui";
+import { Avatar, Banner, Button, EmptyState, Heading, Placeholder, Row, Screen } from "@/ui";
 
 const initials = (c: ChildSummary) =>
   `${c.firstName.charAt(0)}${c.lastName.charAt(0)}`.toUpperCase();
@@ -49,31 +50,20 @@ export default function Kids() {
         Kids
       </Heading>
       {goneNotice ? <Banner kind="info" message={goneNotice} /> : null}
-      {kids.isError ? (
-        <Banner
-          kind={isNetworkError(kids.error) ? "offline" : "error"}
-          message={
-            isNetworkError(kids.error)
-              ? "You're offline. Check your connection."
-              : "We couldn't load your children. Try again."
-          }
-          onRetry={() => void kids.refetch()}
-        />
-      ) : null}
+      {kids.isError ? <LoadError error={kids.error} onRetry={() => void kids.refetch()} /> : null}
+      {kids.isPending ? <Placeholder /> : null}
       {kids.isSuccess && children.length === 0 ? (
-        <Card testID="kids-empty">
-          <Heading level="heading">No children yet</Heading>
-          <Text variant="body" tone="muted">
-            Add your child to get started. You'll be their managing guardian, and you can invite
-            their other guardians.
-          </Text>
-        </Card>
+        <EmptyState
+          testID="kids-empty"
+          title="No children yet"
+          body="Add your child to get started. You'll be their managing guardian, and you can invite their other guardians."
+        />
       ) : null}
       {children.map((child) => {
         const name = `${child.firstName} ${child.lastName}`;
         const role = child.myRole === "managing" ? "Managing guardian" : "Guardian";
         return (
-          <ListItem
+          <Row
             key={child.id}
             testID={`kid-row-${child.id}`}
             title={name}

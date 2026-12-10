@@ -12,16 +12,10 @@ import { LoadError, retryTransient } from "@/features/common/errors";
 import { formatWhen } from "@/features/common/format";
 import { noticeSentence } from "@/features/notices/noticeText";
 import { useMarkRead, useNoticeRoutes } from "@/features/notices/openNotice";
-import { Button, Heading, ListItem, makeStyles, Screen, Text } from "@/ui";
+import { Button, EmptyState, Heading, makeStyles, Placeholder, Row, Screen } from "@/ui";
 
 const useStyles = makeStyles((t) => ({
   list: { gap: t.space.sm },
-  dot: {
-    width: t.space.md,
-    height: t.space.md,
-    borderRadius: t.radius.full,
-    backgroundColor: t.color.accent,
-  },
 }));
 
 /** "4:52 PM" in the phone's zone: the guardian's schedule subtitle names the children, then the time. */
@@ -32,7 +26,6 @@ function clockOf(iso: string): string {
 }
 
 function NoticeRow({ notice, onOpen }: { notice: NoticeItem; onOpen: () => void }) {
-  const styles = useStyles();
   const sentence = noticeSentence(notice);
   const names = notice.params.childFirstNames;
   const guardianSchedule = notice.kind.startsWith("schedule_event_") && names && names.length > 0;
@@ -42,22 +35,19 @@ function NoticeRow({ notice, onOpen }: { notice: NoticeItem; onOpen: () => void 
   const unread = notice.readAt === null;
   const urgent = notice.urgent === true;
   return (
-    <ListItem
+    <Row
       testID={`notice-row-${notice.id}`}
-      eyebrow={urgent ? { text: "Urgent", testID: `notice-urgent-${notice.id}` } : undefined}
       title={sentence}
       subtitle={when}
       subtitleTestID={guardianSchedule ? `notice-subtitle-${notice.id}` : undefined}
       accessibilityLabel={`${urgent ? "Urgent. " : ""}${unread ? "Unread. " : ""}${sentence}, ${when}`}
       onPress={onOpen}
-      trailing={
-        unread ? (
-          <View
-            style={styles.dot}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          />
-        ) : undefined
+      status={
+        urgent
+          ? { tone: "warning", text: "Urgent", testID: `notice-urgent-${notice.id}` }
+          : unread
+            ? { tone: "info", text: "New" }
+            : undefined
       }
     />
   );
@@ -100,10 +90,12 @@ export default function ActivityTab() {
       </Heading>
       {feed.isError ? <LoadError error={feed.error} onRetry={() => void feed.refetch()} /> : null}
       {feed.isSuccess && items.length === 0 && pinned.length === 0 ? (
-        <Text tone="muted" testID="activity-empty">
-          Nothing yet. Updates about your children and their guardians show up here.
-        </Text>
+        <EmptyState
+          testID="activity-empty"
+          title="Nothing yet. Updates about your children and their guardians show up here."
+        />
       ) : null}
+      {feed.isPending ? <Placeholder /> : null}
       {pinned.length > 0 ? (
         <View style={styles.list} testID="activity-pinned">
           {pinned.map((n) => (

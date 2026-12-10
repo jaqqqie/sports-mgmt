@@ -8,7 +8,7 @@ import { ActionError, LoadError } from "@/features/common/errors";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import { useSeason, useSeasonCache, useSeasonFailure } from "@/features/seasons/useSeasonQueries";
 import { PAGE } from "@/features/seasons/wording";
-import { Button, Heading, Screen, Text } from "@/ui";
+import { Button, Heading, Placeholder, Screen, Text } from "@/ui";
 import { findTeam, useTeamGone, useTeamVanished } from "./teamLookup";
 import { teamsApi } from "./teamsApi";
 import { TEAM_VIEW } from "./wording";
@@ -89,6 +89,7 @@ export function TeamView({
       {season.isError ? (
         <LoadError error={season.error} onRetry={() => void season.refetch()} />
       ) : null}
+      {season.isPending ? <Placeholder /> : null}
       {team ? (
         <>
           <Heading ref={headingRef} testID="team-view-heading">

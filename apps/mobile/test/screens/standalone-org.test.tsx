@@ -26,7 +26,7 @@ describe("[SC-003, US1-AS4] the Admin org list", () => {
   it("the Wimberley row has no second line: its text is the org name and nothing else", async () => {
     const r = await open();
     const row = rowByLabel(r, "admin-org-row", /Wimberley/);
-    // ListItem's decorative chevron is on every row; it is not a second line
+    // Row's decorative chevron is on every row; it is not a second line
     expect(textOf(row).replace("›", "")).toBe("Wimberley Youth Football");
     expect(String(row.props.accessibilityLabel)).not.toMatch(/,|null|undefined|No league/);
   });

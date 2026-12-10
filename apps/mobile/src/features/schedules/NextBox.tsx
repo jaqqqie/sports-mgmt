@@ -8,10 +8,10 @@ import { useReturnFocus } from "@/a11y/focus";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { retryTransient } from "@/features/common/errors";
-import { Button, Heading, makeStyles, StruckText, Text } from "@/ui";
+import { Button, EmptyState, Heading, makeStyles, StatusLabel, StruckText, Text } from "@/ui";
 import { where } from "./routes";
 import { type ChildSchedulesResponse, scheduleApi } from "./scheduleApi";
-import { cancelledLine, NEXT_BOX } from "./wording";
+import { CANCELLED_WORD, cancelledLine, NEXT_BOX, SCHEDULE_EMPTY_BODY } from "./wording";
 
 const useStyles = makeStyles((t) => ({ box: { gap: t.space.xs } }));
 
@@ -48,9 +48,14 @@ function EventText({ event, testID }: { event: ScheduleEvent; testID: string }) 
         {event.location}
       </Text>
       {event.cancelled ? (
-        <Text tone="muted" variant="caption" importantForAccessibility="no">
-          {cancelledLine(event.cancelled)}
-        </Text>
+        <>
+          <Text tone="muted" variant="caption" importantForAccessibility="no">
+            {cancelledLine(event.cancelled)}
+          </Text>
+          <View accessible={false} importantForAccessibility="no">
+            <StatusLabel tone="danger" text={CANCELLED_WORD} />
+          </View>
+        </>
       ) : null}
     </View>
   );
@@ -82,9 +87,7 @@ export function NextBox({ childId, item }: { childId: string; item: Item }) {
         <EventText event={item.nextOpen} testID="next-open" />
       ) : null}
       {item.next === null ? (
-        <Text tone="muted" testID="next-empty">
-          {NEXT_BOX.empty}
-        </Text>
+        <EmptyState testID="next-empty" title={NEXT_BOX.empty} body={SCHEDULE_EMPTY_BODY} />
       ) : null}
       {item.next !== null || item.hasPast ? (
         <Button

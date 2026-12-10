@@ -7,7 +7,7 @@ import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError, retryTransient } from "@/features/common/errors";
-import { Heading, makeStyles, Screen, Text } from "@/ui";
+import { EmptyState, Heading, makeStyles, Placeholder, Screen, Text } from "@/ui";
 import { ChatRoomRowView } from "./ChatRoomRowView";
 import { chatApi } from "./chatApi";
 import { setChatNotice, useChatNotice } from "./lostAccess";
@@ -85,10 +85,9 @@ export function ChatListScreen() {
         </View>
       ) : null}
       {data && data.active.length + data.archived.length === 0 ? (
-        <Text tone="muted" testID="chat-empty">
-          {CHAT.empty}
-        </Text>
+        <EmptyState testID="chat-empty" title={CHAT.empty} />
       ) : null}
+      {rooms.isPending ? <Placeholder /> : null}
       {data ? (
         <View style={styles.list} testID="chat-list">
           {data.active.map((room) => (

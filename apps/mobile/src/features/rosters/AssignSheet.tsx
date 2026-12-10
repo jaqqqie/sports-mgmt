@@ -2,7 +2,7 @@ import type { RosterTeam } from "@sm/contracts";
 import { type ComponentRef, useRef } from "react";
 import { Modal, ScrollView, View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
-import { Button, Card, Heading, ListItem, makeStyles } from "@/ui";
+import { Button, Card, Heading, makeStyles, Row } from "@/ui";
 import { ASSIGN } from "./wording";
 
 const useStyles = makeStyles((t) => ({
@@ -43,7 +43,7 @@ function SheetBody({
           <ScrollView>
             <View style={styles.actions}>
               {teams.map((t) => (
-                <ListItem
+                <Row
                   key={t.id}
                   testID={`assign-sheet-team-${t.id}`}
                   chevron={false}

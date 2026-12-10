@@ -11,7 +11,7 @@ import { SeasonsCard } from "@/features/seasons/SeasonsCard";
 import { useRoles } from "@/features/staff/useRoles";
 import { staffRowText } from "@/features/staff/wording";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
-import { Banner, Button, Card, Heading, ListItem, Screen, Text } from "@/ui";
+import { Banner, Button, Card, Heading, Placeholder, Row, Screen, Text } from "@/ui";
 import { ActivityCard, OrgActivityList } from "./ActivityCard";
 import { AdminsCard } from "./AdminsCard";
 import { getGoneNotice, setGoneNotice, useGoneNotice } from "./goneNotice";
@@ -46,7 +46,7 @@ export function OrgPage({ orgId, root = false }: { orgId: string; root?: boolean
   useFocusWhenReady(headingRef, org.isSuccess);
   useScrollToTop(scrollRef);
   // Back from the Staff page focuses its row; back from anything else leaves focus where the system puts it (002).
-  const staffRowRef = useRef<ComponentRef<typeof ListItem>>(null);
+  const staffRowRef = useRef<ComponentRef<typeof Row>>(null);
   const noFallback = useRef<unknown>(null);
   const rememberOpener = useReturnFocus(noFallback as RefObject<unknown>);
   useRefreshOnFocus(org.refetch);
@@ -76,6 +76,7 @@ export function OrgPage({ orgId, root = false }: { orgId: string; root?: boolean
         <Banner kind="info" message={lostNotice} />
       ) : null}
       {org.isError ? <LoadError error={org.error} onRetry={() => void org.refetch()} /> : null}
+      {org.isPending ? <Placeholder /> : null}
       {data ? (
         <>
           <Heading ref={headingRef} level="display" testID="org-name-heading">
@@ -141,7 +142,7 @@ export function OrgPage({ orgId, root = false }: { orgId: string; root?: boolean
             />
           ) : null}
           {data.staff !== null && rolesQuery.isSuccess ? (
-            <ListItem
+            <Row
               ref={staffRowRef}
               testID="org-staff-row"
               title={staffRowText(data.staff, roles)}

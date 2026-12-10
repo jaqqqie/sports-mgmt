@@ -19,7 +19,7 @@ const useStyles = makeStyles((t) => ({
 export type BannerProps = {
   kind: "offline" | "info" | "error";
   message: string;
-  /** Present: a Retry button is shown. */
+  /** Present: a Try again button is shown. */
   onRetry?: () => void;
 };
 
@@ -38,7 +38,7 @@ export function Banner({ kind, message, onRetry }: BannerProps) {
       </Text>
       {onRetry ? (
         <View style={styles.actions}>
-          <Button label="Retry" variant="secondary" onPress={onRetry} testID="banner-retry" />
+          <Button label="Try again" variant="secondary" onPress={onRetry} testID="banner-retry" />
         </View>
       ) : null}
     </View>

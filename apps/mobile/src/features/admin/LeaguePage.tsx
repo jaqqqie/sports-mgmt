@@ -5,7 +5,7 @@ import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
-import { Button, Card, Heading, ListItem, makeStyles, Screen, Text } from "@/ui";
+import { Button, Card, Heading, makeStyles, Placeholder, Row, Screen, Text } from "@/ui";
 import { ActivityCard, LeagueActivityList } from "./ActivityCard";
 import { useLeague } from "./useLeagueQueries";
 import { LEAGUE } from "./wording";
@@ -56,6 +56,7 @@ export function LeaguePage({ leagueId, root = false }: { leagueId: string; root?
       {league.isError ? (
         <LoadError error={league.error} onRetry={() => void league.refetch()} />
       ) : null}
+      {league.isPending ? <Placeholder /> : null}
       {data ? (
         <>
           <Heading ref={headingRef} level="display" testID="league-name-heading">
@@ -69,7 +70,7 @@ export function LeaguePage({ leagueId, root = false }: { leagueId: string; root?
             {data.members.length === 0 ? <Text tone="muted">{LEAGUE.membersEmpty}</Text> : null}
             <View style={styles.list}>
               {data.members.slice(0, MEMBER_PREVIEW).map((m) => (
-                <ListItem key={m.id} testID="league-member-row" title={m.name} />
+                <Row key={m.id} testID="league-member-row" title={m.name} />
               ))}
             </View>
             {data.members.length > 0 ? (
@@ -92,7 +93,7 @@ export function LeaguePage({ leagueId, root = false }: { leagueId: string; root?
                 {data.admins.map((a) => {
                   const name = `${a.firstName} ${a.lastName}`;
                   return (
-                    <ListItem
+                    <Row
                       key={a.membershipId}
                       testID="league-admin-row"
                       title={name}
@@ -102,11 +103,12 @@ export function LeaguePage({ leagueId, root = false }: { leagueId: string; root?
                   );
                 })}
                 {data.openInvites.map((i) => (
-                  <ListItem
+                  <Row
                     key={i.inviteId}
                     testID="league-invite-row"
                     title={i.inviteeName}
-                    subtitle={LEAGUE.invitePending}
+                    status={{ tone: "warning", text: LEAGUE.invitePending }}
+                    accessibilityLabel={`${i.inviteeName}, ${LEAGUE.invitePending}`}
                   />
                 ))}
               </View>

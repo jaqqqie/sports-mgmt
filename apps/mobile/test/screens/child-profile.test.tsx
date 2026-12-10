@@ -167,9 +167,12 @@ describe("[US2-1] [US2-3] open invites in the guardian list", () => {
 
   it("a pending invite reads 'Invited, pending' with the invitee's name", async () => {
     const r = await open(api());
-    const row = JSON.stringify(r.byTestId(`invite-row-${ID.invite1}`).children);
+    const node = r.byTestId(`invite-row-${ID.invite1}`);
+    const row = JSON.stringify(node.children);
     expect(row).toMatch(/Carlos Mendez/);
-    expect(row).toMatch(/Invited, pending/);
+    // 014: the visible word is the status label "Invite pending"; the spoken label keeps "Invited, pending".
+    expect(row).toMatch(/Invite pending/);
+    expect(node.props.accessibilityLabel).toMatch(/Invited, pending/);
   });
 
   it("an accepted invite waiting for the managing guardian says so and opens the confirm screen", async () => {

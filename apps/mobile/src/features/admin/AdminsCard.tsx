@@ -1,7 +1,7 @@
 import type { AdminInviteRow, AdminRow, OrgDetail } from "@sm/contracts";
 import { View } from "react-native";
 import { initialsOf } from "@/features/common/format";
-import { Avatar, Button, Card, Heading, ListItem, makeStyles, Text } from "@/ui";
+import { Avatar, Button, Card, Heading, makeStyles, Row, Text } from "@/ui";
 
 const useStyles = makeStyles((t) => ({ list: { gap: t.space.sm } }));
 
@@ -26,11 +26,18 @@ function adminSubtitle(a: AdminRow): string {
     : "Second sign-in step not set up yet";
 }
 
-function inviteSubtitle(invite: AdminInviteRow): string {
-  return invite.status === "awaiting_confirmation"
-    ? "Accepted, tap to confirm"
-    : "Invited, pending";
-}
+const INVITE_PENDING_WORDS = "Invited, pending";
+const INVITE_PENDING_STATUS = "Invite pending";
+
+const isAwaiting = (invite: AdminInviteRow): boolean => invite.status === "awaiting_confirmation";
+
+/** What the row says under the name: an accepted invite says what to do; a pending one says it in a status label instead. */
+const inviteSubtitle = (invite: AdminInviteRow): string | undefined =>
+  isAwaiting(invite) ? "Accepted, tap to confirm" : undefined;
+
+/** The spoken label, as it always was: the name, then "Accepted, tap to confirm" or "Invited, pending". */
+const inviteLabel = (invite: AdminInviteRow): string =>
+  `${invite.inviteeName}, ${inviteSubtitle(invite) ?? INVITE_PENDING_WORDS}`;
 
 /** The Admins card of org page 5A: admins, the invites still open, and the invite button with its limit. */
 export function AdminsCard({ org, go }: { org: OrgDetail; go: AdminsCardNav }) {
@@ -44,7 +51,7 @@ export function AdminsCard({ org, go }: { org: OrgDetail; go: AdminsCardNav }) {
         {sortedAdmins(org.admins).map((a) => {
           const name = `${a.firstName} ${a.lastName}`;
           return (
-            <ListItem
+            <Row
               key={a.membershipId}
               testID="org-admin-row"
               title={a.isMe ? `${name} (you)` : name}
@@ -55,11 +62,15 @@ export function AdminsCard({ org, go }: { org: OrgDetail; go: AdminsCardNav }) {
           );
         })}
         {org.openInvites.map((i) => (
-          <ListItem
+          <Row
             key={i.inviteId}
             testID="org-invite-row"
             title={i.inviteeName}
+            accessibilityLabel={inviteLabel(i)}
             subtitle={inviteSubtitle(i)}
+            {...(isAwaiting(i)
+              ? null
+              : { status: { tone: "warning", text: INVITE_PENDING_STATUS } })}
             leading={<Avatar initials={initialsOf(i.inviteeName)} label={i.inviteeName} />}
             onPress={() => go.openInvite(i)}
           />

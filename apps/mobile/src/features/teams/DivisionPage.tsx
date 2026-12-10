@@ -7,7 +7,7 @@ import { LoadError } from "@/features/common/errors";
 import { NoTeamCard } from "@/features/rosters/NoTeamCard";
 import { useDivisionRoster } from "@/features/rosters/useDivisionRoster";
 import { playersLabel } from "@/features/rosters/wording";
-import { Button, Card, Heading, ListItem, Screen, Text } from "@/ui";
+import { Button, Card, EmptyState, Heading, Placeholder, Row, Screen, Text } from "@/ui";
 import { useDivisionNotice } from "./divisionNotice";
 import { RemoveDivision } from "./RemoveDivision";
 import { useDivision } from "./useDivision";
@@ -40,7 +40,7 @@ export function DivisionPage({
   const noticeRef = useRef<ComponentRef<typeof Text>>(null);
   const addRef = useRef<ComponentRef<typeof Button>>(null);
   const editRef = useRef<ComponentRef<typeof Button>>(null);
-  const archivedRef = useRef<ComponentRef<typeof ListItem>>(null);
+  const archivedRef = useRef<ComponentRef<typeof Row>>(null);
   const rowRefs = useRef(new Map<string, Holder>());
   useFocusWhenReady(headingRef, division !== undefined);
   useRefreshOnFocus(query.refetch);
@@ -85,6 +85,7 @@ export function DivisionPage({
       {query.isError ? (
         <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
+      {query.isPending ? <Placeholder /> : null}
       {season && division ? (
         <>
           <Heading ref={headingRef} testID="division-page-heading">
@@ -104,14 +105,18 @@ export function DivisionPage({
               {DIVISION_PAGE.teams}
             </Heading>
             {teams.length === 0 ? (
-              <Text tone="muted" testID="division-teams-empty">
-                {DIVISION_PAGE.noTeams}
-              </Text>
+              <EmptyState
+                testID="division-teams-empty"
+                title={DIVISION_PAGE.noTeams}
+                {...(!archived && division.can.addTeam
+                  ? { body: "Add a team to start this division's roster." }
+                  : {})}
+              />
             ) : (
               teams.map((t) => {
                 const h = rowRef(t.id);
                 return (
-                  <ListItem
+                  <Row
                     key={t.id}
                     ref={(n) => {
                       h.current = n;
@@ -147,7 +152,7 @@ export function DivisionPage({
               </Text>
             )}
             {division.archivedTeamCount > 0 ? (
-              <ListItem
+              <Row
                 ref={archivedRef}
                 testID="division-archived-teams-row"
                 title={DIVISION_PAGE.archivedRow(division.archivedTeamCount)}

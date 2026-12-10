@@ -13,9 +13,20 @@ import { LoadError } from "@/features/common/errors";
 import { RegistrationCard } from "@/features/registration/RegistrationCard";
 import { CARD as REGISTRATION } from "@/features/registration/wording";
 import { SeasonScheduleCard } from "@/features/schedules/SeasonScheduleCard";
-import { Button, Card, Heading, ListItem, Screen, Text } from "@/ui";
+import {
+  Button,
+  Card,
+  EmptyState,
+  Heading,
+  Placeholder,
+  Row,
+  Screen,
+  StatusLabel,
+  Text,
+} from "@/ui";
 import { SeasonActions } from "./SeasonActions";
 import { useSeasonNotice } from "./seasonNotice";
+import { seasonTone } from "./statusTone";
 import { useSeason } from "./useSeasonQueries";
 import { formatDateRange, PAGE, SPORT_LABELS } from "./wording";
 
@@ -47,6 +58,7 @@ export function SeasonPage({ orgId, seasonId }: { orgId: string; seasonId: strin
       {season.isError ? (
         <LoadError error={season.error} onRetry={() => void season.refetch()} />
       ) : null}
+      {season.isPending ? <Placeholder /> : null}
       {s ? (
         <>
           <Heading ref={headingRef} testID="season-name-heading">
@@ -71,9 +83,11 @@ export function SeasonPage({ orgId, seasonId }: { orgId: string; seasonId: strin
           <Text testID="season-meta">
             {`${SPORT_LABELS[s.sport]} · ${formatDateRange(s.startDate, s.endDate)}`}
           </Text>
-          <Text variant="label" tone="muted" testID="season-status">
-            {statusLabel(s.status, s.endDate)}
-          </Text>
+          <StatusLabel
+            testID="season-status"
+            tone={seasonTone(s.status)}
+            text={statusLabel(s.status, s.endDate)}
+          />
           <Text tone="muted" testID="season-asof">
             {PAGE.asOf(s.ageAsOf)}
           </Text>
@@ -94,12 +108,14 @@ export function SeasonPage({ orgId, seasonId }: { orgId: string; seasonId: strin
               </Text>
             ) : null}
             {divisions.length === 0 ? (
-              <Text tone="muted" testID="season-divisions-empty">
-                {PAGE.noDivisions}
-              </Text>
+              <EmptyState
+                testID="season-divisions-empty"
+                title={PAGE.noDivisions}
+                body="Add a division to group teams by age."
+              />
             ) : (
               divisions.map((d) => (
-                <ListItem
+                <Row
                   key={d.id}
                   testID="season-division-row"
                   title={d.name}

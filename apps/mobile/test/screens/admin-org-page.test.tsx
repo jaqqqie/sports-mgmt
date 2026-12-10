@@ -78,7 +78,9 @@ describe("[FR-027] [US1-7] what the org page shows", () => {
         }),
       ),
     );
-    expect(allText(r)).toContain("Invited, pending");
+    // 014: a warning status label says "Invite pending"; the spoken label keeps "Invited, pending".
+    expect(allText(r)).toContain("Invite pending");
+    expect(r.view.getAllByLabelText(/Invited, pending/).length).toBeGreaterThan(0);
     expect(
       JSON.stringify(rowByLabel(r, "org-invite-row", /Dana/).props.accessibilityLabel),
     ).toMatch(/Accepted, tap to confirm/);

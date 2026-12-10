@@ -8,7 +8,7 @@ import { adminApi } from "@/features/admin/adminApi";
 import { useAdminQueryFailure, useOrg } from "@/features/admin/useAdminQueries";
 import { LoadError, retryTransient } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
-import { Button, Heading, Screen, Text } from "@/ui";
+import { Button, EmptyState, Heading, Placeholder, Screen, type Text } from "@/ui";
 
 /** Org activity, "See all" (FR-022): every audit entry for the org, newest first, in plain language. */
 export default function OrgActivity() {
@@ -33,11 +33,14 @@ export default function OrgActivity() {
       <Heading ref={titleRef} testID="org-activity-title">
         {org.data ? `${org.data.name} activity` : "Activity"}
       </Heading>
+      {feed.isPending ? <Placeholder /> : null}
       {feed.isError ? <LoadError error={feed.error} onRetry={() => void feed.refetch()} /> : null}
       {feed.isSuccess && items.length === 0 ? (
-        <Text tone="muted" testID="org-activity-empty">
-          Nothing has changed yet.
-        </Text>
+        <EmptyState
+          testID="org-activity-empty"
+          title="Nothing has changed yet."
+          body="Changes made here show up in this list."
+        />
       ) : null}
       <OrgActivityList items={items} orgName={org.data?.name ?? ""} />
       {feed.hasNextPage ? (

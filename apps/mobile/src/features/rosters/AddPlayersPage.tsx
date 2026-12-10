@@ -11,7 +11,16 @@ import { ActionError, LoadError } from "@/features/common/errors";
 import { useRegistrationsFailure } from "@/features/registration/useRegistrationQueries";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import { postTeamNotice } from "@/features/staff/teamNotice";
-import { Button, CheckboxRow, FilterButton, Heading, makeStyles, Screen, Text } from "@/ui";
+import {
+  Button,
+  CheckboxRow,
+  EmptyState,
+  FilterButton,
+  Heading,
+  makeStyles,
+  Screen,
+  Text,
+} from "@/ui";
 import { lostRosterAccess } from "./lostAccess";
 import { rosterApi } from "./rosterApi";
 import {
@@ -204,9 +213,10 @@ export function AddPlayersPage({
             />
           </View>
           {shown.length === 0 ? (
-            <Text tone="muted" testID="add-players-empty">
-              {filter === "none" ? ADD.emptyNone(roster.division.name) : ADD.emptyOther}
-            </Text>
+            <EmptyState
+              testID="add-players-empty"
+              title={filter === "none" ? ADD.emptyNone(roster.division.name) : ADD.emptyOther}
+            />
           ) : (
             shown.map((p) => (
               <CheckboxRow

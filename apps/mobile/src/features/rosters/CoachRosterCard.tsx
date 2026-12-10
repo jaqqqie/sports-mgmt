@@ -1,6 +1,6 @@
 import type { CoachRoster } from "@sm/contracts";
 import { View } from "react-native";
-import { Card, Heading, makeStyles, StackedText, Text } from "@/ui";
+import { Card, EmptyState, Heading, makeStyles, StackedText } from "@/ui";
 import { COACH_ROSTER, fullName, gradeAge } from "./wording";
 
 const useStyles = makeStyles((t) => ({ row: { paddingVertical: t.space.xs } }));
@@ -35,9 +35,7 @@ export function CoachRosterCard({
         {COACH_ROSTER.heading(roster.players.length)}
       </Heading>
       {roster.players.length === 0 ? (
-        <Text tone="muted" testID="coach-roster-empty">
-          {COACH_ROSTER.empty(orgName)}
-        </Text>
+        <EmptyState testID="coach-roster-empty" title={COACH_ROSTER.empty(orgName)} />
       ) : (
         roster.players.map((p) => {
           const name = fullName(p);

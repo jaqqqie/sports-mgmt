@@ -6,13 +6,13 @@ import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
-import { FilterButton, Heading, makeStyles, SwitchRow, Text } from "@/ui";
+import { EmptyState, FilterButton, Heading, makeStyles, Placeholder, SwitchRow, Text } from "@/ui";
 import { EventRow } from "./EventRow";
 import { seasonScheduleLost } from "./lostAccess";
 import type { SeasonScheduleRow } from "./scheduleApi";
 import { useListReturn } from "./scheduleNotice";
 import { useSeasonSchedule } from "./useSeasonSchedule";
-import { SEASON_PAGE, seasonCounts } from "./wording";
+import { SCHEDULE_EMPTY_BODY, SEASON_PAGE, seasonCounts } from "./wording";
 
 const ADMIN_TEAM = "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]";
 
@@ -176,12 +176,16 @@ export function SeasonSchedulePage({ orgId, seasonId }: { orgId: string; seasonI
         {...(first
           ? {
               ListEmptyComponent: (
-                <Text tone="muted" testID="season-schedule-empty">
-                  {SEASON_PAGE.empty}
-                </Text>
+                <EmptyState
+                  testID="season-schedule-empty"
+                  title={SEASON_PAGE.empty}
+                  body={SCHEDULE_EMPTY_BODY}
+                />
               ),
             }
-          : null)}
+          : query.isPending
+            ? { ListEmptyComponent: <Placeholder /> }
+            : null)}
         renderItem={({ item }) =>
           "day" in item ? (
             <Heading level="heading" testID={`season-schedule-day-${item.day}`}>
