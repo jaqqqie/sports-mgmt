@@ -1,3 +1,4 @@
+// areas: admin, staff, seasons, teams, coach
 /**
  * [US2, FR-004, FR-005, FR-008, SC-003, Principles I, II] What a registrar and a treasurer can reach over HTTP: season setup (GET …/seasons…) after a
  * fresh second-step check and nothing else; staff, people, invites, activity and admins answer 404; every season, division, team and staff write

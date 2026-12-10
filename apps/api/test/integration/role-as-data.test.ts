@@ -1,3 +1,4 @@
+// areas: staff, admin, seasons, teams, coach
 /**
  * [SC-005, US5, FR-001..FR-006, FR-003, FR-004] Roles are data. An operator function (`ops.define_role`, run on an owner
  * connection, as the migration does) adds a role; the API then offers it, invites to it, and gives its holders exactly its

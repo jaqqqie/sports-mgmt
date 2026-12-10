@@ -1,3 +1,4 @@
+// areas: staff, admin, notices, coach
 /**
  * [US4, FR-011..FR-016, SC-005, Q1, R4, R5, R6] Remove as <role> (POST …/memberships/:membershipId/remove-from-staff, now one role) and Remove from
  * staff (POST …/people/:adultId/remove-from-staff, every non-admin role and assignment in one change), the staff member page's role cards data

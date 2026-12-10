@@ -1,3 +1,4 @@
+// areas: schedules
 /**
  * [US1, US2, SC-004, FR-001..FR-004, FR-015, FR-017, US1-7] The admin's side of the schedule: the Schedule card's counts, the repeat preview,
  * the "Changed: was" mark, urgency, the location chips, the refusals as 422 `fields`, an archived team or season, and the season schedule

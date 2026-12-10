@@ -1,3 +1,4 @@
+// areas: kids, notices
 /**
  * T049 co-editing and activity (FR-011, FR-026, FR-027, US2-9, Edge "two guardians editing at once").
  * Tests-first: `./setup.js` and the routes do not exist yet.

@@ -1,3 +1,4 @@
+// areas: league, admin, staff
 /**
  * 008b league admin (specs/008b-league-admin): US1 (the operator invites the first league admin, who accepts, sets up the
  * second sign-in step and reads the league page) and US3 (the operator's league commands), end to end through the API and the

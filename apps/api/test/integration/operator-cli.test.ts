@@ -1,3 +1,4 @@
+// areas: admin, admin-mfa, league
 /**
  * The operator CLI (FR-003, FR-004, FR-017, quickstart §4): `pnpm --filter @sm/api operator <command>` is
  * `tsx src/operator/cli.ts`. Black-box: each test spawns the real entry with the documented environment against the

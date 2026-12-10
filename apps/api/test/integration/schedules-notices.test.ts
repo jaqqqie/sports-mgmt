@@ -1,3 +1,4 @@
+// areas: schedules, notices
 /**
  * [SC-006, FR-013, FR-014, FR-015, US5-4, US3-5, R6, R16, R17] Notices, audit and activity for schedule saves.
  * Per save: one notice per guardian (one per guardian, never per child) and per coach, the actor left out, a guardian who also coaches

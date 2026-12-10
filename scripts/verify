@@ -3,10 +3,12 @@
 # all call this — never a stack-specific command directly — so "is it green?"
 # has exactly one answer.
 #
-#   scripts/verify                 the PR check, and the only green: non-phone checks (static, unit, build, DB tests, API
-#                                  integration) + the phone tests chosen from this branch's changes vs origin/main + the 3 core
-#                                  journeys (e2e/selection/cli.ts select). Only docs/specs/tooling/tests changed: no phone tests.
-#   scripts/verify --all           the release check: everything with every phone test in every setup (about 6 h).
+#   scripts/verify                 the PR check, and the only green: non-phone checks (static, unit, build, DB tests) + the API
+#                                  integration tests chosen from this branch's changes vs origin/main + the phone tests chosen the
+#                                  same way + the 3 core journeys (e2e/selection/cli.ts select). Only docs/specs/tooling/tests
+#                                  changed: no phone tests, and no integration tests unless server code or an integration test changed.
+#   scripts/verify --all           the release check: everything with every API integration test and every phone test in every
+#                                  setup (about 6 h).
 #   scripts/verify --e2e-all       deprecated alias of --all.
 #   scripts/verify --flows a,b     while building: only the e2e flows whose name contains a or b, on the
 #                                  iPhone 15 (DB reset, warm build, no retry, no Turbo cache). Never green.
@@ -14,7 +16,7 @@
 #                                  local stack is already up. Never green.
 #   scripts/verify --fast FILE...  per-file format + lint (PostToolUse hook). Target < ~2 s.
 #
-# Needs Docker: pgTAP, db lint/advisors, API integration, e2e (full always; quick only if already running).
+# Needs Docker: pgTAP, db lint/advisors, API integration (when chosen), e2e (full always; quick only if already running).
 # Needs Xcode + Maestro: e2e (full). Exit 0 = green. Non-zero = red; failures go to stderr.
 # Env: VERIFY_E2E=0 skips e2e (exit 4: NOT green). VERIFY_FORCE=1 bypasses the Turbo cache.
 # Full runs print "verify: == <step> (HH:MM:SS)" on stderr before each step. Selection rules: specs/003-precise-testing/contracts/tooling.md.
@@ -207,24 +209,58 @@ e2e_run() {
   if [[ "${VERIFY_DRY_E2E:-0}" == 1 ]]; then echo "would run: $* turbo e2e:ios"
   else env "$@" node_modules/.bin/turbo run e2e:ios --output-logs=errors-only ${force[@]+"${force[@]}"}; fi
 }
+# Both choices, computed once per run from the branch's changes (e2e/selection/cli.ts select: reports to stderr,
+# KEY=VALUE lines to stdout). The integration step and the e2e step both use these; neither selects again.
+# --all (E2E_ALL=1) selects nothing: every integration file and every flow run. A selection left exported in the
+# caller's shell must never narrow a run (--all would report green on a subset), so every one is unset first.
+# select's one stderr report is split in two: the phone part prints at the e2e step, the integration part at the integration
+# step (a full run puts about an hour between them).
+PH_MODE="" PH_FLOWS="" PH_PASSES="" PH_COLD=0 PH_REPORT="" INTEG_REPORT=""
+# The integration choice must be well formed before anything runs on it: names reach vitest as paths.
+integ_validate() {
+  case "$INTEG_MODE" in
+    none|all) ;;
+    selected)
+      [[ -n "$INTEG_FILES" ]] || die "select returned integration mode selected without files"
+      [[ "$INTEG_FILES" =~ ^[a-z0-9,-]+$ ]] || die "select returned integration file names with characters outside a-z 0-9 - and comma" ;;
+    *) die "e2e/selection/cli.ts select printed no valid INTEG_MODE (got '$INTEG_MODE')" ;;
+  esac
+}
+choose() {
+  # SM_SELECTION_ROOT points the CLI at another checkout (wiring tests); left exported it would choose for that one.
+  unset E2E_FLOWS E2E_PASSES E2E_MODE INTEG_MODE INTEG_FILES SM_SELECTION_ROOT
+  if [[ "${E2E_ALL:-0}" == 1 ]]; then INTEG_MODE=all; INTEG_FILES=""; return; fi
+  unset E2E_ALL
+  local out line errf err mark="verify: integration tests:"
+  errf=$(mktemp -t verify-select.XXXXXX)
+  out=$(node e2e/selection/cli.ts select 2>"$errf") || { cat "$errf" >&2; rm -f "$errf"; die "e2e/selection/cli.ts select failed: not running the tests silently"; }
+  err=$(<"$errf"); rm -f "$errf"
+  if [[ "$err" == *$'\n'"$mark"* ]]; then
+    PH_REPORT=${err%%$'\n'"$mark"*}; INTEG_REPORT="$mark${err#*$'\n'"$mark"}"
+  else
+    PH_REPORT=$err; INTEG_REPORT=""
+  fi
+  INTEG_MODE="" INTEG_FILES=""
+  while IFS= read -r line; do
+    case "$line" in
+      E2E_MODE=*) PH_MODE=${line#*=} ;;
+      E2E_FLOWS=*) PH_FLOWS=${line#*=} ;;
+      E2E_PASSES=*) PH_PASSES=${line#*=} ;;
+      E2E_COLD=*) PH_COLD=${line#*=} ;;
+      INTEG_MODE=*) INTEG_MODE=${line#*=} ;;
+      INTEG_FILES=*) INTEG_FILES=${line#*=} ;;
+    esac
+  done <<< "$out"
+  integ_validate
+}
+
 e2e_dispatch() {
-  # A selection left exported in the caller's shell must never narrow a run: --all would report green on a subset.
-  unset E2E_FLOWS E2E_PASSES E2E_MODE
   if [[ "${E2E_ALL:-0}" == 1 ]]; then
     e2e_run E2E_ALL=1
     return
   fi
-  unset E2E_ALL E2E_FLOWS E2E_PASSES E2E_MODE
-  local out line mode="" flows="" passes="" cold=0
-  out=$(node e2e/selection/cli.ts select) || die "e2e/selection/cli.ts select failed: not running the phone tests silently"
-  while IFS= read -r line; do
-    case "$line" in
-      E2E_MODE=*) mode=${line#*=} ;;
-      E2E_FLOWS=*) flows=${line#*=} ;;
-      E2E_PASSES=*) passes=${line#*=} ;;
-      E2E_COLD=*) cold=${line#*=} ;;
-    esac
-  done <<< "$out"
+  local mode=$PH_MODE flows=$PH_FLOWS passes=$PH_PASSES cold=$PH_COLD
+  [[ -z "$PH_REPORT" ]] || echo "$PH_REPORT" >&2
   [[ "$cold" == 1 ]] && echo "verify: cold build adds about 6 min; not counted against the PR target" >&2
   case "$mode" in
     none) echo "verify: no phone tests (only docs/specs/tooling/tests changed)" >&2 ;;
@@ -236,7 +272,49 @@ e2e_dispatch() {
   esac
 }
 
+# The integration step: none skips, selected runs the exact files through vitest (a bare name would be a substring
+# filter), all (and --all) runs the package task. VERIFY_DRY_E2E=1 prints the command instead (--e2e-plan).
+integ_run() {
+  local paths=() names=() f
+  [[ -z "$INTEG_REPORT" ]] || echo "$INTEG_REPORT" >&2
+  if [[ "$INTEG_MODE" == selected ]]; then
+    IFS=, read -ra names <<< "$INTEG_FILES"   # no glob expansion of a name
+    for f in "${names[@]}"; do paths+=("test/integration/$f.test.ts"); done
+  fi
+  if [[ "${VERIFY_DRY_E2E:-0}" == 1 ]]; then
+    case "$INTEG_MODE" in
+      none) echo "no integration tests" ;;
+      selected) echo "would run: pnpm --filter @sm/api exec vitest run ${paths[*]}" ;;
+      *) echo "would run: turbo test:integration --concurrency=1" ;;
+    esac
+    return 0
+  fi
+  if [[ "$INTEG_MODE" == none ]]; then
+    echo "verify: no integration tests (no server change)" >&2
+    return 0
+  fi
+  # A red run ends with the failing files in plain text: the no-timing-reruns rule re-runs exactly these, and the
+  # log's colour codes broke a hand-written grep that then re-ran the whole suite (010 retro).
+  local ilog; ilog=$(mktemp -t verify-integration.XXXXXX)
+  if [[ "$INTEG_MODE" == selected ]]; then
+    if ! pnpm --filter @sm/api exec vitest run "${paths[@]}" 2>&1 | tee "$ilog"; then
+      failing_test_files "$ilog"; rm -f "$ilog"; exit 1
+    fi
+    # vitest takes arguments as filters: a count that differs from the choice means it ran other files or fewer.
+    local ran
+    ran=$(sed $'s/\x1b\\[[0-9;]*m//g' "$ilog" | sed -nE 's/^ *Test Files .*\(([0-9]+)\)[[:space:]]*$/\1/p' | tail -1)
+    if [[ "$ran" != "${#names[@]}" ]]; then
+      rm -f "$ilog"
+      die "integration count guard: vitest ran '${ran:-no}' test files, the choice was ${#names[@]}"
+    fi
+  elif ! turbo test:integration --concurrency=1 2>&1 | tee "$ilog"; then
+    failing_test_files "$ilog"; rm -f "$ilog"; exit 1
+  fi
+  rm -f "$ilog"
+}
+
 full() {
+  unset VERIFY_DRY_E2E   # only --e2e-plan makes a run dry; one left in the caller's shell must not skip real steps
   guard_cases
   have_deps
   node_matches
@@ -264,14 +342,9 @@ full() {
   pnpm exec supabase db advisors --type security --fail-on warn
   step pgtap
   pnpm exec supabase test db
+  choose
   step integration
-  # A red run ends with the failing files in plain text: the no-timing-reruns rule re-runs exactly these, and the
-  # log's colour codes broke a hand-written grep that then re-ran the whole suite (010 retro).
-  local ilog; ilog=$(mktemp -t verify-integration.XXXXXX)
-  if ! turbo test:integration --concurrency=1 2>&1 | tee "$ilog"; then
-    failing_test_files "$ilog"; rm -f "$ilog"; exit 1
-  fi
-  rm -f "$ilog"
+  integ_run
   # Integration tests leave rows behind, and --quick runs pgTAP without a reset: its seed then fails (004 retro).
   # Leave the stack seeded and clean.
   pnpm exec supabase db reset >/dev/null
@@ -317,7 +390,13 @@ case "${1:-}" in
   "") full ;;
   --all) export E2E_ALL=1; full ;;
   --e2e-all) echo "verify: --e2e-all is deprecated: use --all" >&2; export E2E_ALL=1; full ;;
-  --e2e-plan) have_deps; node_matches; VERIFY_DRY_E2E=1 e2e_dispatch ;;   # undocumented test seam: prints what the e2e step would run; never runs it
+  # Undocumented test seams. --e2e-plan prints what the integration and e2e steps would run; never runs them. VERIFY_DRY_E2E is a
+  # script variable here (unset first, so it is not exported). --integ-step runs choose + integ_run only; INTEG_MODE/INTEG_FILES
+  # preset in the environment skip choose (for stubbed-pnpm wiring tests); full() never reads them.
+  --e2e-plan) have_deps; node_matches; unset VERIFY_DRY_E2E; VERIFY_DRY_E2E=1; choose; integ_run; e2e_dispatch ;;
+  --integ-step) have_deps; node_matches; unset VERIFY_DRY_E2E
+                if [[ -n "${INTEG_MODE:-}" ]]; then INTEG_FILES=${INTEG_FILES:-}; integ_validate; else choose; fi
+                integ_run ;;
   --flows) shift; flows "${1:-}" ;;
   *) echo "verify: unknown option '$1'" >&2; exit 2 ;;
 esac

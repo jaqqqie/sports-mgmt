@@ -1,3 +1,4 @@
+// areas: rosters, registration
 /**
  * [FR-001, FR-003, FR-006, FR-007, SC-005, data-model §3.2 lock order] Races. A child is on at most one team, whoever is fastest:
  *  1. two admins put one child on two different teams, fifty parallel pairs: exactly one 200 and one 409 each, one current spot, one entry and one notice per winner;

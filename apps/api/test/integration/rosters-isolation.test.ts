@@ -1,3 +1,4 @@
+// areas: rosters, registration, coach, league, admin
 /**
  * [SC-005, FR-010, FR-011, FR-012, FR-013, FR-014, Principle I, II, V] Isolation across three orgs (hal's Chargers in a league, the Mustangs in another league,
  * standalone Wimberley): 0 rosters, team spots or team names outside FR-010..FR-014, and 0 fields beyond FR-012 for a coach.

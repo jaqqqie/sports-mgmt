@@ -1,3 +1,4 @@
+// areas: registration
 /**
  * [US3-AS1..AS4, FR-017, FR-018, FR-020] Withdraw before the season starts, remove at any time (spec FR-017, FR-018, SC-005; contracts/api.md "Guardian side"
  * withdraw route and "Admin side" remove route; data-model §3.3, §3.4).  * "Today" is the org's today (America/Chicago); the start date is moved with SQL to put a season before, on and after its start.

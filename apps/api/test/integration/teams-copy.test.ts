@@ -1,3 +1,4 @@
+// areas: teams, seasons
 /**
  * [US4] Carry teams into next season (spec US4-1..4, FR-008, FR-010, FR-011; contracts/api.md "CopySource gains",
  * "SeasonCreateRequest (changed)", "Changed 004 routes"; data-model 3.4 `season.created` and 6.2 `create_season`).

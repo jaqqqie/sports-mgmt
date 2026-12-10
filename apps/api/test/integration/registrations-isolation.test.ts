@@ -1,3 +1,4 @@
+// areas: registration, guardians
 /**
  * [FR-021, FR-022, FR-010, FR-012, SC-004, US2-AS7, Principle I, II] Isolation: three orgs (two in one league, one standalone), guardians with children
  * registered in two orgs, an admin who is also a guardian, a coach, a registrar and a treasurer. 0 registrations visible to anyone outside the rules,

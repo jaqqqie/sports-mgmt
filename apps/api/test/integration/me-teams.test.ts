@@ -1,3 +1,4 @@
+// areas: auth, coach, admin-mfa
 /**
  * [FR-019, R13] GET /v1/me: admin.orgCount (orgs in my Admin area), teams.count (my active team assignments in
  * non-archived seasons) and teams.memberOrgCount (orgs where I hold a team-scoped role). The Teams tab shows for

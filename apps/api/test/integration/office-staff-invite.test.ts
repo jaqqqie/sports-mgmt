@@ -1,3 +1,4 @@
+// areas: admin, staff, notices
 /**
  * [US1-3..US1-7, FR-006, FR-007, FR-008, FR-009, FR-016, FR-009 gate facts] Invite a registrar or treasurer over HTTP: share text, lookup with the
  * role's description and scope, accept and confirm, who is told (staff notices, push under staff_notices with the new wording version), and the

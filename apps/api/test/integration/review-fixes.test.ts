@@ -1,3 +1,4 @@
+// areas: admin, seasons, teams, staff, coach
 /**
  * Review-round coverage (006): S2 nobody confirms their own acceptance, C1 copying a season copies no coaches, C2 moving a
  * staffed team keeps its coaches, P5d an invite with no roleKey gets the role that manages staff, from role data.

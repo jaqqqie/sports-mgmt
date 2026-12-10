@@ -1,3 +1,4 @@
+// areas: chat
 /**
  * [US5-1..US5-7, FR-020, FR-021, FR-022, FR-023, gate Q6, quickstart steps 10] The room follows the team: who is in it is derived on every read,
  * never copied (ADR 0019). A child put on a team, a coach assigned, a guardian added: the room shows up with its history and nothing counts

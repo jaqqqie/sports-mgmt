@@ -1,3 +1,4 @@
+// areas: schedules
 /**
  * [FR-006, ADR 0014, US3-8, US4, research R19/R20] Races, fifty parallel pairs each:
  *  1. the admin and the head coach change one practice at once, both with version 1: exactly one 200 and one 409 `edit_conflict` per pair, one

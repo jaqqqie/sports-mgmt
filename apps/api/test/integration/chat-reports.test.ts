@@ -1,3 +1,4 @@
+// areas: chat, notices
 /**
  * [US6-1..US6-7, FR-030, FR-011, quickstart step 9] Reporting a message to the org's admins: the report and its replay, the notices (one per
  * holder of `chat_reports.manage` except the reporter AND the post's sender), the report page with the earlier and removed text, removing

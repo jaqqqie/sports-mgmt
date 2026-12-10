@@ -1,3 +1,4 @@
+// areas: auth
 /**
  * FR-002 / FR-005: an email code (and its magic-link token) works once. Real GoTrue on the local stack; the code and
  * token hash come from the Auth admin `generateLink` (no e-mail is sent), exactly the values the e-mail carries.

@@ -1,3 +1,4 @@
+// areas: chat
 /**
  * [SC-003, FR-005, US4-5, spec "Principle IV", ADR 0017] Nobody outside a room reads or changes it, whoever they are: other teams' families and
  * coaches, other orgs' admins (one in the SAME league, one standalone), a registrar, a treasurer, a league admin, ended staff, a stranger.

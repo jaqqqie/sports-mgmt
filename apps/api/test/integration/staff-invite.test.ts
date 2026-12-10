@@ -1,3 +1,4 @@
+// areas: staff, admin
 /**
  * [US1, FR-013, FR-014, FR-011, FR-012, FR-022] Inviting staff: create (201) and replay (200), the share message,
  * lookup/accept/confirm, the head slot, an archived team, already on the team, limits, retired roles. Tests-first:

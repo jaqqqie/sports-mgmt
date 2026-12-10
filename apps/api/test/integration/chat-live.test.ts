@@ -1,3 +1,4 @@
+// areas: chat
 /**
  * [SC-002, FR-014, FR-016, FR-028, ADR 0018, research R1 R2 R5, quickstart step 7] The live socket `GET /v1/chat/live`, against a REAL server:
  * `serve` on port 0 with a `ws` server (`noServer`), a short re-check interval, and the LISTEN connection wired the way `listener.ts` does it

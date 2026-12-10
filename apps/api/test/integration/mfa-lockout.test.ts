@@ -1,3 +1,4 @@
+// areas: admin-mfa
 /**
  * MFA lockout (FR-008, US3-5, research R8): 5 wrong tries in 15 minutes refuse further tries for 15 minutes, per adult
  * (so across sessions and phones), counting passkey and authenticator-app tries; the co-admins are told once.

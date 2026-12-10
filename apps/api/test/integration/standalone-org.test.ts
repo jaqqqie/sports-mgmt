@@ -1,3 +1,4 @@
+// areas: league, admin, notices, coach
 /**
  * 008a "an org can stand alone" (specs/008-league-layer): US1 (an org with no league works end to end, no league line anywhere)
  * and US2 (the operator adds an org to a league, moves it, takes it out; one audit entry, one activity line, one notice per admin).

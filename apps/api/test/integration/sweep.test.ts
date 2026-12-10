@@ -1,3 +1,4 @@
+// areas: auth
 /**
  * Abandoned sign-up sweep (data-model §7.3, Principle II, FR-029): one real pass against the local stack.
  * Personas are real sessions (see _harness.d.ts). The sweep runs with its own `api_service` pool and the real Auth

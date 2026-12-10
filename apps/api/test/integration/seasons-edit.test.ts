@@ -1,3 +1,4 @@
+// areas: seasons
 /**
  * [US3] Correct, archive or remove (spec US3-1..6, FR-004, FR-005, FR-009, FR-014; contracts/api.md "Seasons" table and
  * "The conflict body"). Tests-first: the season routes and migrations 24-29 do not exist yet. Each test has its own org.

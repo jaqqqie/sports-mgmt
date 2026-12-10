@@ -1,3 +1,4 @@
+// areas: schedules
 /**
  * [US1-4, FR-003, FR-006, FR-017, ADR 0014] Repeating practices and idempotent adds: 120 per save is accepted and 121 is refused with the
  * count; a repeat is all or nothing; the same body again is a replay (200, one audit entry); an `addId` already used in another org is 422;

@@ -1,3 +1,4 @@
+// areas: admin-mfa, admin
 /**
  * MFA enrolment through the API (FR-009, FR-011, FR-025, US1-4, US1-4b, US1-5). Real local gotrue, the software
  * authenticator from @sm/test-authenticator. Tests-first: `routes/mfa.ts`, `src/mfa/*` and the 002 migrations do not

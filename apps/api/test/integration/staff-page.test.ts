@@ -1,3 +1,4 @@
+// areas: staff
 /**
  * [US4, FR-015, FR-012] The Staff page (GET .../staff?seasonId=) and the org page's Staff row (OrgDetail.staff).
  * Season choice by the three rules, with dates set relative to the org's today. The example world is the spec's

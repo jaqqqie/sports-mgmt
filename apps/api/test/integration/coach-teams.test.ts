@@ -1,3 +1,4 @@
+// areas: coach
 /**
  * [US3, FR-009, FR-018, FR-019] A coach's own views: GET /v1/teams, GET /v1/teams/:teamId, POST /v1/teams/:teamId/step-down.
  * Spec world: Luis (head) and Kendra (assistant) on 3rd-4th Navy, Ray on two teams, Marcus an admin who coaches 6th Navy.

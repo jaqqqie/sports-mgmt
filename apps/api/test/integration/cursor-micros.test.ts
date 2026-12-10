@@ -1,3 +1,4 @@
+// areas: notices
 /**
  * [T097] A keyset cursor keeps microseconds. postgres.js sends a `::timestamptz` parameter through a JS `Date`, which cuts it to
  * milliseconds, so two rows inside one millisecond were lost (or repeated) across a page boundary; every cursor now goes back as

@@ -1,3 +1,4 @@
+// areas: seasons
 /**
  * [US1 edge, spec Edge Cases "No connection"] A create that is retried with the same id never makes a second season or
  * division, and a retry after a save that did go through opens it as saved: 201 first, 200 on a replay with the season as

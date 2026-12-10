@@ -1,3 +1,4 @@
+// areas: notices
 /**
  * T029 push dispatcher and push registration (FR-024, FR-034, Principle VII, contracts/push.md "Delivery lifecycle",
  * ADR 0008/0009). Tests-first: `./setup.js`, the dispatcher and the routes do not exist yet.

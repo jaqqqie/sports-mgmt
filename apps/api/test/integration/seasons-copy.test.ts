@@ -1,3 +1,4 @@
+// areas: seasons
 /**
  * [US2] Start next season from last season's divisions (spec US2-1..4, FR-002, FR-012; contracts/api.md "CopySourcesResponse"
  * and "Create"). Tests-first: the season routes and migrations 24-29 do not exist yet. Each test has its own org(s).

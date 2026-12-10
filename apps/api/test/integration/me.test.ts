@@ -1,3 +1,4 @@
+// areas: auth
 /**
  * T037 /v1/me (FR-006, FR-012, FR-029, US1-1, US1-7, SI-9). Tests-first: `./setup.js` (T028) and the routes do not exist yet.
  * Personas are real sessions on the local stack; see _harness.d.ts.
