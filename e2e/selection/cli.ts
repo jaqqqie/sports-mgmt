@@ -11,6 +11,7 @@ import { allFiles, baseRef, changedFiles, diffU0, shortSha, showAt } from "./git
 import { buildImporters } from "./imports.ts";
 import { selectInteg } from "./integ.ts";
 import { readIntegFiles } from "./integfiles.ts";
+import { lockReachesServer } from "./lockfile.ts";
 import { plansHunks } from "./plans.ts";
 import { select } from "./select.ts";
 
@@ -46,7 +47,18 @@ function runSelect(args: string[]): number {
     plansHunks: hunks,
     importers,
   });
-  const integ = selectInteg({ changed, files: readIntegFiles(ROOT), importers });
+  const lock = "pnpm-lock.yaml";
+  const integ = selectInteg({
+    changed,
+    files: readIntegFiles(ROOT),
+    importers,
+    lockReachesServer: changed.includes(lock)
+      ? lockReachesServer(
+          showAt(ROOT, ref, lock),
+          existsSync(join(ROOT, lock)) ? readFileSync(join(ROOT, lock), "utf8") : undefined,
+        )
+      : undefined,
+  });
   const cold = !existsSync(join(ROOT, ".e2e/derived")) || changed.some((p) => NATIVE.test(p));
   const head = `verify: phone tests: base ${base ?? "origin/main"}@${shortSha(ROOT, ref)}, ${changed.length} changed files`;
   const tail =

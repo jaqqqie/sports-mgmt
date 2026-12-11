@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { INTEG_CORE } from "../../selection/areas.ts";
 import { selectInteg } from "../../selection/integ.ts";
+import { lockReachesServer } from "../../selection/lockfile.ts";
 
 const CORE = [
   "org-isolation",
@@ -297,4 +298,210 @@ test("FR-005 the report for selected names every chosen file or its count, and t
   const r = selectInteg({ changed: ["apps/api/src/routes/rosters.ts"], files: FILES });
   assert.match(r.report, /core/i);
   assert.ok(r.report.length > 0);
+});
+
+test("014 retro: a lockfile change outside the server, with phone code, runs no integration files and says why", () => {
+  const r = selectInteg({
+    changed: ["pnpm-lock.yaml", "apps/mobile/package.json"],
+    files: FILES,
+    lockReachesServer: false,
+  });
+  assert.equal(r.mode, "none");
+  assert.match(r.report, /pnpm-lock\.yaml changed outside what the server installs/);
+});
+
+test("014 retro: a lockfile change outside the server doesn't widen an area's selection", () => {
+  const r = selectInteg({
+    changed: ["pnpm-lock.yaml", "apps/api/src/routes/rosters.ts"],
+    files: FILES,
+    lockReachesServer: false,
+  });
+  assert.equal(r.mode, "selected");
+  assert.ok(!r.files.includes("kids-only"));
+  assert.match(r.report, /lockfile/);
+});
+
+test("014 retro: a lockfile change that reaches the server (or unknown) still runs everything", () => {
+  for (const reach of [true, undefined]) {
+    const r = selectInteg({ changed: ["pnpm-lock.yaml"], files: FILES, lockReachesServer: reach });
+    assert.equal(r.mode, "all");
+  }
+});
+
+// 014 retro: `lockReachesServer(base, head)` (e2e/selection/lockfile.ts). A lockfile change that only adds or changes
+// what the phone app installs must not run every integration file; anything the server installs, pnpm's own
+// install section, settings, or an unreadable file must. Kept in this file so the test:unit list (e2e/package.json,
+// which runs every phone test when changed) stays as it is.
+const ENV = `---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.23.0
+        version: 12.23.0
+
+packages:
+
+  pnpm@12.23.0:
+    resolution: {integrity: sha512-p}
+
+snapshots:
+
+  pnpm@12.23.0: {}
+`;
+
+interface Parts {
+  settings?: string;
+  apiHono?: string;
+  zod?: string;
+  honoDeps?: string;
+  mobileExtra?: string;
+  extraPackages?: string;
+  extraSnapshots?: string;
+  env?: string;
+}
+
+function lock(p: Parts = {}): string {
+  return `${p.env ?? ENV}
+---
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: ${p.settings ?? "true"}
+
+importers:
+
+  .:
+    devDependencies:
+      typescript:
+        specifier: ^6.0.0
+        version: 6.0.3
+
+  apps/api:
+    dependencies:
+      '@sm/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      hono:
+        specifier: ^4.0.0
+        version: ${p.apiHono ?? "4.1.0"}
+
+  apps/mobile:
+    dependencies:
+      react:
+        specifier: ^19.0.0
+        version: 19.0.0${p.mobileExtra ?? ""}
+
+  packages/contracts:
+    dependencies:
+      zod:
+        specifier: ^3.0.0
+        version: ${p.zod ?? "3.0.0"}
+
+packages:
+
+  hono@${p.apiHono ?? "4.1.0"}:
+    resolution: {integrity: sha512-h}
+
+  react@19.0.0:
+    resolution: {integrity: sha512-r}
+
+  scheduler@0.1.0:
+    resolution: {integrity: sha512-s}
+
+  tslib@2.0.0:
+    resolution: {integrity: sha512-t}
+
+  typescript@6.0.3:
+    resolution: {integrity: sha512-ts}
+
+  zod@${p.zod ?? "3.0.0"}:
+    resolution: {integrity: sha512-z}
+${p.extraPackages ?? ""}
+snapshots:
+
+  hono@${p.apiHono ?? "4.1.0"}:
+    dependencies:
+      tslib: ${p.honoDeps ?? "2.0.0"}
+
+  react@19.0.0:
+    dependencies:
+      scheduler: 0.1.0
+
+  scheduler@0.1.0: {}
+
+  tslib@2.0.0: {}
+
+  typescript@6.0.3: {}
+
+  zod@${p.zod ?? "3.0.0"}: {}
+${p.extraSnapshots ?? ""}`;
+}
+
+const SVG = {
+  mobileExtra: `
+      react-native-svg:
+        specifier: 15.16.0
+        version: 15.16.0(react@19.0.0)`,
+  extraPackages: `
+  react-native-svg@15.16.0:
+    resolution: {integrity: sha512-svg}
+
+  css-tree@2.0.0:
+    resolution: {integrity: sha512-css}
+`,
+  extraSnapshots: `
+  'react-native-svg@15.16.0(react@19.0.0)':
+    dependencies:
+      css-tree: 2.0.0
+      react: 19.0.0
+
+  css-tree@2.0.0: {}
+`,
+};
+
+test("identical lockfiles don't reach the server", () => {
+  assert.equal(lockReachesServer(lock(), lock()), false);
+});
+
+test("a phone-only library added (014's react-native-svg) doesn't reach the server", () => {
+  assert.equal(lockReachesServer(lock(), lock(SVG)), false);
+});
+
+test("a server dependency bumped reaches the server", () => {
+  assert.equal(lockReachesServer(lock(), lock({ apiHono: "4.2.0" })), true);
+});
+
+test("a dependency of a linked workspace package (contracts' zod) reaches the server", () => {
+  assert.equal(lockReachesServer(lock(), lock({ zod: "3.1.0" })), true);
+});
+
+test("a transitive dependency of a server package changed reaches the server", () => {
+  const head = lock({
+    honoDeps: "2.1.0",
+    extraPackages: "\n  tslib@2.1.0:\n    resolution: {integrity: sha512-t2}\n",
+    extraSnapshots: "\n  tslib@2.1.0: {}\n",
+  });
+  assert.equal(lockReachesServer(lock(), head), true);
+});
+
+test("a settings change reaches the server", () => {
+  assert.equal(lockReachesServer(lock(), lock({ settings: "false" })), true);
+});
+
+test("pnpm's own install section changed reaches the server", () => {
+  assert.equal(
+    lockReachesServer(lock(), lock({ env: ENV.replaceAll("12.23.0", "12.24.0") })),
+    true,
+  );
+});
+
+test("missing or unreadable on either side reaches the server", () => {
+  assert.equal(lockReachesServer(undefined, lock()), true);
+  assert.equal(lockReachesServer(lock(), undefined), true);
+  assert.equal(lockReachesServer("", lock()), true);
+  assert.equal(lockReachesServer("not: a lockfile\n", "not: a lockfile\n"), true);
 });
