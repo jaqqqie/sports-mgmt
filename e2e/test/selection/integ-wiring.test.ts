@@ -275,7 +275,9 @@ test("report placement: --e2e-plan prints the integration report and its line be
   assert.ok(integAt >= 0 && phoneAt > integAt, r.stderr);
   const integLine = r.stdout.search(/would run: (pnpm|turbo) .*test|no integration tests/);
   const e2eLine = r.stdout.search(/would run: .*turbo e2e:ios/);
-  assert.ok(integLine >= 0 && e2eLine > integLine, r.stdout);
+  // This runs on the real branch: one that chooses no phone tests prints no e2e line, only the stderr notice.
+  if (e2eLine < 0) assert.match(r.stderr, /verify: no phone tests/, r.stdout);
+  else assert.ok(integLine >= 0 && e2eLine > integLine, r.stdout);
 });
 
 test("no base: cli.ts select in a repo without main or origin/main fails with a reason and prints no INTEG_MODE", () => {

@@ -11,6 +11,8 @@ export interface IntegInput {
   files: { name: string; areas: string[] }[];
   /** target path -> files that import it (imports.ts); omitted means no expansion. */
   importers?: Record<string, string[]>;
+  /** `lockReachesServer()` for a changed `pnpm-lock.yaml`; omitted means it reaches the server (run all). */
+  lockReachesServer?: boolean | undefined;
 }
 
 export interface IntegSelection {
@@ -47,6 +49,8 @@ function reachesServer(p: string): boolean {
   );
 }
 
+const LOCK_NOTE = "; pnpm-lock.yaml changed outside what the server installs";
+
 const list = (xs: string[], max = 3): string =>
   xs.length <= max ? xs.join(", ") : `${xs.slice(0, max).join(", ")} (+${xs.length - max})`;
 
@@ -56,7 +60,12 @@ export function selectInteg(input: IntegInput): IntegSelection {
   const changedTests = new Set<string>();
   const areaFiles = new Map<Area, string[]>();
 
+  let lockSkipped = false;
   for (const file of input.changed) {
+    if (file === "pnpm-lock.yaml" && input.lockReachesServer === false) {
+      lockSkipped = true;
+      continue;
+    }
     const test = TEST_FILE.exec(file);
     if (test) {
       if (known.has(test[1] as string)) changedTests.add(test[1] as string);
@@ -88,7 +97,7 @@ export function selectInteg(input: IntegInput): IntegSelection {
     return {
       mode: "none",
       files: [],
-      report: "no server change (phone, tooling, docs or unit tests only): no integration tests",
+      report: `no server change (phone, tooling, docs or unit tests only${lockSkipped ? LOCK_NOTE : ""}): no integration tests`,
     };
 
   const viaImport = expandAreas(areaFiles, input.importers);
@@ -107,6 +116,7 @@ export function selectInteg(input: IntegInput): IntegSelection {
   if (byArea.length === 0 && changedTests.size === 0)
     lines.push(`  ${"files".padEnd(10)} none for these areas`);
   lines.push(`  ${"core".padEnd(10)} ${core.join(", ")}`);
+  if (lockSkipped) lines.push(`  ${"lockfile".padEnd(10)} ${LOCK_NOTE.slice(2)}`);
   lines.push(
     `  ${"running".padEnd(10)} ${files.length} of ${input.files.length} files; the rest wait for the full --all run`,
   );
