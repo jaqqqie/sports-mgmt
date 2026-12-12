@@ -20,6 +20,7 @@ import { installFamilyEvents } from "./family-events";
 import { installInvites } from "./invites";
 import { installLeagues } from "./leagues";
 import { emptyMfaWorld, installMfa } from "./mfa";
+import { installNeedsYou } from "./needs-you";
 import { installNotices } from "./notices";
 import { installPush } from "./push";
 import { createSeasonsFake, installSeasons, type SeasonsFake } from "./seasons";
@@ -38,6 +39,7 @@ const AREAS: Array<(t: RouteTable) => void> = [
   installInvites,
   installLeagues,
   installMfa,
+  installNeedsYou,
   installNotices,
   installPush,
   installSeasons,

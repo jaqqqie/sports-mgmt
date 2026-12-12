@@ -28,6 +28,8 @@ export interface FamilyEventRow extends SchEvent {
 }
 export interface FamilyWorld {
   events: FamilyEventRow[];
+  /** 016: the items of `GET /v1/family/needs-you` in the service's order (`needs-you.ts`). Absent: none. */
+  needsYou?: import("./needs-you").NeedsYouFakeItem[];
   /** Largest page this fake sends whatever `limit` asks (default: none). */
   pageSize?: number;
 }

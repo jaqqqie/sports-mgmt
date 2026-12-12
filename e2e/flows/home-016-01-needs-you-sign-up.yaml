@@ -1,0 +1,75 @@
+appId: com.example.sportsmgmt.e2e
+name: "[016 US1-AS3, AS4, SC-002, FR-005] Home's Needs you lists the new season's sign-up; Sign up opens the sign-up page; Back returns to Home; Sign up and Register Leo lands on his page in Family"
+tags: [home, registration, navigation]
+---
+# Covers: [US1-AS3] Home shows a Needs you row for the Chargers' Spring 2028 sign-up naming Leo only (Sofia has no registration with the Chargers, so she doesn't qualify), "sign-up closes <date>", the org under it, and a Sign up button;
+#   [US1-AS4, FR-005] Sign up opens today's sign-up page over the Family tab; Back returns to Home with the row still there; Sign up again, Register Leo, the form, Register: Leo's page in Family with the confirmation banner.
+#   The row's words, order, the confirm kind, absent/loading/failed states and focus return are component tests: home-needs-you.test.tsx. The sign-up page and the form are 009's: reg-009-us1-open-register.
+# RUNNER: seed (plans-016.ts): org Boerne Youth Chargers; Priya Ortega (EMAIL) is the guardian of Leo and Sofia Ortega. Fall 2027 is open and Leo is registered for it (3rd–4th, grade 3). Spring 2028 (SPRING_ID) has registration open with a close date in 40 days.
+#   LEO_ID = Leo's id. Nothing else needs Priya: Needs you holds exactly one row.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 20000
+# US1-AS3: the row, the org under it, one outline button
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: "home-needs-row-signup-${SPRING_ID}"
+# the row's text is one accessible element (sentence, then the org's name), so match its whole label
+- assertVisible:
+    id: "home-needs-text-signup-${SPRING_ID}"
+    text: "Leo · Spring 2028 sign-up closes .*, Boerne Youth Chargers"
+- assertNotVisible: ".*Sofia.*"
+# US1-AS4: Sign up opens the sign-up page; Back returns to Home with the row
+- tapOn:
+    id: "home-needs-action-signup-${SPRING_ID}"
+- extendedWaitUntil:
+    visible:
+      id: signup-season-heading
+    timeout: 20000
+- assertVisible: "Spring 2028"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 15000
+- assertVisible:
+    id: "home-needs-row-signup-${SPRING_ID}"
+# again, and this time register Leo
+- tapOn:
+    id: "home-needs-action-signup-${SPRING_ID}"
+- extendedWaitUntil:
+    visible:
+      id: signup-season-heading
+    timeout: 20000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: signup-children-heading
+- tapOn:
+    id: signup-register-${LEO_ID}
+- extendedWaitUntil:
+    visible:
+      id: register-grade
+    timeout: 15000
+- assertVisible: "Register Leo"
+- tapOn:
+    id: register-grade-3
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: register-submit
+- tapOn:
+    id: register-submit
+# Leo's page in Family with the confirmation, as 009 US1-AS6
+- extendedWaitUntil:
+    visible:
+      id: child-registered-banner
+    timeout: 20000
+- assertVisible: "Leo is registered for Spring 2028 with Boerne Youth Chargers\\."

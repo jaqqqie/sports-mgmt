@@ -7,6 +7,7 @@ import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { clearPendingInvite, loadPendingInviteEntry } from "@/auth/pendingInvite";
 import { LoadError } from "@/features/common/errors";
+import { useOriginBack } from "@/features/notices/useOriginBack";
 import { Button, Card, Heading, makeStyles, Row, Screen, Text } from "@/ui";
 import { useRegistrationLink } from "./useRegistrationQueries";
 import { SIGN_UP } from "./wording";
@@ -31,6 +32,8 @@ const fullName = (c: LinkChild): string => `${c.firstName} ${c.lastName}`;
  */
 export function SignUpPage({ code }: { code: string }) {
   const router = useRouter();
+  // Opened from Needs you on Home (016): Back returns to Home.
+  const originBack = useOriginBack(code);
   const query = useRegistrationLink(code);
   const data = query.data;
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
@@ -59,7 +62,7 @@ export function SignUpPage({ code }: { code: string }) {
 
   return (
     <Screen scroll>
-      <Stack.Screen options={{ title: SIGN_UP.title }} />
+      <Stack.Screen options={{ title: SIGN_UP.title, ...originBack }} />
       {query.isError ? (
         <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
