@@ -209,9 +209,10 @@ export const RULES: Rule[] = [
   ...rules(area("coach"), "the coach's team pages under the Manage stack", `${T}/admin/teams/**`),
   ...rules(
     area("chat"),
-    "chat pages opened from Home",
+    "chat pages opened from Home, and from a child page's Team chat (018)",
     `${T}/home/activity/chat-{room,report}/**`,
     `${T}/home/chat/**`,
+    `${T}/kids/chat/**`,
   ),
   ...rules(
     area("notices"),

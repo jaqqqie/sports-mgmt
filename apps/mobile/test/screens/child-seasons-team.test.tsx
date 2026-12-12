@@ -52,7 +52,7 @@ describe("[US4-AS1] the team on the Seasons row", () => {
         team: { name: "3rd–4th Gold", staffGroups: [coaches(person("Ray", "Dawson", true))] },
       }),
     ]);
-    expect(textOf(r.byTestId("child-season-team"))).toBe("Team: 3rd–4th Gold");
+    expect(textOf(r.byTestId("child-season-team"))).toBe("3rd–4th Gold");
     expect(staff(r)).toEqual(["Coach: Ray Dawson (head)"]);
     expect(textOf(r.byTestId("child-season-row"))).not.toContain("Team not assigned yet");
   });
@@ -102,7 +102,7 @@ describe("[US4-AS1] the team on the Seasons row", () => {
   });
   it("a team with no coach shows only 'Team: 3rd–4th White'", async () => {
     const r = await open([item({ team: { name: "3rd–4th White", staffGroups: [] } })]);
-    expect(textOf(r.byTestId("child-season-team"))).toBe("Team: 3rd–4th White");
+    expect(textOf(r.byTestId("child-season-team"))).toBe("3rd–4th White");
     expect(staff(r)).toEqual([]);
   });
   it("on no team: 'Team not assigned yet' and no coach line", async () => {
@@ -125,7 +125,7 @@ describe("[US4-AS1] the team on the Seasons row", () => {
       }),
     ]);
     const rows = r.view.getAllByTestId("child-season-row").map((n) => textOf(n));
-    expect(rows[0]).toContain("Team: 3rd–4th Gold");
+    expect(rows[0]).toContain("3rd–4th Gold");
     expect(rows[1]).toContain("Team not assigned yet");
     expect(rows[1]).not.toContain("3rd–4th Gold");
   });

@@ -12,10 +12,11 @@ import { Button, Card, ConfirmDialog, makeStyles, Text } from "@/ui";
 const useStyles = makeStyles((t) => ({ wrap: { gap: t.space.md } }));
 
 /**
- * "Leave" on the child profile (US3-4..6). Shown from the service's `can` flags (`leave`, or `handOff` for the
+ * "Leave" on the child's More options page (US3-4..6; 018 FR-009). Shown from the service's `can` flags (`leave`, or `handOff` for the
  * managing guardian who must hand off first), not worked out here:
- *  - a non-managing guardian is asked to confirm, then leaves and lands on Kids;
- *  - the managing guardian is told to hand off first (US3-5), with a way to do it;
+ *  - a non-managing guardian is asked to confirm, then leaves and lands on the Family list;
+ *  - the managing guardian is told to hand off first (US3-5), with a way to do it (with several others: back to the child page's
+ *    guardian list, where the hand-off buttons are);
  *  - a sole guardian gets nothing (US3-6: nobody to hand the child to; deleting is a later feature).
  * A `must_hand_off_first` answer from the service (the role changed meanwhile) shows the same message.
  */
@@ -33,7 +34,8 @@ export function LeaveAction({ child }: { child: ChildDetail }) {
         old ? { children: old.children.filter((c) => c.id !== child.id) } : old,
       );
       setAsking(false);
-      router.navigate("/(tabs)/kids");
+      // 018: Leave sits on More options, two pages above the Family list: pop to it (a `navigate` would push a second list).
+      router.dismissTo("/(tabs)/kids");
       queryClient.removeQueries({ queryKey: queryKeys.child(child.id) });
       announce(`You left ${child.firstName}`);
     },
@@ -57,6 +59,8 @@ export function LeaveAction({ child }: { child: ChildDetail }) {
       return;
     }
     setMustHandOff(false);
+    // 018: the guardian list is on the child page, one page down from More options.
+    router.back();
     announce("Choose who becomes the managing guardian from the guardian list");
   };
 

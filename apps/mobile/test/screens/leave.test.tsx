@@ -91,4 +91,39 @@ describe("[US3-4] the button follows the service's can flags", () => {
   });
 });
 
+describe("[018 D6] exits from More options (two pages above the Family list)", () => {
+  it("leaving pops to the Family list (`dismissTo`, not a `navigate` that would push a second list) and says so", async () => {
+    const a = newApi({ me: aliceMe, children: [c1AsBob()] });
+    const r = await open(c1AsBob(), a);
+    await press(r, "child-leave");
+    await press(r, "leave-confirm");
+    const last = r.router.calls.at(-1);
+    expect(last?.method).toBe("dismissTo");
+    expect(last?.href).toBe("/(tabs)/kids");
+    expect(r.announcements.join(" ")).toContain("You left Sam");
+  });
+
+  it("a managing guardian with several others: 'Hand off' goes back to the child page's guardian list and says to choose there; with one other, it opens the hand-off sheet", async () => {
+    const carla = {
+      ...c1AsAlice().guardians[1],
+      guardianshipId: "93333333-0000-4000-8000-0000000000c1",
+      adultId: "a3333333-0000-4000-8000-0000000000c1",
+      firstName: "Carla",
+    } as ReturnType<typeof c1AsAlice>["guardians"][number];
+    const several = c1AsAlice({ guardians: [...c1AsAlice().guardians, carla] });
+    const r = await open(several, newApi({ me: aliceMe, children: [several] }));
+    await press(r, "child-leave");
+    await press(r, "leave-go-handoff");
+    expect(r.router.calls.at(-1)?.method).toBe("back");
+    expect(r.announcements.join(" ")).toContain(
+      "Choose who becomes the managing guardian from the guardian list",
+    );
+    const one = await open(c1AsAlice());
+    await press(one, "child-leave");
+    await press(one, "leave-go-handoff");
+    expect(one.router.lastHref()).toMatch(new RegExp(`/kids/${ID.c1}/hand-off`));
+    expect(one.router.calls.some((c) => c.method === "back")).toBe(false);
+  });
+});
+
 itIsAccessible("[FR-030]", "leave action", (v) => open(c1AsBob(), undefined, v));

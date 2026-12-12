@@ -81,12 +81,19 @@ tags: [kids, guardians]
       id: child-heading
     timeout: 10000
 # Alice sees Bob's change, and both edits are in the activity with names
+# 018: Activity is on More options
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: child-activity-see-all
+      id: child-more
 - tapOn:
-    id: child-activity-see-all
+    id: child-more
+- extendedWaitUntil:
+    visible:
+      id: child-more-activity
+    timeout: 10000
+- tapOn:
+    id: child-more-activity
 - extendedWaitUntil:
     visible:
       id: child-activity-title

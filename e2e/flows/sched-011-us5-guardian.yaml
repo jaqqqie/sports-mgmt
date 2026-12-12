@@ -3,14 +3,14 @@ name: "[US5-AS1..AS3, AS5, SC-003, 015] a guardian reaches the child's schedule 
 tags: [schedules, kids]
 ---
 # Journey (015 FR-014): Home (landing), Family, the child, See schedule, the game, Back, Back, then the Schedule tab's row for the same game and Back.
-#   Moved to component tests: the Next box's heading and "no empty text" (next-box.test.tsx), the week headings of the team schedule (team-schedule.test.tsx), a guardian's event page having no Edit event, Cancel event, Delete or History (event-page.test.tsx).
-# Covers: [US5-AS1] the child's Seasons row has a Next box: the first event is cancelled, so it is struck through with "Cancelled · Lightning" and the next event that is not cancelled is shown under it, with See schedule; [US5-AS2, SC-003] See schedule
+#   Moved to component tests: the Next up card's wording and empty state (child-next-card.test.tsx), the week headings of the team schedule (team-schedule.test.tsx), a guardian's event page having no Edit event, Cancel event, Delete or History (event-page.test.tsx).
+# Covers: [US5-AS1] (018) the child page's Next up card: the first event is cancelled, so it is struck through with "Cancelled · Lightning" and "Then: <the next event that is not cancelled>" follows; the Teams & seasons row has See schedule; [US5-AS2, SC-003] See schedule
 #   is reached in 3 taps from the app: (1) the Family tab (the app lands on Home), (2) the child, (3) See schedule; the next event is visible after 2. The view is titled "3rd–4th Navy", headed "Leo · Boerne Youth Chargers · Fall 2027", lists the cancelled practice
 #   ("Cancelled · Lightning") and the game ("Changed: was 10:00 AM"); [US5-AS3] the game opens read-only: no Edit event, Cancel event, Delete or History; Back, Back return to the schedule and to Leo's page. [US5-AS5] another team's
 #   schedule and events are closed to her: checked via the API.
 # RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin. "Fall 2027" (starts tomorrow, four grade divisions, registration open) with the teams 3rd–4th Navy, Gold, White and K–2nd Navy. Priya Ortega
 #   (EMAIL, harness-created) is the guardian of Leo Ortega (on Navy); Ben Hart (harness) of Eli Hart (on Gold). Navy: practice E1 (day+2, cancelled for lightning), practice E2 (day+3) and game E3 (day+4, started at 10:00 AM, moved to 9:00 AM, arrive by
-#   8:15 AM). Gold has a practice (GOLD_EV). LEO_REG is Leo's registration id (the Next box's suffix).
+#   8:15 AM). Gold has a practice (GOLD_EV). LEO_REG is Leo's registration id (unused since 018: the Next box with its suffix is gone).
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
     file: _lib/start-signed-in.yaml
@@ -23,17 +23,22 @@ tags: [schedules, kids]
     file: _lib/open-child.yaml
     env:
       CHILD_FIRST: "Leo"
-# US5-AS1: the Next box, after 2 taps
+# US5-AS1 (018): the Next up card, after 2 taps: the cancelled practice, then what comes next
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: next-box-${LEO_REG}
+      id: child-next-card
 - assertVisible:
-    id: next-event
+    id: child-next-card
     text: ".*Cancelled · Lightning.*"
+# the card is one accessible element: its inner ids are invisible to Maestro on iOS, so the "Then:" line is checked in its label
 - assertVisible:
-    id: next-open
-    text: "Practice.*"
+    id: child-next-card
+    text: ".*Then: Practice.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: next-see-schedule
 # SC-003 tap 3: See schedule
 - tapOn:
     id: next-see-schedule

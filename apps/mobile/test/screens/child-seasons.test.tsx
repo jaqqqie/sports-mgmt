@@ -1,7 +1,9 @@
 /**
  * [US1-AS6, US1-AS7, US3-AS1, US3-AS2, FR-016, FR-017, FR-018] The Seasons card and the confirmation banner on the child page
  * (`@/app/(tabs)/kids/[childId]/index`, params `{ childId, registered? }`), reading `GET /v1/children/{childId}/registrations`.
- * Wording (contracts/api.md): heading `Seasons`; each: `<season> · <org>`, `<division>` or `Needs a division`, `Registered by <name|you> on <date>`, `Team not assigned yet`;
+ * 018: the card is "Teams & seasons", each row led by the team (or `Team not assigned yet`) with a `Registered` label; no registration and no open
+ * sign-up: `Not signed up for a season yet.` (the card stays).
+ * Wording (contracts/api.md): heading `Seasons` (018: `Teams & seasons`); each: `<season> · <org>`, `<division>` or `Needs a division`, `Registered by <name|you> on <date>`, `Team not assigned yet`;
  * `Withdraw` or `To withdraw, ask <org>.`; confirm `Withdraw <child> from <season>?` body `The other guardians are told.` `Withdraw` / `Cancel`; refusal `<season> has started. To withdraw,
  * ask <org>.`; banner `<child> is registered for <season> with <org>.` (focused; `registered` cleared on blur). Cancel returns focus to the Withdraw button; confirm refetches and
  * focuses the Seasons heading.
@@ -42,12 +44,14 @@ const open = (a = api([item()]), params: Record<string, string> = {}, extra = {}
 describe("[FR-016, US1-AS7] the card", () => {
   it("lists the registration: season and org, the division, who registered and when, 'Team not assigned yet', and Withdraw", async () => {
     const r = await open();
-    expect(textOf(r.byTestId("child-seasons-heading"))).toBe("Seasons");
+    expect(textOf(r.byTestId("child-seasons-heading"))).toBe("Teams & seasons");
     const row = textOf(r.byTestId("child-season-row"));
     expect(row).toContain(`Fall 2027 · ${ORG_NAME}`);
     expect(row).toContain("3rd–4th");
     expect(row).toContain("Registered by Priya Ortega on Jun 1, 2027");
     expect(row).toContain("Team not assigned yet");
+    expect(row).toContain("Registered");
+    expect(row.indexOf("Team not assigned yet")).toBe(0); // 018: the team leads the row
     expect(r.queryByTestId("child-season-withdraw")).not.toBeNull();
   });
   it("'Registered by you' when I registered; 'Needs a division' without a division", async () => {
@@ -70,14 +74,16 @@ describe("[FR-016, US1-AS7] the card", () => {
         item({ id: "a1000000-0000-4000-8000-0000000000a2", seasonName: "Fall 2027" }),
       ]),
     );
-    expect(r.view.getAllByTestId("child-season-row").map((n) => textOf(n).slice(0, 9))).toEqual([
-      "Fall 2028",
-      "Fall 2027",
-    ]);
+    expect(
+      r.view.getAllByTestId("child-season-row").map((n) => textOf(n).match(/Fall 20\d\d/)?.[0]),
+    ).toEqual(["Fall 2028", "Fall 2027"]);
   });
-  it("[FR-018] no active registration: no Seasons card", async () => {
+  it("[FR-018, 018 AS-8] no active registration and no open sign-up: the card says 'Not signed up for a season yet.'", async () => {
     const r = await open(api([]));
-    expect(r.queryByTestId("child-seasons-card")).toBeNull();
+    expect(r.queryByTestId("child-season-row")).toBeNull();
+    expect(textOf(r.byTestId("child-seasons-none"))).toBe("Not signed up for a season yet.");
+    const some = await open();
+    expect(some.queryByTestId("child-seasons-none")).toBeNull();
   });
   it("shows no grade, birth date or guardian contact of the registration (FR-012 is the org's view, not this card's)", async () => {
     const r = await open();
@@ -158,7 +164,9 @@ describe("[Edge: A guardian who loses access] the card follows the guardian's ac
       Infinity,
     );
     const r = await open(a);
-    expect(r.queryByTestId("child-seasons-card")).toBeNull();
+    // 018: the card is the page's Teams & seasons section, so it stays (the query client is sending the phone to the Family list);
+    // what matters is that nothing of the registration shows.
+    expect(r.queryByTestId("child-season-row")).toBeNull();
     expect(allText(r)).not.toContain("Fall 2027");
   });
 });

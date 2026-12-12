@@ -22,6 +22,7 @@ import { PLANS_012 } from "./plans-012.ts";
 import { PLANS_015 } from "./plans-015.ts";
 import { PLANS_016 } from "./plans-016.ts";
 import { PLANS_017 } from "./plans-017.ts";
+import { PLANS_018 } from "./plans-018.ts";
 
 export interface Ctx {
   h: Harness;
@@ -157,6 +158,7 @@ export function planFor(base: string): Plan {
     ...PLANS_015,
     ...PLANS_016,
     ...PLANS_017,
+    ...PLANS_018,
   }[base];
   if (!p) throw new Error(`no runner plan for flow ${base}`);
   return p;

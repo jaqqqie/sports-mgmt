@@ -1,10 +1,11 @@
 import { router } from "expo-router";
 import { useSyncExternalStore } from "react";
 import { announce } from "@/a11y/announce";
+import { setGoneNotice } from "@/features/admin/goneNotice";
 import { CHAT } from "./wording";
 
-/** Which stack a room is shown in: the Chat tab, the admin team page's, or Activity (opened from a report). */
-export type RoomContext = "chat" | "admin" | "activity" | "home";
+/** Which stack a room is shown in: the Chat tab, the admin team page's, Activity (opened from a report), Home, or Family (018: the child page's Team chat). */
+export type RoomContext = "chat" | "admin" | "activity" | "home" | "family";
 
 let notice: string | null = null;
 const listeners = new Set<() => void>();
@@ -33,6 +34,7 @@ export const useChatNotice = (): string | null =>
  *  - Chat: the Chat root, with the sentence on it (`dismissTo`, never a push, so the stack is `[chat]`, not `[chat, chat]`);
  *  - Activity: the Activity root;
  *  - Home (a room opened from Home's Chat section): the Home root;
+ *  - Family (a room opened from a child page's Team chat, 018): the Family list, with the sentence on it;
  *  - Admin: back to the admin team page, which reads its own state.
  */
 export function lostRoom(context: RoomContext): void {
@@ -42,6 +44,9 @@ export function lostRoom(context: RoomContext): void {
     router.dismissTo("/(tabs)/chat");
   } else if (context === "home") {
     router.dismissTo("/(tabs)/home");
+  } else if (context === "family") {
+    setGoneNotice(CHAT.lost);
+    router.dismissTo("/(tabs)/kids");
   } else if (context === "activity") {
     router.dismissTo("/(tabs)/home/activity");
   } else {

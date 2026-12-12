@@ -16,10 +16,17 @@ tags: [guardians]
     file: _lib/open-child.yaml
     env:
       CHILD_FIRST: Sam
+# 018: Leave as guardian is on More options, at the bottom of the child page
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: child-leave
+      id: child-more
+- tapOn:
+    id: child-more
+- extendedWaitUntil:
+    visible:
+      id: child-more-heading
+    timeout: 10000
 - tapOn:
     id: child-leave
 - extendedWaitUntil:

@@ -1,0 +1,79 @@
+appId: com.example.sportsmgmt.e2e
+name: "[018 US1, SC-003] the child page: Next up, switch to a sibling in place, More options › Activity, and Back, Back, Back to the Family list"
+tags: [kids, navigation]
+---
+# Journey (018 plan "Navigation contract"): Family → Leo → the switcher's Sofia (her page in place) → More options → Activity → Back (More options) → Back (Sofia) → Back (Family list).
+# Covers: [US1 AS-1, AS-2] the switcher swaps the child without adding a page, so Back from the sibling goes to the Family list; [AS-4] Next up shows the team's practice;
+#   [AS-10] More options holds Activity. The page's parts, wording and focus are component tests: child-profile.test.tsx, child-next-card.test.tsx, child-more.test.tsx.
+# RUNNER: seed (plans-018.ts): Priya Ortega (EMAIL), guardian of Leo Ortega and Sofia Ortega (SOFIA_ID), both on 3rd–4th Navy, which has a practice in three days.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 20000
+- runFlow:
+    file: _lib/open-child.yaml
+    env:
+      CHILD_FIRST: "Leo"
+- assertVisible:
+    id: child-heading
+    text: "Leo Ortega"
+- assertVisible:
+    id: child-next-card
+# the switcher: Sofia's page replaces Leo's
+- tapOn:
+    id: child-switch-${SOFIA_ID}
+- extendedWaitUntil:
+    visible:
+      id: child-heading
+      text: "Sofia Ortega"
+    timeout: 10000
+# More options › Activity
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-more
+- tapOn:
+    id: child-more
+- extendedWaitUntil:
+    visible:
+      id: child-more-heading
+    timeout: 10000
+- tapOn:
+    id: child-more-activity
+- extendedWaitUntil:
+    visible:
+      id: child-activity-title
+    timeout: 10000
+- assertVisible:
+    id: child-activity-title
+    text: "Sofia.*"
+# Back, Back, Back: More options, Sofia's page, the Family list (the switch added no page)
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: child-more-heading
+    timeout: 10000
+- tapOn: "Back"
+# the child page keeps its scroll (More options was at the bottom): look for the row, then scroll up to the heading
+- extendedWaitUntil:
+    visible:
+      id: child-more
+    timeout: 10000
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
+      id: child-heading
+- assertVisible:
+    id: child-heading
+    text: "Sofia Ortega"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 10000
