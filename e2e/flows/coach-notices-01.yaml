@@ -16,7 +16,7 @@ tags: [coach, notices]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - runFlow:
     file: _lib/operator-invite.yaml
@@ -52,12 +52,14 @@ tags: [coach, notices]
     stopApp: true
 - extendedWaitUntil:
     visible:
-      id: "kids-title|kids-empty"
+      id: home-title
     timeout: 20000
 - assertVisible:
-    id: tab-teams
+    id: tab-manage
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: "notice-row-.*"
@@ -88,7 +90,7 @@ tags: [coach, notices]
     text: "5th Navy"
 # Teams doesn't ask again: she answered on the acceptance screen
 - tapOn:
-    id: tab-teams
+    id: tab-manage
 - extendedWaitUntil:
     visible:
       id: my-teams-heading

@@ -1,9 +1,9 @@
 appId: com.example.sportsmgmt.e2e
 ---
-# Sub-flow (005). Needs env SEASON (a text regex, e.g. "Fall 2027.*"). Starts signed in on Kids as Hal, who has no
-# second step yet: opens the Admin tab, sets his passkey up, opens the season from the org page and ends on the season page.
+# Sub-flow (005). Needs env SEASON (a text regex, e.g. "Fall 2027.*"). Starts signed in on Home as Hal, who has no
+# second step yet: opens the Manage tab (an admin with no team lands on the Admin root), sets his passkey up, opens the season from the org page and ends on the season page.
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - runFlow:
     file: mfa-passkey-setup.yaml
 - extendedWaitUntil:

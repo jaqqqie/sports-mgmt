@@ -14,10 +14,10 @@ tags: [admin, admin-mfa]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - runFlow:
     file: _lib/mfa-passkey-setup.yaml
 - extendedWaitUntil:
@@ -42,11 +42,13 @@ tags: [admin, admin-mfa]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 # the new session has not passed the check: opening the notice shows the check first, then the confirmation
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: "notice-row-.*"

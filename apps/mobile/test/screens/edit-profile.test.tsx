@@ -1,12 +1,12 @@
 /**
- * T061 [US3] Edit my profile: `@/app/(tabs)/account/edit`. FR-012 (name and phone; the sign-in email
+ * T061 [US3] Edit my profile: `@/app/(tabs)/home/account/edit`. FR-012 (name and phone; the sign-in email
  * cannot be changed: spec edge "Email account change"), FR-031 (row "Edit my profile": focus first field;
  * discard confirmation; returns to Account). Ids: edit-profile-first-name, -last-name, -phone,
  * -submit, errors edit-profile-<field>-error.
  */
 import { describe, expect, it } from "@jest/globals";
 import { userEvent } from "@testing-library/react-native";
-import EditProfile from "@/app/(tabs)/account/edit";
+import EditProfile from "@/app/(tabs)/home/account/edit";
 import { fill, itIsAccessible, newApi, press } from "../_support";
 import { aliceMe, PHONE_E164 } from "../fixtures";
 import { renderApp } from "../render";

@@ -4,17 +4,17 @@
  * ("This team is archived. ..." for a team) in place of the composer; no posts, edits, removals or reactions; the long-press menu has no
  * Remove, Edit, Reply or reactions; Copy stays, and so does Report on someone else's post, research R19), US5-3 / US5-4 and FR-021 (a
  * child taken off the team, a coach unassigned: on the next load the room answers 404: "You're no longer in this team's chat." and the
- * stack goes to its root: Chat -> `dismissTo("/(tabs)/chat")`, Activity -> `dismissTo("/(tabs)/activity")`), "Navigation and focus
+ * stack goes to its root: Chat -> `dismissTo("/(tabs)/chat")`, Activity -> `dismissTo("/(tabs)/home/activity")`), "Navigation and focus
  * contract" ("Losing access while in a room ...; for an archived season it turns read-only in place"), contracts `denied` socket
  * message ("the app refetches the header, which answers 404 -> lost access") and "409 `season_archived` / `team_archived` on send:
  * read-only in place" (plan "Flows (app)": a 409 on send or the header's `readOnly` turning true on refetch).
- * Routes: `@/app/(tabs)/chat/[teamId]` (Chat), `@/app/(tabs)/activity/chat-room/[teamId]` (Activity, opened from a report).
+ * Routes: `@/app/(tabs)/chat/[teamId]` (Chat), `@/app/(tabs)/home/activity/chat-room/[teamId]` (Activity, opened from a report).
  * Ids (T021): chat-readonly-bar, chat-composer, chat-send, chat-post-<id>, chat-menu-*, chat-reaction-<postId>-<emoji>.
  */
 import { describe, expect, it } from "@jest/globals";
 import { fireEvent, userEvent } from "@testing-library/react-native";
-import ActivityRoom from "@/app/(tabs)/activity/chat-room/[teamId]";
 import ChatRoom from "@/app/(tabs)/chat/[teamId]";
+import ActivityRoom from "@/app/(tabs)/home/activity/chat-room/[teamId]";
 import { itIsAccessibleLargest, newApi, press, textOf } from "../_support";
 import { CH, type ChatApi, chatPost, navyChat, PEOPLE, PID } from "../fake-api/chat";
 import { installFakeSocket } from "../fake-socket";
@@ -176,7 +176,7 @@ describe("[US5-3] [FR-021] lost access, by stack", () => {
     api.chat.setAccess(CH.navy, "gone");
     const r = await renderApp(<ActivityRoom />, { api, params: { teamId: CH.navy, at: PID(1) } });
     expect(r.announcements).toContain(LOST);
-    expect(dismissals(r)).toEqual(["/(tabs)/activity"]);
+    expect(dismissals(r)).toEqual(["/(tabs)/home/activity"]);
   });
 
   it("while open: the socket says 'denied', the header read answers 404, and the room is left", async () => {

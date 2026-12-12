@@ -1,5 +1,5 @@
 /**
- * T012 [US3] Teams tab root, "My teams" (`@/app/(tabs)/teams/index`).
+ * T012 [US3] My teams (the Manage root for a coach; `MyTeams` in `@/features/coach/MyTeams`, drawn by `@/app/(tabs)/admin/index` once `me` says teams: manage-root.test.tsx).
  * US3-1 (grouped by org, the org name shown only when there are several; then by season with its status "Upcoming" /
  * "In season"; each team row shows the team, the coach's position and the other coaches "Head coach · with Kendra
  * Price"), US3-2 (an admin who coaches sees only the teams they coach: the page reads only the caller's teams), US3-3
@@ -17,7 +17,7 @@
 import { describe, expect, it } from "@jest/globals";
 import type { MeResponse, MyTeamsResponse } from "@sm/contracts";
 import { act, userEvent } from "@testing-library/react-native";
-import MyTeams from "@/app/(tabs)/teams/index";
+import { MyTeams } from "@/features/coach/MyTeams";
 import { postTeamsNotice } from "@/features/coach/teamsNotice";
 import type { RenderedApp } from "../_helpers";
 import { allText, itIsAccessibleLargest, newApi, textOf } from "../_support";
@@ -180,7 +180,7 @@ describe("[US3-1] the Teams root", () => {
     const row = r.view.getAllByTestId("my-teams-row").find((n) => /3rd–4th Navy/.test(textOf(n)));
     if (!row) throw new Error("no row");
     await userEvent.press(row);
-    expect(r.router.lastHref()).toBe(`/(tabs)/teams/${TEAM(1)}`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/admin/teams/${TEAM(1)}`);
   });
 });
 

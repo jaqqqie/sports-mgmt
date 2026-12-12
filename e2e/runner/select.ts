@@ -4,13 +4,14 @@
  */
 
 /** The core set's main flows: every pass-1 (light iPhone 15) flow of `scripts/verify`. */
-/** `office-` (blocker 21), `reg-` (25), `roster-` (26) and `sched-` (27) moved in from PENDING when they passed on both phones (2026-12-08/09). */
-export const MAIN = /^(us\d|edge|nav|admin-|coach-|office-|reg-|roster-|sched-|chat-012-(?!a11y))/;
+/** `office-` (blocker 21), `reg-` (25), `roster-` (26) and `sched-` (27) moved in from PENDING when they passed on both phones (2026-12-08/09); 015's `home-` and `manage-` on 2026-12-11. */
+export const MAIN =
+  /^(us\d|edge|nav|admin-|coach-|office-|reg-|roster-|sched-|home-|manage-|chat-012-(?!a11y))/;
 
 /**
  * Main flows that have never passed on both phones. They run only when named with `--only`
  * (`scripts/verify --flows <prefix>`), never in the default core set; move a prefix into MAIN once its
- * blocker's flows pass on both phones. Empty since blocker 27 (2026-12-09): add a new feature's unrun prefix here.
+ * blocker's flows pass on both phones. Empty since 015 (2026-12-11): add a new feature's unrun prefix here.
  */
 export const PENDING = /(?!)/;
 

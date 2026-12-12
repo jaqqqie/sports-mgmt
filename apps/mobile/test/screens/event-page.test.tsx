@@ -1,6 +1,6 @@
 /**
  * [US3-AS1, US3-AS2, US3-AS5, US3-AS6, US3-AS7, US3-AS8, US4-AS2, US4-AS4, US5-AS3, FR-005, FR-007, FR-009, FR-010, SC-007, XI] The event page, in its three variants:
- * admin `.../teams/[teamId]/events/[eventId]/index`, coach `@/app/(tabs)/teams/[teamId]/events/[eventId]/index`, guardian
+ * admin `.../teams/[teamId]/events/[eventId]/index`, coach `@/app/(tabs)/admin/teams/[teamId]/events/[eventId]/index`, guardian
  * `@/app/(tabs)/kids/[childId]/teams/[teamId]/events/[eventId]`.
  * Wording (contracts/api.md "Wording", "Event page", "History card", "Delete confirm", "Event ended / cancelled", "Conflict"): title `<eventTitle>`; `<team> · <season>`;
  * `<Sat, Sep 11, 2027> · <timeRange>`; `Arrive by <8:15 AM>`; `Home` / `Away`; location; notes; `Cancelled · <Reason>`; `Changed: was …`; buttons `Edit event`,
@@ -14,8 +14,8 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import AdminEvent from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/events/[eventId]/index";
+import CoachEvent from "@/app/(tabs)/admin/teams/[teamId]/events/[eventId]/index";
 import KidsEvent from "@/app/(tabs)/kids/[childId]/teams/[teamId]/events/[eventId]";
-import CoachEvent from "@/app/(tabs)/teams/[teamId]/events/[eventId]/index";
 import { allText, itIsAccessibleLargest, newApi, press, textOf } from "../_support";
 import { rosterApi } from "../fake-api/rosters";
 import { EV, ID, navy, type SchInit, schedulesOn } from "../fake-api/schedules";

@@ -148,9 +148,9 @@ describe("[stack 4] the link page, Add a child and back", () => {
 });
 
 describe("[stack 5] [research R18] a pending registration link and where first sign-in ends", () => {
-  it("a registration entry opens the sign-up page; an admin entry the admin accept screen; a guardian entry the invite accept screen; none opens Kids", async () => {
+  it("a registration entry opens the sign-up page; an admin entry the admin accept screen; a guardian entry the invite accept screen; none opens Home", async () => {
     await renderApp(<View />, { device: createFakeDevice() });
-    expect(await finalRoute()).toBe(KIDS);
+    expect(await finalRoute()).toBe("/(tabs)/home");
     await savePendingInvite(CODE, Date.now(), "registration" as never);
     expect(await finalRoute()).toEqual({ pathname: "/(tabs)/kids/sign-up", params: { c: CODE } });
     await savePendingInvite("T".repeat(43), Date.now(), "admin");

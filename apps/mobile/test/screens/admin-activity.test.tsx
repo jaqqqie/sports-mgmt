@@ -81,7 +81,7 @@ describe("[FR-027] [FR-022] activity list", () => {
     expect(r.queryByTestId("org-activity-empty")).not.toBeNull();
   });
 
-  it("a 404 means you are no longer an admin: Kids", async () => {
+  it("a 404 means you are no longer an admin: Home", async () => {
     const a = world();
     a.fail(
       "GET",
@@ -90,7 +90,7 @@ describe("[FR-027] [FR-022] activity list", () => {
       Infinity,
     );
     const r = await open(a);
-    expect(r.router.lastHref()).toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
     expect(r.announcements.join(" ")).toMatch(/no longer an admin/);
   });
 

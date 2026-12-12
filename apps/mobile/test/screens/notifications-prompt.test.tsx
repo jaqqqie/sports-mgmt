@@ -3,7 +3,7 @@
  * FR-034 (explanation before the OS permission; a yes is stored as a consent record with the wording
  * version), FR-024, contracts/api.md `PUT /v1/push-registrations/{installationId}`, FR-031 (row
  * "notifications pre-prompt": focus heading, no Back, "Skip"/"Not now" continues).
- * Controls: `notifications-allow`, `notifications-skip`. After this screen the user lands on Kids.
+ * Controls: `notifications-allow`, `notifications-skip`. After this screen the user lands on Home.
  */
 import { describe, expect, it } from "@jest/globals";
 import Notifications from "@/app/(onboarding)/notifications";
@@ -44,7 +44,7 @@ describe("[FR-034] explanation comes before the permission", () => {
       platform: "ios",
       consentWordingVersion: "push.guardian_notices.v2",
     });
-    expect(r.router.lastHref()).toMatch(/kids|^\/$/);
+    expect(r.router.lastHref()).toMatch(/home|^\/$/);
   });
 
   it("if the OS says no after 'Allow', no token is sent; the no is recorded as consent granted=false (T082)", async () => {
@@ -64,7 +64,7 @@ describe("[FR-034] explanation comes before the permission", () => {
       granted: false,
       consentWordingVersion: "push.guardian_notices.v2",
     });
-    expect(r.router.lastHref()).toMatch(/kids|^\/$/);
+    expect(r.router.lastHref()).toMatch(/home|^\/$/);
   });
 
   it("'Not now' never asks the OS, sends nothing and continues", async () => {
@@ -74,7 +74,7 @@ describe("[FR-034] explanation comes before the permission", () => {
     await press(r, "notifications-skip");
     expect(device.push.permissionRequests).toBe(0);
     expect(api.callsTo("PUT", /push-registrations/)).toEqual([]);
-    expect(r.router.lastHref()).toMatch(/kids|^\/$/);
+    expect(r.router.lastHref()).toMatch(/home|^\/$/);
   });
 });
 

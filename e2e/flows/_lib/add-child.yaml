@@ -1,9 +1,15 @@
 appId: com.example.sportsmgmt.e2e
 ---
-# Sub-flow. Needs env CHILD_FIRST, CHILD_LAST, CHILD_DOB (YYYY-MM-DD). Starts on Kids; ends on the new
+# Sub-flow. Needs env CHILD_FIRST, CHILD_LAST, CHILD_DOB (YYYY-MM-DD). Starts on any tab (opens Family first); ends on the new
 # child's profile or Kids after saving.
 # The date field is typed first with the keyboard down: on the small phone the keyboard covers it once a name field has
 # focus, and hideKeyboard fails on the punctuation pad ("Couldn't hide the keyboard"); dismiss-keyboard.yaml puts it down.
+- tapOn:
+    id: tab-family
+- extendedWaitUntil:
+    visible:
+      id: "kids-title|kids-empty"
+    timeout: 15000
 - tapOn:
     id: kids-add
 - runFlow:

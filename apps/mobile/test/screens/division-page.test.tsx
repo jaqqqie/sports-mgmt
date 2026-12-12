@@ -562,7 +562,7 @@ describe("[nav] leaving the page", () => {
 });
 
 describe("[Audit] no longer an admin", () => {
-  it("a 404 on the season says so and goes to Kids", async () => {
+  it("a 404 on the season says so and goes to Home", async () => {
     const api = newApi(teamsWorld());
     const r = await open(api);
     await loseAdminAccess(r, api, queryKeys.season(ORG1, SID.fall27));

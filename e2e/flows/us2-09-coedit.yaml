@@ -11,7 +11,7 @@ tags: [kids, guardians]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - runFlow:
     file: _lib/open-child.yaml
@@ -38,6 +38,8 @@ tags: [kids, guardians]
     file: _lib/switch-user.yaml
     env:
       LINK: ${SESSION_LINK}
+- tapOn:
+    id: tab-family
 - extendedWaitUntil:
     visible:
       id: kids-title
@@ -67,6 +69,8 @@ tags: [kids, guardians]
     file: _lib/switch-user.yaml
     env:
       LINK: ${SESSION_LINK}
+- tapOn:
+    id: tab-family
 - extendedWaitUntil:
     visible:
       id: kids-title

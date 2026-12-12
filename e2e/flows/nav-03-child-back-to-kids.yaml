@@ -1,7 +1,9 @@
 appId: com.example.sportsmgmt.e2e
-name: "[nav] Kids -> child -> Back returns to Kids (scroll kept); the current tab pressed again returns to its root, then scrolls to the top"
+name: "[nav, 015] Home -> Family -> child -> Back returns to Family (scroll kept); the current tab pressed again returns to its root, then scrolls to the top; Home is where it was left"
 tags: [navigation, kids]
 ---
+# Journey (015 FR-014): the app lands on Home, Family opens its list, a child opens over it, Back and a re-press of the tab return to the root, and Home still shows where it was left.
+#   Moved to component tests: the Family list and child opening are kids.test.tsx; that Manage and Family only discard a form when pressed is tab-bar-015.test.tsx; the re-press rules are scroll-and-repress.test.tsx. Real scroll positions stay here.
 # RUNNER: seed Alice (EMAIL, managing) with child Sam Rivera via the API, plus at least 12 more children (Alice adds them),
 # so the Kids list is longer than one screen on every phone.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -11,7 +13,7 @@ tags: [navigation, kids]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - runFlow:
     file: _lib/open-child.yaml
@@ -28,7 +30,7 @@ tags: [navigation, kids]
     env:
       CHILD_FIRST: Sam
 - tapOn:
-    id: tab-kids
+    id: tab-family
 - extendedWaitUntil:
     visible:
       id: kids-title
@@ -54,8 +56,15 @@ tags: [navigation, kids]
     id: kids-title
 # re-pressing the Kids tab at its root scrolls the list to the top
 - tapOn:
-    id: tab-kids
+    id: tab-family
 - extendedWaitUntil:
     visible:
       id: kids-title
+    timeout: 10000
+# the other tab is where it was left: Home, at its root
+- tapOn:
+    id: tab-home
+- extendedWaitUntil:
+    visible:
+      id: home-title
     timeout: 10000

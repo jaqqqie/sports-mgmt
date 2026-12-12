@@ -1,7 +1,8 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US1-2] sign in with the magic link instead of the code"
+name: "[US1-2, 015] sign in with the magic link instead of the code, then name and phone, then the app lands on Home"
 tags: [auth]
 ---
+# Journey (015 FR-014): the link sign-in, profile setup, onboarding, Home. The profile fields are profile-setup.test.tsx; landing on Home is landing-015.test.tsx.
 # RUNNER: env EMAIL = fresh address.
 - launchApp:
     clearState: true
@@ -32,3 +33,18 @@ tags: [auth]
     visible:
       id: profile-first-name
     timeout: 15000
+- runFlow:
+    file: _lib/profile.yaml
+    env:
+      FIRST: Alice
+      LAST: Rivera
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 20000
+- assertVisible:
+    id: tab-home
+- assertVisible:
+    id: tab-family

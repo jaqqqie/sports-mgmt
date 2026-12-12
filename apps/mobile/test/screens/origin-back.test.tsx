@@ -25,7 +25,7 @@ const confirm = (api = world()) =>
   renderApp(<ConfirmAcceptance />, { api, params: { childId: ID.c1, inviteId: ID.invite1 } });
 
 const toActivity = (r: { router: { hrefs(): string[] } }) =>
-  r.router.hrefs().filter((h) => h === "/(tabs)/activity");
+  r.router.hrefs().filter((h) => h === "/(tabs)/home/activity");
 
 describe.each([
   ["child profile", profile],

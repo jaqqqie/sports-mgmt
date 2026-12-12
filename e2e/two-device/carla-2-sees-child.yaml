@@ -11,7 +11,9 @@ name: "[two-device] iPhone SE, Carla: the child is there, and the notice says so
     visible: "Sam Rivera.*"
     timeout: 20000
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: "notice-row-.*"

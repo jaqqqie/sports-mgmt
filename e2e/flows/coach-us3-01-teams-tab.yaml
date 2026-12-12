@@ -1,10 +1,11 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US3-1..3, SC-003] a coach has a Teams tab and no Admin tab; Teams lists only their team; its page is read-only with the co-coach and the admins' names"
+name: "[US3-1..3, SC-003, 015] a coach lands on Home, opens Manage (My teams, only their team), opens the team's page and comes back; Home and Manage keep their places"
 tags: [coach]
 ---
-# Covers: [US3-1] the tab bar shows Kids, Teams, Activity and Account and no Admin tab; Teams shows "My teams", "Fall 2027 · In season" and one row "3rd–4th Navy, Head coach · with Kendra Price" (no org name with one
-#   org; no other team); [US3-3] the coach team page shows the team, its division, the season, the Coaches card ("Luis Ortega (you) · Head coach", "Kendra Price · Assistant"), the Admins card with names only, the roster
-#   placeholder and Step down from this team, and nothing editable (no Edit team, no Add a coach); Back returns to Teams. Independent test US3 steps 1 to 3; the service refusals of step 4 are checked via the API.
+# Journey (015 FR-014): Home, Manage (no Admin tab, no second-step check), My teams, the coach team page, Back, Home, Manage again. Covers: [US3-1] My teams shows one row "3rd–4th Navy, Head coach · with Kendra Price" and no other team; [US3-3] the coach team page
+#   shows the team, the Coaches card ("Luis Ortega (you) · Head coach", "Kendra Price · Assistant") and the Admins card with names only (the real service's data); Back returns to My teams. Independent test US3 steps 1 to 3; the service refusals of step 4 are checked via the API.
+#   Moved to component tests: the tab bar for a coach (Home, Schedule, Family, Manage; no Admin or Teams tab) is tab-bar-015.test.tsx and tabs-teams.test.tsx; My teams' org and season headings and its empty state are my-teams.test.tsx and manage-root.test.tsx;
+#   the team page's division, season, roster heading, Step down and "nothing editable" (no Edit team, no Add a coach) are coach-team.test.tsx and coach-roster.test.tsx.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (Ida Admin, harness) is its first admin and Hal (Hal Admin) a co-admin. Fall 2027 (harness) has the four HCYFL divisions and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold
 # and White, 5th Navy and Gold, 6th Navy. Luis Ortega (EMAIL, a coach) is head coach of 3rd-4th Navy and Kendra Price assistant there; Ray Dawson is head coach of 3rd-4th Gold.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -12,33 +13,13 @@ tags: [coach]
     file: _lib/start-signed-in.yaml
     env:
       LINK: ${SESSION_LINK}
-- extendedWaitUntil:
-    visible:
-      id: kids-title
-    timeout: 15000
 - assertVisible:
-    id: tab-kids
-- assertVisible:
-    id: tab-teams
-- assertVisible:
-    id: tab-activity
-- assertVisible:
-    id: tab-account
-- assertNotVisible:
-    id: tab-admin
+    id: tab-manage
 - runFlow:
     file: _lib/open-teams.yaml
 - assertVisible:
-    id: my-teams-heading
-    text: "My teams"
-- assertVisible:
-    id: my-teams-season-heading
-    text: "Fall 2027 · In season"
-- assertVisible:
     id: my-teams-row
     text: "3rd.4th Navy, Head coach · with Kendra Price"
-- assertNotVisible:
-    id: my-teams-org-heading
 - assertNotVisible:
     id: my-teams-row
     text: "3rd.4th Gold.*"
@@ -56,12 +37,6 @@ tags: [coach]
     id: coach-team-heading
     text: "3rd.4th Navy"
 - assertVisible:
-    id: coach-team-division
-    text: ".*3rd.4th.*"
-- assertVisible:
-    id: coach-team-season
-    text: ".*Fall 2027.*"
-- assertVisible:
     id: coach-team-staff-row
     text: "Luis Ortega \\(you\\) · Head coach"
 - assertVisible:
@@ -77,18 +52,6 @@ tags: [coach]
 - assertVisible:
     id: coach-team-admin-row
     text: "Ida Admin"
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: coach-roster-heading
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: coach-team-step-down
-- assertNotVisible:
-    id: team-page-edit
-- assertNotVisible:
-    id: team-staff-add
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
@@ -97,4 +60,17 @@ tags: [coach]
 - assertVisible:
     id: my-teams-row
     text: "3rd.4th Navy, .*"
+# another tab, and back: Manage is where it was left
+- tapOn:
+    id: tab-home
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 10000
+- tapOn:
+    id: tab-manage
+- extendedWaitUntil:
+    visible:
+      id: my-teams-heading
+    timeout: 15000
 # RUNNER: via the API, as Luis: the admin area, the staff list, the org activity, the season and another coach's team are refused; his own team reads.

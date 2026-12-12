@@ -11,14 +11,14 @@
  *  4. The Admin tab pressed on members or activity -> ['/admin'] (react-navigation pops; what is provable here is that the
  *     new routes defeat nothing: no prevent-remove handler, no navigation on mount).
  *  5. A link to /admin/league/<id> opens over the root. 5b. A link to a league id the person can't read (another league, a
- *     standalone org's id, an unknown id): the API answers 404, the league wording is announced and the person lands on Kids.
+ *     standalone org's id, an unknown id): the API answers 404, the league wording is announced and the person lands on Home.
  * Not provable in jest: "scrolled so the row is visible" (an e2e check, flow admin-008b-us2-dual-role).
  */
 import { describe, expect, it } from "@jest/globals";
-import AdminRoot from "@/app/(tabs)/admin/index";
 import LeagueActivity from "@/app/(tabs)/admin/league/[leagueId]/activity";
 import LeaguePage from "@/app/(tabs)/admin/league/[leagueId]/index";
 import LeagueMembers from "@/app/(tabs)/admin/league/[leagueId]/members";
+import AdminRoot from "@/app/(tabs)/admin/orgs";
 import { press, textOf } from "../_support";
 import { AID, chargers } from "../admin-fixtures";
 import { harness } from "../fake-api/harness";
@@ -207,21 +207,24 @@ describe("[stack 5b] [FR-015] a link to a league the person can't read", () => {
   ] as const;
 
   for (const [what, id] of unreadable) {
-    it(`${what}: the API answers 404; 'You no longer have access to this league.' and Kids, once`, async () => {
+    it(`${what}: the API answers 404; 'You no longer have access to this league.' and Home, once`, async () => {
       const a = leagueApi(leagueWorld([], 1), { entries: [hcyfl()] });
-      const href = `${ROOT}/league/${id}`;
       const r = await renderApp(<LeaguePage />, { api: a, params: { leagueId: id } });
       // nothing of the league is shown, and the answer was a 404 (existence hidden), not a 403
       expect(r.queryByTestId("league-name-heading")).toBeNull();
       expect(r.announcements).toContain("You no longer have access to this league.");
       // the league wording, never the org's, and no name was cached for it
       expect(r.announcements.join(" ")).not.toMatch(/no longer an admin|undefined/);
-      const toKids = r.router.calls.filter(
-        (c) => c.method === "navigate" && c.href === "/(tabs)/kids",
+      const toHome = r.router.calls.filter(
+        (c) => c.method === "navigate" && c.href === "/(tabs)/home",
       );
-      expect(toKids).toHaveLength(1);
-      expect(r.router.lastHref()).toBe("/(tabs)/kids");
-      expect(applyNav([ROOT, href], calls(r)).at(-1)).toBe("/(tabs)/kids");
+      expect(toHome).toHaveLength(1);
+      expect(r.router.lastHref()).toBe("/(tabs)/home");
+      // Home is reached with navigate then dismissAll (a deep Home stack ends at its root), not a second copy of Home
+      expect(r.router.calls.map((c) => c.method).slice(-2)).toEqual(["navigate", "dismissAll"]);
+      expect(applyNav(["/(tabs)/home", "/(tabs)/home/account"], calls(r))).toEqual([
+        "/(tabs)/home",
+      ]);
       // no endless retry (005: handleOrgGone once looped)
       expect(a.callsTo("GET", `/v1/admin/leagues/${id}`)).toHaveLength(1);
     });

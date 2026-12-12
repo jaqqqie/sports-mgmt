@@ -11,9 +11,8 @@
  * `inside` (a card or section: its test id is on screen while pending and holds the placeholder; the rest of the page is as today).
  */
 import { afterEach, describe, expect, it } from "@jest/globals";
-import { act, within } from "@testing-library/react-native";
+import { act, waitFor, within } from "@testing-library/react-native";
 import type { ReactElement } from "react";
-import ActivityTab from "@/app/(tabs)/activity/index";
 import OrgActivity from "@/app/(tabs)/admin/[orgId]/activity";
 import OrgPageRoute from "@/app/(tabs)/admin/[orgId]/index";
 import DivisionPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/index";
@@ -25,19 +24,20 @@ import RegistrationsPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/reg
 import SeasonSchedule from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/schedule";
 import ArchivedSeasons from "@/app/(tabs)/admin/[orgId]/seasons/archived";
 import StaffPage from "@/app/(tabs)/admin/[orgId]/staff/index";
-import AdminRoot from "@/app/(tabs)/admin/index";
 import LeagueActivity from "@/app/(tabs)/admin/league/[leagueId]/activity";
 import LeaguePageRoute from "@/app/(tabs)/admin/league/[leagueId]/index";
 import LeagueMembers from "@/app/(tabs)/admin/league/[leagueId]/members";
+import AdminRoot from "@/app/(tabs)/admin/orgs";
+import CoachEvent from "@/app/(tabs)/admin/teams/[teamId]/events/[eventId]/index";
+import CoachTeamPage from "@/app/(tabs)/admin/teams/[teamId]/index";
+import CoachSchedule from "@/app/(tabs)/admin/teams/[teamId]/schedule";
 import ChatIndex from "@/app/(tabs)/chat/index";
+import ActivityTab from "@/app/(tabs)/home/activity/index";
 import ChildActivity from "@/app/(tabs)/kids/[childId]/activity";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
 import GuardianSchedule from "@/app/(tabs)/kids/[childId]/teams/[teamId]/schedule";
 import Kids from "@/app/(tabs)/kids/index";
-import CoachEvent from "@/app/(tabs)/teams/[teamId]/events/[eventId]/index";
-import CoachTeamPage from "@/app/(tabs)/teams/[teamId]/index";
-import CoachSchedule from "@/app/(tabs)/teams/[teamId]/schedule";
-import MyTeams from "@/app/(tabs)/teams/index";
+import { MyTeams } from "@/features/coach/MyTeams";
 import { TeamView } from "@/features/teams/TeamView";
 import type { RenderedApp } from "../_helpers";
 import { newApi } from "../_support";
@@ -201,7 +201,7 @@ const CASES: Case[] = [
     empty: "kids-empty",
   },
   {
-    screen: "Activity tab (app/(tabs)/activity/index)",
+    screen: "Activity tab (app/(tabs)/home/activity/index)",
     ui: () => <ActivityTab />,
     api: () => asImpl(newApi({ me: aliceMe, notices: [notice({ id: FID.notice1 })] })),
     hold: /^\/v1\/notices$/,
@@ -223,7 +223,7 @@ const CASES: Case[] = [
     empty: "chat-empty",
   },
   {
-    screen: "My Teams (app/(tabs)/teams/index, MyTeams)",
+    screen: "My Teams (features/coach/MyTeams, in app/(tabs)/admin/index)",
     ui: () => <MyTeams />,
     api: () =>
       asImpl(
@@ -266,7 +266,7 @@ const CASES: Case[] = [
     empty: "my-teams-empty",
   },
   {
-    screen: "Team schedule, coach (app/(tabs)/teams/[teamId]/schedule, TeamSchedulePage)",
+    screen: "Team schedule, coach (app/(tabs)/admin/teams/[teamId]/schedule, TeamSchedulePage)",
     ui: () => <CoachSchedule />,
     params: { teamId: ID.navy },
     api: () => asImpl(schedulesOn(newApi({ me: aliceMe }), { coach: true })),
@@ -490,7 +490,7 @@ const CASES: Case[] = [
     inside: "child-activity-section",
   },
   {
-    screen: "Coach team page (app/(tabs)/teams/[teamId]/index, CoachTeamPage)",
+    screen: "Coach team page (app/(tabs)/admin/teams/[teamId]/index, CoachTeamPage)",
     ui: () => <CoachTeamPage />,
     params: { teamId: ID.navy },
     api: () => asImpl(newApi(coachWorld())),
@@ -541,7 +541,8 @@ describe.each(CASES.map((c) => [c.screen, c] as const))("[SC-001] %s", (_name, c
   it("premise: loaded, it shows its rows and no 'Loading'", async () => {
     const r = await open(c, c.api());
     expect(present(r, c.rows)).toBe(true);
-    expect(r.view.queryAllByLabelText("Loading")).toHaveLength(0);
+    // A screen with several reads (the child page) can still have one in flight when `settle` returns under load.
+    await waitFor(() => expect(r.view.queryAllByLabelText("Loading")).toHaveLength(0));
   });
 
   it("[FR-004] first response held: one 'Loading' placeholder, no empty box, no rows; released: rows, no 'Loading'", async () => {

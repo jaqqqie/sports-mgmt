@@ -14,7 +14,7 @@ import { chargers, count, dobForAge, openAsIda, registerAs, season } from "./pla
 
 const PRIYA = { first: "Priya", last: "Ortega" };
 const BEN = { first: "Ben", last: "Hart" };
-const TH = "3rd–4th";
+export const TH = "3rd–4th";
 const K2 = "K–2nd";
 const PARK3 = "Boerne City Park, Field 3";
 const STADIUM = "Champion HS Stadium";
@@ -97,7 +97,7 @@ interface World {
  * Org Chargers, Fall 2027 starting `startIn` days from today (0 = today), the four grade divisions, teams 3rd–4th Navy, Gold and White and K–2nd Navy. With `kids`, registration is open and
  * Priya Ortega (harness, `c.s.alice`) is the guardian of the children `kid()` registers. Dates the flows pick are never before the season's start.
  */
-async function world(c: Ctx, startIn: number, kids: boolean): Promise<World> {
+export async function world(c: Ctx, startIn: number, kids: boolean): Promise<World> {
   const today = await chargers(c);
   await season(c, today, "Fall 2027", startIn);
   c.s.teams = {};
@@ -134,7 +134,7 @@ async function setTeam(c: Ctx, regId: string, teamId: string): Promise<void> {
 }
 
 /** `owner` registers a grade-3 child (age 8 on the as-of date, start + 30) in 3rd–4th and Ida puts the child on `teamName`. Returns the child's id and registration id. */
-async function kid(
+export async function kid(
   c: Ctx,
   w: World,
   owner: Persona,
@@ -164,7 +164,7 @@ async function coach(
 
 // ---------- events (through the public admin API, as Ida) ----------
 
-const practice = (date: string, start = "18:00", end = "19:30", location = PARK3) => ({
+export const practice = (date: string, start = "18:00", end = "19:30", location = PARK3) => ({
   kind: "practice",
   date,
   startTime: start,
@@ -174,7 +174,7 @@ const practice = (date: string, start = "18:00", end = "19:30", location = PARK3
   notes: null,
   repeat: null,
 });
-const game = (
+export const game = (
   date: string,
   start: string,
   end: string,
@@ -193,7 +193,11 @@ const game = (
   repeat: null,
 });
 /** One event added by Ida; returns its id. */
-async function addEvent(c: Ctx, teamName: string, req: Record<string, unknown>): Promise<string> {
+export async function addEvent(
+  c: Ctx,
+  teamName: string,
+  req: Record<string, unknown>,
+): Promise<string> {
   const ids = await c.h.addEventsAs(c.s.ida, c.s.orgId, seasonId(c), team(c, teamName), req);
   return ids[0] as string;
 }

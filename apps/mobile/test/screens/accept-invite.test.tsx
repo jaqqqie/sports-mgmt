@@ -91,7 +91,7 @@ describe("[US2-3] accepting", () => {
 });
 
 describe("[US2-5] declining and closing", () => {
-  it("Decline tells the service and goes to Kids", async () => {
+  it("Decline tells the service and goes to Home", async () => {
     const a = world();
     const r = await open(a);
     await press(r, "accept-decline");
@@ -99,7 +99,7 @@ describe("[US2-5] declining and closing", () => {
     expect(r.router.lastHref()).toMatch(/\/kids$/);
   });
 
-  it("closing without choosing goes to Kids and accepts nothing", async () => {
+  it("closing without choosing goes to Home and accepts nothing", async () => {
     const a = world();
     const r = await open(a);
     await press(r, "accept-close");

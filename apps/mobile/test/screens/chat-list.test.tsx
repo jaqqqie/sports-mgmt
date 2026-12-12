@@ -183,7 +183,7 @@ describe("[US1-1] an admin with no rooms", () => {
   it("shows the empty sentence, and the heading is still the focus", async () => {
     const r = await open({ active: [], archived: [] });
     expect(textOf(r.byTestId("chat-empty"))).toBe(
-      "No chats yet. Open a team from the Admin tab to read its chat.",
+      "No chats yet. Open a team from Manage to read its chat.",
     );
     expect(r.focus.testID()).toBe("chat-heading");
   });

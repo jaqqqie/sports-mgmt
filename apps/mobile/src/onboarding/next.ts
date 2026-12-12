@@ -19,11 +19,11 @@ import { isPushAvailable, restorePushIfConsented } from "@/push/registration";
 export type OnboardingRoute =
   | "/(onboarding)/biometric-offer"
   | "/(onboarding)/notifications"
-  | "/(tabs)/kids";
+  | "/(tabs)/home";
 
 /**
  * The first-sign-in prompts run once per adult on each phone (FR-003): biometric offer (when the phone has
- * enrolled biometrics and this adult's unlock is off), then the notifications pre-prompt, then Kids. A second
+ * enrolled biometrics and this adult's unlock is off), then the notifications pre-prompt, then Home. A second
  * adult on the same phone gets their own offer. `onboarded` (per adult) is set when the pre-prompt is
  * answered. Used after profile setup and by the entry route for a returning user on a new phone.
  */
@@ -63,11 +63,11 @@ export type InviteHref =
 
 /**
  * Where the first-sign-in flow ends: the accept screen of an invite link opened before sign-in (US2-2;
- * saved by `usePendingInviteCapture`, valid for an hour; guardian or admin by kind), or a season's registration link page (009), else Kids. The token only travels in that route's param.
+ * saved by `usePendingInviteCapture`, valid for an hour; guardian or admin by kind), or a season's registration link page (009), else Home (015, FR-002). The token only travels in that route's param.
  */
-export async function finalRoute(): Promise<"/(tabs)/kids" | InviteHref> {
+export async function finalRoute(): Promise<"/(tabs)/home" | InviteHref> {
   const entry = await loadPendingInviteEntry();
-  if (!entry) return "/(tabs)/kids";
+  if (!entry) return "/(tabs)/home";
   if (entry.kind === "registration") return signUpHref(entry.token);
   return entry.kind === "admin"
     ? acceptAdminInviteHref(entry.token)

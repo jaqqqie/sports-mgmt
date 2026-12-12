@@ -40,7 +40,7 @@ tags: [auth]
           id: notifications-skip
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - runFlow:
     file: _lib/add-child.yaml
@@ -61,6 +61,12 @@ tags: [auth]
 # US1-3: no personal data before biometrics
 - assertNotVisible: "Sam Rivera.*"
 # RUNNER: prompt is up; send biometric MATCH.
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 15000
+- tapOn:
+    id: tab-family
 - extendedWaitUntil:
     visible:
       id: kids-title

@@ -42,13 +42,25 @@ const TABLE: [string, unknown][] = [
   ["e2e/flows/TESTIDS.md", "none"],
   ["e2e/flows/_lib/notes.txt", undefined],
   ["e2e/flows/other/x.yaml", undefined],
-  [`${M}/app/(tabs)/activity/chat-room/[id].tsx`, A("chat")],
-  [`${M}/app/(tabs)/activity/chat-report/[id].tsx`, A("chat")],
-  [`${M}/app/(tabs)/activity/index.tsx`, A("notices")],
+  [`${M}/app/(tabs)/home/activity/chat-room/[id].tsx`, A("chat")],
+  [`${M}/app/(tabs)/home/activity/chat-report/[id].tsx`, A("chat")],
+  [`${M}/app/(tabs)/home/activity/index.tsx`, A("notices")],
+  [`${M}/app/(tabs)/home/activity/_layout.tsx`, A("navigation")],
+  [`${M}/app/(tabs)/home/account/edit.tsx`, A("notices")],
+  [`${M}/app/(tabs)/home/chat/[teamId].tsx`, A("chat")],
+  [`${M}/app/(tabs)/home/index.tsx`, A("home")],
+  [`${M}/app/(tabs)/schedule/index.tsx`, A("home")],
+  [`${M}/app/(tabs)/home/kids/[childId]/teams/[teamId]/schedule.tsx`, A("schedules")],
+  [`${M}/app/(tabs)/schedule/kids/[childId]/teams/[teamId]/events/[eventId].tsx`, A("schedules")],
+  [`${M}/app/(tabs)/admin/orgs.tsx`, A("admin")],
+  [`${M}/features/admin/AdminRoot.tsx`, A("admin")],
+  [`${M}/features/coach/ManageRoot.tsx`, A("coach")],
   [`${M}/app/(tabs)/chat/_layout.tsx`, A("navigation")],
   [`${M}/app/(tabs)/chat/index.tsx`, A("chat")],
-  [`${M}/app/(tabs)/teams/[teamId]/index.tsx`, A("coach")],
-  [`${M}/app/(tabs)/teams/[teamId]/schedule.tsx`, A("schedules")],
+  [`${M}/app/(tabs)/admin/teams/[teamId]/index.tsx`, A("coach")],
+  [`${M}/app/(tabs)/admin/teams/[teamId]/schedule.tsx`, A("schedules")],
+  [`${M}/app/(tabs)/admin/teams/[teamId]/add-practice.tsx`, A("schedules")],
+  [`${M}/app/(tabs)/admin/teams/[teamId]/events/[eventId]/edit.tsx`, A("schedules")],
   // migrations
   [`${MIG}065_65_roster_schema.sql`, A("rosters")],
   [`${MIG}041_41_authz_006.sql`, "shared"],
@@ -89,8 +101,9 @@ const TABLE: [string, unknown][] = [
   ["e2e/two-device/alice-1-invite.yaml", "none"],
   ["e2e/runner/plans-011.ts", "plans"],
   ["e2e/runner/plans.ts", "plans"],
+  ["supabase/migrations/20270101000074_74_x.sql", A("home")],
   // a new migration nobody claimed yet is unmapped on purpose
-  ["supabase/migrations/20270101000074_74_x.sql", undefined],
+  ["supabase/migrations/20270101000075_75_x.sql", undefined],
 ];
 
 for (const [path, want] of TABLE) {
@@ -99,9 +112,9 @@ for (const [path, want] of TABLE) {
   });
 }
 
-test("FR-003 the area list has the 18 areas of the 2026-12-09 re-check", () => {
-  assert.equal(AREAS.length, 18);
-  assert.equal(new Set(AREAS).size, 18);
+test("FR-003 the area list has the 19 areas (the 18 of the 2026-12-09 re-check, plus 015 home)", () => {
+  assert.equal(AREAS.length, 19);
+  assert.equal(new Set(AREAS).size, 19);
   for (const a of [
     "seasons",
     "teams",
@@ -112,6 +125,7 @@ test("FR-003 the area list has the 18 areas of the 2026-12-09 re-check", () => {
     "rosters",
     "schedules",
     "chat",
+    "home",
   ])
     assert.ok((AREAS as readonly string[]).includes(a), a);
 });

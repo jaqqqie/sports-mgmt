@@ -14,10 +14,10 @@ tags: [navigation, admin, notices]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - runFlow:
     file: _lib/mfa-passkey-setup.yaml
 - extendedWaitUntil:
@@ -42,7 +42,7 @@ tags: [navigation, admin, notices]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 # a cold start locks the app (Face ID is on for Hal)
 - stopApp
@@ -54,10 +54,12 @@ tags: [navigation, admin, notices]
 # RUNNER: prompt is up; send biometric MATCH.
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: "notice-row-.*"
@@ -83,7 +85,7 @@ tags: [navigation, admin, notices]
     id: "notice-row-.*"
 # the check is not asked again in this session
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - extendedWaitUntil:
     visible:
       id: org-name-heading

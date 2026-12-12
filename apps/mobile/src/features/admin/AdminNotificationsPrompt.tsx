@@ -17,7 +17,13 @@ async function markAnswered(): Promise<void> {
  * before the phone's own permission is asked, then records the answer under its own purpose (`admin_notices`).
  * Shown once per adult. Focus: the heading.
  */
-export function AdminNotificationsPrompt({ onDone }: { onDone: () => void }) {
+export function AdminNotificationsPrompt({
+  onDone,
+  root = true,
+}: {
+  onDone: () => void;
+  root?: boolean;
+}) {
   const headingRef = useRef(null);
   useInitialFocus(headingRef);
   const [busy, setBusy] = useState(false);
@@ -56,14 +62,14 @@ export function AdminNotificationsPrompt({ onDone }: { onDone: () => void }) {
 
   return (
     <Screen scroll testID="admin-push">
-      <StatusBarSpacer />
+      {root ? <StatusBarSpacer /> : null}
       <Heading ref={headingRef} testID="admin-push-heading" level="display">
         Get admin updates on this phone?
       </Heading>
       <Text variant="body">
         {available
           ? "We'll tell you when admins are invited, join, leave, or change their second sign-in step, and when there's a new message in a team chat you've posted in. Notifications never include names. They only say there's an update, and you open the app to read it. You can change this any time in Account."
-          : "Notifications aren't available in this build. Admin updates still appear in the Activity tab."}
+          : "Notifications aren't available in this build. Admin updates still appear in Activity (the bell on Home)."}
       </Text>
       {failed ? (
         <Banner

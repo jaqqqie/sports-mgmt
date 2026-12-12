@@ -4,7 +4,7 @@ import { announce } from "@/a11y/announce";
 import { CHAT } from "./wording";
 
 /** Which stack a room is shown in: the Chat tab, the admin team page's, or Activity (opened from a report). */
-export type RoomContext = "chat" | "admin" | "activity";
+export type RoomContext = "chat" | "admin" | "activity" | "home";
 
 let notice: string | null = null;
 const listeners = new Set<() => void>();
@@ -32,6 +32,7 @@ export const useChatNotice = (): string | null =>
  * (plan "Flows (app)" Leaving controls). The sentence is announced, then:
  *  - Chat: the Chat root, with the sentence on it (`dismissTo`, never a push, so the stack is `[chat]`, not `[chat, chat]`);
  *  - Activity: the Activity root;
+ *  - Home (a room opened from Home's Chat section): the Home root;
  *  - Admin: back to the admin team page, which reads its own state.
  */
 export function lostRoom(context: RoomContext): void {
@@ -39,8 +40,10 @@ export function lostRoom(context: RoomContext): void {
   if (context === "chat") {
     setChatNotice(CHAT.lost);
     router.dismissTo("/(tabs)/chat");
+  } else if (context === "home") {
+    router.dismissTo("/(tabs)/home");
   } else if (context === "activity") {
-    router.dismissTo("/(tabs)/activity");
+    router.dismissTo("/(tabs)/home/activity");
   } else {
     router.back();
   }

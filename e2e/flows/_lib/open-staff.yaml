@@ -1,9 +1,9 @@
 appId: com.example.sportsmgmt.e2e
 ---
-# Sub-flow (006). Starts signed in on Kids as Hal, who has no second step yet (as `open-season.yaml`): opens the Admin tab,
+# Sub-flow (006). Starts signed in on Home as Hal, who has no second step yet (as `open-season.yaml`): opens the Manage tab (Hal has no team, so its root is the Admin root),
 # sets his passkey up, taps the org page's Staff row and ends on the Staff page (By role, the season the app chose).
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - runFlow:
     file: mfa-passkey-setup.yaml
 - extendedWaitUntil:

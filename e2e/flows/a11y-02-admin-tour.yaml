@@ -14,10 +14,10 @@ tags: [a11y, admin]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - extendedWaitUntil:
     visible:
       id: mfa-setup-heading
@@ -53,15 +53,13 @@ tags: [a11y, admin]
     visible:
       id: org-name-heading
     timeout: 15000
-# the tab bar keeps all four buttons
+# the tab bar keeps its buttons (Home, Family, Manage)
 - assertVisible:
-    id: tab-kids
+    id: tab-family
 - assertVisible:
-    id: tab-activity
+    id: tab-home
 - assertVisible:
-    id: tab-admin
-- assertVisible:
-    id: tab-account
+    id: tab-manage
 - takeScreenshot: a11y-admin-org-page
 # the card is taller than the screen at the largest text size: 100% of it is never on screen at once
 - scrollUntilVisible:

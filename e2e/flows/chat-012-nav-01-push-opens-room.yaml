@@ -49,7 +49,7 @@ tags: [chat, navigation, notices]
       id: chat-heading
     timeout: 15000
 - tapOn:
-    id: tab-kids
+    id: tab-family
 - extendedWaitUntil:
     visible:
       id: "kids-title|kids-empty"

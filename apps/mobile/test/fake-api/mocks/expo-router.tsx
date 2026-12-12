@@ -18,7 +18,7 @@ const record = (
 };
 
 export const router = {
-  push: (href: Href) => record("push", href),
+  push: (href: Href, options?: { withAnchor?: boolean }) => record("push", href, options),
   replace: (href: Href, options?: { withAnchor?: boolean }) => record("replace", href, options),
   navigate: (href: Href, options?: { withAnchor?: boolean }) => record("navigate", href, options),
   dismissTo: (href: Href) => record("dismissTo", href),
@@ -73,6 +73,18 @@ export function useFocusEffect(callback: () => (() => void) | undefined) {
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `returns` re-runs the effect on a simulated return
   useEffect(() => (focused ? callback() : undefined), [callback, returns, focused]);
+}
+
+/** Like react-navigation's: true while the test screen is focused (`harness.focused`, which a test can flip). */
+export function useIsFocused(): boolean {
+  const [focused, setFocused] = useState(harness.focused);
+  useEffect(() => {
+    harness.focusListeners.add(setFocused);
+    return () => {
+      harness.focusListeners.delete(setFocused);
+    };
+  }, []);
+  return focused;
 }
 
 /** Like react-navigation's: a re-press of the focused tab scrolls the list (`scrollTo({ y: 0 })`) to the top. */

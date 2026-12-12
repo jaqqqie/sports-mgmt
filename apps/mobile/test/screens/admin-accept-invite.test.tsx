@@ -3,7 +3,7 @@
  * (contracts/links.md). US1-1/US1-2 (operator invite: admin at once, then the Admin tab and MFA setup),
  * US2-2 (co-admin invite: "Waiting for an admin to confirm"), US2-4 (no longer valid: nothing about the org),
  * edge "already an admin" and own invite, FR-015 (operator shown as "Sports app team" and that a second
- * sign-in step follows), FR-027 (row "Accept admin invite": focus the invitation sentence; close goes to Kids).
+ * sign-in step follows), FR-027 (row "Accept admin invite": focus the invitation sentence; close goes to Home).
  * Ids: admin-accept-sentence (focus), admin-accept-button, admin-decline-button, admin-accept-waiting,
  * admin-accept-invalid, admin-accept-already, admin-accept-own, admin-accept-close.
  * 006 (US1, D19, FR-013): admin-accept-role-line, admin-accept-mfa-line, admin-accept-already-on-team; the staff-alerts ask
@@ -110,7 +110,7 @@ describe("[US1-2] accepting an operator invite", () => {
 });
 
 describe("[US2-2] accepting a co-admin invite", () => {
-  it("shows 'Waiting for an admin to confirm' and closes to Kids", async () => {
+  it("shows 'Waiting for an admin to confirm' and closes to Home", async () => {
     const a = world(coAdminInvite);
     const r = await open(a);
     await press(r, "admin-accept-button");
@@ -119,17 +119,17 @@ describe("[US2-2] accepting a co-admin invite", () => {
     );
     expect(r.queryByTestId("admin-accept-button")).toBeNull();
     await press(r, "admin-accept-close");
-    expect(r.router.lastHref()).toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
   });
 });
 
 describe("decline, close and the closed states", () => {
-  it("Decline calls decline and goes to Kids", async () => {
+  it("Decline calls decline and goes to Home", async () => {
     const a = world();
     const r = await open(a);
     await press(r, "admin-decline-button");
     expect(a.callsTo("POST", "/v1/admin-invites/decline").length).toBe(1);
-    expect(r.router.lastHref()).toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
   });
 
   it("an invalid token shows only 'no longer valid' and nothing about any organization", async () => {
@@ -223,7 +223,7 @@ describe("[US1-6] a team-role invite", () => {
     expect(JSON.stringify(r.byTestId("admin-accept-already-on-team").children)).toContain(
       "You're already on this team",
     );
-    expect(allText(r)).toContain("Nothing changed. You can find it under Teams.");
+    expect(allText(r)).toContain("Nothing changed. You can find it under Manage.");
     expect(r.queryByTestId("admin-accept-button")).toBeNull();
   });
 

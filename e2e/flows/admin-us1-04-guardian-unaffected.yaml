@@ -13,10 +13,16 @@ tags: [admin]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - assertVisible:
-    id: tab-admin
+    id: tab-manage
+- tapOn:
+    id: tab-family
+- extendedWaitUntil:
+    visible:
+      id: kids-title
+    timeout: 15000
 - assertVisible: "Sam.*"
 - runFlow:
     file: _lib/open-child.yaml
@@ -24,13 +30,17 @@ tags: [admin]
       CHILD_FIRST: Sam
 - tapOn: "Back"
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: activity-title
     timeout: 10000
 - tapOn:
-    id: tab-account
+    id: tab-home
+- tapOn:
+    id: home-avatar
 - extendedWaitUntil:
     visible:
       id: account-name
@@ -48,12 +58,12 @@ tags: [admin]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 # US1-9: no role, no Admin tab
 - assertVisible:
-    id: tab-kids
+    id: tab-family
 - assertVisible:
-    id: tab-account
+    id: tab-home
 - assertNotVisible:
-    id: tab-admin
+    id: tab-manage

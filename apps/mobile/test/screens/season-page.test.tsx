@@ -426,7 +426,7 @@ describe("[T085] [PE-4] a stale page catches up", () => {
 });
 
 describe("[Audit] no longer an admin", () => {
-  it("a 404 on the season says so and goes to Kids", async () => {
+  it("a 404 on the season says so and goes to Home", async () => {
     const api = newApi(fullWorld());
     const r = await open(SID.fall27, api);
     await loseAdminAccess(r, api, queryKeys.season(ORG1, SID.fall27));

@@ -9,9 +9,9 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import { NOTICE_KINDS, type NoticeItem } from "@sm/contracts";
-import NoticeDetail from "@/app/(tabs)/activity/[noticeId]";
-import Activity from "@/app/(tabs)/activity/index";
 import OrgPage from "@/app/(tabs)/admin/[orgId]/index";
+import NoticeDetail from "@/app/(tabs)/home/activity/[noticeId]";
+import Activity from "@/app/(tabs)/home/activity/index";
 import { noticeSentence } from "@/features/notices/noticeText";
 import { allText, newApi, press } from "../_support";
 import { AID, adminNotice, adminWorld, chargers } from "../admin-fixtures";
@@ -214,7 +214,7 @@ describe("Activity list", () => {
     expect(list.router.lastHref()).toBe(`/(tabs)/admin/${AID.org1}`);
     const page = await renderApp(<OrgPage />, { api: a, params: { orgId: AID.org1 } });
     await page.nav.requestBack();
-    expect(page.router.lastHref()).toBe("/(tabs)/activity");
+    expect(page.router.lastHref()).toBe("/(tabs)/home/activity");
   });
 
   it("an unread admin notice row reads its sentence", async () => {

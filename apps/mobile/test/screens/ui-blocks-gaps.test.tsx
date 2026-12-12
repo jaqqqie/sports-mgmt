@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import { act } from "@testing-library/react-native";
-import ActivityTab from "@/app/(tabs)/activity/index";
 import ChatIndex from "@/app/(tabs)/chat/index";
+import ActivityTab from "@/app/(tabs)/home/activity/index";
 import Kids from "@/app/(tabs)/kids/index";
 import { newApi } from "../_support";
 import type { FakeApiImpl } from "../fake-api";

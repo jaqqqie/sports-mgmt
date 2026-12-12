@@ -1,7 +1,9 @@
 appId: com.example.sportsmgmt.e2e
-name: "[nav] a notice opens its detail; Back returns to Activity"
+name: "[nav, 015] Home -> bell -> Activity -> notice -> Back to Activity -> Back to Home"
 tags: [navigation, notices]
 ---
+# Journey (015 FR-014): Home, the bell, Activity, a notice's detail, Back to Activity, Back to Home.
+#   Moved to component tests: the notice detail's content and targets are notice-detail.test.tsx and notice-stack-015.test.tsx (a notice opened from a push or link has Activity under it and Home under that); the Activity rows are activity.test.tsx.
 # RUNNER: seed Alice (EMAIL2, managing) and Bob (EMAIL, guardian) of child Sam Rivera; Alice removes Bob via the API, so
 # Bob's notice has nothing to open beyond the notice itself.
 # The push-banner tap cannot be automated (SpringBoard, research S2): this checks the same screen and its Back.
@@ -12,10 +14,12 @@ tags: [navigation, notices]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: "notice-row-.*"
@@ -33,3 +37,8 @@ tags: [navigation, notices]
     timeout: 10000
 - assertVisible:
     id: "notice-row-.*"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 10000

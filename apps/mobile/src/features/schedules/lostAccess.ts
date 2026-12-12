@@ -9,6 +9,13 @@ import { where } from "./routes";
 import type { Scope } from "./scheduleApi";
 import { EVENT, LOST } from "./wording";
 
+/** The root of the stack a guardian's page was opened in (015, FR-002): Family, Home or Schedule. */
+const GUARDIAN_ROOT = {
+  kids: "/(tabs)/kids",
+  home: "/(tabs)/home",
+  schedule: "/(tabs)/schedule",
+} as const;
+
 /** Names from the last good load (the 404 itself carries none). */
 export type Names = {
   org?: string | undefined;
@@ -18,10 +25,10 @@ export type Names = {
 
 /**
  * A 404 on a schedule view on its next load: the caller can't see this any more (spec "Leaving controls").
- *  - coach: 006's "You're no longer a coach of <team>.", shown on the Teams root;
- *  - guardian: "<child> is no longer on <team>.", shown on Kids;
+ *  - coach: 006's "You're no longer a coach of <team>.", shown on the Manage root (My teams);
+ *  - guardian: "<child> is no longer on <team>.", shown on the root of the stack the page was opened in (Family, Home or Schedule);
  *  - admin: "You no longer have access to schedules for <org>." on the team page.
- * Said to the screen reader as well. `how`: a view goes to the stack's root (`"root"`: Teams or Kids; an admin goes `back()`), a form
+ * Said to the screen reader as well. `how`: a view goes to the stack's root (`"root"`: Manage or the guardian's stack; an admin goes `back()`), a form
  * closes itself with `back()` to the page that opened it (which finds out for itself).
  */
 export function lostAccess(scope: Scope, names: Names, how: "root" | "back"): void {
@@ -30,7 +37,7 @@ export function lostAccess(scope: Scope, names: Names, how: "root" | "back"): vo
       const message = names.team ? COACH_TEAM.goneLast("Coach", names.team) : COACH_TEAM.gone;
       postTeamsNotice(message);
       announce(message);
-      if (how === "root") router.dismissTo("/(tabs)/teams");
+      if (how === "root") router.dismissTo("/(tabs)/admin");
       else router.back();
       return;
     }
@@ -38,7 +45,7 @@ export function lostAccess(scope: Scope, names: Names, how: "root" | "back"): vo
       const message = LOST.guardian(names.child ?? "This child", names.team ?? "this team");
       setGoneNotice(message);
       announce(message);
-      router.dismissTo("/(tabs)/kids");
+      router.dismissTo(GUARDIAN_ROOT[scope.stack ?? "kids"]);
       return;
     }
     case "admin": {

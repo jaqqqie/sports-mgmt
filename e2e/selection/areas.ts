@@ -35,6 +35,7 @@ export const AREAS = [
   "rosters",
   "schedules",
   "chat",
+  "home",
 ] as const;
 export type Area = (typeof AREAS)[number];
 export type Target = { areas: Area[] } | "shared" | "none" | "plans";
@@ -191,10 +192,43 @@ export const RULES: Rule[] = [
     area("navigation"),
     "stack layouts of each tab",
     `${T}/*/_layout.tsx`,
+    `${T}/home/{activity,account}/_layout.tsx`,
     `${M}/features/notices/{origin.ts,useOriginBack.tsx}`,
   ),
 
   // ---- 5. 004-012 areas. Nested paths first: they live inside the admin, kids and activity trees ----
+  // Pages that moved or were added by 015 (ADR 0021). They sit under the `admin` and `home` trees, so they come first
+  // (the `${ADMIN}/**/teams/*` rules below would otherwise claim the coach pages, and `home/**` the notices and chat ones).
+  ...rules(
+    area("schedules"),
+    "coach schedule pages under the Manage stack, and the guardian event routes opened from Home or Schedule",
+    `${T}/admin/teams/*/{schedule,add-practice}.tsx`,
+    `${T}/admin/teams/*/events/**`,
+    `${T}/{home,schedule}/kids/**`,
+  ),
+  ...rules(area("coach"), "the coach's team pages under the Manage stack", `${T}/admin/teams/**`),
+  ...rules(
+    area("chat"),
+    "chat pages opened from Home",
+    `${T}/home/activity/chat-{room,report}/**`,
+    `${T}/home/chat/**`,
+  ),
+  ...rules(
+    area("notices"),
+    "Activity and Account pages opened from Home",
+    `${T}/home/{activity,account}/**`,
+  ),
+  // home (015): the Home and Schedule tabs.
+  ...rules(
+    area("home"),
+    "Home and Schedule tabs, and the family events read",
+    `${T}/home/**`,
+    `${T}/schedule/**`,
+    `${M}/features/home/**`,
+    `${API}/routes/family.ts`,
+    `${Q}/family.ts`,
+    `${MIG}/*_74_*.sql`,
+  ),
   // schedules (011)
   ...rules(
     area("schedules"),
@@ -202,8 +236,6 @@ export const RULES: Rule[] = [
     `${ADMIN}/*/seasons/*/schedule.tsx`,
     `${ADMIN}/**/teams/*/{schedule,add-event}.tsx`,
     `${ADMIN}/**/teams/*/events/**`,
-    `${T}/teams/*/{schedule,add-practice}.tsx`,
-    `${T}/teams/*/events/**`,
     `${T}/kids/*/teams/**`,
     `${M}/features/schedules/**`,
     `${API}/routes/{schedules,team-schedule,child-schedule}.ts`,
@@ -218,7 +250,6 @@ export const RULES: Rule[] = [
     "team chat",
     `${T}/chat/**`,
     `${ADMIN}/**/teams/*/chat.tsx`,
-    `${T}/activity/chat-{room,report}/**`,
     `${M}/features/chat/**`,
     `${API}/routes/{chat,chat-live,chat-reports}.ts`,
     `${API}/live/**`,
@@ -291,7 +322,6 @@ export const RULES: Rule[] = [
   ...rules(
     area("coach"),
     "coach tab (the rest of the teams tab; its layout is navigation)",
-    `${T}/teams/**`,
     `${M}/features/coach/**`,
     `${API}/routes/coach.ts`,
     `${Q}/coach.ts`,
@@ -363,7 +393,6 @@ export const RULES: Rule[] = [
   ...rules(
     area("notices"),
     "activity tab, account tab, notices and push",
-    `${T}/{activity,account}/**`,
     `${M}/features/notices/**`,
     `${M}/push/**`,
     `${API}/push/**`,

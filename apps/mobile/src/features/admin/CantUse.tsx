@@ -7,6 +7,8 @@ import { biometricName } from "./wording";
 export type CantUseProps = {
   /** Back to the MFA check. */
   onBack: () => void;
+  /** False on a pushed page, whose native header already clears the status bar. */
+  root?: boolean;
 };
 
 /**
@@ -14,13 +16,13 @@ export type CantUseProps = {
  * the second step, then the adult opens Admin again and sets up a new one; a sole admin asks the Sports app team.
  * Focus: the heading.
  */
-export function CantUse({ onBack }: CantUseProps) {
+export function CantUse({ onBack, root = true }: CantUseProps) {
   const headingRef = useRef(null);
   useInitialFocus(headingRef);
 
   return (
     <Screen scroll testID="mfa-recover">
-      <StatusBarSpacer />
+      {root ? <StatusBarSpacer /> : null}
       <Heading ref={headingRef} testID="mfa-recover-heading" level="display">
         Can't use {biometricName()} here?
       </Heading>

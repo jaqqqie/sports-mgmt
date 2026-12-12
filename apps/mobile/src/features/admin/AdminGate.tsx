@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useReducer, useState } from "react";
 import { ActivityIndicator } from "react-native";
 import { api } from "@/api/client";
@@ -46,8 +46,16 @@ function useAdultFlags() {
  * answered the one-time admin notifications prompt. Renders `children` only then. The service enforces the same rule
  * on every admin route; this is the phone's side of it.
  */
-export function AdminGate({ children }: { children: ReactNode }) {
+export function AdminGate({
+  children,
+  root = true,
+}: {
+  children: ReactNode;
+  /** False on a pushed page (native header): the loading and error screens draw no status-bar spacer. */
+  root?: boolean;
+}) {
   const router = useRouter();
+  const focused = useIsFocused();
   const queryClient = useQueryClient();
   const { flags, refresh } = useAdultFlags();
   const [setupView, setSetupView] = useState<"passkey" | "totp">("passkey");
@@ -87,12 +95,16 @@ export function AdminGate({ children }: { children: ReactNode }) {
 
   const enrolled = () => void reload();
 
+  // A screen that is not in front (the Manage root under a pushed admin page) asks nothing: the check, the passkey prompt and the
+  // notifications ask belong to the page the adult is on. A gate that has opened keeps its children, as it did.
+  if (!focused && state.name !== "open") return null;
+
   switch (state.name) {
     case "loading":
       if (status.isError || me.isError) {
         return (
           <Screen scroll testID="admin-gate-error">
-            <StatusBarSpacer />
+            {root ? <StatusBarSpacer /> : null}
             <Heading level="display">Admin</Heading>
             <LoadError
               error={status.error ?? me.error}
@@ -103,7 +115,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
       }
       return (
         <Screen testID="admin-gate-loading">
-          <StatusBarSpacer />
+          {root ? <StatusBarSpacer /> : null}
           <ActivityIndicator accessibilityLabel="Loading" />
         </Screen>
       );
@@ -113,9 +125,10 @@ export function AdminGate({ children }: { children: ReactNode }) {
           onEnrolled={enrolled}
           onUseAuthenticator={() => setSetupView("totp")}
           onCancel={() => router.back()}
+          root={root}
         />
       ) : (
-        <TotpSetup onEnrolled={enrolled} onBack={() => setSetupView("passkey")} />
+        <TotpSetup onEnrolled={enrolled} onBack={() => setSetupView("passkey")} root={root} />
       );
     case "check":
       return checkView === "check" ? (
@@ -125,12 +138,13 @@ export function AdminGate({ children }: { children: ReactNode }) {
           onPassed={() => void reload()}
           onCantUse={() => setCheckView("cantUse")}
           onCancel={() => router.back()}
+          root={root}
         />
       ) : (
-        <CantUse onBack={() => setCheckView("check")} />
+        <CantUse onBack={() => setCheckView("check")} root={root} />
       );
     case "prompt":
-      return <AdminNotificationsPrompt onDone={refresh} />;
+      return <AdminNotificationsPrompt onDone={refresh} root={root} />;
     case "open":
       return <>{children}</>;
   }

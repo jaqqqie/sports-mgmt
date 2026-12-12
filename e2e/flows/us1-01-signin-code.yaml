@@ -1,7 +1,8 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US1-1] sign in with email and code, then name and phone"
+name: "[US1-1, 015] sign in with email and code, then name and phone, then the app lands on Home"
 tags: [auth]
 ---
+# Journey (015 FR-014): code sign-in, profile setup, onboarding, Home. The profile fields' presence (first name, last name, phone) is profile-setup.test.tsx; landing on Home after onboarding is landing-015.test.tsx and tab-bar-015.test.tsx (which tabs show).
 # RUNNER: env EMAIL = a fresh, unique address (no account yet). Biometric enrollment is set on the simulator.
 - launchApp:
     clearState: true
@@ -24,7 +25,19 @@ tags: [auth]
     visible:
       id: profile-first-name
     timeout: 15000
+- runFlow:
+    file: _lib/profile.yaml
+    env:
+      FIRST: Alice
+      LAST: Rivera
+# the biometric offer (enrolled simulator) and the notifications pre-prompt come once; then the app lands on Home, not Kids
+- runFlow:
+    file: _lib/skip-onboarding.yaml
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 20000
 - assertVisible:
-    id: profile-last-name
+    id: tab-home
 - assertVisible:
-    id: profile-phone
+    id: tab-family

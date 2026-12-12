@@ -15,10 +15,10 @@ tags: [seasons, navigation]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - runFlow:
     file: _lib/mfa-passkey-setup.yaml
 - extendedWaitUntil:
@@ -114,7 +114,7 @@ tags: [seasons, navigation]
 - runFlow:
     file: _lib/dismiss-keyboard.yaml
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - extendedWaitUntil:
     visible:
       id: org-name-heading

@@ -138,7 +138,7 @@ describe("where first sign-in ends", () => {
 
   it("a guardian invite still opens the guardian accept screen, none opens Kids", async () => {
     await renderApp(<View />);
-    expect(await finalRoute()).toBe("/(tabs)/kids");
+    expect(await finalRoute()).toBe("/(tabs)/home");
     await savePendingInvite(TOKEN);
     expect(await finalRoute()).toEqual({ pathname: "/invite/accept", params: { t: TOKEN } });
   });

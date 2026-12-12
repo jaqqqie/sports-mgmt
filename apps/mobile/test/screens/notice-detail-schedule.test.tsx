@@ -1,12 +1,12 @@
 /**
- * [US3-AS9, US4-AS5, US5-AS4, FR-013] Notice detail for the four schedule targets (`@/app/(tabs)/activity/[noticeId]`).
+ * [US3-AS9, US4-AS5, US5-AS4, FR-013] Notice detail for the four schedule targets (`@/app/(tabs)/home/activity/[noticeId]`).
  * team_event / child_event -> `notice-open-event` ("Open event"); team_schedule / child_schedule -> `notice-open-schedule`
  * ("Open schedule"); each opens the contracts' route and marks the team so Back returns to Activity. The sentence is the
  * schedule sentence.
  */
 import { describe, expect, it } from "@jest/globals";
 import type { NoticeItem } from "@sm/contracts";
-import NoticeDetail from "@/app/(tabs)/activity/[noticeId]";
+import NoticeDetail from "@/app/(tabs)/home/activity/[noticeId]";
 import { consumeOrigin } from "@/features/notices/origin";
 import { newApi, press, textOf } from "../_support";
 import { aliceMe, notice } from "../fixtures";
@@ -54,13 +54,13 @@ describe("[US3-AS9] the schedule sentence and the targets", () => {
       "staff_schedule_event_changed",
       { type: "team_event", teamId: TEAM, eventId: EVENT },
       "notice-open-event",
-      `/(tabs)/teams/${TEAM}/events/${EVENT}`,
+      `/(tabs)/admin/teams/${TEAM}/events/${EVENT}`,
     ],
     [
       "staff_schedule_event_added",
       { type: "team_schedule", teamId: TEAM },
       "notice-open-schedule",
-      `/(tabs)/teams/${TEAM}/schedule`,
+      `/(tabs)/admin/teams/${TEAM}/schedule`,
     ],
     [
       "schedule_event_cancelled",

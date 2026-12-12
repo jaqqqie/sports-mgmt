@@ -35,7 +35,7 @@ describe("[FR-024] [FR-034] sign-in on an onboarded phone", () => {
     signedOutBefore(device); // ...then a local sign-out (registration removed, consent unchanged)
     device.secureStore.set("pushEnabled", "false");
     const before = api.callsTo("PUT", /push-registrations/).length;
-    expect(await nextOnboardingRoute()).toBe("/(tabs)/kids");
+    expect(await nextOnboardingRoute()).toBe("/(tabs)/home");
     const puts = api.callsTo("PUT", `/v1/push-registrations/${device.installationId}`);
     expect(puts.length - before).toBe(1);
     expect(puts.at(-1)?.body).toEqual({ expoPushToken: device.push.token, platform: "ios" });
@@ -79,7 +79,7 @@ describe("[FR-024] [FR-034] sign-in on an onboarded phone", () => {
     const { api, device } = await setup();
     await recordPushDeclined();
     const before = api.calls.length;
-    expect(await nextOnboardingRoute()).toBe("/(tabs)/kids");
+    expect(await nextOnboardingRoute()).toBe("/(tabs)/home");
     expect(api.calls.length).toBe(before);
     expect(device.secureStore.get("pushPromptDue")).toBeNull();
   });

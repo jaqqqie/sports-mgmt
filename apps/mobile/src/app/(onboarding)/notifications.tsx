@@ -71,7 +71,7 @@ export default function Notifications() {
       <Text testID="notifications-explanation" variant="body">
         {available
           ? GUARDIAN_NOTICES_PROMPT.body
-          : "Notifications aren't available in this build. Updates still appear in the Activity tab, which never includes more than you can already see."}
+          : "Notifications aren't available in this build. Updates still appear in Activity (the bell on Home), which never includes more than you can already see."}
       </Text>
       {failed ? (
         <Banner

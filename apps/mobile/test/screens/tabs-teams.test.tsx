@@ -1,11 +1,13 @@
 /**
- * T012 [US3] [FR-019] The Teams tab in the tab bar (`@/app/(tabs)/_layout`).
- * FR-019 (the Teams tab appears for an adult with at least one assignment to a team in a non-archived season of any
+ * T012 [US3] [FR-019] A coach's way to My teams in the tab bar (`@/app/(tabs)/_layout`). 015: the Teams tab is gone; a coach's teams
+ * are Manage (the route `admin`, ADR 0021), so these checks follow the rule to that tab: the tab shows for an adult with at least one
+ * team or an admin role (tab-bar-015.test.tsx covers the whole bar), the coach lands on Home when it goes, SC-003 test id `tab-manage`.
+ * FR-019 as written for 006 (the Teams tab appears for an adult with at least one assignment to a team in a non-archived season of any
  * org, and only for them; after Kids; the Admin tab keeps 002's rule), FR-003 (tabs appear by what `GET /v1/me` says
  * (`teams.count`, `admin.orgCount`), never by a role), US3-1 / US3-2 (an admin who also coaches gets both: five tabs),
  * spec Navigation ("Teams: another tab keeps the Teams stack"; a coach who loses their last team while on Teams lands on
- * Kids), SC-003 (tab id `tab-teams`).
- * Ids (plan Appendix A): tab-teams.
+ * Kids; 015: Home), SC-003 (tab id `tab-teams`; 015: `tab-manage`).
+ * Ids (plan Appendix A): tab-teams; 015: tab-manage.
  *
  * NEEDS T040/T055: `me.teams` is `{ count, memberOrgCount }`. The Teams tab "is focused" is read from expo-router's
  * `useSegments()` / `usePathname()`; this file replaces those two with values the tests set, nothing else of the router.
@@ -27,8 +29,8 @@ jest.mock("expo-router", () => ({
   usePathname: () => (globalThis as { __pathname?: string }).__pathname ?? "/",
 }));
 const focusTeamsTab = (on: boolean) => {
-  (globalThis as { __segments?: string[] }).__segments = on ? ["(tabs)", "teams"] : [];
-  (globalThis as { __pathname?: string }).__pathname = on ? "/teams" : "/";
+  (globalThis as { __segments?: string[] }).__segments = on ? ["(tabs)", "admin"] : [];
+  (globalThis as { __pathname?: string }).__pathname = on ? "/admin" : "/";
 };
 beforeEach(() => focusTeamsTab(false));
 
@@ -41,47 +43,44 @@ const tab = (name: string) => captured.filter((c) => c.name === name).at(-1);
 const shown = (name: string) => tab(name)?.options.href !== null;
 
 describe("[FR-019] the Teams tab", () => {
-  it("a coach (a team, no admin role): Kids, Teams, Activity, Account, with no Admin tab", async () => {
+  it("a coach (a team, no admin role): Home, Schedule, Family and Manage; Chat hidden", async () => {
     captured.length = 0;
     await renderApp(<TabsLayout />, { api: newApi({ me: coachMe(1) }) });
-    // routes, in order; Chat (012) is declared between Teams and Activity but hidden: the fake answers 404 to the badge read (P116)
-    expect(names()).toEqual(["kids", "teams", "chat", "activity", "account", "admin"]);
+    // routes, in order; Chat (012) is declared but hidden: the fake answers 404 to the badge read (P116)
+    expect(names()).toEqual(["home", "schedule", "chat", "kids", "admin"]);
     expect(shown("chat")).toBe(false);
-    expect(["kids", "teams", "activity", "account"].every(shown)).toBe(true);
-    expect(shown("admin")).toBe(false);
-    expect(tab("teams")?.options).toMatchObject({
-      title: "Teams",
-      tabBarAccessibilityLabel: "Teams",
-      tabBarButtonTestID: "tab-teams",
+    expect(["home", "schedule", "kids", "admin"].every(shown)).toBe(true);
+    expect(tab("admin")?.options).toMatchObject({
+      title: "Manage",
+      tabBarAccessibilityLabel: "Manage",
+      tabBarButtonTestID: "tab-manage",
     });
-    expect(tab("teams")?.options.href).toBeUndefined();
+    expect(tab("admin")?.options.href).toBeUndefined();
   });
 
-  it("[US3-2] an admin who also coaches (Marcus) sees all five tabs: Kids, Teams, Activity, Account, Admin", async () => {
+  it("[US3-2] an admin who also coaches (Marcus) sees Manage once, with the same tabs as a coach", async () => {
     captured.length = 0;
     await renderApp(<TabsLayout />, { api: newApi({ me: coachMe(1, 1) }) });
-    expect(names()).toEqual(["kids", "teams", "chat", "activity", "account", "admin"]);
-    expect(["kids", "teams", "activity", "account", "admin"].filter(shown)).toEqual([
+    expect(names()).toEqual(["home", "schedule", "chat", "kids", "admin"]);
+    expect(["home", "schedule", "kids", "admin"].filter(shown)).toEqual([
+      "home",
+      "schedule",
       "kids",
-      "teams",
-      "activity",
-      "account",
       "admin",
     ]);
   });
 
-  it("an admin who coaches nothing has the Admin tab and no Teams tab (Admin keeps 002's rule)", async () => {
+  it("an admin who coaches nothing has Manage (it shows for either reason)", async () => {
     captured.length = 0;
     await renderApp(<TabsLayout />, { api: newApi({ me: coachMe(0, 1) }) });
-    expect(shown("teams")).toBe(false);
     expect(shown("admin")).toBe(true);
   });
 
-  it("[FR-019] hidden (href null) at teams.count 0, for a guardian with no team", async () => {
+  it("[FR-019] Manage hidden (href null) at teams.count 0, for a guardian with no team and no admin role", async () => {
     captured.length = 0;
     await renderApp(<TabsLayout />, { api: newApi({ me: coachMe(0) }) });
-    expect(tab("teams")?.options.href).toBeNull();
-    expect(["kids", "activity", "account"].every(shown)).toBe(true);
+    expect(tab("admin")?.options.href).toBeNull();
+    expect(["home", "schedule", "kids"].every(shown)).toBe(true);
   });
 
   it("hidden until me has loaded", async () => {
@@ -89,32 +88,32 @@ describe("[FR-019] the Teams tab", () => {
     const api = newApi({ me: coachMe(2) });
     api.setOffline(true);
     await renderApp(<TabsLayout />, { api });
-    expect(tab("teams")?.options.href).toBeNull();
+    expect(tab("admin")?.options.href).toBeNull();
   });
 
   it("appears on the next load when the caller is assigned a team (no restart)", async () => {
     captured.length = 0;
     const api = newApi({ me: coachMe(0) });
     const r = await renderApp(<TabsLayout />, { api });
-    expect(shown("teams")).toBe(false);
+    expect(shown("admin")).toBe(false);
     api.seed({ me: coachMe(1) });
     await r.queryClient.invalidateQueries({ queryKey: ["me"] });
     await r.settle();
-    expect(shown("teams")).toBe(true);
+    expect(shown("admin")).toBe(true);
   });
 
   it("goes on the next load when the last team is gone", async () => {
     captured.length = 0;
     const api = newApi({ me: coachMe(1) });
     const r = await renderApp(<TabsLayout />, { api });
-    expect(shown("teams")).toBe(true);
+    expect(shown("admin")).toBe(true);
     api.seed({ me: coachMe(0) });
     await r.queryClient.invalidateQueries({ queryKey: ["me"] });
     await r.settle();
-    expect(shown("teams")).toBe(false);
+    expect(shown("admin")).toBe(false);
   });
 
-  it("[nav] while Teams is focused and it disappears, the app lands on Kids", async () => {
+  it("[nav] while Manage is focused and it disappears, the app lands on Home", async () => {
     captured.length = 0;
     const api = newApi({ me: coachMe(1) });
     focusTeamsTab(true);
@@ -123,7 +122,7 @@ describe("[FR-019] the Teams tab", () => {
     api.seed({ me: coachMe(0) });
     await r.queryClient.invalidateQueries({ queryKey: ["me"] });
     await r.settle();
-    expect(r.router.lastHref()).toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
     expect(r.router.calls.some((c) => c.method === "replace")).toBe(true);
   });
 
@@ -137,10 +136,10 @@ describe("[FR-019] the Teams tab", () => {
     expect(r.router.hrefs()).toEqual([]);
   });
 
-  it("[nav] Teams keeps its stack when another tab is chosen: no unmount or reset on blur", async () => {
+  it("[nav] Manage keeps its stack when another tab is chosen: no unmount or reset on blur", async () => {
     captured.length = 0;
     await renderApp(<TabsLayout />, { api: newApi({ me: coachMe(1) }) });
-    const options = tab("teams")?.options ?? {};
+    const options = tab("admin")?.options ?? {};
     for (const key of ["unmountOnBlur", "popToTopOnBlur", "freezeOnBlur", "lazy"]) {
       expect(options[key]).toBeUndefined();
     }

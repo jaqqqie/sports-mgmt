@@ -19,9 +19,10 @@ tags: [kids]
 # first sign-in on this phone: skip the biometric offer and the notifications pre-prompt (once per phone, plan §Sign-in)
 - runFlow:
     file: _lib/skip-onboarding.yaml
+# the app lands on Home (015 FR-002); add-child.yaml opens the Family tab itself
 - extendedWaitUntil:
     visible:
-      id: kids-add
+      id: home-title
     timeout: 15000
 - runFlow:
     file: _lib/add-child.yaml

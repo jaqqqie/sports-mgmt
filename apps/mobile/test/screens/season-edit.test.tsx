@@ -284,7 +284,7 @@ describe("[PE-6] the caller's own change reads 'You'", () => {
 });
 
 describe("[Audit] no longer an admin", () => {
-  it("a 404 says so and goes to Kids", async () => {
+  it("a 404 says so and goes to Home", async () => {
     const api = newApi(fullWorld());
     const r = await open(api);
     await loseAdminAccess(r, api, queryKeys.season(ORG1, SID.fall27));

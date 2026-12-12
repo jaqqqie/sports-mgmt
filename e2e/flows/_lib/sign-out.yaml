@@ -1,8 +1,23 @@
 appId: com.example.sportsmgmt.e2e
 ---
-# Sub-flow. Signs out on this phone from the Account tab; ends on the sign-in screen.
-- tapOn:
-    id: tab-account
+# Sub-flow. Signs out on this phone from Account (the avatar on Home); ends on the sign-in screen.
+# Each step is confirmed, and the pair is tried again if it did not take: the first tap after the share sheet or a new Maestro
+# run is sometimes lost on the simulator (015: a Home tab press that left Manage on screen, an avatar press that opened nothing).
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: tab-home
+      - extendedWaitUntil:
+          visible:
+            id: home-title
+          timeout: 5000
+      - tapOn:
+          id: home-avatar
+      - extendedWaitUntil:
+          visible:
+            id: account-name
+          timeout: 5000
 # on the small phone the button can be below the fold
 - scrollUntilVisible:
     centerElement: true

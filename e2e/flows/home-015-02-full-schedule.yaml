@@ -1,0 +1,64 @@
+appId: com.example.sportsmgmt.e2e
+name: "[015 US1-AS6, US2-AS1, AS6, FR-014] Home's Next up and Full schedule open the Schedule tab; a row opens its event over Schedule; Back returns to the list; the Home tab is where it was left"
+tags: [home, schedules, navigation]
+---
+# Covers: [US1-AS6] Next up lists the two events after the banner's card (E2 at day+3, E3 at day+4), each a row, with the "Changed" game; Full schedule switches to the Schedule tab at its root; [US2-AS1] the list groups the three events under day headings
+#   in order (day+2 first, the cancelled one; then day+3, then day+4); [US2-AS6] a row opens the event page over Schedule and Back returns to the list; the Home tab, tapped after, shows Home as it was left (its stack is kept: the title, not an event page).
+#   The grouping, labels and loading of more pages are component tests: schedule-list.test.tsx.
+# RUNNER: seed: as sched-011-us5-guardian: Priya Ortega (EMAIL), guardian of Leo Ortega on 3rd–4th Navy; Navy: practice E1 (day+2, cancelled for lightning), practice E2 (day+3), game E3 (day+4, moved from 10:00 to 9:00 AM). Nothing is on today.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 20000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: home-next
+- assertVisible:
+    id: "home-next-row-${E2_ID}"
+- assertVisible:
+    id: "home-next-row-${E3_ID}"
+    text: ".*Changed.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: home-full-schedule
+- tapOn:
+    id: home-full-schedule
+- extendedWaitUntil:
+    visible:
+      id: schedule-title
+    timeout: 15000
+- assertVisible:
+    id: "schedule-row-${E1_ID}"
+    text: ".*Cancelled · Lightning.*"
+- assertVisible:
+    id: "schedule-row-${E2_ID}"
+- assertVisible:
+    id: "schedule-row-${E3_ID}"
+    text: ".*Changed: was 10:00 AM.*"
+- tapOn:
+    id: "schedule-row-${E2_ID}"
+- extendedWaitUntil:
+    visible:
+      id: event-title
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: schedule-title
+    timeout: 15000
+- assertVisible:
+    id: "schedule-row-${E2_ID}"
+- tapOn:
+    id: tab-home
+# Home keeps its scroll (it was left at Full schedule): the title is above the screen, so check by what is in view
+- extendedWaitUntil:
+    visible:
+      id: home-full-schedule
+    timeout: 15000

@@ -1,6 +1,6 @@
 /**
  * [US3-AS3, US3-AS4, US3-AS9, US4-AS2, FR-006, FR-012, FR-013, FR-015, SC-006, XI] The cancel sheet, an in-screen sheet on the event page
- * (admin `.../teams/[teamId]/events/[eventId]/index`, coach `@/app/(tabs)/teams/[teamId]/events/[eventId]/index`).
+ * (admin `.../teams/[teamId]/events/[eventId]/index`, coach `@/app/(tabs)/admin/teams/[teamId]/events/[eventId]/index`).
  * Wording (contracts/api.md "Wording", "Cancel sheet"): the question `Cancel <Tuesday>'s <practice>?` (the weekday of the event), the event line under it, reasons
  * `Weather`, `Lightning`, `Heat`, `Field closed`, `Other` (+ a `Reason` field, up to 60), `This notice goes to the families of <5 players> and <2 coaches>:` (`1 player`,
  * `1 coach`; a part at 0 is left out; both 0: `No one is told: the team has no players or coaches.`), the notice sentence as guardians will read it (the same function the
@@ -12,7 +12,7 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import AdminEvent from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/events/[eventId]/index";
-import CoachEvent from "@/app/(tabs)/teams/[teamId]/events/[eventId]/index";
+import CoachEvent from "@/app/(tabs)/admin/teams/[teamId]/events/[eventId]/index";
 import { allText, fill, itIsAccessibleLargest, press, textOf } from "../_support";
 import { rosterApi } from "../fake-api/rosters";
 import { EV, ID, navy, type SchInit, schedulesOn } from "../fake-api/schedules";

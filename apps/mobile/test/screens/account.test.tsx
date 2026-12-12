@@ -1,12 +1,12 @@
 /**
- * T061 [US3] Account tab: `@/app/(tabs)/account/index`. FR-003 (biometric toggle), FR-005 (sign out here /
+ * T061 [US3] Account tab: `@/app/(tabs)/home/account/index`. FR-003 (biometric toggle), FR-005 (sign out here /
  * everywhere), FR-034 ("Notifications on this phone" off records an opt-out), FR-012 entry point.
  * Local state (secure store keys): `biometricEnabled` and `pushEnabled` ("true"|"false"; the API has no
  * GET for a phone's registration, so the app remembers it). Ids: account-name, account-edit-profile,
  * account-biometric, account-notifications (switches), account-sign-out, account-sign-out-everywhere.
  */
 import { describe, expect, it } from "@jest/globals";
-import Account from "@/app/(tabs)/account/index";
+import Account from "@/app/(tabs)/home/account/index";
 import { allText, biometricKey, itIsAccessible, newApi, press } from "../_support";
 import { aliceMe } from "../fixtures";
 import { createFakeDevice, renderApp } from "../render";

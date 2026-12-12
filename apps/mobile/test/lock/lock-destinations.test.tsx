@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import { userEvent } from "@testing-library/react-native";
-import NoticeDetail from "@/app/(tabs)/activity/[noticeId]";
+import NoticeDetail from "@/app/(tabs)/home/activity/[noticeId]";
 import AcceptInvite from "@/app/invite/accept";
 import { LockGate } from "@/lock/LockGate";
 import type { FakeDevice } from "../_helpers";

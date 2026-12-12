@@ -29,6 +29,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import type { TestInstance } from "test-renderer";
 import type { AdminWorld } from "./fake-api/admin";
+import type { FamilyWorld } from "./fake-api/family-events";
 import type { MfaWorld } from "./fake-api/mfa";
 
 export type Scheme = "light" | "dark";
@@ -83,6 +84,8 @@ export interface FakeWorld {
   roles?: RoleDefinition[];
   /** 006: the caller's own teams and each team's coach view (`GET /v1/teams`, `GET /v1/teams/{id}`; `fake-api/coach.ts`). */
   coach?: { teams: MyTeamsResponse; details: Record<string, CoachTeamDetail> };
+  /** 015: the events of the caller's children's teams (`GET /v1/family/events`; `fake-api/family-events.ts`). Absent: none. */
+  family?: FamilyWorld;
 }
 
 export interface FakeApi {

@@ -14,10 +14,10 @@ tags: [admin-mfa]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - extendedWaitUntil:
     visible:
       id: mfa-setup-heading
@@ -41,12 +41,12 @@ tags: [admin-mfa]
 # back on the tab the user came from
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 10000
 - assertNotVisible:
     id: mfa-setup-heading
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - extendedWaitUntil:
     visible:
       id: mfa-setup-heading

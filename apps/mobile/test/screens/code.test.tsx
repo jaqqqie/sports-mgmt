@@ -44,7 +44,7 @@ describe("[US1-1] entering the code", () => {
     expect(r.router.lastHref()).toMatch(/profile/);
   });
 
-  it("a returning user with a profile goes to Kids", async () => {
+  it("a returning user with a profile goes to Home", async () => {
     const api = newApi({ me: aliceMe }, { signedIn: false });
     const r = await open(api);
     await fill(r, "code-input", "123456");

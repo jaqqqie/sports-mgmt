@@ -914,14 +914,14 @@ describe("[PE-1] a background refetch does not take the typing away", () => {
 
 describe("[Audit] no longer an admin", () => {
   // One render per test: two in one test ran close to jest's 5 s limit on a loaded machine (the flake).
-  it("a 404 says so and goes to Kids (edit)", async () => {
+  it("a 404 says so and goes to Home (edit)", async () => {
     const api = newApi(teamsWorld());
     const r = await editOpen(api);
     await loseAdminAccess(r, api, queryKeys.season(ORG1, SID.fall27));
     expectNoLongerAdmin(r);
   });
 
-  it("a 404 says so and goes to Kids (add)", async () => {
+  it("a 404 says so and goes to Home (add)", async () => {
     const api = newApi(teamsWorld());
     const r = await addOpen(api);
     await loseAdminAccess(r, api, queryKeys.season(ORG1, SID.fall27));

@@ -1,5 +1,5 @@
 /**
- * T061 [US3] Notice detail: `@/app/(tabs)/activity/[noticeId]`, params `{ noticeId }`. Opened for notices
+ * T061 [US3] Notice detail: `@/app/(tabs)/home/activity/[noticeId]`, params `{ noticeId }`. Opened for notices
  * whose target is `none` and from a push (payload carries only the notice id; the screen fetches
  * GET /v1/notices/{id}). FR-024, FR-025, US3-2 (removed guardian is told by whom, and that review by an
  * organization comes later), FR-031 (row "Notice detail": focus the sentence `notice-sentence`).
@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import type { NoticeItem } from "@sm/contracts";
-import NoticeDetail from "@/app/(tabs)/activity/[noticeId]";
+import NoticeDetail from "@/app/(tabs)/home/activity/[noticeId]";
 import { allText, itIsAccessible, newApi, press } from "../_support";
 import { aliceMe, awaitingConfirmationNotice, ID, notice, removedNotice } from "../fixtures";
 import { renderApp } from "../render";
@@ -154,7 +154,7 @@ describe("[FR-025] staff notices", () => {
       "Dana Whitfield added you as head coach of 3rd–4th White (Fall 2027).",
     );
     await press(r, "notice-open-team");
-    expect(r.router.lastHref()).toBe(`/(tabs)/teams/${TEAM}`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/admin/teams/${TEAM}`);
     expect(r.queryByTestId("notice-open-teams")).toBeNull();
   });
 
@@ -166,31 +166,31 @@ describe("[FR-025] staff notices", () => {
     expect(r.router.calls.map((c) => c.method)).toEqual(["navigate", "navigate"]);
     // With the Teams root under the page: Teams never opened on this phone has no stack yet, and Back must reach My teams.
     expect(r.router.calls.every((c) => c.withAnchor === true)).toBe(true);
-    const other = "/(tabs)/teams/e1000000-0000-4000-8000-000000000009";
+    const other = "/(tabs)/admin/teams/e1000000-0000-4000-8000-000000000009";
     // Teams already shows another team: this team takes its place, and a second open adds nothing.
-    expect(applyNav(["/(tabs)/teams", other], r.router.calls, { crossTab: true })).toEqual([
-      "/(tabs)/teams",
-      `/(tabs)/teams/${TEAM}`,
+    expect(applyNav(["/(tabs)/admin", other], r.router.calls, { crossTab: true })).toEqual([
+      "/(tabs)/admin",
+      `/(tabs)/admin/teams/${TEAM}`,
     ]);
     // With nothing open yet it pushes exactly one page onto the root.
-    expect(applyNav(["/(tabs)/teams"], r.router.calls, { crossTab: true })).toEqual([
-      "/(tabs)/teams",
-      `/(tabs)/teams/${TEAM}`,
+    expect(applyNav(["/(tabs)/admin"], r.router.calls, { crossTab: true })).toEqual([
+      "/(tabs)/admin",
+      `/(tabs)/admin/teams/${TEAM}`,
     ]);
   });
 
   it("[blocker 18] the stack model: a cross-tab dismissTo leaves the Teams stack as it was", () => {
     expect(
-      applyNav(["/(tabs)/teams"], [{ method: "dismissTo", href: `/(tabs)/teams/${TEAM}` }], {
+      applyNav(["/(tabs)/admin"], [{ method: "dismissTo", href: `/(tabs)/admin/teams/${TEAM}` }], {
         crossTab: true,
       }),
-    ).toEqual(["/(tabs)/teams"]);
+    ).toEqual(["/(tabs)/admin"]);
   });
 
   it("my_teams: 'Open my teams' goes to the Teams root", async () => {
     const r = await open(staff("staff_unassigned", { type: "my_teams" }));
     await press(r, "notice-open-teams");
-    expect(r.router.lastHref()).toBe("/(tabs)/teams");
+    expect(r.router.lastHref()).toBe("/(tabs)/admin");
     expect(r.queryByTestId("notice-open-team")).toBeNull();
   });
 
@@ -200,11 +200,11 @@ describe("[FR-025] staff notices", () => {
     expect(r.router.calls.map((c) => c.method)).toEqual(["navigate", "dismissAll"]);
     expect(
       applyNav(
-        ["/(tabs)/teams", "/(tabs)/teams/e1000000-0000-4000-8000-000000000009"],
+        ["/(tabs)/admin", "/(tabs)/admin/teams/e1000000-0000-4000-8000-000000000009"],
         r.router.calls,
         { crossTab: true },
       ),
-    ).toEqual(["/(tabs)/teams"]);
+    ).toEqual(["/(tabs)/admin"]);
   });
 
   it("no target: no Open button; a removal carries its note", async () => {

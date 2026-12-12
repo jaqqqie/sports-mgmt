@@ -10,7 +10,7 @@ tags: [guardians]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - runFlow:
     file: _lib/open-child.yaml
@@ -43,7 +43,7 @@ tags: [guardians]
 - tapOn:
     id: handoff-cancel
 - tapOn:
-    id: tab-kids
+    id: tab-family
 - extendedWaitUntil:
     visible:
       id: kids-title

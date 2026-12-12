@@ -1,5 +1,5 @@
 /**
- * 008b H3, the Admin root with League and Organizations sections: `@/app/(tabs)/admin/index`.
+ * 008b H3, the Admin root with League and Organizations sections: `@/app/(tabs)/admin/orgs` (015: the Admin root moved off the Manage root, which shows My teams for a coach)`.
  * Spec: FR-009, US2 scenarios 1, 2 and 6, "Navigation and focus contract" (Admin root rows), "Wording (app)" (contracts/api.md),
  * plan "Flows (app)" (render only after both queries settle: risk R6).
  * Ids (contracts/api.md wording table): admin-orgs-title (focus, as today), admin-leagues-heading, admin-orgs-heading,
@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import { queryKeys } from "@/api/keys";
-import AdminRoot from "@/app/(tabs)/admin/index";
+import AdminRoot from "@/app/(tabs)/admin/orgs";
 import { allText, itIsAccessible, press, textOf } from "../_support";
 import { AID, chargers, colts } from "../admin-fixtures";
 import {

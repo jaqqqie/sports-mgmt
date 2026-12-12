@@ -7,6 +7,9 @@ export const captured: Array<{
   listeners?: unknown;
 }> = [];
 
+/** 015: the `screenOptions` the last `Tabs` was given (`tabBarLabelPosition`, the bar's style). */
+export const barOptions: { current: Record<string, unknown> | undefined } = { current: undefined };
+
 function Screen({
   name,
   options,
@@ -21,8 +24,16 @@ function Screen({
 }
 
 export const Tabs = Object.assign(
-  ({ children }: { children?: ReactNode; screenOptions?: unknown; backBehavior?: string }) => (
-    <>{children}</>
-  ),
+  ({
+    children,
+    screenOptions,
+  }: {
+    children?: ReactNode;
+    screenOptions?: Record<string, unknown>;
+    backBehavior?: string;
+  }) => {
+    barOptions.current = screenOptions;
+    return <>{children}</>;
+  },
   { Screen },
 );

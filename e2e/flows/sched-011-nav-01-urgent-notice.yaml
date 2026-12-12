@@ -13,7 +13,9 @@ tags: [schedules, navigation, notices]
     env:
       LINK: ${SESSION_LINK}
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: activity-pinned

@@ -1,7 +1,7 @@
 /**
  * T023 [US1] The Chat tab in the tab bar (`@/app/(tabs)/_layout`).
  * US1-1 (the tab shows for an adult in at least one room or an admin who can read rooms, per `GET /v1/chat/badge` `showTab`, never
- * by a role; after Teams and before Activity; the badge is the unread count of unmuted rooms: none at 0, "3", "99+" from 100),
+ * by a role; 015: third, between Schedule and Family; the badge is the unread count of unmuted rooms: none at 0, "3", "99+" from 100),
  * contracts "ChatBadge" path (`tabBarBadge`, `tabBarBadgeAccessibilityLabel` "Chat, 3 unread", refetch on app focus), P116 (the answer
  * is 404 when no chat state exists, so the tab is hidden and every other tab test stays as it is), plan R7 (tab id `tab-chat`).
  * Ids (T021): tab-chat. The Tabs double is admin-tabs.test.tsx's (`captured`).
@@ -42,9 +42,9 @@ const tab = (name: string) => {
     );
   return t;
 };
-/** The unread text the Chat tab draws in its label (the navigator's own badge option is not used: the icon slot is dropped). */
+/** The unread text the Chat tab draws on its icon (015: it moved from the label; the navigator's own badge option is not used). */
 const badgeText = (): string | undefined => {
-  const label = tab("chat").options.tabBarLabel as (p: { focused: boolean }) => {
+  const label = tab("chat").options.tabBarIcon as (p: { focused: boolean }) => {
     props: { badge?: string };
   };
   return label({ focused: false }).props.badge;
@@ -60,9 +60,9 @@ const withBadge = (b: ReturnType<typeof badge> | null, me = coachMe(1)): ChatApi
   chatOn(newApi({ me }), b ? { badge: b } : {});
 
 describe("[US1-1] the Chat tab: place and visibility", () => {
-  it("sits between Teams and Activity: Kids, Teams, Chat, Activity, Account, Admin", async () => {
+  it("sits between Schedule and Family: Home, Schedule, Chat, Family, Manage", async () => {
     await renderApp(<TabsLayout />, { api: withBadge(badge(0), coachMe(1, 1)) });
-    expect(names()).toEqual(["kids", "teams", "chat", "activity", "account", "admin"]);
+    expect(names()).toEqual(["home", "schedule", "chat", "kids", "admin"]);
     expect(tab("chat").options).toMatchObject({
       title: "Chat",
       tabBarButtonTestID: "tab-chat",
@@ -73,7 +73,7 @@ describe("[US1-1] the Chat tab: place and visibility", () => {
     await renderApp(<TabsLayout />, { api: withBadge(badge(0), coachMe(0)) });
     expect(shown("chat")).toBe(true);
     expect(tab("chat").options.href).toBeUndefined();
-    expect(shown("teams")).toBe(false); // the other tabs keep their own rules
+    expect(shown("admin")).toBe(false); // the other tabs keep their own rules
   });
 
   it("[US1-1] hidden (href null) for an adult in no room who is not an admin: showTab false", async () => {
@@ -84,7 +84,7 @@ describe("[US1-1] the Chat tab: place and visibility", () => {
   it("[P116] hidden when the badge read answers 404 (no chat state): every existing tab test renders as today", async () => {
     await renderApp(<TabsLayout />, { api: withBadge(null) });
     expect(tab("chat").options.href).toBeNull();
-    expect(["kids", "activity", "account"].every(shown)).toBe(true);
+    expect(["home", "schedule", "kids"].every(shown)).toBe(true);
   });
 
   it("hidden until the badge has loaded", async () => {

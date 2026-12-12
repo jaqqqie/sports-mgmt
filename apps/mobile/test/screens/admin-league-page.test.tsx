@@ -340,19 +340,19 @@ describe("[FR-012] the full league activity page", () => {
 });
 
 describe("[Edge] lost access to a league", () => {
-  it("a 404 on first load (no name cached): 'You no longer have access to this league.' and Kids", async () => {
+  it("a 404 on first load (no name cached): 'You no longer have access to this league.' and Home", async () => {
     const a = api();
     a.fail("GET", `/v1/admin/leagues/${LID.hcyfl}`, { status: 404, code: "not_found" }, Infinity);
     const r = await page(a);
     expect(r.announcements).toContain("You no longer have access to this league.");
-    expect(r.router.calls.some((c) => c.method === "navigate" && c.href === "/(tabs)/kids")).toBe(
+    expect(r.router.calls.some((c) => c.method === "navigate" && c.href === "/(tabs)/home")).toBe(
       true,
     );
     // the league wording, not the org one
     expect(r.announcements.join(" ")).not.toMatch(/no longer an admin/);
   });
 
-  it("a 404 later names the league, refreshes me, the league list and the org list, and goes to Kids", async () => {
+  it("a 404 later names the league, refreshes me, the league list and the org list, and goes to Home", async () => {
     const a = api();
     const r = await page(a);
     r.queryClient.setQueryData(queryKeys.me, carlaMe(0, 1));
@@ -362,7 +362,7 @@ describe("[Edge] lost access to a league", () => {
     await r.queryClient.refetchQueries({ queryKey: queryKeys.league(LID.hcyfl) });
     await r.settle();
     expect(r.announcements).toContain(`You no longer have access to ${HCYFL_NAME}.`);
-    expect(r.router.lastHref()).toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
     expect(r.queryClient.getQueryState(queryKeys.me)?.isInvalidated).toBe(true);
     expect(r.queryClient.getQueryState(queryKeys.adminLeagues)?.isInvalidated).toBe(true);
     expect(r.queryClient.getQueryState(queryKeys.adminOrgs)?.isInvalidated).toBe(true);
@@ -375,7 +375,7 @@ describe("[Edge] lost access to a league", () => {
       a.fail("GET", /\/v1\/admin\/leagues\//, { status: 404, code: "not_found" }, Infinity);
       const r = await open(a);
       expect(r.announcements).toContain("You no longer have access to this league.");
-      expect(r.router.lastHref()).toBe("/(tabs)/kids");
+      expect(r.router.lastHref()).toBe("/(tabs)/home");
     }
   });
 

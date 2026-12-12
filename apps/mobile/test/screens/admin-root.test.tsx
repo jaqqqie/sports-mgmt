@@ -1,5 +1,5 @@
 /**
- * T041 [US1] Admin root: `@/app/(tabs)/admin/index` (after the MFA gate, which wraps the stack in `_layout`).
+ * T041 [US1] Admin root: `@/app/(tabs)/admin/orgs` (015: the Admin root moved off the Manage root, which shows My teams for a coach)` (after the MFA gate, which wraps the stack in `_layout`).
  * Navigation contract: one org -> that org's page as the root, focus on the org name heading; several ->
  * the list of orgs, focus on the title. R14: a 403 mfa_required anywhere shows the gate again.
  * Ids: admin-orgs-title (focus), admin-org-list, admin-org-row-<orgId>, org-name-heading.
@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import { queryKeys } from "@/api/keys";
-import AdminRoot from "@/app/(tabs)/admin/index";
+import AdminRoot from "@/app/(tabs)/admin/orgs";
 import { allText, itIsAccessible, newApi, press, textOf } from "../_support";
 import { AID, adminWorld, chargers, colts, pressRow } from "../admin-fixtures";
 import { renderApp } from "../render";

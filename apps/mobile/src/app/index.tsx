@@ -15,7 +15,7 @@ import { ErrorBox, Screen } from "@/ui";
 
 /**
  * Entry route: sends the user where they belong.
- * signed out -> sign in; signed in without a profile -> profile setup; otherwise Kids.
+ * signed out -> sign in; signed in without a profile -> profile setup; otherwise Home.
  * A signed-in user on a phone that has not finished its first-sign-in prompts (biometric offer, then the
  * notifications pre-prompt; once per phone) is sent through them first.
  */

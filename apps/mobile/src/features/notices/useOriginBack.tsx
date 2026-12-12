@@ -27,7 +27,7 @@ export function useOriginBack(
   const fromActivity = origin === "activity";
   usePreventRemove(fromActivity, ({ data, repeat }) => {
     repeat();
-    if (BACK_ACTIONS.has(data.action.type)) router.navigate("/(tabs)/activity");
+    if (BACK_ACTIONS.has(data.action.type)) router.navigate("/(tabs)/home/activity");
   });
   if (!fromActivity) return {};
   return {
@@ -39,7 +39,7 @@ export function useOriginBack(
         onPress={() => {
           if (rootRoute && (navigation.getState()?.routes.length ?? 2) <= 1) {
             navigation.dispatch({ type: "REPLACE", payload: { name: rootRoute } });
-            router.navigate("/(tabs)/activity");
+            router.navigate("/(tabs)/home/activity");
           } else router.back();
         }}
       />

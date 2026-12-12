@@ -83,7 +83,7 @@ describe("[FR-031] [FR-027] child activity", () => {
     expect(r.queryByTestId("child-activity-empty")).not.toBeNull();
   });
 
-  it("[FR-021] a 404 goes to Kids", async () => {
+  it("[FR-021] a 404 goes to Home", async () => {
     const r = await renderApp(<ChildActivity />, { api: api(), params: { childId: ID.c3 } });
     expect(r.router.lastHref()).toMatch(/\/kids$/);
   });

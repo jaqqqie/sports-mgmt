@@ -108,14 +108,14 @@ describe("[US2-6] leave", () => {
     expect(r.queryByTestId("admin-detail-reset")).toBeNull();
   });
 
-  it("asks first, then leaves and lands on Kids when no other admin role remains", async () => {
+  it("asks first, then leaves and lands on Home when no other admin role remains", async () => {
     const a = api();
     const r = await openMe(a);
     await press(r, "admin-detail-leave");
     expect(a.callsTo("POST", /leave$/)).toEqual([]);
     await press(r, "admin-detail-leave-confirm");
     expect(a.callsTo("POST", `/v1/admin/orgs/${AID.org1}/leave`).length).toBe(1);
-    expect(r.router.lastHref()).toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
     expect(r.announcements.join(" ")).toMatch(/You left Boerne Youth Chargers/);
   });
 
@@ -139,11 +139,11 @@ describe("[US2-6] leave", () => {
 });
 
 describe("states", () => {
-  it("a 404 on the detail and on the org means you are no longer an admin: Kids", async () => {
+  it("a 404 on the detail and on the org means you are no longer an admin: Home", async () => {
     const a = api();
     a.fail("GET", /\/v1\/admin\/orgs\//, { status: 404, code: "not_found" }, Infinity);
     const r = await openHal(a);
-    expect(r.router.lastHref()).toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
     expect(r.announcements.join(" ")).toMatch(/no longer an admin/);
   });
 
@@ -154,7 +154,7 @@ describe("states", () => {
     await r.queryClient.refetchQueries({ queryKey: queryKeys.org(AID.org1) });
     await r.queryClient.refetchQueries({ queryKey: queryKeys.adminDetail(AID.org1, AID.mHal) });
     await r.settle();
-    expect(r.router.lastHref()).toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
     expect(getGoneNotice()).toBe("You're no longer an admin of Boerne Youth Chargers.");
     expect(r.announcements).toContain("You're no longer an admin of Boerne Youth Chargers.");
     expect(r.announcements.join(" ")).not.toMatch(/this organization/);

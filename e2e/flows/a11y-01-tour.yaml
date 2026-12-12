@@ -1,5 +1,5 @@
 appId: com.example.sportsmgmt.e2e
-name: "[a11y] smoke tour in dark mode and at the largest content size: key screens render, the tab bar is visible"
+name: "[a11y] smoke tour in dark mode and at the largest content size: Home, Schedule, Family, a child, Activity and Account render, the tab bar is visible (015 SC-003)"
 tags: [a11y, auth, kids]
 ---
 # RUNNER: seed adult EMAIL (Alice Rivera, managing) with child Sam Rivera and guardian Bob Rivera (EMAIL2) via the API.
@@ -34,15 +34,32 @@ tags: [a11y, auth, kids]
     file: _lib/skip-onboarding.yaml
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
-# the tab bar is on screen with all three buttons, and (screenshot) its labels are not clipped
+# the tab bar is on screen with its buttons (Home, Schedule, Family for a guardian), and (screenshot) its labels are not clipped: at the largest text on the SE this is SC-003
 - assertVisible:
-    id: tab-kids
+    id: tab-home
 - assertVisible:
-    id: tab-activity
+    id: tab-schedule
 - assertVisible:
-    id: tab-account
+    id: tab-family
+- takeScreenshot: a11y-home
+# the Schedule tab (015)
+- tapOn:
+    id: tab-schedule
+- extendedWaitUntil:
+    visible:
+      id: schedule-title
+    timeout: 15000
+- assertVisible:
+    id: tab-family
+- takeScreenshot: a11y-schedule
+- tapOn:
+    id: tab-family
+- extendedWaitUntil:
+    visible:
+      id: "kids-title|kids-empty"
+    timeout: 15000
 - takeScreenshot: a11y-kids
 - runFlow:
     file: _lib/open-child.yaml
@@ -67,20 +84,24 @@ tags: [a11y, auth, kids]
       id: child-invite
     timeout: 10000
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: activity-title
     timeout: 10000
 - assertVisible:
-    id: tab-account
+    id: tab-schedule
 - takeScreenshot: a11y-activity
 - tapOn:
-    id: tab-account
+    id: tab-home
+- tapOn:
+    id: home-avatar
 - extendedWaitUntil:
     visible:
       id: account-name
     timeout: 10000
 - assertVisible:
-    id: tab-kids
+    id: tab-family
 - takeScreenshot: a11y-account

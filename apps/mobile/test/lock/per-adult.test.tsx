@@ -28,7 +28,7 @@ describe("[FR-003] per-adult first-sign-in prompts", () => {
     device.secureStore.set(onboardedKey(), "true");
     const api = newApi({ me: aliceMe });
     await renderApp(<Text variant="body">x</Text>, { api, device });
-    expect(await nextOnboardingRoute()).toBe("/(tabs)/kids");
+    expect(await nextOnboardingRoute()).toBe("/(tabs)/home");
   });
 });
 
