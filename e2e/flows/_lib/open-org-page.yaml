@@ -1,0 +1,26 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow (020). Lands where the Admin root landed before 020 (spec 020 D10): on the Manage root of an admin of exactly one org or league
+# (root id `manage-root-one`) it opens that org's page (Seasons & teams) or the league page; anywhere else (an org or league page, today's Admin list,
+# the root of an admin of several) it does nothing. Ends on the org page, the league page, today's Admin list or the Manage root of several.
+- extendedWaitUntil:
+    visible:
+      id: "manage-root|manage-root-one|org-name-heading|league-name-heading|admin-orgs-title|admin-org-list"
+    timeout: 20000
+- runFlow:
+    when:
+      visible:
+        id: manage-root-one
+      notVisible:
+        id: "org-name-heading|league-name-heading"
+    commands:
+      - scrollUntilVisible:
+          centerElement: true
+          element:
+            id: "manage-org-seasons-.*|manage-league-.*"
+      - tapOn:
+          id: "manage-org-seasons-.*|manage-league-.*"
+      - extendedWaitUntil:
+          visible:
+            id: "org-name-heading|league-name-heading"
+          timeout: 15000

@@ -24,6 +24,7 @@ import RegistrationsPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/reg
 import SeasonSchedule from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/schedule";
 import ArchivedSeasons from "@/app/(tabs)/admin/[orgId]/seasons/archived";
 import StaffPage from "@/app/(tabs)/admin/[orgId]/staff/index";
+import Manage from "@/app/(tabs)/admin/index";
 import LeagueActivity from "@/app/(tabs)/admin/league/[leagueId]/activity";
 import LeaguePageRoute from "@/app/(tabs)/admin/league/[leagueId]/index";
 import LeagueMembers from "@/app/(tabs)/admin/league/[leagueId]/members";
@@ -37,7 +38,6 @@ import ChildActivity from "@/app/(tabs)/kids/[childId]/activity";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
 import GuardianSchedule from "@/app/(tabs)/kids/[childId]/teams/[teamId]/schedule";
 import Kids from "@/app/(tabs)/kids/index";
-import { MyTeams } from "@/features/coach/MyTeams";
 import { TeamView } from "@/features/teams/TeamView";
 import type { RenderedApp } from "../_helpers";
 import { newApi } from "../_support";
@@ -223,8 +223,8 @@ const CASES: Case[] = [
     empty: "chat-empty",
   },
   {
-    screen: "My Teams (features/coach/MyTeams, in app/(tabs)/admin/index)",
-    ui: () => <MyTeams />,
+    screen: "My teams on the Manage root (features/manage, app/(tabs)/admin/index)",
+    ui: () => <Manage />,
     api: () =>
       asImpl(
         newApi({
@@ -473,21 +473,57 @@ const CASES: Case[] = [
     rows: "child-heading",
   },
   {
-    screen: "Activity section of the child profile",
+    // 018: Teams & seasons (the Activity preview moved to More options › Activity, the "Child activity" case above).
+    screen: "Teams & seasons on the child page (SeasonsCard)",
     ui: () => <ChildProfile />,
     params: { childId: FID.c1 },
     api: () =>
       asImpl(
-        newApi({
-          me: aliceMe,
-          children: [c1AsAlice(), c2AsAlice()],
-          activity: { [FID.c1]: activityFeed(7) },
-        }),
+        registrationApi(
+          {
+            me: aliceMe,
+            children: [c1AsAlice(), c2AsAlice()] as never,
+            activity: { [FID.c1]: [] },
+          },
+          { childItems: { [FID.c1]: [childRegistration()] as never } },
+        ),
       ),
-    hold: /^\/v1\/children\/[^/]+\/activity$/,
-    rows: /^activity-item-/,
-    empty: "child-activity-empty",
-    inside: "child-activity-section",
+    hold: /^\/v1\/children\/[^/]+\/registrations$/,
+    rows: "child-season-row",
+    empty: "child-seasons-none",
+    inside: "child-seasons-card",
+  },
+  {
+    screen: "Next up card on the child page (ChildNextCard)",
+    ui: () => <ChildProfile />,
+    params: { childId: FID.c1 },
+    api: () =>
+      asImpl(
+        schedulesOn(
+          registrationApi(
+            { me: aliceMe, children: [c1AsAlice()] as never, activity: { [FID.c1]: [] } },
+            { childItems: { [FID.c1]: [childRegistration()] as never } },
+          ),
+          {
+            guardian: {
+              childId: FID.c1,
+              firstName: "Sam",
+              items: [
+                {
+                  registrationId: REG.regLeo,
+                  team: { id: ID.navy, name: "3rd–4th Navy" },
+                  next: ev(1, { date: "2027-09-07" }),
+                  nextOpen: null,
+                  hasPast: false,
+                },
+              ],
+            },
+          },
+        ),
+      ),
+    hold: /^\/v1\/children\/[^/]+\/schedules$/,
+    rows: "child-next-card",
+    empty: "child-next-empty",
   },
   {
     screen: "Coach team page (app/(tabs)/admin/teams/[teamId]/index, CoachTeamPage)",
@@ -522,6 +558,21 @@ const CASES: Case[] = [
     rows: "team-view-heading",
   },
 ];
+
+/** One registration on a team, as `GET /v1/children/{id}/registrations` sends it (009/010). */
+function childRegistration() {
+  return {
+    id: REG.regLeo,
+    seasonName: "Fall 2027",
+    orgName: "Boerne Youth Chargers",
+    division: { name: "3rd–4th" },
+    registeredBy: { name: "Priya Ortega", isMe: false },
+    registeredAt: "2027-06-01T15:00:00.000Z",
+    seasonStartDate: "2027-08-03",
+    can: { withdraw: true },
+    team: { name: "3rd–4th Navy", staffGroups: [] },
+  };
+}
 
 const present = (r: RenderedApp, id: string | RegExp) => r.view.queryAllByTestId(id).length > 0;
 const scope = (r: RenderedApp, c: Case) => (c.inside ? within(r.byTestId(c.inside)) : r.view);

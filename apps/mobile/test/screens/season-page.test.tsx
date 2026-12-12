@@ -359,7 +359,7 @@ describe("[T083] leaving after Archive and Delete", () => {
     expect(r.router.calls.filter((c) => c.method === "push")).toEqual([]);
   });
 
-  it("with one org (its page is the Admin root) it dismisses to the root, not [orgId]", async () => {
+  it("[020 D11] with one org it still dismisses to [orgId]: the org page is never the Manage root now", async () => {
     const api = newApi(seasonsWorld({ org1: [SEASONS.fall27()] }));
     const r = await open(SID.fall27, api);
     r.queryClient.setQueryData(queryKeys.adminOrgs, {
@@ -368,10 +368,9 @@ describe("[T083] leaving after Archive and Delete", () => {
     controls(api).removeAsOtherAdmin(SID.fall27);
     await r.queryClient.refetchQueries({ queryKey: queryKeys.season(ORG1, SID.fall27) });
     await r.settle();
-    expect(r.router.calls.filter((c) => c.method === "dismissTo").map((c) => c.href)).toContain(
-      "/(tabs)/admin",
-    );
-    expect(r.router.hrefs()).not.toContain(ORG_HREF);
+    const dismissed = r.router.calls.filter((c) => c.method === "dismissTo").map((c) => c.href);
+    expect(dismissed).toContain(ORG_HREF);
+    expect(dismissed).not.toContain("/(tabs)/admin");
   });
 });
 

@@ -18,12 +18,12 @@ const open = (a = one(), extra: Record<string, unknown> = {}) =>
   renderApp(<AdminRoot />, { api: a, ...extra });
 
 describe("[FR-027] one organization", () => {
-  it("renders that org's page as the root, focused on the org name heading", async () => {
+  it("[020] lists it (the org page is never drawn here: a later dismissTo [orgId] would stack a second copy)", async () => {
     const a = one();
     const r = await open(a);
-    expect(r.focus.testID()).toBe("org-name-heading");
-    expect(a.callsTo("GET", `/v1/admin/orgs/${AID.org1}`).length).toBe(1);
-    expect(r.queryByTestId("admin-org-list")).toBeNull();
+    expect(r.focus.testID()).toBe("admin-orgs-title");
+    expect(r.queryByTestId("admin-org-list")).not.toBeNull();
+    expect(r.queryByTestId("org-name-heading")).toBeNull();
     expect(allText(r)).toContain("Boerne Youth Chargers");
   });
 });

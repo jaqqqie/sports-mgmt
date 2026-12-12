@@ -48,6 +48,8 @@ export const ADULT_KEYS = {
   staffPushPromptAnswered: "staffPushPromptAnswered",
   /** The staff-notices wording version this adult last answered on this phone (011: a wording that doesn't cover schedule alerts asks again). */
   staffPushPromptVersion: "staffPushPromptVersion",
+  /** 017 (US2): JSON list of the ids of the last 500 events this adult added to this phone's calendar, so a second add skips them. Ids only. */
+  calendarAdded: "calendarAdded",
 } as const;
 export type AdultKey = (typeof ADULT_KEYS)[keyof typeof ADULT_KEYS];
 

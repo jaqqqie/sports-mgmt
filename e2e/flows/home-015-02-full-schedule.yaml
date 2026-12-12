@@ -49,12 +49,11 @@ tags: [home, schedules, navigation]
       id: event-title
     timeout: 15000
 - tapOn: "Back"
+# the list keeps its scroll on return (015), so wait for the row, not the heading (017: the header above the rows grew)
 - extendedWaitUntil:
     visible:
-      id: schedule-title
+      id: "schedule-row-${E2_ID}"
     timeout: 15000
-- assertVisible:
-    id: "schedule-row-${E2_ID}"
 - tapOn:
     id: tab-home
 # Home keeps its scroll (it was left at Full schedule): the title is above the screen, so check by what is in view

@@ -97,9 +97,15 @@ async function unionOfToday(
   return out;
 }
 const strip = (
-  item: { team: unknown; orgToday: unknown; children: unknown } & ScheduleEvent,
+  item: {
+    team: unknown;
+    orgToday: unknown;
+    children: unknown;
+    startsAt?: unknown;
+    endsAt?: unknown;
+  } & ScheduleEvent,
 ): ScheduleEvent => {
-  const { team: _t, orgToday: _o, children: _c, ...event } = item;
+  const { team: _t, orgToday: _o, children: _c, startsAt: _s, endsAt: _e, ...event } = item;
   return event;
 };
 /** every page of a feed at `limit`, followed by nextCursor until null */
@@ -133,6 +139,26 @@ describe("[FR-007] the contract", () => {
   it("[auth] a request with no bearer token is refused 401, not served", async () => {
     const res = await fw.gia.get("/v1/family/events", { token: null });
     expect(res.status, JSON.stringify(res.body)).toBe(401);
+  });
+});
+
+describe("[017 FR-008] each row carries its start and end instants, computed on the server", () => {
+  it("startsAt and endsAt equal the stored instants of the event (the org's wall times in its zone), in UTC ISO form", async () => {
+    const feed = await feedOk(fw.gia, { limit: 100 });
+    expect(feed.items.length).toBeGreaterThan(0);
+    for (const item of feed.items) {
+      const [row] = await w.sql<{ starts_at: Date; ends_at: Date; wall_end: Date }>(
+        `select starts_at, ends_at,
+                ((event_date + end_time) at time zone 'America/Chicago') as wall_end
+           from app.team_event where id = $1`,
+        [item.id],
+      );
+      if (!row) throw new Error(`no stored event ${item.id}`);
+      expect(item.startsAt).toBe(new Date(row.starts_at).toISOString());
+      expect(item.endsAt).toBe(new Date(row.ends_at).toISOString());
+      expect(item.endsAt).toBe(new Date(row.wall_end).toISOString());
+      expect(Date.parse(item.endsAt) - Date.parse(item.startsAt)).toBeGreaterThan(0);
+    }
   });
 });
 

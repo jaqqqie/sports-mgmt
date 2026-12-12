@@ -1,10 +1,11 @@
 import type { OrgDetail } from "@sm/contracts";
 import { Stack, useFocusEffect, useRouter, useScrollToTop } from "expo-router";
 import { type ComponentRef, type RefObject, useCallback, useRef, useState } from "react";
-import type { ScrollView } from "react-native";
+import { type ScrollView, View } from "react-native";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
+import { useOpenAtSection } from "@/features/manage/section";
 import { useOriginBack } from "@/features/notices/useOriginBack";
 import { isLostRegistrationsNotice } from "@/features/registration/wording";
 import { SeasonsCard } from "@/features/seasons/SeasonsCard";
@@ -25,7 +26,16 @@ import { useOrg } from "./useAdminQueries";
  * (`root`: no native header, so it keeps clear of the status bar) and as the pushed `[orgId]` route.
  * Focus: the org name heading. Re-pressing the Admin tab scrolls to the top.
  */
-export function OrgPage({ orgId, root = false }: { orgId: string; root?: boolean }) {
+export function OrgPage({
+  orgId,
+  root = false,
+  section,
+}: {
+  orgId: string;
+  root?: boolean;
+  /** 020 FR-007: opened at the Admins card (the Manage root's Admins row): scrolled there, focus on its heading. */
+  section?: "admins" | undefined;
+}) {
   const router = useRouter();
   const org = useOrg(orgId);
   const { query: rolesQuery, roles, invitable } = useRoles();
@@ -43,7 +53,9 @@ export function OrgPage({ orgId, root = false }: { orgId: string; root?: boolean
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [sheetInviteId, setSheetInviteId] = useState<string | null>(null);
-  useFocusWhenReady(headingRef, org.isSuccess);
+  const atAdmins = section === "admins" && (org.data?.permissions.includes("staff.read") ?? false);
+  useFocusWhenReady(headingRef, org.isSuccess && !atAdmins);
+  const admins = useOpenAtSection(scrollRef, atAdmins);
   useScrollToTop(scrollRef);
   // Back from the Staff page focuses its row; back from anything else leaves focus where the system puts it (002).
   const staffRowRef = useRef<ComponentRef<typeof Row>>(null);
@@ -122,24 +134,27 @@ export function OrgPage({ orgId, root = false }: { orgId: string; root?: boolean
             />
           ) : null}
           {can("staff.read") ? (
-            <AdminsCard
-              org={data}
-              go={{
-                openAdmin: (a) =>
-                  router.push({
-                    pathname: "/(tabs)/admin/[orgId]/admins/[membershipId]",
-                    params: { orgId, membershipId: a.membershipId },
-                  }),
-                openInvite: (i) =>
-                  i.status === "awaiting_confirmation"
-                    ? router.push({
-                        pathname: "/(tabs)/admin/[orgId]/confirm/[inviteId]",
-                        params: { orgId, inviteId: i.inviteId },
-                      })
-                    : setSheetInviteId(i.inviteId),
-                invite: inviteAdmin,
-              }}
-            />
+            <View onLayout={admins.onLayout}>
+              <AdminsCard
+                org={data}
+                headingRef={admins.headingRef}
+                go={{
+                  openAdmin: (a) =>
+                    router.push({
+                      pathname: "/(tabs)/admin/[orgId]/admins/[membershipId]",
+                      params: { orgId, membershipId: a.membershipId },
+                    }),
+                  openInvite: (i) =>
+                    i.status === "awaiting_confirmation"
+                      ? router.push({
+                          pathname: "/(tabs)/admin/[orgId]/confirm/[inviteId]",
+                          params: { orgId, inviteId: i.inviteId },
+                        })
+                      : setSheetInviteId(i.inviteId),
+                  invite: inviteAdmin,
+                }}
+              />
+            </View>
           ) : null}
           {data.staff !== null && rolesQuery.isSuccess ? (
             <Row

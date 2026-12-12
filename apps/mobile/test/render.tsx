@@ -197,6 +197,7 @@ export const renderApp: RenderApp = async (element: ReactElement, options = {}) 
   harness.focused = true;
   harness.dispatched.length = 0;
   harness.title = null;
+  harness.setParams = [];
   harness.tabRepress.clear();
   harness.scrollRefs.clear();
   installDeviceSpies(device, announcements, fontScale, viewport);

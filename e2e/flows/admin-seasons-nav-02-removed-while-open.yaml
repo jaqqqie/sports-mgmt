@@ -46,7 +46,8 @@ tags: [seasons, navigation]
     id: season-delete
 - tapOn:
     id: season-delete-confirm
-# the 410 sends him to the org page (the Admin root for one org) without pushing another copy of it
+# the 410 sends him to the org page without pushing another copy of it: since 020 the org page sits on the Manage root,
+# so one Back returns to the root (spec 020 navigation table)
 - extendedWaitUntil:
     visible:
       id: org-seasons-card
@@ -56,10 +57,18 @@ tags: [seasons, navigation]
 - assertNotVisible:
     id: org-season-row
     text: "Spring 2028 Flag.*"
-- assertNotVisible: "Back"
 - assertVisible:
     id: org-season-row
     text: "Fall 2027.*"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: manage-root-one
+    timeout: 15000
+- assertNotVisible:
+    id: org-name-heading
+- runFlow:
+    file: _lib/open-org-page.yaml
 # now Hal loses admin access while on a season page
 - scrollUntilVisible:
     centerElement: true

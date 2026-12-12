@@ -44,6 +44,8 @@ export interface Harness {
   scrollRefs: Set<{ current: unknown }>;
   /** Actions the screen dispatched on its own navigation (`useNavigation().dispatch`). */
   dispatched: { type: string; payload?: unknown }[];
+  /** `router.setParams` calls, in order (recorded only: the params stay as they are until a test calls `changeParams`). */
+  setParams: Record<string, string | undefined>[];
 }
 
 export const harness: Harness = {
@@ -61,6 +63,7 @@ export const harness: Harness = {
   tabRepress: new Set(),
   scrollRefs: new Set(),
   dispatched: [],
+  setParams: [],
 };
 
 export type { NavSim };

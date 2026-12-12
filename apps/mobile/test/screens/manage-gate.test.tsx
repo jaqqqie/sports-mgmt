@@ -244,15 +244,21 @@ describe("[US3 AS-7] a coach who is an admin: the admin row opens behind the che
   });
 });
 
-describe("[US3 AS-6] an admin with no team: today's Admin root behind the check", () => {
-  it("the root itself is gated: the check first, then the Admin root; no My teams", async () => {
+describe("[US3 AS-6] [020 FR-001] an admin with no team: the Manage root behind the check", () => {
+  it("the root itself is gated: the check first, then the Manage root with the org's card; no My teams", async () => {
     const { r } = await openManage({ orgs: 1, teams: 0, mfa: "needs-check" });
     expect(r.queryByTestId("mfa-check-heading")).not.toBeNull();
     expect(r.queryByTestId("manage-my-teams")).toBeNull();
     await press(r, "mfa-check-passkey");
-    // one org: that org's page is the root, as on today's Admin tab
-    expect(r.queryByTestId("org-name-heading")).not.toBeNull();
+    await r.settle();
+    // 020: one org no longer lands on the org page; the org page is one tap away (Seasons & teams)
+    expect(r.queryByTestId("manage-title")).not.toBeNull();
+    expect(r.queryByTestId("manage-root-one")).not.toBeNull();
+    expect(r.queryByTestId("org-name-heading")).toBeNull();
     expect(r.queryByTestId("manage-my-teams")).toBeNull();
+    await press(r, `manage-org-seasons-${AID.org1}`);
+    expect(r.queryByTestId("org-name-heading")).not.toBeNull();
+    expect(r.queryByTestId("mfa-check-heading")).toBeNull();
   });
 
   it("no second step yet: setup at the root", async () => {
@@ -278,7 +284,7 @@ describe("[R2] one gate at a time: a link to a deep page keeps the root mounted,
     expect(r.queryByTestId("org-name-heading")).not.toBeNull();
     await go("back");
     await r.settle();
-    expect(r.queryByTestId("admin-orgs-title")).not.toBeNull();
+    expect(r.queryByTestId("manage-orgs")).not.toBeNull();
     expect(r.queryByTestId("mfa-check-heading")).toBeNull();
     expect(fakePasskey.gets).toHaveLength(1);
     expect(api.callsTo("POST", "/v1/mfa/verify")).toHaveLength(1);
@@ -311,7 +317,7 @@ describe("[R2] one gate at a time: a link to a deep page keeps the root mounted,
     await go("back");
     await r.settle();
     expect(r.queryByTestId("admin-push-heading")).toBeNull();
-    expect(r.queryByTestId("admin-orgs-title")).not.toBeNull();
+    expect(r.queryByTestId("manage-orgs")).not.toBeNull();
   });
 
   it("a coach: a link to /admin/teams/<id> asks the staff alerts once; Back shows My teams without asking again", async () => {

@@ -3,9 +3,11 @@ appId: com.example.sportsmgmt.e2e
 # Sub-flow (002). Starts right after a passkey or authenticator setup was confirmed (no recovery codes: dropped
 # 2026-12-01). Answers the one-time admin notifications pre-prompt (FR-020) with "Not now" when it shows. Ends on the
 # org page (one org) or the org list; 008b: or the league page (one league) or the sectioned Admin root.
+# 020: the Manage root is the landing now; an admin of exactly one org or league still ends on that page (open-org-page.yaml), an admin of several
+# ends on the Manage root (`manage-root`).
 - extendedWaitUntil:
     visible:
-      id: "admin-push-heading|admin-push-later|org-name-heading|admin-org-list|league-name-heading|admin-orgs-title"
+      id: "admin-push-heading|admin-push-later|manage-root|manage-root-one|manage-root-loading|org-name-heading|admin-org-list|league-name-heading|admin-orgs-title"
     timeout: 20000
 # at the largest text size "Not now" is below the fold, so the prompt is recognised by its heading (2026-12-06)
 - runFlow:
@@ -21,7 +23,5 @@ appId: com.example.sportsmgmt.e2e
             id: admin-push-later
       - tapOn:
           id: admin-push-later
-- extendedWaitUntil:
-    visible:
-      id: "org-name-heading|admin-org-list|league-name-heading|admin-orgs-title"
-    timeout: 15000
+- runFlow:
+    file: open-org-page.yaml

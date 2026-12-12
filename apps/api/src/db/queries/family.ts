@@ -12,6 +12,8 @@ interface FamilyRow extends EventRow {
   org_today: string;
   children: { id: string; name: string }[];
   at_key: string;
+  starts_at_iso: string;
+  ends_at_iso: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,7 +30,11 @@ export async function familyEvents(
            f.location, f.opponent, f.home_away::text as home_away, f.notes,
            f.cancel_reason::text as cancel_reason, f.cancel_reason_text, f.changed_was, f.ended,
            f.team_name, f.org_today::text as org_today, f.children,
-           to_char(f.starts_at at time zone 'UTC', ${MICROS_FORMAT}::text) as at_key
+           to_char(f.starts_at at time zone 'UTC', ${MICROS_FORMAT}::text) as at_key,
+           to_char(f.starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as starts_at_iso,
+           -- 017 plan D8: the end instant from the start and the wall-clock length (end > start is a table constraint)
+           to_char((f.starts_at + (f.end_time - f.start_time)) at time zone 'UTC',
+                   'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as ends_at_iso
       from app.my_family_events(${after?.t ?? null}::text::timestamptz, ${after?.id ?? null}::uuid,
                                 ${q.limit}::int) f
      order by f.starts_at, f.id`;
@@ -40,6 +46,8 @@ export async function familyEvents(
       team: { id: r.team_id, name: r.team_name },
       orgToday: r.org_today,
       children: r.children,
+      startsAt: r.starts_at_iso,
+      endsAt: r.ends_at_iso,
     })),
     nextCursor:
       rows.length > q.limit && last ? encodeCursor({ t: last.at_key, id: last.id }) : null,

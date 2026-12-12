@@ -33,7 +33,7 @@ tags: [a11y, admin]
     id: mfa-setup-passkey
 - extendedWaitUntil:
     visible:
-      id: "admin-push-heading|org-name-heading"
+      id: "admin-push-heading|manage-root|manage-root-one|manage-root-loading|org-name-heading"
     timeout: 15000
 - takeScreenshot: a11y-admin-push-prompt
 - runFlow:
@@ -49,6 +49,14 @@ tags: [a11y, admin]
             id: admin-push-later
       - tapOn:
           id: admin-push-later
+# 020: the Manage root comes first (Hal administers one org: `manage-root-one`); its screenshot, then open-org-page opens the org page
+- extendedWaitUntil:
+    visible:
+      id: "manage-root|manage-root-one|org-name-heading"
+    timeout: 15000
+- takeScreenshot: a11y-admin-manage-root
+- runFlow:
+    file: _lib/open-org-page.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

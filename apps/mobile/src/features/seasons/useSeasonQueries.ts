@@ -1,4 +1,4 @@
-import type { EditConflict, OrgsResponse, SeasonDetail } from "@sm/contracts";
+import type { EditConflict, SeasonDetail } from "@sm/contracts";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo } from "react";
@@ -13,8 +13,8 @@ import { PAGE } from "./wording";
 /**
  * `410 gone` on a season request: another admin deleted it (contracts/api.md; plan "Conflicts and gone").
  * Not an access change. Says so, drops the season from the cache, refreshes what lists it, and unwinds to the org
- * page without pushing a second one: `dismissTo` the Admin root when the admin has one org (its page is the root),
- * else `[orgId]`. It can fire from the season page, the edit form or the division form.
+ * page without pushing a second one (`dismissTo` `[orgId]`; 020: the org page is never the Manage root). It can fire from the season
+ * page, the edit form or the division form.
  */
 export function handleSeasonGone(queryClient: QueryClient, orgId: string, seasonId: string): void {
   queryClient.removeQueries({ queryKey: queryKeys.season(orgId, seasonId) });
@@ -22,14 +22,7 @@ export function handleSeasonGone(queryClient: QueryClient, orgId: string, season
   void queryClient.invalidateQueries({ queryKey: queryKeys.archivedSeasons(orgId) });
   void queryClient.invalidateQueries({ queryKey: queryKeys.copySources(orgId) });
   announce(PAGE.deleted);
-  if (isOnlyOrg(queryClient, orgId)) router.dismissTo("/(tabs)/admin");
-  else router.dismissTo({ pathname: "/(tabs)/admin/[orgId]", params: { orgId } });
-}
-
-/** A single-org admin's org page is the Admin root (`admin/index.tsx`); the orgs list is loaded before it shows. */
-export function isOnlyOrg(queryClient: QueryClient, orgId: string): boolean {
-  const orgs = queryClient.getQueryData<OrgsResponse>(queryKeys.adminOrgs)?.orgs;
-  return orgs?.length === 1 && orgs[0]?.id === orgId;
+  router.dismissTo({ pathname: "/(tabs)/admin/[orgId]", params: { orgId } });
 }
 
 /**

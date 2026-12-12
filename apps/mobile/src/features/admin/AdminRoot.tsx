@@ -4,8 +4,6 @@ import { type ComponentRef, createRef, type RefObject, useRef } from "react";
 import { type ScrollView, View } from "react-native";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
-import { LeaguePage } from "@/features/admin/LeaguePage";
-import { OrgPage } from "@/features/admin/OrgPage";
 import { useAdminOrgs } from "@/features/admin/useAdminQueries";
 import { useAdminLeagues } from "@/features/admin/useLeagueQueries";
 import { LEAGUE } from "@/features/admin/wording";
@@ -127,10 +125,10 @@ function AdminList({
 }
 
 /**
- * Admin root (after the MFA gate), H3. Waits for both lists before drawing anything, so a single org's page never
- * flashes before a league arrives (R6). Exactly one league or org in total: that page is the root (focus: its name);
- * otherwise the sectioned list (focus: the title). `root` is false when it is a pushed page (`admin/orgs`), which has a native header and so
- * no status-bar spacer. Switching between the two never touches the navigation stack.
+ * Today's Admin list (after the MFA gate), H3: the page the Manage root's "Organizations and leagues" row opens (`admin/orgs`, a pushed
+ * page with a native header) for an admin whose check was not fresh. Waits for both lists before drawing anything (R6).
+ * 020: always the sectioned list, even for one org or league. Drawing that org's page here (as when it was the tab's root) put an org
+ * page under the route `orgs`, so a later `dismissTo [orgId]` (a deleted season, lost registrations access) stacked a second copy of it.
  */
 export function AdminRoot({ root = true }: { root?: boolean }) {
   const leagues = useAdminLeagues();
@@ -144,14 +142,6 @@ export function AdminRoot({ root = true }: { root?: boolean }) {
         <Placeholder />
       </Screen>
     );
-  }
-  const leagueList = leagues.data?.leagues ?? [];
-  const orgList = orgs.data?.orgs ?? [];
-  if (!leagues.isError && !orgs.isError && leagueList.length + orgList.length === 1) {
-    const league = leagueList[0];
-    if (league) return <LeaguePage leagueId={league.id} root={root} />;
-    const org = orgList[0];
-    if (org) return <OrgPage orgId={org.id} root={root} />;
   }
   return <AdminList leagues={leagues} orgs={orgs} root={root} />;
 }

@@ -1,0 +1,72 @@
+appId: com.example.sportsmgmt.e2e
+name: "[020 US2-AS1, FR-008, FR-009] a coach's team card on Manage opens the team's Schedule, Roster and Chat directly; Back returns to Manage"
+tags: [coach, schedules, chat]
+---
+# Covers: [US2-AS1, FR-008] each team card has Roster, Schedule and Chat buttons: Schedule opens the coach's team schedule page (`team-schedule-title`), Roster opens the team page at its Roster card (`coach-roster-heading`),
+#   Chat opens the team's room (`chat-room-title`); Back from each returns to the Manage root (`manage-title`).
+#   The Chat button shows only when the coach is in the room (GET /v1/chat/rooms): a head coach of a team is always in its room (012 seeds nothing for it: the room is the team and its coach, created by the first write),
+#   so it is asserted here, not conditional.
+# RUNNER: seed: as sched-011-us4-head-coach: Luis Ortega (EMAIL, a coach) is head coach and Kendra Price (harness) assistant of 3rd–4th Navy; Navy has practices P1 (day+2) and P2 (day+3) and a game G1 (day+4); Priya Ortega is the guardian of Ava Nguyen, on Navy.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 20000
+- runFlow:
+    file: _lib/open-teams.yaml
+- assertVisible:
+    id: manage-title
+- assertVisible:
+    id: manage-root
+# Schedule
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: "manage-team-schedule-.*"
+- tapOn:
+    id: "manage-team-schedule-.*"
+- extendedWaitUntil:
+    visible:
+      id: team-schedule-title
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: manage-title
+    timeout: 15000
+# Roster
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: "manage-team-roster-.*"
+- tapOn:
+    id: "manage-team-roster-.*"
+- extendedWaitUntil:
+    visible:
+      id: coach-roster-heading
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: manage-title
+    timeout: 15000
+# Chat
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: "manage-team-chat-.*"
+- tapOn:
+    id: "manage-team-chat-.*"
+- extendedWaitUntil:
+    visible:
+      id: chat-room-title
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: manage-title
+    timeout: 15000

@@ -1,4 +1,5 @@
 import type { CoachRoster } from "@sm/contracts";
+import type { ComponentRef, RefObject } from "react";
 import { View } from "react-native";
 import { Card, EmptyState, Heading, makeStyles, StackedText } from "@/ui";
 import { COACH_ROSTER, fullName, gradeAge } from "./wording";
@@ -14,9 +15,12 @@ const useStyles = makeStyles((t) => ({ row: { paddingVertical: t.space.xs } }));
 export function CoachRosterCard({
   roster,
   orgName,
+  headingRef,
 }: {
   roster: CoachRoster | null;
   orgName: string;
+  /** The card's heading, for a page opened at this card (020 FR-007). */
+  headingRef?: RefObject<unknown>;
 }) {
   const styles = useStyles();
   if (!roster) return null;
@@ -31,7 +35,11 @@ export function CoachRosterCard({
   }
   return (
     <Card testID="coach-roster-card">
-      <Heading level="heading" testID="coach-roster-heading">
+      <Heading
+        ref={headingRef as RefObject<ComponentRef<typeof Heading>> | undefined}
+        level="heading"
+        testID="coach-roster-heading"
+      >
         {COACH_ROSTER.heading(roster.players.length)}
       </Heading>
       {roster.players.length === 0 ? (

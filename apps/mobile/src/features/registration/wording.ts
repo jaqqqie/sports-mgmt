@@ -183,7 +183,11 @@ export const FORM = {
 
 /** The child page: the Seasons card, the confirmation banner and the withdraw dialog. */
 export const SEASONS = {
-  title: "Seasons",
+  /** 018: the child page's section (team first in each row). */
+  title: "Teams & seasons",
+  registered: "Registered",
+  none: "Not signed up for a season yet.",
+  seeScheduleSpoken: (team: string): string => `See schedule, ${team}`,
   banner: (child: string, season: string, org: string): string =>
     `${child} is registered for ${season} with ${org}.`,
   seasonLine: (season: string, org: string): string => `${season} · ${org}`,

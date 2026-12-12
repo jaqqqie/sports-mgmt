@@ -27,7 +27,7 @@ export const router = {
   dismissAll: () => record("dismissAll", null),
   canGoBack: () => true,
   canDismiss: () => true,
-  setParams: () => {},
+  setParams: (params: Record<string, string | undefined>) => void harness.setParams.push(params),
   prefetch: () => {},
 };
 

@@ -4,10 +4,12 @@ tags: [a11y, chat]
 ---
 # Covers: Principle XI: the Chat screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE): the list with a mention and a grey count, the room (a reply with a quote, an
 #   edited post, a removed post, a mention, a reaction chip), the composer at 940 characters ("60 left"), the long-press menu and room info. Screenshots are kept in the run's debug output for the manual contrast and clipping look.
+#   019: the header's bell mutes and unmutes in one tap; Reply under a post starts a reply; at the largest text on the iPhone SE (text capped at 2x) each
+#   walked post fits in the list: scrolling down until its Reply button shows, its sender's name is still on screen (US2 AS-2, release blocker 28).
 #   The recorded VoiceOver pass stays release blocker 28(b).
 # RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (EMAIL; head coach) and Kendra Price (harness; assistant) of Navy; Rob Brooks (harness)
-#   is the guardian of Ella Brooks, Tanya Brooks (harness) the second guardian, Carlos Garza (harness) of Mateo Garza, all on Navy. The room has Rob's question (OTHERS_POST), Carlos's edited offer, Luis's quoted reply with a 👍 from Rob,
-#   Kendra's post mentioning Luis and Tanya's removed post. LONG_TEXT is 940 characters of ordinary words.
+#   is the guardian of Ella Brooks, Tanya Brooks (harness) the second guardian, Carlos Garza (harness) of Mateo Garza, all on Navy. The room has Rob's question (OTHERS_POST), Carlos's edited offer (EDITED_POST), Luis's quoted reply with a 👍 from Rob (REPLY_POST),
+#   Kendra's post mentioning Luis (MENTION_POST) and Tanya's removed post. LONG_TEXT is 940 characters of ordinary words.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
     file: _lib/start-signed-in.yaml
@@ -27,6 +29,21 @@ tags: [a11y, chat]
       id: chat-posts
     timeout: 15000
 - takeScreenshot: a11y-chat-room
+# 019: the bell mutes and unmutes the room in one tap (its spoken name carries the state)
+- tapOn:
+    id: chat-room-mute
+- extendedWaitUntil:
+    visible:
+      id: chat-room-mute
+      text: "Notifications muted"
+    timeout: 10000
+- tapOn:
+    id: chat-room-mute
+- extendedWaitUntil:
+    visible:
+      id: chat-room-mute
+      text: "Notifications on"
+    timeout: 10000
 # the menu on another adult's post
 - scrollUntilVisible:
     direction: UP
@@ -42,19 +59,87 @@ tags: [a11y, chat]
     timeout: 10000
 - takeScreenshot: a11y-chat-menu
 # At the largest text the menu is taller than the sheet and scrolls; at the normal size it fits and a swipe would land on the dimmed area and close it.
+# 019: scroll to Close, the sheet's last item (at the largest text on the SE, Report showed while Close stayed below the fold).
 - runFlow:
     when:
       notVisible:
-        id: chat-menu-report
+        id: chat-menu-close
     commands:
       - scrollUntilVisible:
           centerElement: false
           timeout: 60000
           speed: 90
           element:
-            id: chat-menu-report
+            id: chat-menu-close
 - tapOn:
     id: chat-menu-close
+# 019 US2 AS-2: each walked post fits in the list. Scrolling down, a post's Reply button (its last line) comes into view at the bottom; its
+# sender's name, at the post's top, must still be on screen below the room's header (Maestro counts an element behind the header as visible,
+# so `below` pins it to the list). The removed post has no Reply and is not walked.
+- scrollUntilVisible:
+    direction: DOWN
+    centerElement: false
+    timeout: 60000
+    speed: 40
+    element:
+      id: chat-reply-${OTHERS_POST}
+- assertVisible:
+    id: chat-sender-${OTHERS_POST}
+    below:
+      id: chat-room-subtitle
+- scrollUntilVisible:
+    direction: DOWN
+    centerElement: false
+    timeout: 60000
+    speed: 40
+    element:
+      id: chat-reply-${EDITED_POST}
+- assertVisible:
+    id: chat-sender-${EDITED_POST}
+    below:
+      id: chat-room-subtitle
+- scrollUntilVisible:
+    direction: DOWN
+    centerElement: false
+    timeout: 60000
+    speed: 40
+    element:
+      id: chat-reply-${REPLY_POST}
+- assertVisible:
+    id: chat-sender-${REPLY_POST}
+    below:
+      id: chat-room-subtitle
+- scrollUntilVisible:
+    direction: DOWN
+    centerElement: false
+    timeout: 60000
+    speed: 40
+    element:
+      id: chat-reply-${MENTION_POST}
+- assertVisible:
+    id: chat-sender-${MENTION_POST}
+    below:
+      id: chat-room-subtitle
+- takeScreenshot: a11y-chat-room-reply-fits
+# Reply under the post starts a reply; Stop replying ends it. The button is first brought to the list's middle: at the list's bottom edge a
+# tap can land on the composer below it (seen on the xxxl SE pass).
+- scrollUntilVisible:
+    direction: UP
+    centerElement: true
+    timeout: 60000
+    speed: 40
+    element:
+      id: chat-reply-${OTHERS_POST}
+- tapOn:
+    id: chat-reply-${OTHERS_POST}
+- extendedWaitUntil:
+    visible:
+      id: chat-reply-bar
+    timeout: 10000
+- tapOn:
+    id: chat-reply-cancel
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
 # the composer near the limit
 - tapOn:
     id: chat-composer

@@ -67,10 +67,9 @@ export const TEAM_PAGE = {
     child ? `${child} · ${org} · ${season}` : `${org} · ${season}`,
 } as const;
 
+/** The child page's per-team link to its schedule (011's Next box; 018 keeps only the link, the Next up card shows the event). */
 export const NEXT_BOX = {
-  heading: "Next",
   seeSchedule: "See schedule",
-  empty: "Nothing on the schedule yet.",
 } as const;
 
 export const EVENT = {

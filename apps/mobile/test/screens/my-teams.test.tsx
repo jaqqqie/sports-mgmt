@@ -1,11 +1,12 @@
 /**
- * T012 [US3] My teams (the Manage root for a coach; `MyTeams` in `@/features/coach/MyTeams`, drawn by `@/app/(tabs)/admin/index` once `me` says teams: manage-root.test.tsx).
+ * T012 [US3] My teams (020: the My teams part of the Manage root, `MyTeamsSection` in `@/features/manage`, rendered here through the root
+ * `@/app/(tabs)/admin/index`; the cards' quick actions are manage-root.test.tsx's).
  * US3-1 (grouped by org, the org name shown only when there are several; then by season with its status "Upcoming" /
  * "In season"; each team row shows the team, the coach's position and the other coaches "Head coach · with Kendra
  * Price"), US3-2 (an admin who coaches sees only the teams they coach: the page reads only the caller's teams), US3-3
  * (a row opens the coach team page), US3-4 (the empty state "You're not on a team right now. An admin of Boerne Youth
  * Chargers can add you to one."; the "You stepped down from 3rd–4th Navy." notice), SC-003, FR-009, navigation contract
- * (focus the "My teams" heading; focus returns to the team row that was opened, or to the notice when showing),
+ * (020: focus the root's "Manage" heading; focus returns to the team row that was opened, or to the notice when showing),
  * FR-023, SC-008.
  * Ids (plan Appendix A): my-teams-heading (focus), my-teams-org-heading, my-teams-season-heading (text "<season> ·
  * <status>"), my-teams-row (text "<team>, <caption>"), my-teams-empty, my-teams-notice.
@@ -17,7 +18,7 @@
 import { describe, expect, it } from "@jest/globals";
 import type { MeResponse, MyTeamsResponse } from "@sm/contracts";
 import { act, userEvent } from "@testing-library/react-native";
-import { MyTeams } from "@/features/coach/MyTeams";
+import Manage from "@/app/(tabs)/admin/index";
 import { postTeamsNotice } from "@/features/coach/teamsNotice";
 import type { RenderedApp } from "../_helpers";
 import { allText, itIsAccessibleLargest, newApi, textOf } from "../_support";
@@ -129,16 +130,16 @@ const world = (teams: MyTeamsResponse, count = 2) => ({
   coach: { teams, details: {} },
 });
 const open = (teams: MyTeamsResponse = ONE_ORG, extra: Record<string, unknown> = {}) =>
-  renderApp(<MyTeams />, { api: newApi(world(teams)), ...extra });
+  renderApp(<Manage />, { api: newApi(world(teams)), ...extra });
 const texts = (r: RenderedApp, id: string) =>
   r.view.queryAllByTestId(id).map((n) => textOf(n).trim());
 
 describe("[US3-1] the Teams root", () => {
-  it("[FR-023] focuses the 'My teams' heading", async () => {
+  it("[FR-023] [020] focuses the root's 'Manage' heading; 'My teams' heads its part", async () => {
     const r = await open();
-    expect(r.focus.testID()).toBe("my-teams-heading");
+    expect(r.focus.testID()).toBe("manage-title");
     expect(textOf(r.byTestId("my-teams-heading"))).toBe("My teams");
-    expect(r.focus.history()).toEqual(["my-teams-heading"]);
+    expect(r.focus.history()).toEqual(["manage-title"]);
   });
 
   it("[US3-1] with one org there is no org heading; the season shows its status; rows show position and co-coaches", async () => {
@@ -240,7 +241,7 @@ describe("[nav] return focus and refresh", () => {
   it("a failed load shows 001's banner instead of an empty list", async () => {
     const api = newApi(world(ONE_ORG));
     api.setOffline(true);
-    const r = await renderApp(<MyTeams />, { api });
+    const r = await renderApp(<Manage />, { api });
     expect(r.queryByTestId("banner")).not.toBeNull();
   });
 });

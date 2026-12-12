@@ -55,11 +55,12 @@ export function useLeagueQueryFailure(error: unknown, leagueId?: string): void {
   }, [error, onFailure]);
 }
 
-/** The caller's leagues (`GET /v1/admin/leagues`). */
-export function useAdminLeagues() {
+/** The caller's leagues (`GET /v1/admin/leagues`). `enabled`: the Manage root reads it only once the check is fresh (020). */
+export function useAdminLeagues(options: { enabled?: boolean } = {}) {
   const query = useQuery({
     queryKey: queryKeys.adminLeagues,
     queryFn: adminApi.leagues,
+    enabled: options.enabled ?? true,
     retry: retryTransient,
   });
   useLeagueQueryFailure(query.error);

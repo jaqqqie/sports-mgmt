@@ -63,6 +63,9 @@ export const FamilyEvent = ScheduleEvent.extend({
   orgToday: IsoDate,
   /** The caller's children on the team, by display name; at least one. */
   children: z.array(z.strictObject({ id: Uuid, name: z.string() })).min(1),
+  /** 017 (FR-008): the start and end instants, computed on the server from the org's wall times (ADR 0013); for the phone calendar. */
+  startsAt: IsoDateTime,
+  endsAt: IsoDateTime,
 });
 export type FamilyEvent = z.infer<typeof FamilyEvent>;
 

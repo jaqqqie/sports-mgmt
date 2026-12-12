@@ -1,102 +1,51 @@
 import type { ChildDetail } from "@sm/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Stack, useFocusEffect, useRouter, useScrollToTop } from "expo-router";
-import { type ComponentRef, type RefObject, useCallback, useRef, useState } from "react";
+import { type ComponentRef, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { type ScrollView, View } from "react-native";
-import { useFocusWhenReady } from "@/a11y/focus";
+import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
-import { ActivityList } from "@/features/children/ActivityList";
+import { useSession } from "@/auth/session";
+import { useChatRooms } from "@/features/chat/useChatRooms";
+import { ChildHeader } from "@/features/children/ChildHeader";
+import { ChildNextCard, ChildQuickActions, type Go } from "@/features/children/ChildNextCard";
+import { ChildSignUps, useChildSignUps } from "@/features/children/ChildSignUps";
+import { ChildSwitcher } from "@/features/children/ChildSwitcher";
 import { useChild } from "@/features/children/useChild";
-import { LoadError, retryTransient } from "@/features/common/errors";
-import { formatDate, initialsOf } from "@/features/common/format";
+import { CHILD_PAGE } from "@/features/children/wording";
+import { LoadError } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
 import { GuardianList } from "@/features/guardians/GuardianList";
-import { LeaveAction } from "@/features/guardians/LeaveAction";
 import { useOriginBack } from "@/features/notices/useOriginBack";
 import { SeasonsCard } from "@/features/registration/SeasonsCard";
 import { useChildRegistrations } from "@/features/registration/useRegistrationQueries";
 import { SEASONS } from "@/features/registration/wording";
-import {
-  Avatar,
-  Button,
-  Card,
-  EmptyState,
-  Heading,
-  makeStyles,
-  Placeholder,
-  Screen,
-  Text,
-} from "@/ui";
+import { useChildSchedules } from "@/features/schedules/NextBox";
+import { Button, Card, Heading, makeStyles, Placeholder, Row, Screen, Text } from "@/ui";
 
-const ACTIVITY_PREVIEW = 5;
+const useStyles = makeStyles((t) => ({ section: { gap: t.space.md } }));
 
-const useStyles = makeStyles((t) => ({
-  header: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.md },
-  headerText: { flex: 1, gap: t.space.xs },
-  section: { gap: t.space.md },
-  detail: { gap: t.space.xs },
-}));
-
-function Detail({ label, value }: { label: string; value: string }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.detail} accessible accessibilityLabel={`${label}: ${value}`}>
-      <Text variant="caption" tone="muted" importantForAccessibility="no">
-        {label}
-      </Text>
-      <Text importantForAccessibility="no">{value}</Text>
-    </View>
-  );
-}
-
-function ChildActivitySection({ child }: { child: ChildDetail }) {
-  const styles = useStyles();
-  const router = useRouter();
-  const activity = useQuery({
-    queryKey: queryKeys.childActivity(child.id),
-    queryFn: () => api.childActivity(child.id),
-    retry: retryTransient,
-  });
-  const items = activity.data?.items.slice(0, ACTIVITY_PREVIEW) ?? [];
-  return (
-    <View style={styles.section} testID="child-activity-section">
-      <Heading level="heading">Activity</Heading>
-      {activity.isError ? (
-        <LoadError error={activity.error} onRetry={() => void activity.refetch()} />
-      ) : null}
-      {activity.isPending ? <Placeholder /> : null}
-      {activity.isSuccess && items.length === 0 ? (
-        <EmptyState
-          testID="child-activity-empty"
-          title="Nothing has changed yet."
-          body="Changes made here show up in this list."
-        />
-      ) : null}
-      <ActivityList items={items} childName={child.firstName} />
-      {items.length > 0 ? (
-        <Button
-          variant="secondary"
-          label="See all activity"
-          testID="child-activity-see-all"
-          onPress={() =>
-            router.push({
-              pathname: "/(tabs)/kids/[childId]/activity",
-              params: { childId: child.id },
-            })
-          }
-        />
-      ) : null}
-    </View>
-  );
-}
-
+/**
+ * The child page's parts, in order (018 FR-001): the after-Register line (when due), the switcher, the header, Next up and the quick
+ * actions, Teams & seasons with the open sign-ups, Guardians, More options. Remounted per child (the switcher swaps the child in place).
+ */
 function Profile({ child }: { child: ChildDetail }) {
   const styles = useStyles();
   const router = useRouter();
+  const session = useSession();
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
   const bannerRef = useRef<ComponentRef<typeof Text>>(null);
+  const editRef = useRef<ComponentRef<typeof Button>>(null);
+  const moreRef = useRef<ComponentRef<typeof Button>>(null);
+  // Back from a page opened here focuses the control that opened it; pages that don't remember one leave focus alone (001 FR-031).
+  const noFallback = useRef<unknown>(null);
+  const remember = useReturnFocus(noFallback as RefObject<unknown>);
+  const go: Go = (opener, href) => {
+    remember(opener);
+    router.push(href as never);
+  };
   // 009: right after Register the page opens with `registered=<id>`: the confirmation line (from the child's registrations, matched by
   // id) is shown and takes focus when it arrives. It is shown for this visit only: leaving the page drops it.
   const registeredParam = useStringParam("registered");
@@ -107,7 +56,17 @@ function Profile({ child }: { child: ChildDetail }) {
     bannerFor === "" ? undefined : registrations.data?.items.find((i) => i.id === bannerFor);
   useFocusWhenReady(headingRef, true);
   useFocusWhenReady(bannerRef, confirmed !== undefined);
-  const fullName = `${child.firstName} ${child.lastName}`;
+
+  const kids = useQuery({
+    queryKey: queryKeys.children,
+    queryFn: api.listChildren,
+    enabled: session.status === "signedIn",
+  });
+  const schedules = useChildSchedules(child.id);
+  const rooms = useChatRooms();
+  const inRoom = (teamId: string) => rooms.data?.active.some((r) => r.teamId === teamId) ?? false;
+  const signUps = useChildSignUps(child.id);
+
   const managing = child.myRole === "managing";
   const atLimit = managing && !child.can.invite;
   const id = child.id;
@@ -121,35 +80,41 @@ function Profile({ child }: { child: ChildDetail }) {
           </Text>
         </Card>
       ) : null}
-      <View style={styles.header}>
-        <Avatar initials={initialsOf(fullName)} label={fullName} />
-        <View style={styles.headerText}>
-          <Heading ref={headingRef} testID="child-heading">
-            {fullName}
-          </Heading>
-          {child.preferredName ? <Text tone="muted">Goes by {child.preferredName}</Text> : null}
-        </View>
-      </View>
-
-      <Card>
-        <Detail label="First name" value={child.firstName} />
-        <Detail label="Last name" value={child.lastName} />
-        {child.preferredName ? <Detail label="Preferred name" value={child.preferredName} /> : null}
-        <Detail label="Date of birth" value={formatDate(child.dateOfBirth)} />
-      </Card>
-      <Button
-        variant="secondary"
-        label="Edit details"
-        testID="child-edit"
-        onPress={() =>
-          router.push({ pathname: "/(tabs)/kids/[childId]/edit", params: { childId: id } })
+      <ChildSwitcher
+        kids={kids.data?.children ?? []}
+        current={id}
+        onSwitch={(next) => router.setParams({ childId: next, registered: "" })}
+        onAdd={() => router.push("/(tabs)/kids/add")}
+      />
+      <ChildHeader
+        child={child}
+        headingRef={headingRef}
+        editRef={editRef}
+        onEdit={() =>
+          go(editRef, { pathname: "/(tabs)/kids/[childId]/edit", params: { childId: id } })
         }
       />
 
+      <ChildNextCard childId={id} schedules={schedules} go={go} />
+      <ChildQuickActions childId={id} schedules={schedules} inRoom={inRoom} go={go} />
+
       <SeasonsCard
         child={child}
-        items={registrations.data?.items ?? []}
-        fallbackRef={headingRef as RefObject<unknown>}
+        registrations={registrations}
+        afterCount={signUps.length}
+        after={
+          <ChildSignUps
+            items={signUps}
+            childId={id}
+            onOpen={(opener, code) =>
+              go(opener, { pathname: "/(tabs)/kids/sign-up", params: { c: code } })
+            }
+          />
+        }
+        teamIdFor={(registrationId) =>
+          schedules.data?.items.find((x) => x.registrationId === registrationId)?.team.id
+        }
+        openSchedule={go}
       />
 
       <View style={styles.section}>
@@ -196,13 +161,19 @@ function Profile({ child }: { child: ChildDetail }) {
         ) : null}
       </View>
 
-      <ChildActivitySection child={child} />
-      <LeaveAction child={child} />
+      <Row
+        ref={moreRef}
+        title={CHILD_PAGE.more}
+        testID="child-more"
+        onPress={() =>
+          go(moreRef, { pathname: "/(tabs)/kids/[childId]/more", params: { childId: id } })
+        }
+      />
     </>
   );
 }
 
-/** Child profile (US2, FR-019, FR-020, FR-027): details, guardians and open invites, activity, leave. */
+/** Child profile (001 US2, 009, 011, 018): the child's page in the Family tab. */
 export default function ChildProfile() {
   const childId = useStringParam("childId");
   const originBack = useOriginBack(childId);
@@ -210,15 +181,22 @@ export default function ChildProfile() {
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(scrollRef);
   useRefreshOnFocus(child.refetch);
+  // The switcher swaps the child in place (018 D3): the new child's page starts at the top.
+  const shown = useRef(childId);
+  useEffect(() => {
+    if (shown.current === childId) return;
+    shown.current = childId;
+    scrollRef.current?.scrollTo?.({ y: 0, animated: false });
+  }, [childId]);
 
   return (
     <Screen scroll scrollRef={scrollRef}>
-      <Stack.Screen options={{ title: "Child profile", ...originBack }} />
+      <Stack.Screen options={{ title: CHILD_PAGE.title, ...originBack }} />
       {child.isError ? (
         <LoadError error={child.error} onRetry={() => void child.refetch()} />
       ) : null}
       {child.isPending ? <Placeholder /> : null}
-      {child.data ? <Profile child={child.data} /> : null}
+      {child.data ? <Profile key={child.data.id} child={child.data} /> : null}
     </Screen>
   );
 }

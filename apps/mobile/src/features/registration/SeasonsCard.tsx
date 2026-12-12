@@ -1,80 +1,106 @@
 import type { ChildDetail, ChildRegistration } from "@sm/contracts";
 import { useQueryClient } from "@tanstack/react-query";
-import { type ComponentRef, createRef, type RefObject, useRef, useState } from "react";
+import {
+  type ComponentRef,
+  createRef,
+  type ReactNode,
+  type RefObject,
+  useRef,
+  useState,
+} from "react";
 import { View } from "react-native";
 import { focusNode } from "@/a11y/focus";
+import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
-import { NextBox, useChildSchedules } from "@/features/schedules/NextBox";
-import { Button, Card, Heading, makeStyles, Text } from "@/ui";
+import { LoadError } from "@/features/common/errors";
+import { where } from "@/features/schedules/routes";
+import { NEXT_BOX } from "@/features/schedules/wording";
+import { Button, Card, Heading, makeStyles, Placeholder, StatusLabel, Text } from "@/ui";
+import type { useChildRegistrations } from "./useRegistrationQueries";
 import { WithdrawDialog } from "./WithdrawDialog";
 import { SEASONS } from "./wording";
 
-const useStyles = makeStyles((t) => ({ row: { gap: t.space.xs }, rows: { gap: t.space.md } }));
-
-/** The Next box of a row, from the child's schedules answer by `registrationId` (no item, no box). */
-function NextBoxFor({
-  childId,
-  registrationId,
-  schedules,
-}: {
-  childId: string;
-  registrationId: string;
-  schedules: ReturnType<typeof useChildSchedules>;
-}) {
-  const item = schedules?.items.find((x) => x.registrationId === registrationId);
-  return item ? <NextBox childId={childId} item={item} /> : null;
-}
+const useStyles = makeStyles((t) => ({
+  row: { gap: t.space.xs },
+  rows: { gap: t.space.md },
+  season: {
+    flexDirection: "row" as const,
+    flexWrap: "wrap" as const,
+    alignItems: "center" as const,
+    gap: t.space.sm,
+  },
+}));
 
 type ButtonRef = RefObject<ComponentRef<typeof Button> | null>;
 
 /**
- * The Seasons card on the child page (G2; FR-016): each active registration, newest season first: season and org, the division
- * or "Needs a division", who registered and when, the team and its coaches by name (010) or "Team not assigned yet", and Withdraw until the season's start date (the API's
- * `can.withdraw`), then "To withdraw, ask <org>.". Withdraw asks first (focus: the question); Cancel returns focus to the button,
- * and a withdrawal refetches and focuses the card's heading (the page's heading when no card is left). 011: a row with a team also holds its Next box.
+ * Teams & seasons on the child page (009 FR-016, 010, 018 FR-006/007): each active registration, newest season first, led by the
+ * team's name (or "Team not assigned yet"), then season and org with a "Registered" label, the division or "Needs a division", the
+ * coaches by name, who registered and when, See schedule when there is a team, and Withdraw until the season's start date (the API's
+ * `can.withdraw`), then "To withdraw, ask <org>.". Then `after` (the open sign-ups naming this child, 018 FR-007). With neither:
+ * "Not signed up for a season yet.". Withdraw asks first (focus: the question); Cancel returns focus to the button, and a withdrawal
+ * refetches and focuses the card's heading.
  */
 export function SeasonsCard({
   child,
-  items,
-  fallbackRef,
+  registrations,
+  after,
+  afterCount,
+  teamIdFor,
+  openSchedule,
 }: {
   child: ChildDetail;
-  items: readonly ChildRegistration[];
-  /** Focus lands here when the last registration has gone and with it the card. */
-  fallbackRef: RefObject<unknown>;
+  registrations: ReturnType<typeof useChildRegistrations>;
+  /** Rows after the registrations (the open sign-ups), and how many there are. */
+  after?: ReactNode;
+  afterCount: number;
+  /**
+   * The team id of a registration, from the child's schedules read (`registrationId`): registrations carry the team's name only.
+   * Undefined (no item, or the read failed): no See schedule link, as 011's Next box.
+   */
+  teamIdFor: (registrationId: string) => string | undefined;
+  /** Opens a team's schedule, remembering the link that opened it (the page returns focus to it on Back). */
+  openSchedule: (opener: RefObject<unknown>, href: ReturnType<typeof where.schedule>) => void;
 }) {
   const styles = useStyles();
   const queryClient = useQueryClient();
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
   const buttons = useRef(new Map<string, ButtonRef>());
   const [asking, setAsking] = useState<ChildRegistration | null>(null);
-  const schedules = useChildSchedules(child.id);
-  const buttonRef = (id: string): ButtonRef => {
-    let ref = buttons.current.get(id);
+  const buttonRef = (key: string): ButtonRef => {
+    let ref = buttons.current.get(key);
     if (!ref) {
       ref = createRef();
-      buttons.current.set(id, ref);
+      buttons.current.set(key, ref);
     }
     return ref;
   };
-  if (items.length === 0 && asking === null) return null;
+  // A 404 (no longer my child) is the query client's to handle: no card.
+  if (registrations.isError && isApiError(registrations.error, "not_found")) return null;
+  const items = registrations.data?.items ?? [];
   const name = child.firstName;
   return (
     <Card testID="child-seasons-card">
       <Heading ref={headingRef} level="heading" testID="child-seasons-heading">
         {SEASONS.title}
       </Heading>
+      {registrations.isError ? (
+        <LoadError error={registrations.error} onRetry={() => void registrations.refetch()} />
+      ) : null}
+      {registrations.isPending && registrations.fetchStatus !== "idle" ? (
+        <Placeholder rows={1} />
+      ) : null}
       <View style={styles.rows}>
         {items.map((i) => (
           <View key={i.id} testID="child-season-row" style={styles.row}>
-            <Text variant="label">{SEASONS.seasonLine(i.seasonName, i.orgName)}</Text>
+            <Text variant="label" testID="child-season-team">
+              {i.team ? i.team.name : SEASONS.noTeam}
+            </Text>
+            <View style={styles.season}>
+              <Text>{SEASONS.seasonLine(i.seasonName, i.orgName)}</Text>
+              <StatusLabel tone="positive" text={SEASONS.registered} />
+            </View>
             <Text testID="child-season-division">{i.division?.name ?? SEASONS.needsDivision}</Text>
-            <Text tone="muted" testID="child-season-by">
-              {SEASONS.by(i.registeredBy.name, i.registeredBy.isMe, i.registeredAt)}
-            </Text>
-            <Text tone="muted" testID="child-season-team">
-              {i.team ? SEASONS.team(i.team.name) : SEASONS.noTeam}
-            </Text>
             {(i.team?.staffGroups ?? [])
               .filter((g) => g.people.length > 0)
               .map((g) => (
@@ -82,8 +108,25 @@ export function SeasonsCard({
                   {SEASONS.staff(g)}
                 </Text>
               ))}
-            {i.team ? (
-              <NextBoxFor childId={child.id} registrationId={i.id} schedules={schedules} />
+            <Text tone="muted" testID="child-season-by">
+              {SEASONS.by(i.registeredBy.name, i.registeredBy.isMe, i.registeredAt)}
+            </Text>
+            {i.team && teamIdFor(i.id) ? (
+              <Button
+                ref={buttonRef(`schedule-${i.id}`)}
+                variant="secondary"
+                label={NEXT_BOX.seeSchedule}
+                accessibilityLabel={SEASONS.seeScheduleSpoken(i.team.name)}
+                testID="next-see-schedule"
+                onPress={() => {
+                  const teamId = teamIdFor(i.id);
+                  if (!teamId) return;
+                  openSchedule(
+                    buttonRef(`schedule-${i.id}`),
+                    where.schedule({ kind: "guardian", childId: child.id, teamId }),
+                  );
+                }}
+              />
             ) : null}
             {i.can.withdraw ? (
               <Button
@@ -99,6 +142,12 @@ export function SeasonsCard({
             )}
           </View>
         ))}
+        {after}
+        {registrations.isSuccess && items.length === 0 && afterCount === 0 ? (
+          <Text tone="muted" testID="child-seasons-none">
+            {SEASONS.none}
+          </Text>
+        ) : null}
       </View>
       <WithdrawDialog
         childId={child.id}
@@ -113,10 +162,9 @@ export function SeasonsCard({
           setAsking(null);
           await queryClient.invalidateQueries({ queryKey: queryKeys.childRegistrations(child.id) });
           await queryClient.invalidateQueries({ queryKey: queryKeys.childActivity(child.id) });
-          const left =
-            queryClient.getQueryData<{ items: unknown[] }>(queryKeys.childRegistrations(child.id))
-              ?.items.length ?? 0;
-          focusNode(left > 0 ? headingRef.current : fallbackRef.current);
+          // 018: a season still open for sign-up comes back as a Sign up row.
+          await queryClient.invalidateQueries({ queryKey: queryKeys.needsYou });
+          focusNode(headingRef.current);
         }}
         onChanged={() =>
           void queryClient.invalidateQueries({ queryKey: queryKeys.childRegistrations(child.id) })

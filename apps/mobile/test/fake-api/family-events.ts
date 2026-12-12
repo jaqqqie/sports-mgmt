@@ -47,6 +47,27 @@ const cursorKey = (c: string): string | null => {
   }
 };
 
+/** The nth Sunday of a month (UTC date arithmetic only). */
+const nthSunday = (y: number, m: number, n: number): number => {
+  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  return 1 + ((7 - first) % 7) + (n - 1) * 7;
+};
+/** America/Chicago's offset on a date (US rule: daylight time from the 2nd Sunday of March to the 1st Sunday of November). */
+function chicagoOffset(date: string): string {
+  const [y = 1970, m = 1, d = 1] = date.split("-").map(Number);
+  const md = m * 100 + d;
+  const dst = md >= 300 + nthSunday(y, 3, 2) && md < 1100 + nthSunday(y, 11, 1);
+  return dst ? "-05:00" : "-06:00";
+}
+/** 017 (FR-008): the instants the service computes from the org's wall times (every org is America/Chicago, ADR 0013). */
+const instant = (date: string, time: string): string =>
+  new Date(`${date}T${time}:00${chicagoOffset(date)}`).toISOString();
+const withInstants = (e: FamilyEventRow) => ({
+  ...e,
+  startsAt: instant(e.date, e.startTime),
+  endsAt: instant(e.date, e.endTime),
+});
+
 export function installFamilyEvents(t: RouteTable): void {
   t.route("GET", "/v1/family/events", ({ world, query }) => {
     const limitText = query.get("limit");
@@ -64,7 +85,7 @@ export function installFamilyEvents(t: RouteTable): void {
     const page = rest.slice(0, size);
     const last = page.at(-1);
     return ok({
-      items: page,
+      items: page.map(withInstants),
       nextCursor: rest.length > size && last ? cursorFor(last) : null,
     });
   });

@@ -1,11 +1,12 @@
 appId: com.example.sportsmgmt.e2e
-name: "[nav, 015] switching tabs keeps each tab's stack and scroll: Family -> child profile scrolled -> Home bell -> Activity -> Family -> Home"
+name: "[nav, 015, 018] switching tabs keeps each tab's stack and scroll: Family -> child -> More options -> Activity scrolled -> Home bell -> Activity -> Family -> Home"
 tags: [navigation]
 ---
-# Journey (015 FR-014): Family (child scrolled), Home's Activity, back to Family (same place), back to Home (Activity still open over Home).
+# Journey (015 FR-014): Family (the child's Activity, scrolled), Home's Activity, back to Family (same place), back to Home (Activity still open over Home).
+#   018: the child page lost its Activity preview (now More options › Activity), so the scrolled page in the Family stack is the child's Activity page.
 #   Moved to component tests: the tab bar's behaviour on a press is tab-bar-015.test.tsx and scroll-and-repress.test.tsx; the Activity page is activity.test.tsx.
 # RUNNER: same seed as nav-01: Alice (EMAIL, managing) and Bob (guardian) of child Sam Rivera; Bob edits Sam 15 times, so the
-# child profile has enough activity to scroll on the small phone. (Bob's edits rename Sam, so the child is opened by row id.)
+# child's Activity page has enough entries to scroll on the small phone. (Bob's edits rename Sam, so the child is opened by row id.)
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
     file: _lib/start-signed-in.yaml
@@ -23,15 +24,28 @@ tags: [navigation]
     visible:
       id: child-heading
     timeout: 10000
-# scroll the profile down until the heading is off screen (the "See all" link is part of the activity preview)
 - scrollUntilVisible:
     centerElement: true
-    timeout: 60000
-    speed: 90
     element:
-      id: child-activity-see-all
+      id: child-more
+- tapOn:
+    id: child-more
+- extendedWaitUntil:
+    visible:
+      id: child-more-activity
+    timeout: 10000
+- tapOn:
+    id: child-more-activity
+- extendedWaitUntil:
+    visible:
+      id: child-activity-title
+    timeout: 10000
+# scroll the Activity page down until its heading is off screen (16 entries: taller than any phone; iPhone pass only)
+- scroll
+- scroll
+- scroll
 - assertNotVisible:
-    id: child-heading
+    id: child-activity-title
 # another tab, and its own root
 - tapOn:
     id: tab-home
@@ -42,16 +56,16 @@ tags: [navigation]
       id: activity-title
     timeout: 10000
 - assertNotVisible:
-    id: child-heading
-# back to Kids: the same child profile at the same scroll position (not the Kids list, not the top of the profile)
+    id: child-activity-title
+# back to Family: the same Activity page at the same scroll position (not the Kids list, not the top of the page)
 - tapOn:
     id: tab-family
 - extendedWaitUntil:
     visible:
-      id: child-activity-see-all
+      id: activity-item-.*
     timeout: 10000
 - assertNotVisible:
-    id: child-heading
+    id: child-activity-title
 - assertNotVisible:
     id: kids-title
 # Home's stack was kept too: Activity is still open over Home, not the Home root

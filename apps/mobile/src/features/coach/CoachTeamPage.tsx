@@ -1,14 +1,15 @@
 import type { CoachTeamDetail } from "@sm/contracts";
 import { divisionSummary, formatDateRange } from "@sm/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useRouter, useScrollToTop } from "expo-router";
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { type ScrollView, View } from "react-native";
 import { announce } from "@/a11y/announce";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { ActionError, isNotFound, LoadError } from "@/features/common/errors";
+import { useOpenAtSection } from "@/features/manage/section";
 import { CoachRosterCard } from "@/features/rosters/CoachRosterCard";
 import { ScheduleCard } from "@/features/schedules/ScheduleCard";
 import { Button, Card, ConfirmDialog, Heading, makeStyles, Placeholder, Screen, Text } from "@/ui";
@@ -35,7 +36,14 @@ const useStyles = makeStyles((t) => ({
  * A 404 (an admin removed them, the team ended or was archived) reads the Teams list to pick the message, posts it to the
  * Teams root and goes there with `dismissTo` (spec Navigation).
  */
-export function CoachTeamPage({ teamId }: { teamId: string }) {
+export function CoachTeamPage({
+  teamId,
+  section,
+}: {
+  teamId: string;
+  /** 020 FR-007: opened at the Roster card (a team card's Roster on the Manage root): scrolled there, focus on its heading. */
+  section?: "roster" | undefined;
+}) {
   const styles = useStyles();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -46,7 +54,11 @@ export function CoachTeamPage({ teamId }: { teamId: string }) {
   const leaving = useRef(false);
   const [confirming, setConfirming] = useState(false);
   const [conflicted, setConflicted] = useState(false);
-  useFocusWhenReady(headingRef, detail !== undefined);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const atRoster = section === "roster" && detail?.roster != null;
+  useFocusWhenReady(headingRef, detail !== undefined && !atRoster);
+  const roster = useOpenAtSection(scrollRef, atRoster);
+  useScrollToTop(scrollRef);
   // 011: after Add practice or an event the Schedule card's heading (or the row) takes focus back; else the page heading.
   const remember = useReturnFocus(headingRef);
 
@@ -123,7 +135,7 @@ export function CoachTeamPage({ teamId }: { teamId: string }) {
   const actionError = isApiError(raw, "edit_conflict") || isNotFound(raw) ? null : raw;
 
   return (
-    <Screen scroll>
+    <Screen scroll scrollRef={scrollRef}>
       <Stack.Screen options={{ title: detail?.team.name ?? "" }} />
       {team.isError && !isNotFound(team.error) ? (
         <LoadError error={team.error} onRetry={() => void team.refetch()} />
@@ -169,7 +181,13 @@ export function CoachTeamPage({ teamId }: { teamId: string }) {
             ))}
           </Card>
           <ScheduleCard scope={{ kind: "teams", teamId }} remember={remember} />
-          <CoachRosterCard roster={detail.roster} orgName={detail.org.name} />
+          <View onLayout={roster.onLayout}>
+            <CoachRosterCard
+              roster={detail.roster}
+              orgName={detail.org.name}
+              headingRef={roster.headingRef}
+            />
+          </View>
           <ActionError
             error={actionError}
             testID="coach-team-error"

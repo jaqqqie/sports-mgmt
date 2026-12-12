@@ -54,6 +54,16 @@ tags: [a11y, auth, kids]
 - assertVisible:
     id: tab-family
 - takeScreenshot: a11y-schedule
+# the Month view (017): the grid must keep 7 columns at the largest text (SC-005)
+- tapOn:
+    id: schedule-mode-month
+- extendedWaitUntil:
+    visible:
+      id: schedule-month-title
+    timeout: 10000
+- takeScreenshot: a11y-schedule-month
+- tapOn:
+    id: schedule-mode-list
 - tapOn:
     id: tab-family
 - extendedWaitUntil:
