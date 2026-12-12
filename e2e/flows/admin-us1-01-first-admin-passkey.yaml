@@ -89,7 +89,7 @@ tags: [admin, admin-mfa]
       id: org-name-heading
 # US1-7: org, league, admins, activity
 - assertVisible:
-    id: tab-admin
+    id: tab-manage
 - assertVisible: ".*Chargers.*"
 - assertVisible:
     id: org-league

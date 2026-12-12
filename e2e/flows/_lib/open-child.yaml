@@ -1,6 +1,12 @@
 appId: com.example.sportsmgmt.e2e
 ---
-# Sub-flow. Needs env CHILD_FIRST. Starts on Kids; ends on that child's profile.
+# Sub-flow. Needs env CHILD_FIRST. Starts on any tab (opens Family first); ends on that child's profile.
+- tapOn:
+    id: tab-family
+- extendedWaitUntil:
+    visible:
+      id: "kids-title|kids-empty"
+    timeout: 15000
 - tapOn:
     text: ${CHILD_FIRST} .*
 - extendedWaitUntil:

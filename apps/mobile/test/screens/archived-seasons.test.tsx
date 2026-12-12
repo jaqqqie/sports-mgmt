@@ -108,7 +108,7 @@ describe("[T085] a stale list catches up", () => {
 });
 
 describe("[Audit] no longer an admin", () => {
-  it("a 404 says so and goes to Kids", async () => {
+  it("a 404 says so and goes to Home", async () => {
     const api = newApi(fullWorld());
     const r = await open(api);
     await loseAdminAccess(r, api, queryKeys.archivedSeasons(ORG1));

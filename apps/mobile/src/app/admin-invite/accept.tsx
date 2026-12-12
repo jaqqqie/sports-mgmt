@@ -1,4 +1,4 @@
-import type { AdminInviteLookupResponse } from "@sm/contracts";
+import type { AdminInviteLookupResponse, MeResponse } from "@sm/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
@@ -36,7 +36,7 @@ const CLOSED: Record<Closed, { testID: string; title: string; body: string }> = 
   already: {
     testID: "admin-accept-sentence",
     title: "You’re already an admin of this organization",
-    body: "Nothing changed. You can find it under Admin.",
+    body: "Nothing changed. You can find it under Manage.",
   },
   already_league: {
     testID: "admin-accept-sentence",
@@ -55,6 +55,22 @@ const CLOSED: Record<Closed, { testID: string; title: string; body: string }> = 
     body: ACCEPT.alreadyOnTeamBody,
   },
 };
+
+/**
+ * Where a closed or declined admin invite goes (015, FR-002): Manage when the tab shows for this adult (an admin or a coach), else
+ * Home. `me` is read from the cache, or fetched when it isn't there.
+ */
+function useLand(): () => Promise<void> {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  return async () => {
+    const me =
+      queryClient.getQueryData<MeResponse>(queryKeys.me) ??
+      (await queryClient.fetchQuery({ queryKey: queryKeys.me, queryFn: api.me }).catch(() => null));
+    const manage = me !== null && me.admin.orgCount + me.admin.leagueCount + me.teams.count > 0;
+    router.replace(manage ? "/(tabs)/admin" : "/(tabs)/home");
+  };
+}
 
 function ClosedView({
   kind,
@@ -136,7 +152,7 @@ function InvitationView({
   onAdmin: () => Promise<void>;
 }) {
   const styles = useStyles();
-  const router = useRouter();
+  const land = useLand();
   const ref = useRef<ComponentRef<typeof Text>>(null);
   useFocusWhenReady(ref, true);
 
@@ -156,7 +172,7 @@ function InvitationView({
   });
   const decline = useMutation({
     mutationFn: () => adminApi.declineInvite(token),
-    onSuccess: () => router.replace("/(tabs)/kids"),
+    onSuccess: () => void land(),
     onError,
   });
   const busy = accept.isPending || decline.isPending;
@@ -254,7 +270,7 @@ function LeagueInvitationView({
   onAdmin: () => Promise<void>;
 }) {
   const styles = useStyles();
-  const router = useRouter();
+  const land = useLand();
   const ref = useRef<ComponentRef<typeof Text>>(null);
   useFocusWhenReady(ref, true);
   const onError = (error: unknown) => {
@@ -272,7 +288,7 @@ function LeagueInvitationView({
   });
   const decline = useMutation({
     mutationFn: () => adminApi.declineInvite(token),
-    onSuccess: () => router.replace("/(tabs)/kids"),
+    onSuccess: () => void land(),
     onError,
   });
   const busy = accept.isPending || decline.isPending;
@@ -330,6 +346,7 @@ function LeagueInvitationView({
  */
 export default function AcceptAdminInvite() {
   const router = useRouter();
+  const land = useLand();
   const queryClient = useQueryClient();
   const param = useStringParam("t");
   const [token] = useState(param);
@@ -351,7 +368,7 @@ export default function AcceptAdminInvite() {
     router.setParams({ t: "" });
   }, [loaded, router]);
 
-  const close = () => router.replace("/(tabs)/kids");
+  const close = () => void land();
   /**
    * Admin at once. The Admin tab is hidden until `me` says there is an org, and nothing on this screen watches
    * `me`, so an invalidation alone refetches nothing and the navigation would land on a hidden tab (e2e

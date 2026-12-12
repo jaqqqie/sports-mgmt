@@ -14,20 +14,21 @@ tags: [staff]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - assertVisible:
-    id: tab-admin
-- assertNotVisible:
-    id: tab-teams
+    id: tab-manage
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - runFlow:
     file: _lib/mfa-passkey-setup.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading
     timeout: 15000
+# the registrar has no team: Manage's root is the Admin root, not My teams
+- assertNotVisible:
+    id: manage-my-teams
 - assertNotVisible:
     id: admin-push-later
 - assertVisible:

@@ -258,7 +258,7 @@ export const ACCEPT = {
   alreadyHeld: (label: string): string =>
     `You’re already ${withArticle(lower(label))} of this organization`,
   alreadyOnTeam: (team: string): string => `You're already on ${team}`,
-  alreadyOnTeamBody: "Nothing changed. You can find it under Teams.",
+  alreadyOnTeamBody: "Nothing changed. You can find it under Manage.",
 } as const;
 
 /** The acceptance screen for a league role (008b FR-005, FR-006); the role's words come from its label, never a key. */
@@ -269,7 +269,7 @@ export const ACCEPT_LEAGUE = {
   secondStep:
     "This role needs a second sign-in step. You set it up next, with Face ID or an authenticator app, before you see anything.",
   alreadyTitle: "You’re already an admin of this league",
-  alreadyBody: "Nothing changed. You can find it under Admin.",
+  alreadyBody: "Nothing changed. You can find it under Manage.",
 } as const;
 
 /** The admin confirm screen (changed). `role` is the invite's role definition, or null while roles load (002's words). */

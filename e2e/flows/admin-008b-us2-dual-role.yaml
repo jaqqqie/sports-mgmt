@@ -16,10 +16,10 @@ tags: [league]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title|kids-empty
+      id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 # one second-step setup for both roles
 - runFlow:
     file: _lib/mfa-passkey-setup.yaml

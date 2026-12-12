@@ -7,9 +7,9 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import type { NoticeItem } from "@sm/contracts";
-import NoticeDetail from "@/app/(tabs)/activity/[noticeId]";
-import Activity from "@/app/(tabs)/activity/index";
 import OrgPage from "@/app/(tabs)/admin/[orgId]/index";
+import NoticeDetail from "@/app/(tabs)/home/activity/[noticeId]";
+import Activity from "@/app/(tabs)/home/activity/index";
 import { noticeSentence } from "@/features/notices/noticeText";
 import { allText, newApi, press, textOf } from "../_support";
 import { AID, adminNotice, adminWorld, chargers, orgActivityItem } from "../admin-fixtures";

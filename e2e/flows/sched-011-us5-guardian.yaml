@@ -1,9 +1,11 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US5-AS1..AS3, AS5, SC-003] a guardian reaches the child's schedule in 3 taps and opens a changed game, read-only"
+name: "[US5-AS1..AS3, AS5, SC-003, 015] a guardian reaches the child's schedule in 3 taps from Home and opens a changed game, read-only; the Schedule tab reaches the same game"
 tags: [schedules, kids]
 ---
+# Journey (015 FR-014): Home (landing), Family, the child, See schedule, the game, Back, Back, then the Schedule tab's row for the same game and Back.
+#   Moved to component tests: the Next box's heading and "no empty text" (next-box.test.tsx), the week headings of the team schedule (team-schedule.test.tsx), a guardian's event page having no Edit event, Cancel event, Delete or History (event-page.test.tsx).
 # Covers: [US5-AS1] the child's Seasons row has a Next box: the first event is cancelled, so it is struck through with "Cancelled · Lightning" and the next event that is not cancelled is shown under it, with See schedule; [US5-AS2, SC-003] See schedule
-#   is reached in 3 taps from the app: (1) the Kids tab, (2) the child, (3) See schedule; the next event is visible after 2. The view is titled "3rd–4th Navy", headed "Leo · Boerne Youth Chargers · Fall 2027", lists the cancelled practice
+#   is reached in 3 taps from the app: (1) the Family tab (the app lands on Home), (2) the child, (3) See schedule; the next event is visible after 2. The view is titled "3rd–4th Navy", headed "Leo · Boerne Youth Chargers · Fall 2027", lists the cancelled practice
 #   ("Cancelled · Lightning") and the game ("Changed: was 10:00 AM"); [US5-AS3] the game opens read-only: no Edit event, Cancel event, Delete or History; Back, Back return to the schedule and to Leo's page. [US5-AS5] another team's
 #   schedule and events are closed to her: checked via the API.
 # RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin. "Fall 2027" (starts tomorrow, four grade divisions, registration open) with the teams 3rd–4th Navy, Gold, White and K–2nd Navy. Priya Ortega
@@ -14,9 +16,9 @@ tags: [schedules, kids]
     file: _lib/start-signed-in.yaml
     env:
       LINK: ${SESSION_LINK}
-# SC-003 tap 1: the Kids tab; tap 2: the child
+# SC-003 tap 1: the Family tab; tap 2: the child
 - tapOn:
-    id: tab-kids
+    id: tab-family
 - runFlow:
     file: _lib/open-child.yaml
     env:
@@ -27,16 +29,11 @@ tags: [schedules, kids]
     element:
       id: next-box-${LEO_REG}
 - assertVisible:
-    id: next-heading
-    text: "Next"
-- assertVisible:
     id: next-event
     text: ".*Cancelled · Lightning.*"
 - assertVisible:
     id: next-open
     text: "Practice.*"
-- assertNotVisible:
-    id: next-empty
 # SC-003 tap 3: See schedule
 - tapOn:
     id: next-see-schedule
@@ -50,8 +47,6 @@ tags: [schedules, kids]
 - assertVisible:
     id: team-schedule-header
     text: "Leo · Boerne Youth Chargers · Fall 2027"
-- assertVisible:
-    id: team-schedule-week-.*
 - assertVisible:
     id: team-schedule-row-${E1_ID}
     text: ".*Cancelled · Lightning.*"
@@ -79,14 +74,6 @@ tags: [schedules, kids]
 - assertVisible:
     id: event-changed
     text: ".*was 10:00 AM.*"
-- assertNotVisible:
-    id: event-edit
-- assertNotVisible:
-    id: event-cancel
-- assertNotVisible:
-    id: event-delete
-- assertNotVisible:
-    id: history-card
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
@@ -99,4 +86,29 @@ tags: [schedules, kids]
     timeout: 30000
     element:
       id: child-heading
+# the Schedule tab lists the same game: its row opens the event over Schedule, and Back returns to the list
+- tapOn:
+    id: tab-schedule
+- extendedWaitUntil:
+    visible:
+      id: schedule-title
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-row-${E3_ID}
+- tapOn:
+    id: schedule-row-${E3_ID}
+- extendedWaitUntil:
+    visible:
+      id: event-title
+    timeout: 15000
+- assertVisible:
+    id: event-changed
+    text: ".*was 10:00 AM.*"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: schedule-title
+    timeout: 15000
 # RUNNER: via the API: Priya reads Leo's team schedule (3 events, the cancelled one included, naming Leo), the game's event with no History and every can false, and the Next box (the cancelled E1 is next, E2 is nextOpen); Gold's schedule and event are refused (404) whatever the ids.

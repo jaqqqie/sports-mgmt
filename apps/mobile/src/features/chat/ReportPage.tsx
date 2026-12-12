@@ -196,7 +196,7 @@ export function ReportPage({ orgId, reportId }: { orgId: string; reportId: strin
               onPress={() => {
                 remember(openHolder);
                 router.push({
-                  pathname: "/(tabs)/activity/chat-room/[teamId]",
+                  pathname: "/(tabs)/home/activity/chat-room/[teamId]",
                   params: { teamId: d.team.id, at: d.post.id },
                 });
               }}

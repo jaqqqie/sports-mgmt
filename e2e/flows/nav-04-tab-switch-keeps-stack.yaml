@@ -1,7 +1,9 @@
 appId: com.example.sportsmgmt.e2e
-name: "[nav] switching tabs keeps each tab's stack and scroll: Kids -> child profile scrolled -> Activity -> Kids"
+name: "[nav, 015] switching tabs keeps each tab's stack and scroll: Family -> child profile scrolled -> Home bell -> Activity -> Family -> Home"
 tags: [navigation]
 ---
+# Journey (015 FR-014): Family (child scrolled), Home's Activity, back to Family (same place), back to Home (Activity still open over Home).
+#   Moved to component tests: the tab bar's behaviour on a press is tab-bar-015.test.tsx and scroll-and-repress.test.tsx; the Activity page is activity.test.tsx.
 # RUNNER: same seed as nav-01: Alice (EMAIL, managing) and Bob (guardian) of child Sam Rivera; Bob edits Sam 15 times, so the
 # child profile has enough activity to scroll on the small phone. (Bob's edits rename Sam, so the child is opened by row id.)
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -9,6 +11,8 @@ tags: [navigation]
     file: _lib/start-signed-in.yaml
     env:
       LINK: ${SESSION_LINK}
+- tapOn:
+    id: tab-family
 - extendedWaitUntil:
     visible:
       id: kids-title
@@ -30,7 +34,9 @@ tags: [navigation]
     id: child-heading
 # another tab, and its own root
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: activity-title
@@ -39,7 +45,7 @@ tags: [navigation]
     id: child-heading
 # back to Kids: the same child profile at the same scroll position (not the Kids list, not the top of the profile)
 - tapOn:
-    id: tab-kids
+    id: tab-family
 - extendedWaitUntil:
     visible:
       id: child-activity-see-all
@@ -48,3 +54,12 @@ tags: [navigation]
     id: child-heading
 - assertNotVisible:
     id: kids-title
+# Home's stack was kept too: Activity is still open over Home, not the Home root
+- tapOn:
+    id: tab-home
+- extendedWaitUntil:
+    visible:
+      id: activity-title
+    timeout: 10000
+- assertNotVisible:
+    id: home-title

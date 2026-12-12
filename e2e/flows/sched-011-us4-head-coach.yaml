@@ -131,7 +131,7 @@ tags: [schedules, coach]
     id: history-card
 # SC-002: back at the Teams root, then 5 taps to cancel practice P1
 - tapOn:
-    id: tab-teams
+    id: tab-manage
 - extendedWaitUntil:
     visible:
       id: my-teams-heading

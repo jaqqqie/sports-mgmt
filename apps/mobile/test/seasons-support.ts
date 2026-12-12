@@ -384,7 +384,7 @@ export async function loseAdminAccess(
 
 /** The caller was told they are no longer an admin and was sent to Kids. */
 export function expectNoLongerAdmin(r: RenderedApp): void {
-  expect(r.router.lastHref()).toBe("/(tabs)/kids");
+  expect(r.router.lastHref()).toBe("/(tabs)/home");
   expect(r.announcements).toContain(NO_LONGER_ADMIN);
   expect(getGoneNotice()).toBe(NO_LONGER_ADMIN);
   setGoneNotice(null);

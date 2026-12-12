@@ -221,7 +221,7 @@ describe("[Navigation, analyze C3] a registrar whose role ends while on the org 
     r.queryClient.setQueryData(queryKeys.adminOrgs, { orgs: [] });
     await loseAdminAccess(r, api, queryKeys.org(ORG1));
     expect(r.announcements).toContain("You're no longer an admin of Boerne Youth Chargers.");
-    expect(r.router.lastHref()).toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
     expect(r.queryClient.getQueryState(queryKeys.me)?.isInvalidated).toBe(true);
   });
 

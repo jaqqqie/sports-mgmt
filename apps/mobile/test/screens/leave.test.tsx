@@ -17,7 +17,7 @@ const open = (child = c1AsBob(), api = newApi({ me: aliceMe, children: [child] }
   renderApp(<LeaveAction child={child} />, { api, ...extra });
 
 describe("[US3-4] a non-managing guardian leaves", () => {
-  it("asks first, naming the child; Leave calls the service and goes to Kids", async () => {
+  it("asks first, naming the child; Leave calls the service and goes to Home", async () => {
     const a = newApi({ me: aliceMe, children: [c1AsBob()] });
     const r = await open(c1AsBob(), a);
     await press(r, "child-leave");

@@ -17,7 +17,7 @@ name: "[two-device] iPhone 15, Alice: sign in, invite Carla, copy the link"
     file: _lib/skip-onboarding.yaml
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - runFlow:
     file: _lib/open-child.yaml

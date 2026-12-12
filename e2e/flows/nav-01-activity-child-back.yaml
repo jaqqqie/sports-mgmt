@@ -1,7 +1,10 @@
 appId: com.example.sportsmgmt.e2e
-name: "[nav] Activity -> child -> Back to Activity returns to the same scroll position"
+name: "[nav, 015] Home -> bell -> Activity -> child -> Back to Activity keeps the scroll; Back again returns to Home"
 tags: [navigation, notices]
 ---
+# Journey (015 FR-014): Home, the bell, Activity (scrolled), a child's profile (opens in Family), Back to Activity at the same scroll, the iOS swipe-back, and Back from Activity to Home.
+#   Single-screen checks moved to component tests: the Activity list, its order and its notice routing are activity.test.tsx; the "Back to Activity" header and its swipe/hardware variants are origin-back.test.tsx;
+#   Back -> Activity -> Home from a pushed notice is notice-stack-015.test.tsx; the bell's spoken name and focus return are home.test.tsx. The scroll position itself needs a real list, so it stays here.
 # RUNNER: seed Alice (EMAIL, managing) and Bob (guardian) of child Sam Rivera; Bob edits Sam 15 times, so Alice has more
 # child_updated notices than fit on one screen (their target is the child).
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -11,10 +14,12 @@ tags: [navigation, notices]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: "notice-row-.*"
@@ -30,7 +35,7 @@ tags: [navigation, notices]
 - tapOn:
     text: ".*Bob Rivera changed.*"
     index: 2
-# a notice about a child Alice can still see opens that child's profile in the Kids tab
+# a notice about a child Alice can still see opens that child's profile in the Family tab
 - extendedWaitUntil:
     visible:
       id: child-heading
@@ -60,3 +65,9 @@ tags: [navigation, notices]
     timeout: 10000
 - assertNotVisible:
     id: activity-title
+# Back from Activity returns to Home (it was opened over Home by the bell)
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 10000

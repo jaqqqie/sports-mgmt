@@ -23,11 +23,13 @@ tags: [auth]
     file: _lib/skip-onboarding.yaml
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 # Turn unlock on from Account (a returning user is not offered it again at sign-in)
 - tapOn:
-    id: tab-account
+    id: tab-home
+- tapOn:
+    id: home-avatar
 - tapOn:
     id: account-biometric
 # RUNNER: Face ID prompt is up; send biometric MATCH.
@@ -69,6 +71,8 @@ tags: [auth]
 # the sign-in after the lock's "use email" is a new sign-in: the notifications pre-prompt comes again (T079)
 - runFlow:
     file: _lib/skip-onboarding.yaml
+- tapOn:
+    id: tab-family
 - extendedWaitUntil:
     visible:
       id: kids-title

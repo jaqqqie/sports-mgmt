@@ -15,6 +15,8 @@ export type MfaSetupProps = {
   onUseAuthenticator: () => void;
   /** After "Stop setting up?" is confirmed. Nothing was saved. */
   onCancel: () => void;
+  /** False on a pushed page, whose native header already clears the status bar. */
+  root?: boolean;
 };
 
 /**
@@ -22,7 +24,7 @@ export type MfaSetupProps = {
  * to the phone's password manager. The authenticator app is offered only when the phone can't save a passkey (unsupported,
  * or a save that failed, not one the user cancelled; FR-009). Focus: the heading. Cancel asks "Stop setting up?".
  */
-export function MfaSetup({ onEnrolled, onUseAuthenticator, onCancel }: MfaSetupProps) {
+export function MfaSetup({ onEnrolled, onUseAuthenticator, onCancel, root = true }: MfaSetupProps) {
   const headingRef = useRef(null);
   useInitialFocus(headingRef);
   const [supported, setSupported] = useState<boolean | null>(null);
@@ -56,7 +58,7 @@ export function MfaSetup({ onEnrolled, onUseAuthenticator, onCancel }: MfaSetupP
 
   return (
     <Screen scroll testID="mfa-setup">
-      <StatusBarSpacer />
+      {root ? <StatusBarSpacer /> : null}
       <Heading ref={headingRef} testID="mfa-setup-heading" level="display">
         Turn on {name} for Admin
       </Heading>

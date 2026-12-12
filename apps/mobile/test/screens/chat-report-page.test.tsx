@@ -1,5 +1,5 @@
 /**
- * T027 [US6] The report page (`@/app/(tabs)/activity/chat-report/[reportId]`, `ReportPage`; admins only; params `reportId`, `orgId`).
+ * T027 [US6] The report page (`@/app/(tabs)/home/activity/chat-report/[reportId]`, `ReportPage`; admins only; params `reportId`, `orgId`).
  * US6-4 (an admin sees the team, the post as sent (sender, tag, time), its earlier text if it was edited and its text if it was
  * removed, the reporter's name and note, and Remove message (when not yet removed), Open in chat and Close report; closing records who
  * closed it), US6-6 (a post already removed by the time the admin opens the report still shows its text), US6-5 and FR-011 (earlier and
@@ -14,7 +14,7 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import { userEvent } from "@testing-library/react-native";
-import ReportPage from "@/app/(tabs)/activity/chat-report/[reportId]";
+import ReportPage from "@/app/(tabs)/home/activity/chat-report/[reportId]";
 import { allText, itIsAccessibleLargest, newApi, press, textOf } from "../_support";
 import { adminMe } from "../admin-fixtures";
 import {
@@ -222,7 +222,7 @@ describe("[US6-4] [US6-5] the actions", () => {
     const r = await open();
     await userEvent.press(r.byTestId("report-page-open"));
     expect(r.router.calls.map((c) => [c.method, c.href])).toEqual([
-      ["push", `/(tabs)/activity/chat-room/${CH.navy}?at=${PID(3)}`],
+      ["push", `/(tabs)/home/activity/chat-room/${CH.navy}?at=${PID(3)}`],
     ]);
   });
 

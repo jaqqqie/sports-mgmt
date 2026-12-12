@@ -1,7 +1,9 @@
 appId: com.example.sportsmgmt.e2e
-name: "[FR-005] sign out everywhere ends the other phone's session"
+name: "[FR-005, 015] sign in -> Home -> avatar -> Account -> sign out everywhere ends the other phone's session"
 tags: [auth]
 ---
+# Journey (015 FR-014): sign-in and onboarding land on Home, the avatar opens Account, Sign out everywhere ends on the sign-in screen with no data left on this phone.
+#   Moved to component tests: Account's content and the two sign-out buttons' calls are account.test.tsx; the avatar's initials and spoken name are home.test.tsx; landing on Home is landing-015.test.tsx.
 # RUNNER: seed adult EMAIL (Alice) with child Sam via the API; the harness holds a SECOND live session for her
 # (the "old phone", admin generateLink + verifyOtp) and checks it works: GET /v1/children -> 200.
 - launchApp:
@@ -21,10 +23,16 @@ tags: [auth]
     file: _lib/skip-onboarding.yaml
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
+- assertVisible:
+    id: home-avatar
 - tapOn:
-    id: tab-account
+    id: home-avatar
+- extendedWaitUntil:
+    visible:
+      id: account-name
+    timeout: 10000
 # on the small phone the button is below the fold
 - scrollUntilVisible:
     centerElement: true

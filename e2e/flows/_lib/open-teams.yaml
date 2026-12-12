@@ -1,10 +1,10 @@
 appId: com.example.sportsmgmt.e2e
 ---
-# Sub-flow (006). Starts signed in as a coach on Kids; opens the Teams tab. The first open shows the team-alerts ask in place of
+# Sub-flow (006). Starts signed in as a coach on Home; opens the Manage tab (015: its root is My teams, id `manage-my-teams`). The first open shows the team-alerts ask in place of
 # the stack when push is available and the coach has not answered it (once per adult per phone); it is answered "Not now".
-# Ends on the Teams root.
+# Ends on My teams.
 - tapOn:
-    id: tab-teams
+    id: tab-manage
 - extendedWaitUntil:
     visible:
       id: "my-teams-heading|teams-notifications-heading"

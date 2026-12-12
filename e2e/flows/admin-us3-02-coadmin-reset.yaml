@@ -14,10 +14,10 @@ tags: [admin-mfa]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - runFlow:
     file: _lib/mfa-passkey-setup.yaml
 - extendedWaitUntil:
@@ -37,10 +37,10 @@ tags: [admin-mfa]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - extendedWaitUntil:
     visible:
       id: mfa-check-heading

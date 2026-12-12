@@ -300,14 +300,14 @@ describe("[converge 7] the team is deleted by someone else while its view is ope
 
 describe("[Audit] no longer an admin", () => {
   // One render per test: two full renders in one test came near jest's 5 s limit on a loaded machine.
-  it("a 404 says so and goes to Kids (list)", async () => {
+  it("a 404 says so and goes to Home (list)", async () => {
     const api = newApi(teamsWorld());
     const r = await listOpen(api);
     await loseAdminAccess(r, api, queryKeys.season(ORG1, SID.fall27));
     expectNoLongerAdmin(r);
   });
 
-  it("a 404 says so and goes to Kids (view)", async () => {
+  it("a 404 says so and goes to Home (view)", async () => {
     const api = newApi(teamsWorld());
     const r = await viewOpen(api);
     await loseAdminAccess(r, api, queryKeys.season(ORG1, SID.fall27));

@@ -8,6 +8,8 @@ tags: [guardians, notices]
     file: _lib/start-signed-in.yaml
     env:
       LINK: ${SESSION_LINK}
+- tapOn:
+    id: tab-family
 - extendedWaitUntil:
     visible:
       id: kids-title
@@ -16,6 +18,9 @@ tags: [guardians, notices]
 # RUNNER: via the API, as Alice: remove Bob from Sam. Bob stays signed in on this phone.
 - stopApp
 - launchApp
+# the app lands on Home after a relaunch (015 FR-002): go to Family
+- tapOn:
+    id: tab-family
 - extendedWaitUntil:
     visible:
       id: kids-title
@@ -23,7 +28,9 @@ tags: [guardians, notices]
 # US3-2: the child no longer appears in the list
 - assertNotVisible: "Sam Rivera.*"
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: "notice-row-.*"

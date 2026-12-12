@@ -85,11 +85,11 @@ describe("[US2-4] errors", () => {
     expect(allText(r)).not.toContain("dana.parks@example.test");
   });
 
-  it("a 404 (no longer an admin) goes to Kids", async () => {
+  it("a 404 (no longer an admin) goes to Home", async () => {
     const a = world();
     a.fail("GET", /acceptance$/, { status: 404, code: "not_found" }, Infinity);
     const r = await open(a);
-    expect(r.router.lastHref()).toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
   });
 
   it("a 403 mfa_required invalidates the MFA status", async () => {

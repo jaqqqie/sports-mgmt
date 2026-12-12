@@ -45,7 +45,7 @@ export interface Acting {
 }
 
 /** The columns of an event row, "E" (§3.4). */
-interface EventRow {
+export interface EventRow {
   id: string;
   version: number;
   team_id: string;
@@ -74,7 +74,7 @@ const E_COLUMNS = (alias: string) => `
 
 const hhmm = (v: string | null): string | null => (v === null ? null : v.slice(0, 5));
 
-function toEvent(r: EventRow): ScheduleEvent {
+export function toEvent(r: EventRow): ScheduleEvent {
   const was: Record<string, string | null> = r.changed_was ?? {};
   const changed =
     r.changed_was === null || Object.keys(was).length === 0

@@ -19,12 +19,12 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, userEvent } from "@testing-library/react-native";
 import { setFocusObserver } from "@/a11y/focus";
-import Activity from "@/app/(tabs)/activity/index";
 import DivisionPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/index";
 import AddPlayers from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/add-players";
 import TeamPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/index";
 import RegistrationPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/registrations/[registrationId]";
 import RegistrationsList from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/registrations/index";
+import Activity from "@/app/(tabs)/home/activity/index";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
 import { getGoneNotice, setGoneNotice } from "@/features/admin/goneNotice";
 import { newApi, press, textOf } from "../_support";
@@ -390,7 +390,7 @@ describe("[stack 10b] [T054] Registrations keeps its scroll offset with the filt
 });
 
 describe("[stack 11] [US4-AS2] a roster notice in Activity opens the child page; Back returns to Activity", () => {
-  const ACTIVITY = "/(tabs)/activity";
+  const ACTIVITY = "/(tabs)/home/activity";
   const putOn = () =>
     notice({
       id: ID.notice1,
@@ -431,7 +431,7 @@ describe("[stack 11] [US4-AS2] a roster notice in Activity opens the child page;
     });
     const act = await renderApp(<Activity />, { api });
     await press(act, `notice-row-${ID.notice1}`);
-    expect(act.router.lastHref()).toBe(`/(tabs)/activity/${ID.notice1}`);
+    expect(act.router.lastHref()).toBe(`/(tabs)/home/activity/${ID.notice1}`);
     expect(act.router.hrefs().some((h) => h.includes("/kids/"))).toBe(false);
   });
 });

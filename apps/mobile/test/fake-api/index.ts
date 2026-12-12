@@ -16,6 +16,7 @@ import { installChildren } from "./children";
 import { installChildrenCreate } from "./children-create";
 import { installCoach } from "./coach";
 import { createRouteTable, fail, type Reply, type RouteTable } from "./engine";
+import { installFamilyEvents } from "./family-events";
 import { installInvites } from "./invites";
 import { installLeagues } from "./leagues";
 import { emptyMfaWorld, installMfa } from "./mfa";
@@ -33,6 +34,7 @@ const AREAS: Array<(t: RouteTable) => void> = [
   installChildren,
   installChildrenCreate,
   installCoach,
+  installFamilyEvents,
   installInvites,
   installLeagues,
   installMfa,

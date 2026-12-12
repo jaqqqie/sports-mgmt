@@ -53,7 +53,9 @@ tags: [chat]
 # RUNNER: via the API: Luis's room is muted; Kendra posts a plain post (no push row for Luis) and a post mentioning Luis (one push row for Luis, sent).
 # The Chat list reads again when the tab is focused (or on a foreground push, which the harness's phones do not get): leave the tab and come back.
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - tapOn:
     id: tab-chat
 - extendedWaitUntil:

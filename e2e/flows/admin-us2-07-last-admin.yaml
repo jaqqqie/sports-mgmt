@@ -12,10 +12,10 @@ tags: [admin]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - runFlow:
     file: _lib/mfa-passkey-setup.yaml
 - extendedWaitUntil:
@@ -41,5 +41,5 @@ tags: [admin]
     visible: ".*needs at least one admin.*"
     timeout: 15000
 - assertVisible:
-    id: tab-admin
+    id: tab-manage
 # RUNNER: via the API: Hal's membership is still active.

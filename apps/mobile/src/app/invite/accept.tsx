@@ -27,7 +27,7 @@ const CLOSED: Record<Closed, { testID: string; title: string; body: string }> = 
   already: {
     testID: "accept-already",
     title: "You’re already a guardian of this child",
-    body: "Nothing changed. You can find the child under Kids.",
+    body: "Nothing changed. You can find the child under Family.",
   },
   own: {
     testID: "accept-own",

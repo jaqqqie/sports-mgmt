@@ -73,11 +73,11 @@ describe("[R18] an admin who needs the second sign-in step", () => {
     expect(r.announcements).not.toContain(SENTENCE);
   });
 
-  it("the room it lands on shows 'Confirm it's you in the Admin tab to open this chat.' with Go to Admin", async () => {
+  it("the room it lands on shows 'Confirm it's you in Manage to open this chat.' with Go to Admin", async () => {
     const api = world("needs_check");
     const r = await renderApp(<Room />, { api, params: { teamId: CH.navy, at: PID(2) } });
     expect(textOf(r.byTestId("chat-mfa-needed"))).toContain(
-      "Confirm it's you in the Admin tab to open this chat.",
+      "Confirm it's you in Manage to open this chat.",
     );
     expect(r.queryByTestId("chat-mfa-go-admin")).not.toBeNull();
     expect(r.announcements).not.toContain(SENTENCE);

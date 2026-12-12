@@ -221,7 +221,7 @@ describe("[FR-021] [SC-003] no access (404)", () => {
     expect(allText(r)).not.toMatch(/Jordan|Okafor/);
   });
 
-  it("a child lost while the screen was open: next load goes to Kids, drops it from the cache and announces it", async () => {
+  it("a child lost while the screen was open: next load goes to Home, drops it from the cache and announces it", async () => {
     const api = asAlice();
     const device = createFakeDevice();
     const r = await renderApp(<ChildProfile />, { api, device, params: { childId: ID.c1 } });

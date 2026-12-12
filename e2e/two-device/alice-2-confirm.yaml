@@ -2,7 +2,9 @@ appId: com.example.sportsmgmt.e2e
 name: "[two-device] iPhone 15, Alice: the notice arrives, confirm Carla"
 ---
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: "notice-row-.*"

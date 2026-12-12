@@ -7,7 +7,7 @@
  */
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { Text } from "react-native";
-import Account from "@/app/(tabs)/account/index";
+import Account from "@/app/(tabs)/home/account/index";
 import { ADULT_KEYS } from "@/auth/secure-storage";
 import { AdminGate } from "@/features/admin/AdminGate";
 import { allText, itIsAccessibleLargest, newApi, press } from "../_support";

@@ -40,7 +40,16 @@ const enc = encodeURIComponent;
 export type Scope =
   | { kind: "admin"; orgId: string; seasonId: string; divisionId: string; teamId: string }
   | { kind: "teams"; teamId: string }
-  | { kind: "guardian"; childId: string; teamId: string };
+  | {
+      kind: "guardian";
+      childId: string;
+      teamId: string;
+      /** The tab stack the page was opened in (015, ADR 0021); absent is Family (`kids`). */
+      stack?: GuardianStack;
+    };
+
+/** The three stacks a guardian's event and team-schedule pages are reachable from: Family (`kids`), Home and Schedule. */
+export type GuardianStack = "kids" | "home" | "schedule";
 
 /** The team's path under the API for this scope. */
 export function teamPath(scope: Scope): string {

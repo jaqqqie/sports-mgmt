@@ -59,11 +59,13 @@ tags: [chat, notices]
     env:
       LINK: ${SESSION_LINK}
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - runFlow:
     file: _lib/mfa-passkey-setup.yaml
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: notice-row-${REPORT_NOTICE}

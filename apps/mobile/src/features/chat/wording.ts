@@ -7,7 +7,7 @@ export const CHAT = {
   /** `Chat, 3 unread` (the badge's accessibility label). */
   badgeLabel: (text: string) => `Chat, ${text} unread`,
   heading: "Chat",
-  empty: "No chats yet. Open a team from the Admin tab to read its chat.",
+  empty: "No chats yet. Open a team from Manage to read its chat.",
   archived: "Archived",
   muted: "Muted",
   mention: "Mention",
@@ -29,7 +29,7 @@ export const ROOM = {
     "You're not a member of this room. As an admin you can read it, post and remove messages.",
   readOnlySeason: "This season is archived. The chat is read-only.",
   readOnlyTeam: "This team is archived. The chat is read-only.",
-  mfaNeeded: "Confirm it's you in the Admin tab to open this chat.",
+  mfaNeeded: "Confirm it's you in Manage to open this chat.",
   goToAdmin: "Go to Admin",
   reported: "Reported. The club's admins will look at it.",
   reportedAnnounce: "Reported.",

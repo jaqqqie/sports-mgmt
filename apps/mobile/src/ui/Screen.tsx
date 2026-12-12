@@ -25,6 +25,11 @@ export type ScreenProps = {
   testID?: string;
   /** Keep taps working while the keyboard is up (forms). */
   keyboardPersistTaps?: boolean;
+  /**
+   * A headerless tab root: keep the top safe area (status bar) clear, outside the scroll view, so content scrolls
+   * up to the status bar and never under the clock.
+   */
+  clearStatusBar?: boolean;
 };
 
 /**
@@ -37,6 +42,7 @@ export function Screen({
   scrollRef,
   testID = "screen",
   keyboardPersistTaps,
+  clearStatusBar,
 }: ScreenProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -46,7 +52,13 @@ export function Screen({
     </View>
   );
   return (
-    <View testID={testID} style={[styles.root, { paddingBottom: insets.bottom }]}>
+    <View
+      testID={testID}
+      style={[
+        styles.root,
+        { paddingBottom: insets.bottom, paddingTop: clearStatusBar ? insets.top : 0 },
+      ]}
+    >
       {scroll ? (
         <ScrollView
           ref={scrollRef}

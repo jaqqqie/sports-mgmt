@@ -1,7 +1,7 @@
 /**
- * T041 [US1-9] The Admin tab: shown only to an adult who is an admin of at least one organization (`GET /v1/me`
- * `admin.orgCount + leagueCount > 0`, 008b), last in the bar, test id `tab-admin`; the Admin stack is wrapped in `AdminGate`
- * (R14: every Admin destination sits behind the MFA gate). The Tabs and the gate are test doubles here: the
+ * T041 [US1-9] The Admin area's tab, now Manage (015: the route stays `admin`, ADR 0021): shown only to an adult who is an admin of at least one organization (`GET /v1/me`
+ * `admin.orgCount + leagueCount > 0`, 008b), last in the bar, test id `tab-manage`; every Admin page sits behind `AdminGate`
+ * (R14: the gate is picked per page by the layout, manage-gate.test.tsx). The Tabs and the gate are test doubles here: the
  * gate itself is T040's.
  */
 
@@ -17,21 +17,20 @@ jest.mock("expo-router/js-tabs", () => require("../fake-api/mocks/expo-router-js
 const adminTab = () => captured.filter((c) => c.name === "admin").at(-1);
 
 describe("[US1-9] the tab bar", () => {
-  it("has Kids, Teams, Activity, Account and, last, Admin", async () => {
+  it("has Home, Schedule, Chat, Family and, last, Manage", async () => {
     captured.length = 0;
     await renderApp(<TabsLayout />, { api: newApi({ me: adminMe() }) });
     expect([...new Set(captured.map((c) => c.name))]).toEqual([
-      "kids",
-      "teams",
+      "home",
+      "schedule",
       "chat",
-      "activity",
-      "account",
+      "kids",
       "admin",
     ]);
     expect(adminTab()?.options).toMatchObject({
-      title: "Admin",
-      tabBarAccessibilityLabel: "Admin",
-      tabBarButtonTestID: "tab-admin",
+      title: "Manage",
+      tabBarAccessibilityLabel: "Manage",
+      tabBarButtonTestID: "tab-manage",
     });
   });
 
@@ -96,22 +95,13 @@ describe("[US1-9] the tab bar", () => {
 });
 
 /**
- * The Admin layout imports `AdminGate` (T040's file). Until that file exists the mapped module cannot be
- * resolved, so this block is skipped; it runs, against a stand-in gate, as soon as T040 lands.
+ * 015 (ADR 0021): the gate is no longer one wrapper around the whole Manage stack, so a layout render under the router double (whose
+ * `Stack` ignores `screenLayout`) shows no gate; which gate stands in front of which page is proven in the real router by
+ * manage-gate.test.tsx. What stays here: a link-opened page gets the Manage root under it.
  */
-let hasGate = false;
-try {
-  require("@/features/admin/AdminGate");
-  hasGate = true;
-} catch {
-  // T040's file is not there yet
-}
-(hasGate ? describe : describe.skip)("[R14] the Admin stack", () => {
-  it("is rendered inside the MFA gate and starts at its index", async () => {
-    jest.doMock("@/features/admin/AdminGate", () => require("../fake-api/mocks/admin-gate"));
-    const { default: AdminLayout, unstable_settings } = require("@/app/(tabs)/admin/_layout");
-    const r = await renderApp(<AdminLayout />, { api: newApi({ me: adminMe() }) });
-    expect(r.queryByTestId("admin-gate")).not.toBeNull();
+describe("[R14] the Manage stack", () => {
+  it("starts at its index", () => {
+    const { unstable_settings } = require("@/app/(tabs)/admin/_layout");
     expect(unstable_settings.initialRouteName).toBe("index");
   });
 });

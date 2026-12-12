@@ -9,6 +9,8 @@ tags: [guardian-invites]
     file: _lib/start-signed-in.yaml
     env:
       LINK: ${SESSION_LINK}
+- tapOn:
+    id: tab-family
 - extendedWaitUntil:
     visible:
       id: kids-title

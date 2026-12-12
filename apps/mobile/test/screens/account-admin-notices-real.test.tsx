@@ -4,7 +4,7 @@
  * turn-on it means the phone's Settings have notifications off.
  */
 import { describe, expect, it } from "@jest/globals";
-import Account from "@/app/(tabs)/account/index";
+import Account from "@/app/(tabs)/home/account/index";
 import { newApi, press } from "../_support";
 import { adminMe } from "../admin-fixtures";
 import { createFakeDevice, renderApp } from "../render";

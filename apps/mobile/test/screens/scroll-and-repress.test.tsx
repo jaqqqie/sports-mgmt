@@ -18,7 +18,8 @@ import { act, fireEvent, userEvent } from "@testing-library/react-native";
 import TabsLayout from "@/app/(tabs)/_layout";
 import TeamPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/index";
 import StaffPage from "@/app/(tabs)/admin/[orgId]/staff/index";
-import MyTeams from "@/app/(tabs)/teams/index";
+import { MyTeams } from "@/features/coach/MyTeams";
+import { markLeavingViaTab } from "@/features/common/leaveViaTab";
 import type { RenderedApp } from "../_helpers";
 import { newApi, press } from "../_support";
 import { harness } from "../fake-api/harness";
@@ -207,16 +208,17 @@ describe("[006 fix 7] scroll is restored on Back", () => {
   });
 });
 
-describe("[006 fix 7] re-tapping the Teams tab", () => {
-  it("the tab bar gives Teams no tabPress listener of its own, so the first press is react-navigation's pop to the root", async () => {
+describe("[006 fix 7] re-tapping the Manage tab (015: Teams is My teams in Manage)", () => {
+  it("the tab bar gives Manage only the leave-via-tab listener (no press handling of its own), so the first press is react-navigation's pop to the root", async () => {
     captured.length = 0;
     const me = { ...aliceMe, teams: { count: 1, memberOrgCount: 1 } } as MeResponse;
     const r = await renderApp(<TabsLayout />, { api: newApi({ me }) });
     await r.settle();
-    const teams = captured.filter((c) => c.name === "teams").at(-1);
+    const teams = captured.filter((c) => c.name === "admin").at(-1);
     expect(teams).toBeDefined();
-    expect(teams?.listeners).toBeUndefined();
-    expect(teams?.options).toMatchObject({ tabBarButtonTestID: "tab-teams" });
+    // Only `markLeavingViaTab` (an open form is discarded without asking): it does not touch the pop to the root.
+    expect(teams?.listeners).toEqual({ tabPress: markLeavingViaTab });
+    expect(teams?.options).toMatchObject({ tabBarButtonTestID: "tab-manage" });
   });
 
   it("the second press scrolls the Teams root to the top", async () => {

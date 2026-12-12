@@ -12,7 +12,7 @@ tags: [admin]
     env:
       LINK: ${SESSION_LINK}
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - runFlow:
     file: _lib/mfa-passkey-setup.yaml
 - extendedWaitUntil:

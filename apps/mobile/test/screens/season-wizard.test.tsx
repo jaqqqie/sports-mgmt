@@ -592,7 +592,7 @@ describe("[PE-3] one discard guard", () => {
 });
 
 describe("[Audit] no longer an admin", () => {
-  it("a 404 on creating says so and goes to Kids", async () => {
+  it("a 404 on creating says so and goes to Home", async () => {
     const api = newApi(fullWorld());
     const r = await open(api);
     await toStep2(r);

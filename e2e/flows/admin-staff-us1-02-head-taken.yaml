@@ -15,10 +15,10 @@ tags: [staff]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - runFlow:
     file: _lib/mfa-passkey-setup.yaml
 - extendedWaitUntil:
@@ -139,7 +139,9 @@ tags: [staff]
 # RUNNER: xcrun simctl pbpaste -> ADMIN_INVITE_URL.
 # RUNNER: via the API, as Ashley: accept the copied link (awaiting confirmation); then plant Ray Dawson as head coach of 3rd-4th White directly (the head is taken before Hal confirms; the API never allows it, FR-014 race).
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: "notice-row-.*"

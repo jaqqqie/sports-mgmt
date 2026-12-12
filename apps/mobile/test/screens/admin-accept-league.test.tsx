@@ -102,26 +102,26 @@ describe("[US1-AS3] accepting makes the caller a league admin at once", () => {
 });
 
 describe("[US1-AS7] declining", () => {
-  it("calls decline and goes to Kids; she gets no Admin tab from it", async () => {
+  it("calls decline and goes to Home; she gets no Admin tab from it", async () => {
     const a = world();
     const r = await open(a);
     await press(r, "admin-decline-button");
     expect(a.callsTo("POST", "/v1/admin-invites/decline")).toHaveLength(1);
     expect(a.callsTo("POST", "/v1/admin-invites/accept")).toHaveLength(0);
-    expect(r.router.lastHref()).toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
   });
 });
 
 describe("[US3-AS4] [FR-006] already a league admin", () => {
   const already = { state: "already_league_admin" } as const;
 
-  it("closes with 'You’re already an admin of this league' and 'Nothing changed. You can find it under Admin.', no Accept", async () => {
+  it("closes with 'You’re already an admin of this league' and 'Nothing changed. You can find it under Manage.', no Accept", async () => {
     const a = world(already);
     const r = await open(a);
     expect(textOf(r.byTestId("admin-accept-sentence"))).toBe(
       "You’re already an admin of this league",
     );
-    expect(allText(r)).toContain("Nothing changed. You can find it under Admin.");
+    expect(allText(r)).toContain("Nothing changed. You can find it under Manage.");
     expect(r.queryByTestId("admin-accept-button")).toBeNull();
     expect(r.queryByTestId("admin-decline-button")).toBeNull();
     // as 002's already-an-admin screen: the lookup state closes the invite
@@ -136,10 +136,10 @@ describe("[US3-AS4] [FR-006] already a league admin", () => {
     expect(allText(r)).not.toMatch(/organization/i);
   });
 
-  it("Close goes to Kids", async () => {
+  it("Close goes to Home", async () => {
     const r = await open(world(already));
     await press(r, "admin-accept-close");
-    expect(r.router.lastHref()).toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
   });
 });
 

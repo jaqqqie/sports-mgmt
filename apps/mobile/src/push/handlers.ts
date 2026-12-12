@@ -47,7 +47,7 @@ let lastHandled: string | null = null;
 
 /**
  * Root-layout hook (spike S2: the listener lives at the root, not in a screen). Signed in:
- *  - a tapped push (warm or cold start) opens `/(tabs)/activity/[noticeId]`; the lock gate is above the
+ *  - a tapped push (warm or cold start) opens `/(tabs)/home/activity/[noticeId]`; the lock gate is above the
  *    navigator, so it still shows first. The detail screen (`from=push`) fetches the notice and, for
  *    `confirm_acceptance`, replaces itself with the child profile and the confirm screen above it.
  *  - a tapped chat push returns the Chat stack to its root, then opens `/(tabs)/chat/open/[postId]` (the resolver replaces itself with the room);
@@ -78,10 +78,14 @@ export function useNotificationResponses(): void {
         });
         return;
       }
-      router.push({
-        pathname: "/(tabs)/activity/[noticeId]",
-        params: { noticeId: target.noticeId, from: "push" },
-      });
+      // `withAnchor`: Activity's root goes under the notice even when Home is already on screen, so Back is notice -> Activity -> Home.
+      router.push(
+        {
+          pathname: "/(tabs)/home/activity/[noticeId]",
+          params: { noticeId: target.noticeId, from: "push" },
+        },
+        { withAnchor: true },
+      );
     };
     const tapped = Notifications.addNotificationResponseReceivedListener(open);
     const received = Notifications.addNotificationReceivedListener(() => {

@@ -6,17 +6,25 @@ import { fileURLToPath } from "node:url";
 import { PENDING, selectFlows } from "../runner/select.ts";
 
 const FILES = readdirSync(fileURLToPath(new URL("../flows", import.meta.url))).sort();
-const MOVED = /^(office-|reg-|roster-|sched-)/;
+/** The prefixes added to the core set after blocker 29: moved in at blockers 21 and 25-27, and 015's home- and manage- journeys. */
+const MOVED = /^(office-|reg-|roster-|sched-|home-|manage-)/;
 
-test("nothing is pending since blocker 27: no flow is held out of the core set", () => {
+test("PENDING is empty: every main flow on disk is in the default main pass", () => {
   assert.deepEqual(
     FILES.filter((f) => PENDING.test(f)),
     [],
   );
 });
 
-test("the moved prefixes (blockers 21, 25, 26, 27) run in the core set on the iPhone 15 and with --all on the SE", () => {
-  for (const p of ["office-007-", "reg-009-", "roster-010-", "sched-011-"]) {
+test("the moved prefixes (blockers 21, 25, 26, 27; 015) run in the core set on the iPhone 15 and with --all on the SE", () => {
+  for (const p of [
+    "office-007-",
+    "reg-009-",
+    "roster-010-",
+    "sched-011-",
+    "home-015-",
+    "manage-015-",
+  ]) {
     const all = FILES.filter((f) => f.startsWith(p));
     assert.ok(all.length > 0, `no ${p} flows on disk`);
     const main = selectFlows("main", FILES);
@@ -39,7 +47,7 @@ test("main flows never reach the a11y or iPad passes", () => {
   assert.deepEqual(selectFlows("ipad", FILES, { only: ["sched-011-"] }), []);
 });
 
-test("the core set: main runs the pre-blocker-29 flows plus the office-, reg-, roster- and sched- flows (blockers 21, 25–27)", () => {
+test("the core set: main runs the pre-blocker-29 flows plus the office-, reg-, roster- and sched- flows (blockers 21, 25–27) and 015's home- and manage- journeys", () => {
   const old = /^(us\d|edge|nav|admin-|coach-|chat-012-(?!a11y))/;
   const expected = FILES.filter(
     (f) => f.endsWith(".yaml") && !f.startsWith("_") && (old.test(f) || MOVED.test(f)),

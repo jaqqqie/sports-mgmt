@@ -1,6 +1,6 @@
 /**
  * T031 [US1] Account: the three notification switches say what they cover, chat included, and record the chat-naming versions
- * (`@/app/(tabs)/account/index`).
+ * (`@/app/(tabs)/home/account/index`).
  * FR-017 and contracts "Wording" (Account hints: staff "Alerts when an admin adds you to a team, changes your position or removes you,
  * when your team's schedule changes, and when there's a new message in your team's chat. They never include names."; the guardian and
  * admin hints gain the same chat clause as their wordings), ADR 0009 (turning a switch on records the version the screen says: guardian
@@ -11,7 +11,7 @@
 import { describe, expect, it } from "@jest/globals";
 import type { MeResponse } from "@sm/contracts";
 import { userEvent } from "@testing-library/react-native";
-import Account from "@/app/(tabs)/account/index";
+import Account from "@/app/(tabs)/home/account/index";
 import { newApi, press, textOf } from "../_support";
 import { adminMe } from "../admin-fixtures";
 import { aliceMe } from "../fixtures";

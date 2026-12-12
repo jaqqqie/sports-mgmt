@@ -24,6 +24,8 @@ tags: [a11y]
 # first sign-in on this phone: skip the biometric offer and the notifications pre-prompt (once per phone, plan §Sign-in)
 - runFlow:
     file: _lib/skip-onboarding.yaml
+- tapOn:
+    id: tab-family
 - extendedWaitUntil:
     visible:
       id: kids-title
@@ -37,13 +39,17 @@ tags: [a11y]
 - assertVisible: ".*Bob Rivera.*"
 - takeScreenshot: ipad-child
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: activity-title
     timeout: 10000
 - tapOn:
-    id: tab-account
+    id: tab-home
+- tapOn:
+    id: home-avatar
 - extendedWaitUntil:
     visible:
       id: account-name

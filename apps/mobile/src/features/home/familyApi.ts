@@ -1,0 +1,15 @@
+import { type FamilyEvent, FamilyEventsResponse } from "@sm/contracts";
+import { request } from "@/api/client";
+
+export type { FamilyEvent, FamilyEventsResponse };
+
+/** One page of the signed-in adult's family events (`GET /v1/family/events`, 015 contracts): the next page starts at `cursor`. */
+export function familyEvents(
+  cursor: string | undefined,
+  limit: number,
+): Promise<FamilyEventsResponse> {
+  const q = new URLSearchParams();
+  if (cursor) q.set("cursor", cursor);
+  q.set("limit", String(limit));
+  return request("GET", `/v1/family/events?${q.toString()}`, { response: FamilyEventsResponse });
+}

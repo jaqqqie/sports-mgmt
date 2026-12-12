@@ -50,6 +50,28 @@ export const ScheduleEvent = z.strictObject({
 });
 export type ScheduleEvent = z.infer<typeof ScheduleEvent>;
 
+/** `GET /v1/family/events` (015, FR-007). Not `CursorQuery`: its max of 50 stays for the other lists. */
+export const FamilyEventsQuery = z.object({
+  cursor: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type FamilyEventsQuery = z.infer<typeof FamilyEventsQuery>;
+
+export const FamilyEvent = ScheduleEvent.extend({
+  team: z.strictObject({ id: Uuid, name: z.string() }),
+  /** The event's org's today (ADR 0013): the banner is the events whose `date` equals it. */
+  orgToday: IsoDate,
+  /** The caller's children on the team, by display name; at least one. */
+  children: z.array(z.strictObject({ id: Uuid, name: z.string() })).min(1),
+});
+export type FamilyEvent = z.infer<typeof FamilyEvent>;
+
+export const FamilyEventsResponse = z.object({
+  items: z.array(FamilyEvent),
+  nextCursor: z.string().nullable(),
+});
+export type FamilyEventsResponse = z.infer<typeof FamilyEventsResponse>;
+
 export const ScheduleCounts = z.object({
   /** Not ended, not cancelled. "28 to come". */
   toCome: z.number().int().min(0),

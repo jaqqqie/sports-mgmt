@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import OrgPage from "@/app/(tabs)/admin/[orgId]/index";
-import AdminRoot from "@/app/(tabs)/admin/index";
+import AdminRoot from "@/app/(tabs)/admin/orgs";
 import AcceptAdminInvite from "@/app/admin-invite/accept";
 import { allText, newApi, textOf } from "../_support";
 import { ADMIN_TOKEN, AID, adminWorld, chargers, colts, rowByLabel } from "../admin-fixtures";

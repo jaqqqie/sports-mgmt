@@ -14,13 +14,15 @@ export type TotpSetupProps = {
   onEnrolled: () => void;
   /** Back to the Face ID screen. */
   onBack: () => void;
+  /** False on a pushed page, whose native header already clears the status bar. */
+  root?: boolean;
 };
 
 /**
  * Authenticator-app setup (US1-4b, FR-009; mockup 2b): on this phone only, by one-tap link or the copied setup
  * key, confirmed with a current 6-digit code. The key exists only in this response and is never logged (FR-025).
  */
-export function TotpSetup({ onEnrolled, onBack }: TotpSetupProps) {
+export function TotpSetup({ onEnrolled, onBack, root = true }: TotpSetupProps) {
   const headingRef = useRef(null);
   useInitialFocus(headingRef);
   const [enrolment, setEnrolment] = useState<TotpEnrolment | null>(null);
@@ -81,7 +83,7 @@ export function TotpSetup({ onEnrolled, onBack }: TotpSetupProps) {
 
   return (
     <Screen scroll testID="mfa-totp" keyboardPersistTaps>
-      <StatusBarSpacer />
+      {root ? <StatusBarSpacer /> : null}
       <Heading ref={headingRef} testID="mfa-totp-heading" level="display">
         Add an authenticator app
       </Heading>

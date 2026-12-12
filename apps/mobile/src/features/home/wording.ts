@@ -1,0 +1,81 @@
+/**
+ * Every string Home and the Schedule list say (specs/015-home-tabs contracts/api.md "Wording"). Event words are today's
+ * (`@sm/domain`: `eventTitle`, `eventLine`, `changedText`, `dayLabel`, `listAnd`; `features/schedules/wording`); only the 015 ones are here.
+ * Dates and times come from `@sm/domain`, never from `Intl`.
+ */
+import {
+  changedText,
+  dayLabel,
+  eventLine,
+  eventTitle,
+  listAnd,
+  timeLabel,
+  weekdayName,
+} from "@sm/domain";
+import type { FamilyEvent } from "./familyApi";
+
+export const HOME = {
+  nothingToday: "Nothing on today",
+  nextUp: "Next up",
+  fullSchedule: "Full schedule",
+  chat: "Chat",
+  allChats: "All chats",
+  account: "Account",
+  activity: "Activity",
+  scheduleHeading: "Schedule",
+  nothingScheduled: "Nothing scheduled",
+  noChildren: "No children yet",
+  noChildrenBody: "Add a child to see their games and practices here.",
+  addChild: "Add a child",
+  changed: "Changed",
+} as const;
+
+/** "2027-09-11" from a phone's date (its own zone). */
+export function isoOfDate(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** The Home heading: "Saturday, Dec 12" (weekday name, then the month and day of `dayLabel`). */
+export function headingDate(iso: string): string {
+  const short = dayLabel(iso);
+  return `${weekdayName(iso)}, ${short.slice(short.indexOf(", ") + 2)}`;
+}
+
+/** "2 events today" / "1 event today" / "Nothing on today". */
+export function eventsToday(n: number): string {
+  if (n === 0) return HOME.nothingToday;
+  return `${n} event${n === 1 ? "" : "s"} today`;
+}
+
+export const kindWord = (e: Pick<FamilyEvent, "kind">): string =>
+  e.kind === "game" ? "Game" : "Practice";
+
+/** "Hawks 10U · Game vs Riverside". */
+export const cardTitle = (e: FamilyEvent): string => `${e.team.name} · ${eventTitle(e)}`;
+
+/** "Arrive 8:30 AM". */
+export const arriveLine = (time: string): string => `Arrive ${timeLabel(time)}`;
+
+/** "card 1 of 2" (the banner card's position, spoken). */
+export const cardPosition = (index: number, count: number): string =>
+  `card ${index + 1} of ${count}`;
+
+/** "3 of 9". */
+export const counter = (index: number, count: number): string => `${index + 1} of ${count}`;
+
+/** "Ava and Ben": the adult's children on the event's team. */
+export const childNames = (e: FamilyEvent): string => listAnd(e.children.map((c) => c.name));
+
+/** The child whose event page a tap opens: the server sends the children by display name, so the first is first by first name. */
+export const firstChild = (e: FamilyEvent): FamilyEvent["children"][number] => {
+  const first = e.children[0];
+  if (!first) throw new Error("a family event always has a child");
+  return first;
+};
+
+/** The unchanged "Changed: was …" sentence of today's schedule rows. */
+export const changedLine = (e: FamilyEvent): string | null => changedText(e);
+
+/** A row's team-and-event line: "Hawks 10U · Game vs Riverside · 9:00 AM". */
+export const rowTitle = (e: FamilyEvent): string => `${e.team.name} · ${eventLine(e)}`;

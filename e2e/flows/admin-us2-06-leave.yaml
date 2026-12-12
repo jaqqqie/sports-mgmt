@@ -12,10 +12,10 @@ tags: [admin]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - runFlow:
     file: _lib/mfa-passkey-setup.yaml
 - extendedWaitUntil:
@@ -37,11 +37,11 @@ tags: [admin]
     id: admin-detail-leave
 - tapOn:
     id: admin-detail-leave-confirm
-# no admin role remains: Kids, and no Admin tab
+# no admin role remains: Home, and no Manage tab
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 20000
 - assertNotVisible:
-    id: tab-admin
+    id: tab-manage
 # RUNNER: via the API: Hal's membership is "left"; Ida has an admin_left notice and is still an admin.

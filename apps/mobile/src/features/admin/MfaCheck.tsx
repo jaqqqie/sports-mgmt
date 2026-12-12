@@ -19,6 +19,8 @@ export type MfaCheckProps = {
   onCantUse: () => void;
   /** Back to the tab the user came from. */
   onCancel: () => void;
+  /** False on a pushed page, whose native header already clears the status bar. */
+  root?: boolean;
 };
 
 /**
@@ -26,7 +28,14 @@ export type MfaCheckProps = {
  * a real phone) or a 6-digit code. Wrong tries say only that it didn't work; five wrong ones lock it for a while
  * (FR-008). Focus: the code field for an authenticator, the heading otherwise.
  */
-export function MfaCheck({ kind, lockedUntil, onPassed, onCantUse, onCancel }: MfaCheckProps) {
+export function MfaCheck({
+  kind,
+  lockedUntil,
+  onPassed,
+  onCantUse,
+  onCancel,
+  root = true,
+}: MfaCheckProps) {
   const queryClient = useQueryClient();
   const headingRef = useRef(null);
   const codeRef = useRef(null);
@@ -78,7 +87,7 @@ export function MfaCheck({ kind, lockedUntil, onPassed, onCantUse, onCancel }: M
 
   return (
     <Screen scroll testID="mfa-check" keyboardPersistTaps>
-      <StatusBarSpacer />
+      {root ? <StatusBarSpacer /> : null}
       <Heading ref={headingRef} testID="mfa-check-heading" level="display">
         Confirm it's you for Admin
       </Heading>

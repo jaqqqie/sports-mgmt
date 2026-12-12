@@ -1,8 +1,13 @@
 import type { Scope } from "./scheduleApi";
 
 const ADMIN = "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]";
-const COACH = "/(tabs)/teams/[teamId]";
-const KIDS = "/(tabs)/kids/[childId]/teams/[teamId]";
+const COACH = "/(tabs)/admin/teams/[teamId]";
+/** A guardian's pages live in the stack they were opened from (015, research R7): Family, Home or Schedule. */
+const GUARDIAN = {
+  kids: "/(tabs)/kids/[childId]/teams/[teamId]",
+  home: "/(tabs)/home/kids/[childId]/teams/[teamId]",
+  schedule: "/(tabs)/schedule/kids/[childId]/teams/[teamId]",
+} as const;
 
 type Params = Record<string, string>;
 export type Where = { pathname: string; params: Params };
@@ -22,7 +27,10 @@ function base(scope: Scope): { path: string; params: Params } {
     case "teams":
       return { path: COACH, params: { teamId: scope.teamId } };
     case "guardian":
-      return { path: KIDS, params: { childId: scope.childId, teamId: scope.teamId } };
+      return {
+        path: GUARDIAN[scope.stack ?? "kids"],
+        params: { childId: scope.childId, teamId: scope.teamId },
+      };
   }
 }
 

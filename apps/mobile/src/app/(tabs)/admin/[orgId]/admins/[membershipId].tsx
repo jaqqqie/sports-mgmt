@@ -91,7 +91,8 @@ export default function AdminDetail() {
       queryClient.removeQueries({ queryKey: queryKeys.org(orgId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.me });
       void queryClient.invalidateQueries({ queryKey: queryKeys.adminOrgs });
-      router.navigate("/(tabs)/kids");
+      router.navigate("/(tabs)/home");
+      router.dismissAll();
       announce(`You left ${orgName}`);
     },
     onError: failed,

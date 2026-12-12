@@ -3,7 +3,7 @@
  * Activity card). US1-7 (org name, league, admins, "pending" invites, activity), US2-1 (invite button, limit),
  * US2-3 (Share again / Revoke on a pending invite row), SI-8 (second step shown per admin), FR-022 (activity
  * in plain language, never contact values), FR-018 (limit of 10), FR-027 (row "Org page": focus the org name
- * heading), US2-5 removed-while-open (404 -> "You're no longer an admin of <org>." and Kids).
+ * heading), US2-5 removed-while-open (404 -> "You're no longer an admin of <org>." and Home).
  * Ids: org-name-heading, org-league, org-admins-card, org-admin-row-<membershipId>, org-invite-row-<inviteId>,
  * org-invite-button, org-invite-limit, org-activity-card, org-activity-title, org-activity-item-<id>,
  * org-activity-see-all, org-invite-share-again, org-invite-revoke, org-invite-revoke-confirm.
@@ -257,12 +257,12 @@ describe("[FR-022] activity card", () => {
 });
 
 describe("[US2-5] removed while open, and the gate", () => {
-  it("a 404 on first load says you're no longer an admin of this organization and goes to Kids", async () => {
+  it("a 404 on first load says you're no longer an admin of this organization and goes to Home", async () => {
     const a = api();
     a.fail("GET", `/v1/admin/orgs/${AID.org1}`, { status: 404, code: "not_found" }, Infinity);
     const r = await open(a);
     expect(r.announcements).toContain("You're no longer an admin of this organization.");
-    expect(r.router.lastHref()).toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
   });
 
   it("a 404 later uses the org's name, refreshes me and the org list (the Admin tab can go)", async () => {
@@ -274,7 +274,7 @@ describe("[US2-5] removed while open, and the gate", () => {
     await r.queryClient.refetchQueries({ queryKey: queryKeys.org(AID.org1) });
     await r.settle();
     expect(r.announcements).toContain("You're no longer an admin of Boerne Youth Chargers.");
-    expect(r.router.lastHref()).toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
     expect(r.queryClient.getQueryState(queryKeys.me)?.isInvalidated).toBe(true);
     expect(r.queryClient.getQueryState(queryKeys.adminOrgs)?.isInvalidated).toBe(true);
   });
@@ -307,7 +307,7 @@ describe("[US2-5] removed while open, and the gate", () => {
     await r.queryClient.refetchQueries({ queryKey: queryKeys.org(AID.org1) });
     await r.settle();
     expect(r.queryByTestId("org-name-heading")).not.toBeNull();
-    expect(r.router.lastHref()).not.toBe("/(tabs)/kids");
+    expect(r.router.lastHref()).not.toBe("/(tabs)/home");
     expect(r.announcements.join(" ")).not.toMatch(/no longer an admin/);
   });
 

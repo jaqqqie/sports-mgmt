@@ -15,7 +15,7 @@ tags: [staff]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - runFlow:
     file: _lib/open-staff.yaml
@@ -108,7 +108,7 @@ tags: [staff]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - runFlow:
     file: _lib/operator-invite.yaml
@@ -150,7 +150,7 @@ tags: [staff]
     id: admin-accept-close
 - extendedWaitUntil:
     visible:
-      id: tab-account
+      id: tab-home
     timeout: 15000
 - runFlow:
     file: _lib/sign-out.yaml
@@ -161,17 +161,21 @@ tags: [staff]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 # the new session has not passed the second step: opening the notice shows the check first, then the confirmation
 - tapOn:
-    id: tab-activity
+    id: tab-home
+- tapOn:
+    id: home-bell
 - extendedWaitUntil:
     visible:
       id: "notice-row-.*"
     timeout: 15000
+# Hal has several notices (he joined as co-admin, set up his second step): open the one that asks him to confirm, not whichever row comes first
 - tapOn:
     id: "notice-row-.*"
+    text: ".*Confirm that it.s the person who was invited.*"
 - runFlow:
     file: _lib/mfa-check.yaml
     env:
@@ -196,21 +200,22 @@ tags: [staff]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
-# the registrar has the Admin tab, no Teams tab; Admin asks for the second step, then opens with no admin-updates ask
+# the registrar has the Manage tab, which opens on the Admin root (no team); Admin asks for the second step, then opens with no admin-updates ask
 - assertVisible:
-    id: tab-admin
-- assertNotVisible:
-    id: tab-teams
+    id: tab-manage
 - tapOn:
-    id: tab-admin
+    id: tab-manage
 - runFlow:
     file: _lib/mfa-passkey-setup.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading
     timeout: 15000
+# the registrar has no team: Manage's root is the Admin root, not My teams
+- assertNotVisible:
+    id: manage-my-teams
 - assertNotVisible:
     id: admin-push-later
 - assertVisible:

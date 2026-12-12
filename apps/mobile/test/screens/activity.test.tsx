@@ -1,5 +1,5 @@
 /**
- * T061 [US3] Activity tab (the user's own notices): `@/app/(tabs)/activity/index`.
+ * T061 [US3] Activity tab (the user's own notices): `@/app/(tabs)/home/activity/index`.
  * FR-024, FR-025 (a removal notice stays readable), FR-031 (row "Activity": newest first, top, focus the
  * title `activity-title`), spec "Leaving controls" (notice about a child you can still see opens that
  * child's profile in the Kids tab; about a child you can't: opens only the notice).
@@ -8,7 +8,7 @@
  * Opening a notice from the row marks it read (POST /v1/notices/{id}/read). Rows: notice-row-<id>.
  */
 import { describe, expect, it } from "@jest/globals";
-import Activity from "@/app/(tabs)/activity/index";
+import Activity from "@/app/(tabs)/home/activity/index";
 import { allText, itIsAccessible, newApi, press } from "../_support";
 import { aliceMe, awaitingConfirmationNotice, ID, notice, removedNotice } from "../fixtures";
 import { renderApp } from "../render";
@@ -58,6 +58,14 @@ describe("notice target routing", () => {
     await press(r, `notice-row-${ID.notice1}`);
     expect(r.router.lastHref()).toMatch(new RegExp(`/kids/${ID.c1}$`));
     expect(a.callsTo("POST", `/v1/notices/${ID.notice1}/read`).length).toBe(1);
+  });
+
+  it("[015] a page in another tab is pushed with its tab's root under it (withAnchor), so the iOS swipe has a screen to go back to", async () => {
+    const r = await open();
+    await press(r, `notice-row-${ID.notice1}`);
+    const call = r.router.calls.at(-1);
+    expect(call?.href).toMatch(new RegExp(`/kids/${ID.c1}$`));
+    expect(call?.withAnchor).toBe(true);
   });
 
   it("an acceptance waiting for you opens the confirm screen", async () => {

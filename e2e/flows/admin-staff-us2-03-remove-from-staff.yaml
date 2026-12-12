@@ -14,7 +14,7 @@ tags: [staff]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - runFlow:
     file: _lib/open-teams.yaml
@@ -33,7 +33,7 @@ tags: [staff]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - runFlow:
     file: _lib/open-staff.yaml
@@ -113,12 +113,10 @@ tags: [staff]
       LINK: ${SESSION_LINK}
 - extendedWaitUntil:
     visible:
-      id: kids-title
+      id: home-title
     timeout: 15000
 - assertVisible:
-    id: tab-kids
+    id: tab-family
 - assertNotVisible:
-    id: tab-teams
-- assertNotVisible:
-    id: tab-admin
+    id: tab-manage
 # RUNNER: via the API: Ray holds no coach membership (/v1/me has no teams), his two teams have no coach, and he is off the Staff page.

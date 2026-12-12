@@ -18,9 +18,11 @@ tags: [kids]
 # first sign-in on this phone: skip the biometric offer and the notifications pre-prompt (once per phone, plan §Sign-in)
 - runFlow:
     file: _lib/skip-onboarding.yaml
+- tapOn:
+    id: tab-family
 - extendedWaitUntil:
     visible:
-      id: kids-empty
+      id: "kids-title|kids-empty"
     timeout: 15000
 - tapOn:
     id: kids-add

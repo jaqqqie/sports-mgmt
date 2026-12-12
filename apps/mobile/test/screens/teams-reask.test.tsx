@@ -6,12 +6,12 @@
  *    `push.staff_notices.invite.v2` is not asked. The not-asked cases seed ONLY `staffPushPromptVersion`, never `staffPushPromptAnswered`.
  *  - The ask after Accept (`StaffNotificationsPrompt variant="invite"`) records `push.staff_notices.invite.v2` and stores it on both answers ("Invite ask" row).
  *    The org-wide `invite_org` ask stores `push.staff_notices.invite_org.v1` (not a schedule wording), so the Teams tab still asks afterwards.
- *  - The Account switch (`@/app/(tabs)/account/index`) records v2 and shows the new hint (contracts "Account" row).
+ *  - The Account switch (`@/app/(tabs)/home/account/index`) records v2 and shows the new hint (contracts "Account" row).
  * Ids: 006's teams-notifications-* and invite-notifications-*, account-staff-notifications-switch.
  */
 import { describe, expect, it, jest } from "@jest/globals";
 import { View } from "react-native";
-import Account from "@/app/(tabs)/account/index";
+import Account from "@/app/(tabs)/home/account/index";
 import { ADULT_KEYS } from "@/auth/secure-storage";
 import { StaffNotificationsPrompt } from "@/features/coach/StaffNotificationsPrompt";
 import { TeamsGate } from "@/features/coach/TeamsGate";

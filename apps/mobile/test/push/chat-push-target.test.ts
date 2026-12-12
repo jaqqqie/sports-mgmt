@@ -100,7 +100,9 @@ describe("[US1-8] the listener", () => {
   it("a tapped notice push still opens the notice, from=push (unchanged)", async () => {
     const r = await mount();
     tapped?.(response({ v: 1, noticeId: NOTICE }));
-    expect(r.router.lastHref()).toBe(`/(tabs)/activity/${NOTICE}?from=push`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/home/activity/${NOTICE}?from=push`);
+    // with the Activity root under it (Back -> Activity -> Home), also when Home is already on screen
+    expect(r.router.calls.at(-1)?.withAnchor).toBe(true);
   });
 
   it("a cold start from a chat push (the last response) opens it too", async () => {

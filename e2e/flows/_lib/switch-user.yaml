@@ -5,5 +5,5 @@ appId: com.example.sportsmgmt.e2e
 - openLink: ${LINK}
 - extendedWaitUntil:
     visible:
-      id: "kids-title|kids-empty"
+      id: home-title
     timeout: 20000

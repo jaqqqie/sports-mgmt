@@ -122,7 +122,7 @@ describe("[FR-011] [US2-9] saving", () => {
     expect(r.queryByTestId("edit-child-first-name-error")).not.toBeNull();
   });
 
-  it("[FR-021] a 404 on save (access lost meanwhile) goes to Kids and announces it", async () => {
+  it("[FR-021] a 404 on save (access lost meanwhile) goes to Home and announces it", async () => {
     const api = world();
     api.fail("PATCH", `/v1/children/${ID.c1}`, { status: 404, code: "not_found" });
     const r = await open(api);

@@ -17,7 +17,7 @@ import { postTeamsNotice } from "./teamsNotice";
 import { useCoachCache, useMyTeam } from "./useMyTeams";
 import { COACH_TEAM, seasonStatusText } from "./wording";
 
-const TEAMS_ROOT = "/(tabs)/teams";
+const TEAMS_ROOT = "/(tabs)/admin";
 
 const useStyles = makeStyles((t) => ({
   banner: {

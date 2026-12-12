@@ -1,0 +1,44 @@
+appId: com.example.sportsmgmt.e2e
+name: "[015 US3-AS4, navigation contract] the bell opens Activity over Home; a notice opens its event; Back returns to Activity, and Back again to Home"
+tags: [home, notices, schedules, navigation]
+---
+# Covers: [US3-AS4] the bell (spoken "Activity") on Home opens today's Activity list over Home and there is no Activity tab (tab-bar-015.test.tsx); the pinned urgent cancel notice opens the event page ("Cancelled · Lightning"); the header control "Back to Activity" returns to Activity,
+#   and Back from Activity returns to Home (Home under Activity under the notice's page: the navigation contract table). The notice and push targets themselves are component tests: notice-detail*.test.tsx, notice-stack-015.test.tsx.
+# RUNNER: seed: as sched-011-nav-01-urgent-notice: Fall 2027 STARTS TODAY; Priya Ortega (EMAIL) is the guardian of Leo Ortega (Navy). A practice on Navy starts within 24 hours and Ida cancels it for lightning (urgent). URGENT_NOTICE is Priya's cancel notice id.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 20000
+- tapOn:
+    id: home-bell
+- extendedWaitUntil:
+    visible:
+      id: activity-pinned
+    timeout: 20000
+- assertVisible:
+    id: "notice-row-${URGENT_NOTICE}"
+- tapOn:
+    id: "notice-row-${URGENT_NOTICE}"
+- extendedWaitUntil:
+    visible:
+      id: event-title
+    timeout: 15000
+- assertVisible:
+    id: event-cancelled
+    text: "Cancelled · Lightning"
+- tapOn:
+    id: back-to-activity
+- extendedWaitUntil:
+    visible:
+      id: activity-title
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 15000

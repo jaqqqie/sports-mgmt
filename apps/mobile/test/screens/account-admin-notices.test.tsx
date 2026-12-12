@@ -5,7 +5,7 @@
  * `@/push/registration`, added by T040). The switch only changes after the call succeeded.
  */
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import Account from "@/app/(tabs)/account/index";
+import Account from "@/app/(tabs)/home/account/index";
 import { itIsAccessible, newApi, press } from "../_support";
 import { adminMe } from "../admin-fixtures";
 import { aliceMe } from "../fixtures";
