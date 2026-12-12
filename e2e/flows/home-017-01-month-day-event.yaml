@@ -1,0 +1,72 @@
+appId: com.example.sportsmgmt.e2e
+name: "[017 US1-AS3, AS4, AS5, AS7, AS8] Schedule's Month view: tap a day, its event opens over Schedule; Back returns to Month on the same day; List again"
+tags: [home, schedules, navigation]
+---
+# Covers: [US1-AS3] Month shows the month grid with its title; [US1-AS5] › to the next month when the event is in it; [US1-AS4] tapping the event's day lists its row under the grid;
+#   [US1-AS7] the row opens the event page over Schedule and Back returns to Month with the same day's row; [US1-AS8] List again shows the event under its day heading.
+#   The grid's dots, labels, limits, chips and paging are component tests: schedule-month.test.tsx.
+# RUNNER: seed (plans-017.ts): Priya Ortega (EMAIL), guardian of Leo Ortega on 3rd–4th Navy; one Navy practice E2 (E2_ID) on E2_DATE, three days after the org's today. MONTH_STEP is "1" when E2_DATE is in the next month.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 20000
+- tapOn:
+    id: tab-schedule
+- extendedWaitUntil:
+    visible:
+      id: schedule-title
+    timeout: 15000
+- tapOn:
+    id: schedule-mode-month
+- extendedWaitUntil:
+    visible:
+      id: schedule-month-title
+    timeout: 10000
+- runFlow:
+    when:
+      true: ${MONTH_STEP == '1'}
+    commands:
+      - tapOn:
+          id: schedule-month-next
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: "schedule-month-day-${E2_DATE}"
+- tapOn:
+    id: "schedule-month-day-${E2_DATE}"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: "schedule-month-row-${E2_ID}"
+- tapOn:
+    id: "schedule-month-row-${E2_ID}"
+- extendedWaitUntil:
+    visible:
+      id: event-title
+    timeout: 15000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: "schedule-month-row-${E2_ID}"
+    timeout: 15000
+- assertVisible:
+    id: schedule-month-day-heading
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: schedule-mode-list
+- tapOn:
+    id: schedule-mode-list
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: "schedule-row-${E2_ID}"
+- assertVisible:
+    id: "schedule-day-${E2_DATE}"
+- assertNotVisible:
+    id: schedule-month-title

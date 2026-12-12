@@ -5,8 +5,8 @@
  * one: the Changed label and "Changed: was …"), AS-3 (a sibling event is ONE row naming "Ava and Ben"; it opens the first child by first
  * name), AS-4 (more events than one page: scrolling to the end loads the next with placeholder rows; none twice, none skipped, ties at one start
  * included; the end stops asking), AS-5 (nothing upcoming: "Nothing scheduled"; no children: the same "No children yet" box as Home), AS-6 (a row
- * opens the event page over Schedule; Back focuses the row, the same list instance stays mounted so the scroll stays), AS-7 (no List/Month
- * switch, no child filter, no calendar button), edge cases (lost access at the next refresh, error with Try again, placeholder while loading),
+ * opens the event page over Schedule; Back focuses the row, the same list instance stays mounted so the scroll stays), (015's AS-7, "no switch, filter or calendar", is replaced
+ * by 017's switch and chips), edge cases (lost access at the next refresh, error with Try again, placeholder while loading),
  * and FR-013 (`expectAccessible`).
  * Ids: schedule-title, schedule-day-<yyyy-mm-dd>, schedule-row-<eventId>, schedule-empty, home-no-children.
  * The fake pages like the service (opaque keyset cursor on (start, id), `pageSize` caps a page): `fake-api/family-events.ts`.
@@ -304,12 +304,50 @@ describe("[US2 AS-6] a row opens the event over Schedule", () => {
   });
 });
 
-describe("[US2 AS-7] this slice has no switch, filter or calendar button", () => {
-  it("nothing of the sort on the screen", async () => {
+describe("[017 US1 AS-1] [017 US1 AS-2] the List / Month switch and the child chips (replaces 015 [US2 AS-7])", () => {
+  it("the switch (List selected) and the chips (All selected, then Ava and Ben) are under the heading", async () => {
     const r = await open();
-    expect(allText(r)).not.toMatch(/\b(List|Month|Filter|Calendar|Add to)\b/);
-    expect(r.view.queryAllByRole("tab")).toHaveLength(0);
-    expect(r.view.queryAllByRole("switch")).toHaveLength(0);
+    expect(r.byTestId("schedule-mode-list").props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+    expect(r.byTestId("schedule-chip-all").props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+    expect(r.queryByTestId(`schedule-chip-${FAM.ava}`)).not.toBeNull();
+    expect(r.queryByTestId(`schedule-chip-${FAM.ben}`)).not.toBeNull();
+  });
+
+  it("Ben chosen: only events naming Ben, under today's day headings; the sibling row still names 'Ava and Ben'", async () => {
+    const r = await open();
+    await press(r, `schedule-chip-${FAM.ben}`);
+    expect(rowIds(r)).toEqual([FAM_EV.f2, FAM_EV.f4, FAM_EV.f6]);
+    expect(dayIds(r)).toEqual([
+      "schedule-day-2027-09-11",
+      "schedule-day-2027-09-14",
+      "schedule-day-2027-09-16",
+    ]);
+    expect(textOf(r.byTestId(`schedule-row-${FAM_EV.f6}`))).toContain("Ava and Ben");
+  });
+
+  it("[017 FR-006] with Ben chosen, the sibling row opens Ben's event page, not Ava's", async () => {
+    const r = await open();
+    await press(r, `schedule-chip-${FAM.ben}`);
+    await press(r, `schedule-row-${FAM_EV.f6}`);
+    expect(r.router.lastHref()).toBe(eventHref("schedule", FAM.ben, FAM.rangers, FAM_EV.f6));
+  });
+
+  it("All again: every row is back", async () => {
+    const r = await open();
+    await press(r, `schedule-chip-${FAM.ben}`);
+    await press(r, "schedule-chip-all");
+    expect(rowIds(r)).toHaveLength(7);
+  });
+
+  it("a chosen child with nothing upcoming: 'Nothing scheduled' and the empty body", async () => {
+    const r = await open(famApi({ events: famEvents().filter((e) => e.team.id === FAM.hawks) }));
+    await press(r, `schedule-chip-${FAM.ben}`);
+    expect(textOf(r.byTestId("schedule-empty"))).toContain("Nothing scheduled");
+    expect(rowIds(r)).toEqual([]);
   });
 });
 

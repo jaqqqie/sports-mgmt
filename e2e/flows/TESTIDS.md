@@ -229,6 +229,13 @@ Home: `home-title`, `home-avatar` (spoken "Account"), `home-bell` (spoken "Activ
 Schedule: `schedule-title`, `schedule-day-<yyyy-mm-dd>`, `schedule-row-<eventId>`, `schedule-empty`. Manage: `manage-my-teams`, `manage-admin-row`.
 The 015 flows (`home-015-*`, `manage-015-*`) are journeys; their single-screen checks are in `apps/mobile/test/screens/{home,home-banner,schedule-list,tab-bar-015,manage-root,manage-gate}.test.tsx`.
 
+## 017 Schedule Month view and child chips test ids
+
+Schedule (added to 015's): `schedule-mode-list`, `schedule-mode-month` (the switch; `selected` spoken), `schedule-chip-all`, `schedule-chip-<childId>` (shown with two or more children),
+Month: `schedule-month`, `schedule-month-title`, `schedule-month-prev`, `schedule-month-next`, `schedule-month-weekdays` (hidden from the screen reader), `schedule-month-day-<yyyy-mm-dd>`,
+`schedule-month-dot-<yyyy-mm-dd>` (hidden), `schedule-month-day-heading`, `schedule-month-row-<eventId>`, `schedule-month-empty`.
+The 017 flow (`home-017-01-month-day-event`) is a journey; the single-screen checks are in `apps/mobile/test/screens/schedule-month.test.tsx`.
+
 ## Runner notes (T035, written while making the flows pass)
 
 - `tsx runner/run.ts` (`pnpm --filter @sm/e2e e2e:ios`) reads each flow, splits it at `# RUNNER:` comments and acts on the

@@ -304,12 +304,14 @@ export interface FamInit {
   me?: typeof aliceMe;
   badge?: { showTab: boolean; unread: number; mention: boolean };
   rooms?: import("@sm/contracts").ChatRoomRow[];
+  /** 017: the children `GET /v1/children` lists instead of Ava and Ben (`famChildren017Three()`, one child, ...). */
+  kids?: unknown[];
 }
 /** The fake API of Jo's family: the events, the two children, and (when `badge` or `rooms` is given) the chat reads. */
 export function famApi(init: FamInit = {}): ChatApi {
   const base = newApi({
     me: init.me ?? aliceMe,
-    children: init.children === false ? [] : (famChildren() as never),
+    children: init.children === false ? [] : ((init.kids ?? famChildren()) as never),
     family: {
       events: init.events ?? famEvents(),
       ...(init.pageSize !== undefined ? { pageSize: init.pageSize } : null),
@@ -476,3 +478,44 @@ export const eventHref = (
   stack === "kids"
     ? `/(tabs)/kids/${childId}/teams/${teamId}/events/${eventId}`
     : `/(tabs)/${stack}/kids/${childId}/teams/${teamId}/events/${eventId}`;
+
+/* ---------------------------------------------------------------------------------------------------------------------- *
+ * 017 (specs/017-schedule-month T003): Jo's family a month and two months on, for the Month view and the child chips.
+ * Appended to `famEvents()` (f0..f7 in September 2027, today Sat 9/11):
+ *   m1 Sat 10/2  9:00 AM    Hawks game vs Kerrville, Field 3                  (Ava)
+ *   m2 Sat 10/9  5:00 PM    Comets practice, CANCELLED (weather)              (Ben)   the only event that day: a hollow dot
+ *   m3 Sat 11/6  5:00 PM    Rangers practice, Riverside Park                  (Ava and Ben)
+ * ---------------------------------------------------------------------------------------------------------------------- */
+export const famEvents017 = (): FamilyEventRow[] => [
+  ...famEvents(),
+  hawksGame(20, {
+    date: "2027-10-02",
+    startTime: "09:00",
+    endTime: "10:30",
+    opponent: "Kerrville",
+    location: "Field 3",
+  }),
+  famEvent(21, "comets", {
+    date: "2027-10-09",
+    startTime: "17:00",
+    endTime: "18:30",
+    location: "Field 2",
+    cancelled: { reason: "weather", reasonText: null },
+    version: 2,
+  }),
+  famEvent(22, "rangers", {
+    date: "2027-11-06",
+    startTime: "17:00",
+    endTime: "18:00",
+    location: "Riverside Park",
+  }),
+];
+export const FAM_EV017 = { m1: EV(20), m2: EV(21), m3: EV(22) } as const;
+
+/** One child (Ava) as `GET /v1/children` lists her: no chips. */
+export const famChildren017One = () => [famChildren()[0]];
+/** Three children, two with the same display name ("Ben"): their chips say "Ben Rivera" and "Ben Okafor". */
+export const famChildren017Three = () => [
+  ...famChildren(),
+  c1AsAlice({ id: FID.c3, firstName: "Ben", preferredName: null, lastName: "Okafor" }),
+];

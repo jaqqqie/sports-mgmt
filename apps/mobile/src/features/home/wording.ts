@@ -95,3 +95,15 @@ export const NEEDS = {
   signUpButton: "Sign up",
   signUpSpoken: (children: string, season: string): string => `Sign up ${children} for ${season}`,
 } as const;
+
+/** The Schedule tab's List / Month switch, child chips and Month view (specs/017-schedule-month plan "Wording"). */
+export const SCHEDULE_VIEW = {
+  list: "List",
+  month: "Month",
+  all: "All",
+  previousMonth: "Previous month",
+  nextMonth: "Next month",
+  weekdays: ["S", "M", "T", "W", "T", "F", "S"],
+  nothingThisDay: "Nothing on this day",
+  nothingThisMonth: "Nothing scheduled this month",
+} as const;
