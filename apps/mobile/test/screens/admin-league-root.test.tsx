@@ -87,20 +87,20 @@ describe("[US2-AS1] [FR-009] a league admin who is also an org admin: both secti
 });
 
 describe("[US2-AS2] [FR-009] one page as root, or the sectioned list", () => {
-  it("exactly one league and no org: that league's page is the root, no list, no heading", async () => {
+  it("[020] exactly one league and no org: the list with its one League row (never the league page drawn in place)", async () => {
     const a = leagueApi(leagueWorld([], 1), { entries: [hcyfl()] });
     const r = await open(a);
-    expect(r.focus.testID()).toBe("league-name-heading");
-    expect(a.callsTo("GET", `/v1/admin/leagues/${LID.hcyfl}`).length).toBe(1);
-    expect(r.queryByTestId("admin-leagues-heading")).toBeNull();
-    expect(r.queryByTestId("admin-orgs-title")).toBeNull();
+    expect(r.focus.testID()).toBe("admin-orgs-title");
+    expect(r.queryByTestId("admin-leagues-heading")).not.toBeNull();
+    expect(r.queryByTestId("league-name-heading")).toBeNull();
     expect(allText(r)).toContain(HCYFL_NAME);
   });
 
-  it("exactly one org and no league: that org's page is the root (as today)", async () => {
+  it("[020] exactly one org and no league: the list with its one row", async () => {
     const a = leagueApi(leagueWorld(orgsOf(chargers()), 0), { entries: [] });
     const r = await open(a);
-    expect(r.focus.testID()).toBe("org-name-heading");
+    expect(r.focus.testID()).toBe("admin-orgs-title");
+    expect(r.queryByTestId("org-name-heading")).toBeNull();
     expect(r.queryByTestId("admin-leagues-heading")).toBeNull();
   });
 

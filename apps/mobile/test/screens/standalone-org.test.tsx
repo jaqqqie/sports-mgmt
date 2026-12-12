@@ -63,10 +63,11 @@ describe("[SC-003, US1-AS3] the org page", () => {
     expect(JSON.stringify(r.byTestId("org-league").children)).toContain("HCYFL");
   });
 
-  it("an admin of the standalone org only lands on its page as the root, with no league line", async () => {
+  it("[020] an admin of the standalone org only sees its row in the list, with no second line", async () => {
     const r = await renderApp(<AdminRoot />, { api: newApi(adminWorld([wimberley()])) });
-    expect(r.focus.testID()).toBe("org-name-heading");
+    expect(r.focus.testID()).toBe("admin-orgs-title");
     expect(r.queryByTestId("org-league")).toBeNull();
+    expect(r.queryByTestId("admin-org-row")).not.toBeNull();
   });
 });
 

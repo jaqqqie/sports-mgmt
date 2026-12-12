@@ -86,6 +86,8 @@ tags: [navigation, admin, notices]
 # the check is not asked again in this session
 - tapOn:
     id: tab-manage
+- runFlow:
+    file: _lib/open-org-page.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

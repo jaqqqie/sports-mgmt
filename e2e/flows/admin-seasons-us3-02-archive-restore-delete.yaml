@@ -4,8 +4,8 @@ tags: [seasons]
 ---
 # Covers: [US3-4, US3-5] Archive season (after asking) leaves the Seasons card and returns to the org page; "Archived seasons (1)" lists
 #   it and its page is read-only with Restore season; Restore brings it back; a season with divisions offers no Delete; an empty
-#   season is deleted after asking and the app returns to the org page. Variant one-org: the org page is the Admin root. Variant
-#   two-orgs: Hal also administers the Mustangs, the root is the org list and the org page is under it.
+#   season is deleted after asking and the app returns to the org page. Variant one-org: the Manage root shows one org and
+#   the org page opens from it. Variant two-orgs: Hal also administers the Mustangs, the Manage root lists both and the org page is under it.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
 # (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
 # Seasons (harness): Fall 2027 (current, 4 divisions), Fall 2026 (ended, empty), Spring 2027 Flag (ended, empty). ORGS is "one" or "two".
@@ -22,17 +22,22 @@ tags: [seasons]
     id: tab-manage
 - runFlow:
     file: _lib/mfa-passkey-setup.yaml
-- extendedWaitUntil:
-    visible:
-      id: "org-name-heading|admin-org-list"
-    timeout: 15000
+# 020: one org lands on the Manage root with one org (open-org-page opens its page); two orgs land on the Manage root (`manage-root`): pick the Chargers
+- runFlow:
+    file: _lib/open-org-page.yaml
 - runFlow:
     when:
-      true: ${ORGS == 'two'}
+      visible:
+        id: manage-root
     commands:
+      - scrollUntilVisible:
+          centerElement: true
+          element:
+            id: "manage-org-seasons-.*"
+            text: ".*Chargers.*"
       - tapOn:
-          id: admin-org-row
-          text: "Chargers.*"
+          id: "manage-org-seasons-.*"
+          text: ".*Chargers.*"
       - extendedWaitUntil:
           visible:
             id: org-name-heading
@@ -105,12 +110,7 @@ tags: [seasons]
     element:
       id: org-seasons-archived-row
 - assertVisible: "Archived seasons \\(1\\)"
-# the root has no Back button; under the org list the org page's Back is the list
-- runFlow:
-    when:
-      true: ${ORGS == 'one'}
-    commands:
-      - assertNotVisible: "Back"
+# 020: the org page is always under the Manage root now, so its Back is there in both variants
 # the archived season is read-only
 - scrollUntilVisible:
     centerElement: true

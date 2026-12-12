@@ -245,6 +245,19 @@ The 017 flow (`home-017-01-month-day-event`) is a journey; the single-screen che
 
 The 018 flow (`nav-018-01-child-switch-more`) is a journey; the single-screen checks are in `apps/mobile/test/screens/child-profile.test.tsx`, `child-next-card.test.tsx` and `child-more.test.tsx`.
 
+## 020 Manage root test ids
+
+The Manage tab's root (`/(tabs)/admin` index) is one screen for coaches and admins. The root Screen's own id says where it is: `manage-root-loading` (the admin lists, orgs and leagues, still loading), `manage-root-one` (loaded, and the adult administers exactly ONE org or league in total), `manage-root` (anything else: coach only, several orgs or leagues, or a coach and admin whose two-step check is not fresh). `_lib/open-org-page.yaml` turns `manage-root-one` into the pre-020 landing (the org page or the league page); `_lib/mfa-after-setup.yaml` ends with it.
+
+- **Top:** `manage-title` (display heading "Manage", initial focus); `my-teams-notice` kept.
+- **Search (admin):** `manage-search` (text field), `manage-search-clear`, `manage-results`, `manage-result-player-<registrationId>`, `manage-result-family-<registrationId>-<n>`, `manage-result-team-<teamId>`, `manage-no-matches`.
+- **To do (admin):** `manage-todo` (section), `manage-todo-heading` ("To do · 3", the number of rows); rows `manage-todo-signups-<seasonId>` ("Fall 2027: 9 sign-ups with no team", opens that season's Registrations page), `manage-todo-confirm-<inviteId>` ("Confirm Sam Ortega", opens the confirm page), `manage-todo-staff-invites-<orgId>` ("2 staff invites waiting for an answer", opens Staff).
+- **My teams (coach):** `manage-my-teams` (section), `my-teams-heading` (now a section heading), `my-teams-org-heading`, `my-teams-season-heading`, `my-teams-empty`; per team a card `manage-team-card-<teamId>` whose title row is still `my-teams-row` ("<team>, <caption>", opens the coach team page); buttons `manage-team-roster-<teamId>` (team page at its Roster card, `coach-roster-heading`), `manage-team-schedule-<teamId>` (the coach team schedule page, `team-schedule-title`), `manage-team-chat-<teamId>` (`/(tabs)/admin/teams/<teamId>/chat`, the room; only when the coach is in the room). Spoken "Roster, <team>", "Schedule, <team>", "Chat, <team>".
+- **Org section (admin):** `manage-orgs`; per org a card `manage-org-<orgId>` headed by the org name, with rows `manage-org-seasons-<orgId>` ("Seasons & teams, <org>, 2 seasons", opens the org page), `manage-org-staff-<orgId>` ("Staff, <org>, 12 people", the Staff page), `manage-org-admins-<orgId>` ("Admins, <org>, 3 admins", the org page at its Admins card); per league a row `manage-league-<leagueId>` (name and "League admin · N member organizations", the league page). Leagues come first, then orgs. Row labels include the org name, so a flow picks an org with `text: ".*Chargers.*"`.
+- **`manage-admin-row`** ("Organizations and leagues") stays, for a coach and admin whose two-step check is not fresh; it opens `admin/orgs` (today's Admin root: one org goes straight to its page).
+
+The 020 flows (`manage-020-*`) are journeys; `admin-008b-us2-dual-role` and `admin-seasons-us3-02-archive-restore-delete` were rewritten for the root, and `admin-nav-01`, `admin-seasons-nav-01`, `admin-us1-02/03`, `admin-us3-02` and `a11y-02-admin-tour` run `open-org-page.yaml` where they reach the org page without the setup sub-flow.
+
 ## Runner notes (T035, written while making the flows pass)
 
 - `tsx runner/run.ts` (`pnpm --filter @sm/e2e e2e:ios`) reads each flow, splits it at `# RUNNER:` comments and acts on the

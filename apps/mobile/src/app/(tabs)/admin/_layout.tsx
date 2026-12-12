@@ -22,7 +22,7 @@ function Opened({ onOpen, children }: { onOpen: () => void; children: ReactNode 
  * Which gate stands in front of one Manage page (015, FR-010, research R2). `route.name` is the page's path inside this layout
  * (`index`, `orgs`, `teams/[teamId]/index`, `[orgId]/index`):
  *  - `teams/**`: `TeamsGate`, the staff-alerts ask (a coach's pages);
- *  - the root: `TeamsGate` for an adult with teams (My teams, plus the row to the Admin area), else `AdminGate` (today's Admin root);
+ *  - the root (020: one Manage root): `TeamsGate` for an adult with teams, else `AdminGate`;
  *  - everything else, `orgs` included: `AdminGate`, the two-step check.
  * Each page wears its own gate, so a gated page is a pushed page with Back, and My teams never meets the check. Once the check is
  * passed its state is shared (the `mfa` query), so a later gated page opens at once.
@@ -63,9 +63,11 @@ export default function AdminLayout() {
     >
       {/* The root draws its own title and status-bar spacer; without this the header shows the route name ("index"). */}
       <Stack.Screen name="index" options={{ headerShown: false }} />
-      {/* The Admin root for a coach who is also an admin: a pushed page with Back to My teams. */}
+      {/* Today's Admin root for an admin whose check is not fresh (the root's "Organizations and leagues"): a pushed page with Back. */}
       <Stack.Screen name="orgs" options={{ title: "" }} />
       <Stack.Screen name="teams/[teamId]/index" options={{ title: "" }} />
+      {/* A team card's Chat on the Manage root (020): today's room, its own header. */}
+      <Stack.Screen name="teams/[teamId]/chat" options={{ title: "" }} />
       {/* Add practice and Edit event (011) cover the team page and the event page: full-screen forms whose Cancel closes them with `back()`. */}
       <Stack.Screen
         name="teams/[teamId]/add-practice"

@@ -206,6 +206,11 @@ export const RULES: Rule[] = [
     `${T}/admin/teams/*/events/**`,
     `${T}/{home,schedule}/kids/**`,
   ),
+  ...rules(
+    area("chat"),
+    "a coach's team chat room, opened from the Manage root (020); before the coach rule below, which claims the rest of admin/teams",
+    `${T}/admin/teams/*/chat.tsx`,
+  ),
   ...rules(area("coach"), "the coach's team pages under the Manage stack", `${T}/admin/teams/**`),
   ...rules(
     area("chat"),
@@ -319,6 +324,12 @@ export const RULES: Rule[] = [
     "packages/contracts/src/api/seasons.ts",
     "packages/domain/src/season.ts",
     `${MIG}/*_{24,25,26,27,28,29}_*.sql`,
+  ),
+  // manage (020): the Manage root, its search, To do and My teams cards
+  ...rules(
+    area("coach", "admin"),
+    "the Manage root (020): My teams for coaches, search, To do and the org section for admins",
+    `${M}/features/manage/**`,
   ),
   // coach (the coach's teams tab)
   ...rules(

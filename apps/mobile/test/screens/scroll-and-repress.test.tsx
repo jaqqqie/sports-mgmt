@@ -18,7 +18,7 @@ import { act, fireEvent, userEvent } from "@testing-library/react-native";
 import TabsLayout from "@/app/(tabs)/_layout";
 import TeamPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/index";
 import StaffPage from "@/app/(tabs)/admin/[orgId]/staff/index";
-import { MyTeams } from "@/features/coach/MyTeams";
+import Manage from "@/app/(tabs)/admin/index";
 import { markLeavingViaTab } from "@/features/common/leaveViaTab";
 import type { RenderedApp } from "../_helpers";
 import { newApi, press } from "../_support";
@@ -112,7 +112,9 @@ const world = () => {
 };
 
 /** The page's scroll view (the host node under the screen root) and its first heading-like node, by identity. */
-const scrollNode = (r: RenderedApp) => r.view.getByTestId("screen").children[0];
+// The screen's outer view: `screen` by default; the Manage root names its own (020: `manage-root`, `manage-root-one`).
+const scrollNode = (r: RenderedApp) =>
+  r.view.getByTestId(/^(screen|manage-root(-one|-loading)?)$/).children[0];
 
 /** Scroll the page down, open something, come back; report whether the same nodes are still there. */
 async function scrollOpenAndReturn(r: RenderedApp, marker: string, openIt: () => Promise<void>) {
@@ -192,11 +194,11 @@ describe("[006 fix 7] scroll is restored on Back", () => {
         details: {},
       },
     } as never;
-    const r = await renderApp(<MyTeams />, { api: newApi(coach) });
+    const r = await renderApp(<Manage />, { api: newApi(coach) });
     const scrollTo = jest.fn();
     for (const ref of harness.scrollRefs)
       (ref.current as { scrollTo?: unknown }).scrollTo = scrollTo;
-    const out = await scrollOpenAndReturn(r, "my-teams-heading", async () => {
+    const out = await scrollOpenAndReturn(r, "manage-title", async () => {
       const row = r.view.getAllByTestId("my-teams-row")[0];
       if (!row) throw new Error("no team row");
       await userEvent.press(row);
@@ -204,7 +206,7 @@ describe("[006 fix 7] scroll is restored on Back", () => {
     expect(out).toEqual({ sameList: true, sameContent: true });
     expect(scrollTo).not.toHaveBeenCalled(); // Back leaves the offset alone
     expect(r.focus.testID()).toBe("my-teams-row");
-    expect(r.focus.history().filter((id) => id === "my-teams-heading")).toHaveLength(1);
+    expect(r.focus.history().filter((id) => id === "manage-title")).toHaveLength(1);
   });
 });
 
@@ -222,7 +224,7 @@ describe("[006 fix 7] re-tapping the Manage tab (015: Teams is My teams in Manag
   });
 
   it("the second press scrolls the Teams root to the top", async () => {
-    await renderApp(<MyTeams />, { api: newApi({ me: aliceMe }) });
+    await renderApp(<Manage />, { api: newApi({ me: aliceMe }) });
     const scrollTo = jest.fn();
     expect(harness.scrollRefs.size).toBe(1);
     for (const ref of harness.scrollRefs)

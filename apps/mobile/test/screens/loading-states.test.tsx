@@ -24,6 +24,7 @@ import RegistrationsPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/reg
 import SeasonSchedule from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/schedule";
 import ArchivedSeasons from "@/app/(tabs)/admin/[orgId]/seasons/archived";
 import StaffPage from "@/app/(tabs)/admin/[orgId]/staff/index";
+import Manage from "@/app/(tabs)/admin/index";
 import LeagueActivity from "@/app/(tabs)/admin/league/[leagueId]/activity";
 import LeaguePageRoute from "@/app/(tabs)/admin/league/[leagueId]/index";
 import LeagueMembers from "@/app/(tabs)/admin/league/[leagueId]/members";
@@ -37,7 +38,6 @@ import ChildActivity from "@/app/(tabs)/kids/[childId]/activity";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
 import GuardianSchedule from "@/app/(tabs)/kids/[childId]/teams/[teamId]/schedule";
 import Kids from "@/app/(tabs)/kids/index";
-import { MyTeams } from "@/features/coach/MyTeams";
 import { TeamView } from "@/features/teams/TeamView";
 import type { RenderedApp } from "../_helpers";
 import { newApi } from "../_support";
@@ -223,8 +223,8 @@ const CASES: Case[] = [
     empty: "chat-empty",
   },
   {
-    screen: "My Teams (features/coach/MyTeams, in app/(tabs)/admin/index)",
-    ui: () => <MyTeams />,
+    screen: "My teams on the Manage root (features/manage, app/(tabs)/admin/index)",
+    ui: () => <Manage />,
     api: () =>
       asImpl(
         newApi({

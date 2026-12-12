@@ -5,11 +5,12 @@ import { queryKeys } from "@/api/keys";
 import { retryTransient } from "@/features/common/errors";
 import { coachApi } from "./coachApi";
 
-/** The Teams root (`GET /v1/teams`): only the teams the caller is on now, grouped by org and season. */
-export function useMyTeams() {
+/** The Teams root (`GET /v1/teams`): only the teams the caller is on now, grouped by org and season. `enabled`: the Manage root skips it for an admin with no team (020). */
+export function useMyTeams(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.myTeams,
     queryFn: coachApi.teams,
+    enabled: options.enabled ?? true,
     retry: retryTransient,
   });
 }

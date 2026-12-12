@@ -58,11 +58,12 @@ export function useAdminQueryFailure(error: unknown, orgId?: string): void {
   }, [error, onFailure]);
 }
 
-/** The caller's orgs (`GET /v1/admin/orgs`). */
-export function useAdminOrgs() {
+/** The caller's orgs (`GET /v1/admin/orgs`). `enabled`: the Manage root reads it only once the check is fresh (020). */
+export function useAdminOrgs(options: { enabled?: boolean } = {}) {
   const query = useQuery({
     queryKey: queryKeys.adminOrgs,
     queryFn: adminApi.orgs,
+    enabled: options.enabled ?? true,
     retry: retryTransient,
   });
   useAdminQueryFailure(query.error);

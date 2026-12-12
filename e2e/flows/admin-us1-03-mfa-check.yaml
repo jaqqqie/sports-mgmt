@@ -48,6 +48,8 @@ tags: [admin-mfa]
     env:
       METHOD: passkey
       TOTP_URL: ${TOTP_URL}
+- runFlow:
+    file: _lib/open-org-page.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading
@@ -56,6 +58,8 @@ tags: [admin-mfa]
     id: tab-family
 - tapOn:
     id: tab-manage
+- runFlow:
+    file: _lib/open-org-page.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

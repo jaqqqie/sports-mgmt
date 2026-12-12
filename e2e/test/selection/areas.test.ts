@@ -60,6 +60,8 @@ const TABLE: [string, unknown][] = [
   [`${M}/app/(tabs)/chat/_layout.tsx`, A("navigation")],
   [`${M}/app/(tabs)/chat/index.tsx`, A("chat")],
   [`${M}/app/(tabs)/admin/teams/[teamId]/index.tsx`, A("coach")],
+  [`${M}/app/(tabs)/admin/teams/[teamId]/chat.tsx`, A("chat")],
+  [`${M}/features/manage/todo.ts`, A("coach", "admin")],
   [`${M}/app/(tabs)/admin/teams/[teamId]/schedule.tsx`, A("schedules")],
   [`${M}/app/(tabs)/admin/teams/[teamId]/add-practice.tsx`, A("schedules")],
   [`${M}/app/(tabs)/admin/teams/[teamId]/events/[eventId]/edit.tsx`, A("schedules")],

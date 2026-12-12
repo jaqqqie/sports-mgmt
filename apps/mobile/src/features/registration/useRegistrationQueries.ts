@@ -8,7 +8,7 @@ import { adminApi } from "@/features/admin/adminApi";
 import { setGoneNotice } from "@/features/admin/goneNotice";
 import { useAdminFailure } from "@/features/admin/useAdminQueries";
 import { retryTransient } from "@/features/common/errors";
-import { handleSeasonGone, isOnlyOrg } from "@/features/seasons/useSeasonQueries";
+import { handleSeasonGone } from "@/features/seasons/useSeasonQueries";
 import { registrationApi } from "./registrationApi";
 import { LIST } from "./wording";
 
@@ -58,16 +58,15 @@ export async function orgNameFor(
 
 /**
  * `404` on a registrations request: the caller no longer holds the permission (spec "Leaving controls"). Says so as visible text
- * (shown on the org page) and to the screen reader, then returns to the org page, or the Admin root when that is the org page
- * (`dismissTo`, never a second copy). When the org page then 404s too, 002's `handleOrgGone` takes over.
+ * (shown on the org page) and to the screen reader, then returns to the org page (`dismissTo`, never a second copy; 020: the org page
+ * is never the Manage root, and when it is not under this page, as from the root's To do, it takes this page's place). When the org page then 404s too, 002's `handleOrgGone` takes over.
  */
 async function lostAccess(queryClient: ReturnType<typeof useQueryClient>, orgId: string) {
   const name = await orgNameFor(queryClient, orgId);
   const message = LIST.lostAccess(name ?? "this organization");
   setGoneNotice(message);
   announce(message);
-  if (isOnlyOrg(queryClient, orgId)) router.dismissTo("/(tabs)/admin");
-  else router.dismissTo({ pathname: "/(tabs)/admin/[orgId]", params: { orgId } });
+  router.dismissTo({ pathname: "/(tabs)/admin/[orgId]", params: { orgId } });
 }
 
 /** What a failed registrations request means: `410` the season is gone, `404` the access is gone, `403 mfa_required` the gate (002). */

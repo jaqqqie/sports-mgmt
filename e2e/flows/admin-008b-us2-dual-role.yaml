@@ -1,8 +1,8 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US2-AS1..AS3, FR-009, FR-016] a league admin who is also an org admin: League and Organizations sections, one second step, Back returns focus to the row"
+name: "[US2-AS1..AS3, FR-009, FR-016] a league admin who is also an org admin: Manage root lists the league and the org, one second step, Back returns to the Manage root"
 tags: [league]
 ---
-# Covers: [US2-AS1] the Admin root shows the title Admin, a League section (Hill Country Youth Football and Cheer, "League admin
+# Covers: [US2-AS1] the Manage root (020) shows the title Manage, a league row (Hill Country Youth Football and Cheer, "League admin
 #   · 4 member organizations") and an Organizations section (Boerne Youth Chargers, with its league's name); [FR-009] two in total,
 #   so the sectioned list (the page is the root only when exactly one league or org is listed); [US2-AS3] one second-step setup
 #   covers both pages; [FR-009] Back from a page returns to the row that opened it (the league row, then the org row);
@@ -23,22 +23,26 @@ tags: [league]
 # one second-step setup for both roles
 - runFlow:
     file: _lib/mfa-passkey-setup.yaml
-# US2-AS1: the sectioned root
+# US2-AS1: the Manage root lists the league and the org (two in total, so no landing on one page)
 - extendedWaitUntil:
     visible:
-      id: admin-orgs-title
+      id: manage-root
     timeout: 15000
 - assertVisible:
-    id: admin-leagues-heading
-- assertVisible:
-    id: admin-orgs-heading
+    id: manage-title
+- assertNotVisible:
+    id: manage-root-one
 - assertNotVisible: ".*Choose an organization\\..*"
-- assertVisible: ".*Hill Country Youth Football and Cheer.*"
+- assertVisible:
+    id: "manage-league-.*"
+    text: ".*Hill Country Youth Football and Cheer.*"
 - assertVisible: ".*League admin · 4 member organizations.*"
-- assertVisible: ".*Boerne Youth Chargers.*"
-# the league row, then Back to it
+- assertVisible:
+    id: "manage-org-.*"
+    text: ".*Boerne Youth Chargers.*"
+# the league row, then Back to the Manage root
 - tapOn:
-    id: admin-league-row
+    id: "manage-league-.*"
 - extendedWaitUntil:
     visible:
       id: league-name-heading
@@ -47,13 +51,17 @@ tags: [league]
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
-      id: admin-orgs-title
+      id: manage-title
     timeout: 15000
 - assertVisible:
-    id: admin-league-row
-# the org row, then Back to it; both pages opened without a second check (US2-AS3)
+    id: "manage-league-.*"
+# the org's Seasons & teams row, then Back; both pages opened without a second check (US2-AS3)
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: "manage-org-seasons-.*"
 - tapOn:
-    id: admin-org-row
+    id: "manage-org-seasons-.*"
 - extendedWaitUntil:
     visible:
       id: org-name-heading
@@ -64,8 +72,8 @@ tags: [league]
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
-      id: admin-orgs-title
+      id: manage-title
     timeout: 15000
 - assertVisible:
-    id: admin-org-row
+    id: "manage-org-seasons-.*"
 # RUNNER: via the API (database): Dana is a league admin of HCYFL and an admin of the Chargers only.

@@ -1,4 +1,5 @@
 import type { AdminInviteRow, AdminRow, OrgDetail } from "@sm/contracts";
+import type { ComponentRef, RefObject } from "react";
 import { View } from "react-native";
 import { initialsOf } from "@/features/common/format";
 import { Avatar, Button, Card, Heading, makeStyles, Row, Text } from "@/ui";
@@ -40,13 +41,28 @@ const inviteLabel = (invite: AdminInviteRow): string =>
   `${invite.inviteeName}, ${inviteSubtitle(invite) ?? INVITE_PENDING_WORDS}`;
 
 /** The Admins card of org page 5A: admins, the invites still open, and the invite button with its limit. */
-export function AdminsCard({ org, go }: { org: OrgDetail; go: AdminsCardNav }) {
+export function AdminsCard({
+  org,
+  go,
+  headingRef,
+}: {
+  org: OrgDetail;
+  go: AdminsCardNav;
+  /** The card's heading, for a page opened at this card (020 FR-007). */
+  headingRef?: RefObject<unknown>;
+}) {
   const styles = useStyles();
   const canManage = org.permissions.includes("staff.manage");
   const atLimit = !org.can.invite;
   return (
     <Card testID="org-admins-card">
-      <Heading level="heading">Admins</Heading>
+      <Heading
+        ref={headingRef as RefObject<ComponentRef<typeof Heading>> | undefined}
+        level="heading"
+        testID="org-admins-heading"
+      >
+        Admins
+      </Heading>
       <View style={styles.list}>
         {sortedAdmins(org.admins).map((a) => {
           const name = `${a.firstName} ${a.lastName}`;
