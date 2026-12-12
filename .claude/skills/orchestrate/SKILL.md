@@ -76,4 +76,4 @@ Nothing you start should outlive its use (the user noticed 14 "running" tasks af
 
 ## Reporting back
 
-Subagent final reports are not shown to the user. Always relay: what was built/found, files touched, verification status, and any open questions — in your own words, synthesized across however many agents ran. Never fabricate a pending background agent's result; if the user asks before it's back, say it's still running.
+Subagent final reports are not shown to the user. Always relay: what was built/found, files touched, verification status, and any open questions — in your own words, synthesized across however many agents ran. Never fabricate a pending background agent's result; if the user asks before it's back, say it's still running. For a run or agent expected to take over 30 minutes, say how long it should take when you start it, and when it ends say what it did, without being asked (015: the user asked "still running?" twice during a 3½-hour PR check).
