@@ -19,7 +19,6 @@ const useStyles = makeStyles((t) => ({
     gap: t.space.sm,
   },
   content: { gap: t.space.xs, paddingVertical: t.space.xs },
-  actions: { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: t.space.sm },
   action: {
     minWidth: t.size.minTapTarget,
     minHeight: t.size.minTapTarget,
@@ -36,11 +35,11 @@ const SWIPE_REPLY_DX = 64;
 export type PostView = { post: ChatPost; pending?: "sending" | "failed" };
 
 /**
- * One post (US1-4): an avatar and the sender's name and tag on the first of a group, the time on every post, the quote, the text with
+ * One post (US1-4): an avatar and the sender's name and tag on the first of a group, the quote, the text with
  * highlighted mentions and tappable links, the reaction chips, and for a pending post its "Sending…" / "Not sent. Tap to retry." state.
  * The labelled element (`chat-post-<id>`) reads "Name, tag, time: text"; a long press opens the menu, and every action of the menu and the
- * swipe is also an accessibility action (FR-031). Under the chips, Reply and React (019 US1 AS-3) when the post allows them: Reply does
- * what the menu's Reply does, React opens the menu (its six reactions are at the top).
+ * swipe is also an accessibility action (FR-031). One row under the text holds the chips, Reply and React (019 US1 AS-3) when the post
+ * allows them, then the time and "Edited" (one row since 022, so a post fits the list at the largest text on an iPhone SE; row 34): Reply does what the menu's Reply does, React opens the menu (its six reactions are at the top).
  */
 export function PostRow({
   view,
@@ -182,28 +181,16 @@ export function PostRow({
           onAction={onA11yAction}
         >
           <View style={styles.content}>
-            <View style={styles.head}>
-              {startsGroup ? (
-                <>
-                  <Text variant="label" testID={`chat-sender-${post.id}`}>
-                    {post.sender.name}
-                  </Text>
-                  <Text variant="caption" tone="muted" testID={`chat-tag-${post.id}`}>
-                    {chatTagLabel(post.sender)}
-                  </Text>
-                </>
-              ) : null}
-              {time ? (
-                <Text variant="caption" tone="muted" testID={`chat-time-${post.id}`}>
-                  {time}
+            {startsGroup ? (
+              <View style={styles.head}>
+                <Text variant="label" testID={`chat-sender-${post.id}`}>
+                  {post.sender.name}
                 </Text>
-              ) : null}
-              {post.edited && !post.removed ? (
-                <Text variant="caption" tone="muted" testID={`chat-edited-${post.id}`}>
-                  {ROOM.edited}
+                <Text variant="caption" tone="muted" testID={`chat-tag-${post.id}`}>
+                  {chatTagLabel(post.sender)}
                 </Text>
-              ) : null}
-            </View>
+              </View>
+            ) : null}
             {quote ? (
               <QuoteBlock postId={post.id} quote={quote} onPress={() => onJump(quote.postId)} />
             ) : null}
@@ -211,37 +198,52 @@ export function PostRow({
           </View>
         </Tappable>
         {pending === undefined ? (
-          <ReactionChips post={post} disabled={readOnly} onToggle={onToggle} onWho={onWho} />
-        ) : null}
-        {pending === undefined && (actions.reply || actions.react) ? (
-          <View style={styles.actions}>
-            {actions.reply ? (
-              <Tappable
-                label={ROOM.replyTo(post.sender.name)}
-                onPress={() => onAction("reply")}
-                testID={`chat-reply-${post.id}`}
-              >
-                <View style={styles.action}>
-                  <Text variant="label" tone="muted" importantForAccessibility="no">
-                    {MENU.reply}
+          <ReactionChips
+            post={post}
+            disabled={readOnly}
+            onToggle={onToggle}
+            onWho={onWho}
+            trailing={
+              <>
+                {actions.reply ? (
+                  <Tappable
+                    label={ROOM.replyTo(post.sender.name)}
+                    onPress={() => onAction("reply")}
+                    testID={`chat-reply-${post.id}`}
+                  >
+                    <View style={styles.action}>
+                      <Text variant="label" tone="muted" importantForAccessibility="no">
+                        {MENU.reply}
+                      </Text>
+                    </View>
+                  </Tappable>
+                ) : null}
+                {actions.react ? (
+                  <Tappable
+                    label={ROOM.reactTo(post.sender.name)}
+                    onPress={onMenu}
+                    testID={`chat-react-${post.id}`}
+                  >
+                    <View style={styles.action}>
+                      <Text variant="label" tone="muted" importantForAccessibility="no">
+                        {MENU.react}
+                      </Text>
+                    </View>
+                  </Tappable>
+                ) : null}
+                {time ? (
+                  <Text variant="caption" tone="muted" testID={`chat-time-${post.id}`}>
+                    {time}
                   </Text>
-                </View>
-              </Tappable>
-            ) : null}
-            {actions.react ? (
-              <Tappable
-                label={ROOM.reactTo(post.sender.name)}
-                onPress={onMenu}
-                testID={`chat-react-${post.id}`}
-              >
-                <View style={styles.action}>
-                  <Text variant="label" tone="muted" importantForAccessibility="no">
-                    {MENU.react}
+                ) : null}
+                {post.edited && !post.removed ? (
+                  <Text variant="caption" tone="muted" testID={`chat-edited-${post.id}`}>
+                    {ROOM.edited}
                   </Text>
-                </View>
-              </Tappable>
-            ) : null}
-          </View>
+                ) : null}
+              </>
+            }
+          />
         ) : null}
         {pending === "sending" ? (
           <Text variant="caption" tone="muted" testID={`chat-status-${post.id}`}>

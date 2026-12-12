@@ -39,6 +39,8 @@ The drafts were written against `main` 707df58. On the base branch:
 
 **Measured 2026-12-12 (xxxl-se pass, `chat-012-a11y`, Maestro hierarchy):** the estimate above was optimistic. Room header 74–172 (98 pt), **post list 172–463 = 291 pt**, composer 463–579, tab bar below. Luis's reply at 2×: name 41 pt, tag and time on their own line 36 (the tag wraps under the name), quote 121, text 49, chip 44, Reply/React 44, gaps: **367 pt, 76 pt more than the list**. Rob's and Carlos's posts fit (the fit check passes for both). So the 2× cap brings the tallest seeded post from ~420 to 367 pt but not under 291; SC-003 stays open (blocker 28, row 34). What would close it is a design call for the owner, e.g. the quote at one line (−36), Reply/React beside the chips (−48), and the tag on the name line, or a lower cap for the quote, which still leaves ~10–40 pt over; not decided overnight.
 
+**Resolved 2026-12-12 (022, owner: "tighten the post"):** the quote is one line (name and the start of its first line); the chips, Reply/React, the time and "Edited" share one wrapping row under the text, so the name line holds only name and tag. Rob's post had been 289 of 291 pt and fit by luck; moving the time off the name area saves a line on every post. `chat-012-a11y` passes on the xxxl-se pass, the reply-bar step included.
+
 **Decided overnight:** cap at 2× per text (`maxFontSizeMultiplier={CHAT_MAX_FONT_SCALE}`), not a smaller cap: 2× is the floor the lint and 014's row rule use (`ROW_MAX_FONT_SCALE`, "the lint floor is 2").
 
 ## Decisions
