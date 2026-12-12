@@ -1,7 +1,7 @@
 /** FR-004 (C3): `check(root)` in e2e/selection/check.ts returns the problem lines `cli.ts check` prints. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -15,16 +15,22 @@ test("FR-004 the real tree is clean: every file mapped, every flow tagged with a
   assert.deepEqual(await check(ROOT), []);
 });
 
-test("FR-004 a new untracked file nobody mapped is reported as unmapped, then clears when removed", async () => {
-  const f = join(ROOT, "apps/mobile/src/zzz.ts");
-  assert.ok(!existsSync(f), "stale temp file");
+// A temp fixture, not the real tree: a file written into apps/mobile/src made a lint run beside this test fail
+// (ESLint listed the file, then found it gone).
+test("FR-004 a new untracked file nobody mapped is reported as unmapped, then clears when removed (temp fixture)", async () => {
+  const d = mkdtempSync(join(tmpdir(), "sel-check-"));
   try {
+    execFileSync("git", ["init", "-q", "-b", "main"], { cwd: d });
+    mkdirSync(join(d, "e2e/flows"), { recursive: true });
+    mkdirSync(join(d, "apps/mobile/src"), { recursive: true });
+    const f = join(d, "apps/mobile/src/zzz.ts");
     writeFileSync(f, "export {};\n");
-    assert.ok((await check(ROOT)).includes("unmapped: apps/mobile/src/zzz.ts"));
-  } finally {
+    assert.ok((await check(d)).includes("unmapped: apps/mobile/src/zzz.ts"));
     rmSync(f, { force: true });
+    assert.ok(!(await check(d)).includes("unmapped: apps/mobile/src/zzz.ts"));
+  } finally {
+    rmSync(d, { recursive: true, force: true });
   }
-  assert.ok(!(await check(ROOT)).includes("unmapped: apps/mobile/src/zzz.ts"));
 });
 
 test("FR-004 an untagged flow, an unknown tag and missing core flows are each named (temp fixture, not the real flows)", async () => {
