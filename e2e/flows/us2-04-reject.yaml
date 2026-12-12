@@ -50,10 +50,23 @@ tags: [guardian-invites]
 - tapOn:
     id: confirm-reject
 # the screen leaves to the child's profile (where the pending invite was listed), not to Kids: the app's own
-# decision (test/screens/confirm-acceptance.test.tsx); the invite is gone from the list and the activity says so
+# decision (test/screens/confirm-acceptance.test.tsx); the invite is gone from the list and the activity (More options ›
+# Activity since 018) says so
 - extendedWaitUntil:
     visible:
       id: child-heading
+    timeout: 10000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-more
+- tapOn:
+    id: child-more
+- tapOn:
+    id: child-more-activity
+- extendedWaitUntil:
+    visible:
+      id: child-activity-title
     timeout: 10000
 - assertVisible: ".*Carla Mendes.*"
 # RUNNER: via the API: invite status is rejected; Carla's GET of the child is 404; her notice says it was not confirmed.
