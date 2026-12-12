@@ -107,3 +107,26 @@ export const SCHEDULE_VIEW = {
   nothingThisDay: "Nothing on this day",
   nothingThisMonth: "Nothing scheduled this month",
 } as const;
+
+/** "Add these to my phone's calendar" (specs/017-schedule-month US2, plan "Wording"). */
+export const CALENDAR = {
+  link: "Add these to my phone's calendar",
+  getting: "Getting events…",
+  question: (n: number): string => `Add ${n} event${n === 1 ? "" : "s"} to your phone's calendar?`,
+  body: "Changes made later won't update your calendar.",
+  add: "Add",
+  cancel: "Cancel",
+  added: (added: number, already: number): string =>
+    added === 0
+      ? already === 1
+        ? "It was already there"
+        : `All ${already} were already there`
+      : already === 0
+        ? `${added} event${added === 1 ? "" : "s"} added`
+        : `${added} event${added === 1 ? "" : "s"} added · ${already} ${already === 1 ? "was" : "were"} already there`,
+  denied: "Calendar access is off. Turn it on in Settings to add events.",
+  openSettings: "Open Settings",
+  failed: "Couldn't add the events. Try again.",
+  nothing: "Nothing to add: every event is cancelled or over.",
+  notes: (children: string): string => `${children} · from the Sports app`,
+} as const;

@@ -1,6 +1,6 @@
 # Tasks: Schedule Month view, child filter, add to phone calendar (UI redo, slice b3)
 
-**Input**: `specs/017-schedule-month/` (spec.md, plan.md, research.md, adr-draft-phone-calendar.md).
+**Input**: `specs/017-schedule-month/` (spec.md, plan.md, research.md; the ADR draft became docs/adr/0022-phone-calendar-write-only.md).
 **Tests**: requested (pipeline stage 4). Paths from the repo root; `M` = `apps/mobile/src`, `MT` = `apps/mobile/test`, `H` = `apps/mobile/src/features/home`.
 **One implementer** for the whole slice; `[P]` marks tasks that touch different files and may run side by side.
 
@@ -60,9 +60,9 @@
 
 ## Phase 7: US2 phone calendar — needs a new dev build (skip together with Phase 6)
 
-- [ ] T027 [US2] Copy `adr-draft-phone-calendar.md` to `docs/adr/00NN-phone-calendar.md` (next free number); add `expo-calendar` with `pnpm --filter @sm/mobile exec expo install expo-calendar`; add the plugin to `apps/mobile/app.config.ts` `plugins`: `["expo-calendar", { writeOnlyAccess: true, writeOnlyCalendarPermission: "Allow Sports app to add games and practices to your calendar." }]`.
-- [ ] T028 [US2] Tests first `MT/screens/schedule-calendar.test.tsx`: spec US2 AS-1…AS-6, SC-004, with `@/features/home/phoneCalendar` mocked by `jest.mock`.
-- [ ] T029 [US2] `M/auth/secure-storage.ts`: `ADULT_KEYS.calendarAdded` (JSON list of event ids, last 500).
-- [ ] T030 [US2] Jest double for `expo-calendar` in `MT/fake-api/mocks/` registered in `MT/fake-api/setup.ts` (only if a test imports the real module path; the screen tests mock `phoneCalendar` itself).
-- [ ] T031 [US2] `H/phoneCalendar.ts` (`addToPhoneCalendar`: request write-only permission, default calendar, create each event per ADR fields, record ids; `{ denied: true }` on refusal) and `H/AddToCalendar.tsx` (link, "Getting events…" while `fillThrough: "9999-12-31"` pages in List, ConfirmDialog, result line `schedule-add-calendar-result`, denied box with Open Settings `Linking.openSettings()`), placed under the chips in `H/ScheduleScreen.tsx`. Green T028.
-- [ ] T032 [US2] Rebuild the e2e and dev clients (`e2e/runner/build-ios.sh`); re-run T020's `--flows` list; add the device hand check (permission prompt, events in Calendar, no duplicates on a second tap) to the 017 release-blockers row.
+- [x] T027 [US2] *Done: `docs/adr/0022-phone-calendar-write-only.md`; plugin also turns `calendarPermission` and `remindersPermission` off, so Info.plist carries only the write-only key (checked with `expo config --type introspect`).* Copy `adr-draft-phone-calendar.md` to `docs/adr/00NN-phone-calendar.md` (next free number); add `expo-calendar` with `pnpm --filter @sm/mobile exec expo install expo-calendar`; add the plugin to `apps/mobile/app.config.ts` `plugins`: `["expo-calendar", { writeOnlyAccess: true, writeOnlyCalendarPermission: "Allow Sports app to add games and practices to your calendar." }]`.
+- [x] T028 [US2] *Written right after the code (plan D15), plus `unit/phone-calendar.test.ts` for the module's own rules (SC-004).* Tests first `MT/screens/schedule-calendar.test.tsx`: spec US2 AS-1…AS-6, SC-004, with `@/features/home/phoneCalendar` mocked by `jest.mock`.
+- [x] T029 [US2] `M/auth/secure-storage.ts`: `ADULT_KEYS.calendarAdded` (JSON list of event ids, last 500).
+- [x] T030 [US2] *Not needed: jest-expo already mocks the `ExpoCalendar` native module; the unit test fakes `expo-calendar` with `jest.mock`.* Jest double for `expo-calendar` in `MT/fake-api/mocks/` registered in `MT/fake-api/setup.ts` (only if a test imports the real module path; the screen tests mock `phoneCalendar` itself).
+- [x] T031 [US2] *The control is an outline button, not a link (plan D13).* `H/phoneCalendar.ts` (`addToPhoneCalendar`: request write-only permission, default calendar, create each event per ADR fields, record ids; `{ denied: true }` on refusal) and `H/AddToCalendar.tsx` (link, "Getting events…" while `fillThrough: "9999-12-31"` pages in List, ConfirmDialog, result line `schedule-add-calendar-result`, denied box with Open Settings `Linking.openSettings()`), placed under the chips in `H/ScheduleScreen.tsx`. Green T028.
+- [x] T032 [US2] *Done 2026-12-12: the runner's prebuild + Release build with the new module took about 14 min (08:02 to 08:16 UTC, load 50-170 from another project); `home-015-01`, `home-015-02`, `home-017-01` passed; `sched-011-us5-guardian` failed waiting for `schedule-title` after Back (the taller header scrolls it off; the list keeps its scroll), fixed in that flow and in `home-015-02` to wait for the row.* Rebuild the e2e and dev clients (`e2e/runner/build-ios.sh`); re-run T020's `--flows` list; add the device hand check (permission prompt, events in Calendar, no duplicates on a second tap) to the 017 release-blockers row.

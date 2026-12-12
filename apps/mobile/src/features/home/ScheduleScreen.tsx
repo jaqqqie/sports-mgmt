@@ -1,7 +1,7 @@
 import { dayLabel } from "@sm/domain";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect, useRouter, useScrollToTop } from "expo-router";
-import { type ComponentRef, useCallback, useEffect, useMemo, useRef } from "react";
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SectionList, View } from "react-native";
 import { announce } from "@/a11y/announce";
 import { useFocusWhenReady } from "@/a11y/focus";
@@ -21,6 +21,7 @@ import {
   Screen,
   Text,
 } from "@/ui";
+import { AddToCalendar } from "./AddToCalendar";
 import { ChildChips } from "./ChildChips";
 import { FamilyEventRow } from "./FamilyEventRow";
 import type { FamilyEvent } from "./familyApi";
@@ -28,6 +29,7 @@ import { type DayMark, MonthView } from "./MonthView";
 import { addMonths, lastDay, monthOf, monthTitle } from "./month";
 import { NoChildren } from "./NoChildren";
 import { eventTarget } from "./openEvent";
+import { calendarSupported } from "./phoneCalendar";
 import { useFamilyEvents } from "./useFamilyEvents";
 import { useOpeners } from "./useOpeners";
 import { useScheduleView } from "./useScheduleView";
@@ -126,6 +128,8 @@ export function ScheduleScreen() {
   // A chosen child no longer in the list (or chips gone): All (spec Edge cases).
   const childId = chips && kids.some((k) => k.id === view.childId) ? view.childId : null;
   const { setChild } = view;
+  // "Add these to my phone's calendar" in List needs every page first (US2 AS-1).
+  const [gathering, setGathering] = useState(false);
   useEffect(() => {
     if (kids !== undefined && view.childId !== null && childId === null) setChild(null);
   }, [kids, view.childId, childId, setChild]);
@@ -145,9 +149,21 @@ export function ScheduleScreen() {
   } = useFamilyEvents({
     fillThrough: month
       ? lastDay(view.month)
-      : (loadedEvents) => (childId !== null && !loadedEvents.some(matches) ? ALL_PAGES : null),
+      : (loadedEvents) =>
+          (gathering && !month) || (childId !== null && !loadedEvents.some(matches))
+            ? ALL_PAGES
+            : null,
   });
   const mine = useMemo(() => all.filter(matches), [all, matches]);
+  // US2 AS-1: List's "these" is every upcoming, not cancelled event matching the chip; Month's, the shown month's from today on.
+  const toAdd = useMemo(
+    () =>
+      mine.filter(
+        (e) =>
+          e.cancelled === null && (!month || (monthOf(e.date) === view.month && e.date >= today)),
+      ),
+    [mine, month, view.month, today],
+  );
   const { refetch, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } = query;
   useRefreshOnFocus(refetch);
   const loaded = query.data !== undefined;
@@ -272,6 +288,15 @@ export function ScheduleScreen() {
               </View>
             ) : null}
             {chips ? <ChildChips kids={kids} chosen={childId} onChoose={setChild} /> : null}
+            {/* US2: iOS 17+ only (ADR 0022); in Month only once the month is whole (spec US2 AS-2). */}
+            {hasKids && loaded && calendarSupported() && (!month || !incomplete) ? (
+              <AddToCalendar
+                events={toAdd}
+                complete={month ? !incomplete : !hasNextPage}
+                failed={isFetchNextPageError}
+                {...(month ? null : { onNeedAll: setGathering })}
+              />
+            ) : null}
             {month ? (
               <MonthView
                 month={view.month}

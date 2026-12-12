@@ -40,7 +40,7 @@ No violations.
 | D5 | *Decided overnight:* a chosen chip opens the event page for that child (`eventTarget(e, "schedule", childId)`) | the page then names the child the parent picked |
 | D6 | *Decided overnight:* chips from `GET /v1/children` (`queryKeys.children`), not from the events' `children` | a child with no events still gets a chip, in the Family list's order |
 | D7 | *Decided overnight:* US2 via `expo-calendar` write-only, in Phases 6–7, skippable | `.ics` + share sheet isn't reliable on iOS (research R2); a subscription feed is a capability URL with children's names |
-| D8 | *Decided overnight:* `endsAt` = `starts_at + (end_time - start_time)` in the API query | no function signature change; end > start is a table constraint (research R2) |
+| D8 | *Decided overnight:* `endsAt` = `starts_at + (end_time - start_time)` in the API query | no function signature change; end > start is a table constraint (research R2). *Known limit (review 2026-12-12):* on a clock-change night an event spanning 2 AM ends an hour off the stored `ends_at` (e.g. Mar 14, 2027, 1:00-3:00 AM: stored 08:00Z, computed 09:00Z); returning `ends_at` from `app.my_family_events` needs a migration and is left for when it matters |
 | D9 | *Decided overnight:* new journey named `home-017-01-month-day-event` (MAIN prefix `home-`), not added to `PENDING` | `e2e/test/select.test.ts` asserts `PENDING` is empty; the flow runs with `--flows` before commit; its SE run is a release-blocker line |
 
 ## Reconciled with 016 (b2, commit b987b88), 2026-12-12
@@ -67,6 +67,18 @@ The drafts were written on `main` (707df58). Read again on `origin/016-needs-you
   as one opened from List, whose exits S1 and S2 already prove; `schedule-month.test.tsx` pins that href and that the root keeps Month,
   the month and the day on return (T006 changed accordingly).
 
+- **D13** (Phase 7) The calendar control is an outline `Button` (variant `secondary`), not a text link: `ui/` has no link block, and adding
+  one is a `shared` change that runs every phone flow. It is still the area's only non-filled control besides the chips.
+- **D14** (Phase 7) A failed write shows "Couldn't add the events. Try again." (not in the spec); the ids written before the failure are
+  already remembered, so a retry never duplicates. Writes use `getDefaultCalendarSync().createEvent` (Calendar "Next" API; iOS 17+ write-only
+  hands out a virtual default calendar), so nothing is read from the phone's calendars.
+- **D15** (Phase 7) US2 tests: `unit/phone-calendar.test.ts` (expo-calendar faked) and `screens/schedule-calendar.test.tsx` (`phoneCalendar`
+  faked) were written right after the code, in the same sitting, not before it.
+
+- **D16** (Phase 7 review) The button shows only on iOS 17+ (`calendarSupported()`), and in Month only once the month is whole; a page
+  that fails while "Getting events…" ends with the failed line; reading every page and finding nothing says "Nothing to add: every event is
+  cancelled or over."; the added ids are saved once per add (in `finally`), not after each event.
+
 ## Project Structure
 
 ### Documentation (this feature)
@@ -74,7 +86,7 @@ The drafts were written on `main` (707df58). Read again on `origin/016-needs-you
 ```text
 specs/017-schedule-month/
 ├── spec.md  plan.md  research.md  tasks.md
-└── adr-draft-phone-calendar.md   # copied to docs/adr/00NN-phone-calendar.md in Phase 7
+(ADR: docs/adr/0022-phone-calendar-write-only.md, Phase 7)
 ```
 
 ### Source Code

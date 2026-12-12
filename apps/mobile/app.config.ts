@@ -78,6 +78,17 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
       "expo-splash-screen",
       { backgroundColor: "#208AEF", image: "./assets/images/splash-icon.png", imageWidth: 76 },
     ],
+    // 017 US2 (ADR 0022): write-only calendar access; the app never reads the phone's calendars or reminders.
+    [
+      "expo-calendar",
+      {
+        writeOnlyAccess: true,
+        writeOnlyCalendarPermission:
+          "Allow Sports app to add games and practices to your calendar.",
+        calendarPermission: false,
+        remindersPermission: false,
+      },
+    ],
   ],
   experiments: { typedRoutes: true },
   extra: {

@@ -107,8 +107,9 @@ tags: [schedules, kids]
     id: event-changed
     text: ".*was 10:00 AM.*"
 - tapOn: "Back"
+# the list keeps its scroll on return (015), so the row, not the heading, is in view (017: the header above the rows grew)
 - extendedWaitUntil:
     visible:
-      id: schedule-title
+      id: schedule-row-${E3_ID}
     timeout: 15000
 # RUNNER: via the API: Priya reads Leo's team schedule (3 events, the cancelled one included, naming Leo), the game's event with no History and every can false, and the Next box (the cancelled E1 is next, E2 is nextOpen); Gold's schedule and event are refused (404) whatever the ids.

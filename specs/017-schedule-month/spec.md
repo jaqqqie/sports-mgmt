@@ -132,3 +132,5 @@ Leaving controls, from every view inside Schedule: a **tab** goes to that tab's 
 - A month whose pages failed to load shows only the error box with Try again, never an empty text (review finding).
 - Days before the phone's today never get a dot (an event still dated on one, from another zone's evening, would otherwise show a dot that can't be tapped).
 - With no children left, Schedule falls back from Month to the List's "No children yet" box (AS-9).
+- US2: the "Add these to my phone's calendar" control is an outline button, not a link (plan D13); a failed write shows "Couldn't add the events. Try again." (plan D14); with one event already there the line says "It was already there".
+- US2: Month's "these" are the shown month's events from today on (days before today have no dots either).
