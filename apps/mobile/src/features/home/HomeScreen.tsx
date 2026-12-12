@@ -7,10 +7,12 @@ import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { setGoneNotice, useGoneNotice } from "@/features/admin/goneNotice";
+import { markOpenedFrom } from "@/features/notices/origin";
 import { type Heading, Banner as NoticeBanner, Screen } from "@/ui";
 import { HomeBanner } from "./Banner";
 import { HomeChat } from "./HomeChat";
 import { HomeHeader } from "./HomeHeader";
+import { NeedsYou } from "./NeedsYou";
 import { NextUp } from "./NextUp";
 import { eventTarget } from "./openEvent";
 import { NEXT_UP_COUNT, useFamilyEvents } from "./useFamilyEvents";
@@ -25,7 +27,7 @@ function initialsOf(p: { firstName: string; lastName: string } | null | undefine
 }
 
 /**
- * Home, the landing screen (spec US1; FR-003 to FR-005, FR-009): the header, today's banner, Next up and Chat. Each part loads on its own
+ * Home, the landing screen (spec US1; FR-003 to FR-005, FR-009): the header, today's banner, Needs you (016), Next up and Chat. Each part loads on its own
  * and fails on its own. Focus opens on the heading; Back from an event, an account page or a room returns focus to what opened it.
  * A second press of the Home tab scrolls to the top.
  */
@@ -84,6 +86,29 @@ export function HomeScreen() {
         kids={kids}
         onOpen={(e) => open(`home-card-${e.id}`, e)}
         refFor={refFor}
+      />
+      <NeedsYou
+        refFor={refFor}
+        onAct={(item, openerId) => {
+          opened(openerId);
+          // Today's pages, in the Family stack as from Activity or a link (016 navigation contract); Back returns here.
+          if (item.kind === "confirm_guardian") {
+            markOpenedFrom(item.child.id, "home");
+            router.push(
+              {
+                pathname: "/(tabs)/kids/[childId]/confirm/[inviteId]",
+                params: { childId: item.child.id, inviteId: item.inviteId },
+              },
+              { withAnchor: true },
+            );
+          } else {
+            markOpenedFrom(item.code, "home");
+            router.push(
+              { pathname: "/(tabs)/kids/sign-up", params: { c: item.code } },
+              { withAnchor: true },
+            );
+          }
+        }}
       />
       <NextUp
         events={nextUp}

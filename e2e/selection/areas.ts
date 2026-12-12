@@ -221,13 +221,14 @@ export const RULES: Rule[] = [
   // home (015): the Home and Schedule tabs.
   ...rules(
     area("home"),
-    "Home and Schedule tabs, and the family events read",
+    "Home and Schedule tabs, and the family reads (events, needs you)",
     `${T}/home/**`,
     `${T}/schedule/**`,
     `${M}/features/home/**`,
     `${API}/routes/family.ts`,
     `${Q}/family.ts`,
-    `${MIG}/*_74_*.sql`,
+    "packages/contracts/src/api/family.ts",
+    `${MIG}/*_{74,75}_*.sql`,
   ),
   // schedules (011)
   ...rules(

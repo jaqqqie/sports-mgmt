@@ -102,8 +102,10 @@ const TABLE: [string, unknown][] = [
   ["e2e/runner/plans-011.ts", "plans"],
   ["e2e/runner/plans.ts", "plans"],
   ["supabase/migrations/20270101000074_74_x.sql", A("home")],
+  ["supabase/migrations/20270101000075_75_x.sql", A("home")],
+  ["packages/contracts/src/api/family.ts", A("home")],
   // a new migration nobody claimed yet is unmapped on purpose
-  ["supabase/migrations/20270101000075_75_x.sql", undefined],
+  ["supabase/migrations/20270101000076_76_x.sql", undefined],
 ];
 
 for (const [path, want] of TABLE) {

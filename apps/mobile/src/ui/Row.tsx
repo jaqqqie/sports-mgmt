@@ -24,9 +24,9 @@ const useStyles = makeStyles((t) => ({
 }));
 
 /** From this font scale the trailing part and status go under the text: beside it, they squeezed the text into a narrow column (004 a11y-03, iPhone SE). */
-const TRAILING_BELOW_FONT_SCALE = 1.3;
+export const TRAILING_BELOW_FONT_SCALE = 1.3;
 /** Row text stops growing at 2x (the canvas rule; the lint floor is 2). */
-const ROW_MAX_FONT_SCALE = 2;
+export const ROW_MAX_FONT_SCALE = 2;
 
 /** A row always has a spoken name: a title, or an explicit label when `children` draw the lines (an event or chat row). */
 type RowName =

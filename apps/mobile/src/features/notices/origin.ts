@@ -1,14 +1,23 @@
 /**
- * Where a child screen was opened from, kept in memory only. Opening a notice in Activity pushes into
- * the Kids tab; Back should then return to Activity (its stack and scroll are kept), not to Kids.
- * `consumeOrigin` reads and clears the mark, so a later visit to the same child behaves normally.
+ * Where a page in another tab was opened from, kept in memory only. Opening a notice in Activity, or a Needs you item on Home (016),
+ * pushes into the Family tab; Back should then return to where it was opened (that stack and its scroll are kept), not to Family.
+ * The key is the child id, or a registration link code for the sign-up page (a 22-character code never equals a uuid).
+ * `consumeOrigin` reads and clears the mark, so a later visit to the same page behaves normally.
  */
-const fromActivity = new Set<string>();
+export type Origin = "activity" | "home";
 
-export function markOpenedFromActivity(childId: string): void {
-  fromActivity.add(childId);
+const marks = new Map<string, Origin>();
+
+export function markOpenedFrom(key: string, origin: Origin): void {
+  marks.set(key, origin);
 }
 
-export function consumeOrigin(childId: string): "activity" | null {
-  return fromActivity.delete(childId) ? "activity" : null;
+export function markOpenedFromActivity(key: string): void {
+  markOpenedFrom(key, "activity");
+}
+
+export function consumeOrigin(key: string): Origin | null {
+  const origin = marks.get(key) ?? null;
+  marks.delete(key);
+  return origin;
 }

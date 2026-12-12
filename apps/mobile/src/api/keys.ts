@@ -81,6 +81,7 @@ export const queryKeys = {
     ["children", childId, "schedules", "team", teamId, "event", eventId] as const,
   // 015: the family's events across children and teams (Home, Schedule); infinite pages under one key.
   familyEvents: ["family", "events"] as const,
+  needsYou: ["family", "needs-you"] as const,
   // 012: chat. Everything under ["chat"] so one invalidation (a push received in the foreground) refreshes all of it. The report page
   // sits under the org key, like the other admin reads.
   chatAll: ["chat"] as const,

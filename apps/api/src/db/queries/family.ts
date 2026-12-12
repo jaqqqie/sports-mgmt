@@ -1,4 +1,4 @@
-import type { FamilyEventsResponse } from "@sm/contracts";
+import type { FamilyEventsResponse, NeedsYouResponse } from "@sm/contracts";
 import type { Tx } from "../pool.js";
 import { decodeCursor, encodeCursor, MICROS_FORMAT } from "./cursor.js";
 import { type EventRow, toEvent } from "./schedules.js";
@@ -43,5 +43,57 @@ export async function familyEvents(
     })),
     nextCursor:
       rows.length > q.limit && last ? encodeCursor({ t: last.at_key, id: last.id }) : null,
+  };
+}
+
+/**
+ * 016 (FR-002, contracts/api.md `GET /v1/family/needs-you`): the acceptances waiting for my confirmation, then the open sign-ups of
+ * the orgs my children play with, each in its function's order. Two calls, one transaction; no table read under RLS.
+ */
+export async function needsYou(tx: Tx): Promise<NeedsYouResponse> {
+  const confirms = await tx<
+    {
+      invite_id: string;
+      child_id: string;
+      child_name: string;
+      accepter_name: string;
+      accepted_at: Date;
+    }[]
+  >`
+    select g.invite_id, g.child_id, g.child_name, g.accepter_name, g.accepted_at
+      from app.my_guardian_confirmations() g
+     order by g.accepted_at, g.invite_id`;
+  const signUps = await tx<
+    {
+      season_id: string;
+      season_name: string;
+      org_name: string;
+      close_date: string | null;
+      code: string;
+      children: { id: string; name: string }[];
+    }[]
+  >`
+    select u.season_id, u.season_name, u.org_name, u.close_date::text as close_date, u.code, u.children
+      from app.my_open_sign_ups() u
+     order by u.close_date nulls last, u.season_name, u.season_id`;
+  return {
+    items: [
+      ...confirms.map((r) => ({
+        kind: "confirm_guardian" as const,
+        inviteId: r.invite_id,
+        child: { id: r.child_id, name: r.child_name },
+        accepterName: r.accepter_name,
+        acceptedAt: r.accepted_at.toISOString(),
+      })),
+      ...signUps.map((r) => ({
+        kind: "season_sign_up" as const,
+        seasonId: r.season_id,
+        seasonName: r.season_name,
+        orgName: r.org_name,
+        closeDate: r.close_date,
+        code: r.code,
+        children: r.children,
+      })),
+    ],
   };
 }
