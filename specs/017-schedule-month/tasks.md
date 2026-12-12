@@ -53,10 +53,10 @@
 
 ## Phase 6: US2 server instants (skip together with Phase 7)
 
-- [ ] T023 [US2] Tests first: `apps/api/test/integration/family-events.test.ts` asserts `startsAt`/`endsAt` (an 18:00–19:30 practice in CDT and one in CST); fails for the missing fields.
-- [ ] T024 [US2] `packages/contracts/src/api/schedules.ts`: `FamilyEvent` + `startsAt: IsoDateTime, endsAt: IsoDateTime`.
-- [ ] T025 [US2] `apps/api/src/db/queries/family.ts`: select `to_char(f.starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')` and the same for `f.starts_at + (f.end_time - f.start_time)` (research R2, plan D8); map to `startsAt`/`endsAt`. Green T023.
-- [ ] T026 [US2] `MT/schedules-support.ts` `famEvent` and `MT/fake-api/family-events.ts` emit `startsAt`/`endsAt` (derive from date + time as CST/CDT fixed offsets in the fixture only); jest green.
+- [x] T023 [US2] *Built: one case compares every row of gia's feed with the stored `starts_at`/`ends_at` (the org-zone instants; the seeded events are near today, so one zone offset is exercised).* Tests first: `apps/api/test/integration/family-events.test.ts` asserts `startsAt`/`endsAt` (an 18:00–19:30 practice in CDT and one in CST); fails for the missing fields.
+- [x] T024 [US2] `packages/contracts/src/api/schedules.ts`: `FamilyEvent` + `startsAt: IsoDateTime, endsAt: IsoDateTime`.
+- [x] T025 [US2] `apps/api/src/db/queries/family.ts`: select `to_char(f.starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')` and the same for `f.starts_at + (f.end_time - f.start_time)` (research R2, plan D8); map to `startsAt`/`endsAt`. Green T023.
+- [x] T026 [US2] *Built in the fake handler only (`withInstants`, America/Chicago with the US daylight rule), so fixture overrides stay consistent.* `MT/schedules-support.ts` `famEvent` and `MT/fake-api/family-events.ts` emit `startsAt`/`endsAt` (derive from date + time as CST/CDT fixed offsets in the fixture only); jest green.
 
 ## Phase 7: US2 phone calendar — needs a new dev build (skip together with Phase 6)
 
