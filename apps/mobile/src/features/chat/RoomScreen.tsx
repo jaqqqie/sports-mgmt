@@ -17,7 +17,9 @@ import { isApiError, isNetworkError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { AlertText, LoadError } from "@/features/common/errors";
-import { ConfirmDialog, makeStyles, Tappable, Text } from "@/ui";
+import { ConfirmDialog, makeStyles, Text } from "@/ui";
+import { ROW_MAX_FONT_SCALE } from "@/ui/Row";
+import { MaxFontScaleContext } from "@/ui/Text";
 import { AdminBanner } from "./AdminBanner";
 import { ChatMfaNeeded } from "./ChatMfaNeeded";
 import { Composer, type OutgoingPost } from "./Composer";
@@ -31,6 +33,7 @@ import { allowedActions } from "./postActions";
 import { ReactorsSheet } from "./ReactorsSheet";
 import { ReadOnlyBar } from "./ReadOnlyBar";
 import { ReportSheet } from "./ReportSheet";
+import { RoomHeader } from "./RoomHeader";
 import { RoomInfoSheet } from "./RoomInfoSheet";
 import { TypingLine } from "./TypingLine";
 import { useAdultId } from "./useAdultId";
@@ -42,17 +45,6 @@ import { REMOVE, ROOM } from "./wording";
 
 const useStyles = makeStyles((t) => ({
   root: { flex: 1, backgroundColor: t.color.background },
-  titleRow: {
-    flexDirection: "row" as const,
-    alignItems: "center" as const,
-    gap: t.space.sm,
-    paddingHorizontal: t.space.lg,
-    paddingVertical: t.space.xs,
-    backgroundColor: t.color.surface,
-    borderBottomWidth: t.size.hairline,
-    borderBottomColor: t.color.border,
-  },
-  titleButton: { flexShrink: 1 },
   stack: {
     gap: t.space.sm,
     paddingHorizontal: t.space.lg,
@@ -250,15 +242,25 @@ export function RoomScreen({
   // Where focus lands on open, decided once when the first page is in.
   const [openTarget, setOpenTarget] = useState<string | null>(null);
   const [initialScrollId, setInitialScrollId] = useState<string | null>(null);
+  // "3 new" (019 FR-004): the loaded posts from the divider to the newest that aren't mine or removed (as the server's unread count),
+  // counted once on open (the divider stays for the visit). `null`: the first page didn't reach the newest post (more unread than one
+  // page, 50), so the divider says "New messages".
+  const [dividerCount, setDividerCount] = useState<number | null>(null);
+  const { newerCursor } = posts;
   useEffect(() => {
     if (postsStatus !== "ready" || openTarget !== null) return;
     const list = posts.posts;
     const byAt = at ? list.find((p) => p.id === at) : undefined;
-    const byDivider = posts.divider ? list.find((p) => p.cursor === posts.divider) : undefined;
+    const dividerAt = posts.divider ? list.findIndex((p) => p.cursor === posts.divider) : -1;
+    const byDivider = dividerAt >= 0 ? list[dividerAt] : undefined;
     const target = byAt ?? byDivider ?? list.at(-1);
     setOpenTarget(target?.id ?? "empty");
     setInitialScrollId(byAt?.id ?? byDivider?.id ?? null);
-  }, [postsStatus, openTarget, posts.posts, posts.divider, at]);
+    if (byDivider && newerCursor === null)
+      setDividerCount(
+        list.slice(dividerAt).filter((p) => !p.removed && p.sender.adultId !== adultId).length,
+      );
+  }, [postsStatus, openTarget, posts.posts, posts.divider, at, newerCursor, adultId]);
 
   const moderator = header?.access === "moderator";
   const bannerFirst = context === "admin" && moderator;
@@ -480,10 +482,11 @@ export function RoomScreen({
     setNotice(ROOM.reported);
     focusPost(id);
   };
-  const toggleMute = async (next: boolean) => {
+  const toggleMute = async (next: boolean, say = false) => {
     setMutedNow(next);
     try {
       await chatApi.mute(teamId, next);
+      if (say) announce(next ? ROOM.mutedAnnounce : ROOM.unmutedAnnounce);
       qc.setQueryData<ChatRoomHeader>(queryKeys.chatRoom(teamId), (h) =>
         h ? { ...h, muted: next } : h,
       );
@@ -554,7 +557,7 @@ export function RoomScreen({
     }
     const dividerHere =
       posts.divider !== null && v.pending === undefined && p.cursor === posts.divider;
-    if (dividerHere) rows.push({ kind: "divider" });
+    if (dividerHere) rows.push({ kind: "divider", count: dividerCount });
     rows.push({
       kind: "post",
       id: p.id,
@@ -598,93 +601,92 @@ export function RoomScreen({
       >
         {/* On iOS 26 a rightward swipe anywhere pops the screen; the post's swipe-to-reply needs it, so Back by swipe is limited to the left edge. */}
         <Stack.Screen options={{ title: "", gestureResponseDistance: { end: 30 } }} />
-        {header ? (
-          <View style={styles.titleRow}>
-            <Tappable
-              ref={(node) => {
+        {/* 019 FR-005: every text of the room stops at 2x (release blocker 28: at 3x one post was taller than the list on an iPhone SE).
+            The composer's field keeps its own 3x (MessageField sets it); the sheets below are outside the cap. */}
+        <MaxFontScaleContext.Provider value={ROW_MAX_FONT_SCALE}>
+          {header ? (
+            <RoomHeader
+              header={header}
+              people={people.data}
+              muted={mutedNow ?? header.muted}
+              titleRef={(node) => {
                 titleNode.current = node;
               }}
-              label={header.team.name}
-              hint={ROOM.roomInfo}
-              onPress={() => setInfoOpen(true)}
-              testID="chat-room-title"
-            >
-              <Text variant="heading" numberOfLines={1}>
-                {header.team.name}
+              onInfo={() => setInfoOpen(true)}
+              onMute={(next) => {
+                // One call at a time: a second tap while the first is in flight would clear its pending state early.
+                if (mutedNow === null) void toggleMute(next, true);
+              }}
+            />
+          ) : null}
+          {moderator ? (
+            <AdminBanner
+              bannerRef={(node) => {
+                bannerNode.current = node;
+              }}
+            />
+          ) : null}
+          {headerQuery.isError && !notFound ? (
+            <View style={styles.stack}>
+              <LoadError error={headerQuery.error} onRetry={() => void headerQuery.refetch()} />
+            </View>
+          ) : null}
+          {posts.status === "error" ? (
+            <View style={styles.stack}>
+              <LoadError error={posts.error} onRetry={posts.retry} />
+            </View>
+          ) : null}
+          {header && posts.status !== "error" ? (
+            <PostList
+              rows={rows}
+              today={header.today}
+              initialId={initialScrollId}
+              scrollRequest={scroll}
+              hasOlder={posts.olderCursor !== null}
+              loadingOlder={posts.loadingOlder}
+              onOlder={() => void posts.loadOlder()}
+              hasNewer={posts.newerCursor !== null}
+              onNewer={() => void posts.loadNewer()}
+              empty={posts.status === "ready" && views.length === 0}
+              emptyRef={(node) => {
+                emptyRef.current = node;
+              }}
+            />
+          ) : null}
+          {roomError ? (
+            <View style={styles.stack}>
+              <AlertText message={roomError} testID="chat-room-error" />
+            </View>
+          ) : null}
+          {notice ? (
+            <View style={styles.stack}>
+              <Text tone="muted" testID="chat-room-notice">
+                {notice}
               </Text>
-            </Tappable>
-            <Text variant="heading" tone="muted" importantForAccessibility="no" accessible={false}>
-              {"›"}
-            </Text>
-          </View>
-        ) : null}
-        {moderator ? (
-          <AdminBanner
-            bannerRef={(node) => {
-              bannerNode.current = node;
-            }}
-          />
-        ) : null}
-        {headerQuery.isError && !notFound ? (
+            </View>
+          ) : null}
           <View style={styles.stack}>
-            <LoadError error={headerQuery.error} onRetry={() => void headerQuery.refetch()} />
+            <TypingLine names={names} />
           </View>
-        ) : null}
-        {posts.status === "error" ? (
-          <View style={styles.stack}>
-            <LoadError error={posts.error} onRetry={posts.retry} />
-          </View>
-        ) : null}
-        {header && posts.status !== "error" ? (
-          <PostList
-            rows={rows}
-            today={header.today}
-            initialId={initialScrollId}
-            scrollRequest={scroll}
-            hasOlder={posts.olderCursor !== null}
-            loadingOlder={posts.loadingOlder}
-            onOlder={() => void posts.loadOlder()}
-            hasNewer={posts.newerCursor !== null}
-            onNewer={() => void posts.loadNewer()}
-            empty={posts.status === "ready" && views.length === 0}
-            emptyRef={(node) => {
-              emptyRef.current = node;
-            }}
-          />
-        ) : null}
-        {roomError ? (
-          <View style={styles.stack}>
-            <AlertText message={roomError} testID="chat-room-error" />
-          </View>
-        ) : null}
-        {notice ? (
-          <View style={styles.stack}>
-            <Text tone="muted" testID="chat-room-notice">
-              {notice}
-            </Text>
-          </View>
-        ) : null}
-        <View style={styles.stack}>
-          <TypingLine names={names} />
-        </View>
-        {header && readOnly ? <ReadOnlyBar team={archivedBy === "team"} /> : null}
-        {header && !readOnly && header.can.post ? (
-          <Composer
-            teamId={teamId}
-            adultId={adultId}
-            people={people.data}
-            replyTo={replyTo}
-            onStopReply={() => setReplyTo(null)}
-            editing={editingPost}
-            onCancelEdit={() => setEditingId(null)}
-            onSend={send}
-            onSaveEdit={saveEdit}
-            onTyping={live.sendTyping}
-            onTypingStop={live.sendTypingStop}
-            restore={restore}
-            focusNonce={composerFocusNonce}
-          />
-        ) : null}
+          {header && readOnly ? <ReadOnlyBar team={archivedBy === "team"} /> : null}
+          {header && !readOnly && header.can.post ? (
+            <Composer
+              teamId={teamId}
+              adultId={adultId}
+              people={people.data}
+              replyTo={replyTo}
+              onStopReply={() => setReplyTo(null)}
+              editing={editingPost}
+              onCancelEdit={() => setEditingId(null)}
+              onSend={send}
+              onSaveEdit={saveEdit}
+              onTyping={live.sendTyping}
+              onTypingStop={live.sendTypingStop}
+              restore={restore}
+              focusNonce={composerFocusNonce}
+            />
+          ) : null}
+        </MaxFontScaleContext.Provider>
         {menuPost ? (
           <PostMenuSheet
             post={menuPost}

@@ -35,6 +35,20 @@ export const ROOM = {
   reportedAnnounce: "Reported.",
   removedAnnounce: "Message removed.",
   loadFailed: "We couldn't load this chat.",
+  /** 019: the header's subtitle under the team name ("Team chat" until the people read answers). */
+  teamChat: "Team chat",
+  people: (n: number) => `Team chat · ${n} ${n === 1 ? "person" : "people"}`,
+  /** 019: the "<N> new" divider (spoken "<N> new messages"); `newMessages` when newer posts aren't loaded. */
+  newCount: (n: number) => `${n > 99 ? "99+" : n} new`,
+  newCountSpoken: (n: number) => (n === 1 ? "1 new message" : `${n > 99 ? "99+" : n} new messages`),
+  /** 019: the header's bell, spoken with its state; announced after a tap. */
+  notificationsOn: "Notifications on",
+  notificationsMuted: "Notifications muted",
+  mutedAnnounce: "Muted",
+  unmutedAnnounce: "Unmuted",
+  /** 019: Reply and React under a post (visible words are `MENU.reply` / `MENU.react`). */
+  replyTo: (name: string) => `Reply to ${name}`,
+  reactTo: (name: string) => `React to ${possessive(name)} message`,
 } as const;
 
 export const COMPOSER = {

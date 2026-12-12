@@ -27,10 +27,13 @@ const useStyles = makeStyles((t) => ({
   frame: { flex: 1 },
 }));
 
-/** One thing in the list, oldest first: a day separator, the "New messages" divider, or a post (rendered by the room). */
+/**
+ * One thing in the list, oldest first: a day separator, the new-posts divider ("3 new", or "New messages" when `count` is null: the
+ * first page didn't reach the newest post, 019 FR-004), or a post (rendered by the room).
+ */
 export type ListRow =
   | { kind: "day"; date: string }
-  | { kind: "divider" }
+  | { kind: "divider"; count: number | null }
   | { kind: "post"; id: string; node: ReactNode };
 
 /** The user is "at the bottom" within this many points (a new post then scrolls into view by itself). */
@@ -153,8 +156,15 @@ export function PostList({
           if (r.kind === "divider")
             return (
               <View key="divider" style={styles.divider} onLayout={layout("divider")}>
-                <Text variant="label" tone="accent" testID="chat-new-divider">
-                  {ROOM.newMessages}
+                <Text
+                  variant="label"
+                  tone="accent"
+                  testID="chat-new-divider"
+                  {...(r.count === null
+                    ? null
+                    : { accessibilityLabel: ROOM.newCountSpoken(r.count) })}
+                >
+                  {r.count === null ? ROOM.newMessages : ROOM.newCount(r.count)}
                 </Text>
               </View>
             );

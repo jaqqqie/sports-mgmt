@@ -563,13 +563,17 @@ export const PLANS_012: Record<string, Plan> = {
         1,
       );
       const reply = await c.h.chatPost(luis, t, "Turf shoes are fine", { quotePostId: first.id });
-      await c.h.chatPost(kendra, t, "@Luis Ortega I'll bring the cones", {
+      const mention = await c.h.chatPost(kendra, t, "@Luis Ortega I'll bring the cones", {
         mentionAdultIds: [await adultId(c, luis)],
       });
       const gone = await c.h.chatPost(c.s.bob, t, "wrong team, sorry");
       await c.h.chatRemove(luis, gone.id);
       await c.s.alice.call("PUT", `/v1/chat/posts/${reply.id}/reactions/thumbs_up`);
       c.env.OTHERS_POST = first.id;
+      // 019 (US2 AS-2): the fit check at the largest text walks these too; the reply (quote, text, a chip) is the seed's tallest post.
+      c.env.EDITED_POST = edited.id;
+      c.env.REPLY_POST = reply.id;
+      c.env.MENTION_POST = mention.id;
       c.env.LONG_TEXT = words(940); // 60 left: the counter shows from 900
     },
     checks: [],

@@ -2,7 +2,7 @@
  * T024 [US1] The room (`@/app/(tabs)/chat/[teamId]`, `RoomScreen` in the Chat stack).
  * US1-3 (empty room sentence), US1-4 (posts oldest at the top; day separators "Today", "Yesterday", "Saturday, Sep 4"; avatar with
  * initials, full name, tag "Head coach" / "Coach" / "Admin" / "Parent", time "4:12 PM"; links tappable; posts by the same sender
- * under 5 minutes apart with nothing between grouped under one name line; the room opens at the first unread post under "New messages",
+ * under 5 minutes apart with nothing between grouped under one name line; the room opens at the first unread post under the "3 new" divider (019; "New messages" before),
  * else at the bottom, with no keyboard), US1-6 and SC-002 (a post by someone else appears while the room is open: the fake socket's
  * `changed` makes the app fetch `/changes`; with no live socket a 5 s refetch covers it), FR-015 (the read mark is sent), FR-023
  * (the tag is the place when posted; no child's name), FR-026, FR-031 (post a11y label "Luis Ortega, Head coach, 4:12 PM: <text>",
@@ -282,14 +282,14 @@ describe("[US1-4] [T099] older pages and the newer window", () => {
 describe("[US1-4] where the room opens", () => {
   const posts = [1, 2, 3, 4, 5].map((n) => post({ n, text: `Post ${n}` }));
 
-  it("at the first unread post, under a 'New messages' divider, with focus on that post and no keyboard", async () => {
+  it("at the first unread post, under a '3 new' divider (019 FR-004; was 'New messages'), with focus on that post and no keyboard", async () => {
     const api = world(posts, { firstUnread: cursorS(3) });
     const r = await open(api);
     const order = ids(r);
     const divider = order.indexOf("chat-new-divider");
     expect(divider).toBeGreaterThan(-1);
     expect(order[divider + 1]).toBe(`chat-post-${PID(3)}`);
-    expect(textOf(r.byTestId("chat-new-divider"))).toBe("New messages");
+    expect(textOf(r.byTestId("chat-new-divider"))).toBe("3 new");
     expect(r.focus.testID()).toBe(`chat-post-${PID(3)}`);
     expect(r.focus.keyboardRaised()).toBe(false);
   });
