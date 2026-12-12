@@ -6,8 +6,8 @@ import { ROOM } from "./wording";
 export const firstLine = (text: string): string => text.split("\n")[0] ?? "";
 
 /**
- * A reply's quoted post above its text (US2-2): the sender's name and the quote's first line, or "Message removed" when the quoted post
- * was removed. Tapping it jumps to the original. It sits inside the labelled post, so for a screen reader the post carries a
+ * A reply's quoted post above its text (US2-2): one line with the sender's name and the start of the quote's first line, or "Message
+ * removed" when the quoted post was removed (one line since 022, release blocker row 34). Tapping it jumps to the original. It sits inside the labelled post, so for a screen reader the post carries a
  * "Go to quoted message" action instead (`accessible={false}` here).
  */
 export function QuoteBlock({
@@ -27,9 +27,9 @@ export function QuoteBlock({
       onPress={onPress}
       testID={`chat-quote-${postId}`}
     >
-      <Text variant="label">{quote.senderName}</Text>
-      <Text variant="caption" tone="muted" numberOfLines={2}>
-        {quote.removed || quote.text === null ? ROOM.removed : firstLine(quote.text)}
+      <Text variant="caption" tone="muted" numberOfLines={1}>
+        <Text variant="label">{quote.senderName}</Text>
+        {` ${quote.removed || quote.text === null ? ROOM.removed : firstLine(quote.text)}`}
       </Text>
     </Tappable>
   );
