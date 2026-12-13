@@ -1,8 +1,24 @@
-import { type Theme, themeFor, withSystemFont } from "@sm/theme";
+import {
+  DEFAULT_LOOK,
+  type LookName,
+  looks,
+  type Theme,
+  themeFor,
+  withSystemFont,
+} from "@sm/theme";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 import { useColorScheme, useWindowDimensions } from "react-native";
 
 const ThemeContext = createContext<Theme | null>(null);
+
+/**
+ * The look this build draws in: `EXPO_PUBLIC_LOOK` when it names a look, else the default. Only the phone-test build sets
+ * it (`E2E_LOOK` in e2e/runner/build-ios.sh), to A/B a failing flow against another look without editing code (023 retro).
+ */
+export function lookFrom(value: string | undefined): LookName {
+  return value !== undefined && Object.hasOwn(looks, value) ? (value as LookName) : DEFAULT_LOOK;
+}
+const BUILD_LOOK = lookFrom(process.env.EXPO_PUBLIC_LOOK);
 
 /**
  * Provides `themeFor(scheme)` to the tree. `scheme` defaults to the OS appearance (`useColorScheme()`);
@@ -16,7 +32,7 @@ export function ThemeProvider({
   children: ReactNode;
 }) {
   const system = useColorScheme();
-  const theme = useMemo(() => themeFor(scheme ?? system), [scheme, system]);
+  const theme = useMemo(() => themeFor(scheme ?? system, BUILD_LOOK), [scheme, system]);
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }
 
