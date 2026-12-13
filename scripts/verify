@@ -19,6 +19,7 @@
 # Needs Docker: pgTAP, db lint/advisors, API integration (when chosen), e2e (full always; quick only if already running).
 # Needs Xcode + Maestro: e2e (full). Exit 0 = green. Non-zero = red; failures go to stderr.
 # Env: VERIFY_E2E=0 skips e2e (exit 4: NOT green). VERIFY_FORCE=1 bypasses the Turbo cache.
+#      E2E_LOOK=calm (with --flows only) builds the phone app in that look, to A/B a failing flow against the old look.
 # Full runs print "verify: == <step> (HH:MM:SS)" on stderr before each step. Selection rules: specs/003-precise-testing/contracts/tooling.md.
 
 set -euo pipefail
@@ -315,6 +316,9 @@ integ_run() {
 
 full() {
   unset VERIFY_DRY_E2E   # only --e2e-plan makes a run dry; one left in the caller's shell must not skip real steps
+  # E2E_LOOK builds the phone app in another look, for an A/B of failing flows with `--flows` (023 retro). The PR check
+  # always tests the default look, and its e2e result is cached, so a full run refuses it.
+  [[ -z "${E2E_LOOK:-}" ]] || die "E2E_LOOK=$E2E_LOOK is set: it is for --flows A/B runs only; unset it for the PR check"
   guard_cases
   have_deps
   node_matches
