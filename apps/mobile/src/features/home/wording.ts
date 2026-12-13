@@ -55,6 +55,11 @@ export const kindWord = (e: Pick<FamilyEvent, "kind">): string =>
 /** "Hawks 10U · Game vs Riverside". */
 export const cardTitle = (e: FamilyEvent): string => `${e.team.name} · ${eventTitle(e)}`;
 
+/** The banner card's team line (023 US2-1): "3rd–4th Navy" for a practice, "Hawks 10U vs Riverside" for a game; the card's
+ * top line already says the kind. `cardTitle` stays for the spoken label's sources and the phone calendar. */
+export const cardTeamLine = (e: Pick<FamilyEvent, "kind" | "opponent" | "team">): string =>
+  e.kind === "game" ? `${e.team.name} vs ${e.opponent ?? "TBD"}` : e.team.name;
+
 /** "Arrive 8:30 AM". */
 export const arriveLine = (time: string): string => `Arrive ${timeLabel(time)}`;
 

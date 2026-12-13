@@ -1,6 +1,6 @@
-import { type Theme, themeFor } from "@sm/theme";
+import { type Theme, themeFor, withSystemFont } from "@sm/theme";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
-import { useColorScheme } from "react-native";
+import { useColorScheme, useWindowDimensions } from "react-native";
 
 const ThemeContext = createContext<Theme | null>(null);
 
@@ -18,6 +18,18 @@ export function ThemeProvider({
   const system = useColorScheme();
   const theme = useMemo(() => themeFor(scheme ?? system), [scheme, system]);
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
+}
+
+/**
+ * Above `scale` (the user's text size), the subtree draws in the platform font instead of the look's named faces.
+ * The chat room uses it: at the largest sizes Inter sets about 12% wider than the iPhone's font and a post no longer
+ * fits on an iPhone SE, and the text cap can't go below 2x (WCAG 1.4.4). 023, user 2026-12-12.
+ */
+export function SystemFontAbove({ scale, children }: { scale: number; children: ReactNode }) {
+  const theme = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const value = fontScale > scale ? withSystemFont(theme) : theme;
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme(): Theme {

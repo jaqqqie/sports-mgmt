@@ -1,3 +1,4 @@
+import { fontFor } from "@sm/theme";
 import type { NativeStackNavigationOptions } from "expo-router";
 import { useTheme } from "./theme";
 
@@ -11,7 +12,12 @@ export function useStackScreenOptions(): NativeStackNavigationOptions {
     headerBackTitle: "Back",
     headerStyle: { backgroundColor: t.color.surface },
     headerTintColor: t.color.text,
-    headerTitleStyle: { color: t.color.text },
+    // The title in the look's title face at the system header size (023). A "System" look sets no family, so the header keeps
+    // the platform's bold title (setting "System" would draw it regular).
+    headerTitleStyle: {
+      color: t.color.text,
+      ...(t.font.named ? { fontFamily: fontFor(t, "title").fontFamily } : null),
+    },
     headerShadowVisible: false,
     contentStyle: { backgroundColor: t.color.background },
   };

@@ -1,30 +1,39 @@
 # Theme token contract (FR-032, FR-030)
 
-Package `packages/theme` is pure TypeScript with no React Native import, so Vitest can test it. ADR: [0005](../../../docs/adr/0005-client-platform-expo-router-and-theme-tokens.md). Values are **provisional** (direction A "Calm utility"). Changing them must need no screen edits.
+Package `packages/theme` is pure TypeScript with no React Native import, so Vitest can test it. ADR: [0005](../../../docs/adr/0005-client-platform-expo-router-and-theme-tokens.md). Values live in named **looks** (023): `scoreboard` (the default, from the design canvas) and `calm` (direction A "Calm utility", the values before 023). Changing a look's values must need no screen edits.
 
 ## Shape
 
 ```ts
 export type ColorRole =
   | 'background' | 'surface' | 'surfaceRaised' | 'text' | 'textMuted' | 'border'
-  | 'accent' | 'onAccent' | 'danger' | 'onDanger' | 'success' | 'focusRing' | 'overlay';
+  | 'accent' | 'onAccent' | 'danger' | 'onDanger' | 'success' | 'focusRing' | 'overlay'
+  | 'status…' / 'onStatus…' (014) | 'placeholder'
+  | 'emphasis' | 'onEmphasis' | 'onEmphasisMuted' | 'emphasisTime';   // 023: the one emphasised block per screen and its time
 export type SpaceStep = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl';   // none = 0
 export type RadiusStep = 'none' | 'sm' | 'md' | 'lg' | 'full';
-export type TypeRole = 'display' | 'title' | 'heading' | 'body' | 'label' | 'caption';
+export type TypeRole = 'display' | 'title' | 'heading' | 'body' | 'label' | 'caption' | 'time';  // time (023): the emphasised block's start time
+export type LookName = 'scoreboard' | 'calm';
 
 export interface Theme {
   name: 'light' | 'dark';
+  look: LookName;
   color: Record<ColorRole, string>;            // hex only, defined here and nowhere else
   space: Record<SpaceStep, number>;            // points
   radius: Record<RadiusStep, number>;
-  font: { family: { regular: string; medium: string; bold: string } };  // the platform default sans until a font is chosen
-  type: Record<TypeRole, { fontSize: number; lineHeight: number; fontWeight: '400' | '500' | '600' | '700'; family: keyof Theme['font']['family'] }>;
+  font: { named: boolean; family: { regular: string; medium: string; bold: string; condensed: string; condensedHeavy: string } };
+  // named: true when the families are exact faces (PostScript names, ADR 0023), so text sets no fontWeight; false for "System"
+  type: Record<TypeRole, { fontSize: number; lineHeight: number; fontWeight: '400' | '500' | '600' | '700' | '800'; family: keyof Theme['font']['family'] }>;
   size: { minTapTarget: 44; avatar: number; icon: number; hairline: number };
   layout: { maxContentWidth: number; tabletMinWidth: number };  // wide screens (iPad) centre one column of maxContentWidth; tabletMinWidth is the breakpoint later two-pane layouts use
   contrastPairs: Array<{ fg: ColorRole; bg: ColorRole; use: 'text' | 'largeText' | 'ui' }>;
 }
-export const light: Theme; export const dark: Theme;
-export function themeFor(scheme: 'light' | 'dark' | null | undefined): Theme;  // null → light
+export interface Look { name: LookName; light: Theme; dark: Theme }
+export const looks: Record<LookName, Look>;
+export const DEFAULT_LOOK: LookName;                                   // 'scoreboard'
+export const light: Theme; export const dark: Theme;                  // the default look's
+export function themeFor(scheme: 'light' | 'dark' | null | undefined, look?: LookName): Theme;  // null → light; look defaults to DEFAULT_LOOK
+export function withSystemFont(theme: Theme): Theme;                          // 023: same theme, platform font (the chat room above 1.5x text); cached per theme
 export function withAccent(theme: Theme, accentHex: string): Theme;            // the later per-org accent; recomputes onAccent and fails if a contrast pair breaks
 ```
 
@@ -35,8 +44,10 @@ export function withAccent(theme: Theme, accentHex: string): Theme;            /
 - `contrastPairs` must include at least:
   - `text/background`, `text/surface`, `textMuted/surface`, `onAccent/accent`, `onDanger/danger` and `accent/surface` as `ui`;
   - `focusRing/background` as `ui`;
-  - `border/surface` as `ui` for input borders.
-- `packages/theme/test/contrast.test.ts` computes the WCAG 2.1 relative-luminance contrast for every pair in both themes. Required ratios: `text` ≥ 4.5, `largeText` ≥ 3.0, `ui` ≥ 3.0.
+  - `border/surface` as `ui` for input borders;
+  - `onEmphasis/emphasis`, `onEmphasisMuted/emphasis`, `emphasisTime/emphasis` as `text` (023).
+- Only the emphasised block (Home's banner card, the child's Next up card) uses the `emphasis*` roles; `emphasisTime` only for its start time. Every look defines every role (Calm maps `emphasis`/`onEmphasis*` to its accent).
+- `packages/theme/test/contrast.test.ts` computes the WCAG 2.1 relative-luminance contrast for every pair in both modes of every look. Required ratios: `text` ≥ 4.5, `largeText` ≥ 3.0, `ui` ≥ 3.0.
 - Type sizes are the base for Dynamic Type. Primitives never set `allowFontScaling={false}`, and they set `maxFontSizeMultiplier` no lower than 2.0 (FR-030).
 - `size.minTapTarget` is 44. Every pressable primitive sets `minHeight` and `minWidth` from it, or `hitSlop` that reaches it.
 

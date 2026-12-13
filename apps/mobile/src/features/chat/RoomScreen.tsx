@@ -17,7 +17,7 @@ import { isApiError, isNetworkError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { AlertText, LoadError } from "@/features/common/errors";
-import { ConfirmDialog, makeStyles, Text } from "@/ui";
+import { ConfirmDialog, makeStyles, SystemFontAbove, Text } from "@/ui";
 import { ROW_MAX_FONT_SCALE } from "@/ui/Row";
 import { MaxFontScaleContext } from "@/ui/Text";
 import { AdminBanner } from "./AdminBanner";
@@ -72,6 +72,9 @@ const findPerson = (people: ChatPeopleData | undefined, adultId: string) =>
  * announces the sentence and leaves for the stack's root, once. The second-step screen replaces the room while the header or the posts
  * answer 403 `mfa_required`; the header is read again when the screen is focused again.
  */
+/** The text size above which the room uses the platform font (023). */
+export const CHAT_SYSTEM_FONT_ABOVE = 1.5;
+
 export function RoomScreen({
   teamId,
   context,
@@ -603,90 +606,93 @@ export function RoomScreen({
         <Stack.Screen options={{ title: "", gestureResponseDistance: { end: 30 } }} />
         {/* 019 FR-005: every text of the room stops at 2x (release blocker 28: at 3x one post was taller than the list on an iPhone SE).
             The composer's field keeps its own 3x (MessageField sets it); the sheets below are outside the cap. */}
-        <MaxFontScaleContext.Provider value={ROW_MAX_FONT_SCALE}>
-          {header ? (
-            <RoomHeader
-              header={header}
-              people={people.data}
-              muted={mutedNow ?? header.muted}
-              titleRef={(node) => {
-                titleNode.current = node;
-              }}
-              onInfo={() => setInfoOpen(true)}
-              onMute={(next) => {
-                // One call at a time: a second tap while the first is in flight would clear its pending state early.
-                if (mutedNow === null) void toggleMute(next, true);
-              }}
-            />
-          ) : null}
-          {moderator ? (
-            <AdminBanner
-              bannerRef={(node) => {
-                bannerNode.current = node;
-              }}
-            />
-          ) : null}
-          {headerQuery.isError && !notFound ? (
+        {/* 023: above 1.5x text the room draws in the iPhone's font; Inter's wider letters would push a post past an SE's list (user 2026-12-12). */}
+        <SystemFontAbove scale={CHAT_SYSTEM_FONT_ABOVE}>
+          <MaxFontScaleContext.Provider value={ROW_MAX_FONT_SCALE}>
+            {header ? (
+              <RoomHeader
+                header={header}
+                people={people.data}
+                muted={mutedNow ?? header.muted}
+                titleRef={(node) => {
+                  titleNode.current = node;
+                }}
+                onInfo={() => setInfoOpen(true)}
+                onMute={(next) => {
+                  // One call at a time: a second tap while the first is in flight would clear its pending state early.
+                  if (mutedNow === null) void toggleMute(next, true);
+                }}
+              />
+            ) : null}
+            {moderator ? (
+              <AdminBanner
+                bannerRef={(node) => {
+                  bannerNode.current = node;
+                }}
+              />
+            ) : null}
+            {headerQuery.isError && !notFound ? (
+              <View style={styles.stack}>
+                <LoadError error={headerQuery.error} onRetry={() => void headerQuery.refetch()} />
+              </View>
+            ) : null}
+            {posts.status === "error" ? (
+              <View style={styles.stack}>
+                <LoadError error={posts.error} onRetry={posts.retry} />
+              </View>
+            ) : null}
+            {header && posts.status !== "error" ? (
+              <PostList
+                rows={rows}
+                today={header.today}
+                initialId={initialScrollId}
+                scrollRequest={scroll}
+                hasOlder={posts.olderCursor !== null}
+                loadingOlder={posts.loadingOlder}
+                onOlder={() => void posts.loadOlder()}
+                hasNewer={posts.newerCursor !== null}
+                onNewer={() => void posts.loadNewer()}
+                empty={posts.status === "ready" && views.length === 0}
+                emptyRef={(node) => {
+                  emptyRef.current = node;
+                }}
+              />
+            ) : null}
+            {roomError ? (
+              <View style={styles.stack}>
+                <AlertText message={roomError} testID="chat-room-error" />
+              </View>
+            ) : null}
+            {notice ? (
+              <View style={styles.stack}>
+                <Text tone="muted" testID="chat-room-notice">
+                  {notice}
+                </Text>
+              </View>
+            ) : null}
             <View style={styles.stack}>
-              <LoadError error={headerQuery.error} onRetry={() => void headerQuery.refetch()} />
+              <TypingLine names={names} />
             </View>
-          ) : null}
-          {posts.status === "error" ? (
-            <View style={styles.stack}>
-              <LoadError error={posts.error} onRetry={posts.retry} />
-            </View>
-          ) : null}
-          {header && posts.status !== "error" ? (
-            <PostList
-              rows={rows}
-              today={header.today}
-              initialId={initialScrollId}
-              scrollRequest={scroll}
-              hasOlder={posts.olderCursor !== null}
-              loadingOlder={posts.loadingOlder}
-              onOlder={() => void posts.loadOlder()}
-              hasNewer={posts.newerCursor !== null}
-              onNewer={() => void posts.loadNewer()}
-              empty={posts.status === "ready" && views.length === 0}
-              emptyRef={(node) => {
-                emptyRef.current = node;
-              }}
-            />
-          ) : null}
-          {roomError ? (
-            <View style={styles.stack}>
-              <AlertText message={roomError} testID="chat-room-error" />
-            </View>
-          ) : null}
-          {notice ? (
-            <View style={styles.stack}>
-              <Text tone="muted" testID="chat-room-notice">
-                {notice}
-              </Text>
-            </View>
-          ) : null}
-          <View style={styles.stack}>
-            <TypingLine names={names} />
-          </View>
-          {header && readOnly ? <ReadOnlyBar team={archivedBy === "team"} /> : null}
-          {header && !readOnly && header.can.post ? (
-            <Composer
-              teamId={teamId}
-              adultId={adultId}
-              people={people.data}
-              replyTo={replyTo}
-              onStopReply={() => setReplyTo(null)}
-              editing={editingPost}
-              onCancelEdit={() => setEditingId(null)}
-              onSend={send}
-              onSaveEdit={saveEdit}
-              onTyping={live.sendTyping}
-              onTypingStop={live.sendTypingStop}
-              restore={restore}
-              focusNonce={composerFocusNonce}
-            />
-          ) : null}
-        </MaxFontScaleContext.Provider>
+            {header && readOnly ? <ReadOnlyBar team={archivedBy === "team"} /> : null}
+            {header && !readOnly && header.can.post ? (
+              <Composer
+                teamId={teamId}
+                adultId={adultId}
+                people={people.data}
+                replyTo={replyTo}
+                onStopReply={() => setReplyTo(null)}
+                editing={editingPost}
+                onCancelEdit={() => setEditingId(null)}
+                onSend={send}
+                onSaveEdit={saveEdit}
+                onTyping={live.sendTyping}
+                onTypingStop={live.sendTypingStop}
+                restore={restore}
+                focusNonce={composerFocusNonce}
+              />
+            ) : null}
+          </MaxFontScaleContext.Provider>
+        </SystemFontAbove>
         {menuPost ? (
           <PostMenuSheet
             post={menuPost}

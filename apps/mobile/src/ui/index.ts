@@ -40,4 +40,4 @@ export {
 } from "./Text";
 export { TextField, type TextFieldProps } from "./TextField";
 export { TimeField, type TimeFieldProps } from "./TimeField";
-export { makeStyles, ThemeProvider, useTheme } from "./theme";
+export { makeStyles, SystemFontAbove, ThemeProvider, useTheme } from "./theme";

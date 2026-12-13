@@ -13,8 +13,9 @@
  * Grouping (`groupPosts`, domain): 4:59 apart groups, 5:00 does not; a post between breaks the group.
  */
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { themeFor } from "@sm/theme";
 import { act, fireEvent, userEvent } from "@testing-library/react-native";
-import { Linking } from "react-native";
+import { Linking, StyleSheet } from "react-native";
 import Room from "@/app/(tabs)/chat/[teamId]";
 import type { FakeApi } from "../_helpers";
 import { itIsAccessibleLargest, newApi, textOf } from "../_support";
@@ -130,6 +131,10 @@ describe("[US1-4] posts, oldest at the top, with day separators", () => {
     const r = await open(
       world([post({ n: 1, text: "Map: https://maps.example.test/field4 thanks" })]),
     );
+    // 023 review: underlined, so colour is not its only cue (in Scoreboard the accent is the ink's navy).
+    expect(StyleSheet.flatten(r.byTestId(`chat-link-${PID(1)}`).props.style)).toMatchObject({
+      textDecorationLine: "underline",
+    });
     await userEvent.press(r.byTestId(`chat-link-${PID(1)}`));
     expect(open_).toHaveBeenCalledWith("https://maps.example.test/field4");
     open_.mockRestore();
@@ -149,6 +154,11 @@ describe("[US1-4] posts, oldest at the top, with day separators", () => {
       world([post({ n: 1, text: "@Kendra Price and @Rob Brooks please confirm", mentions })]),
     );
     expect(r.queryByTestId(`chat-mention-${PID(1)}-${PEOPLE.kendra.adultId}`)).not.toBeNull();
+    // 023 review: drawn in the label's face, so colour is not its only cue.
+    const t = themeFor("light");
+    expect(
+      StyleSheet.flatten(r.byTestId(`chat-mention-${PID(1)}-${PEOPLE.kendra.adultId}`).props.style),
+    ).toMatchObject({ fontFamily: t.font.family[t.type.label.family] });
     expect(r.queryByTestId(`chat-mention-${PID(1)}-${PEOPLE.rob.adultId}`)).toBeNull();
     expect(textOf(r.byTestId(`chat-text-${PID(1)}`))).toBe(
       "@Kendra Price and @Rob Brooks please confirm",

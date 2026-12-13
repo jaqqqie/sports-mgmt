@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contrastRatio, REQUIRED_RATIO, relativeLuminance } from "../src/contrast";
-import { dark, light, themeFor, withAccent } from "../src/index";
+import { dark, light, looks, themeFor, withAccent } from "../src/index";
 
 const REQUIRED_PAIRS = [
   ["text", "background", "text"],
@@ -11,7 +11,14 @@ const REQUIRED_PAIRS = [
   ["accent", "surface", "ui"],
   ["focusRing", "background", "ui"],
   ["border", "surface", "ui"],
+  // 023 D4: the emphasised block's words and time, in every look.
+  ["onEmphasis", "emphasis", "text"],
+  ["onEmphasisMuted", "emphasis", "text"],
+  ["emphasisTime", "emphasis", "text"],
 ] as const;
+
+// 023: every look x mode, not just the default look.
+const ALL_THEMES = Object.values(looks).flatMap((l) => [l.light, l.dark]);
 
 describe("contrast maths [FR-030]", () => {
   it("matches WCAG reference values", () => {
@@ -22,8 +29,8 @@ describe("contrast maths [FR-030]", () => {
   });
 });
 
-for (const theme of [light, dark]) {
-  describe(`${theme.name} theme contrast pairs [FR-030] [FR-032]`, () => {
+for (const theme of ALL_THEMES) {
+  describe(`${theme.look} ${theme.name} theme contrast pairs [FR-030] [FR-032]`, () => {
     it("declares every pair the contract requires", () => {
       for (const [fg, bg, use] of REQUIRED_PAIRS) {
         expect(theme.contrastPairs).toContainEqual({ fg, bg, use });
@@ -61,8 +68,8 @@ describe("themeFor [FR-032]", () => {
 });
 
 describe("withAccent [FR-032] [FR-030]", () => {
-  it("recomputes onAccent to a readable colour and keeps pairs passing", () => {
-    for (const theme of [light, dark]) {
+  it("recomputes onAccent to a readable colour and keeps pairs passing, on every look (023)", () => {
+    for (const theme of Object.values(looks).flatMap((l) => [l.light, l.dark])) {
       const accents = theme.name === "light" ? ["#0C6B66", "#1B58BA"] : ["#FFC72C", "#7BAAF0"];
       for (const hex of accents) {
         const next = withAccent(theme, hex);
