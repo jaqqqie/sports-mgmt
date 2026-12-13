@@ -1,8 +1,9 @@
 import type { ChatEmoji, ChatPost } from "@sm/contracts";
 import { chatTagLabel, initials, postA11yLabel, textSegments, timeLabel } from "@sm/domain";
+import type { Theme } from "@sm/theme";
 import { Fragment, type ReactNode, useMemo, useRef } from "react";
-import { Linking, PanResponder, View } from "react-native";
-import { Avatar, makeStyles, Tappable, Text } from "@/ui";
+import { Linking, PanResponder, useWindowDimensions, View } from "react-native";
+import { Avatar, MAX_FONT_SCALE, makeStyles, Tappable, Text, useTheme } from "@/ui";
 import type { PostActions } from "./postActions";
 import { QuoteBlock } from "./QuoteBlock";
 import { ReactionChips } from "./ReactionChips";
@@ -27,6 +28,17 @@ const useStyles = makeStyles((t) => ({
     justifyContent: "center" as const,
   },
 }));
+
+/**
+ * 023 US2-2: with no chips, Reply and React's 44 pt targets centre their words well below the text. Pull the row up by that slack
+ * at the current text size, but never past the space between the text and the row (the text's bottom padding and the body's gap),
+ * so the targets never cover the post's words; at large sizes the word fills the target and nothing moves.
+ */
+export function pullUpFor(t: Theme, fontScale: number): number {
+  const scale = Math.min(fontScale, MAX_FONT_SCALE);
+  const slack = Math.max(0, t.size.minTapTarget - t.type.label.lineHeight * scale) / 2;
+  return Math.min(slack, t.space.xs * 2);
+}
 
 /** A swipe to the right by this much (and mostly horizontal) starts a reply (US2-1). */
 const SWIPE_REPLY_DX = 64;
@@ -72,6 +84,8 @@ export function PostRow({
   onRetry: () => void;
 }) {
   const styles = useStyles();
+  const theme = useTheme();
+  const { fontScale } = useWindowDimensions();
   const { post, pending } = view;
   const segments = useMemo(
     () => (post.text === null ? [] : textSegments(post.text, post.mentions)),
@@ -137,7 +151,7 @@ export function PostRow({
           const key = `${i}-${s.kind}`;
           if (s.kind === "mention")
             return (
-              <Text key={key} tone="accent" testID={`chat-mention-${post.id}-${s.adultId}`}>
+              <Text key={key} tone="accent" strong testID={`chat-mention-${post.id}-${s.adultId}`}>
                 {s.text}
               </Text>
             );
@@ -146,6 +160,7 @@ export function PostRow({
               <Text
                 key={key}
                 tone="accent"
+                underline
                 accessibilityRole="link"
                 testID={`chat-link-${post.id}`}
                 onPress={() => void Linking.openURL(s.href)}
@@ -198,52 +213,60 @@ export function PostRow({
           </View>
         </Tappable>
         {pending === undefined ? (
-          <ReactionChips
-            post={post}
-            disabled={readOnly}
-            onToggle={onToggle}
-            onWho={onWho}
-            trailing={
-              <>
-                {actions.reply ? (
-                  <Tappable
-                    label={ROOM.replyTo(post.sender.name)}
-                    onPress={() => onAction("reply")}
-                    testID={`chat-reply-${post.id}`}
-                  >
-                    <View style={styles.action}>
-                      <Text variant="label" tone="muted" importantForAccessibility="no">
-                        {MENU.reply}
-                      </Text>
-                    </View>
-                  </Tappable>
-                ) : null}
-                {actions.react ? (
-                  <Tappable
-                    label={ROOM.reactTo(post.sender.name)}
-                    onPress={onMenu}
-                    testID={`chat-react-${post.id}`}
-                  >
-                    <View style={styles.action}>
-                      <Text variant="label" tone="muted" importantForAccessibility="no">
-                        {MENU.react}
-                      </Text>
-                    </View>
-                  </Tappable>
-                ) : null}
-                {time ? (
-                  <Text variant="caption" tone="muted" testID={`chat-time-${post.id}`}>
-                    {time}
-                  </Text>
-                ) : null}
-                {post.edited && !post.removed ? (
-                  <Text variant="caption" tone="muted" testID={`chat-edited-${post.id}`}>
-                    {ROOM.edited}
-                  </Text>
-                ) : null}
-              </>
+          <View
+            style={
+              post.reactions.length === 0 && (actions.reply || actions.react)
+                ? { marginTop: -pullUpFor(theme, fontScale) }
+                : undefined
             }
-          />
+          >
+            <ReactionChips
+              post={post}
+              disabled={readOnly}
+              onToggle={onToggle}
+              onWho={onWho}
+              trailing={
+                <>
+                  {actions.reply ? (
+                    <Tappable
+                      label={ROOM.replyTo(post.sender.name)}
+                      onPress={() => onAction("reply")}
+                      testID={`chat-reply-${post.id}`}
+                    >
+                      <View style={styles.action}>
+                        <Text variant="label" tone="muted" importantForAccessibility="no">
+                          {MENU.reply}
+                        </Text>
+                      </View>
+                    </Tappable>
+                  ) : null}
+                  {actions.react ? (
+                    <Tappable
+                      label={ROOM.reactTo(post.sender.name)}
+                      onPress={onMenu}
+                      testID={`chat-react-${post.id}`}
+                    >
+                      <View style={styles.action}>
+                        <Text variant="label" tone="muted" importantForAccessibility="no">
+                          {MENU.react}
+                        </Text>
+                      </View>
+                    </Tappable>
+                  ) : null}
+                  {time ? (
+                    <Text variant="caption" tone="muted" testID={`chat-time-${post.id}`}>
+                      {time}
+                    </Text>
+                  ) : null}
+                  {post.edited && !post.removed ? (
+                    <Text variant="caption" tone="muted" testID={`chat-edited-${post.id}`}>
+                      {ROOM.edited}
+                    </Text>
+                  ) : null}
+                </>
+              }
+            />
+          </View>
         ) : null}
         {pending === "sending" ? (
           <Text variant="caption" tone="muted" testID={`chat-status-${post.id}`}>

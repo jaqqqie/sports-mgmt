@@ -1,4 +1,4 @@
-import type { ColorRole, TypeRole } from "@sm/theme";
+import { type ColorRole, fontFor, type TypeRole } from "@sm/theme";
 import { type ComponentProps, createContext, useContext, useMemo } from "react";
 import { Text as RNText, type TextStyle } from "react-native";
 import { useTheme } from "./theme";
@@ -36,9 +36,21 @@ export type TextProps = Omit<ComponentProps<typeof RNText>, "style" | "allowFont
   /** A theme colour role; overrides `tone` (for colours no tone covers, such as a status label's ink). */
   color?: ColorRole;
   align?: "left" | "center";
+  /** Underlined: a link inside running text, so colour is not its only cue (023: in Scoreboard, `accent` is the ink's navy). */
+  underline?: boolean;
+  /** In the label's face and weight at this variant's size: a mention inside running text (023, same reason). */
+  strong?: boolean;
 };
 
-export function Text({ variant = "body", tone = "default", color, align, ...rest }: TextProps) {
+export function Text({
+  variant = "body",
+  tone = "default",
+  color,
+  align,
+  underline,
+  strong,
+  ...rest
+}: TextProps) {
   const t = useTheme();
   const cap = useContext(MaxFontScaleContext);
   const own = variant === "display" ? DISPLAY_MAX_FONT_SCALE : MAX_FONT_SCALE;
@@ -47,12 +59,12 @@ export function Text({ variant = "body", tone = "default", color, align, ...rest
     () => ({
       fontSize: spec.fontSize,
       lineHeight: spec.lineHeight,
-      fontWeight: spec.fontWeight,
-      fontFamily: t.font.family[spec.family],
+      ...fontFor(t, strong ? "label" : variant),
       color: t.color[color ?? TONE_COLOR[tone]],
       ...(align ? { textAlign: align } : null),
+      ...(underline ? { textDecorationLine: "underline" as const } : null),
     }),
-    [spec, t, tone, color, align],
+    [spec, t, variant, tone, color, align, underline, strong],
   );
   return <RNText maxFontSizeMultiplier={Math.min(cap ?? own, own)} {...rest} style={style} />;
 }

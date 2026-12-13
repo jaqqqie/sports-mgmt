@@ -1,3 +1,4 @@
+import { fontFor } from "@sm/theme";
 import { Text as RNText } from "react-native";
 import { MAX_FONT_SCALE, type TextProps } from "./Text";
 import { makeStyles, useTheme } from "./theme";
@@ -22,8 +23,7 @@ export function StruckText({ variant = "body", ...rest }: Omit<TextProps, "tone"
         {
           fontSize: spec.fontSize,
           lineHeight: spec.lineHeight,
-          fontWeight: spec.fontWeight,
-          fontFamily: t.font.family[spec.family],
+          ...fontFor(t, variant),
         },
         styles.struck,
       ]}

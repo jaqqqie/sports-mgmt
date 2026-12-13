@@ -33,11 +33,22 @@ export const bornLine = (dateOfBirth: string, preferredName: string | null): str
     ? `Born ${formatDate(dateOfBirth)} · Goes by ${preferredName}`
     : `Born ${formatDate(dateOfBirth)}`;
 
+/** The when line in two parts (023): the kind and day, then the time, which the Next up card draws in `emphasisTime`. */
+export const whenParts = (e: ScheduleEvent): { lead: string; time: string } => ({
+  lead: `${e.kind === "game" ? "Game" : "Practice"} · ${dayLabel(e.date)} · `,
+  time: e.kind === "game" ? timeLabel(e.startTime) : timeRange(e.startTime, e.endTime),
+});
+
 /** "Game · Sat, Dec 19 · 9:00 AM" / "Practice · Tue, Sep 7 · 6:00–7:30 PM". */
-export const whenLine = (e: ScheduleEvent): string =>
-  `${e.kind === "game" ? "Game" : "Practice"} · ${dayLabel(e.date)} · ${
-    e.kind === "game" ? timeLabel(e.startTime) : timeRange(e.startTime, e.endTime)
-  }`;
+export const whenLine = (e: ScheduleEvent): string => {
+  const { lead, time } = whenParts(e);
+  return lead + time;
+};
+
+/** The Next up card's team line (023 US2-1): "3rd–4th Navy" for a practice, "3rd–4th Navy vs Helotes Hawks" for a game; the
+ * when line already says the kind. `teamLine` stays for the spoken label. */
+export const nextTeamLine = (team: string, e: Pick<ScheduleEvent, "kind" | "opponent">): string =>
+  e.kind === "game" ? `${team} vs ${e.opponent ?? "TBD"}` : team;
 
 /** "3rd–4th Navy · Game vs Helotes Hawks". */
 export const teamLine = (team: string, e: ScheduleEvent): string => `${team} · ${eventTitle(e)}`;

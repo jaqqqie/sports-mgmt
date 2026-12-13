@@ -89,6 +89,20 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
         remindersPermission: false,
       },
     ],
+    // 023 (ADR 0023): the Scoreboard look's fonts, built into the app; each file is named after its PostScript name,
+    // which is the family name the theme uses on iOS and Android.
+    [
+      "expo-font",
+      {
+        fonts: [
+          "./assets/fonts/Inter-Regular.ttf",
+          "./assets/fonts/Inter-SemiBold.ttf",
+          "./assets/fonts/Inter-Bold.ttf",
+          "./assets/fonts/BarlowCondensed-Bold.ttf",
+          "./assets/fonts/BarlowCondensed-ExtraBold.ttf",
+        ],
+      },
+    ],
   ],
   experiments: { typedRoutes: true },
   extra: {

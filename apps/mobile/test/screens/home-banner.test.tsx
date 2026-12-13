@@ -15,7 +15,7 @@ import { themeFor } from "@sm/theme";
 import { act, fireEvent } from "@testing-library/react-native";
 import { AccessibilityInfo, StyleSheet } from "react-native";
 import Home from "@/app/(tabs)/home/index";
-import { freezeToday, itIsAccessibleLargest, textOf } from "../_support";
+import { freezeToday, itIsAccessibleLargest, styleOf, textOf } from "../_support";
 import { renderApp } from "../render";
 import {
   FAM,
@@ -90,7 +90,7 @@ describe("[US1 AS-1] the cards", () => {
       "Ava",
       "Game",
       "9:00 AM",
-      "Hawks 10U · Game vs Riverside",
+      "Hawks 10U vs Riverside",
       "Field 3",
       "Arrive 8:30 AM",
     ])
@@ -102,7 +102,7 @@ describe("[US1 AS-1] the cards", () => {
     const text = textOf(r.byTestId(`home-card-${FAM_EV.f2}`));
     expect(text).toContain("Ben");
     expect(text).toContain("11:30 AM");
-    expect(text).toContain("Comets K–2 · Game vs Helotes");
+    expect(text).toContain("Comets K–2 vs Helotes");
     expect(text).not.toContain("Arrive");
   });
 
@@ -137,6 +137,80 @@ describe("[US1 AS-1] the cards", () => {
     const b = famEvent(62, "rangers", { date: FAM.today, startTime: "17:30", endTime: "18:30" });
     const r = await open([b, a]);
     expect(cards(r)).toEqual([`home-card-${a.id}`, `home-card-${b.id}`]);
+  });
+});
+
+/** The text element(s) under `card` that say exactly `words` and carry a colour (a host `Text`, not its wrapper). */
+const colourOf = (card: unknown, words: string): unknown[] =>
+  findAll(card, (n) => textOf(n) === words && styleOf(n as never).color !== undefined).map(
+    (n) => styleOf(n as never).color,
+  );
+
+describe("[023 US2 FR-003 FR-004] the emphasised card (plan D6)", () => {
+  const t = themeFor("light");
+  const td = themeFor("dark");
+
+  it("a card is filled with `emphasis`; the time is `emphasisTime` in the `time` type; other lines per D6", async () => {
+    for (const [scheme, th] of [
+      ["light", t],
+      ["dark", td],
+    ] as const) {
+      const r = await open(famEvents(), { scheme });
+      const card = r.byTestId(`home-card-${FAM_EV.f1}`);
+      expect(
+        findAll(card, (n) => styleOf(n as never).backgroundColor === th.color.emphasis),
+      ).not.toHaveLength(0);
+      expect(colourOf(card, "9:00 AM")).toEqual([th.color.emphasisTime]);
+      const time = findAll(
+        card,
+        (n) => textOf(n) === "9:00 AM" && styleOf(n as never).fontSize !== undefined,
+      )[0];
+      expect(styleOf(time as never).fontSize).toBe(th.type.time.fontSize);
+      expect(colourOf(card, "Hawks 10U vs Riverside")).toEqual([th.color.onEmphasis]);
+      for (const muted of ["Game", "Ava", "Field 3", "Arrive 8:30 AM"])
+        expect({ muted, colours: colourOf(card, muted) }).toEqual({
+          muted,
+          colours: [th.color.onEmphasisMuted],
+        });
+    }
+  });
+
+  it("a cancelled card uses neither `emphasis` nor `emphasisTime`", async () => {
+    const cancelled = famEvent(70, "hawks", {
+      date: FAM.today,
+      startTime: "17:00",
+      endTime: "18:00",
+      cancelled: { reason: "lightning", reasonText: null },
+    });
+    const r = await open([cancelled]);
+    const card = r.byTestId(`home-card-${cancelled.id}`);
+    expect(t.color.emphasis).toBeDefined(); // (an undefined role would match every node without a fill)
+    expect(
+      findAll(card, (n) => styleOf(n as never).backgroundColor === t.color.emphasis),
+    ).toHaveLength(0);
+    expect(
+      findAll(card, (n) => styleOf(n as never).backgroundColor === t.color.surface),
+    ).not.toHaveLength(0);
+    expect(t.color.emphasisTime).toBeDefined();
+    expect(findAll(card, (n) => styleOf(n as never).color === t.color.emphasisTime)).toHaveLength(
+      0,
+    );
+    expect(findAll(card, (n) => styleOf(n as never).color === t.color.onEmphasis)).toHaveLength(0);
+  });
+
+  it("team line: a practice is the team, a game with no opponent is '... vs TBD'", async () => {
+    const tbd = famEvent(71, "hawks", {
+      kind: "game",
+      opponent: null,
+      date: FAM.today,
+      startTime: "17:00",
+      endTime: "18:00",
+    });
+    const r = await open([...manyToday(1), tbd]);
+    const practice = textOf(r.byTestId(`home-card-${manyToday(1)[0]?.id}`));
+    expect(colourOf(r.byTestId(`home-card-${manyToday(1)[0]?.id}`), "Hawks 10U")).toHaveLength(1);
+    expect(practice).not.toContain("Hawks 10U ·");
+    expect(textOf(r.byTestId(`home-card-${tbd.id}`))).toContain("Hawks 10U vs TBD");
   });
 });
 

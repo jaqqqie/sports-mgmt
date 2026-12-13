@@ -18,7 +18,15 @@ import {
   Text,
 } from "@/ui";
 import { quickTeam, soonest, type WithNext } from "./soonest";
-import { CHILD_PAGE, quickSpoken, teamLine, thenLine, whenLine } from "./wording";
+import {
+  CHILD_PAGE,
+  nextTeamLine,
+  quickSpoken,
+  teamLine,
+  thenLine,
+  whenLine,
+  whenParts,
+} from "./wording";
 
 /** Card text stops growing at 2x, as Home's banner card: the card grows taller instead. */
 const CARD_MAX_FONT_SCALE = 2;
@@ -28,13 +36,13 @@ export type Go = (opener: RefObject<unknown>, href: Where | string) => void;
 
 const useStyles = makeStyles((t) => ({
   card: {
-    backgroundColor: t.color.accent,
+    backgroundColor: t.color.emphasis,
     borderRadius: t.radius.lg,
     padding: t.space.lg,
     gap: t.space.xs,
     minHeight: t.size.minTapTarget,
   },
-  // A cancelled event is not a focal block: the accent goes, so the strike reads (as Home's banner card).
+  // A cancelled event is not a focal block: the emphasis goes, so the strike reads (as Home's banner card).
   cancelled: {
     backgroundColor: t.color.surface,
     borderRadius: t.radius.lg,
@@ -73,7 +81,10 @@ function Card({ item, onPress }: { item: WithNext; onPress: (ref: RefObject<unkn
   const styles = useStyles();
   const ref = useRef<ComponentRef<typeof Tappable>>(null);
   const e: ScheduleEvent = item.next;
-  const tone = e.cancelled ? "default" : "onAccent";
+  // A cancelled card is a plain card in the page's colours; otherwise the emphasised block's roles (023 D6).
+  const on = (role: "onEmphasis" | "onEmphasisMuted" | "emphasisTime") =>
+    e.cancelled ? {} : { color: role };
+  const when = whenParts(e);
   const hide = {
     importantForAccessibility: "no",
     maxFontSizeMultiplier: CARD_MAX_FONT_SCALE,
@@ -87,7 +98,7 @@ function Card({ item, onPress }: { item: WithNext; onPress: (ref: RefObject<unkn
     >
       <View style={e.cancelled ? styles.cancelled : styles.card}>
         <View style={styles.top}>
-          <Text variant="label" tone={tone} {...hide}>
+          <Text variant="label" {...on("onEmphasisMuted")} {...hide}>
             {CHILD_PAGE.nextUp}
           </Text>
           {e.cancelled ? <StatusLabel tone="danger" text={CANCELLED_WORD} /> : null}
@@ -97,28 +108,32 @@ function Card({ item, onPress }: { item: WithNext; onPress: (ref: RefObject<unkn
             {whenLine(e)}
           </StruckText>
         ) : (
-          <Text variant="title" tone={tone} {...hide}>
-            {whenLine(e)}
+          // One line, as before; only the time part is lime (FR-004).
+          <Text variant="title" {...on("onEmphasis")} {...hide}>
+            {when.lead}
+            <Text variant="title" {...on("emphasisTime")} {...hide}>
+              {when.time}
+            </Text>
           </Text>
         )}
-        <Text variant="body" tone={tone} {...hide}>
-          {teamLine(item.team.name, e)}
+        <Text variant="body" {...on("onEmphasis")} {...hide}>
+          {nextTeamLine(item.team.name, e)}
         </Text>
-        <Text variant="body" tone={tone} {...hide}>
+        <Text variant="body" {...on("onEmphasisMuted")} {...hide}>
           {e.location}
         </Text>
         {e.arriveTime ? (
-          <Text variant="caption" tone={tone} {...hide}>
+          <Text variant="caption" {...on("onEmphasisMuted")} {...hide}>
             {arriveLine(e.arriveTime)}
           </Text>
         ) : null}
         {e.cancelled ? (
-          <Text variant="caption" tone={tone} {...hide}>
+          <Text variant="caption" {...on("onEmphasisMuted")} {...hide}>
             {cancelledLine(e.cancelled)}
           </Text>
         ) : null}
         {e.cancelled && item.nextOpen ? (
-          <Text variant="caption" tone={tone} testID="child-next-then" {...hide}>
+          <Text variant="caption" {...on("onEmphasisMuted")} testID="child-next-then" {...hide}>
             {thenLine(item.nextOpen)}
           </Text>
         ) : null}
@@ -129,7 +144,7 @@ function Card({ item, onPress }: { item: WithNext; onPress: (ref: RefObject<unkn
 
 /**
  * Next up on the child page (018 FR-004, US1 AS-4/5): the soonest event over the child's teams, the page's one emphasised block
- * (`accent`/`onAccent`, as Home's banner card); a tap opens its event page. With teams but nothing to come: "Nothing scheduled",
+ * (the `emphasis` roles, as Home's banner card; 023); a tap opens its event page. With teams but nothing to come: "Nothing scheduled",
  * not emphasised. With no team: nothing. A failed read: the error box with Try again (a 404: nothing).
  */
 export function ChildNextCard({

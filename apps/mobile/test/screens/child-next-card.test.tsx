@@ -13,15 +13,16 @@
  * Ids: child-next-card, child-next-empty, child-next-then, child-quick-schedule, child-quick-chat, next-see-schedule.
  */
 import { describe, expect, it } from "@jest/globals";
+import { themeFor } from "@sm/theme";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
 import type { FakeApi } from "../_helpers";
-import { allText, itIsAccessibleLargest, press, textOf } from "../_support";
+import { allText, itIsAccessibleLargest, press, styleOf, textOf } from "../_support";
 import { chatOn, roomRow } from "../fake-api/chat";
 import { ORG_NAME, REG, registrationApi } from "../fake-api/registrations";
 import { EV, ev, type GuardianItem, game, ID, schedulesOn } from "../fake-api/schedules";
 import { aliceMe, c1AsAlice, ID as FID } from "../fixtures";
 import { renderApp } from "../render";
-import { expectTapTargets, KID, KID_TEAM, spoken } from "../schedules-support";
+import { expectTapTargets, findAll, KID, KID_TEAM, spoken } from "../schedules-support";
 
 const person = { firstName: "Luis", lastName: "Ortega", isHead: true };
 const season = (id: string, name: string, team: string | null) => ({
@@ -77,6 +78,60 @@ function world(
 const open = (api: FakeApi, extra = {}) =>
   renderApp(<ChildProfile />, { api, params: { childId: FID.c1 }, ...extra });
 
+/** The colours of the text element(s) under `card` that say exactly `words` (a host `Text`, not its wrapper). */
+const lineColour = (card: unknown, words: string): unknown[] =>
+  findAll(card, (n) => textOf(n) === words && styleOf(n as never).color !== undefined).map(
+    (n) => styleOf(n as never).color,
+  );
+
+describe("[023 US2 FR-003 FR-004] the emphasised card (plan D6)", () => {
+  it("filled with `emphasis`; 'Next up' muted; the when line `onEmphasis` with only the time in `emphasisTime`", async () => {
+    for (const scheme of ["light", "dark"] as const) {
+      const t = themeFor(scheme);
+      const r = await open(world([item()]), { scheme }); // Practice · Tue, Sep 7 · 6:00–7:30 PM
+      const card = r.byTestId("child-next-card");
+      expect(
+        findAll(card, (n) => styleOf(n as never).backgroundColor === t.color.emphasis),
+      ).not.toHaveLength(0);
+      expect(lineColour(card, "Next up")).toEqual([t.color.onEmphasisMuted]);
+      expect(lineColour(card, "Practice · Tue, Sep 7 · 6:00–7:30 PM")).toEqual([
+        t.color.onEmphasis,
+      ]);
+      expect(lineColour(card, "6:00–7:30 PM")).toEqual([t.color.emphasisTime]); // the nested time, nothing else
+    }
+  });
+
+  it("a game: the time part is the start time alone", async () => {
+    const t = themeFor("light");
+    const r = await open(world([item({ next: game(3) })]));
+    expect(lineColour(r.byTestId("child-next-card"), "9:00 AM")).toEqual([t.color.emphasisTime]);
+  });
+
+  it("a game with no opponent yet: '... vs TBD'", async () => {
+    const r = await open(world([item({ next: game(3, { opponent: null }) })]));
+    expect(textOf(r.byTestId("child-next-card"))).toContain("3rd–4th Navy vs TBD");
+  });
+
+  it("a cancelled card uses neither `emphasis` nor `emphasisTime`", async () => {
+    const t = themeFor("light");
+    const r = await open(
+      world([item({ next: ev(2, { cancelled: { reason: "lightning", reasonText: null } }) })]),
+    );
+    const card = r.byTestId("child-next-card");
+    expect(t.color.emphasis).toBeDefined(); // (an undefined role would match every node without a fill)
+    expect(
+      findAll(card, (n) => styleOf(n as never).backgroundColor === t.color.emphasis),
+    ).toHaveLength(0);
+    expect(
+      findAll(card, (n) => styleOf(n as never).backgroundColor === t.color.surface),
+    ).not.toHaveLength(0);
+    expect(t.color.emphasisTime).toBeDefined();
+    expect(findAll(card, (n) => styleOf(n as never).color === t.color.emphasisTime)).toHaveLength(
+      0,
+    );
+  });
+});
+
 describe("[AS-4, FR-004] Next up: the soonest event over the child's teams", () => {
   it("a practice: 'Next up', 'Practice · Tue, Sep 7 · 6:00–7:30 PM', '3rd–4th Navy · Practice', the place", async () => {
     const r = await open(world([item()]));
@@ -84,7 +139,8 @@ describe("[AS-4, FR-004] Next up: the soonest event over the child's teams", () 
     const text = textOf(card);
     expect(text).toContain("Next up");
     expect(text).toContain("Practice · Tue, Sep 7 · 6:00–7:30 PM");
-    expect(text).toContain("3rd–4th Navy · Practice");
+    expect(lineColour(card, "3rd–4th Navy")).toHaveLength(1); // the team line, on its own line
+    expect(text).not.toContain("3rd–4th Navy · Practice");
     expect(text).toContain("Boerne Community Park, Field 2");
     expect(r.queryByTestId("child-next-then")).toBeNull();
     expect(r.queryByTestId("child-next-empty")).toBeNull();
@@ -94,7 +150,7 @@ describe("[AS-4, FR-004] Next up: the soonest event over the child's teams", () 
     const r = await open(world([item({ next: game(3, { arriveTime: "08:30" }) })]));
     const text = textOf(r.byTestId("child-next-card"));
     expect(text).toContain("Game · Sat, Sep 11 · 9:00 AM");
-    expect(text).toContain("3rd–4th Navy · Game vs Helotes Hawks");
+    expect(text).toContain("3rd–4th Navy vs Helotes Hawks");
     expect(text).toContain("Boerne Champion HS Field");
     expect(text).toContain("Arrive 8:30 AM");
   });
