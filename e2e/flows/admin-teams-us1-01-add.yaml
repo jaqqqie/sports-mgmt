@@ -21,6 +21,10 @@ tags: [teams]
     file: _lib/open-season.yaml
     env:
       SEASON: "Fall 2027.*"
+# the 013 Fees card sits above the divisions, so the teams line is below the fold
+- scrollUntilVisible:
+    element:
+      id: season-teams-line
 - assertVisible: "No teams yet"
 - assertVisible:
     id: season-teams-line
@@ -92,6 +96,10 @@ tags: [teams]
     element:
       id: season-division-row
       text: "K.2nd.*No teams.*"
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: season-teams-line
 - assertVisible:
     id: season-teams-line
     text: "2 teams in 4 divisions"

@@ -7,6 +7,12 @@ const TABLE = {
   "@/mfa/passkey/impl": { dir: ["mfa", "passkey"], e2e: "software", other: "native" },
   "@/e2e/session-link": { dir: ["e2e"], e2e: "session-link.e2e", other: "session-link" },
   // 011: Maestro can't drive the native time spinner, so the e2e build types "HH:MM" into a text field (004 plan R6's fallback).
+  // 013 (research R16): the e2e build has no Stripe sheet to drive, so a fake one takes its place; the real file holds the SDK.
+  "@/features/fees/paymentSheet": {
+    dir: ["features", "fees"],
+    e2e: "paymentSheet.e2e",
+    other: "paymentSheet",
+  },
   "@/ui/timePickerBody": { dir: ["ui"], e2e: "timePickerBody.e2e", other: "timePickerBody" },
 };
 

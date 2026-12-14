@@ -46,3 +46,9 @@
 - Every new command must write exactly one entry. The coverage trigger and pgTAP tests catch omissions.
 - `entry_sensitive` keeps growing with sensitive history and has no reader yet. Its retention needs a decision before production data accumulates.
 - Snapshotting actor names in the entries keeps activity readable after people leave. It also means a later name change doesn't rewrite history, which is intended.
+
+## Amendment (Accepted, 013 plan gate, 2026-12-13, specs/013-registration-fees; takes effect when 013 merges)
+
+- **Fee audit entries (`fee.*`) carry no `child_id`.** The guardian branch of `audit_entry_select` reads by `child_id`, so a family never sees the admin's name or the note on a "paid" or "waived" mark. Staff read them through `activity.read` plus `fees.read` ([0015](0015-roles-and-permissions-as-data.md)).
+- **Changes Stripe reports** (payment succeeded, refunded, account updated) are written with actor `system`, shown as "Stripe". No person is named for them.
+- Each fee command still writes exactly one entry, and the coverage trigger covers the new actions.

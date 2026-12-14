@@ -20,6 +20,7 @@ import { createPool } from "../../src/db/pool.js";
 import type { ChatLive } from "../../src/live/chat-live.js";
 import { createLogger } from "../../src/middleware/logging.js";
 import { createRateLimiter } from "../../src/middleware/rate-limit.js";
+import { FakeStripeGateway } from "../../src/payments/fake-gateway.js";
 import { createDispatcher } from "../../src/push/dispatcher.js";
 import { FakePushSender } from "../../src/push/fake-sender.js";
 import type {
@@ -112,9 +113,20 @@ const noChatLive: ChatLive = {
   size: () => 0,
 };
 
+/** The world plus the gateway its app was built with (null with `{ payments: null }`) and the app's own `fetch`. */
+export type PaymentsWorld = World & {
+  payments: FakeStripeGateway | null;
+  fetch: (req: Request) => Promise<Response>;
+};
+
+/**
+ * `payments: null` opts out of the gateway (`STRIPE_MODE=off`, 013): card payments aren't offered and the Stripe routes
+ * answer 404. By default the world runs `STRIPE_MODE=fake` with an in-memory `FakeStripeGateway` that delivers its
+ * signed events to this world's own app.
+ */
 export async function createWorld(
-  opts: { limiterNow?: () => number; chatLive?: ChatLive } = {},
-): Promise<World> {
+  opts: { limiterNow?: () => number; chatLive?: ChatLive; payments?: null } = {},
+): Promise<PaymentsWorld> {
   const stack = readStackEnv();
 
   // The API connects as `api_service` with a password made up for this run and set through the owner URL.
@@ -145,6 +157,8 @@ export async function createWorld(
     ANDROID_PACKAGE: "com.example.sportsmgmt",
     ANDROID_SHA256_FINGERPRINTS: "00:11:22",
     PUSH_SENDER: "fake",
+    STRIPE_MODE: opts.payments === null ? "off" : "fake",
+    STRIPE_RETURN_BASE_URL: "http://127.0.0.1:8787",
   });
 
   const logs: Record<string, unknown>[] = [];
@@ -194,6 +208,16 @@ export async function createWorld(
     },
   };
 
+  const payments =
+    config.stripeMode === "fake"
+      ? new FakeStripeGateway({
+          publishableKey: config.stripePublishableKey as string,
+          paymentsSecret: config.stripeWebhookSecret as string,
+          accountsSecret: config.stripeAccountsWebhookSecret as string,
+          returnBaseUrl: config.stripeReturnBaseUrl,
+        })
+      : null;
+
   const issuer = `${stack.apiUrl}/auth/v1`;
   const app = createApp({
     config,
@@ -208,7 +232,9 @@ export async function createWorld(
     logWrite,
     logger,
     chatLive: opts.chatLive ?? noChatLive,
+    payments,
   });
+  payments?.attach((req) => app.fetch(req));
 
   const admin = createClient(stack.apiUrl, stack.secretKey, authOptions);
 
@@ -280,7 +306,9 @@ export async function createWorld(
     return actor;
   }
 
-  const world: World = {
+  const world: PaymentsWorld = {
+    payments,
+    fetch: async (req) => app.fetch(req),
     async signIn(label, opts) {
       const unique = `${label.toLowerCase().replace(/[^a-z0-9-]/g, "-")}-${rand(2)}`;
       const email = `${unique}@example.test`;

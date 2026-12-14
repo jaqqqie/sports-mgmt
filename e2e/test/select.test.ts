@@ -9,9 +9,11 @@ const FILES = readdirSync(fileURLToPath(new URL("../flows", import.meta.url))).s
 /** The prefixes added to the core set after blocker 29: moved in at blockers 21 and 25-27, and 015's home- and manage- journeys. */
 const MOVED = /^(office-|reg-|roster-|sched-|home-|manage-)/;
 
-test("PENDING is empty: every main flow on disk is in the default main pass", () => {
+test("PENDING holds only 013's fees flows (not yet passed on both phones); every other main flow is in the default main pass", () => {
+  const pending = FILES.filter((f) => PENDING.test(f));
+  assert.ok(pending.length > 0);
   assert.deepEqual(
-    FILES.filter((f) => PENDING.test(f)),
+    pending.filter((f) => !/^fees-013-(?!a11y)/.test(f)),
     [],
   );
 });

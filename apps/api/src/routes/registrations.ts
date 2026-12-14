@@ -56,7 +56,9 @@ export function registrationRoutes(deps: AppDeps): Hono<AppEnv> {
 
   app.post("/registration-links/lookup", lookupLimit, async (c) => {
     const { code } = await parseJson(c, RegistrationLinkLookupRequest);
-    return c.json(await asCaller(deps.sql, c, (tx) => lookupRegistrationLink(tx, code)));
+    return c.json(
+      await asCaller(deps.sql, c, (tx) => lookupRegistrationLink(tx, code, deps.payments !== null)),
+    );
   });
 
   app.post("/registrations", async (c) => {
@@ -71,7 +73,9 @@ export function registrationRoutes(deps: AppDeps): Hono<AppEnv> {
 
   app.get("/children/:childId/registrations", async (c) => {
     const { childId } = parseWith(ChildIdParams, c.req.param());
-    const items = await asCaller(deps.sql, c, (tx) => listChildRegistrations(tx, childId));
+    const items = await asCaller(deps.sql, c, (tx) =>
+      listChildRegistrations(tx, childId, deps.payments !== null),
+    );
     return c.json({ items });
   });
 

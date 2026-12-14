@@ -1,0 +1,109 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-AS7, AS8, AS9, AS12, FR-008, FR-009, FR-010, SC-001] a guardian sees the season fee on the sign-up page, registers Leo, pays on the pay step through the test sheet and sees Paid"
+tags: [fees, registration]
+---
+# Covers: [US1-AS7] the link page shows the Season fee card: "$150" and "Per child, paid to Boerne Youth Chargers in the app." in place of today's "Fees are paid ... outside the app."; [US1-AS8] Register Leo opens the
+#   pay step over Leo's page: "Leo is signed up for Fall 2027", "3rd–4th · Boerne Youth Chargers", "Season fee $150", "Card details go to Stripe, not to this app.", Pay $150, Pay later; [US1-AS9] Pay $150 opens
+#   the e2e fake sheet ("Test payment"); Pay there delivers the signed webhook; the step says "Paid. Thank you." (Paid appears only after the server heard from Stripe) and Done returns to Leo's page; [US1-AS12]
+#   Leo's row shows Registered, Paid and "Paid $150 on <date>" with no Pay button. [SC-001] the taps from the link: Leo (1), grade (1), Register (1), Pay $150 (1), Pay (1), Done (1).
+#   The real Payment Sheet, 3-D Secure and Apple Pay are the stage-6 live smoke test.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; "Fall 2027" starts in 60 days (four grade divisions), registration open, the org connected to the fake Stripe, fee $150.
+#   Priya Ortega (EMAIL, phone) has Leo (9 on the as-of date) and Sofia; Sam Ortega (EMAIL2, harness) is a guardian of both. REG_LINK = the link, LEO_ID = Leo's id.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- openLink: ${REG_LINK}
+# US1-AS7: the fee card replaces the "outside the app" line
+- extendedWaitUntil:
+    visible:
+      id: signup-season-heading
+    timeout: 20000
+- assertVisible:
+    id: signup-fee-card
+- assertVisible: "Season fee"
+- assertVisible:
+    id: signup-fee-amount
+    text: "\\$150"
+- assertVisible:
+    id: signup-fee-line
+    text: "Per child, paid to Boerne Youth Chargers in the app\\."
+- assertNotVisible: "Fees are paid to Boerne Youth Chargers outside the app\\."
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: signup-children-heading
+- tapOn:
+    id: signup-register-${LEO_ID}
+- extendedWaitUntil:
+    visible:
+      id: register-grade
+    timeout: 15000
+- tapOn:
+    id: register-grade-3
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: register-submit
+- tapOn:
+    id: register-submit
+# US1-AS8: the pay step opens over Leo's page
+- extendedWaitUntil:
+    visible:
+      id: pay-step
+    timeout: 25000
+- assertVisible:
+    id: pay-step-heading
+    text: "Leo is signed up for Fall 2027"
+- assertVisible:
+    id: pay-step-division
+    text: "3rd–4th · Boerne Youth Chargers"
+- assertVisible:
+    id: pay-step-fee
+    text: "Season fee \\$150"
+- assertVisible: "Card details go to Stripe, not to this app\\."
+- assertVisible:
+    id: pay-step-later
+- assertVisible: "Leo stays registered either way\\..*"
+# US1-AS9: the fake sheet, then the webhook, then Paid
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: pay-step-pay
+- assertVisible:
+    id: pay-step-pay
+    text: "Pay \\$150"
+- tapOn:
+    id: pay-step-pay
+- extendedWaitUntil:
+    visible:
+      id: fake-sheet
+    timeout: 20000
+- assertVisible: "Test payment"
+- tapOn:
+    id: fake-sheet-pay
+- extendedWaitUntil:
+    visible:
+      id: pay-step-result
+      text: "Paid\\. Thank you\\."
+    timeout: 40000
+- tapOn:
+    id: pay-step-done
+# US1-AS12: back on Leo's page, the row says Paid and has no Pay button
+- extendedWaitUntil:
+    visible:
+      id: child-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-seasons-heading
+- assertVisible: "Registered"
+- assertVisible:
+    id: "child-season-fee-.*"
+    text: ".*Paid.*"
+- assertVisible: ".*Paid \\$150 on .*"
+- assertNotVisible:
+    id: "child-season-pay-.*"
+# RUNNER: via the API: Leo has one succeeded card payment of 15000 cents started by Priya; one fee.card_paid entry.

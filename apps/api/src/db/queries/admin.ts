@@ -534,6 +534,7 @@ function toActivityItem(r: ActivityRow): OrgActivityItem {
     staff,
     registration: registrationParts(r),
     ...scheduleParts(r),
+    ...feeParts(r),
   };
 }
 
@@ -571,6 +572,35 @@ function scheduleParts(r: ActivityRow): { schedule?: NonNullable<OrgActivityItem
 }
 
 const isRegistrationAction = (action: string) => action.startsWith("registration");
+/** 013: `fee.*` entries are for `fees.read` holders only (contracts/api.md §5). */
+const isFeeAction = (action: string) => action.startsWith("fee.");
+
+const FEE_METHODS = new Set(["cash", "cheque"]);
+const asCents = (v: unknown): number | null =>
+  typeof v === "number" && Number.isInteger(v) ? v : null;
+
+/**
+ * 013 (contracts/api.md §5): the names and amounts of a fee entry, from the payload snapshot. A refund's amounts are the
+ * refunded totals (`amountRefundedCents`, before and after); the mark's note is never read.
+ */
+function feeParts(r: ActivityRow): { fee?: NonNullable<OrgActivityItem["fee"]> } {
+  if (!isFeeAction(r.action)) return {};
+  const refund = r.action === "fee.card_refunded";
+  const first = asText(r.after?.childFirstName);
+  const last = asText(r.after?.childLastName);
+  const method = asText(r.after?.method) ?? asText(r.before?.method);
+  return {
+    fee: {
+      childName: first === null ? null : last === null ? first : `${first} ${last}`,
+      amountCents: asCents(refund ? r.after?.amountRefundedCents : r.after?.amountCents),
+      fromAmountCents: asCents(refund ? r.before?.amountRefundedCents : r.before?.amountCents),
+      method:
+        r.action.startsWith("fee.mark") && method !== null && FEE_METHODS.has(method)
+          ? (method as "cash" | "cheque")
+          : null,
+    },
+  };
+}
 
 /** 009: the names of a registration action, from the audit payload snapshot (never from tables at read time). */
 function registrationParts(r: ActivityRow): OrgActivityItem["registration"] {
@@ -756,6 +786,15 @@ function seasonParts(r: ActivityRow): Pick<OrgActivityItem, "season" | "division
     const name = asText(r.after?.seasonName);
     return { season: name === null ? null : { name }, division: null, copied: null };
   }
+  if (isFeeAction(r.action)) {
+    const name = asText(r.after?.seasonName);
+    const division = asText(r.after?.divisionName);
+    return {
+      season: name === null ? null : { name },
+      division: division === null ? null : { name: division },
+      copied: null,
+    };
+  }
   if (!isSeason && !isDivision && !isTeam) return { season: null, division: null, copied: null };
   const seasonName =
     asText(r.after?.seasonName) ??
@@ -802,6 +841,11 @@ export async function listOrgActivity(
   const after = cursor
     ? tx`and (e.occurred_at, e.id) < (${cursor.t}::text::timestamptz, ${cursor.id}::bigint)`
     : tx``;
+  const permissions = await permissionsIn(tx, orgId);
+  // 013: `fee.*` entries are for `fees.read` holders. Filtered in the query, so a page of five holds five lines the reader
+  // may see (the database policy also hides them from a reader without `fees.read`).
+  const mayReadFees = permissions.includes("fees.read");
+  const feeFilter = mayReadFees ? tx`` : tx`and e.action not like 'fee.%'`;
   const rows = await tx<ActivityRow[]>`
     select e.id::text as id, e.occurred_at,
            to_char(e.occurred_at at time zone 'utc', ${MICROS_FORMAT}::text) as at_micros,
@@ -833,11 +877,10 @@ export async function listOrgActivity(
             and not exists (select 1 from app.membership m
                              where m.organization_id = ${orgId}::uuid and m.adult_id = e.actor_adult_id)) as actor_elsewhere
       from audit.entry e
-     where e.organization_ids @> array[${orgId}::uuid] ${after}
+     where e.organization_ids @> array[${orgId}::uuid] ${after} ${feeFilter}
      order by e.occurred_at desc, e.id desc
      limit ${limit + 1}::int`;
   // Registration entries are for readers of registrations (research R12): another admin-area role sees none.
-  const permissions = await permissionsIn(tx, orgId);
   const mayReadRegistrations = permissions.includes("registrations.read");
   // 011: `team_event.*` entries are for `schedules.read` holders (ADR 0015 amendment).
   const mayReadSchedules = permissions.includes("schedules.read");

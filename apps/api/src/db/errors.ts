@@ -68,6 +68,11 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   chat_post_removed: "This message was removed.",
   chat_edit_window_closed: "This message can't be edited any more.",
   chat_already_reported: "You've already reported this message.",
+  fee_already_paid: "This fee is already paid.",
+  fee_not_owed: "This season has no fee to pay.",
+  card_payments_unavailable: "Card payments aren't available for this organization right now.",
+  fee_already_marked: "This fee is already marked paid.",
+  payment_provider_failed: "The payment service didn't answer. Try again.",
   internal: "Something went wrong.",
 };
 
@@ -139,6 +144,10 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
   }
   if (code === "SM009" && err.detail === "needsDivision") {
     return problem("validation_failed", m.status, { divisionId: "required" });
+  }
+  // 013: a fee outside $1 to $2,000 (`app.set_season_fee`).
+  if (code === "SM009" && err.detail === "amountCents") {
+    return problem("validation_failed", m.status, { amountCents: "range" });
   }
   if (code === "SM009" && err.detail === "closeDate") {
     return problem("validation_failed", m.status, { closeDate: "invalid" });

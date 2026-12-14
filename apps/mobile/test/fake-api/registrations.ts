@@ -164,6 +164,8 @@ export function openLinkPage(over: Record<string, unknown> = {}) {
     },
     closeDate: "2027-07-15",
     divisions: DIVS.map((d) => ({ ...d })),
+    // 013: null = no fee (today's "outside the app" line); `{ amountCents, cardPayments }` shows the Season fee card.
+    fee: null,
     children: [],
     ...over,
   };

@@ -11,9 +11,9 @@ export const MAIN =
 /**
  * Main flows that have never passed on both phones. They run only when named with `--only`
  * (`scripts/verify --flows <prefix>`), never in the default core set; move a prefix into MAIN once its
- * blocker's flows pass on both phones. Empty since 015 (2026-12-11): add a new feature's unrun prefix here.
+ * blocker's flows pass on both phones. Empty from 015 (2026-12-11) until 013 added `fees-013-` (2026-12-13).
  */
-export const PENDING = /(?!)/;
+export const PENDING = /^fees-013-(?!a11y)/;
 
 /**
  * Core set (user decision 2026-11-29: the full two-phone run took ~2 h 05 min): the SE runs only the flows
@@ -22,7 +22,7 @@ export const PENDING = /(?!)/;
 export const SE_SMOKE =
   /^(us1-01-signin-code|us1-05-add-child|us2-01-invite-share|us2-03-accept-confirm|us3-01-remove|us3-03-handoff|nav-03-child-back-to-kids|nav-04-tab-switch-keeps-stack|admin-us1-01-first-admin-passkey|admin-us2-02-accept-confirm|admin-us3-02-coadmin-reset|admin-seasons-us2-01-copy|admin-teams-us1-01-add|admin-staff-us1-01-invite-coach|coach-us3-01-teams-tab)\./;
 
-export const A11Y = /^(a11y-|chat-012-a11y)/;
+export const A11Y = /^(a11y-|chat-012-a11y|fees-013-a11y)/;
 
 export type PassKind = "main" | "se" | "a11y" | "ipad";
 

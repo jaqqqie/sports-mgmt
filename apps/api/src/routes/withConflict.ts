@@ -1,6 +1,7 @@
 import { asCaller } from "../db/as-user.js";
 import type { Tx } from "../db/pool.js";
 import { requireAdminArea, requirePermission } from "../db/queries/authz.js";
+import { lastFeeChange } from "../db/queries/fees.js";
 import { lastChangeToRegistration } from "../db/queries/registrations.js";
 import { registrationUpdatedAt } from "../db/queries/rosters.js";
 import { lastChangeToEvent } from "../db/queries/schedules.js";
@@ -164,6 +165,35 @@ export async function withChatConflict<T>(
     if ((err as { code?: string } | null)?.code !== "SM022") throw err;
     throw ApiProblem.of("edit_conflict", {
       conflict: { changedBy: null, changedAt: null },
+    });
+  }
+}
+
+/**
+ * 013 fee amount (Changed after approval 7): SM022 means someone else set the fee since the admin looked. The answer is
+ * `409 edit_conflict` with who and when (ADR 0014), read in a second transaction gated on `fees.read` (the fee card's own
+ * `updated_*` columns); no `current`: `ApiErrorSchema`'s `conflict.current` is typed as a season page, so the app
+ * refetches `GET .../fees`. A fee cleared meanwhile names nobody.
+ */
+export async function withFeeConflict<T>(
+  deps: AppDeps,
+  c: Parameters<typeof asCaller>[1],
+  ids: { orgId: string; seasonId: string },
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  try {
+    return await asCaller(deps.sql, c, fn);
+  } catch (err) {
+    if ((err as { code?: string } | null)?.code !== "SM022") throw err;
+    const conflict = await asCaller(deps.sql, c, async (tx) => {
+      await requirePermission(tx, ids.orgId, "fees.read");
+      return lastFeeChange(tx, ids.orgId, ids.seasonId);
+    });
+    throw ApiProblem.of("edit_conflict", {
+      conflict: {
+        changedBy: conflict?.changedBy ?? null,
+        changedAt: conflict?.changedAt ?? new Date().toISOString(),
+      },
     });
   }
 }

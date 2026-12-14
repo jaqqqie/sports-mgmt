@@ -23,10 +23,21 @@ export type InternalRoute =
   | { kind: "admin_invite"; token: string; path: string }
   | { kind: "registration"; code: string; path: string }
   | { kind: "magic_link"; tokenHash: string; path: string }
-  | { kind: "home"; path: "/" };
+  | { kind: "home"; path: "/" }
+  /** 013: back from Stripe's hosted onboarding (research R7). Only the custom-scheme form: the https return page 302s to it. */
+  | {
+      kind: "stripe_return";
+      orgId: string;
+      seasonId: string;
+      result: "done" | "refresh";
+      path: string;
+    }
+  /** 013: Stripe's 3-D Secure return to the app. Not a navigation (navigation.md §2). */
+  | { kind: "payment_redirect"; path: null };
 
 export type UnknownLink = { kind: "unknown" };
 
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 export const INVITE_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 /** UNVERIFIED format (spike S1): hex, 40..64 chars. */
 export const TOKEN_HASH_RE = /^[0-9a-fA-F]{40,64}$/;
@@ -50,7 +61,7 @@ export function buildMagicLinkTemplateHref(cfg: LinksConfig): string {
 
 /** Path to give the router for any parse result. Unknown links go home. */
 export function toInternalPath(route: InternalRoute | UnknownLink): string {
-  return route.kind === "unknown" ? "/" : route.path;
+  return route.kind === "unknown" || route.path === null ? "/" : route.path;
 }
 
 function splitUrl(url: string): { head: string; query: string; fragment: string } {
@@ -146,6 +157,29 @@ export function parseIncomingUrl(url: string, cfg: LinksConfig): InternalRoute |
       }
       return { kind: "unknown" };
     }
+    if (!onHost && normalized === "/stripe-return") {
+      const orgId = readParam(fragment, query, "o");
+      const seasonId = readParam(fragment, query, "s");
+      const r = readParam(fragment, query, "r") ?? "done";
+      if (
+        orgId !== null &&
+        seasonId !== null &&
+        UUID_RE.test(orgId) &&
+        UUID_RE.test(seasonId) &&
+        (r === "done" || r === "refresh")
+      ) {
+        return {
+          kind: "stripe_return",
+          orgId,
+          seasonId,
+          result: r,
+          path: `/admin/${orgId}/seasons/${seasonId}?focus=fees`,
+        };
+      }
+      return { kind: "unknown" };
+    }
+    if (!onHost && normalized === "/stripe-redirect")
+      return { kind: "payment_redirect", path: null };
     return onHost ? { kind: "home", path: "/" } : { kind: "unknown" };
   } catch {
     return { kind: "unknown" };

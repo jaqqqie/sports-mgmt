@@ -9,6 +9,7 @@ import {
   RegistrationLinkPage,
   SeasonDetail,
   SeasonRegistrationsResponse,
+  StartPaymentResponse,
   type WindowVersionRequest,
 } from "@sm/contracts";
 import { request } from "@/api/client";
@@ -38,6 +39,15 @@ export const registrationApi = {
     }),
   withdraw: (childId: string, registrationId: string) =>
     request("POST", `/v1/children/${enc(childId)}/registrations/${enc(registrationId)}/withdraw`),
+  /**
+   * 013: starts (or replays, with the same `attemptId`) the card payment of a registration's fee. The body carries no amount: the server
+   * decides it. The answer holds what the Stripe SDK needs (`StartPaymentResponse`); 201 for a new attempt, 200 for a replay.
+   */
+  startPayment: (childId: string, registrationId: string, attemptId: string) =>
+    request("POST", `/v1/children/${enc(childId)}/registrations/${enc(registrationId)}/payments`, {
+      body: { attemptId },
+      response: StartPaymentResponse,
+    }),
   open: (orgId: string, seasonId: string, body: OpenRegistrationRequest) =>
     request("POST", `${season(orgId, seasonId)}/registration/open`, {
       body,

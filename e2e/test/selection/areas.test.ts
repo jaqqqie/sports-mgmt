@@ -108,8 +108,19 @@ const TABLE: [string, unknown][] = [
   ["supabase/migrations/20270101000074_74_x.sql", A("home")],
   ["supabase/migrations/20270101000075_75_x.sql", A("home")],
   ["packages/contracts/src/api/family.ts", A("home")],
+  ["supabase/migrations/20270101000076_76_x.sql", A("fees")],
+  ["supabase/migrations/20270101000078_78_x.sql", A("fees")],
+  ["apps/mobile/src/app/(tabs)/kids/[childId]/pay.tsx", A("fees")],
+  ["apps/mobile/src/app/(tabs)/admin/[orgId]/seasons/[seasonId]/payments/index.tsx", A("fees")],
+  ["apps/mobile/src/features/fees/PayStep.tsx", A("fees")],
+  ["apps/api/src/routes/fees.ts", A("fees")],
+  ["apps/api/src/routes/stripe.ts", A("fees")],
+  ["apps/api/src/payments/webhooks.ts", A("fees")],
+  ["apps/api/src/db/queries/fees.ts", A("fees")],
+  ["packages/contracts/src/api/fees.ts", A("fees")],
+  ["packages/domain/src/fees.ts", A("fees")],
   // a new migration nobody claimed yet is unmapped on purpose
-  ["supabase/migrations/20270101000076_76_x.sql", undefined],
+  ["supabase/migrations/20270101000079_79_x.sql", undefined],
 ];
 
 for (const [path, want] of TABLE) {
@@ -118,9 +129,9 @@ for (const [path, want] of TABLE) {
   });
 }
 
-test("FR-003 the area list has the 19 areas (the 18 of the 2026-12-09 re-check, plus 015 home)", () => {
-  assert.equal(AREAS.length, 19);
-  assert.equal(new Set(AREAS).size, 19);
+test("FR-003 the area list has the 20 areas (the 18 of the 2026-12-09 re-check, plus 015 home and 013 fees)", () => {
+  assert.equal(AREAS.length, 20);
+  assert.equal(new Set(AREAS).size, 20);
   for (const a of [
     "seasons",
     "teams",

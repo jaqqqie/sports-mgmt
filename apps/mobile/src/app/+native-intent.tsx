@@ -3,6 +3,7 @@ import Constants from "expo-constants";
 import { deleteSecure, ensureFreshInstall, setSecure } from "@/auth/secure-storage";
 import { APP_SCHEME } from "@/config";
 import { handleE2eSessionLink } from "@/e2e/session-link";
+import { handlePaymentRedirect } from "@/features/fees/paymentSheet";
 
 /**
  * The e2e-only link `sportsmgmt://e2e/passkey?mode=unsupported|supported|forget` (contracts/links.md): handled
@@ -31,7 +32,7 @@ function handleE2ePasskeyLink(path: string): boolean {
  * Anything it does not recognise goes home; it never throws. Tokens stay in the path it returns only
  * as the route's own query (`/invite/accept?t=...`), which the screens clear after use.
  */
-export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
+export function redirectSystemPath({ path }: { path: string; initial: boolean }): string | null {
   try {
     if (handleE2eSessionLink(path)) return "/";
     if (handleE2ePasskeyLink(path)) return "/";
@@ -40,7 +41,14 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
     const cfg = { linksHost: host, appScheme: APP_SCHEME };
     // The router may hand over a bare path ("/i#t=...") instead of a full URL: read it as a link on our host.
     const url = path.startsWith("/") ? `https://${host}${path}` : path;
-    return toInternalPath(parseIncomingUrl(url, cfg));
+    const route = parseIncomingUrl(url, cfg);
+    // 013: Stripe's 3-D Secure return is not a navigation. The SDK takes the URL, and `null` tells Expo Router to leave the screen as it is
+    // (it skips its listener for a falsy path), so the pay step stays on top.
+    if (route.kind === "payment_redirect") {
+      void handlePaymentRedirect(url).catch(() => undefined);
+      return null;
+    }
+    return toInternalPath(route);
   } catch {
     return "/";
   }

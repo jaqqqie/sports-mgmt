@@ -56,6 +56,10 @@ export const SM_CODES = [
   "SM051",
   "SM052",
   "SM053",
+  "SM054",
+  "SM055",
+  "SM056",
+  "SM057",
 ] as const;
 export type SmCode = (typeof SM_CODES)[number];
 
@@ -114,6 +118,11 @@ export const API_ERROR_CODES = [
   "chat_post_removed",
   "chat_edit_window_closed",
   "chat_already_reported",
+  "fee_already_paid",
+  "fee_not_owed",
+  "card_payments_unavailable",
+  "fee_already_marked",
+  "payment_provider_failed",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -173,6 +182,11 @@ export const HTTP_STATUS_BY_ERROR_CODE: Record<ApiErrorCode, number> = {
   chat_post_removed: 409,
   chat_edit_window_closed: 409,
   chat_already_reported: 409,
+  fee_already_paid: 409,
+  fee_not_owed: 409,
+  card_payments_unavailable: 409,
+  fee_already_marked: 409,
+  payment_provider_failed: 502,
 };
 
 export type SmMapping = {
@@ -237,6 +251,10 @@ export const SM_MAPPING: Record<SmCode, SmMapping> = {
   SM051: { name: "chat_post_removed", code: "chat_post_removed", status: 409 },
   SM052: { name: "chat_edit_window_closed", code: "chat_edit_window_closed", status: 409 },
   SM053: { name: "chat_already_reported", code: "chat_already_reported", status: 409 },
+  SM054: { name: "fee_already_paid", code: "fee_already_paid", status: 409 },
+  SM055: { name: "fee_not_owed", code: "fee_not_owed", status: 409 },
+  SM056: { name: "card_payments_unavailable", code: "card_payments_unavailable", status: 409 },
+  SM057: { name: "fee_already_marked", code: "fee_already_marked", status: 409 },
 };
 
 export function isSmCode(value: unknown): value is SmCode {

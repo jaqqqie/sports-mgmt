@@ -154,3 +154,11 @@ The role-shaped functions (`my_admin_org_ids*`, `my_co_admin_adult_ids`, `is_org
 - **Members read rooms through column-limited definer reads** gated by `authz.can_read_chat`. The chat tables' policies name `team_chats.read` and `chat_reports.manage` only.
 - **Report recipients are chosen by permission** (holders of `chat_reports.manage`), not by "admin role" (`staff.manage`).
 - **Residual**: `audit_entry_select` lets `activity.read` holders read `chat_post.*` and `chat_report.*` entries. These hold ids and names (including who reported), never text. The org activity API doesn't list them. Giving `activity.read` to a role without `chat_reports.manage` must revisit this, as with registrations and schedules.
+
+## Amendment (Accepted, 013 plan gate, 2026-12-13, specs/013-registration-fees; takes effect when 013 merges)
+
+- **Two permissions**, both area `admin`: `fees.read` (see the org's fee setup, each registration's fee state and the fee entries in the activity) and `fees.manage` (connect Stripe, set season fees, mark a fee paid or waived, send a fresh payment link). Both need MFA (`needs_mfa`). Only the org admin role gets them, in the 013 migration. Registrar, treasurer, coach and league admin gain nothing.
+- **`assert_role_definitions` refuses** `fees.manage` without `fees.read`.
+- **Reads are column-limited**, definer functions gated by `fees.read`. The fee tables' policies name these permissions only. Nothing about money is added to a read a coach or guardian already has beyond the family's own fee state.
+- **`audit_entry_select` gains a condition**: a `fee.%` entry is readable through `activity.read` only when the reader also holds `fees.read` in that org (like `registration%` and `registrations.read`). This only removes rows from what `activity.read` holders saw; nobody gains any.
+

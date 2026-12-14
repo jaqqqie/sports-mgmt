@@ -2171,6 +2171,219 @@ end $$;
 
 -- ===== END 012 helpers =====
 
+-- ===== BEGIN 013 helpers (PART A) =====
+
+-- The 009 registrations by their data-model §8 labels R1..R7 (and R8 = C4's Chargers registration, which exists only from the 010 world on).
+--   R1 C1 Chargers withdrawn   R2 C1 Chargers active (3rd-4th)   R3 C2 Chargers active (no division)   R4 C3 Chargers removed
+--   R5 C3 Chargers active (5th)   R6 C1 Wimberley active   R7 C3 Mustangs active   R8 C4 Chargers active (3rd-4th; 010 world)
+create or replace function tests.fee_reg(p text) returns uuid
+language sql immutable as $$
+  select tests.uid(case p when 'R1' then 'reg:C1:Chargers:1' when 'R2' then 'reg:C1:Chargers:2' when 'R3' then 'reg:C2:Chargers:1'
+                          when 'R4' then 'reg:C3:Chargers:1' when 'R5' then 'reg:C3:Chargers:2' when 'R6' then 'reg:C1:Wimberley:1'
+                          when 'R7' then 'reg:C3:Mustangs:1' when 'R8' then 'reg:C4:Chargers:1' end)
+$$;
+
+-- 'a, b' -> a null-safe text expression "coalesce(a::text,'~') || sep || coalesce(b::text,'~')" for building SQL (null prints as ~).
+create or replace function tests.fee_cols(p_cols text, p_sep text default '|') returns text
+language sql immutable as $$
+  select string_agg(format('coalesce((%s)::text, ''~'')', btrim(c)), format(' || %L || ', p_sep))
+    from unnest(string_to_array(p_cols, ',')) c
+$$;
+
+-- The season_fee row of the org's 'Reg Fall' season, one column as text ('<none>' without a row). Owner-side read.
+create or replace function tests.fee_row(p_org text, p_col text default 'amount_cents') returns text
+language plpgsql security definer set search_path = '' as $$
+declare v text; n int;
+begin
+  execute format('select count(*), max(%s::text) from app.season_fee where season_id = tests.season_id(%L, ''Reg Fall'')', p_col, p_org) into n, v;
+  if n = 0 then return '<none>'; end if;
+  return coalesce(v, '~');
+exception when others then
+  return 'ERROR:' || sqlstate;
+end $$;
+
+-- One registration's fee state through the internal core: p_cols = a comma list of season_fee_states columns, printed with '|' (null = ~).
+-- '<none>' when the core returns no row for it. 'ERROR:<sqlstate>' while the function does not exist.
+create or replace function tests.fee_state(p_reg uuid, p_cols text default 'status') returns text
+language plpgsql security definer set search_path = '' as $$
+declare v text;
+begin
+  execute format('select %s from app.season_fee_states((select season_id from app.season_registration where id = %L)) where registration_id = %L',
+                 tests.fee_cols(p_cols), p_reg, p_reg) into v;
+  return coalesce(v, '<none>');
+exception when others then
+  return 'ERROR:' || sqlstate;
+end $$;
+
+-- A card payment row, inserted as the owner (what a Stripe event would have stored). Returns its id (tests.uid('card:<label>')).
+-- Org and season come from the registration; the account is the org's stored account, or 'acct_testunconnected'. The PaymentIntent id is
+-- 'pi_' || the label's letters and digits. p_refunded > 0 stores one succeeded refund (id 're_...', at p_refund_at).
+-- p_at is the charge time (succeeded_at); fixed instants, so org-local dates read the same at any hour of the day.
+create or replace function tests.fee_card(p_label text, p_reg uuid, p_amount int, p_status text default 'succeeded', p_refunded int default 0,
+                                          p_at timestamptz default '2026-12-02 17:04:11+00', p_by text default 'alice',
+                                          p_refund_at timestamptz default '2026-12-05 15:00:00+00') returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare r app.season_registration; v_id uuid := tests.uid('card:' || p_label); v_clean text := regexp_replace(p_label, '[^A-Za-z0-9]', '', 'g');
+begin
+  select * into r from app.season_registration where id = p_reg;
+  insert into app.card_payment (id, organization_id, season_id, registration_id, stripe_account_id, stripe_payment_intent_id, amount_cents,
+                                status, amount_refunded_cents, refunds, succeeded_at, started_by_adult_id, stripe_synced_at)
+  values (v_id, r.organization_id, r.season_id, r.id,
+          coalesce((select a.stripe_account_id from app.org_stripe_account a where a.organization_id = r.organization_id), 'acct_testunconnected'),
+          'pi_' || v_clean, p_amount, p_status, p_refunded,
+          case when p_refunded > 0 then jsonb_build_array(jsonb_build_object('id', 're_' || v_clean, 'amountCents', p_refunded,
+                 'at', to_char(p_refund_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))) else '[]'::jsonb end,
+          case when p_status = 'succeeded' then p_at end, tests.uid(p_by), now());
+  return v_id;
+end $$;
+
+-- A standing (or any) org mark inserted as the owner, by hal. p_amount null = the season's current fee (null when it has none).
+create or replace function tests.fee_mark_row(p_reg uuid, p_method text default 'cash', p_note text default null, p_amount int default null) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare r app.season_registration; v_id uuid := gen_random_uuid();
+begin
+  select * into r from app.season_registration where id = p_reg;
+  insert into app.fee_mark (id, organization_id, season_id, registration_id, method, note, amount_cents, marked_by_adult_id)
+  values (v_id, r.organization_id, r.season_id, r.id, p_method, p_note,
+          coalesce(p_amount, (select f.amount_cents from app.season_fee f where f.season_id = r.season_id)), tests.uid('hal'));
+  return v_id;
+end $$;
+
+-- Undo the standing mark of a registration as the owner (by p_by), as undo_fee_mark would.
+create or replace function tests.fee_undo_row(p_reg uuid, p_by text default 'hal') returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  update app.fee_mark set undone_by_adult_id = tests.uid(p_by), undone_at = now() where registration_id = p_reg and undone_at is null;
+end $$;
+
+-- The audit entry a Stripe event writes for a card payment row (data-model §2.4: system actor "Stripe", child_id null). p_kind is
+-- 'fee.card_paid' or 'fee.card_refunded'. Used by the seed ("audit rows as the commands would write", like tests.past_event).
+create or replace function tests.fee_audit_card(p_card uuid, p_kind text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare c app.card_payment; r app.season_registration; ch app.child; v_season text; v_div text; v_names jsonb;
+begin
+  select * into c from app.card_payment where id = p_card;
+  select * into r from app.season_registration where id = c.registration_id;
+  select * into ch from app.child where id = r.child_id;
+  select s.name into v_season from app.season s where s.id = r.season_id;
+  select d.name into v_div from app.division d where d.id = r.division_id;
+  v_names := jsonb_build_object('childFirstName', ch.first_name, 'childLastName', ch.last_name, 'seasonName', v_season, 'divisionName', v_div);
+  if p_kind = 'fee.card_paid' then
+    return app.write_fee_audit('fee.card_paid', 'system', null, r.organization_id, r.season_id, r.division_id,
+      jsonb_build_object('status', 'requires_payment_method'),
+      jsonb_build_object('registrationId', r.id, 'paymentIntentId', c.stripe_payment_intent_id, 'amountCents', c.amount_cents) || v_names);
+  end if;
+  return app.write_fee_audit('fee.card_refunded', 'system', null, r.organization_id, r.season_id, r.division_id,
+    jsonb_build_object('amountRefundedCents', 0),
+    jsonb_build_object('registrationId', r.id, 'paymentIntentId', c.stripe_payment_intent_id, 'amountRefundedCents', c.amount_refunded_cents,
+                       'amountCents', c.amount_cents) || v_names);
+end $$;
+
+-- SQL texts of the commands (for tests.err_as / tests.q_as / tests.rb / tests.audit_delta_as). p_org is the org NAME; the season is its 'Reg Fall'.
+-- p_ver and p_amount are SQL text ('null', '1', '15000').
+create or replace function tests.fee_sql_set(p_org text, p_ver text, p_amount text) returns text language sql as $$
+  select format('select app.set_season_fee(tests.org_id(%L), tests.season_id(%L, ''Reg Fall''), %s, %s)', p_org, p_org, p_ver, p_amount) $$;
+create or replace function tests.fee_sql_connect(p_org text, p_account text) returns text language sql as $$
+  select format('select app.record_org_stripe_account(tests.org_id(%L), %L)', p_org, p_account) $$;
+create or replace function tests.fee_sql_mark(p_org text, p_reg uuid, p_method text default 'cash', p_note text default null) returns text language sql as $$
+  select format('select app.mark_fee_paid(tests.org_id(%L), tests.season_id(%L, ''Reg Fall''), %L::uuid, %L, %L)', p_org, p_org, p_reg, p_method, p_note) $$;
+create or replace function tests.fee_sql_undo(p_org text, p_reg uuid) returns text language sql as $$
+  select format('select app.undo_fee_mark(tests.org_id(%L), tests.season_id(%L, ''Reg Fall''), %L::uuid)', p_org, p_org, p_reg) $$;
+-- begin_card_payment: a row, printed as the listed columns joined by '/' (null = ~). Columns: outcome, amount_cents, stripe_account_id,
+-- stripe_payment_intent_id, description, org_name.
+create or replace function tests.fee_sql_begin(p_attempt text, p_child text, p_reg uuid, p_cols text default 'outcome') returns text language sql as $$
+  select format('select %s from app.begin_card_payment(tests.uid(%L), tests.child_id(%L), %L::uuid)', tests.fee_cols(p_cols, '/'), 'attempt:' || p_attempt, p_child, p_reg) $$;
+create or replace function tests.fee_sql_record(p_attempt text, p_reg uuid, p_account text, p_pi text, p_amount text) returns text language sql as $$
+  select format('select app.record_card_payment(tests.uid(%L), %L::uuid, %L, %L, %s)', 'attempt:' || p_attempt, p_reg, p_account, p_pi, p_amount) $$;
+
+-- The 013 world (data-model §7) on top of seed_all_009 (or any later world). Public commands where a command exists; the owner for what only
+-- Stripe writes (the account's state, the card payments and their audit entries, the events). Ends with tests.mark().
+--   Chargers 'Reg Fall': fee 15000 (hal), connected as acct_testchargers, status 'active' (details submitted).
+--   Mustangs 'Reg Fall': fee 9000 (dana), not connected.   Wimberley 'Reg Fall': no fee.   Rams: no fee.
+--   R1 (C1, withdrawn): succeeded card payment pi_testr1 15000, fully refunded (refund 2026-12-05 15:00Z)  -> Refunded
+--   R2 (C1, active):    succeeded card payment pi_testr2 15000 (2026-12-02 17:04:11Z)                      -> Paid
+--   R3 (C2, active):    nothing                                                                            -> Unpaid
+--   R4 (C3, removed):   nothing                                                                            -> none (not active, no payment)
+--   R5 (C3, active):    marked cash by hal, note 'Cheque 1042', amount 15000                               -> Paid
+--   R6 (C1, Wimberley): nothing, the season has no fee                                                     -> none
+--   R7 (C3, Mustangs):  nothing                                                                            -> Unpaid
+--   (010 world on: R8, C4 Chargers 3rd-4th, nothing                                                         -> Unpaid)
+-- Events: evt_test_seed_1 (payments, applied, pi_testr2), evt_test_seed_2 (payments, ignored, unknown_payment).
+-- Audit entries the seed writes (7): fee.amount_changed x2 (Chargers, Mustangs), fee.stripe_connected x1, fee.marked_paid x1,
+-- fee.card_paid x2 (R1, R2), fee.card_refunded x1 (R1).
+create or replace function tests.seed_fees() returns void
+language plpgsql as $$
+declare v_chg uuid := tests.org_id('Chargers'); v_mus uuid := tests.org_id('Mustangs');
+        v_s_chg uuid := tests.season_id('Chargers', 'Reg Fall'); v_s_mus uuid := tests.season_id('Mustangs', 'Reg Fall');
+        v_c1 uuid; v_c2 uuid;
+begin
+  perform tests.become_owner();
+
+  perform tests.authenticate_as_adult('hal');
+  perform app.set_season_fee(v_chg, v_s_chg, null, 15000);
+  perform app.record_org_stripe_account(v_chg, 'acct_testchargers');
+  perform tests.authenticate_as_adult('dana');
+  perform app.set_season_fee(v_mus, v_s_mus, null, 9000);
+
+  perform tests.become_owner();
+  update app.org_stripe_account set card_payments_status = 'active', details_submitted = true, status_synced_at = now() where organization_id = v_chg;
+
+  perform tests.authenticate_as_adult('hal');
+  perform app.mark_fee_paid(v_chg, v_s_chg, tests.fee_reg('R5'), 'cash', 'Cheque 1042');
+
+  perform tests.become_owner();
+  v_c2 := tests.fee_card('testr2', tests.fee_reg('R2'), 15000);
+  v_c1 := tests.fee_card('testr1', tests.fee_reg('R1'), 15000, 'succeeded', 15000, '2026-12-01 02:30:00+00', 'alice', '2026-12-05 15:00:00+00');
+  perform tests.fee_audit_card(v_c1, 'fee.card_paid');
+  perform tests.fee_audit_card(v_c2, 'fee.card_paid');
+  perform tests.fee_audit_card(v_c1, 'fee.card_refunded');
+
+  insert into app.stripe_event (id, endpoint, type, stripe_account_id, object_id, outcome, reason)
+  values ('evt_test_seed_1', 'payments', 'payment_intent.succeeded', 'acct_testchargers', 'pi_testr2', 'applied', null),
+         ('evt_test_seed_2', 'payments', 'payment_intent.succeeded', 'acct_testchargers', 'pi_testunknown', 'ignored', 'unknown_payment');
+
+  perform tests.mark();
+end $$;
+
+-- As seed_registrations_or_diag: a failing 013 seed (the schema or commands do not exist yet) is rolled back and reported as a TAP comment,
+-- so the file's tests fail one by one for the right reason instead of the whole file aborting.
+create or replace function tests.seed_fees_or_diag() returns text
+language plpgsql as $$
+declare v_state text; v_msg text;
+begin
+  begin
+    perform tests.seed_fees();
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    v_state := sqlstate;
+    perform tests.become_owner();
+    return '# 013 SEED FAILED (' || v_state || '): ' || replace(v_msg, E'\n', ' ');
+  end;
+  return '# fees seeded (013)';
+end $$;
+
+-- 103, 104, 107, 108: the 009 world, then the fee world.
+create or replace function tests.seed_fees_world() returns text
+language plpgsql as $$
+declare v text;
+begin
+  v := tests.seed_all_009();
+  if v like '#%FAILED%' then return v; end if;
+  return tests.seed_fees_or_diag();
+end $$;
+
+-- 105 (FR-018 needs teams, schedules and chat): the 012 world, then the fee world.
+create or replace function tests.seed_all_013() returns text
+language plpgsql as $$
+declare v text;
+begin
+  v := tests.seed_all_012();
+  if v like '#%FAILED%' then return v; end if;
+  return tests.seed_fees_or_diag();
+end $$;
+
+-- ===== END 013 helpers (PART A) =====
+
 -- The 002 files start with `select tests.seed_world_or_diag();`. The 001 world is seeded first; if only the 002 part
 -- fails (the 002 migrations are missing), the 001 world stays, so the checks on 001 data keep their meaning.
 create or replace function tests.seed_world_or_diag() returns text
@@ -2247,7 +2460,9 @@ language sql immutable as $$
          (37, 'app.team_event'), (38, 'app.role_position_permission'),
          -- feature 012 (data-model 012 §8)
          (39, 'app.chat_room'), (40, 'app.chat_post'), (41, 'app.chat_post_history'), (42, 'app.chat_mention'), (43, 'app.chat_reaction'),
-         (44, 'app.chat_room_state'), (45, 'app.chat_report'), (46, 'app.chat_viewer')
+         (44, 'app.chat_room_state'), (45, 'app.chat_report'), (46, 'app.chat_viewer'),
+         -- feature 013 (data-model 013 §2.3)
+         (47, 'app.season_fee'), (48, 'app.org_stripe_account'), (49, 'app.card_payment'), (50, 'app.fee_mark'), (51, 'app.stripe_event')
 $$;
 
 truncate tests.matrix;
@@ -2339,40 +2554,54 @@ truncate tests.matrix;
 -- Feature 012 (data-model 012 §8): columns 39..46 = chat_room | chat_post | chat_post_history | chat_mention | chat_reaction | chat_room_state | chat_report | chat_viewer.
 --            seed_world() holds no chat row: 0 for the six tables with a policy for every persona with a session, 42501 (no grant) on chat_post_history and chat_viewer
 --            for every persona, 42501 for the four roles on all eight; permission | role_permission 23 | 24 (five chat keys; org admin +3, coach +1), role_position_permission 2.
---            4784 cells = 26 personas x 46 relations x 4 operations. The non-vacuous proof of the chat cells is 096 on tests.seed_chat.
+-- Feature 013 (data-model 013 §2.3): columns 47..51 = season_fee | org_stripe_account | card_payment | fee_mark | stripe_event: no policy, no grant: hidden for every persona with a session, 42501 for the four roles; permission | role_permission 25 | 26 (fees.read and fees.manage on the org admin role).
+--            5304 cells = 26 personas x 51 relations x 4 operations. The non-vacuous proof of the chat cells is 096 on tests.seed_chat.
 --  notice       = own rows only: 'own_only' for every admin; mia 1 (admin_acceptance_awaiting_confirmation, subject); lee 0.
 insert into tests.matrix (persona, tbl, op, expect)
 select s.persona, t.tbl, 'SELECT', (s.base || s.ext)[t.ord]
   from (values
-    ('alice',        array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('bob',          array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('gus',          array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('dana',         array['3','1','1','1','1','2','2','2','own_only','1','1','hidden','18','hidden'], array['1','1','3','3','3','3','1','hidden','hidden','1','1','1','23','5','24','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('evan',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('fay',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('olga',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('nina',         array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('alice_revoked',array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('hal',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','42','hidden'], array['1','1','8','10','10','10','2','hidden','hidden','3','4','4','23','5','24','5','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('hal_stale',    array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('hal_nocheck',  array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('ida',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','51','hidden'], array['2','2','10','12','12','12','2','hidden','hidden','4','5','5','23','5','24','6','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('jon',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('kim',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('lee',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('mia',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('luis',         array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','23','5','24','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('kendra',       array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','23','5','24','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('ray',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','2','0','0','0','0','hidden','hidden','0','0','0','23','5','24','2','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('cody',         array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('rex',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','23','5','24','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('alice',        array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('bob',          array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('gus',          array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('dana',         array['3','1','1','1','1','2','2','2','own_only','1','1','hidden','18','hidden'], array['1','1','3','3','3','3','1','hidden','hidden','1','1','1','25','5','26','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('evan',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('fay',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('olga',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('nina',         array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('alice_revoked',array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('hal',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','42','hidden'], array['1','1','8','10','10','10','2','hidden','hidden','3','4','4','25','5','26','5','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('hal_stale',    array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('hal_nocheck',  array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('ida',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','51','hidden'], array['2','2','10','12','12','12','2','hidden','hidden','4','5','5','25','5','26','6','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('jon',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('kim',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('lee',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('mia',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('luis',         array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','25','5','26','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('kendra',       array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','25','5','26','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('ray',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','2','0','0','0','0','hidden','hidden','0','0','0','25','5','26','2','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('cody',         array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('rex',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
     ('anon',          array_fill('42501'::text, array[14]), array_fill('42501'::text, array[32])),
     ('service_role',  array_fill('42501'::text, array[14]), array_fill('42501'::text, array[32])),
     ('sm_operator',   array_fill('42501'::text, array[14]), array_fill('42501'::text, array[32])),
     ('api_service',   array['42501','42501','42501','42501','42501','42501','42501','42501','42501','allowed','allowed','allowed','42501','42501'],
                       array_fill('42501'::text, array[32]))
   ) as s(persona, base, ext)
-  cross join tests.matrix_tables() t;
+  cross join tests.matrix_tables() t
+ where t.ord <= 46;   -- 013: the arrays above stop at 46; PART B adds 47..51 as separate rows
+
+-- ===== BEGIN 013 matrix rows (PART B) =====
+-- Data-model 013 §2.3, §7: columns 47..51 = season_fee | org_stripe_account | card_payment | fee_mark | stripe_event. All five have RLS on, NO policy and NO grant, so
+-- every persona with a session gets 42501 (matrix_check reports 'hidden') even where the fee world holds rows (104 proves the rows exist);
+-- anon, service_role, sm_operator and api_service get 42501. INSERT/UPDATE/DELETE: 42501 for everyone (the generic insert after the SELECT rows).
+-- 5304 cells = 26 personas x 51 relations x 4 operations. permission | role_permission read by every persona with a session: 25 | 26.
+insert into tests.matrix (persona, tbl, op, expect)
+select p.persona, t.tbl, 'SELECT', case when p.persona in ('anon', 'service_role', 'sm_operator', 'api_service') then '42501' else 'hidden' end
+  from (select distinct persona from tests.matrix) p
+  cross join tests.matrix_tables() t
+ where t.ord between 47 and 51;
+-- ===== END 013 matrix rows (PART B) =====
 
 -- INSERT / UPDATE / DELETE: nobody but the command functions writes (data-model §1, §5.2). Every cell is
 -- 42501, except the dispatcher's rights for api_service: update+delete on push_outbox, delete on push_registration.

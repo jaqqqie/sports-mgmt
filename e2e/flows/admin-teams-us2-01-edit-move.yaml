@@ -124,6 +124,10 @@ tags: [teams]
     element:
       id: season-division-row
       text: "5th.*3 teams.*"
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: season-teams-line
 - assertVisible:
     id: season-teams-line
     text: "5 teams in 4 divisions"

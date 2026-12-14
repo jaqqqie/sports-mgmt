@@ -1,5 +1,6 @@
 import { possessive } from "./activity.js";
 import { methodPhrase, OPERATOR_NAME, renamed, str, who } from "./activityParts.js";
+import { formatMoney } from "./fees.js";
 import { scheduleActivitySentence } from "./schedule.js";
 import {
   type DivisionBasis,
@@ -84,6 +85,16 @@ export type OrgActivityItemInput = {
         /** 010 */
         teamName?: string | null | undefined;
         fromTeamName?: string | null | undefined;
+      }
+    | null
+    | undefined;
+  /** 013: a `fee.*` action's snapshot (names from the audit payload). */
+  fee?:
+    | {
+        childName: string | null;
+        amountCents: number | null;
+        fromAmountCents: number | null;
+        method: "cash" | "cheque" | null;
       }
     | null
     | undefined;
@@ -494,7 +505,37 @@ export function orgActivitySentence(
         : null;
       return text ?? `${actor} made a change`;
     }
+    case "fee.amount_changed": {
+      const fee = `the ${item.season?.name ?? "season"} fee`;
+      const to = item.fee?.amountCents ?? null;
+      const from = item.fee?.fromAmountCents ?? null;
+      if (to === null) return `${actor} removed ${fee}`;
+      return from === null
+        ? `${actor} set ${fee} to ${formatMoney(to)}`
+        : `${actor} changed ${fee} from ${formatMoney(from)} to ${formatMoney(to)}`;
+    }
+    case "fee.stripe_connected":
+      return `${actor} connected ${org} to Stripe`;
+    case "fee.marked_paid": {
+      const method = item.fee?.method ? ` (${item.fee.method})` : "";
+      return `${actor} marked ${childFee(item)} paid${method}`;
+    }
+    case "fee.mark_undone":
+      return `${actor} undid the paid mark on ${childFee(item)}`;
+    case "fee.card_paid": {
+      const amount = item.fee?.amountCents;
+      return `Card payment${amount == null ? "" : ` of ${formatMoney(amount)}`} for ${childFee(item)}`;
+    }
+    case "fee.card_refunded": {
+      const amount = item.fee?.amountCents;
+      return `Refund${amount == null ? "" : ` of ${formatMoney(amount)}`} on ${childFee(item)}`;
+    }
     default:
       return `${actor} made a change`;
   }
+}
+
+/** "Leo Ortega's Fall 2027 fee". */
+function childFee(item: OrgActivityItemInput): string {
+  return `${item.fee?.childName ?? "a child"}'s ${item.season?.name ?? "season"} fee`;
 }

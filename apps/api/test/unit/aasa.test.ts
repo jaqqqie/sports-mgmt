@@ -97,6 +97,7 @@ describe("the link host routes", () => {
     logWrite: () => {},
     logger: createLogger({ write: () => {} }, "silent"),
     chatLive: noChatLive,
+    payments: null,
   });
 
   it("serves both documents with the 002 content, unauthenticated", async () => {

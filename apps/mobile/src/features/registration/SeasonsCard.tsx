@@ -13,6 +13,7 @@ import { focusNode } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { LoadError } from "@/features/common/errors";
+import { ChildFeeLine, ChildFeeStatus } from "@/features/fees/ChildFeeLine";
 import { where } from "@/features/schedules/routes";
 import { NEXT_BOX } from "@/features/schedules/wording";
 import { Button, Card, Heading, makeStyles, Placeholder, StatusLabel, Text } from "@/ui";
@@ -48,6 +49,7 @@ export function SeasonsCard({
   afterCount,
   teamIdFor,
   openSchedule,
+  openPay,
 }: {
   child: ChildDetail;
   registrations: ReturnType<typeof useChildRegistrations>;
@@ -61,11 +63,25 @@ export function SeasonsCard({
   teamIdFor: (registrationId: string) => string | undefined;
   /** Opens a team's schedule, remembering the link that opened it (the page returns focus to it on Back). */
   openSchedule: (opener: RefObject<unknown>, href: ReturnType<typeof where.schedule>) => void;
+  /**
+   * 013: opens the pay step for a registration, remembering `opener` (focus returns to it on Back: the row's Pay button, or its fee
+   * line once the Pay button is gone because the fee is paid).
+   */
+  openPay: (opener: RefObject<unknown>, registrationId: string) => void;
 }) {
   const styles = useStyles();
   const queryClient = useQueryClient();
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
   const buttons = useRef(new Map<string, ButtonRef>());
+  const feeLines = useRef(new Map<string, RefObject<ComponentRef<typeof View> | null>>());
+  const feeRef = (key: string): RefObject<ComponentRef<typeof View> | null> => {
+    let ref = feeLines.current.get(key);
+    if (!ref) {
+      ref = createRef();
+      feeLines.current.set(key, ref);
+    }
+    return ref;
+  };
   const [asking, setAsking] = useState<ChildRegistration | null>(null);
   const buttonRef = (key: string): ButtonRef => {
     let ref = buttons.current.get(key);
@@ -99,7 +115,28 @@ export function SeasonsCard({
             <View style={styles.season}>
               <Text>{SEASONS.seasonLine(i.seasonName, i.orgName)}</Text>
               <StatusLabel tone="positive" text={SEASONS.registered} />
+              {i.fee ? <ChildFeeStatus registrationId={i.id} fee={i.fee} /> : null}
             </View>
+            {i.fee ? (
+              <ChildFeeLine
+                registrationId={i.id}
+                fee={i.fee}
+                orgName={i.orgName}
+                feeRef={feeRef(i.id)}
+                payRef={buttonRef(`pay-${i.id}`)}
+                onPay={() =>
+                  openPay(
+                    {
+                      // The Pay button; once it is gone (paid), the fee line takes the focus.
+                      get current() {
+                        return buttonRef(`pay-${i.id}`).current ?? feeRef(i.id).current;
+                      },
+                    },
+                    i.id,
+                  )
+                }
+              />
+            ) : null}
             <Text testID="child-season-division">{i.division?.name ?? SEASONS.needsDivision}</Text>
             {(i.team?.staffGroups ?? [])
               .filter((g) => g.people.length > 0)

@@ -54,7 +54,14 @@ const tab = (name: string) => {
   if (!t) throw new Error(`no "${name}" tab declared (declared: ${names().join(", ")})`);
   return t;
 };
-const shown = (name: string) => tab(name).options.href !== null;
+/** A tab is shown when it has a button: `href: null` removes it, and so does a `tabBarButton` drawing nothing (Manage while me loads, 013 nav-01). */
+const shown = (name: string) => {
+  const { href, tabBarButton } = tab(name).options as {
+    href?: unknown;
+    tabBarButton?: (p: object) => unknown;
+  };
+  return href !== null && (typeof tabBarButton !== "function" || tabBarButton({}) !== null);
+};
 const shownNames = () => names().filter(shown);
 
 type Part = (p: { focused: boolean; color?: string; size?: number }) => React.ReactElement;

@@ -98,6 +98,11 @@ describe("config validation [FR-029, plan Configuration]", () => {
       NODE_ENV: "production",
       PUSH_SENDER: "expo",
       EXPO_ACCESS_TOKEN: "x",
+      STRIPE_MODE: "stripe",
+      STRIPE_SECRET_KEY: "sk_live_x",
+      STRIPE_PUBLISHABLE_KEY: "pk_live_x",
+      STRIPE_WEBHOOK_SECRET: "whsec_x",
+      STRIPE_ACCOUNTS_WEBHOOK_SECRET: "whsec_y",
     };
     const msg = messageOf({ ...prod, LINKS_FORM: "scheme" });
     expect(msg).toContain("LINKS_FORM");
@@ -129,6 +134,11 @@ describe("[FR-009, research R9] passkey relying party and MFA configuration", ()
     PUSH_SENDER: "expo",
     EXPO_ACCESS_TOKEN: "x",
     LINKS_FORM: "https",
+    STRIPE_MODE: "stripe",
+    STRIPE_SECRET_KEY: "sk_live_x",
+    STRIPE_PUBLISHABLE_KEY: "pk_live_x",
+    STRIPE_WEBHOOK_SECRET: "whsec_x",
+    STRIPE_ACCOUNTS_WEBHOOK_SECRET: "whsec_y",
   };
 
   it("reads the new settings; the TOTP issuer defaults to APP_DISPLAY_NAME", () => {

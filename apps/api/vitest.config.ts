@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 
+const base = ["**/node_modules/**", "**/dist/**"];
 // `test:unit` runs test/unit (no Docker); `test:integration` runs test/integration against the local stack.
 export default defineConfig({
   test: {
@@ -10,6 +11,6 @@ export default defineConfig({
     testTimeout: 15_000,
     // Holds a lock while integration tests use the DB, so `scripts/verify --quick` skips pgTAP (005 retro).
     globalSetup: ["test/integration/global-lock.ts"],
-    exclude: ["**/node_modules/**", "**/dist/**"],
+    exclude: base,
   },
 });

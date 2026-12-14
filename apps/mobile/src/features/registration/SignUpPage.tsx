@@ -7,6 +7,7 @@ import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { clearPendingInvite, loadPendingInviteEntry } from "@/auth/pendingInvite";
 import { LoadError } from "@/features/common/errors";
+import { SignUpFeeCard } from "@/features/fees/SignUpFeeCard";
 import { useOriginBack } from "@/features/notices/useOriginBack";
 import { Button, Card, Heading, makeStyles, Row, Screen, Text } from "@/ui";
 import { useRegistrationLink } from "./useRegistrationQueries";
@@ -143,10 +144,13 @@ function OpenPage({
           />
         ))}
         <Text testID="signup-closes">{SIGN_UP.closes(page.closeDate)}</Text>
-        <Text tone="muted" testID="signup-fees">
-          {SIGN_UP.fees(page.orgName)}
-        </Text>
+        {page.fee === null ? (
+          <Text tone="muted" testID="signup-fees">
+            {SIGN_UP.fees(page.orgName)}
+          </Text>
+        ) : null}
       </Card>
+      {page.fee !== null ? <SignUpFeeCard fee={page.fee} orgName={page.orgName} /> : null}
       <View style={styles.section}>
         <Heading level="heading" testID="signup-children-heading">
           {SIGN_UP.children}

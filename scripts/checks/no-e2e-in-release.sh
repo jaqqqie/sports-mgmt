@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-markers=(E2E_SESSION_LINK_v1 SOFT_AUTHENTICATOR_v1 webauthn.create SoftAuthenticator)
+markers=(E2E_SESSION_LINK_v1 SOFT_AUTHENTICATOR_v1 webauthn.create SoftAuthenticator E2E_FAKE_PAYMENT_SHEET_v1)
 
 out=$(mktemp -d "${TMPDIR:-/tmp}/no-e2e-in-release.XXXXXX")
 pos=$(mktemp -d "${TMPDIR:-/tmp}/no-e2e-in-release.XXXXXX")

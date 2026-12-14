@@ -58,6 +58,10 @@ tags: [teams, seasons]
       id: season-name-heading
     timeout: 20000
 - assertVisible: "Fall 2028"
+# the 013 Fees card sits above the divisions, so the teams line is below the fold
+- scrollUntilVisible:
+    element:
+      id: season-teams-line
 - assertVisible:
     id: season-teams-line
     text: "8 teams in 4 divisions"
@@ -179,6 +183,9 @@ tags: [teams, seasons]
     visible:
       id: season-name-heading
     timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: season-teams-line
 - assertVisible:
     id: season-teams-line
     text: "8 teams in 4 divisions"

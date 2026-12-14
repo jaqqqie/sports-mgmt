@@ -367,9 +367,9 @@ describe("the four chat notice kinds and the chat_report target", () => {
 
 describe("SM051..SM053 [contracts 'Errors']", () => {
   it("are the last three codes, all 409", () => {
-    expect(SM_CODES.slice(-3)).toEqual(["SM051", "SM052", "SM053"]);
+    expect(SM_CODES.slice(-7, -4)).toEqual(["SM051", "SM052", "SM053"]);
     expect(isSmCode("SM053")).toBe(true);
-    expect(isSmCode("SM054")).toBe(false);
+    expect(isSmCode("SM058")).toBe(false);
     expect(SM_MAPPING.SM051).toEqual({
       name: "chat_post_removed",
       code: "chat_post_removed",
