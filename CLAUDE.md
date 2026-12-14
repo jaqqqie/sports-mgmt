@@ -19,6 +19,7 @@ Key commands (run from the repo root):
 - `pnpm --filter @sm/api dev` — API on :8787 · `pnpm --filter @sm/mobile ios` — app on the iOS simulator
 - `pnpm --filter @sm/api build` then `pnpm --filter @sm/api start` — production bundle on :8787
 - `pnpm --filter @sm/api operator <command>` — operator CLI (create league/org, first-admin invite, MFA reset, restore); needs `OPERATOR_DATABASE_URL` as `sm_operator` — `specs/002-org-admin-mfa/quickstart.md` §4
+- `pnpm --filter @sm/e2e seed:demo --reset --serve` — fill the local DB with a demo org, people and fees and run the API with fake Stripe — `docs/demo-data.md`
 - `scripts/verify --fast <files>` (no Docker) · `scripts/verify --quick` (no Docker; runs pgTAP only if the stack is up) · `scripts/verify` (the PR check: the static, unit and database checks, plus the API integration tests and phone tests chosen from the branch's changes against `origin/main` and their core sets; prints what it chose and why; needs Docker, Xcode, Maestro, JDK 21) · `scripts/verify --flows us2,nav-03` (only those e2e flows on iPhone 15, a few minutes: while building; never green) · `scripts/verify --all` (every check, every integration file, every phone test on every phone setup, about 6 h: the release check; run it at a quiet moment, never beside another project's simulator work; `docs/release-blockers.md`)
 
 ## How work flows here

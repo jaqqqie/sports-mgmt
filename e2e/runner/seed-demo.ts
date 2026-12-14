@@ -1,0 +1,512 @@
+/**
+ * Local demo seed (dev tooling, not a product feature; docs/demo-data.md).
+ *
+ *   pnpm --filter @sm/e2e seed:demo [--reset] [--serve | --stop]
+ *   pnpm --filter @sm/e2e seed:demo --serve-only      (the API only, on data seeded earlier)
+ *   pnpm --filter @sm/e2e seed:demo --codes           (the current admin sign-in codes)
+ *
+ * Starts the local Supabase stack when it is down, builds and starts the API with the FAKE Stripe gateway, and builds
+ * the "Boerne Youth Chargers" world through the public API, the same way the e2e plans do (harness.ts). `--reset` runs
+ * `supabase db reset` first; without it the seed refuses when the demo accounts already exist. `--serve` keeps the API
+ * running afterwards (the fake gateway lives in the API's memory, so only that process can take a demo card payment or
+ * refund); `--stop` also stops the local stack. Everything is fake: addresses are `@example.com`, no real Stripe call.
+ * The admins' authenticator secrets are saved to `.e2e/demo-totp.json` (ignored by git) for `--codes`.
+ */
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { totpCode } from "@sm/test-authenticator";
+import { Harness, type Persona, rand, type StackEnv } from "./harness.ts";
+import { addDays } from "./plans-004.ts";
+import { dobForAge, registerAs } from "./plans-009.ts";
+import { payByCard } from "./plans-013.ts";
+
+const ROOT = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "");
+const CACHE = process.env.E2E_CACHE ?? join(ROOT, ".e2e");
+const TOTP_FILE = join(CACHE, "demo-totp.json");
+const API_PORT = Number(process.env.DEMO_API_PORT ?? 8787);
+const API_BASE = `http://127.0.0.1:${API_PORT}`;
+const LINKS_HOST = "links.example.invalid";
+const SB_EXCLUDE =
+  "studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgrest,postgres-meta";
+const FEE_CENTS = 15000;
+const args = process.argv.slice(2);
+const flag = (n: string) => args.includes(`--${n}`);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const say = (m: string) => console.log(m);
+
+function fail(msg: string): never {
+  console.error(`\nseed-demo: ${msg}`);
+  process.exit(1);
+}
+
+function check(cond: unknown, what: string): asserts cond {
+  if (!cond) throw new Error(`check failed: ${what}`);
+}
+
+// ---------- the stack and the API ----------
+
+function parseEnv(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const line of text.split("\n")) {
+    const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
+    if (!m) continue;
+    let v = m[2] as string;
+    if (v.startsWith('"') && v.endsWith('"')) v = v.slice(1, -1);
+    out[m[1] as string] = v;
+  }
+  return out;
+}
+
+function stackStatus(): Record<string, string> | null {
+  try {
+    return parseEnv(
+      execFileSync("pnpm", ["exec", "supabase", "status", "-o", "env"], {
+        cwd: ROOT,
+        stdio: ["ignore", "pipe", "ignore"],
+        encoding: "utf8",
+      }),
+    );
+  } catch {
+    return null;
+  }
+}
+
+function sh(cmd: string, a: string[]): void {
+  const r = spawnSync(cmd, a, { cwd: ROOT, stdio: ["ignore", "ignore", "pipe"], encoding: "utf8" });
+  if (r.status !== 0) fail(`${cmd} ${a.join(" ")} failed:\n${r.stderr}`);
+}
+
+function ensureStack(): StackEnv {
+  let s = stackStatus();
+  if (!s) {
+    say("starting the local Supabase stack (needs Docker running) ...");
+    sh("pnpm", ["exec", "supabase", "start", "-x", SB_EXCLUDE]);
+    s = stackStatus();
+  }
+  if (!s?.API_URL || !s.DB_URL || !s.SECRET_KEY || !s.MAILPIT_URL)
+    fail("could not read the local Supabase status (is Docker running?)");
+  return {
+    apiUrl: s.API_URL,
+    dbUrl: s.DB_URL,
+    secretKey: s.SECRET_KEY,
+    publishableKey: (s.PUBLISHABLE_KEY ?? s.ANON_KEY) as string,
+    mailpitUrl: s.MAILPIT_URL,
+  };
+}
+
+async function startApi(stack: StackEnv): Promise<ChildProcess> {
+  try {
+    await fetch(`${API_BASE}/healthz`);
+    fail(`something already listens on port ${API_PORT}: stop that API and run again`);
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith("seed-demo")) throw e;
+  }
+  const owner = new Harness(stack, API_BASE, stack.dbUrl);
+  const pw = rand(24);
+  await owner.sql(`alter role api_service with login password '${pw}'`);
+  await owner.close();
+  const u = new URL(stack.dbUrl);
+  u.username = "api_service";
+  u.password = pw;
+  say("building the API ...");
+  sh("pnpm", ["--filter", "@sm/api", "build"]);
+  mkdirSync(CACHE, { recursive: true });
+  const log = join(CACHE, "demo-api.log");
+  const fd = openSync(log, "w");
+  const proc = spawn(process.execPath, [join(ROOT, "apps/api/dist/index.js")], {
+    cwd: ROOT,
+    stdio: ["ignore", fd, fd],
+    env: {
+      ...process.env,
+      NODE_ENV: "development",
+      PORT: String(API_PORT),
+      LOG_LEVEL: "info",
+      DATABASE_URL: u.toString(),
+      SUPABASE_URL: stack.apiUrl,
+      SUPABASE_SECRET_KEY: stack.secretKey,
+      SUPABASE_PUBLISHABLE_KEY: stack.publishableKey,
+      WEBAUTHN_RP_ID: LINKS_HOST,
+      WEBAUTHN_RP_ORIGINS: `https://${LINKS_HOST}`,
+      MFA_TOTP_ISSUER: "Sports app (demo)",
+      LINKS_HOST,
+      APP_SCHEME: "sportsmgmt",
+      APP_DISPLAY_NAME: "Sports",
+      APPLE_TEAM_ID: "ABCDE12345",
+      IOS_BUNDLE_ID: "com.example.sportsmgmt",
+      ANDROID_PACKAGE: "com.example.sportsmgmt",
+      ANDROID_SHA256_FINGERPRINTS: "00:11:22",
+      PUSH_SENDER: "fake",
+      STRIPE_MODE: "fake",
+      STRIPE_RETURN_BASE_URL: API_BASE,
+    },
+  });
+  closeSync(fd);
+  for (let i = 0; i < 60; i++) {
+    try {
+      if ((await fetch(`${API_BASE}/healthz`)).ok) return proc;
+    } catch {}
+    await sleep(500);
+  }
+  proc.kill();
+  fail(`the API did not become healthy; see ${log}`);
+}
+
+// ---------- the world ----------
+
+const DOMAIN = "example.com";
+const mail = (first: string, last: string) => `${first}.${last}@${DOMAIN}`.toLowerCase();
+const name = (first: string, last: string) => ({ first, last });
+
+const DIVISIONS = [
+  { name: "K–2nd", rangeFrom: 0, rangeTo: 2, weightLimitLb: 75 },
+  { name: "3rd–4th", rangeFrom: 3, rangeTo: 4, weightLimitLb: 100 },
+  { name: "5th", rangeFrom: 5, rangeTo: 5, weightLimitLb: 120 },
+  { name: "6th", rangeFrom: 6, rangeTo: 6, weightLimitLb: 130 },
+];
+
+interface Row {
+  who: string;
+  email: string;
+  role: string;
+  sees: string;
+}
+
+/** A software-less second step: authenticator-app (TOTP) enrolment through the API, as the phone's setup screen does. */
+async function enrollTotp(p: Persona): Promise<string> {
+  const e = await p.post<{
+    kind: string;
+    factorId: string;
+    challengeId: string;
+    totp: { secret: string };
+  }>("/v1/mfa/enroll", { kind: "totp" });
+  check(e.status === 200 && e.body.kind === "totp", `totp enrol answered ${e.status}`);
+  // A code is valid for its 30 s step: never use one in the last 4 s of it.
+  const toNext = 30000 - (Date.now() % 30000);
+  if (toNext < 4000) await sleep(toNext + 200);
+  const v = await p.post<{ session: { accessToken: string } }>("/v1/mfa/verify", {
+    factorId: e.body.factorId,
+    challengeId: e.body.challengeId,
+    code: totpCode(e.body.totp.secret),
+  });
+  check(v.status === 200, `totp verify answered ${v.status}`);
+  p.token = v.body.session.accessToken;
+  return e.body.totp.secret;
+}
+
+async function seed(h: Harness): Promise<{ rows: Row[]; secrets: Record<string, string> }> {
+  const rows: Row[] = [];
+  const secrets: Record<string, string> = {};
+  const add = (p: Persona, role: string, sees: string) =>
+    rows.push({ who: `${p.firstName} ${p.lastName}`, email: p.email, role, sees });
+
+  // The season is next year's fall when this year's registration window has passed.
+  const today0 = new Date().toISOString().slice(0, 10);
+  const year =
+    today0 > `${new Date().getUTCFullYear()}-05-31`
+      ? new Date().getUTCFullYear() + 1
+      : new Date().getUTCFullYear();
+  const startDate = `${Math.max(year, 2027)}-08-03`;
+  const Y = startDate.slice(0, 4);
+  const endDate = `${Y}-11-14`;
+  const closeDate = `${Y}-07-15`;
+  const ageAsOf = addDays(startDate, 30);
+  const SEASON = `Fall ${Y}`;
+
+  say("creating the organization, admins and coaches ...");
+  const league = await h.createLeague("Hill Country Youth Football League");
+  const orgId = await h.createOrg(league, "Boerne Youth Chargers");
+  const dana = await h.firstAdmin(orgId, mail("dana", "whitfield"), name("Dana", "Whitfield"), {
+    mfa: false,
+    rpId: LINKS_HOST,
+  });
+  secrets.dana = await enrollTotp(dana);
+  const marcus = await h.adult(mail("marcus", "reyes"), name("Marcus", "Reyes"));
+  await h.addCoAdmin(orgId, dana, marcus);
+  secrets.marcus = await enrollTotp(marcus);
+
+  say("creating the season, divisions and teams ...");
+  const season = await h.createSeason(dana, orgId, {
+    name: SEASON,
+    startDate,
+    endDate,
+    ageAsOf,
+  });
+  const seasonId = season.id;
+  const div: Record<string, string> = {};
+  for (const d of DIVISIONS) div[d.name] = (await h.addDivision(dana, orgId, seasonId, d)).id;
+  const team: Record<string, string> = {};
+  for (const [teamName, divName] of [
+    ["K–2nd Chargers", "K–2nd"],
+    ["3rd–4th Chargers", "3rd–4th"],
+    ["3rd–4th Blue", "3rd–4th"],
+    ["5th Chargers", "5th"],
+  ] as const)
+    team[teamName] = (await h.addTeam(dana, orgId, seasonId, div[divName] as string, teamName)).id;
+
+  const ray = await h.adult(mail("ray", "dawson"), name("Ray", "Dawson"));
+  await h.addCoach(orgId, dana, ray, {
+    teamId: team["3rd–4th Chargers"] as string,
+    position: "head",
+  });
+  const kendra = await h.adult(mail("kendra", "price"), name("Kendra", "Price"));
+  await h.addCoach(orgId, dana, kendra, {
+    teamId: team["3rd–4th Chargers"] as string,
+    position: "assistant",
+  });
+  const luis = await h.adult(mail("luis", "ortega"), name("Luis", "Ortega"));
+  await h.addCoach(orgId, dana, luis, { teamId: team["5th Chargers"] as string, position: "head" });
+
+  say("connecting the fake Stripe account and setting the fee ...");
+  const base = `/v1/admin/orgs/${orgId}`;
+  const conn = await dana.post<{ url: string }>(`${base}/stripe/connect`, { seasonId });
+  check(conn.status === 200, `stripe connect answered ${conn.status}`);
+  const hosted = await fetch(conn.body.url, { redirect: "manual" });
+  check(hosted.status === 302, `the fake onboarding answered ${hosted.status}`);
+  const sync = await dana.post<{ stripe: string }>(`${base}/stripe/sync`, {});
+  check(sync.status === 200 && sync.body.stripe === "connected", "the org is connected (fake)");
+  const fee = await dana.post(`${base}/seasons/${seasonId}/fees/amount`, {
+    expectedVersion: null,
+    amountCents: FEE_CENTS,
+  });
+  check(fee.status === 200, `set fee answered ${fee.status}`);
+
+  say("opening registration ...");
+  const open = await dana.post<{ registration: { link: string } }>(
+    `${base}/seasons/${seasonId}/registration/open`,
+    { expectedVersion: null, closeDate },
+  );
+  check(open.status === 200, `open registration answered ${open.status}`);
+  const code = /r#c=([A-Za-z0-9_-]{22})$/.exec(open.body.registration.link)?.[1];
+  check(code, "the registration link carries a code");
+
+  say("creating families, registering children, putting them on teams ...");
+  const priya = await h.adult(mail("priya", "ortega"), name("Priya", "Ortega"));
+  const sam = await h.adult(mail("sam", "ortega"), name("Sam", "Ortega"));
+  const rob = await h.adult(mail("rob", "brooks"), name("Rob", "Brooks"));
+  const tanya = await h.adult(mail("tanya", "brooks"), name("Tanya", "Brooks"));
+  const carlos = await h.adult(mail("carlos", "garza"), name("Carlos", "Garza"));
+  const rosa = await h.adult(mail("rosa", "castillo"), name("Rosa", "Castillo"));
+
+  const regs: Record<string, string> = {};
+  const kids: Record<string, string> = {};
+  const enrol = async (
+    parent: Persona,
+    first: string,
+    last: string,
+    age: number,
+    grade: string,
+    divName: string,
+    teamName: string | null,
+  ) => {
+    const child = await h.createChild(parent, name(first, last), dobForAge(ageAsOf, age));
+    kids[first] = child.id;
+    const regId = await registerAs(parent, code, child.id, grade, div[divName] as string);
+    regs[first] = regId;
+    if (teamName) {
+      const g = await dana.get<{ version: number }>(
+        `${base}/seasons/${seasonId}/registrations/${regId}`,
+      );
+      check(g.status === 200, `registration read answered ${g.status}`);
+      const r = await dana.post(`${base}/seasons/${seasonId}/registrations/${regId}/team`, {
+        expectedVersion: g.body.version,
+        teamId: team[teamName],
+      });
+      check(r.status === 200, `put on team answered ${r.status}`);
+    }
+  };
+  await enrol(priya, "Leo", "Ortega", 8, "3", "3rd–4th", "3rd–4th Chargers");
+  await enrol(priya, "Sofia", "Ortega", 10, "5", "5th", "5th Chargers");
+  await enrol(rob, "Ella", "Brooks", 9, "4", "3rd–4th", "3rd–4th Chargers");
+  await h.addGuardian(rob, kids.Ella as string, tanya, "mother");
+  await h.addGuardian(priya, kids.Leo as string, sam, "father");
+  await h.addGuardian(priya, kids.Sofia as string, sam, "father");
+  await enrol(carlos, "Mateo", "Garza", 8, "3", "3rd–4th", "3rd–4th Blue");
+  await enrol(carlos, "Nico", "Garza", 6, "1", "K–2nd", "K–2nd Chargers");
+  await enrol(rosa, "Mia", "Castillo", 9, "4", "3rd–4th", null);
+  // Diego (Rosa's second child) is left unregistered: Rosa sees "not registered" and the registration link works for him.
+  await h.createChild(rosa, name("Diego", "Castillo"), dobForAge(ageAsOf, 11));
+
+  say("recording payments ...");
+  await payByCard(priya, kids.Leo as string, regs.Leo as string); // Paid (card)
+  await payByCard(carlos, kids.Mateo as string, regs.Mateo as string); // then refunded in full
+  const pi = await h.sql<{ pi: string }>(
+    "select stripe_payment_intent_id as pi from app.card_payment where registration_id = $1 and status = 'succeeded'",
+    [regs.Mateo],
+  );
+  check(pi.length === 1, "Mateo has one succeeded card payment");
+  const refund = await rob.post("/stripe/fake/refund", {
+    paymentIntentId: (pi[0] as { pi: string }).pi,
+    amountCents: FEE_CENTS,
+  });
+  check(refund.status === 200, `the fake refund answered ${refund.status}`);
+  const mark = async (reg: string, method: "cash" | "cheque", note: string | null) => {
+    const r = await dana.post(`${base}/seasons/${seasonId}/payments/${reg}/mark`, { method, note });
+    check(r.status === 200, `mark paid answered ${r.status}`);
+  };
+  await mark(regs.Ella as string, "cheque", "Cheque 1042");
+  await mark(regs.Mia as string, "cash", null);
+  // Sofia and Nico stay Unpaid.
+
+  say("adding schedule events and chat posts ...");
+  const first = (weekday: number, from: string): string => {
+    let d = from;
+    while (new Date(`${d}T00:00:00Z`).getUTCDay() !== weekday) d = addDays(d, 1);
+    return d;
+  };
+  const events = async (teamName: string, location: string, games: [number, string][]) => {
+    const t = team[teamName] as string;
+    await h.addEventsAs(dana, orgId, seasonId, t, {
+      kind: "practice",
+      startTime: "18:00",
+      endTime: "19:30",
+      arriveTime: null,
+      location,
+      notes: "Bring water and cleats",
+      repeat: { firstDate: startDate, untilDate: addDays(startDate, 40), weekdays: [2, 4] },
+    });
+    for (const [offset, opponent] of games)
+      await h.addEventsAs(dana, orgId, seasonId, t, {
+        kind: "game",
+        date: first(6, addDays(startDate, offset)),
+        startTime: "10:00",
+        endTime: "12:00",
+        arriveTime: "09:15",
+        location: "Boerne Champion Stadium",
+        opponent,
+        homeAway: offset % 14 === 0 ? "away" : "home",
+        notes: null,
+        repeat: null,
+      });
+  };
+  await events("3rd–4th Chargers", "Cibolo Park Field 3", [
+    [14, "Helotes Hawks"],
+    [21, "Comfort Cougars"],
+    [28, "Kerrville Knights"],
+  ]);
+  await events("5th Chargers", "Cibolo Park Field 2", [[14, "Bandera Bobcats"]]);
+  await events("K–2nd Chargers", "Cibolo Park Field 1", [[14, "Fair Oaks Falcons"]]);
+
+  const room = team["3rd–4th Chargers"] as string;
+  const q = await h.chatPost(
+    ray,
+    room,
+    "Welcome to the 3rd–4th Chargers. First practice is Tuesday at 6 pm.",
+  );
+  await h.chatPost(rob, room, "Thanks Coach! Cleats or turf shoes?", { quotePostId: q.id });
+  await h.chatPost(kendra, room, "Cleats please. Bring a water bottle too.");
+  await h.chatPost(priya, room, "Leo will be 10 minutes late on Thursday.");
+  await h.chatPost(
+    luis,
+    team["5th Chargers"] as string,
+    "5th grade: first practice is Tuesday at 6 pm.",
+  );
+
+  add(
+    dana,
+    "Org admin (first admin)",
+    "Everything: Admin tab, Fall season, Payments, registrations, staff, schedule, chat",
+  );
+  add(marcus, "Org admin (co-admin)", "Same as Dana; was invited and confirmed by her");
+  add(ray, "Coach, head, 3rd–4th Chargers", "Team roster (Leo, Ella), schedule, team chat");
+  add(kendra, "Coach, assistant, 3rd–4th Chargers", "Same team as Ray, as assistant");
+  add(luis, "Coach, head, 5th Chargers", "5th Chargers roster (Sofia), schedule, chat");
+  add(
+    priya,
+    "Parent (managing guardian)",
+    "Leo (3rd–4th, Paid by card) and Sofia (5th, Unpaid, can pay)",
+  );
+  add(sam, "Parent (second guardian)", "The same two children as Priya; same access");
+  add(rob, "Parent (managing guardian)", "Ella (3rd–4th Chargers, Paid by cheque with a note)");
+  add(tanya, "Parent (second guardian)", "Ella, same access as Rob");
+  add(carlos, "Parent", "Mateo (3rd–4th Blue, Refunded) and Nico (K–2nd, Unpaid)");
+  add(rosa, "Parent", "Mia (registered, no team yet, Paid by cash) and Diego (not registered yet)");
+  say(`seeded ${SEASON}: registration closes ${closeDate}, fee $${FEE_CENTS / 100}`);
+  return { rows, secrets };
+}
+
+// ---------- output ----------
+
+function printCodes(): void {
+  if (!existsSync(TOTP_FILE)) fail("no saved authenticator secrets: run the seed first");
+  const secrets = JSON.parse(readFileSync(TOTP_FILE, "utf8")) as Record<string, string>;
+  for (const [who, secret] of Object.entries(secrets)) {
+    const left = 30 - Math.floor((Date.now() / 1000) % 30);
+    say(`${who}: ${totpCode(secret)}  (valid for about ${left} s)`);
+  }
+}
+
+async function main(): Promise<void> {
+  if (flag("codes")) return printCodes();
+  const stack = ensureStack();
+  let api: ChildProcess | null = null;
+  const stopApi = () => api?.kill();
+  process.on("SIGINT", () => {
+    stopApi();
+    process.exit(130);
+  });
+  if (flag("serve-only")) {
+    api = await startApi(stack);
+    say(`the API (fake Stripe) is up on ${API_BASE}; Ctrl-C stops it`);
+    await new Promise(() => {});
+    return;
+  }
+  if (flag("reset")) {
+    say("resetting the local database (supabase db reset) ...");
+    sh("pnpm", ["exec", "supabase", "db", "reset"]);
+  }
+  const probe = new Harness(stack, API_BASE, stack.dbUrl);
+  const exists = await probe.sql("select 1 from auth.users where email = $1", [
+    mail("dana", "whitfield"),
+  ]);
+  await probe.close();
+  if (exists.length > 0)
+    fail("demo data already exists. Run again with --reset to wipe the local database first.");
+
+  api = await startApi(stack);
+  const h = new Harness(stack, API_BASE, stack.dbUrl);
+  let result: Awaited<ReturnType<typeof seed>>;
+  try {
+    result = await seed(h);
+  } catch (e) {
+    stopApi();
+    throw e;
+  } finally {
+    await h.close();
+  }
+  mkdirSync(dirname(TOTP_FILE), { recursive: true });
+  writeFileSync(TOTP_FILE, JSON.stringify(result.secrets, null, 2));
+
+  say("\nWho to sign in as (every address is fake; all codes arrive in Mailpit)\n");
+  for (const r of result.rows)
+    say(`${r.who.padEnd(16)} ${r.email.padEnd(30)} ${r.role}\n${"".padEnd(17)}${r.sees}`);
+  say(`\nMailpit (the email sign-in code): ${stack.mailpitUrl}`);
+  say("Admins (Dana, Marcus) are asked for an authenticator code after the email code.");
+  for (const [who, secret] of Object.entries(result.secrets))
+    say(
+      `  ${who} authenticator setup key: ${secret}  (add it as a time-based key; or run seed:demo --codes)`,
+    );
+  say("\nApp build settings for the dev app (local values):");
+  say(`  EXPO_PUBLIC_API_BASE_URL=${API_BASE}`);
+  say(`  EXPO_PUBLIC_SUPABASE_URL=${stack.apiUrl}`);
+  say(`  EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${stack.publishableKey}`);
+  say(`  EXPO_PUBLIC_LINKS_HOST=${LINKS_HOST}`);
+
+  if (flag("serve")) {
+    say(`\nThe API (STRIPE_MODE=fake) is running on ${API_BASE}. Ctrl-C stops it.`);
+    await new Promise(() => {});
+    return;
+  }
+  stopApi();
+  if (flag("stop")) sh("pnpm", ["exec", "supabase", "stop"]);
+  say("\nDone. Start the API with: pnpm --filter @sm/e2e seed:demo --serve-only");
+}
+
+main().then(
+  () => process.exit(0),
+  (e) => {
+    console.error(e instanceof Error ? e.message : e);
+    process.exit(1);
+  },
+);
