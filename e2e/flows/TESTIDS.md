@@ -258,6 +258,20 @@ The Manage tab's root (`/(tabs)/admin` index) is one screen for coaches and admi
 
 The 020 flows (`manage-020-*`) are journeys; `admin-008b-us2-dual-role` and `admin-seasons-us3-02-archive-restore-delete` were rewritten for the root, and `admin-nav-01`, `admin-seasons-nav-01`, `admin-us1-02/03`, `admin-us3-02` and `a11y-02-admin-tour` run `open-org-page.yaml` where they reach the org page without the setup sub-flow.
 
+## 013 Registration fees test ids
+
+Source of truth: `specs/013-registration-fees/contracts/navigation.md` §6 (shared by component tests and flows; the Mobile lanes own them).
+
+- `signup-fee-card`, `signup-fee-amount`, `signup-fee-line`;
+- `pay-step`, `pay-step-heading`, `pay-step-division`, `pay-step-fee`, `pay-step-pay`, `pay-step-later`, `pay-step-result`, `pay-step-done`, `pay-step-error`;
+- `child-season-fee-{registrationId}` (status label + line), `child-season-pay-{registrationId}`;
+- `fees-card`, `fees-heading`, `fees-connect`, `fees-finish-setup`, `fees-connected`, `fees-amount`, `fees-count`, `fees-who-paid`, `fees-set`, `fees-server-off`;
+- `set-fee-sheet`, `set-fee-input`, `set-fee-save`, `set-fee-cancel`, `set-fee-error`;
+- `payments-heading`, `payments-summary`, `payments-filter-unpaid|paid|refunded`, `payments-row-{registrationId}`, `payments-empty`;
+- `payment-heading`, `payment-status`, `payment-twice`, `payment-history-item`, `payment-mark`, `payment-undo`, `payment-undo-confirm`;
+- `mark-paid-sheet`, `mark-paid-cash`, `mark-paid-cheque`, `mark-paid-note`, `mark-paid-submit`, `mark-paid-cancel`;
+- e2e fake sheet: `fake-sheet`, `fake-sheet-pay`, `fake-sheet-decline`, `fake-sheet-cancel`.
+
 ## Runner notes (T035, written while making the flows pass)
 
 - `tsx runner/run.ts` (`pnpm --filter @sm/e2e e2e:ios`) reads each flow, splits it at `# RUNNER:` comments and acts on the

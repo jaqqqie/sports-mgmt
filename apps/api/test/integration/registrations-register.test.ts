@@ -187,9 +187,10 @@ describe("[US1-AS6, FR-008, FR-009] registering", () => {
       registeredBy: { name: `${g.actor.firstName} ${g.actor.lastName}`, isMe: true },
       seasonStartDate: ow.startDate,
       can: { withdraw: true },
+      fee: null,
     });
   });
-  it("'Not sure: let the org choose' (divisionId null) is saved as Needs a division", async () => {
+  it("'Not sure': let the org choose' (divisionId null) is saved as Needs a division", async () => {
     const ow = await openWorld(w, "rg-needs");
     const g = await guardianWith(w, "rg-needs-g");
     await registerOk(g.actor, ow.code, g.child.id, { grade: "7", divisionId: null });

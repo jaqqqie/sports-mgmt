@@ -1,9 +1,11 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
-import { type ConfigPlugin, withEntitlementsPlist } from "expo/config-plugins";
+import { type ConfigPlugin, withEntitlementsPlist, withPodfile } from "expo/config-plugins";
 
 // Placeholder identifiers until decision D1 (plan): real bundle id, scheme and links host come later.
 const BASE_BUNDLE_ID = "com.example.sportsmgmt";
 const APP_SCHEME = "sportsmgmt";
+// 013 (research R22): a non-secret build-time variable; unset means no Apple Pay entitlement (release blocker 37c).
+const APPLE_MERCHANT_ID = process.env.APPLE_MERCHANT_ID || undefined;
 const LINKS_HOST = process.env.EXPO_PUBLIC_LINKS_HOST ?? "links.example.invalid";
 
 /**
@@ -24,6 +26,18 @@ const withoutPaidEntitlements: ConfigPlugin = (c) =>
     delete mod.modResults["aps-environment"];
     delete mod.modResults["com.apple.developer.associated-domains"];
     delete mod.modResults["com.apple.developer.usernotifications.time-sensitive"];
+    return mod;
+  });
+/**
+ * 013 (research S6): stripe-react-native 0.81 resolves the Stripe iOS SDK through Swift Package Manager, which needs dynamic frameworks;
+ * the app builds static libraries (the Expo default), so the pod is told to take Stripe through CocoaPods instead. The flag is deprecated
+ * in the SDK; its supported replacement is `useFrameworks: "dynamic"` (expo-build-properties), which changes how every pod links.
+ */
+const withStripeFromCocoaPods: ConfigPlugin = (c) =>
+  withPodfile(c, (mod) => {
+    const flag = "$StripeDisableSPM = true";
+    if (!mod.modResults.contents.includes(flag))
+      mod.modResults.contents = `${flag}\n${mod.modResults.contents}`;
     return mod;
   });
 const suffix = variant === "prod" ? "" : `.${variant}`;
@@ -103,13 +117,23 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
         ],
       },
     ],
+    // 013 (ADR 0024, research S6): the Payment Sheet and the onboarding browser tab.
+    [
+      "@stripe/stripe-react-native",
+      {
+        ...(APPLE_MERCHANT_ID ? { merchantIdentifier: APPLE_MERCHANT_ID } : {}),
+        enableGooglePay: true,
+      },
+    ],
+    "expo-web-browser",
   ],
   experiments: { typedRoutes: true },
   extra: {
     appVariant: variant,
+    appleMerchantId: APPLE_MERCHANT_ID,
     ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}),
   },
 });
 
 export default (ctx: ConfigContext): ExpoConfig =>
-  personal ? withoutPaidEntitlements(build(ctx)) : build(ctx);
+  withStripeFromCocoaPods(personal ? withoutPaidEntitlements(build(ctx)) : build(ctx));

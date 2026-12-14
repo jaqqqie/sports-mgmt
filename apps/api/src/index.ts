@@ -13,6 +13,9 @@ import { createChatLive } from "./live/chat-live.js";
 import { createChatListener } from "./live/listener.js";
 import { createLogger } from "./middleware/logging.js";
 import { createRateLimiter } from "./middleware/rate-limit.js";
+import { FakeStripeGateway } from "./payments/fake-gateway.js";
+import type { PaymentsGateway } from "./payments/gateway.js";
+import { StripeGateway } from "./payments/stripe-gateway.js";
 import { createDispatcher } from "./push/dispatcher.js";
 import { ExpoPushSender } from "./push/expo-sender.js";
 import { FakePushSender } from "./push/fake-sender.js";
@@ -73,6 +76,27 @@ const chatListener = createChatListener({
   log: logger,
 });
 
+// ADR 0024: `off` has no gateway (fees and marks still work), `fake` is in memory, `stripe` is the real thing.
+// loadConfig has already refused a `stripe` mode without its four settings and `fake` in production.
+let payments: PaymentsGateway | null = null;
+let fakePayments: FakeStripeGateway | null = null;
+if (config.stripeMode === "fake") {
+  fakePayments = new FakeStripeGateway({
+    publishableKey: config.stripePublishableKey as string,
+    paymentsSecret: config.stripeWebhookSecret as string,
+    accountsSecret: config.stripeAccountsWebhookSecret as string,
+    returnBaseUrl: config.stripeReturnBaseUrl,
+  });
+  payments = fakePayments;
+} else if (config.stripeMode === "stripe") {
+  payments = new StripeGateway({
+    secretKey: config.stripeSecretKey as string,
+    publishableKey: config.stripePublishableKey as string,
+    webhookSecret: config.stripeWebhookSecret as string,
+    accountsWebhookSecret: config.stripeAccountsWebhookSecret as string,
+  });
+}
+
 const app = createApp({
   config,
   sql,
@@ -83,7 +107,10 @@ const app = createApp({
   logWrite,
   logger,
   chatLive,
+  payments,
 });
+// The fake delivers its signed events to this process's own webhook routes.
+fakePayments?.attach((req) => app.fetch(req));
 
 // ws's `options.noServer` is `boolean | undefined`; node-server's structural type wants `boolean` (works at runtime, spike F5).
 const wss = new WebSocketServer({ noServer: true, maxPayload: CHAT_LIVE_MESSAGE_MAX_BYTES });

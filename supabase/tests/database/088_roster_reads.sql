@@ -27,8 +27,8 @@ select is(tests.fr088('my_team_roster'), 'TABLE(first_name text, last_name text,
   '[FR-012, Principle II, R3] my_team_roster returns exactly: first name, last name, grade, age in whole years. No date, no id, no registration or division column, no guardian');
 select is(tests.fr088('season_roster_counts'), 'TABLE(kind text, division_id uuid, team_id uuid, n integer)', '[data-model §3.4, R8a] season_roster_counts returns kind, division, team, n');
 select is(tests.fr088('my_child_registrations'),
-  'TABLE(registration_id uuid, season_name text, season_start_date date, org_name text, division_name text, registered_by_name text, registered_by_is_me boolean, registered_at timestamp with time zone, org_today date, team_name text, team_staff jsonb)',
-  '[FR-013, data-model §3.4] my_child_registrations returns 009''s nine columns plus team_name and team_staff (appended): no team id, no adult id');
+  'TABLE(registration_id uuid, season_name text, season_start_date date, org_name text, division_name text, registered_by_name text, registered_by_is_me boolean, registered_at timestamp with time zone, org_today date, team_name text, team_staff jsonb, fee_status text, fee_cents integer, paid_via text, card_paid_cents integer, paid_on date, refunded_cents integer, refunded_on date, can_pay boolean, first_card_paid_cents integer)',
+  '[FR-013, data-model §3.4] my_child_registrations returns 009''s nine columns plus team_name and team_staff (appended; 013 appends nine fee columns): no team id, no adult id');
 select is(tests.fr088('set_registration_team') || '|' || tests.fr088('add_registrations_to_team') || '|' || tests.fr088('age_on'), 'integer|TABLE(registration_id uuid, version integer, change text)|integer',
   '[data-model §3.2, §2.9] set_registration_team returns the version; add_registrations_to_team returns (registration_id, version, change); age_on an integer');
 select is(tests.fa088('set_registration_team') || '|' || tests.fa088('add_registrations_to_team') || '|' || tests.fa088('my_team_roster') || '|' || tests.fa088('season_roster_counts') || '|' || tests.fa088('age_on'),

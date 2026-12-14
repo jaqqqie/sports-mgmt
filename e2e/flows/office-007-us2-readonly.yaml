@@ -53,6 +53,10 @@ tags: [staff]
     visible:
       id: season-name-heading
     timeout: 15000
+# the divisions card is below the fold; look there, so the absent Add a division button means something
+- scrollUntilVisible:
+    element:
+      id: season-divisions-card
 - assertNotVisible:
     id: season-add-division
 - assertNotVisible:

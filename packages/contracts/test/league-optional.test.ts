@@ -146,8 +146,8 @@ describe("[FR-005, FR-006] org.league_changed in org activity", () => {
     registration: null,
   };
 
-  it("ORG_AUDIT_ACTIONS has 55 entries; org.league_changed keeps its place at 39 (staff.role_removed before it), the eight registration actions (009) follow", () => {
-    expect(ORG_AUDIT_ACTIONS).toHaveLength(55);
+  it("ORG_AUDIT_ACTIONS has 61 entries; org.league_changed keeps its place at 39 (staff.role_removed before it), the eight registration actions (009) follow", () => {
+    expect(ORG_AUDIT_ACTIONS).toHaveLength(61);
     expect(ORG_AUDIT_ACTIONS[39]).toBe("org.league_changed");
     expect(ORG_AUDIT_ACTIONS[38]).toBe("staff.role_removed");
     expect(ORG_AUDIT_ACTIONS.slice(32, 40)).toEqual([

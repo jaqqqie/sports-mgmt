@@ -4,6 +4,7 @@ export * from "./chat.js";
 export * from "./children.js";
 export * from "./common.js";
 export * from "./family.js";
+export * from "./fees.js";
 export * from "./guardians.js";
 export * from "./health.js";
 export * from "./invites.js";

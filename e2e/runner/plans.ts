@@ -19,6 +19,7 @@ import { PLANS_009 } from "./plans-009.ts";
 import { PLANS_010 } from "./plans-010.ts";
 import { PLANS_011 } from "./plans-011.ts";
 import { PLANS_012 } from "./plans-012.ts";
+import { PLANS_013 } from "./plans-013.ts";
 import { PLANS_015 } from "./plans-015.ts";
 import { PLANS_016 } from "./plans-016.ts";
 import { PLANS_017 } from "./plans-017.ts";
@@ -156,6 +157,7 @@ export function planFor(base: string): Plan {
     ...PLANS_010,
     ...PLANS_011,
     ...PLANS_012,
+    ...PLANS_013,
     ...PLANS_015,
     ...PLANS_016,
     ...PLANS_017,

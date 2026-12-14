@@ -179,10 +179,14 @@ export default function TabsLayout() {
             : null)}
           options={{
             title,
-            // `href: null` hides the tab (and its route from the bar) without removing the route.
-            ...((name === "admin" && !showManage) || (name === "chat" && !chat.showTab)
+            // `href: null` hides the tab. Expo Router treats a hidden tab as unreachable and sends a focused one to Home, so while `me`
+            // is loading (a cold start from a link or a notice into a Manage page, 013 nav-01) Manage keeps its route and only its
+            // button is hidden; once `me` says the adult has no Manage, the tab goes.
+            ...((name === "admin" && meLoaded && !showManage) || (name === "chat" && !chat.showTab)
               ? { href: null }
-              : null),
+              : name === "admin" && !meLoaded
+                ? { tabBarButton: () => null, tabBarItemStyle: { display: "none" as const } }
+                : null),
             tabBarAccessibilityLabel: name === "chat" ? chat.a11yLabel : title,
             tabBarButtonTestID: testID,
             tabBarLabel: ({ focused }) => <TabLabel title={title} focused={focused} />,

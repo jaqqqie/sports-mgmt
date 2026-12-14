@@ -165,6 +165,7 @@ describe("[FR-028] the chat routes", () => {
     logWrite: write,
     logger,
     chatLive: createChatLive({ sql, log: logger }),
+    payments: null,
   } as never);
 
   it("every chat route is mounted and logs its PATTERN; no text, note, mention name, token, cursor or id reaches any line", async () => {

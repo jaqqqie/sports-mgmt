@@ -29,7 +29,11 @@ export function handleChildGone(queryClient: QueryClient, childId: string): void
   queryClient.setQueryData<ChildrenListResponse>(queryKeys.children, (old) =>
     old ? { children: old.children.filter((c) => c.id !== childId) } : old,
   );
+  // `navigate` switches to the Kids tab from wherever the failing screen is (a `dismissTo` from another tab does nothing); on the Kids
+  // stack it pushes a second root over the pages above it, so `dismissAll` then pops that stack to its single root (013: the pay step's
+  // child-gone ends at [/kids], not [/kids, child, pay, /kids]).
   router.navigate("/(tabs)/kids");
+  router.dismissAll();
   announce(
     name ? `You no longer have access to ${name}` : "You no longer have access to this child",
   );

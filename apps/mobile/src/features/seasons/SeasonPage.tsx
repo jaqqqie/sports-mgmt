@@ -5,11 +5,16 @@ import {
   statusLabel,
   teamCountLabel,
 } from "@sm/domain";
-import { Stack, useRouter } from "expo-router";
-import { type ComponentRef, type RefObject, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Stack, useRouter, useScrollToTop } from "expo-router";
+import { type ComponentRef, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import type { ScrollView } from "react-native";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
+import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
+import { adminApi } from "@/features/admin/adminApi";
 import { LoadError } from "@/features/common/errors";
+import { FeesCardSlot } from "@/features/fees/FeesCard";
 import { RegistrationCard } from "@/features/registration/RegistrationCard";
 import { CARD as REGISTRATION } from "@/features/registration/wording";
 import { SeasonScheduleCard } from "@/features/schedules/SeasonScheduleCard";
@@ -36,15 +41,43 @@ import { formatDateRange, PAGE, SPORT_LABELS } from "./wording";
  * replaced by the limit text). Rows open the division page (archived seasons too); the Divisions card starts with the team count line.
  * `useSeason` turns a 410 into "This season was deleted." and the org page. Focus: the name heading.
  * Edit/Archive/Restore/Delete live in `SeasonActions`. 009: the Registration card (when the caller may read registrations) sits
- * between the as-of line and the divisions, the Schedule card (011; hidden without schedule access) after it, and each division row adds "N registered"; closing the registration sheet focuses
+ * between the as-of line and the divisions, the Fees card (013; shown with `fees.read` in the org's permissions) right after it, the Schedule card (011; hidden without schedule access) after that, and each division row adds "N registered"; closing the registration sheet focuses
  * the card's status (`useReturnFocus`, nothing remembered: focus is left alone on every other return).
  */
-export function SeasonPage({ orgId, seasonId }: { orgId: string; seasonId: string }) {
+export function SeasonPage({
+  orgId,
+  seasonId,
+  focus = "",
+}: {
+  orgId: string;
+  seasonId: string;
+  /** `fees` (013, a `stripe_return` link): scroll to the Fees card and focus its heading, then the param is cleared. */
+  focus?: string;
+}) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const season = useSeason(orgId, seasonId);
+  // 013: the Fees card needs the org's permissions. Started with the season read (not after it) but not subscribed to: the card's own
+  // component reads it, so its arrival never re-renders this page (which would refetch a season just removed after a 410).
+  useEffect(() => {
+    if (orgId !== "")
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.org(orgId),
+        queryFn: () => adminApi.org(orgId),
+      });
+  }, [queryClient, orgId]);
   const notice = useSeasonNotice(seasonId);
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
-  useFocusWhenReady(headingRef, season.isSuccess);
+  // Opened on the Fees card: the card takes the focus, so the name heading must not (it would at the next render, after the param is cleared).
+  const [openedOnFees] = useState(focus === "fees");
+  useFocusWhenReady(headingRef, season.isSuccess && !openedOnFees);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef);
+  const scrollToCard = useCallback(
+    (y: number) => scrollRef.current?.scrollTo?.({ y, animated: false }),
+    [],
+  );
+  const feesFocused = useCallback(() => router.setParams({ focus: "" }), [router]);
   useRefreshOnFocus(season.refetch);
   const noFallback = useRef<unknown>(null);
   const rememberOpener = useReturnFocus(noFallback as RefObject<unknown>);
@@ -53,7 +86,7 @@ export function SeasonPage({ orgId, seasonId }: { orgId: string; seasonId: strin
   const divisions = s ? [...s.divisions].sort(compareDivisions) : [];
   const archived = s?.archived ?? null;
   return (
-    <Screen scroll>
+    <Screen scroll scrollRef={scrollRef}>
       <Stack.Screen options={{ title: s?.name ?? "Season" }} />
       {season.isError ? (
         <LoadError error={season.error} onRetry={() => void season.refetch()} />
@@ -99,6 +132,14 @@ export function SeasonPage({ orgId, seasonId }: { orgId: string; seasonId: strin
               rememberOpener={rememberOpener}
             />
           ) : null}
+          <FeesCardSlot
+            orgId={orgId}
+            seasonId={seasonId}
+            rememberOpener={rememberOpener}
+            focus={focus === "fees"}
+            onFocused={feesFocused}
+            scrollToCard={scrollToCard}
+          />
           <SeasonScheduleCard orgId={orgId} seasonId={seasonId} remember={rememberOpener} />
           <Card testID="season-divisions-card">
             <Heading level="heading">{PAGE.divisions}</Heading>

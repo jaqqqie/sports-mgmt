@@ -1,0 +1,158 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-AS15, AS16, AS17, FR-011, FR-012, SC-005] an admin opens Who has paid, marks a registration paid by cheque with a note and undoes it, then marks another paid by cash in five taps from the season page"
+tags: [fees]
+---
+# Covers: [US1-AS15] Who has paid opens the Payments page: the summary block, the filters with Unpaid selected first, one row per unpaid registration (the card-paid child is not under Unpaid); [US1-AS16] a row opens the
+#   payment page: the child's name, status, history; [US1-AS17] Mark as paid -> Cheque with the note "Cheque 1042" -> Paid and the history line "Marked paid (Cheque) by Dana Admin ..." with the note; Undo mark paid (with its
+#   confirmation) returns it to Unpaid and the history says "Undone by Dana Admin"; the Paid filter lists the card-paid child. [SC-005] counted on screen: from the season page, Who has paid is ONE tap, then the
+#   cash mark is FOUR more (the row, Mark as paid, Cash, Mark paid; the sheet has no default method, Mark paid stays off until one is
+#   picked), five taps in all.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; Dana (EMAIL, Dana Admin) co-admin with no second step yet. "Fall 2027" (four grade divisions) with a $150 fee and the org connected to the
+#   fake Stripe. Priya Ortega (harness) registered Leo (LEO_REG) and Sofia (SOFIA_REG), both Unpaid; Rosa Castillo (harness) registered Mia (MIA_REG) and paid by card through the fake sheet's path (3 registrations, 1 paid).
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-season.yaml
+    env:
+      SEASON: "Fall 2027.*"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: fees-card
+- assertVisible:
+    id: fees-count
+    text: "1 of 3 paid"
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: fees-who-paid
+# US1-AS15
+- tapOn:
+    id: fees-who-paid
+- extendedWaitUntil:
+    visible:
+      id: payments-heading
+      text: "Fall 2027 payments"
+    timeout: 15000
+- assertVisible:
+    id: payments-summary
+- assertVisible:
+    id: payments-filter-unpaid
+- assertVisible:
+    id: payments-filter-paid
+- assertVisible:
+    id: payments-filter-refunded
+- assertVisible:
+    id: payments-row-${LEO_REG}
+    text: "Leo Ortega.*"
+- assertVisible:
+    id: payments-row-${SOFIA_REG}
+    text: "Sofia Ortega.*"
+- assertNotVisible:
+    id: payments-row-${MIA_REG}
+# US1-AS16: the payment page
+- tapOn:
+    id: payments-row-${LEO_REG}
+- extendedWaitUntil:
+    visible:
+      id: payment-heading
+      text: "Leo Ortega"
+    timeout: 15000
+- assertVisible:
+    id: payment-status
+    text: ".*(Unpaid|not paid).*"
+# US1-AS17: a cheque with a note
+- tapOn:
+    id: payment-mark
+- extendedWaitUntil:
+    visible:
+      id: mark-paid-sheet
+    timeout: 10000
+- tapOn:
+    id: mark-paid-cheque
+- tapOn:
+    id: mark-paid-note
+- inputText: "Cheque 1042"
+- runFlow:
+    file: _lib/dismiss-keyboard.yaml
+- tapOn:
+    id: mark-paid-submit
+- extendedWaitUntil:
+    notVisible:
+      id: mark-paid-sheet
+    timeout: 15000
+- assertVisible:
+    id: payment-status
+    text: ".*Paid.*"
+- assertVisible:
+    id: payment-history-item
+    text: ".*Marked paid \\(Cheque\\) by Dana Admin.*"
+- assertVisible: ".*Cheque 1042.*"
+- assertNotVisible:
+    id: payment-mark
+# Undo mark paid, with its confirmation
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: payment-undo
+- tapOn:
+    id: payment-undo
+- tapOn:
+    id: payment-undo-confirm
+- extendedWaitUntil:
+    visible:
+      id: payment-mark
+    timeout: 15000
+- assertVisible:
+    id: payment-status
+    text: ".*(Unpaid|not paid).*"
+- assertVisible: ".*Undone by Dana Admin.*"
+# the Paid filter lists the card-paid child; Leo is Unpaid again
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: payments-heading
+    timeout: 15000
+- tapOn:
+    id: payments-filter-paid
+- assertVisible:
+    id: payments-row-${MIA_REG}
+    text: "Mia Castillo.*"
+- assertNotVisible:
+    id: payments-row-${LEO_REG}
+- tapOn: "Back"
+# SC-005, counted: from the season page, 1 tap to the list and 4 more to mark Sofia paid by cash (the row, Mark as paid, Cash, Mark paid)
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: fees-who-paid
+- tapOn:
+    id: fees-who-paid
+- tapOn:
+    id: payments-row-${SOFIA_REG}
+- extendedWaitUntil:
+    visible:
+      id: payment-mark
+    timeout: 15000
+- tapOn:
+    id: payment-mark
+- extendedWaitUntil:
+    visible:
+      id: mark-paid-submit
+    timeout: 10000
+- tapOn:
+    id: mark-paid-cash
+- tapOn:
+    id: mark-paid-submit
+- extendedWaitUntil:
+    visible:
+      id: payment-history-item
+      text: ".*Marked paid \\(Cash\\).*"
+    timeout: 15000
+- assertVisible:
+    id: payment-status
+    text: ".*Paid.*"
+# RUNNER: via the API: two marks of the season: Leo's a cheque with the note "Cheque 1042", undone; Sofia's a cash mark with no note, standing; two fee.marked_paid entries and one fee.mark_undone.

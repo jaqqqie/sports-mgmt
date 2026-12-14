@@ -21,6 +21,7 @@ import { queryKeys } from "@/api/keys";
 import { AlertText, describeError, LoadError } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
 import { Banner, Button, Heading, makeStyles, RadioGroup, RadioOption, Screen, Text } from "@/ui";
+import { markPayAfterRegister } from "./payAfterRegister";
 import { registrationApi } from "./registrationApi";
 import { useRegistrationLink } from "./useRegistrationQueries";
 import { FORM, SIGN_UP, schoolGradeLabel } from "./wording";
@@ -111,7 +112,9 @@ function Form({ page, child, code }: { page: Open; child: LinkChild; code: strin
     },
   });
 
-  // The form and the link page are replaced by the child's page: back from it is the Kids list.
+  // The form and the link page are replaced by the child's page: back from it is the Kids list. 013: a season with a fee the org can take
+  // by card goes on to the pay step, over the child's page (Pay later or Back returns to it).
+  const takesCards = page.fee?.cardPayments === true;
   useEffect(() => {
     if (registered === null) return;
     router.dismissTo("/(tabs)/kids");
@@ -119,7 +122,14 @@ function Form({ page, child, code }: { page: Open; child: LinkChild; code: strin
       pathname: "/(tabs)/kids/[childId]",
       params: { childId: child.id, registered },
     });
-  }, [registered, router, child.id]);
+    if (takesCards) {
+      markPayAfterRegister(registered);
+      router.push({
+        pathname: "/(tabs)/kids/[childId]/pay",
+        params: { childId: child.id, registrationId: registered, from: "register" },
+      });
+    }
+  }, [registered, router, child.id, takesCards]);
 
   const failure = register.error;
   const failureText = (): { offline: boolean; message: string } | null => {

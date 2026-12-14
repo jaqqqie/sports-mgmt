@@ -327,6 +327,9 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                           and p.proname !~ '^(add_team_events|change_team_event|cancel_team_event|delete_team_event|preview_practices|schedule_locations|season_schedule|season_schedule_counts|team_event_history)$'   -- 011: refused for priya and tom in Part 4 below (change, cancel and delete in 090)
                           and p.proname !~ '^(org_local_instant|schedule_event_open|schedule_fields)$'   -- 011: internal helpers, granted to no role
                           and p.proname !~ '^(adult_holds_permission|chat_moderator_tag)$'   -- 012: internal helpers, granted to no role
+                          and p.proname !~ '^(set_season_fee|record_org_stripe_account|mark_fee_paid|undo_fee_mark)$'   -- 013: refused for priya and tom in 105 (and for every other persona)
+                          and p.proname !~ '^(org_stripe_connection|season_fee_card|season_payment_rows|registration_payment_detail)$'   -- 013: reads, zero rows for non-readers (104)
+                          and p.proname !~ '^(org_card_payments_ready|org_stripe_state)$'   -- 013: internal helpers, granted to no role
                           and p.proname !~ '^(close_chat_report|chat_report_detail)$'   -- 012: refused for priya, tom and carla, and zero rows, in 096 (no persona but an org admin holds chat_reports.manage)
                           and p.proname not in (select substring(sql from 'app\.([a-z_]+)\(') from tests.g72_cmds())$$), '<none>',
   '[SC-003] every app function that takes an org (except notice and audit helpers) is in the refused list above: "cover every existing org-data write"');

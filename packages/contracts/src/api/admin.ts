@@ -163,6 +163,12 @@ export const ORG_AUDIT_ACTIONS = [
   "team_event.changed",
   "team_event.cancelled",
   "team_event.deleted",
+  "fee.amount_changed",
+  "fee.stripe_connected",
+  "fee.marked_paid",
+  "fee.mark_undone",
+  "fee.card_paid",
+  "fee.card_refunded",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;
@@ -272,6 +278,15 @@ export const OrgActivityItem = z.object({
       eventDate: IsoDate,
       reason: CancelReason.nullable(),
       reasonText: z.string().nullable(),
+    })
+    .optional(),
+  /** 013: fee actions only. Names come from the audit payload snapshot. */
+  fee: z
+    .object({
+      childName: z.string().nullable(),
+      amountCents: z.number().int().nullable(),
+      fromAmountCents: z.number().int().nullable(),
+      method: z.enum(["cash", "cheque"]).nullable(),
     })
     .optional(),
 });

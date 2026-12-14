@@ -22,6 +22,8 @@ const TOKEN = "Tok3nForAdminLinkTests_".padEnd(43, "x");
 const HOST = "links.example.invalid";
 const go = (path: string, initial = false) => redirectSystemPath({ path, initial });
 
+// 013: +native-intent imports the payment sheet, which holds the Stripe SDK (no native module in jest).
+jest.mock("@/features/fees/paymentSheet", () => require("../mocks/paymentSheet"));
 jest.mock("expo-constants", () => {
   const extra = { appVariant: "production" };
   return { __esModule: true, default: { expoConfig: { extra } }, __extra: extra };

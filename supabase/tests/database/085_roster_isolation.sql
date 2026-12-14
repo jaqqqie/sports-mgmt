@@ -177,7 +177,7 @@ select is(tests.q(format($q$select md5(string_agg(policyname || ':' || cmd || ':
                               from pg_policies where schemaname = %L and tablename = %L$q$, v.s, v.t)), v.h || '/1', format('[FR-013, data-model §2.7] %s.%s: exactly its one policy, text unchanged', v.s, v.t))
   from (values ('app', 'adult', '788cc2bf9d38e453a5390916a81fc59a'), ('app', 'adult_private', 'b486c858c77c1a79e513fe02fc686392'), ('app', 'child', '609a36c3647e5c6febbde443ac81aeb1'),
                ('app', 'child_sensitive', '1ea95d7c46ce0f2944b03a4bfc9a3c59'), ('app', 'guardianship', '7c66a3542dc77d0f4a16c3b0a1eac9f1'), ('app', 'season_registration', '4a763823cb0ea1b702a2372a1f47c3c3'),
-               ('app', 'team', '46123c0778c8a5de02c619606f3fd855'), ('app', 'team_assignment', '8fffadffb7943947d26fa30f68fa3d90'), ('audit', 'entry', '2bdfafbd3839f9d95d49b0be34bb5685')) v(s, t, h)
+               ('app', 'team', '46123c0778c8a5de02c619606f3fd855'), ('app', 'team_assignment', '8fffadffb7943947d26fa30f68fa3d90'), ('audit', 'entry', 'c49ac2a3a40b3d6d068507720f162e22')) v(s, t, h)
  order by v.t;
 select is(tests.q($$select (qual ~ 'my_org_ids_with' and qual ~ 'registrations\.read' and qual !~ 'my_active_child_ids' and qual !~ 'my_team')::text from pg_policies where schemaname = 'app' and tablename = 'team_spot'$$), 'true',
   '[FR-010, data-model §2.7] team_spot_select reads through authz.my_org_ids_with(registrations.read) and has no guardian or coach branch');

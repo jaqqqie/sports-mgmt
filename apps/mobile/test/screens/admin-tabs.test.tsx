@@ -53,12 +53,19 @@ describe("[US1-9] the tab bar", () => {
     expect(adminTab()?.options.href).toBeNull();
   });
 
-  it("hides Admin until me has loaded", async () => {
+  /**
+   * [013 nav-01] Until me has loaded, Manage's button is hidden but its route stays reachable: Expo Router sends a focused hidden
+   * (`href: null`) tab to Home, which dropped a cold-start link or notice into a Manage page (the stripe-return link).
+   */
+  it("hides Manage's button until me has loaded, keeping its route for a cold-start link", async () => {
     captured.length = 0;
     const api = newApi({ me: adminMe() });
     api.setOffline(true);
     await renderApp(<TabsLayout />, { api });
-    expect(adminTab()?.options.href).toBeNull();
+    const options = adminTab()?.options ?? {};
+    expect(options.href).toBeUndefined();
+    expect(typeof options.tabBarButton === "function" && options.tabBarButton({})).toBeNull();
+    expect(options.tabBarItemStyle).toEqual({ display: "none" });
   });
 
   /**

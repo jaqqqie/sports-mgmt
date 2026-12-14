@@ -94,6 +94,13 @@ export const queryKeys = {
   chatReactors: (postId: string) => ["chat", "post", postId, "reactors"] as const,
   chatReport: (orgId: string, reportId: string) =>
     ["admin", "orgs", orgId, "chat-reports", reportId] as const,
+  // 013: fees. Under the season key (a deleted season drops them); a payment sits under the payments list key, so one prefix covers both.
+  seasonFees: (orgId: string, seasonId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "fees"] as const,
+  seasonPayments: (orgId: string, seasonId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "payments"] as const,
+  registrationPayment: (orgId: string, seasonId: string, registrationId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "payments", registrationId] as const,
 };
 
 /** Any guardian schedule entry of any child (the Next boxes, a team's schedule, an event): for `invalidateQueries({ predicate })`. */

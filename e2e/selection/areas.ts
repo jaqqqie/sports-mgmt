@@ -36,6 +36,7 @@ export const AREAS = [
   "schedules",
   "chat",
   "home",
+  "fees",
 ] as const;
 export type Area = (typeof AREAS)[number];
 export type Target = { areas: Area[] } | "shared" | "none" | "plans";
@@ -235,6 +236,20 @@ export const RULES: Rule[] = [
     `${Q}/family.ts`,
     "packages/contracts/src/api/family.ts",
     `${MIG}/*_{74,75}_*.sql`,
+  ),
+  // fees (013)
+  ...rules(
+    area("fees"),
+    "registration fees and payments",
+    `${T}/kids/*/pay.tsx`,
+    `${ADMIN}/*/seasons/*/payments/**`,
+    `${M}/features/fees/**`,
+    `${API}/routes/{fees,stripe}.ts`,
+    `${API}/payments/**`,
+    `${Q}/fees.ts`,
+    "packages/contracts/src/api/fees.ts",
+    "packages/domain/src/fees.ts",
+    `${MIG}/*_{76,77,78}_*.sql`,
   ),
   // schedules (011)
   ...rules(

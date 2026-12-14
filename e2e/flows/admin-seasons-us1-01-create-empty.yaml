@@ -52,8 +52,10 @@ tags: [seasons]
       id: season-name-heading
     timeout: 20000
 - assertVisible: "Fall 2027"
-- assertVisible:
-    id: season-divisions-empty
+# the 013 Fees card sits above the divisions, so the empty line is below the fold on every phone
+- scrollUntilVisible:
+    element:
+      id: season-divisions-empty
 # below the fold on the SE (first SE run, 2026-12-06)
 - scrollUntilVisible:
     centerElement: true

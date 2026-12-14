@@ -32,6 +32,13 @@ const Env = z.object({
   PUSH_SENDER: z.enum(["fake", "expo"]).default("expo"),
   EXPO_ACCESS_TOKEN: text.optional(),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+  // 013 (contracts/api.md §4): card payments. `off` = no gateway, `fake` = in-memory Stripe (tests, e2e), `stripe` = real.
+  STRIPE_MODE: z.enum(["off", "fake", "stripe"]).default("off"),
+  STRIPE_SECRET_KEY: text.optional(),
+  STRIPE_PUBLISHABLE_KEY: text.optional(),
+  STRIPE_WEBHOOK_SECRET: text.optional(),
+  STRIPE_ACCOUNTS_WEBHOOK_SECRET: text.optional(),
+  STRIPE_RETURN_BASE_URL: url.optional(),
 });
 
 export interface Config {
@@ -67,6 +74,16 @@ export interface Config {
   expoAccessToken: string | undefined;
   /** Reverse proxies in front of the API whose `X-Forwarded-For` entries we trust; 0 = none (socket address). */
   trustProxyHops: number;
+  /** 013: `off` = card payments aren't offered (no gateway); `fake` = in-memory Stripe; `stripe` = real Stripe (ADR 0024). */
+  stripeMode: "off" | "fake" | "stripe";
+  stripeSecretKey: string | undefined;
+  stripePublishableKey: string | undefined;
+  /** Verifies `POST /stripe/webhooks/payments`. */
+  stripeWebhookSecret: string | undefined;
+  /** Verifies `POST /stripe/webhooks/accounts` (a separate endpoint, a separate secret: Stripe signs per endpoint). */
+  stripeAccountsWebhookSecret: string | undefined;
+  /** Where Stripe's return and refresh pages live; the 302s to the app scheme are served from here. Default `https://${LINKS_HOST}`. */
+  stripeReturnBaseUrl: string;
 }
 
 export class ConfigError extends Error {
@@ -120,7 +137,35 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     );
   if (e.NODE_ENV === "production" && e.LINKS_FORM === "scheme")
     problems.push("LINKS_FORM=scheme is not allowed in production (use https)");
+  const returnBase = (e.STRIPE_RETURN_BASE_URL ?? `https://${e.LINKS_HOST}`).replace(/\/+$/, "");
+  if (e.NODE_ENV === "production") {
+    if (e.STRIPE_MODE !== "stripe") problems.push("STRIPE_MODE must be stripe in production");
+    if (!returnBase.startsWith("https://"))
+      problems.push("STRIPE_RETURN_BASE_URL must be https in production");
+  }
+  if (e.STRIPE_MODE === "stripe") {
+    for (const name of [
+      "STRIPE_SECRET_KEY",
+      "STRIPE_PUBLISHABLE_KEY",
+      "STRIPE_WEBHOOK_SECRET",
+      "STRIPE_ACCOUNTS_WEBHOOK_SECRET",
+    ] as const)
+      if (e[name] === undefined) problems.push(`${name} is missing`);
+  }
+  if (e.STRIPE_SECRET_KEY !== undefined && !/^(sk|rk)_/.test(e.STRIPE_SECRET_KEY))
+    problems.push("STRIPE_SECRET_KEY is invalid");
+  if (e.STRIPE_PUBLISHABLE_KEY !== undefined && !/^pk_(live|test)_/.test(e.STRIPE_PUBLISHABLE_KEY))
+    problems.push("STRIPE_PUBLISHABLE_KEY is invalid");
+  if (e.NODE_ENV === "production" && e.STRIPE_MODE === "stripe") {
+    // Production takes live keys only, and the two must agree: a live secret key with a test publishable key (or the
+    // reverse) would start payments the app can never finish.
+    if (e.STRIPE_PUBLISHABLE_KEY !== undefined && !e.STRIPE_PUBLISHABLE_KEY.startsWith("pk_live_"))
+      problems.push("STRIPE_PUBLISHABLE_KEY must be a live key in production");
+    if (e.STRIPE_SECRET_KEY !== undefined && !/^(sk|rk)_live_/.test(e.STRIPE_SECRET_KEY))
+      problems.push("STRIPE_SECRET_KEY must be a live key in production");
+  }
   if (problems.length > 0) throw new ConfigError(problems);
+  const fake = e.STRIPE_MODE === "fake";
 
   return {
     nodeEnv: e.NODE_ENV,
@@ -148,5 +193,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     pushSender: e.PUSH_SENDER,
     expoAccessToken: e.EXPO_ACCESS_TOKEN,
     trustProxyHops: e.TRUST_PROXY_HOPS,
+    stripeMode: e.STRIPE_MODE,
+    stripeSecretKey: e.STRIPE_SECRET_KEY,
+    stripePublishableKey: e.STRIPE_PUBLISHABLE_KEY ?? (fake ? "pk_test_sm_fake" : undefined),
+    stripeWebhookSecret: e.STRIPE_WEBHOOK_SECRET ?? (fake ? "whsec_sm_fake_payments" : undefined),
+    stripeAccountsWebhookSecret:
+      e.STRIPE_ACCOUNTS_WEBHOOK_SECRET ?? (fake ? "whsec_sm_fake_accounts" : undefined),
+    stripeReturnBaseUrl: returnBase,
   };
 }

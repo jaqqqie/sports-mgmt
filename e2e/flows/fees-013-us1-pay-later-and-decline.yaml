@@ -1,0 +1,142 @@
+appId: com.example.sportsmgmt.e2e
+name: "[US1-AS10, AS11, AS14, FR-010, FR-009] a guardian registers Sofia and pays later, a declined payment leaves her Unpaid, and the other guardian pays from the child page"
+tags: [fees, registration]
+---
+# Covers: [US1-AS8] Pay later (and Back) leaves Sofia registered: her page shows the confirmation banner; [US1-AS10] the Unpaid row: "Season fee $150, not paid yet." and Pay $150; Pay $150 on the child page reopens the
+#   pay step headed "Pay Sofia's Fall 2027 fee"; Decline in the fake sheet returns to the pay step and nothing is recorded as paid; [US1-AS11] Sam (Sofia's other guardian, signed in on the same phone through
+#   a session link) sees the same Unpaid row and Pay $150, which opens the pay step headed "Pay Sofia's Fall 2027 fee" (Principle V: any guardian can pay).
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; "Fall 2027" starts in 60 days (four grade divisions), registration open, the org connected to the fake Stripe, fee $150.
+#   Priya Ortega (EMAIL, phone) has Leo and Sofia (10 on the as-of date); Sam Ortega (EMAIL2, harness) is a guardian of both. Nobody is registered yet. REG_LINK = the link, SOFIA_ID = Sofia's id.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- openLink: ${REG_LINK}
+- extendedWaitUntil:
+    visible:
+      id: signup-season-heading
+    timeout: 20000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: signup-children-heading
+- tapOn:
+    id: signup-register-${SOFIA_ID}
+- extendedWaitUntil:
+    visible:
+      id: register-grade
+    timeout: 15000
+- tapOn:
+    id: register-grade-5
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: register-submit
+- tapOn:
+    id: register-submit
+- extendedWaitUntil:
+    visible:
+      id: pay-step
+    timeout: 25000
+- assertVisible:
+    id: pay-step-heading
+    text: "Sofia is signed up for Fall 2027"
+# Pay later: Sofia's page with the confirmation, the row Unpaid
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: pay-step-later
+- tapOn:
+    id: pay-step-later
+- extendedWaitUntil:
+    visible:
+      id: child-registered-banner
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-seasons-heading
+- assertVisible:
+    id: "child-season-fee-.*"
+    text: ".*Season fee \\$150, not paid yet\\..*"
+- assertVisible:
+    id: "child-season-pay-.*"
+    text: "Pay \\$150"
+# the row's Pay opens the pay step headed for the child page
+- tapOn:
+    id: "child-season-pay-.*"
+- extendedWaitUntil:
+    visible:
+      id: pay-step
+    timeout: 15000
+- assertVisible:
+    id: pay-step-heading
+    text: "Pay Sofia.s Fall 2027 fee"
+# US1-AS10: Decline in the fake sheet: back on the pay step, nothing paid
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: pay-step-pay
+- tapOn:
+    id: pay-step-pay
+- extendedWaitUntil:
+    visible:
+      id: fake-sheet
+    timeout: 20000
+- tapOn:
+    id: fake-sheet-decline
+- extendedWaitUntil:
+    notVisible:
+      id: fake-sheet
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: pay-step-pay
+    timeout: 15000
+- assertNotVisible: "Paid\\. Thank you\\."
+- assertNotVisible:
+    id: pay-step-done
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: child-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-seasons-heading
+- assertVisible:
+    id: "child-season-fee-.*"
+    text: "Unpaid\\..*"
+- assertVisible:
+    id: "child-season-pay-.*"
+- runFlow:
+    file: _lib/sign-out.yaml
+# RUNNER: session link for $EMAIL2 -> SESSION_LINK
+- runFlow:
+    file: _lib/switch-user.yaml
+    env:
+      LINK: ${SESSION_LINK}
+# US1-AS11: Sam, the other guardian, sees the same row and can pay
+- runFlow:
+    file: _lib/open-child.yaml
+    env:
+      CHILD_FIRST: Sofia
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-seasons-heading
+- assertVisible:
+    id: "child-season-fee-.*"
+    text: ".*Season fee \\$150, not paid yet\\..*"
+- tapOn:
+    id: "child-season-pay-.*"
+- extendedWaitUntil:
+    visible:
+      id: pay-step
+    timeout: 15000
+- assertVisible:
+    id: pay-step-heading
+    text: "Pay Sofia.s Fall 2027 fee"
+# RUNNER: via the API: Sofia has one active registration and no succeeded card payment; no fee.card_paid entry.

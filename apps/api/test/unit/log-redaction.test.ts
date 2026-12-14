@@ -333,6 +333,7 @@ describe("log redaction on the 002 routes [FR-025]", () => {
     kickDispatcher: () => {},
     logWrite: write,
     logger: createLogger({ write }, "debug"),
+    payments: null,
   } as never);
 
   it("every new route is mounted, and nothing from the request reaches the log", async () => {

@@ -34,6 +34,7 @@ const season = (id: string, name: string, team: string | null) => ({
   registeredAt: "2027-06-01T15:00:00.000Z",
   seasonStartDate: "2027-08-03",
   can: { withdraw: true },
+  fee: null,
   team: team
     ? { name: team, staffGroups: [{ label: "Coach", pluralLabel: "Coaches", people: [person] }] }
     : null,

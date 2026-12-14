@@ -26,14 +26,14 @@ select is(tests.fr083('registration_for_org'),
 select is(tests.fr083('registration_guardians_for_org'), 'TABLE(first_name text, last_name text, phone_e164 text, email text, is_registrant boolean)',
   '[FR-012, R4] registration_guardians_for_org returns name, phone, email and who registered: nothing else (no relationship, no preferred name)');
 select is(tests.fr083('registration_link'),
-  'TABLE(state text, season_id uuid, org_name text, season_name text, sport app.sport, start_date date, end_date date, age_as_of date, close_date date, divisions jsonb)',
-  '[FR-022, R4] registration_link returns the public columns only: state, ids, names, dates, divisions');
+  'TABLE(state text, season_id uuid, org_name text, season_name text, sport app.sport, start_date date, end_date date, age_as_of date, close_date date, divisions jsonb, fee_cents integer, card_payments boolean)',
+  '[FR-022, R4] registration_link returns the public columns only: state, ids, names, dates, divisions (013 appends fee_cents and card_payments)');
 select is(tests.fr083('registration_link_children'),
   'TABLE(child_id uuid, first_name text, last_name text, preferred_name text, date_of_birth date, registration_id uuid, division_name text, guardians jsonb)',
   '[FR-005, R4] registration_link_children returns the caller''s own children with their registration, if any');
 select is(tests.fr083('my_child_registrations'),
-  'TABLE(registration_id uuid, season_name text, season_start_date date, org_name text, division_name text, registered_by_name text, registered_by_is_me boolean, registered_at timestamp with time zone, org_today date, team_name text, team_staff jsonb)',
-  '[FR-016, R4, 010 §3.4] my_child_registrations returns the Seasons card''s columns (010 appends team_name and team_staff)');
+  'TABLE(registration_id uuid, season_name text, season_start_date date, org_name text, division_name text, registered_by_name text, registered_by_is_me boolean, registered_at timestamp with time zone, org_today date, team_name text, team_staff jsonb, fee_status text, fee_cents integer, paid_via text, card_paid_cents integer, paid_on date, refunded_cents integer, refunded_on date, can_pay boolean, first_card_paid_cents integer)',
+  '[FR-016, R4, 010 §3.4] my_child_registrations returns the Seasons card''s columns (010 appends team_name and team_staff; 013 appends nine fee columns)');
 select is(tests.fr083('open_registration') || '|' || tests.fr083('close_registration') || '|' || tests.fr083('set_registration_close_date') || '|' || tests.fr083('place_registration'), 'integer|integer|integer|integer',
   '[data-model §3.2, §3.4] the window commands and place return the new version');
 select is(tests.fr083('register_child') || '|' || tests.fr083('withdraw_registration') || '|' || tests.fr083('remove_registration'), 'TABLE(registration_id uuid, replayed boolean)|void|void',
@@ -90,9 +90,9 @@ create function tests.lkkeys083(p_who text, p_code_expr text) returns text langu
   select tests.q_as(p_who, format($q$select coalesce(string_agg(e.key, ',' order by e.key), 'none') from app.registration_link(%s) t, jsonb_each(to_jsonb(t)) e where e.value <> 'null'::jsonb$q$, p_code_expr))
 $f$;
 select is(tests.lk083('olga', $$tests.reg_code('Chargers', 'Reg Fall')$$, 'rows'), '1', '[FR-004] an open link returns one row, to any signed-in adult (olga has no children and no role)');
-select is(tests.lkkeys083('olga', $$tests.reg_code('Chargers', 'Reg Fall')$$), 'age_as_of,close_date,divisions,end_date,org_name,season_id,season_name,sport,start_date,state',
+select is(tests.lkkeys083('olga', $$tests.reg_code('Chargers', 'Reg Fall')$$), 'age_as_of,card_payments,close_date,divisions,end_date,org_name,season_id,season_name,sport,start_date,state',
   '[FR-022] open: all ten columns set (Chargers has a close date), and they are the whole row');
-select is(tests.lkkeys083('olga', $$tests.reg_code('Mustangs', 'Reg Fall')$$), 'age_as_of,divisions,end_date,org_name,season_id,season_name,sport,start_date,state',
+select is(tests.lkkeys083('olga', $$tests.reg_code('Mustangs', 'Reg Fall')$$), 'age_as_of,card_payments,divisions,end_date,org_name,season_id,season_name,sport,start_date,state',
   '[FR-004] open with no close date: close_date is null (the app says "Registration is open until the season ends")');
 select is(tests.lkkeys083('olga', $$'doesnotexist00000000000'$$), 'state', '[FR-004] a code that matches nothing: state alone, every other column null, saying nothing about whether a season exists');
 select is(tests.lk083('olga', $$'doesnotexist00000000000'$$, 'state') || '/' || tests.lk083('olga', $$'x'$$, 'state') || '/' || tests.lk083('olga', $$null$$, 'state'), 'invalid/invalid/invalid',

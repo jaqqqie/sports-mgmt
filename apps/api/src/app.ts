@@ -17,6 +17,7 @@ import { childScheduleRoutes } from "./routes/child-schedule.js";
 import { childrenRoutes } from "./routes/children.js";
 import { coachRoutes } from "./routes/coach.js";
 import { familyRoutes } from "./routes/family.js";
+import { feesRoutes } from "./routes/fees.js";
 import { guardiansRoutes } from "./routes/guardians.js";
 import { healthRoutes } from "./routes/health.js";
 import { invitesRoutes } from "./routes/invites.js";
@@ -31,6 +32,7 @@ import { rosterRoutes } from "./routes/rosters.js";
 import { scheduleRoutes } from "./routes/schedules.js";
 import { seasonsRoutes } from "./routes/seasons.js";
 import { staffRoutes } from "./routes/staff.js";
+import { stripeRoutes } from "./routes/stripe.js";
 import { teamScheduleRoutes } from "./routes/team-schedule.js";
 import { teamsRoutes } from "./routes/teams.js";
 
@@ -48,6 +50,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
 
   app.route("/", healthRoutes(deps));
   app.route("/", linksRoutes(deps));
+  // 013: Stripe's webhooks and return pages, outside auth, rate limit and the profile gate (contracts/api.md §1.3).
+  app.route("/", stripeRoutes(deps));
 
   const v1 = new Hono<AppEnv>();
   v1.use("*", auth(deps));
@@ -77,6 +81,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   v1.route("/", chatRoutes(deps));
   v1.route("/", chatReportRoutes(deps));
   v1.route("/", chatLiveRoutes(deps));
+  v1.route("/", feesRoutes(deps));
   app.route("/v1", v1);
 
   return app;

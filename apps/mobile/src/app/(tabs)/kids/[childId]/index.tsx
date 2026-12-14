@@ -1,7 +1,15 @@
 import type { ChildDetail } from "@sm/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Stack, useFocusEffect, useRouter, useScrollToTop } from "expo-router";
-import { type ComponentRef, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ComponentRef,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { type ScrollView, View } from "react-native";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { api } from "@/api/client";
@@ -19,6 +27,7 @@ import { LoadError } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
 import { GuardianList } from "@/features/guardians/GuardianList";
 import { useOriginBack } from "@/features/notices/useOriginBack";
+import { takePayAfterRegister } from "@/features/registration/payAfterRegister";
 import { SeasonsCard } from "@/features/registration/SeasonsCard";
 import { useChildRegistrations } from "@/features/registration/useRegistrationQueries";
 import { SEASONS } from "@/features/registration/wording";
@@ -41,16 +50,43 @@ function Profile({ child }: { child: ChildDetail }) {
   const moreRef = useRef<ComponentRef<typeof Button>>(null);
   // Back from a page opened here focuses the control that opened it; pages that don't remember one leave focus alone (001 FR-031).
   const noFallback = useRef<unknown>(null);
-  const remember = useReturnFocus(noFallback as RefObject<unknown>);
+  // 013: back from the pay step opened by Register (no opener to remember) focuses the after-Register card.
+  const returnTarget = useMemo(
+    () => ({
+      get current() {
+        return bannerRef.current ?? noFallback.current;
+      },
+    }),
+    [],
+  );
+  const remember = useReturnFocus(returnTarget as RefObject<unknown>);
   const go: Go = (opener, href) => {
     remember(opener);
     router.push(href as never);
   };
+  /** 013: the row's Pay opens the pay step (the blur ends the confirmation line, as for any page opened from here). */
+  const openPay = (opener: RefObject<unknown>, registrationId: string) => {
+    remember(opener);
+    router.push({
+      pathname: "/(tabs)/kids/[childId]/pay",
+      params: { childId: child.id, registrationId, from: "child" },
+    });
+  };
   // 009: right after Register the page opens with `registered=<id>`: the confirmation line (from the child's registrations, matched by
   // id) is shown and takes focus when it arrives. It is shown for this visit only: leaving the page drops it.
+  // Blur ends it (009), except the blur by the pay step Register pushes (013: Pay later returns to it, focused; `payAfterRegister`).
   const registeredParam = useStringParam("registered");
   const [bannerFor, setBannerFor] = useState(registeredParam);
-  useFocusEffect(useCallback(() => () => setBannerFor(""), []));
+  const shownFor = useRef(bannerFor);
+  shownFor.current = bannerFor;
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        if (!takePayAfterRegister(shownFor.current)) setBannerFor("");
+      },
+      [],
+    ),
+  );
   const registrations = useChildRegistrations(child.id);
   const confirmed =
     bannerFor === "" ? undefined : registrations.data?.items.find((i) => i.id === bannerFor);
@@ -115,6 +151,7 @@ function Profile({ child }: { child: ChildDetail }) {
           schedules.data?.items.find((x) => x.registrationId === registrationId)?.team.id
         }
         openSchedule={go}
+        openPay={openPay}
       />
 
       <View style={styles.section}>

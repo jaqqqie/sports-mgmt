@@ -194,6 +194,8 @@ async function startApi(stack: StackEnv): Promise<{ proc: ChildProcess; ownerUrl
       ANDROID_PACKAGE: BUNDLE_ID,
       ANDROID_SHA256_FINGERPRINTS: "00:11:22",
       PUSH_SENDER: "fake",
+      STRIPE_MODE: "fake",
+      STRIPE_RETURN_BASE_URL: API_BASE,
     },
   });
   for (let i = 0; i < 60; i++) {

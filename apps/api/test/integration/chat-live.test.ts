@@ -105,6 +105,7 @@ async function startLiveServer(): Promise<void> {
     logWrite,
     logger,
     chatLive,
+    payments: null,
   });
   const wss = new WebSocketServer({ noServer: true });
   const server = await new Promise<ReturnType<typeof serve>>((resolve) => {

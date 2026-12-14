@@ -171,6 +171,7 @@ const guardianApi = () =>
               registeredAt: "2027-06-01T15:00:00.000Z",
               seasonStartDate: "2027-08-03",
               can: { withdraw: true },
+              fee: null,
               team: { name: "3rd–4th Navy", staffGroups: [] },
             },
           ] as never,

@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { redirectSystemPath } from "@/app/+native-intent";
 
+// 013: +native-intent imports the payment sheet, which holds the Stripe SDK (no native module in jest).
+jest.mock("@/features/fees/paymentSheet", () => require("../mocks/paymentSheet"));
 jest.mock("@/auth/supabase", () => ({
   getAuth: () => {
     throw new Error("auth must not be touched");

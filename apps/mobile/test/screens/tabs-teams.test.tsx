@@ -83,12 +83,17 @@ describe("[FR-019] the Teams tab", () => {
     expect(["home", "schedule", "kids"].every(shown)).toBe(true);
   });
 
-  it("hidden until me has loaded", async () => {
+  it("hidden until me has loaded (013 nav-01: the button only, so a cold-start link into Manage keeps its route)", async () => {
     captured.length = 0;
     const api = newApi({ me: coachMe(2) });
     api.setOffline(true);
     await renderApp(<TabsLayout />, { api });
-    expect(tab("admin")?.options.href).toBeNull();
+    const options = (tab("admin")?.options ?? {}) as {
+      href?: unknown;
+      tabBarButton?: (p: object) => unknown;
+    };
+    expect(options.href).toBeUndefined();
+    expect(options.tabBarButton?.({})).toBeNull();
   });
 
   it("appears on the next load when the caller is assigned a team (no restart)", async () => {

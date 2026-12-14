@@ -1,6 +1,7 @@
 import { DIVISION_BASES, SCHOOL_GRADES, SHARING_WORDING_VERSION, SPORTS } from "@sm/domain";
 import { z } from "zod";
 import { ChangedBy, IsoDate, IsoDateTime, Uuid } from "./common.js";
+import { ChildRegistrationFee, LinkFee } from "./fees.js";
 
 /**
  * Registration (009, contracts/api.md). Imports only `common.ts`: `seasons.ts` imports this file for
@@ -65,6 +66,8 @@ export const RegistrationLinkPage = z.discriminatedUnion("state", [
     divisions: z.array(RegistrationDivision).min(1),
     /** My active children, by first name, last name, id. [] when I have none. */
     children: z.array(LinkChild),
+    /** 013: null = no fee set. */
+    fee: LinkFee.nullable(),
   }),
 ]);
 export type RegistrationLinkPage = z.infer<typeof RegistrationLinkPage>;
@@ -112,6 +115,8 @@ export const ChildRegistration = z.object({
   can: z.object({ withdraw: z.boolean() }),
   /** 010: null = on no team. */
   team: ChildTeam.nullable(),
+  /** 013: null = no fee and no payment. */
+  fee: ChildRegistrationFee.nullable(),
 });
 export type ChildRegistration = z.infer<typeof ChildRegistration>;
 export const ChildRegistrationsResponse = z.object({ items: z.array(ChildRegistration) }); // newest season first
