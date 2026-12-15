@@ -2,7 +2,7 @@
  * [US1-AS1..AS6, AS19, AS21, Changed after approval 8 and 9, L10, M11] The Fees card on the season page
  * (`@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/index`, params `{ orgId, seasonId }`), reading `GET …/fees` (`SeasonFees`), shown to holders of `fees.read`
  * (`OrgDetail.permissions`); its buttons follow `can.*`.
- * Wording (contracts/api.md §7): heading `Fees`; not connected `To take card payments, connect <Org> to Stripe. Stripe pays families' money straight to your bank.` +
+ * Wording (contracts/api.md §7): heading `Fees`; not connected `To take card payments, connect <Org> to Stripe. Stripe pays families' money straight to your bank. Stripe will ask you to sign in, or to create a Stripe account for <Org>.` +
  * `Connect Stripe` (with `Set fee` also offered: AS-1, AS-6); needs details `Stripe needs more details` + `Finish Stripe setup`; connected `Connected`; with a fee `$150`,
  * `41 of 58 paid`, `Who has paid`, `Change fee` (`Set fee` without one); server off (`can.connect` false and not connected) `Card payments aren't set up on this server.`.
  * Stripe closing or rejecting the account arrives as `stripe: "not_connected"`: the first-time card again (M11).
@@ -36,7 +36,7 @@ const withCard = (card: Record<string, unknown>) => ({
   season: exampleSeason({ card }),
 });
 const FIRST_TIME =
-  "To take card payments, connect Boerne Youth Chargers to Stripe. Stripe pays families' money straight to your bank.";
+  "To take card payments, connect Boerne Youth Chargers to Stripe. Stripe pays families' money straight to your bank. Stripe will ask you to sign in, or to create a Stripe account for Boerne Youth Chargers.";
 
 describe("[US1-AS1, L10] first time: Stripe never connected", () => {
   it("shows the Fees card with the Connect Stripe sentence, `Connect Stripe`, and also `Set fee`", async () => {

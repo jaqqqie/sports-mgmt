@@ -18,7 +18,7 @@ export const spokenMoney = (cents: number): string => {
 export const FEES_CARD = {
   heading: "Fees",
   notConnected: (org: string): string =>
-    `To take card payments, connect ${org} to Stripe. Stripe pays families' money straight to your bank.`,
+    `To take card payments, connect ${org} to Stripe. Stripe pays families' money straight to your bank. Stripe will ask you to sign in, or to create a Stripe account for ${org}.`,
   connect: "Connect Stripe",
   needsDetails: "Stripe needs more details",
   finish: "Finish Stripe setup",

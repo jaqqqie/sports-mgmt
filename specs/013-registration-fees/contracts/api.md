@@ -289,7 +289,7 @@ No notice, push payload or `ActivityItem` (the child's Activity) changes: fee au
 
 ### 2.2 Webhook snapshot (API → `app.stripe_payment_apply`)
 
-Built in `apps/api/src/payments/webhooks.ts` from the re-fetched PaymentIntent (`expand: ["latest_charge"]`) and `refunds.list({ payment_intent })` on the connected account (research S5; the refund list's shape **[PENDING SPIKE]**):
+Built in `apps/api/src/payments/webhooks.ts` from the re-fetched PaymentIntent (`expand: ["latest_charge"]`) and `refunds.list({ payment_intent })` on the connected account (research S5; the refund list's shape confirmed by the spike, 2026-12-15):
 
 ```ts
 export interface PaymentSnapshot {
@@ -330,12 +330,12 @@ export interface AccountsEvent { id: string; type: string; accountId: string | n
 ```
 
 `stripe-gateway.ts` (stripe-node 23.3.0, API version `2026-11-18.endive`):
-- `createAccount`: `stripe.v2.core.accounts.create({ display_name: orgName, dashboard: "full", identity: { country: "us" }, configuration: { merchant: { capabilities: { card_payments: { requested: true } } } }, defaults: { currency: "usd", responsibilities: { fees_collector: "stripe", losses_collector: "stripe" } }, metadata: { sm_org: orgId }, include: ["configuration.merchant", "requirements"] }, { idempotencyKey })`. Whether `identity.entity_type` must be sent: **[PENDING SPIKE]**.
+- `createAccount`: `stripe.v2.core.accounts.create({ display_name: orgName, dashboard: "full", identity: { country: "us" }, configuration: { merchant: { capabilities: { card_payments: { requested: true } } } }, defaults: { currency: "usd", responsibilities: { fees_collector: "stripe", losses_collector: "stripe" } }, metadata: { sm_org: orgId }, include: ["configuration.merchant", "requirements"] }, { idempotencyKey })`. `identity.entity_type` is not sent: the org chooses it in onboarding (confirmed by the spike, 2026-12-15).
 - `createAccountLink`: `stripe.v2.core.accountLinks.create({ account, use_case: { type: "account_onboarding", account_onboarding: { configurations: ["merchant"], return_url, refresh_url } } })`.
-- `retrieveAccount`: `stripe.v2.core.accounts.retrieve(id, { include: ["configuration.merchant", "requirements"] })`; `cardPaymentsStatus` from `configuration.merchant.capabilities.card_payments.status` (absent → `inactive`; 404 or closed → `closed`); `detailsSubmitted` from the field the spike names **[PENDING SPIKE]**.
-- `createPaymentIntent`: `stripe.paymentIntents.create({ amount, currency: "usd", automatic_payment_methods: { enabled: true }, description, metadata: { sm_payment: paymentRef } }, { stripeAccount: accountId, idempotencyKey })` (the per-request `stripeAccount` option **[PENDING SPIKE]**). **Nothing else**: no `application_fee_amount`, `customer`, `receipt_email`, `statement_descriptor`, `shipping`, or child data (FR-001, FR-003).
-- `verifyPaymentsEvent`: `stripe.webhooks.constructEvent(raw, sig, STRIPE_WEBHOOK_SECRET)`; `account` from `event.account` **[PENDING SPIKE]**; when it is null, the handler passes null and `app.stripe_payment_begin` uses the `card_payment` row's own `stripe_account_id`, found by PaymentIntent id, and returns it so the re-fetch is made on that account (L3, T131).
-- `verifyAccountsEvent`: the thin-event parser with `STRIPE_ACCOUNTS_WEBHOOK_SECRET` (method name **[PENDING SPIKE]**); `accountId` from `related_object.id`.
+- `retrieveAccount`: `stripe.v2.core.accounts.retrieve(id, { include: ["configuration.merchant", "requirements"] })`; `cardPaymentsStatus` from `configuration.merchant.capabilities.card_payments.status` (absent → `inactive`; 404 or closed → `closed`); `detailsSubmitted` is `true` (Q4's fallback: no v2 field was confirmed, research S2).
+- `createPaymentIntent`: `stripe.paymentIntents.create({ amount, currency: "usd", automatic_payment_methods: { enabled: true }, description, metadata: { sm_payment: paymentRef } }, { stripeAccount: accountId, idempotencyKey })` (the per-request `stripeAccount` option, confirmed by the spike, 2026-12-15). **Nothing else**: no `application_fee_amount`, `customer`, `receipt_email`, `statement_descriptor`, `shipping`, or child data (FR-001, FR-003).
+- `verifyPaymentsEvent`: `stripe.webhooks.constructEvent(raw, sig, STRIPE_WEBHOOK_SECRET)`; `account` from `event.account` (confirmed by the spike, 2026-12-15); when it is null, the handler passes null and `app.stripe_payment_begin` uses the `card_payment` row's own `stripe_account_id`, found by PaymentIntent id, and returns it so the re-fetch is made on that account (L3, T131).
+- `verifyAccountsEvent`: the thin-event parser with `STRIPE_ACCOUNTS_WEBHOOK_SECRET` (`parseEventNotification`, confirmed by the spike, 2026-12-15); `accountId` from `related_object.id`.
 
 `fake-gateway.ts`: the same interface in memory; ids `acct_fake_<n>`, `pi_fake_<n>`, client secrets `pi_fake_<n>_secret_<random>`; `deliver(event)` signs with `Stripe.webhooks.generateTestHeaderString({ payload, secret })` and posts it to the app (a `fetch` function injected after `createApp`). Test controls: `setAccountState`, `succeed(piId)`, `fail(piId)`, `refund(piId, cents)`, `requests` (every call with its arguments, for SC-003 assertions in integration tests).
 
@@ -422,7 +422,7 @@ Child page row (FR-010): labels "Paid" (tone `neutral`), "Unpaid" (`warning`), "
 
 Fees card (A1):
 - heading "Fees"
-- not connected: "To take card payments, connect {Org} to Stripe. Stripe pays families' money straight to your bank." + "Connect Stripe"
+- not connected: "To take card payments, connect {Org} to Stripe. Stripe pays families' money straight to your bank. Stripe will ask you to sign in, or to create a Stripe account for {Org}." + "Connect Stripe" (sentence 3 added after the 2026-12-15 spike: the hosted onboarding opens on a Stripe sign-in screen)
 - needs details: "Stripe needs more details" + "Finish Stripe setup"
 - connected: "Connected"
 - fee: "{amount}" + "{n} of {m} paid" + "Who has paid"; buttons "Set fee" / "Change fee"

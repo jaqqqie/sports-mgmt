@@ -25,7 +25,7 @@ tags: [fees]
 - assertVisible:
     id: fees-heading
     text: "Fees"
-- assertVisible: "To take card payments, connect Boerne Youth Chargers to Stripe\\. Stripe pays families.{1,2} money straight to your bank\\."
+- assertVisible: "To take card payments, connect Boerne Youth Chargers to Stripe\\. Stripe pays families.{1,2} money straight to your bank\\. Stripe will ask you to sign in, or to create a Stripe account for Boerne Youth Chargers\\."
 - assertVisible:
     id: fees-connect
 - assertVisible:
