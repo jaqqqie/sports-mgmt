@@ -4,6 +4,13 @@
 !.env.example
 *.pem
 *.key
+# Apple and Android signing (TestFlight / Play): keys, certificates, profiles, keystores
+*.p8
+*.p12
+*.pfx
+*.mobileprovision
+*.keystore
+*.jks
 
 # Claude Code local state
 .claude/settings.local.json
