@@ -73,7 +73,7 @@ The composite foreign keys of `card_payment` and `fee_mark` reference the **exis
 | `organization_id` | uuid | primary key, FK `app.organization (id)` on delete restrict |
 | `stripe_account_id` | text not null unique | `check (stripe_account_id ~ '^acct_[A-Za-z0-9]{1,64}$')` |
 | `card_payments_status` | text not null default `'pending'` | `check (card_payments_status in ('active','pending','restricted','unsupported','inactive','closed'))`; Stripe's `configuration.merchant.capabilities.card_payments.status`, `inactive` when the capability is absent, `closed` after `v2.core.account.closed`, a 404 on retrieve, or an account Stripe rejected (M11: the Fees card then offers **Connect Stripe** again, and connecting replaces this row) |
-| `details_submitted` | boolean not null default false | whether the org got past the start of onboarding (field **[PENDING SPIKE]**, research S2) |
+| `details_submitted` | boolean not null default false | whether the org got past the start of onboarding (no v2 field confirmed; Q4's fallback sets it true, research S2) |
 | `connected_by_adult_id` | uuid not null | FK `app.adult (id)`; the admin who connected the current account |
 | `connected_at` | timestamptz not null default now() | |
 | `status_synced_at` | timestamptz | last time Stripe's state was stored |

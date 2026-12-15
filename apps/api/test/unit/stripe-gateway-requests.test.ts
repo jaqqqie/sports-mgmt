@@ -278,9 +278,11 @@ describe("[FR-004, Principle IX] account creation and onboarding", () => {
       account: ACCT,
       use_case: {
         type: "account_onboarding",
-        account_onboarding: { configurations: ["merchant"], return_url: ret, refresh_url: refresh },
+        account_onboarding: { return_url: ret, refresh_url: refresh },
       },
     });
+    // Stripe rejects `configurations` here ("Unknown field", spike 2026-12-15): it must not be sent.
+    expect(JSON.stringify(call.json)).not.toContain("configurations");
   });
 
   it("retrieveAccount reads the merchant configuration and answers the card-payments status", async () => {

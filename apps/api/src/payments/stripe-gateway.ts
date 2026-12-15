@@ -55,7 +55,7 @@ export class StripeGateway implements PaymentsGateway {
       {
         display_name: input.orgName,
         dashboard: "full",
-        // [PENDING SPIKE] S1: whether `identity.entity_type` must be sent here instead of chosen in onboarding.
+        // No `entity_type`: the org chooses it in onboarding (spike 2026-12-15, ADR 0024).
         identity: { country: "us" },
         configuration: {
           merchant: { capabilities: { card_payments: { requested: true } } },
@@ -84,9 +84,6 @@ export class StripeGateway implements PaymentsGateway {
         account_onboarding: {
           return_url: returnUrl,
           refresh_url: refreshUrl,
-          // contracts/api.md §3 asks for the merchant configuration only. stripe-node 23.3.0's types don't list
-          // `configurations` yet, so it is spread in rather than named. [PENDING SPIKE] S2: confirm it against the live API.
-          ...{ configurations: ["merchant"] },
         },
       },
     });
@@ -105,8 +102,9 @@ export class StripeGateway implements PaymentsGateway {
         return { accountId, cardPaymentsStatus: "closed", detailsSubmitted: false };
       throw err;
     }
-    // [PENDING SPIKE] S2/Q4: no v2 field is known to say "never started", so details count as submitted
-    // (plan Q4 fallback: the Fees card says "Stripe needs more details" for an unfinished account).
+    // No v2 field is confirmed to say "never started", so details count as submitted (plan Q4 fallback: the Fees card
+    // says "Stripe needs more details" for an unfinished account). Spike 2026-12-15: a fresh account has
+    // `identity.entity_type: null` and no ToS date; untested on a half-finished signup (ADR 0024).
     const detailsSubmitted = true;
     if (account.closed === true)
       return { accountId, cardPaymentsStatus: "closed", detailsSubmitted };
@@ -125,7 +123,7 @@ export class StripeGateway implements PaymentsGateway {
   }
 
   async createPaymentIntent(input: CreatePaymentIntentInput): Promise<PaymentIntentRef> {
-    // [PENDING SPIKE] S3: the per-request `stripeAccount` option.
+    // A direct charge: the per-request `stripeAccount` option (spike 2026-12-15).
     const pi = await this.stripe.paymentIntents.create(
       {
         amount: input.amountCents,
@@ -160,7 +158,7 @@ export class StripeGateway implements PaymentsGateway {
       { expand: ["latest_charge"] },
       { stripeAccount: accountId },
     );
-    // [PENDING SPIKE] S5: the refund list's shape and whether `amount_refunded` counts pending refunds.
+    // Refunds come newest first with amount, status and `created` (unix seconds); a pending refund wasn't seen in test mode (spike 2026-12-15).
     const refunds = await this.stripe.refunds.list(
       { payment_intent: paymentIntentId, limit: 100 },
       { stripeAccount: accountId },
@@ -178,7 +176,7 @@ export class StripeGateway implements PaymentsGateway {
     return {
       id: event.id,
       type: event.type,
-      // [PENDING SPIKE] S4a: whether the top-level `account` carries the connected account id.
+      // The top-level `account` carries the connected account id (spike 2026-12-15).
       account: event.account ?? null,
       paymentIntentId: paymentIntentIdOfEvent(event.type, event.data.object),
     };
@@ -186,7 +184,7 @@ export class StripeGateway implements PaymentsGateway {
 
   verifyAccountsEvent(rawBody: string, signature: string | undefined): AccountsEvent {
     try {
-      // [PENDING SPIKE] S4b: the thin-event parser's name.
+      // `parseEventNotification` parses the thin v2 events (spike 2026-12-15).
       const event = this.stripe.parseEventNotification(
         rawBody,
         signature ?? "",

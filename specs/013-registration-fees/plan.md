@@ -2,7 +2,7 @@
 
 **Branch**: `013-registration-fees` (from `main` at 56b924b) | **Date**: 2026-12-13 | **Spec**: [spec.md](spec.md) (approved 2026-12-13)
 
-**Status**: Plan gate passed by recommendation (owner's rule, spec Status; Q1–Q4 below). The test-mode spike (a real test payment and webhook) runs as soon as the owner's Stripe test keys exist. Every claim still marked **[PENDING SPIKE]** is settled in tasks T080 (stage 5), and each has its written fallback here or in research (L6).
+**Status**: Plan gate passed by recommendation (owner's rule, spec Status; Q1–Q4 below). The test-mode spike (a real test payment and webhook) runs as soon as the owner's Stripe test keys exist. The spike ran on 2026-12-15 (T080; ADR 0024 "Spike results"): it confirmed the design and corrected one call (the account link's `configurations` field); claims only the app on a device can show stay open in release blocker 37(e).
 
 **Artifacts**:
 - [research.md](research.md): code facts F1–F20 (read in the migrations and source at 56b924b; no database was started), Stripe facts S1–S8 (docs, 2026-12-13), decisions R1–R21.
@@ -74,7 +74,7 @@ No requirement in the spec was found unbuildable. Readings taken here (see "Spec
 **Primary Dependencies** (new):
 - API: `stripe` 23.3.0 (API version `2026-11-18.endive`).
 - App:
-  - `@stripe/stripe-react-native` via `npx expo install` (SDK 58 pins 0.81.0; 0.87.0 if 0.81.0 won't build on RN 0.88: **[PENDING SPIKE]**), with its config plugin `["@stripe/stripe-react-native", { merchantIdentifier: process.env.APPLE_MERCHANT_ID, enableGooglePay: true }]`. `APPLE_MERCHANT_ID` is a non-secret build-time variable read in `app.config.ts`; builds without it (development, e2e, CI) have no Apple Pay and a card-only sheet; the real id is release blocker 37(c) (research R22, L9);
+  - `@stripe/stripe-react-native` via `npx expo install` (SDK 58 pins 0.81.0; 0.81.0 built on RN 0.88, T004), with its config plugin `["@stripe/stripe-react-native", { merchantIdentifier: process.env.APPLE_MERCHANT_ID, enableGooglePay: true }]`. `APPLE_MERCHANT_ID` is a non-secret build-time variable read in `app.config.ts`; builds without it (development, e2e, CI) have no Apple Pay and a card-only sheet; the real id is release blocker 37(c) (research R22, L9);
   - `expo-web-browser ~58.1.0`.
 - Both are native: the development and e2e builds are rebuilt (`build-ios.sh` re-runs prebuild when `app.config.ts`, `package.json` or the lockfile changes).
 - `no-tracking-sdks.sh` doesn't list either.
@@ -279,7 +279,7 @@ Existing flows that touch changed screens (stage 3 confirms; run with `--flows` 
 | pay-start, idempotent replay, refusals | the real Payment Sheet: `4242…`, a decline, 3-D Secure (the return URL keeps the pay step on top) |
 | marks, undo, refunds as the fake reports them | Dashboard refunds (full, partial), refund state from a real charge |
 | the `stripe_return` link | SC-006: the charge is on the connected account for exactly the fee, no application fee; SC-001 timed on a phone |
-| — | Apple Pay: on a real device only (simulator support **[PENDING SPIKE]**); otherwise release blocker 37(c) |
+| — | Apple Pay: on a real device only (simulator support open until the in-app smoke test (T123, release blocker 37(e))); otherwise release blocker 37(c) |
 
 ## Selection areas (ADR 0012)
 

@@ -31,12 +31,12 @@ STRIPE_MODE=stripe
 STRIPE_SECRET_KEY=sk_test_…
 STRIPE_PUBLISHABLE_KEY=pk_test_…
 STRIPE_WEBHOOK_SECRET=whsec_…            # from `stripe listen` (payments, connected accounts)
-STRIPE_ACCOUNTS_WEBHOOK_SECRET=whsec_…   # from `stripe listen` for thin events ([PENDING SPIKE]: may be the same secret)
-STRIPE_RETURN_BASE_URL=http://127.0.0.1:8787   # test mode only ([PENDING SPIKE]: whether http is accepted)
+STRIPE_ACCOUNTS_WEBHOOK_SECRET=whsec_…   # from `stripe listen` for thin events (one `stripe listen` session gives both forwards the same secret)
+STRIPE_RETURN_BASE_URL=http://127.0.0.1:8787   # test mode only (Stripe accepts http here in test mode only)
 ```
 
 1. In the env snippet's terminal, before its exports: `[ -f .env ] && { set -a; . ./.env; set +a; }` (prints nothing). Check without printing values: `for v in STRIPE_MODE STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY STRIPE_WEBHOOK_SECRET STRIPE_ACCOUNTS_WEBHOOK_SECRET; do [ -n "${!v}" ] && echo "$v set" || echo "$v missing"; done`.
-2. Forward webhooks (Stripe CLI, logged in to the sandbox), each in its own terminal (exact flags **[PENDING SPIKE]**):
+2. Forward webhooks (Stripe CLI, logged in to the sandbox), each in its own terminal (flags as run by the spike, 2026-12-15):
    - `stripe listen --forward-connect-to http://127.0.0.1:8787/stripe/webhooks/payments --events payment_intent.succeeded,payment_intent.payment_failed,charge.refunded,refund.updated,refund.failed`
    - `stripe listen --forward-thin-to http://127.0.0.1:8787/stripe/webhooks/accounts --thin-events 'v2.core.account[configuration.merchant].capability_status_updated,v2.core.account[requirements].updated,v2.core.account.updated,v2.core.account.closed'`
 3. `pnpm --filter @sm/api dev`; the app as a development build on the simulator or a phone (`pnpm --filter @sm/mobile ios`; the Stripe SDK needs a rebuild after install).
