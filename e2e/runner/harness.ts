@@ -112,7 +112,11 @@ export class Harness {
    * ("you can only request this after N seconds"). What the limit does hit is the phone's own `signInWithOtp` for
    * the same address within 60 s of a harness `generateLink`.
    */
+  /** Milliseconds to wait before each new session. 0 locally; the hosted seed sets it so hosted gotrue's token-verification limit (30 per 5 min per IP) isn't hit. */
+  paceMs = 0;
+
   async newSession(email: string): Promise<{ userId: string; accessToken: string }> {
+    if (this.paceMs > 0) await new Promise((r) => setTimeout(r, this.paceMs));
     for (let attempt = 0; ; attempt++) {
       const link = await this.admin.auth.admin.generateLink({ type: "magiclink", email });
       const hash = link.data?.properties?.hashed_token;
@@ -124,6 +128,10 @@ export class Harness {
       if (link.error || !hash) throw new Error("generateLink failed");
       const anon = createClient(this.stack.apiUrl, this.stack.publishableKey, authOptions);
       const v = await anon.auth.verifyOtp({ token_hash: hash, type: "email" });
+      if (v.error?.status === 429 && attempt < 3) {
+        await new Promise((r) => setTimeout(r, 62000));
+        continue;
+      }
       if (v.error || !v.data.session) throw new Error("verifyOtp failed");
       return { userId: v.data.session.user.id, accessToken: v.data.session.access_token };
     }

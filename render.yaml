@@ -1,0 +1,73 @@
+# Render Blueprint for the STAGING API (docs/staging.md). One always-on web service built from ./Dockerfile.
+# Nothing secret lives here: every value that differs per owner or is secret is `sync: false`, so Render asks for it in
+# the dashboard on first sync. deploy/staging/api.env.example lists the same names with a comment on each.
+# Until this branch is merged, change `branch` below to staging-beta; after the merge it stays `main` and every merge redeploys.
+services:
+  - type: web
+    name: sideline360-staging-api # the host becomes https://<this name>.onrender.com; if the name is taken Render adds a suffix, so use the host Render shows
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter # always on, about $7 a month; the free plan sleeps after 15 minutes and wakes slowly (chat and sweeps need it awake)
+    region: ohio # the closest US-east region to the Supabase project (East US)
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /healthz
+    envVars:
+      # Fixed values (not secret)
+      - key: NODE_ENV
+        value: production
+      - key: DEPLOY_ENV
+        value: staging # allows Stripe TEST keys and no push; every other production rule stays on (apps/api/src/config.ts)
+      - key: PORT
+        value: "8787" # Render would inject 10000; the Dockerfile and the health check expect 8787
+      - key: LOG_LEVEL
+        value: info
+      - key: LINKS_FORM
+        value: https
+      - key: APP_SCHEME
+        value: sportsmgmt
+      - key: APP_DISPLAY_NAME
+        value: Sideline360 Beta
+      - key: MFA_TOTP_ISSUER
+        value: Sideline360 Beta
+      - key: IOS_BUNDLE_ID
+        value: com.sideline360.app.beta
+      - key: ANDROID_PACKAGE # iOS-only beta: a placeholder the config requires
+        value: com.sideline360.app.beta
+      - key: ANDROID_SHA256_FINGERPRINTS # placeholder, same reason
+        value: "00:11:22"
+      - key: PUSH_SENDER
+        value: fake # no APNs on the beta Apple account; nothing is sent
+      - key: STRIPE_MODE
+        value: stripe # TEST keys only on staging; the API refuses live keys here
+      - key: TRUST_PROXY_HOPS
+        value: "1" # one proxy in front; unverified on Render, see docs/staging.md "Not verified"
+      # Owner fills these in the Render dashboard
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_LISTEN_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: APPLE_TEAM_ID
+        sync: false
+      - key: LINKS_HOST
+        sync: false
+      - key: WEBAUTHN_RP_ID
+        sync: false
+      - key: WEBAUTHN_RP_ORIGINS
+        sync: false
+      - key: STRIPE_RETURN_BASE_URL
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_PUBLISHABLE_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_ACCOUNTS_WEBHOOK_SECRET
+        sync: false

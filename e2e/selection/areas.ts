@@ -112,6 +112,16 @@ export const RULES: Rule[] = [
   ),
   ...rules(
     "none",
+    "staging deploy files (docs/staging.md): the API image, its Render Blueprint, the hosted-database scripts, the EAS profiles. They change no screen and no flow",
+    "Dockerfile",
+    ".dockerignore",
+    "render.yaml",
+    "deploy/**",
+    "scripts/staging/**",
+    "apps/mobile/eas.json",
+  ),
+  ...rules(
+    "none",
     "lint, format, ignore and env-example files",
     "biome.json",
     ".gitignore",

@@ -29,9 +29,10 @@ export type EnableResult =
   | { ok: true }
   | { ok: false; reason: "denied" | "unavailable" | "failed" };
 
-/** A `personal` build (free developer team, plan D4) has no push entitlement: it never asks for a token. */
+/** A `personal` build (free developer team, plan D4) or a `beta` build (an Apple account with no APNs key) has no push entitlement: it never asks for a token. */
 export function isPushAvailable(): boolean {
-  return Constants.expoConfig?.extra?.appVariant !== "personal";
+  const variant = Constants.expoConfig?.extra?.appVariant;
+  return variant !== "personal" && variant !== "beta";
 }
 
 export async function isPushEnabled(): Promise<boolean> {

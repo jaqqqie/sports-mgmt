@@ -10,6 +10,9 @@ const url = z.string().refine((v) => URL.canParse(v));
 
 const Env = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  // `staging` (docs/staging.md): a hosted, production-built stack that runs on Stripe TEST keys and no push. Only meaningful with
+  // NODE_ENV=production; it narrows two production rules (below) and relaxes nothing else.
+  DEPLOY_ENV: z.enum(["staging"]).optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(8787),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   DATABASE_URL: url,
@@ -43,6 +46,8 @@ const Env = z.object({
 
 export interface Config {
   nodeEnv: "development" | "test" | "production";
+  /** `staging`: production rules hold except the two named in `loadConfig`. Unset everywhere else. */
+  deployEnv: "staging" | undefined;
   port: number;
   logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
   databaseUrl: string;
@@ -112,11 +117,13 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   }
   const e = parsed.data;
 
+  const staging = e.NODE_ENV === "production" && e.DEPLOY_ENV === "staging";
   if (e.NODE_ENV === "production") {
-    if (e.PUSH_SENDER === "fake") problems.push("PUSH_SENDER=fake is not allowed in production");
+    if (e.PUSH_SENDER === "fake" && !staging)
+      problems.push("PUSH_SENDER=fake is not allowed in production");
     if (e.SUPABASE_JWT_SECRET !== undefined)
       problems.push("SUPABASE_JWT_SECRET (HS256 fallback) is not allowed in production");
-    if (e.PUSH_SENDER === "expo" && e.EXPO_ACCESS_TOKEN === undefined)
+    if (e.PUSH_SENDER === "expo" && e.EXPO_ACCESS_TOKEN === undefined && !staging)
       problems.push("EXPO_ACCESS_TOKEN is missing");
   }
   if (e.WEBAUTHN_RP_ID !== e.LINKS_HOST) problems.push("WEBAUTHN_RP_ID must equal LINKS_HOST");
@@ -158,17 +165,30 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     problems.push("STRIPE_PUBLISHABLE_KEY is invalid");
   if (e.NODE_ENV === "production" && e.STRIPE_MODE === "stripe") {
     // Production takes live keys only, and the two must agree: a live secret key with a test publishable key (or the
-    // reverse) would start payments the app can never finish.
-    if (e.STRIPE_PUBLISHABLE_KEY !== undefined && !e.STRIPE_PUBLISHABLE_KEY.startsWith("pk_live_"))
-      problems.push("STRIPE_PUBLISHABLE_KEY must be a live key in production");
-    if (e.STRIPE_SECRET_KEY !== undefined && !/^(sk|rk)_live_/.test(e.STRIPE_SECRET_KEY))
-      problems.push("STRIPE_SECRET_KEY must be a live key in production");
+    // reverse) would start payments the app can never finish. Staging is the mirror image: test keys only, so a staging
+    // deploy can never move real money.
+    const want = staging ? "test" : "live";
+    if (
+      e.STRIPE_PUBLISHABLE_KEY !== undefined &&
+      !e.STRIPE_PUBLISHABLE_KEY.startsWith(`pk_${want}_`)
+    )
+      problems.push(
+        `STRIPE_PUBLISHABLE_KEY must be a ${want} key in ${staging ? "staging" : "production"}`,
+      );
+    if (
+      e.STRIPE_SECRET_KEY !== undefined &&
+      !new RegExp(`^(sk|rk)_${want}_`).test(e.STRIPE_SECRET_KEY)
+    )
+      problems.push(
+        `STRIPE_SECRET_KEY must be a ${want} key in ${staging ? "staging" : "production"}`,
+      );
   }
   if (problems.length > 0) throw new ConfigError(problems);
   const fake = e.STRIPE_MODE === "fake";
 
   return {
     nodeEnv: e.NODE_ENV,
+    deployEnv: e.DEPLOY_ENV,
     port: e.PORT,
     logLevel: e.LOG_LEVEL,
     databaseUrl: e.DATABASE_URL,
