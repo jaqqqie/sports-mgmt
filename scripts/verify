@@ -145,6 +145,7 @@ static_checks() {
   local migs=(supabase/migrations/*.sql)
   if [[ ${#migs[@]} -gt 0 ]]; then scripts/checks/sql-static.sh "${migs[@]}"; fi
   scripts/checks/no-secrets-in-mobile.sh
+  scripts/checks/no-secret-values.sh   # no secret value or secret file is tracked (GitHub secret scanning is off)
   scripts/checks/no-tracking-sdks.sh
   scripts/checks/no-role-literals.sh   # roles are data: no role key/label in server or shared code (006 retro)
   scripts/checks/no-timestamptz-param.sh   # timestamps go to postgres.js as text, or microseconds are lost (011 retro)

@@ -44,7 +44,7 @@ Key commands (run from the repo root):
 
 ## Guardrails (enforced by `.claude/hooks/guard.sh`)
 
-Secret files (`.env*` except `.env.example`, `*.pem`, `*.key`) are unreadable to agents; a `.pem`/`.key` name in a command is blocked only when it is an existing file, a redirect target or a `$VAR/` path. Force-push, `reset --hard`, `clean -f`, `git stash`, discarding all changes, and `--no-verify` are blocked — ask the user. If a block is wrong, fix the hook (and add a case to `.claude/hooks/test-guard.sh`) rather than working around it.
+Secret files (`.env*` except `.env.example`, `*.pem`, `*.key`) are unreadable to agents; a `.pem`/`.key` name in a command is blocked only when it is an existing file, a redirect target or a `$VAR/` path. Force-push, `reset --hard`, `clean -f`, `git stash`, discarding all changes, and `--no-verify` are blocked — ask the user. If a block is wrong, fix the hook (and add a case to `.claude/hooks/test-guard.sh`) rather than working around it. Secrets never reach git: `scripts/checks/no-secret-values.sh` (in verify, and in the pre-commit hook `.githooks/pre-commit`, which `pnpm install` turns on) fails on a secret-shaped value or a secret file, tracked or staged; GitHub's secret scanning is off for this private repo.
 
 ## Git
 

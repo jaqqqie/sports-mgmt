@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Blocks a commit that stages a secret value or a secret file (scripts/checks/no-secret-values.sh).
+# Installed by `pnpm install` (root package.json "prepare" sets core.hooksPath to .githooks).
+exec "$(git rev-parse --show-toplevel)/scripts/checks/no-secret-values.sh" --staged

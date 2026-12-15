@@ -95,8 +95,9 @@ export const RULES: Rule[] = [
   ),
   ...rules(
     "none",
-    "verify's own checks and tooling",
+    "verify's own checks and tooling, and the git hooks that run them",
     "scripts/checks/**",
+    ".githooks/**",
     "scripts/lib/**",
     "scripts/tests/**",
     "e2e/selection/**",
