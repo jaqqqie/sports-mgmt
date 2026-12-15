@@ -23,4 +23,7 @@ function resolveE2eAlias(moduleName, variant) {
   return path.join(__dirname, "src", ...entry.dir, variant === "e2e" ? entry.e2e : entry.other);
 }
 
-module.exports = { resolveE2eAlias };
+/** Every swapped specifier, for the test that no source file reaches a swapped file any other way (013 retro). */
+const ALIASED = Object.keys(TABLE);
+
+module.exports = { resolveE2eAlias, ALIASED };

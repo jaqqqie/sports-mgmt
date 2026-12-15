@@ -6,8 +6,9 @@
   "scripts": {
     "e2e:ios": "tsx runner/run.ts",
     "e2e:validate": "tsx runner/validate.ts",
+    "seed:demo": "tsx runner/seed-demo.ts",
     "typecheck": "tsc --noEmit -p .",
-    "test:unit": "tsx --test test/validate.test.ts test/select.test.ts test/select-runs.test.ts test/selection/glob.test.ts test/selection/areas.test.ts test/selection/select.test.ts test/selection/git.test.ts test/selection/check.test.ts test/selection/plans.test.ts test/selection/verify-wiring.test.ts test/selection/imports.test.ts test/selection/flows.test.ts test/selection/integ.test.ts test/selection/integfiles.test.ts test/selection/integ-check.test.ts test/selection/integ-wiring.test.ts"
+    "test:unit": "tsx --test test/validate.test.ts test/fast-scrolls.test.ts test/select.test.ts test/select-runs.test.ts test/selection/glob.test.ts test/selection/areas.test.ts test/selection/select.test.ts test/selection/git.test.ts test/selection/check.test.ts test/selection/plans.test.ts test/selection/verify-wiring.test.ts test/selection/imports.test.ts test/selection/flows.test.ts test/selection/integ.test.ts test/selection/integfiles.test.ts test/selection/integ-check.test.ts test/selection/integ-wiring.test.ts"
   },
   "dependencies": {
     "@sm/mobile": "workspace:*",

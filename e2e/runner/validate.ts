@@ -1,11 +1,12 @@
 /**
  * Offline check of the flows against the runner's plans (no simulator, no stack): every flow has a PLAN, every
- * `runFlow: file:` exists, every `# RUNNER:` marker that needs a harness check has one, and the YAML front matter is
- * present. `pnpm --filter @sm/e2e e2e:validate`. The marker classification mirrors `classify()` in run.ts.
+ * `runFlow: file:` exists, every `# RUNNER:` marker that needs a harness check has one, the YAML front matter is
+ * present, and no new scroll step is faster than speed 50 (fast-scrolls.ts). `pnpm --filter @sm/e2e e2e:validate`. The marker classification mirrors `classify()` in run.ts.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { fastScrollProblem } from "./fast-scrolls.ts";
 import { planFor } from "./plans.ts";
 
 const FLOWS = join(dirname(fileURLToPath(import.meta.url)), "../flows");
@@ -175,12 +176,18 @@ function main(): void {
         fail(`${f}: ${rel} does not exist`);
     }
     for (const p of signInProblems(base, text)) fail(`${f}: ${p}`);
+    const fast = fastScrollProblem(f, text);
+    if (fast) fail(`${f}: ${fast}`);
     for (const id of unknownIds(text, literals))
       fail(`${f}: selects id "${id}", which no testID in apps/mobile/src renders`);
     const needed = markers(text).filter((m) => !m.seed && isApi(m.text)).length;
     const have = plan?.checks?.length ?? 0;
     if (needed !== have)
       fail(`${f}: ${needed} harness-check markers but ${have} checks in the plan`);
+  }
+  for (const f of readdirSync(join(FLOWS, "_lib")).filter((x) => x.endsWith(".yaml"))) {
+    const fast = fastScrollProblem(`_lib/${f}`, readFileSync(join(FLOWS, "_lib", f), "utf8"));
+    if (fast) fail(`_lib/${f}: ${fast}`);
   }
   console.log(`${n} flows checked, ${bad} problems`);
   process.exit(bad === 0 ? 0 : 1);

@@ -73,18 +73,3 @@ describe("[P38, R16] the fake sheet and the release check", () => {
     expect(read("src/app/+native-intent.tsx")).not.toContain("@stripe/stripe-react-native");
   });
 });
-
-describe("[P38] every import of the sheet goes through the alias", () => {
-  it("no source file imports the sheet by a relative path (which Metro's alias never sees)", () => {
-    const { execSync } = jest.requireActual("node:child_process") as {
-      execSync(cmd: string, o: { encoding: "utf8" }): string;
-    };
-    const hits = execSync(
-      `grep -rnE "from \\"\\\\./paymentSheet\\"|from \\"\\\\.\\\\./fees/paymentSheet\\"" src || true`,
-      { encoding: "utf8" },
-    )
-      .split("\n")
-      .filter((l) => l !== "" && !l.includes("import type"));
-    expect(hits).toEqual([]);
-  });
-});

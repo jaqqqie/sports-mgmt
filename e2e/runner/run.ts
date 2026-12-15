@@ -17,6 +17,7 @@
  *   --skip-build      reuse the app already built in .e2e/derived
  *   --skip-reset      do not reset the database
  *   --no-retry        no second attempt
+ *   --keep-logs       keep the debug logs of passed runs (deleted by default; screenshots are always kept)
  *   --parallel        run the passes at the same time, one simulator each (faster; timings overlap)
  *
  * Nothing printed or logged here carries a key, a password, a code, a link token or an e-mail address:
@@ -359,7 +360,30 @@ async function maestro(
   });
   closeSync(fd);
   if (env.SESSION_LINK) scrubSessionToken(tag);
+  if (code === 0 && !flag("keep-logs")) pruneDebugOutput(tag);
   return { ok: code === 0, secs: secs(t0) };
+}
+
+/**
+ * A passed run keeps its screenshots and its summary log (`<tag>.log`); the driver's debug logs, about 99% of the
+ * folder's size, are read only to explain a failure (013 retro: 6.2 GB across the latest run of every flow).
+ * `--keep-logs` keeps everything.
+ */
+function pruneDebugOutput(tag: string): void {
+  const walk = (p: string): void => {
+    let entries: import("node:fs").Dirent[];
+    try {
+      entries = readdirSync(p, { withFileTypes: true });
+    } catch {
+      return; // no debug folder
+    }
+    for (const e of entries) {
+      const f = join(p, e.name);
+      if (e.isDirectory()) walk(f);
+      else if (!/\.(png|jpe?g)$/i.test(e.name)) rmSync(f, { force: true });
+    }
+  };
+  walk(join(LOGS, tag));
 }
 
 /** Maestro echoes the resolved `openLink` URL into its log and debug output: blank the refresh token there. */
