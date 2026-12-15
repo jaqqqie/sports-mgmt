@@ -1,0 +1,197 @@
+# Staging and the TestFlight beta
+
+A small hosted copy of the app for the owner and one co-member, installed through TestFlight. It uses demo data. **It is not for real families**: it has no custom domain, no push, no Apple Pay, no passkeys and the plain Supabase mailer, and the release blockers in `docs/release-blockers.md` still stand.
+
+What runs where:
+
+| Piece | Where | Set up in |
+|---|---|---|
+| Database and sign-in | Supabase project `sideline360-staging` (East US) | steps 2 to 4 |
+| The API | Render web service, built from the `Dockerfile`, blueprint `render.yaml` | step 5 |
+| Card payments | Stripe sandbox (test mode) | step 6 |
+| Demo data | the seed command | step 7 |
+| The iPhone app | EAS build, TestFlight | steps 8 to 10 |
+
+Who does what: **[you]** needs you at a keyboard (a login, a dashboard, a decision). **[agent ok]** is a command an agent can run for you once you are logged in on this machine.
+
+## 0. Before you start
+
+- **[you]** Accounts: Supabase (have), GitHub (have), Render (sign up with GitHub), Stripe (a sandbox, have), Expo (expo.dev), and the co-member's Apple Developer Program account (an individual account, paid). You are App Manager on his team.
+- **[you]** Add both of you as members of the Supabase organization (Organization settings, Team). Supabase's built-in mailer only sends to organization members (see step 3).
+- **[agent ok]** On this machine: `nvm use`, `pnpm install`. Have `psql` not required; Docker not required.
+- Work from branch `staging-beta` (or `main` once it is merged).
+
+Make three passwords now and keep them in your password manager (each from `openssl rand -hex 24`): the database password (Supabase asks for it when the project is created, or reset it under Project Settings, Database), `API_SERVICE_PASSWORD` and `SM_OPERATOR_PASSWORD`. All three are different.
+
+## 1. Collect the Supabase values
+
+**[you]** In the Supabase dashboard, click **Connect** at the top of the project and note:
+
+- the project reference (20 letters, also in the project URL);
+- the **Session pooler** connection string (port **5432**). It looks like `postgresql://postgres.<ref>:[YOUR-PASSWORD]@<pooler-host>:5432/postgres`. Use this form, not "Direct" (direct is IPv6 only) and not the Transaction pooler (port 6543: chat live needs a session connection, release blocker 9, ADR 0018);
+- Project Settings, **API Keys**: the publishable key and the secret key; Project Settings, **Data API**: the project URL `https://<ref>.supabase.co`.
+
+## 2. Load the database
+
+**[you]** log in and link (opens a browser once):
+
+```
+pnpm exec supabase login
+pnpm exec supabase link --project-ref <ref>
+```
+
+**[agent ok]** after that, with the values from step 1 in your shell (type them at the prompt; do not put them in a file in the repo):
+
+```
+export SUPABASE_DB_PASSWORD='...'
+export STAGING_OWNER_DATABASE_URL='postgresql://postgres.<ref>:<db password>@<pooler-host>:5432/postgres'
+export API_SERVICE_PASSWORD='...'
+export SM_OPERATOR_PASSWORD='...'
+scripts/staging/db-setup.sh
+```
+
+The script applies every migration (`supabase db push`, it asks you to confirm), then sets the two role passwords and lets the database owner act as `sm_operator` (the seed needs that; undo with `revoke sm_operator from postgres`). It is safe to run again. Nothing is printed except what it did.
+
+Things the migrations assume that I could not test against a hosted project: `drop extension if exists pg_graphql` (migration 01) may be refused to the `postgres` role (if so, turn the extension off in Database, Extensions, and run the script again); foreign keys and functions reading `auth.users` (should work for `postgres`). If a migration fails, send the first error line.
+
+## 3. Supabase dashboard settings
+
+**[you]**, all in the Supabase dashboard:
+
+1. **Data API off.** Project Settings, Data API: turn it off. The app and API never use PostgREST (CLAUDE.md, ADR 0001).
+2. **TOTP on.** Authentication, Sign In / Providers, Multi-Factor: enable TOTP, enroll and verify. Leave WebAuthn off (no passkeys on staging; admins use an authenticator app). Release blocker 9.
+3. **Email sign-in.** Authentication, Sign In / Providers: Email on, "Confirm email" on. Set the OTP length to 6 and the expiry to 600 seconds (the app says codes last 10 minutes).
+4. **Email template.** Authentication, Email Templates: open **Magic Link**, set the subject to `Your sign-in code` and paste in the whole of `supabase/templates/magic_link.html`. Do the same for **Confirm signup**. The app signs in with the 6 digit code, which only appears if the template contains `{{ .Token }}`.
+5. **Signing keys.** Project Settings, JWT Keys: use the new asymmetric signing keys (a current ECC key is the default for new projects). The API checks tokens against `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json` and never uses the old shared secret in production. Make sure a key shows as "Current".
+6. **Rate limits.** Authentication, Rate Limits: raise **token verifications** to 300 per 5 minutes and **MFA challenge and verify** to 100 per 5 minutes for staging (the seed makes many sessions in a row; it also waits between them, step 7). Release blocker 14 stays open for the real environment: all API calls reach Supabase from one address, so these limits are shared by every user.
+7. **Email sending.** The built-in mailer sends only to addresses of your Supabase organization, and only a few emails an hour. That is enough for two people who are both members (step 0). If sign-in codes stop arriving, wait an hour or add a custom sender under Authentication, SMTP Settings (a free Resend account works).
+
+Optional read-only check afterwards: `pnpm exec supabase config diff`. Do **not** run `supabase config push`: it would copy the local development settings (localhost site URL, WebAuthn) onto the hosted project.
+
+## 4. Put the Stripe sandbox keys somewhere safe
+
+**[you]** In the Stripe dashboard, sandbox: Developers, API keys: copy the publishable key (`pk_test_...`) and the secret key (`sk_test_...`). Connect must be turned on for the platform with Accounts v2 (ADR 0024). The API refuses live keys on staging.
+
+## 5. Deploy the API on Render
+
+**[you]**
+
+1. Sign up at render.com with GitHub. Authorize the repository.
+2. New, **Blueprint**, pick this repository. Render reads `render.yaml`: one web service, Docker, plan Starter (about $7 a month, always on; the free plan sleeps, which breaks chat and background sweeps), region Ohio. Until `staging-beta` is merged, pick the branch `staging-beta` in the Blueprint screen and edit `branch:` in `render.yaml` to match (it is `main`). After the merge it stays `main` and **every merge to `main` redeploys**.
+3. Render asks for the values left empty in the blueprint. `deploy/staging/api.env.example` is the list with a comment on each. Paste:
+   - `DATABASE_URL` and `DATABASE_LISTEN_URL`: the session pooler string with the user `api_service.<ref>` and `API_SERVICE_PASSWORD`, port 5432 (the same string twice);
+   - `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`;
+   - `APPLE_TEAM_ID`: the co-member's 10 character team id (Apple Developer, Membership details);
+   - the Stripe keys from step 4. For the two webhook secrets put a placeholder (`whsec_placeholder_placeholder_1`) now; step 6 replaces them. The API will not start with them missing;
+   - the address fields (`LINKS_HOST`, `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_ORIGINS`, `STRIPE_RETURN_BASE_URL`): you do not know the address until the service exists. Put `x.invalid`, `x.invalid`, `https://x.invalid`, `https://x.invalid`, let it deploy (it may fail its first health check, that is fine), read the real address at the top of the service page (`https://<name>.onrender.com`), then edit those four to the real host (host only for the first two, with `https://` for the others) and save. Render redeploys.
+4. Open `https://<name>.onrender.com/healthz`. It answers `{"ok":true,"db":"ok"}`. Open `https://<name>.onrender.com/.well-known/apple-app-site-association`: it shows your team id and `com.sideline360.app.beta`.
+
+The Blueprint sets `NODE_ENV=production` and `DEPLOY_ENV=staging`. That is the closest to real: every production rule stays on (https links, no HS256 secret, Stripe required, `LINKS_FORM=https`) except two, which `DEPLOY_ENV=staging` changes: fake push is allowed and no Expo token is needed (no push on this Apple account), and **Stripe test keys are required** instead of live keys (so staging cannot move real money). See `apps/api/src/config.ts` and `apps/api/test/unit/config-staging.test.ts`.
+
+## 6. Stripe webhooks
+
+**[you]** In the Stripe sandbox, Developers, Webhooks, add two endpoints (ADR 0024). Each has its own signing secret:
+
+| Endpoint URL | Listens to | Events |
+|---|---|---|
+| `https://<name>.onrender.com/stripe/webhooks/payments` | events from **connected accounts** (snapshot payload) | `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`, `refund.updated`, `refund.failed` |
+| `https://<name>.onrender.com/stripe/webhooks/accounts` | your account (the platform), **thin** events | `v2.core.account[configuration.merchant].capability_status_updated`, `v2.core.account[requirements].updated`, `v2.core.account.updated`, `v2.core.account.closed` |
+
+Copy each endpoint's signing secret (`whsec_...`) into Render as `STRIPE_WEBHOOK_SECRET` (the payments endpoint) and `STRIPE_ACCOUNTS_WEBHOOK_SECRET` (the accounts endpoint). Save; Render redeploys.
+
+## 7. Seed the demo data
+
+**[you]** Put these in your shell (not in a file that git tracks; a file named `.env.something` in the repo root is ignored by git if you prefer one). The names are in `deploy/staging/seed.env.example`:
+
+```
+export STAGING_API_BASE_URL='https://<name>.onrender.com'
+export STAGING_SUPABASE_URL='https://<ref>.supabase.co'
+export STAGING_SUPABASE_SECRET_KEY='...'
+export STAGING_SUPABASE_PUBLISHABLE_KEY='...'
+export STAGING_OWNER_DATABASE_URL='postgresql://postgres.<ref>:<db password>@<pooler-host>:5432/postgres'
+```
+
+**[agent ok]** then the seed, with the real addresses of the two of you (they exist only in this command):
+
+```
+pnpm --filter @sm/e2e seed:demo --target staging --real-admin you@example.com --real-parent cofriend@example.com
+```
+
+Without `--yes` it only shows where it would write (the hosts, not the passwords) and the addresses, and stops. Check the line, then run the same command with `--yes` added. It takes about 6 to 8 minutes: it pauses 12 seconds before each new sign-in to stay under Supabase's rate limit (`SEED_PACE_MS=0` turns that off if you raised the limits). It refuses to run twice (there is no reset for staging; to start over delete the users and data in the dashboard or make a new project), refuses addresses on this machine, and never starts or resets a local stack.
+
+What it makes: the "Boerne Youth Chargers" world in `docs/demo-data.md`, without the fake Stripe parts (Leo is paid in cash, Ella by cheque, Mia in cash, the rest unpaid). The `@example.com` people are fake and get no email. Each real address becomes a guardian of Leo and Sofia. `--real-admin` addresses also become org co-admins; the command prints an **authenticator setup key** for each (and for Dana and Marcus). `--real-admin` and `--real-parent` take comma lists or can be repeated; `a@x.com:First Last` sets the name (otherwise the name comes from the address). Later, for Dana's and Marcus's codes: `... seed:demo --target staging --codes`.
+
+Admins are asked for the authenticator code after the email code, so on the phone: sign in with your email, enter the 6 digit email code, then add the printed setup key to an authenticator app and enter its code.
+
+To use card payments, sign in as Dana (or as yourself, the co-admin), open Payments and **Connect Stripe**: this goes through Stripe's real sandbox onboarding (test data, release blocker 37(e) lists what is not yet confirmed on a phone).
+
+## 8. Build the app with EAS
+
+**[you]** once: `npm install -g eas-cli`, then in `apps/mobile`:
+
+```
+eas login
+eas init
+```
+
+`eas init` creates the project on expo.dev and prints a project id. (The app's config is a TypeScript file, so the tool cannot write the id into it: it is passed as the variable `EAS_PROJECT_ID`.) Put the public build values on EAS as environment variables of the `preview` environment (the `beta` profile uses it). They are public (the app bundle contains them) so none of them is secret, and nothing staging-specific is committed to the repo:
+
+```
+eas env:create --environment preview --visibility plaintext --name EAS_PROJECT_ID --value <project id>
+eas env:create --environment preview --visibility plaintext --name APPLE_TEAM_ID --value <10 character team id>
+eas env:create --environment preview --visibility plaintext --name EXPO_PUBLIC_API_BASE_URL --value https://<name>.onrender.com
+eas env:create --environment preview --visibility plaintext --name EXPO_PUBLIC_LINKS_HOST --value <name>.onrender.com
+eas env:create --environment preview --visibility plaintext --name EXPO_PUBLIC_SUPABASE_URL --value https://<ref>.supabase.co
+eas env:create --environment preview --visibility plaintext --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value <the publishable key>
+```
+
+Do **not** set `APPLE_MERCHANT_ID` (no Apple Pay) and do not add the secret key anywhere in EAS.
+
+Then build. **[you]**, interactive: the first run asks you to sign in with the co-member's Apple ID, to pick his team, and creates the certificate, provisioning profile and app id (including the Associated Domains capability) in his account. He may need to be at the keyboard for the two factor code. If you cannot be there when it asks, he can run this step himself on his own computer.
+
+```
+eas build --profile beta --platform ios
+```
+
+The profile (`apps/mobile/eas.json`): store distribution, `APP_VARIANT=beta`, the build number goes up by itself (`autoIncrement`, stored on Expo's servers). It takes 15 to 30 minutes in Expo's queue. When it finishes:
+
+```
+eas submit --profile beta --platform ios --latest
+```
+
+This also asks for the Apple sign in, and creates the app in App Store Connect ("Sideline360 Beta", bundle id `com.sideline360.app.beta`) if it is not there. If it asks for an app name that is taken, pick another name in App Store Connect; the home screen name stays "Sideline360 Beta".
+
+## 9. App Store Connect and TestFlight
+
+**[you]** (the co-member's account, you as App Manager) in appstoreconnect.apple.com:
+
+1. Users and Access: the co-member is the account holder and is already a user. Add yourself with your own Apple ID if you are not on the team yet (App Manager).
+2. The app, TestFlight, wait for the build to finish "Processing" (10 to 30 minutes, an email arrives).
+3. **Internal Testing**: create a group, add yourself and the co-member as testers (internal testers must be users on the team) and add the build. No Apple review is needed for internal testers.
+4. Install **TestFlight** from the App Store on each iPhone, sign in with the Apple ID that was invited, and install "Sideline360 Beta".
+
+Each new build: `eas build --profile beta --platform ios`, `eas submit ...`, then add the build to the group (or turn on automatic distribution for it).
+
+## 10. Check it works
+
+On the phone: sign in with your email; the code arrives from Supabase's mailer; admins add the authenticator key. You should see Boerne Youth Chargers, the Fall season, the schedule and the chat. Test a Stripe card payment as Priya: you cannot sign in as her (fake address), so test payments as yourself, a guardian of Leo and Sofia: Sofia is unpaid and shows Pay (card `4242 4242 4242 4242`, any future date, any code).
+
+## Intentionally skipped
+
+- A custom domain (the links host is the `onrender.com` address; release blockers 1, 7, 8: the real domain, passkeys and the links must be redone for real users, and changing the passkey RP ID later orphans every enrolled passkey);
+- Push notifications (no APNs key on that Apple account): the beta build asks for no push token, and the API runs with `PUSH_SENDER=fake` (blockers 3, 13, 20);
+- Apple Pay (`APPLE_MERCHANT_ID` unset);
+- Passkeys (admins use the authenticator app, TOTP; blocker 7);
+- A real email sender (Supabase's built-in one, limited);
+- Android, a store release, monitoring, backups beyond Supabase's defaults.
+
+This environment holds demo data only. Do not put real children's information in it.
+
+## Not verified without the cloud
+
+- That `supabase db push` succeeds on a hosted project (`drop extension pg_graphql`, the foreign key to `auth.users`).
+- Hosted auth: TOTP enrol and verify through the API, the rate limits, the mailer limits, and that "Confirm email" plus the Magic Link template sends a usable code.
+- Render: the Docker build (it builds locally and boots against a local database, see the report), the health check, `TRUST_PROXY_HOPS=1` (the number of proxies in front of the API on Render is not confirmed; if the rate limit counts the wrong address, change that one value).
+- Apple fetching the links file from an `onrender.com` host (it is a normal https host with a valid certificate and no redirect, and `onrender.com` is on the public suffix list like `fly.dev`, which does not stop Apple, but I could not test it). If the associated domain gives trouble, set the variable `EXPO_PUBLIC_LINKS_HOST` anyway and remove the `associatedDomains` line for `beta` in `apps/mobile/app.config.ts`; sign-in does not depend on it (links use the custom scheme, release blocker 1).
+- EAS: `corepack` and `node` fields of the build profile (`eas.json`) with pnpm 12 in a monorepo, and a build that downloads the whole workspace (it installs the Supabase CLI binary as a root dev dependency; slow but harmless).
+- The Stripe sandbox flow on a phone (release blocker 37(e)).

@@ -1,0 +1,26 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "beta": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "environment": "preview",
+      "node": "22.23.5",
+      "corepack": true,
+      "env": {
+        "APP_VARIANT": "beta"
+      },
+      "ios": {
+        "image": "latest"
+      }
+    }
+  },
+  "submit": {
+    "beta": {
+      "ios": {}
+    }
+  }
+}

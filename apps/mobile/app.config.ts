@@ -6,6 +6,8 @@ const BASE_BUNDLE_ID = "com.example.sportsmgmt";
 const APP_SCHEME = "sportsmgmt";
 // 013 (research R22): a non-secret build-time variable; unset means no Apple Pay entitlement (release blocker 37c).
 const APPLE_MERCHANT_ID = process.env.APPLE_MERCHANT_ID || undefined;
+// The beta (TestFlight) build's team: the Apple Developer team that signs it. Build-time only, never committed.
+const APPLE_TEAM_ID = process.env.APPLE_TEAM_ID || undefined;
 const LINKS_HOST = process.env.EXPO_PUBLIC_LINKS_HOST ?? "links.example.invalid";
 
 /**
@@ -14,20 +16,32 @@ const LINKS_HOST = process.env.EXPO_PUBLIC_LINKS_HOST ?? "links.example.invalid"
  * has neither, and the app requests no push token (src/push/registration.ts).
  *   APP_VARIANT=personal pnpm --filter @sm/mobile exec expo run:ios --device
  */
-type Variant = "dev" | "e2e" | "personal" | "prod";
-const variant: Variant = ((v) => (v === "dev" || v === "e2e" || v === "personal" ? v : "prod"))(
+/**
+ * `beta` (docs/staging.md): the TestFlight build against the hosted staging stack. It has its own bundle id and display name, and
+ * no push (the co-member's individual Apple account has no APNs key): no `aps-environment`, no time-sensitive notifications, no
+ * push token request (src/push/registration.ts). It keeps associated domains (the API serves the AASA file for LINKS_HOST).
+ *   APP_VARIANT=beta eas build --profile beta --platform ios
+ */
+type Variant = "dev" | "e2e" | "personal" | "beta" | "prod";
+const variant: Variant = ((v) =>
+  v === "dev" || v === "e2e" || v === "personal" || v === "beta" ? v : "prod")(
   process.env.APP_VARIANT,
 );
 const personal = variant === "personal";
+const beta = variant === "beta";
+const BETA_BUNDLE_ID = "com.sideline360.app.beta";
 
 /** Removes the entitlements a free personal team can't sign (expo-notifications adds aps-environment; time-sensitive notifications). */
-const withoutPaidEntitlements: ConfigPlugin = (c) =>
-  withEntitlementsPlist(c, (mod) => {
-    delete mod.modResults["aps-environment"];
-    delete mod.modResults["com.apple.developer.associated-domains"];
-    delete mod.modResults["com.apple.developer.usernotifications.time-sensitive"];
-    return mod;
-  });
+const withoutPaidEntitlements =
+  (opts: { keepAssociatedDomains: boolean }): ConfigPlugin =>
+  (c) =>
+    withEntitlementsPlist(c, (mod) => {
+      delete mod.modResults["aps-environment"];
+      if (!opts.keepAssociatedDomains)
+        delete mod.modResults["com.apple.developer.associated-domains"];
+      delete mod.modResults["com.apple.developer.usernotifications.time-sensitive"];
+      return mod;
+    });
 /**
  * 013 (research S6): stripe-react-native 0.81 resolves the Stripe iOS SDK through Swift Package Manager, which needs dynamic frameworks;
  * the app builds static libraries (the Expo default), so the pod is told to take Stripe through CocoaPods instead. The flag is deprecated
@@ -42,10 +56,12 @@ const withStripeFromCocoaPods: ConfigPlugin = (c) =>
   });
 const suffix = variant === "prod" ? "" : `.${variant}`;
 const nameSuffix = variant === "prod" ? "" : ` (${variant})`;
+const appName = beta ? "Sideline360 Beta" : `Sports Mgmt${nameSuffix}`;
+const appId = beta ? BETA_BUNDLE_ID : `${BASE_BUNDLE_ID}${suffix}`;
 
 const build = ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: `Sports Mgmt${nameSuffix}`,
+  name: appName,
   slug: "sports-mgmt",
   version: "0.0.1",
   orientation: "portrait",
@@ -53,8 +69,10 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
   scheme: APP_SCHEME,
   userInterfaceStyle: "automatic",
   ios: {
-    bundleIdentifier: `${BASE_BUNDLE_ID}${suffix}`,
+    bundleIdentifier: appId,
     supportsTablet: true,
+    // TestFlight asks about export compliance for every build unless this is declared; the app only uses the system's HTTPS.
+    ...(beta ? { infoPlist: { ITSAppUsesNonExemptEncryption: false } } : {}),
     // 011: urgent schedule notices (a same-day cancellation) are sent time-sensitive (research F8, R15); a personal team can't sign it.
     entitlements: { "com.apple.developer.usernotifications.time-sensitive": true },
     // `webcredentials:` lets the app create and use passkeys for the relying party LINKS_HOST (research R9, R11).
@@ -63,7 +81,7 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
       : { associatedDomains: [`applinks:${LINKS_HOST}`, `webcredentials:${LINKS_HOST}`] }),
   },
   android: {
-    package: `${BASE_BUNDLE_ID}${suffix}`,
+    package: appId,
     adaptiveIcon: {
       backgroundColor: "#E6F4FE",
       foregroundImage: "./assets/images/android-icon-foreground.png",
@@ -131,9 +149,16 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
   extra: {
     appVariant: variant,
     appleMerchantId: APPLE_MERCHANT_ID,
+    appleTeamId: APPLE_TEAM_ID,
     ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}),
   },
 });
 
 export default (ctx: ConfigContext): ExpoConfig =>
-  withStripeFromCocoaPods(personal ? withoutPaidEntitlements(build(ctx)) : build(ctx));
+  withStripeFromCocoaPods(
+    personal
+      ? withoutPaidEntitlements({ keepAssociatedDomains: false })(build(ctx))
+      : beta
+        ? withoutPaidEntitlements({ keepAssociatedDomains: true })(build(ctx))
+        : build(ctx),
+  );

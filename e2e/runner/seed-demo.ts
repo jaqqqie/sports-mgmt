@@ -11,6 +11,13 @@
  * running afterwards (the fake gateway lives in the API's memory, so only that process can take a demo card payment or
  * refund); `--stop` also stops the local stack. Everything is fake: addresses are `@example.com`, no real Stripe call.
  * The admins' authenticator secrets are saved to `.e2e/demo-totp.json` (ignored by git) for `--codes`.
+ *
+ * Hosted staging (docs/staging.md step 8): `seed:demo --target staging --yes [--real-admin a@x.com,b@x.com] [--real-parent c@x.com]`.
+ * It writes the same world to the hosted Supabase project through the hosted API, from STAGING_* variables
+ * (deploy/staging/seed.env.example). It never resets, never starts a stack, refuses without `--yes`, refuses addresses on this
+ * machine, and refuses when the demo data is already there. The fake Stripe steps are skipped (staging runs Stripe test mode,
+ * connected by an admin in the app). Each real adult becomes a guardian of Leo and Sofia; `--real-admin` adults are also org
+ * co-admins with an authenticator setup key printed. Those addresses exist only on the command line, never in a file in the repo.
  */
 import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
@@ -24,15 +31,30 @@ import { payByCard } from "./plans-013.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "");
 const CACHE = process.env.E2E_CACHE ?? join(ROOT, ".e2e");
-const TOTP_FILE = join(CACHE, "demo-totp.json");
+let TOTP_FILE = join(CACHE, "demo-totp.json");
 const API_PORT = Number(process.env.DEMO_API_PORT ?? 8787);
-const API_BASE = `http://127.0.0.1:${API_PORT}`;
+let API_BASE = `http://127.0.0.1:${API_PORT}`;
 const LINKS_HOST = "links.example.invalid";
 const SB_EXCLUDE =
   "studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgrest,postgres-meta";
 const FEE_CENTS = 15000;
 const args = process.argv.slice(2);
 const flag = (n: string) => args.includes(`--${n}`);
+/** Every value of a repeatable or comma-separated option: `--real-admin a@x.com,b@x.com --real-admin c@x.com`. */
+function listOpt(name: string): string[] {
+  const out: string[] = [];
+  args.forEach((a, i) => {
+    if (a === `--${name}`) out.push(...(args[i + 1] ?? "").split(","));
+    else if (a.startsWith(`--${name}=`)) out.push(...a.slice(name.length + 3).split(","));
+  });
+  return out.map((s) => s.trim()).filter((s) => s !== "");
+}
+const optValue = (n: string): string | undefined => {
+  const i = args.indexOf(`--${n}`);
+  return i >= 0
+    ? args[i + 1]
+    : (args.find((a) => a.startsWith(`--${n}=`)) ?? "").slice(n.length + 3) || undefined;
+};
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const say = (m: string) => console.log(m);
 
@@ -195,7 +217,36 @@ async function enrollTotp(p: Persona): Promise<string> {
   return e.body.totp.secret;
 }
 
-async function seed(h: Harness): Promise<{ rows: Row[]; secrets: Record<string, string> }> {
+interface RealAdult {
+  email: string;
+  first: string;
+  last: string;
+}
+interface SeedOptions {
+  /** Hosted staging: real Stripe (test mode) is connected by an admin in the app, so the seed skips the fake gateway steps. */
+  staging: boolean;
+  realAdmins: RealAdult[];
+  realParents: RealAdult[];
+}
+
+/** `jane.doe@x.com` is Jane; `jane@x.com:Jane Doe` names both. The address only ever comes from the command line. */
+function realAdult(spec: string, fallbackLast: string): RealAdult {
+  const [email, given] = spec.split(":", 2) as [string, string | undefined];
+  const lower = email.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lower)) fail(`not an email address: ${spec}`);
+  if (given?.trim()) {
+    const [first, ...rest] = given.trim().split(/\s+/);
+    return { email: lower, first: first as string, last: rest.join(" ") || fallbackLast };
+  }
+  const chunk =
+    (lower.split("@")[0] as string).split(/[^a-z]+/).find((c) => c.length > 1) ?? "Beta";
+  return { email: lower, first: chunk[0]?.toUpperCase() + chunk.slice(1), last: fallbackLast };
+}
+
+async function seed(
+  h: Harness,
+  opts: SeedOptions,
+): Promise<{ rows: Row[]; secrets: Record<string, string> }> {
   const rows: Row[] = [];
   const secrets: Record<string, string> = {};
   const add = (p: Persona, role: string, sees: string) =>
@@ -258,14 +309,16 @@ async function seed(h: Harness): Promise<{ rows: Row[]; secrets: Record<string, 
   const luis = await h.adult(mail("luis", "ortega"), name("Luis", "Ortega"));
   await h.addCoach(orgId, dana, luis, { teamId: team["5th Chargers"] as string, position: "head" });
 
-  say("connecting the fake Stripe account and setting the fee ...");
   const base = `/v1/admin/orgs/${orgId}`;
-  const conn = await dana.post<{ url: string }>(`${base}/stripe/connect`, { seasonId });
-  check(conn.status === 200, `stripe connect answered ${conn.status}`);
-  const hosted = await fetch(conn.body.url, { redirect: "manual" });
-  check(hosted.status === 302, `the fake onboarding answered ${hosted.status}`);
-  const sync = await dana.post<{ stripe: string }>(`${base}/stripe/sync`, {});
-  check(sync.status === 200 && sync.body.stripe === "connected", "the org is connected (fake)");
+  if (!opts.staging) {
+    say("connecting the fake Stripe account and setting the fee ...");
+    const conn = await dana.post<{ url: string }>(`${base}/stripe/connect`, { seasonId });
+    check(conn.status === 200, `stripe connect answered ${conn.status}`);
+    const hosted = await fetch(conn.body.url, { redirect: "manual" });
+    check(hosted.status === 302, `the fake onboarding answered ${hosted.status}`);
+    const sync = await dana.post<{ stripe: string }>(`${base}/stripe/sync`, {});
+    check(sync.status === 200 && sync.body.stripe === "connected", "the org is connected (fake)");
+  } else say("setting the fee (Stripe is connected later, in the app, by an admin) ...");
   const fee = await dana.post(`${base}/seasons/${seasonId}/fees/amount`, {
     expectedVersion: null,
     amountCents: FEE_CENTS,
@@ -329,22 +382,27 @@ async function seed(h: Harness): Promise<{ rows: Row[]; secrets: Record<string, 
   await h.createChild(rosa, name("Diego", "Castillo"), dobForAge(ageAsOf, 11));
 
   say("recording payments ...");
-  await payByCard(priya, kids.Leo as string, regs.Leo as string); // Paid (card)
-  await payByCard(carlos, kids.Mateo as string, regs.Mateo as string); // then refunded in full
-  const pi = await h.sql<{ pi: string }>(
-    "select stripe_payment_intent_id as pi from app.card_payment where registration_id = $1 and status = 'succeeded'",
-    [regs.Mateo],
-  );
-  check(pi.length === 1, "Mateo has one succeeded card payment");
-  const refund = await rob.post("/stripe/fake/refund", {
-    paymentIntentId: (pi[0] as { pi: string }).pi,
-    amountCents: FEE_CENTS,
-  });
-  check(refund.status === 200, `the fake refund answered ${refund.status}`);
   const mark = async (reg: string, method: "cash" | "cheque", note: string | null) => {
     const r = await dana.post(`${base}/seasons/${seasonId}/payments/${reg}/mark`, { method, note });
     check(r.status === 200, `mark paid answered ${r.status}`);
   };
+  if (opts.staging) {
+    // No fake gateway on a hosted stack: Leo is paid in cash, Mateo stays unpaid (card payments are tried with Stripe test cards).
+    await mark(regs.Leo as string, "cash", null);
+  } else {
+    await payByCard(priya, kids.Leo as string, regs.Leo as string); // Paid (card)
+    await payByCard(carlos, kids.Mateo as string, regs.Mateo as string); // then refunded in full
+    const pi = await h.sql<{ pi: string }>(
+      "select stripe_payment_intent_id as pi from app.card_payment where registration_id = $1 and status = 'succeeded'",
+      [regs.Mateo],
+    );
+    check(pi.length === 1, "Mateo has one succeeded card payment");
+    const refund = await rob.post("/stripe/fake/refund", {
+      paymentIntentId: (pi[0] as { pi: string }).pi,
+      amountCents: FEE_CENTS,
+    });
+    check(refund.status === 200, `the fake refund answered ${refund.status}`);
+  }
   await mark(regs.Ella as string, "cheque", "Cheque 1042");
   await mark(regs.Mia as string, "cash", null);
   // Sofia and Nico stay Unpaid.
@@ -403,6 +461,30 @@ async function seed(h: Harness): Promise<{ rows: Row[]; secrets: Record<string, 
     "5th grade: first practice is Tuesday at 6 pm.",
   );
 
+  // The real testers (--real-admin, --real-parent): guardians of Leo and Sofia, and the admins also co-admins of the org.
+  const reals = new Map<string, { who: RealAdult; admin: boolean }>();
+  for (const a of opts.realParents) reals.set(a.email, { who: a, admin: false });
+  for (const a of opts.realAdmins) reals.set(a.email, { who: a, admin: true });
+  for (const { who, admin } of reals.values()) {
+    say(
+      `adding ${who.email} as ${admin ? "an org admin and " : ""}a guardian of Leo and Sofia ...`,
+    );
+    const p = await h.adult(who.email, { first: who.first, last: who.last });
+    await h.addGuardian(priya, kids.Leo as string, p, "parent");
+    await h.addGuardian(priya, kids.Sofia as string, p, "parent");
+    if (admin) {
+      await h.addCoAdmin(orgId, dana, p);
+      secrets[who.email] = await enrollTotp(p);
+    }
+    add(
+      p,
+      admin ? "Org admin (co-admin) and parent" : "Parent (second guardian)",
+      admin
+        ? "Admin tab like Dana; also Leo and Sofia. Asked for an authenticator code after the email code"
+        : "Leo and Sofia, same access as Priya",
+    );
+  }
+
   add(
     dana,
     "Org admin (first admin)",
@@ -415,12 +497,20 @@ async function seed(h: Harness): Promise<{ rows: Row[]; secrets: Record<string, 
   add(
     priya,
     "Parent (managing guardian)",
-    "Leo (3rd–4th, Paid by card) and Sofia (5th, Unpaid, can pay)",
+    opts.staging
+      ? "Leo (3rd–4th, Paid in cash) and Sofia (5th, Unpaid)"
+      : "Leo (3rd–4th, Paid by card) and Sofia (5th, Unpaid, can pay)",
   );
   add(sam, "Parent (second guardian)", "The same two children as Priya; same access");
   add(rob, "Parent (managing guardian)", "Ella (3rd–4th Chargers, Paid by cheque with a note)");
   add(tanya, "Parent (second guardian)", "Ella, same access as Rob");
-  add(carlos, "Parent", "Mateo (3rd–4th Blue, Refunded) and Nico (K–2nd, Unpaid)");
+  add(
+    carlos,
+    "Parent",
+    opts.staging
+      ? "Mateo (3rd–4th Blue, Unpaid) and Nico (K–2nd, Unpaid)"
+      : "Mateo (3rd–4th Blue, Refunded) and Nico (K–2nd, Unpaid)",
+  );
   add(rosa, "Parent", "Mia (registered, no team yet, Paid by cash) and Diego (not registered yet)");
   say(`seeded ${SEASON}: registration closes ${closeDate}, fee $${FEE_CENTS / 100}`);
   return { rows, secrets };
@@ -437,8 +527,46 @@ function printCodes(): void {
   }
 }
 
+/** The hosted stack the seed may write to (`--target staging --yes`): everything comes from the environment, nothing is started or reset. */
+function stagingStack(): StackEnv {
+  const need = (n: string): string =>
+    process.env[n] || fail(`${n} is not set (deploy/staging/seed.env.example)`);
+  const stack: StackEnv = {
+    apiUrl: need("STAGING_SUPABASE_URL").replace(/\/+$/, ""),
+    dbUrl: need("STAGING_OWNER_DATABASE_URL"),
+    secretKey: need("STAGING_SUPABASE_SECRET_KEY"),
+    publishableKey: need("STAGING_SUPABASE_PUBLISHABLE_KEY"),
+    mailpitUrl: "",
+  };
+  API_BASE = need("STAGING_API_BASE_URL").replace(/\/+$/, "");
+  for (const u of [stack.apiUrl, stack.dbUrl, API_BASE])
+    if (/localhost|127\.0\.0\.1|\[::1\]/.test(u))
+      fail(
+        "a STAGING_* value points at this machine; --target staging is for the hosted stack only",
+      );
+  if (!API_BASE.startsWith("https://")) fail("STAGING_API_BASE_URL must be an https address");
+  TOTP_FILE = join(CACHE, "demo-totp-staging.json");
+  return stack;
+}
+
 async function main(): Promise<void> {
+  const target = optValue("target");
+  if (target !== undefined && target !== "staging")
+    fail(`unknown --target ${target} (only: staging)`);
+  const staging = target === "staging";
+  if (staging) {
+    for (const f of ["reset", "serve", "serve-only", "stop"])
+      if (flag(f)) fail(`--${f} is for the local stack only and is refused with --target staging`);
+    stagingStack(); // validates the environment; also points TOTP_FILE at the staging file
+  } else if (listOpt("real-admin").length + listOpt("real-parent").length > 0)
+    fail(
+      "--real-admin and --real-parent need --target staging (the local seed uses fake addresses only)",
+    );
   if (flag("codes")) return printCodes();
+  const realAdmins = listOpt("real-admin").map((s) => realAdult(s, "Admin"));
+  const realParents = listOpt("real-parent").map((s) => realAdult(s, "Parent"));
+  if (staging) return seedStaging({ staging, realAdmins, realParents });
+
   const stack = ensureStack();
   let api: ChildProcess | null = null;
   const stopApi = () => api?.kill();
@@ -468,7 +596,7 @@ async function main(): Promise<void> {
   const h = new Harness(stack, API_BASE, stack.dbUrl);
   let result: Awaited<ReturnType<typeof seed>>;
   try {
-    result = await seed(h);
+    result = await seed(h, { staging: false, realAdmins, realParents });
   } catch (e) {
     stopApi();
     throw e;
@@ -501,6 +629,56 @@ async function main(): Promise<void> {
   stopApi();
   if (flag("stop")) sh("pnpm", ["exec", "supabase", "stop"]);
   say("\nDone. Start the API with: pnpm --filter @sm/e2e seed:demo --serve-only");
+}
+
+/** The hosted seed: no reset, no local stack; refuses without `--yes` and when the demo data is already there. */
+async function seedStaging(opts: SeedOptions): Promise<void> {
+  const stack = stagingStack();
+  const host = (u: string) => new URL(u).host;
+  say(
+    `target: STAGING  api ${host(API_BASE)}  auth ${host(stack.apiUrl)}  database ${host(stack.dbUrl.replace(/^postgres(ql)?:/, "http:"))}`,
+  );
+  say(`real admins: ${opts.realAdmins.map((a) => a.email).join(", ") || "none"}`);
+  say(`real parents: ${opts.realParents.map((a) => a.email).join(", ") || "none"}`);
+  if (!flag("yes"))
+    fail(
+      "this writes demo data to the hosted staging stack. Check the line above and run again with --yes",
+    );
+  const probe = new Harness(stack, API_BASE, stack.dbUrl);
+  try {
+    const health = await fetch(`${API_BASE}/healthz`).catch(() => null);
+    if (!health?.ok) fail(`the staging API did not answer ${API_BASE}/healthz with 200`);
+    const exists = await probe.sql("select 1 from auth.users where email = $1", [
+      mail("dana", "whitfield"),
+    ]);
+    if (exists.length > 0)
+      fail(
+        "demo data already exists on this stack. There is no reset for staging: delete the data in the Supabase dashboard first.",
+      );
+  } finally {
+    await probe.close();
+  }
+  const h = new Harness(stack, API_BASE, stack.dbUrl);
+  h.paceMs = Number(process.env.SEED_PACE_MS ?? 12000); // hosted gotrue: 30 token verifications per 5 min per IP by default
+  let result: Awaited<ReturnType<typeof seed>>;
+  try {
+    result = await seed(h, opts);
+  } finally {
+    await h.close();
+  }
+  mkdirSync(dirname(TOTP_FILE), { recursive: true });
+  writeFileSync(TOTP_FILE, JSON.stringify(result.secrets, null, 2));
+
+  say(
+    "\nWho to sign in as. The @example.com people are fake (no email arrives); the real addresses get the code by email.\n",
+  );
+  for (const r of result.rows)
+    say(`${r.who.padEnd(16)} ${r.email.padEnd(30)} ${r.role}\n${"".padEnd(17)}${r.sees}`);
+  say(
+    "\nAdmins are asked for an authenticator code after the email code. Add each setup key as a time-based key:",
+  );
+  for (const [who, secret] of Object.entries(result.secrets)) say(`  ${who}: ${secret}`);
+  say("Later codes for the fake admins: pnpm --filter @sm/e2e seed:demo --target staging --codes");
 }
 
 main().then(

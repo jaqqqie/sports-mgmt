@@ -73,6 +73,13 @@ describe("[FR-015, research R15] the time-sensitive entitlement", () => {
     for (const k of PAID) expect(e[k]).toBeUndefined();
   });
 
+  it("beta: no push or time-sensitive entitlement, but associated domains stay (the API serves the AASA file for the links host)", async () => {
+    const e = await entitlementsFor("beta", { [KEY]: true });
+    expect(e[KEY]).toBeUndefined();
+    expect(e["aps-environment"]).toBeUndefined();
+    expect(e["com.apple.developer.associated-domains"]).toBeDefined();
+  });
+
   it("an unset or unknown variant is prod: set", async () => {
     expect((await entitlementsFor("something-else"))[KEY]).toBe(true);
   });

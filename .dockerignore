@@ -1,0 +1,17 @@
+# Keep secrets, local state and build output out of the image (and out of the build context sent to Fly).
+**/.env*
+.e2e
+.git
+.claude
+.turbo
+**/node_modules
+**/dist
+apps/mobile
+e2e
+docs
+specs
+supabase
+**/ios
+**/android
+**/.expo
+*.log
