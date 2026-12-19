@@ -72,7 +72,18 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
     bundleIdentifier: appId,
     supportsTablet: true,
     // TestFlight asks about export compliance for every build unless this is declared; the app only uses the system's HTTPS.
-    ...(beta ? { infoPlist: { ITSAppUsesNonExemptEncryption: false } } : {}),
+    ...(beta
+      ? {
+          infoPlist: {
+            ITSAppUsesNonExemptEncryption: false,
+            // ITMS-90683 (Apple, 2026-12-19): expo-calendar links the calendar APIs even in write-only mode, and the Stripe SDK links the camera (card scanning).
+            NSCalendarsUsageDescription:
+              "Sideline360 uses your calendar to add team practices, games, and events.",
+            NSCameraUsageDescription:
+              "Sideline360 uses your camera to scan payment cards and upload photos.",
+          },
+        }
+      : {}),
     // 011: urgent schedule notices (a same-day cancellation) are sent time-sensitive (research F8, R15); a personal team can't sign it.
     entitlements: { "com.apple.developer.usernotifications.time-sensitive": true },
     // `webcredentials:` lets the app create and use passkeys for the relying party LINKS_HOST (research R9, R11).
@@ -117,7 +128,9 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
         writeOnlyAccess: true,
         writeOnlyCalendarPermission:
           "Allow Sports app to add games and practices to your calendar.",
-        calendarPermission: false,
+        // Was false, which deletes NSCalendarsUsageDescription; Apple rejected build 2 (ITMS-90683) without it.
+        calendarPermission:
+          "Sideline360 uses your calendar to add team practices, games, and events.",
         remindersPermission: false,
       },
     ],
