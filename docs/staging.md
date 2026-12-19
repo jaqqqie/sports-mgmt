@@ -14,6 +14,41 @@ What runs where:
 
 Who does what: **[you]** needs you at a keyboard (a login, a dashboard, a decision). **[agent ok]** is a command an agent can run for you once you are logged in on this machine.
 
+## Where it stands (2026-12-19)
+
+Steps 0 to 7 are done and the first half of step 8. **No build has been made or uploaded yet.** Update this section when that changes.
+
+Done:
+
+- The staging API is live at `https://sideline360-staging-api.onrender.com`. `/healthz` answered `{"ok":true,"db":"ok"}` on 2026-12-19. Render is in Ohio and the Supabase project is in us-west-2; the owner accepted the mismatch for staging.
+- The database is loaded, the Supabase dashboard settings and the Stripe sandbox webhooks are set, and the demo data is seeded with the owner as a real admin.
+- The EAS project exists: `@jaqqqies-team/sports-mgmt`, project id `41616880-8329-4b4e-8650-3ce7c070c9cf`. The six public build values of step 8 are set on its `preview` environment.
+
+Blocked, and only the co-member can clear it (he holds the Apple Developer account):
+
+1. His Apple ID was locked (Apple error -20209) after repeated sign-in attempts from `eas build`. He unlocks it at iforgot.apple.com. Do not retry the interactive Apple sign-in until he has: more tries can extend the lock.
+2. He creates an App Store Connect API key (Users and Access, Integrations, Team Keys, role Admin) and hands over the `.p8` file, the Key ID and the Issuer ID. The `.p8` file is a secret: keep it outside the repo (for example `~/Documents/apple/`). Agents cannot read `.p8`-style key files inside the repo by design, and do not need to read it: the tool takes its path.
+
+The owner's own Apple ID is on no developer team (an individual account cannot share portal access), so signing in with it cannot work.
+
+Next, once the key exists. The key replaces the interactive Apple sign-in of step 8. From `apps/mobile`:
+
+```
+export APP_VARIANT=beta
+export EAS_PROJECT_ID=41616880-8329-4b4e-8650-3ce7c070c9cf
+export EXPO_ASC_API_KEY_PATH=<path to the .p8 file, outside the repo>
+export EXPO_ASC_KEY_ID=<Key ID>
+export EXPO_ASC_ISSUER_ID=<Issuer ID>
+export EXPO_APPLE_TEAM_ID=<the team id, the same value as APPLE_TEAM_ID on the preview environment>
+export EXPO_APPLE_TEAM_TYPE=INDIVIDUAL
+npx eas-cli build --profile beta --platform ios
+npx eas-cli submit --profile beta --platform ios --latest
+```
+
+Then step 9 (the internal testing group with both testers) and step 10.
+
+Not yet tried, so check as you go: the `EXPO_ASC_*` and `EXPO_APPLE_TEAM_*` names are the ones EAS documents for builds without an interactive sign-in, but they have not been run here, and `eas submit` may want the key in the `submit.beta.ios` block of `eas.json` (`ascApiKeyPath`, `ascApiKeyId`, `ascApiKeyIssuerId`) or ask for it. Nothing about an EAS build of this repo has been tried either: see "Not verified without the cloud" at the end. `eas` is not installed globally on the owner's machine, which is why the commands use `npx eas-cli`. The uploader must be logged in to Expo (`npx eas-cli login`) with access to the `jaqqqies-team` account.
+
 ## 0. Before you start
 
 - **[you]** Accounts: Supabase (have), GitHub (have), Render (sign up with GitHub), Stripe (a sandbox, have), Expo (expo.dev), and the co-member's Apple Developer Program account (an individual account, paid). You are App Manager on his team.
