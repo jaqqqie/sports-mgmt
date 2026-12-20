@@ -57,4 +57,34 @@ describe("supabase/config.jsonc [FR-002, FR-005]", () => {
       buildMagicLinkTemplateHref({ linksHost: "links.example.invalid", appScheme: "sportsmgmt" }),
     );
   });
+
+  describe("024: a new address's first email is the sign-in email [FR-001, FR-002, FR-004, FR-005]", () => {
+    const email = auth.email as Json;
+    const templates = email.template as Json;
+    const magic = templates.magic_link as Json;
+    const confirmation = templates.confirmation as Json | undefined;
+    const bodyOf = (t: Json) =>
+      readFileSync(new URL(String(t.content_path).replace(/^\.\//, ""), root), "utf8");
+
+    it("sign-ups need confirmation, so a new address gets the Confirm signup template", () => {
+      expect(email.enable_confirmations).toBe(true);
+    });
+    it("the confirmation template exists and matches the magic-link subject and file", () => {
+      expect(confirmation).toBeDefined();
+      const c = confirmation as Json;
+      expect(c.subject).toBe("Your sign-in code");
+      expect(magic.subject).toBe("Your sign-in code");
+      expect(c.content_path).toBe(magic.content_path);
+    });
+    it("the shared body has the code, one app link from the builder, and no web link", () => {
+      const html = bodyOf(confirmation as Json);
+      expect(html).toContain("{{ .Token }}");
+      expect(html).not.toContain("{{ .ConfirmationURL }}");
+      expect(html).not.toMatch(/https?:\/\//);
+      const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+      expect(hrefs).toEqual([
+        buildMagicLinkTemplateHref({ linksHost: "links.example.invalid", appScheme: "sportsmgmt" }),
+      ]);
+    });
+  });
 });
