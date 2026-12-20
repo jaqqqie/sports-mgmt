@@ -88,12 +88,14 @@ db_behind() {
   [[ -n $applied && "$applied" < "$newest" ]] && echo "$applied (branch newest $newest)"
   return 0
 }
-# Kong bind-mounts the single file supabase/templates/magic_link.html. A git branch switch replaces the file,
-# the mount keeps the deleted copy, Kong answers 404 and Auth falls back to its default link-only email, so
-# every e2e sign-in fails on "no 6-digit code" (2026-11-30). Restart the stack when the mount is stale.
+# Kong bind-mounts supabase/templates/magic_link.html once per email that uses it (magic_link.html for returning
+# people, confirmation.html for a never-seen address, 024). A git branch switch replaces the file, the mounts keep
+# the deleted copy, Kong answers 404 and Auth falls back to its default link-only email, so every e2e sign-in
+# fails on "no 6-digit code" (2026-11-30). Restart the stack when a mount is stale or missing.
 templates_fresh() {
   local kong; kong=$(docker ps -q --filter 'name=^supabase_kong_' | head -1)
-  [[ -z "$kong" ]] || docker exec "$kong" cat /home/kong/templates/email/magic_link.html >/dev/null 2>&1 && return 0
+  [[ -z "$kong" ]] || docker exec "$kong" cat /home/kong/templates/email/magic_link.html \
+    /home/kong/templates/email/confirmation.html >/dev/null 2>&1 && return 0
   echo "verify: the stack's email template mount is stale (a branch switch replaced the file): restarting Supabase" >&2
   pnpm exec supabase stop >/dev/null
 }
