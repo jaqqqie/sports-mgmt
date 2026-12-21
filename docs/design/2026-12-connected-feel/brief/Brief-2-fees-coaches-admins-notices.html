@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brief 2 of 3: fees, coaches, admins, waiting items, notices</title>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1d1d1f}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 880px; height: 5440px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 14px; font-family: Inter, system-ui, sans-serif; background: #ffffff; color: #1d1d1f">
+<h1 style="margin: 0 0 8px; font-size: 34px; line-height: 1.2; font-weight: 700">Design brief, continued</h1><h3 style="margin: 20px 0 0; font-size: 18px; line-height: 1.3; font-weight: 700">3.6 The season fee</h3>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55"><strong>States of a registration&#39;s fee:</strong> no fee, <strong>Unpaid</strong>, <strong>Paid</strong>, <strong>Refunded</strong>. How it was paid: by card (including Apple Pay), cash or cheque.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>A parent sees</strong>, per child and season: the state; &quot;Season fee $150, not paid yet.&quot; with &quot;Pay $150&quot;; &quot;Paid $150 on Jun 2, 2027&quot;; &quot;Paid to &lt;club&gt; on Jun 3, 2027&quot; when the club recorded cash or a cheque; &quot;&lt;Club&gt; refunded $150 on Jul 20, 2027&quot;; or &quot;Refunded $50 of $150&quot;. Any guardian can pay.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Paying:</strong> a step that names the child, season, division, club and amount, says &quot;Card details go to Stripe, not to this app&quot; and that the child stays registered either way. Payment itself happens on Stripe&#39;s own payment screen, which you do not design. Results: &quot;Paid. Thank you.&quot;; &quot;Payment sent. It will show as Paid once Stripe confirms it.&quot;; or cancelled or declined, which leaves the fee Unpaid.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>An admin sets up money</strong> per season: connect the club to Stripe (states: not connected, connected, &quot;Stripe needs more details&quot; with &quot;Finish Stripe setup&quot;), and set, change or clear one fee per season ($1 to $2,000). The fee view must say families pay exactly this amount, nothing is added, and the app takes nothing.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>An admin sees who has paid:</strong> three totals (Paid 3 · $450; Unpaid 2 · $300 owed; Refunded 1 · $150) and the registrations in each group with child name, division, and how and when (&quot;Card · Jun 2&quot;, &quot;Cheque · Jun 3&quot;).</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>One registration&#39;s payment</strong> shows the child, division, fee, state and history: each card payment, each refund, each cash or cheque mark with who, when and the note. Actions: &quot;Mark as paid&quot; (cash or cheque, optional note such as &quot;Cheque 1042&quot;) and &quot;Undo mark paid&quot;. Special cases: &quot;Paid twice. Refund one in Stripe.&quot;; a withdrawn or removed registration that had money stays listed. Refunds are made in Stripe, not in the app.</li>
+<li style="font-size: 16px; line-height: 1.55">Coaches, registrars and treasurers see nothing about fees.</li>
+</ul>
+<h3 style="margin: 20px 0 0; font-size: 18px; line-height: 1.3; font-weight: 700">3.7 A coach and their team</h3>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55">A coach sees the teams they coach, by club and season (Upcoming / In season), with their position and co-coaches. With none: &quot;You&#39;re not on a team right now. An admin of &lt;club&gt; can add you to one.&quot;</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>A team</strong> shows: name, division with range and weight limit, season and dates, coaches and positions, the club&#39;s admins by name, the schedule (&quot;28 to come · 9 games&quot; and the next events), and the players.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>A player</strong>, to a coach, is only first and last name, school grade and age in years. Empty: &quot;No players yet. &lt;Club&gt; adds them.&quot;</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>The head coach</strong> can add a practice (date, start, end, optional arrive-by, place with the club&#39;s recently used places offered, optional notes), add weekly repeating practices (pick weekdays, first and last date; the form previews &quot;20 practices&quot;), and change, cancel or delete any practice. Games belong to the club. Past events cannot be changed. Cancelling asks for a reason, previews the message and who gets it (&quot;the families of 5 players and 2 coaches&quot;), and warns &quot;Urgent: it&#39;s within 24 hours&quot;.</li>
+<li style="font-size: 16px; line-height: 1.55">A coach can step down from a team.</li>
+</ul>
+<h3 style="margin: 20px 0 0; font-size: 18px; line-height: 1.3; font-weight: 700">3.8 An admin runs the club</h3>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55"><strong>Overview.</strong> An admin sees each club (and league) they administer with counts of seasons, staff and admins, a to-do list (section 4), and can search players, families and teams by name across current and upcoming seasons.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Seasons.</strong> Create in two steps: name, sport (tackle football, flag football, cheer), start and end date, the &quot;grades and ages as of&quot; date; then start empty or copy another season&#39;s divisions and, optionally, team names, with a preview. Season states: Upcoming, Current, &quot;Ended &lt;date&gt;&quot;, Archived (read-only, restorable). A season can be edited, archived, or deleted only when empty.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Divisions.</strong> Name; by grade (K–12) or by age (3–19); a range; an optional weight limit. Shown as &quot;Grades 3–4 · Max 100 lb&quot; or &quot;Ages 7–8 · as of Sep 1, 2027&quot;, with counts of teams and registrations.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Teams.</strong> Name only. Rename, move to another division, archive, restore, delete. Each shows its coaches, player count, schedule and chat.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Refusals an admin will meet</strong>, each with a plain reason: removing a division that still has teams or registrations; moving, archiving or deleting a team that has players or events to come; deleting a team with coaches; shortening a season so events fall outside it; limits (30 divisions a season, 20 teams a division, 6 coaches a team, one head coach).</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Registration.</strong> Open sign-ups (optional closing date), close, reopen, share the link. See counts registered, needing a division and without a team. Registrations are grouped by division, &quot;Needs a division&quot; first, and can be narrowed to those without a team. One registration shows the child&#39;s name, birth date, age, grade &quot;(from the guardian)&quot;, division (with &quot;Outside range · recommended: 3rd–4th&quot; where relevant), team, each guardian&#39;s name, phone and email, and who registered and when. Actions: place in or move division, choose a team, remove the registration.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Teams&#39; players.</strong> Add several children to a team at once from those in its division with no team, or move them from another team; take a child off; assign a single child. Each player shows name, grade, age and &quot;Outside range&quot; if so.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Staff.</strong> See staff by role (registrars, treasurers, coaches) or by team, the teams without a coach, and pending invites. Invite in two steps: choose the role (each with its description), then name, phone or email and, for a coach, the team and head or assistant. Invite states are the same as for guardians, and an admin confirms the acceptance. Put existing staff on a team, swap head and assistant, remove from a team, remove one role, remove from staff. One person&#39;s record shows roles, teams by season and whether their second sign-in step is set up.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Admins.</strong> See co-admins and pending invites; invite, confirm, remove, leave (never the last one), and reset a co-admin&#39;s second sign-in step after a lost phone. A club with one admin is prompted to add a backup.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Schedules.</strong> Everything the head coach can do, plus games (opponent, home or away), for every team. See the whole season by day, narrowed by division or team, with past events on request. For admins only, an event shows its history of changes.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Logs.</strong> The club&#39;s activity in plain sentences, newest first (&quot;Dana Whitfield put Zoe Martinez on 3rd–4th Chargers&quot;).</li>
+</ul>
+<h3 style="margin: 20px 0 0; font-size: 18px; line-height: 1.3; font-weight: 700">3.9 Office staff and league admins</h3>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55">A registrar or treasurer can read the club&#39;s name, league, seasons, divisions and teams, and change nothing.</li>
+<li style="font-size: 16px; line-height: 1.55">A league admin sees the league&#39;s name, how many member clubs it has and their names, the league admins and pending invites, and a league activity log. Member lists carry the line &quot;Seasons, teams, staff and families stay with each organization.&quot;</li>
+</ul>
+<h2 style="margin: 28px 0 0; font-size: 24px; line-height: 1.25; font-weight: 700">4. Things that wait on a person</h2>
+<table style="border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.45">
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 2px solid #1d1d1f; font-weight: 700">What is waiting</th>
+<th style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 2px solid #1d1d1f; font-weight: 700">Who it waits on</th>
+</tr>
+</thead>
+<tbody><tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A guardian invite not yet answered (expires in 7 days)</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">The invited person; the managing guardian can share again or revoke</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A guardian acceptance to confirm or reject (expires in 7 days)</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">The managing guardian. Built as an item in a &quot;needs you&quot; list shown to the parent</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A newly opened sign-up at a club the child already plays with (&quot;Leo and Sofia · Spring 2028 sign-up closes Jan 15, 2028&quot;)</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Any guardian. Also in the &quot;needs you&quot; list</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">An unpaid season fee</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Any guardian of the child. It shows on the child&#39;s registration only; no reminder exists</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Unread chat messages and mentions</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Each member</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">An urgent schedule change not yet opened (stays above other notices)</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Each guardian and coach of the team</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A permission question about notifications (asked again when what is sent changes)</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Each person, per phone</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A registration that needs a division</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A club admin</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Registered children with no team (&quot;Fall 2027: 9 sign-ups with no team&quot;)</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A club admin (admin to-do list)</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A staff or admin acceptance to confirm (&quot;Confirm Ashley Moore&quot;)</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Any club admin except the person themself (admin to-do list)</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Staff invites not yet answered (&quot;2 staff invites waiting for an answer&quot;)</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">The invited people; shown to admins</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Teams without a coach</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A club admin</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A head-coach invite accepted after the position was filled</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A club admin: confirm as assistant or reject</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A reported chat message</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">The club&#39;s admins</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Stripe not connected, or &quot;Stripe needs more details&quot;</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A club admin</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">&quot;Paid twice. Refund one in Stripe.&quot;</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A club admin</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A second sign-in step not yet set up</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">The new admin, registrar, treasurer or league admin; co-admins see it is missing</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A club with only one admin</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">That admin: add a backup</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">An admin locked out after a lost phone</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Another admin of the club, or the Sports app team for a sole admin</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">A managing guardian who wants to leave</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Themself: hand the role off first</td>
+</tr>
+</tbody></table>
+<h2 style="margin: 28px 0 0; font-size: 24px; line-height: 1.25; font-weight: 700">5. Notifications and messages</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">Every notice is kept in the person&#39;s own list of notices, newest first, with urgent ones on top until opened, and most are also sent as a push notification. Chat messages are the exception: they push and count as unread but are not added to that list. The person who made a change gets no notice of it.</p>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55"><strong>Guardians</strong> are told about: guardian invites sent, accepted, declined, revoked, confirmed or rejected; a guardian removed, leaving, or the managing role handed over; edits to the child; a child registered, withdrawn, placed, moved or removed; a child put on, moved between or taken off a team; events added, changed, cancelled or removed for the child&#39;s team (one notice per save, so 20 practices give one); the outcome of a report they made.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Coaches</strong> are told when they are confirmed, added to a team, change position, or are removed, and about their team&#39;s schedule changes.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Admins</strong> are told about admin invites and confirmations, admins removed or leaving, second-step set-up, resets and lockouts, club or league changes made by the Sports app team, and reported messages. They get no notice per registration or per roster change.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Chat:</strong> every new message pushes to each member except the sender, anyone with that conversation open, and anyone who muted it (unless mentioned).</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Urgent:</strong> a change, cancellation or removal of an event starting within 24 hours is marked &quot;Urgent&quot; and sent so it can break through a silenced phone where the phone allows.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>A push carries only fixed text.</strong> For guardians and admins it is always &quot;You have a new update.&quot; Coaches get a fixed sentence naming only the kind of change (&quot;A team event was cancelled. Open the app to see it.&quot;). No push ever contains a name, team, place, time or message text. The detail is read in the app, behind the lock if one is set.</li>
+<li style="font-size: 16px; line-height: 1.55">Setup edits (seasons, divisions, teams, fees) appear in the club&#39;s activity log only. Nothing is sent by text message or email except the sign-in code.</li>
+</ul>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":5440}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brief 1 of 3: product, people, family tasks</title>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1d1d1f}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 880px; height: 6260px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 14px; font-family: Inter, system-ui, sans-serif; background: #ffffff; color: #1d1d1f">
+<h1 style="margin: 0 0 8px; font-size: 34px; line-height: 1.2; font-weight: 700">Design brief: a youth sports app for families, coaches and club volunteers</h1>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">This brief says what the app does and for whom. It says nothing about how the app looks or is arranged today, on purpose: we want your own view. Where it says &quot;not specified&quot;, the product has no rule and the choice is yours.</p>
+<h2 style="margin: 28px 0 0; font-size: 24px; line-height: 1.25; font-weight: 700">1. The product</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">Sideline360 (working name) runs a youth sports club&#39;s season on a phone. A club sets up a season, families sign their children up and pay the season fee, the club puts children on teams, coaches and the club publish practices and games, and each team&#39;s adults talk in one group chat. Every guardian of a child has their own sign-in and the same access, because the app the founders use today lets only one parent manage a child. The first customer is a volunteer-run Texas youth tackle football club and its league.</p>
+<p style="margin: 0; font-size: 16px; line-height: 1.55"><strong>The phone is the only client.</strong> There is no website. Club administration is done on the phone too, so admin work must be designed for a phone and not shrunk from a desktop. Most of the app needs a connection; when there is none, it says &quot;You&#39;re offline. Check your connection.&quot; and offers a retry.</p>
+<h2 style="margin: 28px 0 0; font-size: 24px; line-height: 1.25; font-weight: 700">2. The people</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">Every user is an adult. Children never sign in. Roles are stored as data with a label and a one-line description, so the role list can grow (a &quot;team manager&quot; has been discussed). Do not design as if the list below were fixed.</p>
+<table style="border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.45">
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 2px solid #1d1d1f; font-weight: 700">Person</th>
+<th style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 2px solid #1d1d1f; font-weight: 700">What they come to do</th>
+<th style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 2px solid #1d1d1f; font-weight: 700">When and where</th>
+</tr>
+</thead>
+<tbody><tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce"><strong>Parent or guardian</strong></td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Find out where a child must be and when, hear about changes and cancellations, read and write in the team chat, sign up for a season, pay the fee.</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Several times a week in season, often in a hurry: in a car park, at work, at a field. Sign-up and payment happen once a season.</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce"><strong>Managing guardian</strong></td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Everything above, plus inviting, confirming and removing the child&#39;s other guardians. This is the guardian who created the child&#39;s profile.</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Rarely, mostly when the family first sets up.</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce"><strong>Second guardian</strong> (other parent, step-parent, grandparent)</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Exactly what any guardian does: view and edit the child, register, pay, read schedules, chat, receive every notice. They cannot invite or remove guardians.</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Same as a parent.</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce"><strong>Head coach</strong></td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">See the team&#39;s players and schedule, add, change and cancel practices, chat with families, remove an unsuitable chat message.</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Daily in season, often at the field, sometimes with minutes to spare (a lightning cancellation).</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce"><strong>Assistant coach</strong></td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">See the same players and schedule and take part in chat. They cannot change the schedule or remove others&#39; messages.</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">As the head coach.</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce"><strong>Organisation admin</strong> (club volunteer)</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Set up seasons, divisions and teams; open sign-ups; place children in divisions and on teams; invite and manage coaches and other staff; publish and change schedules; set the fee and see who has paid; look after every team chat; handle reported messages. All admins of a club are equal.</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Heavy use before the season (the specs call finding uncoached teams &quot;the job admins do most in August&quot;), then several times a week. Evenings at home and at the field.</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce"><strong>Registrar</strong> and <strong>treasurer</strong> (club office volunteers)</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Today they can only look at the club&#39;s seasons, divisions and teams. Their real work (documents, money reports) is not built.</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Not specified.</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce"><strong>League admin</strong></td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">See the league&#39;s name, the names of its member clubs, the league&#39;s admins and a log of league events. Nothing else is built.</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Rarely.</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce"><strong>The operator</strong> (&quot;the Sports app team&quot;)</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Creates leagues and clubs and invites their first admin. This happens outside the app and needs no design.</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">—</td>
+</tr>
+</tbody></table>
+<p style="margin: 0; font-size: 16px; line-height: 1.55"><strong>One person, several roles.</strong> This is common: a coach is usually also a parent, and an admin may coach. The rules are: each role gives exactly its own abilities and nothing more; being an admin gives no extra view of other families, and being a parent gives no staff access. An admin who is a parent registers their child like any parent. A person in a team chat as both parent and coach appears once, labelled by the coaching position. A person who would get the same notice twice gets it once. The extra admin sign-in step (section 6) is asked only when the person starts admin work, never for family or coaching tasks. A person may also belong to more than one club.</p>
+<h2 style="margin: 28px 0 0; font-size: 24px; line-height: 1.25; font-weight: 700">3. What each person can see and do</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">Three things hold everywhere. Any view that loads information has a loading state, an empty state that says what happens next, and a failed state with &quot;Try again&quot;; separate parts of a view load and fail on their own. When two people edit the same thing, the second save is refused with &quot;&lt;Name&gt; changed this &lt;when&gt;. Here&#39;s what&#39;s saved now.&quot; Dates and times are the club&#39;s local time.</p>
+<h3 style="margin: 20px 0 0; font-size: 18px; line-height: 1.3; font-weight: 700">3.1 Getting in (everyone)</h3>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55">A person signs in with an email address and a six-digit code sent to it (or the link in the same email). There are no passwords. Codes last 10 minutes; too many wrong tries shows &quot;Too many tries. Wait a few minutes.&quot;</li>
+<li style="font-size: 16px; line-height: 1.55">On first sign-in they give first name, last name and phone number and confirm they are 18 or older. Someone who is not cannot continue.</li>
+<li style="font-size: 16px; line-height: 1.55">They are offered Face ID or fingerprint unlock. When it is on, the app asks for it after 5 minutes away and shows no data until it passes; after three failures they can sign in by email again.</li>
+<li style="font-size: 16px; line-height: 1.55">Before the phone&#39;s own notification prompt, the app explains what it will send and that notifications carry no names. The person can say no.</li>
+<li style="font-size: 16px; line-height: 1.55">For their own account a person can edit their name and phone, turn notifications on this phone on or off, sign out on this phone, and sign out everywhere.</li>
+</ul>
+<h3 style="margin: 20px 0 0; font-size: 18px; line-height: 1.3; font-weight: 700">3.2 A parent&#39;s week: what is on, and what changed</h3>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55"><strong>Today and next, across all children.</strong> A parent can see every event today for all of their children, then the next events after today. With nothing today they see the next event and its day. With no events: &quot;Nothing scheduled. Games and practices show up here once they&#39;re added.&quot; With no children: &quot;No children yet&quot;, with a way to add one.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>The whole family schedule.</strong> All upcoming events for all children, by day, earliest first. It can be narrowed to one child (when there are two or more). It can be viewed by month: which days have events, a day whose events are all cancelled marked differently, then one day&#39;s events; from this month up to 12 months ahead. Past events are not shown here. Two siblings on one team give one event naming both.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>One team&#39;s schedule</strong> for one child, grouped by week (&quot;This week&quot;, &quot;Next week&quot;, &quot;Week of Sep 20&quot;), with past events available.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>An event</strong> shows: the child or children, the team, the kind (game or practice), date, start and end time, an optional &quot;arrive by&quot; time, the place, for a game the opponent and home or away, optional notes, &quot;Changed: was &lt;old value&gt;&quot; when its date, time or place changed, and &quot;Cancelled · &lt;reason&gt;&quot; when cancelled. Cancelled events stay visible, struck through. Reasons are weather, lightning, heat, field closed, or a short typed reason.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Add to the phone&#39;s calendar.</strong> A parent can copy the upcoming, non-cancelled events they are looking at into the phone&#39;s own calendar, after a confirmation that states the count and that later changes will not update the copies. Results: &quot;14 events added&quot;, &quot;3 events added · 11 were already there&quot;, or &quot;Calendar access is off&quot; with a way to open Settings.</li>
+</ul>
+<h3 style="margin: 20px 0 0; font-size: 18px; line-height: 1.3; font-weight: 700">3.3 A parent and their child</h3>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55"><strong>Add a child</strong> with first name, last name, date of birth, optional preferred name and optional relationship. A child must be under 19.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>A child&#39;s record</strong> shows the full name, preferred name, date of birth; the child&#39;s next event; each season registration (below); the guardians; and a plain-language log of every change to the child with who and when.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Each registration</strong> shows the season and club, the division or &quot;Needs a division&quot;, who registered and when, the team or &quot;Team not assigned yet&quot;, the coaches&#39; names with &quot;(head)&quot;, the fee state (3.6), a way to that team&#39;s schedule and chat, and either &quot;Withdraw&quot; (before the season starts) or &quot;To withdraw, ask &lt;club&gt;.&quot;</li>
+<li style="font-size: 16px; line-height: 1.55">Any guardian can edit the child&#39;s names and date of birth. Other guardians are told.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Guardians.</strong> Each guardian is listed with name, relationship (mother, father, parent, step-parent, grandparent, legal guardian, other) and whether they are the managing guardian. Guardians do not see each other&#39;s phone or email.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Inviting a guardian</strong> (managing guardian only): enter the person&#39;s name, relationship and the phone or email the invite is for, then send a link from the phone&#39;s own share menu or copy it. Invite states: <em>Invited, pending</em> → <em>Waiting for confirmation</em> (the invitee accepted) → confirmed; or declined, rejected (&quot;That&#39;s not who I invited&quot;), revoked, or expired after 7 days. A pending invite can be shared again or revoked. To confirm, the managing guardian is shown the accepting person&#39;s name and sign-in email.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>The invitee</strong> sees who invited them, the child&#39;s first name and the relationship, and nothing else, then accepts or declines. A dead link says only &quot;This invite is no longer valid.&quot;</li>
+<li style="font-size: 16px; line-height: 1.55">The managing guardian can remove a guardian or hand the managing role to another guardian. Any other guardian can leave. A managing guardian must hand off before leaving; a sole guardian cannot leave. A removed guardian loses the child at once and is told who removed them. A child has at most 8 guardians and open invites.</li>
+</ul>
+<h3 style="margin: 20px 0 0; font-size: 18px; line-height: 1.3; font-weight: 700">3.4 Signing a child up for a season</h3>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55">A club shares one sign-up link per season. After sign-in it shows: the club, the season&#39;s name, sport and dates, each division with its range (&quot;Grades 3–4 · Max 100 lb&quot;), &quot;Grades and ages as of Sep 1, 2027&quot;, the closing date, the season fee and whether it is paid in the app or directly to the club, and the parent&#39;s own children, each with &quot;Register&quot; or &quot;Already registered · &lt;division&gt;&quot;.</li>
+<li style="font-size: 16px; line-height: 1.55">To register, the parent picks the child&#39;s school grade (K to 12th, Pre-K, or Not in school). Every division is listed; matching ones are marked &quot;Recommended&quot;; the last choice is &quot;Not sure: let &lt;club&gt; choose&quot;. The parent may pick a division that does not match (a child playing up) and is told the club may move the child.</li>
+<li style="font-size: 16px; line-height: 1.55">Before the final button, the form states exactly what the club will see: the child&#39;s name, birth date and grade, and each guardian&#39;s name, phone and email, and that nothing else is shared.</li>
+<li style="font-size: 16px; line-height: 1.55">Afterwards the parent is told the child is signed up and, when a fee is owed and the club takes payments in the app, is offered &quot;Pay $150&quot; or &quot;Pay later&quot; (3.6).</li>
+<li style="font-size: 16px; line-height: 1.55">Other states: registration closed (&quot;Registration for Fall 2027 is closed.&quot;), a link that matches nothing (&quot;This link doesn&#39;t work. Ask the organization for a new one.&quot;), no children yet (offer to add one), and a child already registered.</li>
+<li style="font-size: 16px; line-height: 1.55">A parent whose child already plays with a club is shown that club&#39;s newly opened sign-ups without needing the link.</li>
+</ul>
+<h3 style="margin: 20px 0 0; font-size: 18px; line-height: 1.3; font-weight: 700">3.5 Team chat (parents, coaches, admins)</h3>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55">Every team has one group conversation. Its members are the guardians of the team&#39;s players and the team&#39;s coaches. There are no private one-to-one conversations.</li>
+<li style="font-size: 16px; line-height: 1.55">A person sees their conversations, most recent first, each with the team, season, the latest message&#39;s first line and time, an unread count, a &quot;muted&quot; mark and an &quot;@&quot; mark when they were mentioned. The total unread count is visible across the app. Conversations of archived seasons are kept separately and are read-only.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>A message</strong> shows the sender&#39;s initials, full name, a label for their place in the team (Head coach, Coach, Admin or Parent; never a child&#39;s name), the time, the text (up to 1,000 characters, links open), &quot;Edited&quot; if edited, any quoted message, and reactions.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Actions on a message:</strong> reply with a quote; react with one of six fixed emoji (👍 ❤️ 😂 😮 😢 🙏) and see who reacted; copy; edit your own within 15 minutes; remove your own at any time; report someone else&#39;s. The head coach and admins can remove any message. A removed message stays as &quot;Message removed&quot; with the sender and time. All of these must be reachable without a long press or swipe.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>While reading:</strong> a marker where unread messages begin (&quot;3 new&quot;), day separators, &quot;&lt;Name&gt; is typing…&quot;, sending and &quot;Not sent. Tap to retry.&quot; states, a character counter near the limit, and an unsent draft kept per conversation.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Mentions:</strong> typing &quot;@&quot; offers the people in the conversation; a mention notifies that person even if they muted it.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>About a conversation:</strong> the team and season, the number of people, coaches by name and position, admins who have posted by name, families as a count only, and mute on or off.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Admins</strong> can open any team&#39;s conversation in their club without being members and are told so: &quot;You&#39;re not a member of this room. As an admin you can read it, post and remove messages.&quot; Once they post, it joins their own conversations.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Reporting:</strong> a member reports a message with an optional note. The sender is never told. Each admin gets a notice; the report shows the team, the message as sent, earlier text if edited or removed, the reporter&#39;s name and note, and the actions remove message, open in chat, close report. The reporter is told when admins have looked at it.</li>
+<li style="font-size: 16px; line-height: 1.55">Empty: &quot;No messages yet. Say hello to the team.&quot; Lost access: &quot;You&#39;re no longer in this team&#39;s chat.&quot;</li>
+</ul>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":6260}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brief 3 of 3: constraints, sample content, later</title>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1d1d1f}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 880px; height: 3380px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 14px; font-family: Inter, system-ui, sans-serif; background: #ffffff; color: #1d1d1f">
+<h1 style="margin: 0 0 8px; font-size: 34px; line-height: 1.2; font-weight: 700">Design brief, continued</h1><h2 style="margin: 28px 0 0; font-size: 24px; line-height: 1.25; font-weight: 700">6. Hard constraints</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.55"><strong>Accessibility</strong></p>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55">Every view must meet WCAG 2.1 AA, including the system&#39;s largest text size, VoiceOver and TalkBack labels, contrast in light and dark, and large tap targets (constitution, Principle XI). Tap targets are at least 44 points (001 FR-030). Text contrast is 4.5:1, and 3:1 for large text and controls.</li>
+<li style="font-size: 16px; line-height: 1.55">Light and dark both ship and follow the phone&#39;s setting.</li>
+<li style="font-size: 16px; line-height: 1.55">A status must never be shown by colour alone; it needs a word or a shape (014 FR-003, 017 FR-009).</li>
+<li style="font-size: 16px; line-height: 1.55">It must work on the smallest supported phone, the iPhone SE, at the largest text size with nothing cut off, as well as on large phones. A chat message with its quote and reactions must be wholly visible above the typing area in that case; this has been the hardest fit. The specs allow text in dense places to stop growing at twice normal size (019 FR-005).</li>
+<li style="font-size: 16px; line-height: 1.55">Every action must be reachable without a long press or swipe (012 FR-031). Reduced-motion settings are respected.</li>
+<li style="font-size: 16px; line-height: 1.55">The same app runs on iPad and is intended for Android; neither is the priority.</li>
+</ul>
+<p style="margin: 0; font-size: 16px; line-height: 1.55"><strong>Privacy and children</strong></p>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55">Children have no accounts, and there is no one-to-one channel of any kind (Principle VI; 012 FR-025). A way to report a concern must sit with messaging (Principle VI).</li>
+<li style="font-size: 16px; line-height: 1.55">A coach sees only a player&#39;s name, grade and age: no birth date, no guardians, no contacts (010 FR-012).</li>
+<li style="font-size: 16px; line-height: 1.55">A guardian sees the team&#39;s name and coaches&#39; names: no teammates, no contact details (010 FR-013). In chat a parent&#39;s full name and &quot;Parent&quot; are visible to the team, but never which child is theirs, and families are shown as a count (012 FR-023, FR-026).</li>
+<li style="font-size: 16px; line-height: 1.55">Guardians of one child do not see each other&#39;s phone or email (001 FR-020).</li>
+<li style="font-size: 16px; line-height: 1.55">A club sees of a family only what the sign-up form listed, and the form must list it before registering (009 FR-007, FR-012).</li>
+<li style="font-size: 16px; line-height: 1.55">Fee information is visible only to club admins and the child&#39;s own guardians; guardians never see the admin&#39;s name or note on a cash mark (013 FR-015, FR-016).</li>
+<li style="font-size: 16px; line-height: 1.55">A league admin sees member clubs&#39; names only (008b FR-015).</li>
+<li style="font-size: 16px; line-height: 1.55">Notifications carry no personal details (001 FR-024). A date of birth is never shown in an activity log (001 FR-027).</li>
+</ul>
+<p style="margin: 0; font-size: 16px; line-height: 1.55"><strong>Sign-in and security</strong></p>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55">Sign-in is by emailed code or link, with no passwords (001 FR-001), and users confirm they are 18 or older (001 FR-006).</li>
+<li style="font-size: 16px; line-height: 1.55">Admin work needs a <strong>second sign-in step</strong> done entirely on the phone: Face ID or fingerprint by default, a six-digit authenticator code as fallback, asked once per sign-in and again after 7 days, with &quot;I can&#39;t use Face ID here&quot; leading to recovery (constitution, &quot;Admin authentication&quot;; 002 FR-006, FR-007, FR-009). It applies to admins, registrars, treasurers and league admins, and never to family or coaching tasks. On screen it is called the &quot;second sign-in step&quot;, and it must not be confused with the unlock in 3.1.</li>
+</ul>
+<p style="margin: 0; font-size: 16px; line-height: 1.55"><strong>Money</strong></p>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55">Card details are entered only on Stripe&#39;s own screens (Principle VIII; 013 FR-002). Nothing is added to the fee.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>An unpaid fee must never block anything else</strong>: team placement, schedules, chat and notices work the same whether a fee is Unpaid, Paid or Refunded (013 FR-018).</li>
+</ul>
+<p style="margin: 0; font-size: 16px; line-height: 1.55"><strong>Phone first</strong></p>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55">Every task, admin work included, must be usable on a phone, designed as a phone task (Principle XIII).</li>
+</ul>
+<h2 style="margin: 28px 0 0; font-size: 24px; line-height: 1.25; font-weight: 700">7. Sample content for mockups</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">Use this world in every design. &quot;Today&quot; is Monday, Sep 6, 2027.</p>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55"><strong>Club:</strong> Boerne Youth Chargers, in the Hill Country Youth Football League.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Season:</strong> Fall 2027, tackle football, Aug 3 – Nov 14, 2027; grades and ages as of Sep 1, 2027; sign-ups open until Jul 15, 2027; fee $150; Stripe connected.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Divisions:</strong> K–2nd (max 75 lb), 3rd–4th (max 100 lb), 5th (max 120 lb), 6th (max 130 lb, no children).</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Teams:</strong> K–2nd Chargers, 3rd–4th Chargers, 3rd–4th Blue, 5th Chargers.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Admins:</strong> Dana Whitfield, Marcus Reyes.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Coaches:</strong> Ray Dawson (head, 3rd–4th Chargers), Kendra Price (assistant, 3rd–4th Chargers), Luis Ortega (head, 5th Chargers). K–2nd Chargers and 3rd–4th Blue have no coach.</li>
+</ul>
+<table style="border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.45">
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 2px solid #1d1d1f; font-weight: 700">Family</th>
+<th style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 2px solid #1d1d1f; font-weight: 700">Child</th>
+<th style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 2px solid #1d1d1f; font-weight: 700">Team</th>
+<th style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 2px solid #1d1d1f; font-weight: 700">Fee</th>
+</tr>
+</thead>
+<tbody><tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Priya Ortega (managing) and Sam Ortega</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Leo, 3rd grade</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">3rd–4th Chargers</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Paid by card</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce"></td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Sofia, 5th grade</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">5th Chargers</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Unpaid</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Rob Brooks and Tanya Brooks</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Ella</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">3rd–4th Chargers</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Paid by cheque, note &quot;Cheque 1042&quot;</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Carlos Garza</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Mateo</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">3rd–4th Blue</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Refunded</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce"></td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Nico</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">K–2nd Chargers</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Unpaid</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Rosa Castillo</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Mia</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Registered, no team yet</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Paid by cash</td>
+</tr>
+<tr>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce"></td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Diego</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">Not registered</td>
+<td style="text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #c9c9ce">—</td>
+</tr>
+</tbody></table>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55"><strong>Who has paid:</strong> 3 paid ($450), 2 unpaid ($300 owed), 1 refunded ($150).</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Schedule</strong> (the demo data has Tuesday and Thursday practices and a few Saturday games; the details here are the specs&#39; examples): practices Tuesdays and Thursdays, 6:00–7:30 PM, at &quot;Boerne City Park, Field 3&quot;; Thursday Sep 9 cancelled for lightning; a Saturday Sep 11 home game vs Helotes Hawks, 9:00–10:30 AM, arrive by 8:15 AM, at &quot;Champion HS Stadium&quot;; an away game at Kerrville Knights, &quot;Tivy HS, Field 2&quot;, moved from 10:00 to 11:00 AM.</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Chat</strong> (wording adapted from the specs&#39; examples): in 3rd–4th Chargers, Ray Dawson (Head coach): &quot;Thursday&#39;s practice moves to Field 4 — Field 3 is being reseeded.&quot; Tanya Brooks (Parent): &quot;Do they need cleats or are turf shoes ok?&quot;</li>
+<li style="font-size: 16px; line-height: 1.55"><strong>Waiting items:</strong> Sofia&#39;s and Nico&#39;s fees are unpaid; Mia has no team; 6th has no team and two teams have no coach. To show a guardian confirmation, add one invented person: &quot;Elena Ortega accepted the invite to be Leo&#39;s grandparent&quot; waits for Priya. To show an open sign-up, add &quot;Spring 2028 sign-up closes Jan 15, 2028&quot;. To show a staff confirmation, add &quot;Ashley Moore accepted the invite to be head coach of 3rd–4th Blue&quot;.</li>
+<li style="font-size: 16px; line-height: 1.55">For office and league roles, which the demo data lacks, use the specs&#39; examples: Priya Natarajan (registrar), Tom Becker (treasurer), Carla Mendez (league admin).</li>
+</ul>
+<h2 style="margin: 28px 0 0; font-size: 24px; line-height: 1.25; font-weight: 700">8. Planned later, not built</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">Leave room for these, but do not design them.</p>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px">
+<li style="font-size: 16px; line-height: 1.55">Text messages for urgent notices, email notices, direct messages, a season-wide announcement channel, photos and profile pictures in chat.</li>
+<li style="font-size: 16px; line-height: 1.55">Attendance and RSVP for events.</li>
+<li style="font-size: 16px; line-height: 1.55">Eligibility documents (birth certificate, proof of address, report card) and their review by the registrar.</li>
+<li style="font-size: 16px; line-height: 1.55">Play counts, weigh-ins, and working without a connection at the field.</li>
+<li style="font-size: 16px; line-height: 1.55">Coach certifications and background checks.</li>
+<li style="font-size: 16px; line-height: 1.55">Financial reports, instalments, discounts, in-season charges, refunds from the app, payment reminders, and treasurer access to fees.</li>
+<li style="font-size: 16px; line-height: 1.55">League seasons that clubs adopt, league co-admins, and clubs sharing data with their league.</li>
+<li style="font-size: 16px; line-height: 1.55">Custody restrictions, and club review when a guardian is removed.</li>
+<li style="font-size: 16px; line-height: 1.55">Deleting an account or a child&#39;s profile; merging duplicate children.</li>
+<li style="font-size: 16px; line-height: 1.55">A calendar that stays up to date; a list of saved venues with maps.</li>
+<li style="font-size: 16px; line-height: 1.55">Custom sign-up questions, waivers and waitlists.</li>
+<li style="font-size: 16px; line-height: 1.55">A colour chosen by each club; a browser portal for some admin work; an in-app help assistant.</li>
+</ul>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":3380}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
