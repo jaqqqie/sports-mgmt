@@ -17,6 +17,23 @@ Restyle and restructure the existing app to match these screens. Keep every beha
 | `screens/H-4-Place.html` | Admin: sheet to put a child on a team | Admin |
 | `screens/H-5-Team.html` | Admin: team page with status and fix at the top | Admin |
 | `screens/H-6-Web.html` | Later: the same admin parts on a laptop, as two panes | Admin (web) |
+| `screens/I-1-Schedule.html` | Schedule tab, list: grouped by week, List/Month switch, child filter | Parent |
+| `screens/I-2-Month.html` | Schedule tab, month: day grid with child letters, cancelled day, game mark; selected day below | Parent |
+| `screens/I-3-Family.html` | Family tab: "Needs you" list, children, add a child | Parent |
+| `screens/I-4-Child.html` | Child page: next up, this season's team, division, coaches and fee, guardians | Parent |
+| `screens/I-5-Pay.html` | Pay a season fee (sheet). Next comes Stripe's own payment screen, not designed here | Parent |
+| `screens/I-6-Account.html` | Account: details, Face ID unlock, notifications, sign out | Everyone |
+| `screens/I-7-Signin.html` | Sign in: enter the 6-digit code from the email | Everyone |
+| `screens/I-8-Season.html` | Admin Season tab: to sort out, fees summary, set-up links | Admin |
+| `screens/I-9-People.html` | Admin People tab: waiting, coaches, office staff; invite | Admin |
+| `screens/I-10-Paid.html` | Admin: who has paid (opened from the Season tab's fee tiles) | Admin |
+
+## How the screens connect
+
+- Parent tabs: Home (G-1), Schedule (I-1 list, with a switch to I-2 month), Chat (G-3), Family (I-3). The account (I-6) opens from the avatar button.
+- Admin tabs: Season (I-8), Sign-ups (H-3), Teams (H-5 is one team), People (I-9). The second sign-in step comes before admin mode opens.
+- Sheets (opened over the current screen): event (G-2), place a child (H-4), pay a fee (I-5).
+- Screens not drawn should reuse these parts: the invite and confirm-guardian flows, adding a practice, divisions, season set-up, notices, the first-time profile, the email step of sign-in, and loading, empty, error and offline states.
 
 ## The five ideas that make it feel connected
 
@@ -51,6 +68,7 @@ Motion (not visible in the static files): sheets slide up from the bottom; the "
 ## Open questions and placeholders
 
 - Dark mode for G isn't designed yet.
+- `[PHONE]`, `[EMAIL]` and `[DATE OF BIRTH]` are placeholders where the sample data has no value.
 - `[FEE]` and `[CUTOFF DATE]` in the Spring 2028 sign-up are placeholders.
 - Mia Castillo's division (3rd–4th) was assumed for the placement mockups.
 - The brief says only admins place children on teams. If coaches should too, that's a new permission.

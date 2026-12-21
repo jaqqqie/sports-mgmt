@@ -1,6 +1,6 @@
 # Roadmap
 
-What is next, in order, and what is waiting. Updated when an item starts, finishes or changes; finished items are removed (git has the history). Last updated 2026-12-20.
+What is next, in order, and what is waiting. Updated when an item starts, finishes or changes; finished items are removed (git has the history). Last updated 2026-12-21.
 
 ## Standing decisions
 
@@ -20,17 +20,22 @@ What is next, in order, and what is waiting. Updated when an item starts, finish
 
 ### 7. UI rework: direction G, "Connected feel"
 
-Rebuild the app to `docs/design/2026-12-connected-feel/` (read `HANDOFF.md` first). Known conflicts with the owner's notes: mockups G-1 and H-5 still show "Confirm" after an invite, and the hand-off still mentions the admin second sign-in step; both are gone. Older look decisions (Scoreboard, five tabs, the Manage tab) are superseded. One brief per slice, in order; each ends with a TestFlight build.
+Rebuild the app to `docs/design/2026-12-connected-feel/` (read `HANDOFF.md` first; the I-1 to I-10 screens arrived 2026-12-21 and cover the screens the first hand-off lacked). Known conflicts with the owner's notes, all gone since 6b/6c:
 
-Before 7a: mock dark mode (not designed for G) and the screens the hand-off lacks (7c, 7g) for the owner.
+- "Confirm" after an invite: G-1, H-5, I-3 Family ("Confirm Elena Ortega", "1 to confirm"), I-4 Child (the guardians card), I-8 Season ("Confirm Ashley Moore").
+- The admin second sign-in step: `HANDOFF.md` ("How the screens connect") still says it comes before admin mode opens.
+
+I-6 Account's "Unlock with Face ID" is 001's app unlock, not the second step: it stays. Older look decisions (Scoreboard, five tabs, the Manage tab) are superseded. One brief per slice, in order; each ends with a TestFlight build.
+
+Dark mode is not part of the rework (owner, 2026-12-21): it is a later feature.
 
 - **7a Foundations:** tokens (Manrope, colours, radii, glass with a Reduce Transparency fallback), floating tab bar, sheet, per-child colour and letter, and one shared screen frame. The frame fixes two owner notes: blank space when over-scrolling, and screens opening scrolled up under the clock (every screen opens at the top).
 - **7b Home and event sheet** (G-1, G-2), with schedule and chat linked.
-- **7c Schedule:** the list covers a limited stretch ahead, then hands over to a full calendar (owner note). No mockup; mock first.
+- **7c Schedule** (I-1 list, I-2 month): the list covers a limited stretch ahead, then hands over to a full calendar (owner note).
 - **7d Chat** (G-3). Owner note: screens, chat most of all, are slow to appear on a tab switch; measure first.
 - **7e Sign-up flow** (H-1, H-2).
-- **7f Admin mode** (H-3, H-4, H-5): tabs Season, Sign-ups, Teams, People with an "Admin" label, replacing Manage.
-- **7g The rest**, not in the hand-off, mock first: Family, child page, fees and payments, account, sign-in, the Season and People tabs.
+- **7f Admin mode** (I-8 Season, H-3 Sign-ups, H-4, H-5 Teams, I-9 People, I-10 who has paid): tabs Season, Sign-ups, Teams, People with an "Admin" label, replacing Manage.
+- **7g The rest:** Family (I-3), child page (I-4), pay a fee (I-5), account (I-6), sign-in (I-7). Screens still not drawn reuse these parts (`HANDOFF.md` lists them).
 
 H-6 (web) is later and not part of this.
 
@@ -44,6 +49,7 @@ Repair the phone flows in one pass (about 132 assert on the old screens; see the
 
 ## Later, not scheduled
 
+- Dark mode (not designed for direction G; owner, 2026-12-21).
 - Cut the phone flows to a small core set and prune tests that pin wording or layout (discussed 2026-12-20).
 - Phone tests in the cloud, in parallel (EAS Workflows or Maestro Cloud); costs money (ADR 0012).
 - People choose their own app colours.

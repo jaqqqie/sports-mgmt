@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>I7 Sign in, enter code</title>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#14161B}a:hover{color:#000000}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; font-family: Manrope, system-ui, sans-serif; background: #F3F1EC; color: #14161B"><main style="display: flex; flex-direction: column; gap: 22px; padding: 70px 24px 40px">
+  <div style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 12px; background: #14161B; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800">S</span><span style="font-size: 18px; line-height: 24px; font-weight: 800">Sideline360</span></div>
+  <header style="display: flex; flex-direction: column; gap: 8px; padding-top: 24px">
+    <h1 style="margin: 0; font-size: 30px; line-height: 36px; font-weight: 800; letter-spacing: -0.02em">Check your email</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 24px; color: #3F434C">We sent a 6-digit code to <span style="font-weight: 800; color: #14161B">[EMAIL]</span>. You can also tap the link in that email.</p>
+  </header>
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <label for="i7code" style="font-size: 15px; line-height: 20px; font-weight: 800">Code</label>
+    <input id="i7code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="481" style="position: absolute; opacity: 0; width: 1px; height: 1px">
+    <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px"><span style="height: 60px; border-radius: 16px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #D9D6CF; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 800">4</span><span style="height: 60px; border-radius: 16px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #D9D6CF; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 800">8</span><span style="height: 60px; border-radius: 16px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #D9D6CF; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 800">1</span><span style="height: 60px; border-radius: 16px; background: #FFFFFF; box-shadow: inset 0 0 0 2px #14161B; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 800"></span><span style="height: 60px; border-radius: 16px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #D9D6CF; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 800"></span><span style="height: 60px; border-radius: 16px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #D9D6CF; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 800"></span></div>
+    <span style="font-size: 14px; line-height: 20px; color: #4A4E57">The code works for 10 minutes.</span>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <button style="min-height: 48px; border: 0; background: transparent; color: #14161B; font-family: inherit; font-size: 15px; font-weight: 800; text-align: left; padding: 0">Send a new code</button>
+    <button style="min-height: 48px; border: 0; background: transparent; color: #14161B; font-family: inherit; font-size: 15px; font-weight: 700; text-align: left; padding: 0">Use a different email</button>
+  </div>
+</main>
+<div style="position: absolute; left: 16px; right: 16px; bottom: 26px; padding: 6px; border-radius: 34px; background: rgba(255,255,255,0.74); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); border: 1px solid rgba(255,255,255,0.9); box-shadow: 0 10px 30px rgba(20,22,27,0.16), 0 1px 2px rgba(20,22,27,0.08)"><button disabled style="width: 100%; min-height: 56px; border: 0; border-radius: 28px; background: #8C8F97; color: #FFFFFF; font-family: inherit; font-size: 17px; font-weight: 800">Sign in</button></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
