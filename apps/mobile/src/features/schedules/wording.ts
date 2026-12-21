@@ -95,6 +95,15 @@ export const EVENT = {
       : "Use this for an event added by mistake. Families will be told it's off the schedule.",
 } as const;
 
+/** The parent's event sheet (030): the reply button and the next event of a cancelled one. */
+export const EVENT_SHEET = {
+  reply: "Reply in the team chat",
+  next: (kind: "game" | "practice") => `Next ${kind}`,
+  /** "Tomorrow, 6:00 PM". */
+  nextWhen: (day: string, time: string) => `${day}, ${time}`,
+  childTeam: (child: string, team: string) => `${child} · ${team}`,
+} as const;
+
 export const CANCEL_SHEET = {
   title: (date: string, kind: "game" | "practice") => `Cancel ${weekdayName(date)}'s ${kind}?`,
   reasonLabels: {

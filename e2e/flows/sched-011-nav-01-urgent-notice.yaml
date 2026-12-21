@@ -40,9 +40,9 @@ tags: [schedules, navigation, notices]
 - assertVisible:
     id: event-cancelled
     text: "Cancelled · Lightning"
-# opened from Activity's notice over the Teams tab: the header control reads "Back to Activity"
+# opened from Activity's notice as a sheet (030): closing it returns to Activity
 - tapOn:
-    id: back-to-activity
+    id: event-sheet-header-close
 - extendedWaitUntil:
     visible:
       id: activity-title

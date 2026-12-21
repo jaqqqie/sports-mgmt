@@ -22,3 +22,15 @@ export function useStackScreenOptions(): NativeStackNavigationOptions {
     contentStyle: { backgroundColor: t.color.background },
   };
 }
+
+/**
+ * Options for a screen that is a `RouteSheet` (030): a transparent modal with no header and no animation of the stack's own (the
+ * sheet slides itself), over the screen it was opened from. Set from the start, never switched on a pushed screen (see the Kids
+ * layout's note on `modal`).
+ */
+export const routeSheetOptions: NativeStackNavigationOptions = {
+  presentation: "transparentModal",
+  animation: "none",
+  headerShown: false,
+  contentStyle: { backgroundColor: "transparent" },
+};

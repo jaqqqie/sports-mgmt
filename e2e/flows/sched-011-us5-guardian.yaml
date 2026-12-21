@@ -2,11 +2,11 @@ appId: com.example.sportsmgmt.e2e
 name: "[US5-AS1..AS3, AS5, SC-003, 015] a guardian reaches the child's schedule in 3 taps from Home and opens a changed game, read-only; the Schedule tab reaches the same game"
 tags: [schedules, kids]
 ---
-# Journey (015 FR-014): Home (landing), Family, the child, See schedule, the game, Back, Back, then the Schedule tab's row for the same game and Back.
+# Journey (015 FR-014): Home (landing), Family, the child, See schedule, the game (a sheet, closed), Back, then the Schedule tab's row for the same game (closed).
 #   Moved to component tests: the Next up card's wording and empty state (child-next-card.test.tsx), the week headings of the team schedule (team-schedule.test.tsx), a guardian's event page having no Edit event, Cancel event, Delete or History (event-page.test.tsx).
 # Covers: [US5-AS1] (018) the child page's Next up card: the first event is cancelled, so it is struck through with "Cancelled · Lightning" and "Then: <the next event that is not cancelled>" follows; the Teams & seasons row has See schedule; [US5-AS2, SC-003] See schedule
 #   is reached in 3 taps from the app: (1) the Family tab (the app lands on Home), (2) the child, (3) See schedule; the next event is visible after 2. The view is titled "3rd–4th Navy", headed "Leo · Boerne Youth Chargers · Fall 2027", lists the cancelled practice
-#   ("Cancelled · Lightning") and the game ("Changed: was 10:00 AM"); [US5-AS3] the game opens read-only: no Edit event, Cancel event, Delete or History; Back, Back return to the schedule and to Leo's page. [US5-AS5] another team's
+#   ("Cancelled · Lightning") and the game ("Changed: was 10:00 AM"); [US5-AS3] the game opens read-only as a sheet: no Edit event, Cancel event, Delete or History; Close, then Back, return to the schedule and to Leo's page. [US5-AS5] another team's
 #   schedule and events are closed to her: checked via the API.
 # RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin. "Fall 2027" (starts tomorrow, four grade divisions, registration open) with the teams 3rd–4th Navy, Gold, White and K–2nd Navy. Priya Ortega
 #   (EMAIL, harness-created) is the guardian of Leo Ortega (on Navy); Ben Hart (harness) of Eli Hart (on Gold). Navy: practice E1 (day+2, cancelled for lightning), practice E2 (day+3) and game E3 (day+4, started at 10:00 AM, moved to 9:00 AM, arrive by
@@ -79,7 +79,8 @@ tags: [schedules, kids]
 - assertVisible:
     id: event-changed
     text: ".*was 10:00 AM.*"
-- tapOn: "Back"
+- tapOn:
+    id: event-sheet-header-close
 - extendedWaitUntil:
     visible:
       id: team-schedule-title
@@ -111,7 +112,8 @@ tags: [schedules, kids]
 - assertVisible:
     id: event-changed
     text: ".*was 10:00 AM.*"
-- tapOn: "Back"
+- tapOn:
+    id: event-sheet-header-close
 # the list keeps its scroll on return (015), so the row, not the heading, is in view (017: the header above the rows grew)
 - extendedWaitUntil:
     visible:

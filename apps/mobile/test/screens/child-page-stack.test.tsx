@@ -8,6 +8,7 @@ import { describe, expect, it } from "@jest/globals";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
 import ChildMoreOptions from "@/app/(tabs)/kids/[childId]/more";
 import FamilyChatRoom from "@/app/(tabs)/kids/chat/[teamId]";
+import ScheduleChatRoom from "@/app/(tabs)/schedule/chat/[teamId]";
 import { getGoneNotice, setGoneNotice } from "@/features/admin/goneNotice";
 import { newApi, press } from "../_support";
 import { CH, chatPost, navyChat, roomRow } from "../fake-api/chat";
@@ -86,5 +87,20 @@ describe("[FR-010] Team chat opened from the child page, then lost", () => {
     expect(room.announcements).toContain(LOST);
     expect(getGoneNotice()).toBe(LOST);
     setGoneNotice(null);
+  });
+});
+
+describe("[030] a team's room opened from the event sheet over Schedule, then lost", () => {
+  it("[schedule, sheet, schedule/chat/T] -> 404 -> [schedule]: the Schedule tab keeps its root and no sheet is left", async () => {
+    const SCHEDULE = "/(tabs)/schedule";
+    const api = navyChat(newApi({ me: aliceMe }), [chatPost({ n: 1, text: "Practice moves" })]);
+    api.chat.list = { active: [roomRow()], archived: [] };
+    api.chat.setAccess(CH.navy, "gone");
+    const room = await renderApp(<ScheduleChatRoom />, { api, params: { teamId: CH.navy } });
+    const sheet = `${SCHEDULE}/kids/${ID.c1}/teams/${CH.navy}/events/e1`;
+    expect(applyNav([SCHEDULE, sheet, `${SCHEDULE}/chat/${CH.navy}`], calls(room))).toEqual([
+      SCHEDULE,
+    ]);
+    expect(room.announcements).toContain(LOST);
   });
 });

@@ -48,7 +48,8 @@ tags: [home, schedules, navigation]
     visible:
       id: event-title
     timeout: 15000
-- tapOn: "Back"
+- tapOn:
+    id: event-sheet-header-close
 # the list keeps its scroll on return (015), so wait for the row, not the heading (017: the header above the rows grew)
 - extendedWaitUntil:
     visible:
