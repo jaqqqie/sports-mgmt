@@ -282,6 +282,8 @@ export interface ChatState {
   fail(method: string, path: string | RegExp, failure: ChatFailure, times?: number): void;
   /** While set, a send (`POST .../posts`) waits for it before answering: the post stays "Sending…". */
   hold: Promise<void> | null;
+  /** GETs whose path matches wait until the returned function is called; they then answer from the state at that time. */
+  holdReads(path: RegExp): () => void;
   /** The next `n` writes COMMIT, then the client never hears (a dropped reply): the retry-with-the-same-id case. */
   dropReplies: number;
 }
@@ -325,6 +327,7 @@ export function chatOn(base: FakeApi, init: ChatInit = {}): ChatApi {
     failure: ChatFailure;
     left: number;
   }> = [];
+  const heldReads: { path: RegExp; until: Promise<void> }[] = [];
   const chat: ChatState = {
     me: init.me ?? PEOPLE.tanya,
     badge: init.badge ?? null,
@@ -339,6 +342,18 @@ export function chatOn(base: FakeApi, init: ChatInit = {}): ChatApi {
     readMarks: [],
     mutes: [],
     hold: null,
+    holdReads(path) {
+      let release = () => {};
+      const until = new Promise<void>((done) => {
+        release = done;
+      });
+      const held = { path, until };
+      heldReads.push(held);
+      return () => {
+        heldReads.splice(heldReads.indexOf(held), 1);
+        release();
+      };
+    },
     dropReplies: 0,
     append(teamId, post) {
       const room = chat.rooms[teamId];
@@ -671,6 +686,8 @@ export function chatOn(base: FakeApi, init: ChatInit = {}): ChatApi {
     }
     if (!base.auth.signedIn) return err(401, "unauthenticated");
     if (method === "POST" && /\/posts$/.test(path) && chat.hold) await chat.hold;
+    const held = method === "GET" && heldReads.find((h) => h.path.test(path));
+    if (held) await held.until;
     const res = answer(method, path, url.searchParams, body);
     if (method !== "GET" && chat.dropReplies > 0) {
       chat.dropReplies -= 1;

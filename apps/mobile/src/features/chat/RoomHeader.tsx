@@ -26,6 +26,23 @@ export const subtitleOf = (people: ChatPeopleData | undefined): string =>
     ? ROOM.people(people.coaches.length + people.admins.length + people.families.length)
     : ROOM.teamChat;
 
+/** The header before the room has answered: the team's name, when the app already has it from the list. */
+export function RoomHeaderLoading({ name }: { name: string }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.row}>
+      <View style={styles.names}>
+        <Text variant="heading" numberOfLines={1} testID="chat-room-loading-title">
+          {name}
+        </Text>
+        <Text variant="caption" tone="muted">
+          {ROOM.teamChat}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 /**
  * The room's header (019 US1 AS-1, AS-2): the team name (opens Room info, as before 019), "Team chat · N people" under it, and a bell that
  * mutes or unmutes the room in one tap when the adult may mute it. The bell's spoken name carries its state (IconButton has no state prop).

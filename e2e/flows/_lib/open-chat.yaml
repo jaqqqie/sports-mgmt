@@ -8,6 +8,12 @@ appId: com.example.sportsmgmt.e2e
     visible:
       id: "chat-heading|chat-guardian-heading|teams-notifications-heading|admin-push-heading"
     timeout: 20000
+# The list shows while the app asks whether a question is due (034): give a due one time to replace it.
+- extendedWaitUntil:
+    visible:
+      id: "chat-guardian-heading|teams-notifications-heading|admin-push-heading"
+    timeout: 4000
+    optional: true
 - runFlow:
     when:
       visible:

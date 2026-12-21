@@ -1,6 +1,9 @@
 import type { ChatPost } from "@sm/contracts";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isApiError } from "@/api/client";
+import { queryKeys } from "@/api/keys";
+import { retryTransient } from "@/features/common/errors";
 import { chatApi } from "./chatApi";
 
 /** One contiguous window of the room's posts, oldest first (contracts "ChatPostsPage / ChatChanges / ChatPost" path). */
@@ -43,8 +46,17 @@ function insertBySeq(posts: ChatPost[], post: ChatPost): ChatPost[] {
   return at < 0 ? [...posts, post] : [...posts.slice(0, at), post, ...posts.slice(at)];
 }
 
+type FirstPage = Awaited<ReturnType<typeof chatApi.posts>>;
+
+/** The header names a first unread post that is newer than everything on the page: the page was read just before that post came in. */
+function missesUnread(page: FirstPage, firstUnread: string | null): boolean {
+  if (firstUnread === null || page.newerCursor !== null) return false;
+  const last = page.posts.at(-1);
+  return last === undefined || seqOf(last.cursor) < seqOf(firstUnread);
+}
+
 export type RoomPosts = {
-  status: "waiting" | "loading" | "ready" | "error";
+  status: "loading" | "ready" | "error";
   error: unknown;
   posts: ChatPost[];
   olderCursor: string | null;
@@ -68,11 +80,12 @@ export type RoomPosts = {
 
 /**
  * The room's posts: one window of pages, merged with `changes` by id. The first page is anchored at the first unread post, or around a
- * post (`at`, from a push or the report page). A 404 is lost access (`onNotFound`). New posts from `changes` (not those already in the window) are reported to `onNewPosts`.
+ * post (`at`, from a push or the report page). It is asked for at once, beside the header, and held until the header has answered (034):
+ * the divider and the read mark come from the header's first-unread mark. A 404 is lost access (`onNotFound`). New posts from `changes` (not those already in the window) are reported to `onNewPosts`.
  */
 export function useRoomPosts(opts: {
   teamId: string;
-  /** The room's header has answered: the adult can read the room. */
+  /** The room's header has answered on this open: its `firstUnread` is current and the first page can show. */
   ready: boolean;
   at: string | undefined;
   firstUnread: string | null;
@@ -81,7 +94,8 @@ export function useRoomPosts(opts: {
   onNewPosts: (posts: ChatPost[]) => void;
 }): RoomPosts {
   const { teamId, ready, at, firstUnread, viewerId } = opts;
-  const [status, setStatus] = useState<RoomPosts["status"]>("waiting");
+  const qc = useQueryClient();
+  const [status, setStatus] = useState<RoomPosts["status"]>("loading");
   const [error, setError] = useState<unknown>(null);
   const [win, setWin] = useState<Window | null>(null);
   const [divider, setDivider] = useState<string | null>(null);
@@ -94,7 +108,7 @@ export function useRoomPosts(opts: {
   const loadingOlderRef = useRef(false);
   const loadingNewerRef = useRef(false);
   const loadingRef = useRef(false);
-
+  const [firstPage, setFirstPage] = useState<FirstPage | null>(null);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -122,30 +136,35 @@ export function useRoomPosts(opts: {
     setStatus("loading");
     setError(null);
     try {
-      let page: Awaited<ReturnType<typeof chatApi.posts>>;
-      try {
-        page = await chatApi.posts(teamId, at ? { around: at } : { anchor: "unread" });
-      } catch (e) {
-        // A post that isn't in this room (a stale push): open the room at its first unread post instead.
-        if (at && isApiError(e, "validation_failed")) {
-          page = await chatApi.posts(teamId, { anchor: "unread" });
-        } else throw e;
-      }
+      // Through the query client for the header's own rules: one retry of a transient failure, and a wait while offline. Not kept.
+      const page = await qc.fetchQuery({
+        queryKey: [...queryKeys.chatRoom(teamId), "first-page", viewerId, at ?? null],
+        queryFn: async (): Promise<FirstPage> => {
+          try {
+            return await chatApi.posts(teamId, at ? { around: at } : { anchor: "unread" });
+          } catch (e) {
+            // A post that isn't in this room (a stale push): open the room at its first unread post instead.
+            if (at && isApiError(e, "validation_failed"))
+              return chatApi.posts(teamId, { anchor: "unread" });
+            throw e;
+          }
+        },
+        retry: retryTransient,
+        staleTime: 0,
+        gcTime: 0,
+      });
       if (!alive.current) return;
-      cursor.current = page.changesCursor;
-      setDivider(at ? null : firstUnread);
-      put({ posts: page.posts, olderCursor: page.olderCursor, newerCursor: page.newerCursor });
-      setStatus("ready");
+      setFirstPage(page);
     } catch (e) {
       fail(e);
     } finally {
       loadingRef.current = false;
     }
-  }, [teamId, at, firstUnread, put, fail]);
+  }, [qc, teamId, viewerId, at, fail]);
 
   useEffect(() => {
-    if (ready && winRef.current === null) void load();
-  }, [ready, load]);
+    if (teamId !== "" && winRef.current === null) void load();
+  }, [teamId, load]);
 
   const loadOlder = useCallback(async () => {
     const cur = winRef.current;
@@ -264,6 +283,25 @@ export function useRoomPosts(opts: {
       running.current = false;
     }
   }, [teamId, viewerId, merge, fail]);
+
+  // Both answers are in, in whichever order: the page becomes the window. It may have been read before the header, so what changed since is
+  // read at once; when the header's first unread post is itself newer than the page, the room waits for that read and opens at the post.
+  useEffect(() => {
+    if (!ready || firstPage === null || winRef.current !== null) return;
+    cursor.current = firstPage.changesCursor;
+    setDivider(at ? null : firstUnread);
+    put({
+      posts: firstPage.posts,
+      olderCursor: firstPage.olderCursor,
+      newerCursor: firstPage.newerCursor,
+    });
+    const caughtUp = refreshChanges();
+    if (at || !missesUnread(firstPage, firstUnread)) setStatus("ready");
+    else
+      void caughtUp.then(() => {
+        if (alive.current) setStatus("ready"); // a failed catch-up still shows the page
+      });
+  }, [ready, firstPage, firstUnread, at, put, refreshChanges]);
 
   const retry = useCallback(() => {
     if (winRef.current === null) void load();

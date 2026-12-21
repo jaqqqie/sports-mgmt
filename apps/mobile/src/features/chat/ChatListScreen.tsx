@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useFocusEffect, useRouter, useScrollToTop } from "expo-router";
+import { useRouter, useScrollToTop } from "expo-router";
 import { type ComponentRef, useCallback, useRef } from "react";
 import { type ScrollView, View } from "react-native";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
@@ -10,7 +10,7 @@ import { LoadError, retryTransient } from "@/features/common/errors";
 import { EmptyState, Heading, makeStyles, Placeholder, Screen, Text } from "@/ui";
 import { ChatRoomRowView } from "./ChatRoomRowView";
 import { chatApi } from "./chatApi";
-import { setChatNotice, useChatNotice } from "./lostAccess";
+import { useChatNotice } from "./lostAccess";
 import { useChatRooms } from "./useChatRooms";
 import { CHAT } from "./wording";
 
@@ -47,15 +47,6 @@ export function ChatListScreen() {
   const remember = useReturnFocus(headingRef);
   const rowRefs = useRef(new Map<string, { current: unknown }>());
   const notice = useChatNotice();
-  // The lost-room sentence is shown once: it goes when the tab loses focus.
-  useFocusEffect(
-    useCallback(
-      () => () => {
-        setChatNotice(null);
-      },
-      [],
-    ),
-  );
 
   const data = rooms.data;
   const open = (teamId: string) => {
