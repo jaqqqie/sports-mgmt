@@ -75,7 +75,5 @@ export const adminApi = {
     }),
   removeAdmin: (orgId: string, membershipId: string) =>
     request("POST", `/v1/admin/orgs/${enc(orgId)}/admins/${enc(membershipId)}/remove`),
-  resetSecondStep: (orgId: string, membershipId: string) =>
-    request("POST", `/v1/admin/orgs/${enc(orgId)}/admins/${enc(membershipId)}/reset-mfa`),
   leaveOrg: (orgId: string) => request("POST", `/v1/admin/orgs/${enc(orgId)}/leave`),
 };

@@ -110,8 +110,8 @@ select is(tests.rb($$select tests.authenticate_as_adult('hal'); select app.unass
                    $c$tests.staff088('alice', 'C1') || '/' || tests.q('select count(*) from tests.new_notices() where kind like ''registration%''')$c$), 'Luis:true:Coach:Coaches/0',
   '[US4-AS3, spec Edge Cases] a coach whose assignment ended drops off the guardian''s row on the next load (only active assignments), with no roster notice');
 create function tests.role088(p_key text, p_perms text, p_scope text, p_sort int, p_label text) returns text language sql as $f$
-  select format($q$select ops.define_role(%L, %L, %L, 'Test role 088.', %s, %L::app.role_scope, true, null, null, %s::smallint, %L::app.permission_key[])$q$,
-                p_key, p_label, p_label || 's', case when p_scope = 'org' then 'true' else 'false' end, p_scope, p_sort, p_perms) $f$;
+  select format($q$select ops.define_role(%L, %L, %L, 'Test role 088.', %L::app.role_scope, true, null, null, %s::smallint, %L::app.permission_key[])$q$,
+                p_key, p_label, p_label || 's', p_scope, p_sort, p_perms) $f$;
 select is(tests.rb(tests.role088('bench088', '{}', 'team', 40, 'Bench') || '; ' || $$select tests.add_staff('Chargers', 'hal', 'olga', 'bench088', tests.tm('Navy'), null, 'bench088')$$,
                    $c$tests.staff088('alice', 'C1') || '/' || tests.q('select count(*) from app.team_assignment where team_id = tests.tm(''Navy'') and role_key = ''bench088'' and status = ''active''')$c$),
   'Luis:true:Coach:Coaches,Kendra:false:Coach:Coaches/1', '[FR-013, analysis F8, spec "Changed after approval"] a team role that does NOT hold own_teams.read is on the team (its assignment exists) but is left out of the guardian''s coach line');

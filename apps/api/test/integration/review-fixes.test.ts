@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { World } from "./_harness.js";
 import {
   acceptAs,
-  addCoAdminWithMfa,
+  addCoAdmin,
   coachUser,
   createSeason,
   expectError,
@@ -37,7 +37,7 @@ describe("[review S2, 025] an admin who accepts a coach invite joins the team at
     const sw = await staffWorld(w, "rf-self");
     const o = sw.org.orgId;
     const marcus = await w.signIn("rf-self-m");
-    await addCoAdminWithMfa(sw.admin, o, marcus);
+    await addCoAdmin(sw.admin, o, marcus);
     const inv = await inviteCoach(sw.admin, o, sw.team[T34N] as string, marcus, {
       position: "assistant",
     });

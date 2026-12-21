@@ -10,7 +10,6 @@ import {
   AdminInviteLookupResponse,
   AdminReshareResponse,
   ArchivedSeasonsResponse,
-  AuthenticationResponseJSON,
   ChildDetail,
   ChildrenListResponse,
   CopySourcesResponse,
@@ -27,12 +26,6 @@ import {
   LookupResponse,
   MembershipParams,
   MeResponse,
-  MfaChallengeResponse,
-  MfaEnrollRequest,
-  MfaEnrollResponse,
-  MfaStatus,
-  MfaVerifyRequest,
-  MfaVerifyResponse,
   NOTICE_KINDS,
   NoticeItem,
   ORG_AUDIT_ACTIONS,
@@ -41,7 +34,6 @@ import {
   OrgsResponse,
   PutPushRegistrationRequest,
   RecordConsentRequest,
-  RegistrationResponseJSON,
   SeasonCreateRequest,
   SeasonDetail,
   SeasonsSummary,
@@ -353,9 +345,16 @@ describe("notices [FR-024] [FR-025]", () => {
     const office = {
       ...k,
       kind: "staff_removed",
-      params: { actorName: "Dana Whitfield", orgName: "Chargers", roleLabel: null, needsMfa: true },
+      params: { actorName: "Dana Whitfield", orgName: "Chargers", roleLabel: null },
     };
     expect(NoticeItem.parse(office)).toEqual(office);
+    // 026: notices written before the second sign-in step was removed still carry needsMfa; they must keep parsing.
+    const old = {
+      ...office,
+      kind: "staff_confirmed",
+      params: { ...office.params, needsMfa: true },
+    };
+    expect(NoticeItem.parse(old)).toEqual(old);
     const m = { ...k, kind: "staff_unassigned", target: { type: "my_teams" } };
     expect(NoticeItem.parse(m)).toEqual(m);
     expect(NoticeItem.safeParse({ ...k, target: { type: "my_team" } }).success).toBe(false);
@@ -407,7 +406,7 @@ describe("push registrations and health", () => {
       granted: true,
       consentWordingVersion: ADMIN_PUSH_CONSENT_WORDING_VERSION,
     };
-    expect(ADMIN_PUSH_CONSENT_WORDING_VERSION).toBe("push.admin_notices.v2");
+    expect(ADMIN_PUSH_CONSENT_WORDING_VERSION).toBe("push.admin_notices.v3");
     expect(RecordConsentRequest.parse(a)).toEqual(a);
     expect(RecordConsentRequest.safeParse({ ...a, granted: false }).success).toBe(true);
     expect(
@@ -458,118 +457,6 @@ describe("push registrations and health", () => {
   });
 });
 
-describe("mfa [FR-007..FR-011]", () => {
-  const cred = {
-    id: "AAAA",
-    rawId: "AAAA",
-    type: "public-key",
-    response: { clientDataJSON: "e30", attestationObject: "oA" },
-    clientExtensionResults: {},
-  };
-  const assertion = {
-    id: "AAAA",
-    rawId: "AAAA",
-    type: "public-key",
-    response: { clientDataJSON: "e30", authenticatorData: "AA", signature: "AA", userHandle: null },
-    clientExtensionResults: {},
-  };
-  it("status", () => {
-    const s = {
-      adminOrgCount: 1,
-      adminLeagueCount: 0,
-      factor: { kind: "passkey" },
-      check: { fresh: true, expiresAt: at },
-      lockedUntil: null,
-    };
-    expect(MfaStatus.parse(s)).toEqual(s);
-    const none = {
-      adminOrgCount: 1,
-      adminLeagueCount: 0,
-      factor: null,
-      check: { fresh: false, expiresAt: null },
-      lockedUntil: at,
-    };
-    expect(MfaStatus.parse(none)).toEqual(none);
-    // [FR-010] recovery codes were dropped (2026-12-01): the status carries no count
-    expect("recoveryCodesRemaining" in MfaStatus.parse({ ...s, recoveryCodesRemaining: 10 })).toBe(
-      false,
-    );
-    expect(MfaStatus.safeParse({ ...s, check: { fresh: false, expiresAt: at } }).success).toBe(
-      false,
-    );
-  });
-  it("enroll request and responses", () => {
-    expect(MfaEnrollRequest.safeParse({ kind: "totp" }).success).toBe(true);
-    expect(MfaEnrollRequest.safeParse({ kind: "sms" }).success).toBe(false);
-    const p = {
-      kind: "passkey",
-      factorId: "f",
-      challengeId: "c",
-      creationOptions: {
-        rp: { id: "links.example.invalid", name: "Sports app" },
-        user: { id: "AAAA", name: "a@b.co", displayName: "a@b.co" },
-        challenge: "AAAA",
-        pubKeyCredParams: [{ type: "public-key", alg: -7 }],
-        timeout: 60000,
-      },
-    };
-    expect(MfaEnrollResponse.parse(p)).toEqual(p);
-    const t = {
-      kind: "totp",
-      factorId: "f",
-      challengeId: "c",
-      totp: { uri: "otpauth://totp/x?secret=ABC", secret: "ABC" },
-    };
-    expect(MfaEnrollResponse.parse(t)).toEqual(t);
-    expect(MfaEnrollResponse.safeParse({ ...t, totp: undefined }).success).toBe(false);
-  });
-  it("challenge response", () => {
-    const p = {
-      kind: "passkey",
-      factorId: "f",
-      challengeId: "c",
-      requestOptions: {
-        challenge: "AAAA",
-        rpId: "x",
-        allowCredentials: [{ id: "AA", type: "public-key" }],
-      },
-    };
-    expect(MfaChallengeResponse.parse(p)).toEqual(p);
-    const t = { kind: "totp", factorId: "f", challengeId: "c" };
-    expect(MfaChallengeResponse.parse(t)).toEqual(t);
-  });
-  it("WebAuthn JSON is loose: unknown fields survive", () => {
-    expect(RegistrationResponseJSON.parse({ ...cred, extra: 1 })).toMatchObject({ extra: 1 });
-    expect(AuthenticationResponseJSON.parse(assertion)).toEqual(assertion);
-    expect(AuthenticationResponseJSON.safeParse(cred).success).toBe(false);
-  });
-  it("verify: exactly one of passkey or code (code is six digits)", () => {
-    const base = { factorId: "f", challengeId: "c" };
-    expect(
-      MfaVerifyRequest.safeParse({ ...base, passkey: { type: "create", credential: cred } })
-        .success,
-    ).toBe(true);
-    expect(
-      MfaVerifyRequest.safeParse({ ...base, passkey: { type: "request", credential: assertion } })
-        .success,
-    ).toBe(true);
-    expect(
-      MfaVerifyRequest.safeParse({ ...base, passkey: { type: "request", credential: cred } })
-        .success,
-    ).toBe(false);
-    expect(MfaVerifyRequest.safeParse({ ...base, code: "123456" }).success).toBe(true);
-    for (const code of ["12345", "1234567", "12345a", " 12345"]) {
-      expect(MfaVerifyRequest.safeParse({ ...base, code }).success).toBe(false);
-    }
-    expect(MfaVerifyRequest.safeParse(base).success).toBe(false);
-  });
-  it("verify response: a session only, never recovery codes", () => {
-    const session = { accessToken: "a", refreshToken: "r", expiresAt: 1767225600 };
-    expect(MfaVerifyResponse.parse({ session })).toEqual({ session });
-    expect(MfaVerifyResponse.parse({ session, recoveryCodes: ["x"] })).toEqual({ session });
-  });
-});
-
 describe("admin [FR-012..FR-018] [FR-022]", () => {
   const member = {
     membershipId: u(10),
@@ -578,7 +465,6 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
     lastName: "Ng",
     isMe: true,
     since: at,
-    secondStep: "set_up",
   };
   const invite = {
     inviteId: u(12),
@@ -613,7 +499,6 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
         key: "org_admin",
         label: "Admin",
         description: "Runs the organization.",
-        needsMfa: true,
         isAdmin: true,
         scope: "org",
       },
@@ -650,7 +535,6 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
         key: "coach",
         label: "Coach",
         description: "Coaches a team.",
-        needsMfa: false,
         isAdmin: false,
         scope: "team",
       },
@@ -663,7 +547,6 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
         key: "org_admin",
         label: "Admin",
         description: "Runs the organization.",
-        needsMfa: true,
         isAdmin: true,
         scope: "org",
       },
@@ -720,9 +603,6 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
       },
     };
     expect(OrgDetail.parse(d)).toEqual(d);
-    expect(OrgDetail.safeParse({ ...d, admins: [{ ...member, secondStep: "x" }] }).success).toBe(
-      false,
-    );
     expect(OrgDetail.parse({ ...d, staff: null }).staff).toBeNull();
     expect(OrgDetail.safeParse({ ...d, permissions: ["staff.everything"] }).success).toBe(false);
     const { permissions: _p, ...noPermissions } = org;
@@ -819,7 +699,7 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
     expect(AdminReshareResponse.parse(s)).toEqual(s);
   });
   it("detail", () => {
-    const d = { ...member, can: { remove: false, resetSecondStep: false, leave: true } };
+    const d = { ...member, can: { remove: false, leave: true } };
     expect(AdminDetail.parse(d)).toEqual(d);
   });
   it("params", () => {

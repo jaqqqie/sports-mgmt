@@ -1,4 +1,4 @@
-/** [R10] [FR-020] The 002 SecureStore keys: all cleared on a reinstall (first-launch wipe); the e2e passkey keys are SECURE_KEYS. */
+/** [R10] [FR-020] The 002 SecureStore keys: all cleared on a reinstall (first-launch wipe). */
 import { beforeEach, describe, expect, it } from "@jest/globals";
 import {
   ADULT_KEYS,
@@ -19,17 +19,13 @@ beforeEach(() => {
 });
 
 describe("002 keys", () => {
-  it("names the e2e passkey keys, the admin consent mirror and the per-adult admin flags", () => {
-    expect(SECURE_KEYS.e2eSoftPasskey).toBe("e2eSoftPasskey");
-    expect(SECURE_KEYS.e2ePasskeyMode).toBe("e2ePasskeyMode");
+  it("names the admin consent mirror and the per-adult admin flags", () => {
     expect(SECURE_KEYS.pushAdminConsentAdult).toBe("pushAdminConsentAdult");
     expect(ADULT_KEYS.adminPushPromptAnswered).toBe("adminPushPromptAnswered");
   });
 
   it("a reinstall (no marker file) clears every one of them, like the e2e 'new phone'", async () => {
     device.installMarker.present = false;
-    await setSecure(SECURE_KEYS.e2eSoftPasskey, "{}");
-    await setSecure(SECURE_KEYS.e2ePasskeyMode, "unsupported");
     await setSecure(SECURE_KEYS.pushAdminConsentAdult, "adult-1");
     await setAdultSecure(ADULT_KEYS.adminPushPromptAnswered, "adult-1", "true");
     await ensureFreshInstall();

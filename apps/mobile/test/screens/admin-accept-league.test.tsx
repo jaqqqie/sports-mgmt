@@ -20,16 +20,13 @@ jest.mock("expo-constants", () => ({
   default: { expoConfig: { extra: { appVariant: "dev" } } },
 }));
 
-const MFA_LINE =
-  "This role needs a second sign-in step. You set it up next, with Face ID or an authenticator app, before you see anything.";
-
 const validLeague = (label = "League admin", description = "Runs the league's page.") =>
   ({
     state: "valid_league",
     inviteId: AID.invite1,
     inviter: { kind: "operator" },
     leagueName: HCYFL_NAME,
-    role: { label, description, needsMfa: true },
+    role: { label, description },
   }) as const;
 
 const world = (lookup: unknown = validLeague()) =>
@@ -46,10 +43,10 @@ describe("[US1-AS2] [FR-005] what the invitee sees before accepting", () => {
     );
   });
 
-  it("the role line is the role's label, and the second-step line is the approved wording verbatim", async () => {
+  it("the role line is the role's label, with no second-step line", async () => {
     const r = await open();
     expect(textOf(r.byTestId("admin-accept-role-line"))).toBe("League admin");
-    expect(textOf(r.byTestId("admin-accept-mfa-line"))).toBe(MFA_LINE);
+    expect(r.queryByTestId("admin-accept-mfa-line")).toBeNull();
     // 007's line mentions an admin confirming; an operator invite has no confirmation (Changed after approval)
     expect(allText(r)).not.toMatch(/confirm/i);
   });
@@ -73,7 +70,7 @@ describe("[US1-AS2] [FR-005] what the invitee sees before accepting", () => {
 });
 
 describe("[US1-AS3] accepting makes the caller a league admin at once", () => {
-  it("posts the token, fetches me, and opens the Admin tab (the gate then sets up the second step)", async () => {
+  it("posts the token, fetches me, and opens the Admin tab", async () => {
     const a = world();
     const r = await open(a);
     r.queryClient.setQueryData(queryKeys.me, carlaMe(0, 0));

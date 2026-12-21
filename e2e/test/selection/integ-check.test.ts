@@ -17,7 +17,6 @@ const INTEG_CORE_NAMES = [
   "league-isolation",
   "coach-isolation",
   "access-after-removal",
-  "sc005-admin-gate",
   "role-as-data",
 ];
 
@@ -103,7 +102,6 @@ test("FR-009 INTEG_CORE names a missing file: each absent core name is reported 
         "INTEG_CORE names a missing file: access-after-removal",
         "INTEG_CORE names a missing file: coach-isolation",
         "INTEG_CORE names a missing file: league-isolation",
-        "INTEG_CORE names a missing file: sc005-admin-gate",
       ].sort(),
     );
   } finally {

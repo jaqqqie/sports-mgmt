@@ -1,13 +1,12 @@
 /**
  * Every string the Manage root says (020 plan "Wording", binding). Single owner; the root's parts import from here. My teams keeps
- * 006's words (`MY_TEAMS`, `myTeamCaption` in `@/features/coach/wording`); the not-fresh row keeps 015's.
+ * 006's words (`MY_TEAMS`, `myTeamCaption` in `@/features/coach/wording`).
  */
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 export const MANAGE = {
   title: "Manage",
-  adminRow: "Organizations and leagues",
 } as const;
 
 export const SEARCH = {

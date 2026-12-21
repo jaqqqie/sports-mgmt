@@ -1,32 +1,64 @@
 -- 078_league_audit.sql  (008b T008, tests-first; FR-012, FR-013, FR-015, SC-003, Principle IV; data-model §2.5, §3.1, §3.4, §4)
--- league_ids per action, both leagues of a move, the MFA entries of league-only and dual-role admins, no league_ids on any other action, the pinned
+-- league_ids per action, both leagues of a move, the old second-step entries (026: written directly, as the removed commands did; they still show in
+-- the activity) of league-only and dual-role admins, no league_ids on any other action, the pinned
 -- result type of app.league_activity and its rows (the elsewhere actor with a null name, "You reset", a named co-admin), keyset paging, and that
 -- audit_entry_select is as migration 63 (registration* entries also need registrations.read). World: tests.seed_world() + tests.seed_leagues() (00002_league_helpers.sql).
 -- Hand counts for HCYFL (L1) activity after the seed (data-model §4: the 11 LEAGUE_AUDIT_ACTIONS with league_ids @> [L1]):
 --   league.created 1 (HCYFL)  +  org.created 2 (Chargers, Mustangs: seed_orgs creates them in L1)  +  league_invite.created 3 (carla, dana_l1, glenn)
---   +  league_invite.accepted 2 (carla, dana_l1)  +  admin.mfa_enrolled 1 (carla; dana enrolled in seed_orgs BEFORE she held a league role, so hers has no league_ids)
+--   +  league_invite.accepted 2 (carla, dana_l1)  +  admin.mfa_enrolled 1 (carla, written by tests.legacy78(); dana's entry has no league_ids)
 --   = 9.  Hill Country (L2): league.created 1 + org.created 1 (Rams) + created 2 (otto, pia) + accepted 2 + mfa_enrolled 1 (otto) = 7.
 --   Not counted: pia's first enrollment (org only), hal/ida/jon/kim's enrollments (org only), every org-side entry, Wimberley's org.created (no league).
 begin;
-select plan(59);
+select plan(53);
 
 select tests.seed_world_or_diag();
 select tests.seed_leagues_or_diag();
 
--- glenn accepts, sets up his second step, becomes a Mustangs co-admin (dana invites, glenn accepts, dana confirms), and dana resets his factor:
--- an adult actor who holds a league role in the SAME league (the "You reset" / named co-admin cases)
+-- An old second-step entry, as the removed commands wrote it (the audit trail keeps them; league_activity still renders them).
+-- p_actor null = the operator; p_orgs null = no org.
+create function tests.leg78(p_action text, p_actor text, p_subject text, p_orgs text[], p_leagues text[], p_after jsonb) returns void language plpgsql as $f$
+begin
+  perform tests.become_owner();
+  insert into audit.entry (actor_kind, actor_adult_id, actor_display_name, action, subject_adult_id, organization_ids, league_ids, after)
+  values (case when p_actor is null then 'operator' else 'adult' end,
+          case when p_actor is not null then tests.uid(p_actor) end,
+          case when p_actor is null then 'Sports app team' else app.display_name(tests.uid(p_actor)) end,
+          p_action, tests.uid(p_subject),
+          (select array_agg(tests.org_id(o)) from unnest(p_orgs) o), (select array_agg(tests.league_id(l)) from unnest(p_leagues) l), p_after);
+end $f$;
+
+-- the entries the 008b seed used to leave behind: league-only admins' enrolments name their league, the others name an org only
+create function tests.legacy78() returns void language plpgsql as $f$
+begin
+  perform tests.leg78('admin.mfa_enrolled', 'carla', 'carla', null, array['HCYFL'], '{"kind": "passkey"}');
+  perform tests.leg78('admin.mfa_enrolled', 'otto', 'otto', null, array['Hill Country'], '{"kind": "passkey"}');
+  perform tests.leg78('admin.mfa_enrolled', 'hal', 'hal', array['Chargers'], null, '{"kind": "passkey"}');
+  perform tests.leg78('admin.mfa_enrolled', 'dana', 'dana', array['Mustangs'], null, '{"kind": "passkey"}');
+  perform tests.leg78('admin.mfa_enrolled', 'pia', 'pia', array['Wimberley'], null, '{"kind": "passkey"}');
+end $f$;
+select tests.legacy78();
+
+-- glenn accepts and becomes a Mustangs co-admin (dana invites, glenn accepts): dana is then an adult actor who holds a league role in the SAME league
+-- (the "You reset" / named co-admin cases); the old reset entry is written directly
 create function tests.w78_glenn() returns void language plpgsql as $f$
 begin
   perform tests.become_owner();
   perform tests.authenticate_as_adult('glenn');
   perform app.accept_league_invite(tests.league_admin_token('glenn'));
   perform tests.become_owner();
-  perform tests.enroll_mfa('glenn');
-  perform tests.pass_mfa('glenn');
   perform tests.add_admin('Mustangs', 'dana', 'glenn');
-  perform tests.authenticate_as_adult('dana');
-  perform app.reset_admin_mfa(tests.membership_id('glenn', 'Mustangs'));
+  perform tests.leg78('admin.mfa_reset', 'dana', 'glenn', array['Mustangs'], array['HCYFL'], '{"method": "co_admin"}');
+end $f$;
+
+-- wanda: a Wimberley co-admin (invited by pia) who reset pia's factor; she holds no league role
+create function tests.w78_wanda() returns void language plpgsql as $f$
+begin
   perform tests.become_owner();
+  perform tests.make_user('wanda');
+  perform tests._ensure_session('wanda', 'main');
+  perform tests.profile('wanda', 'Wanda', 'Webb', '+14155550155');
+  perform tests.add_admin('Wimberley', 'pia', 'wanda');
+  perform tests.leg78('admin.mfa_reset', 'wanda', 'pia', array['Wimberley'], array['Hill Country'], '{"method": "co_admin"}');
 end $f$;
 
 create function tests.act78(p text, p_league text, p_where text) returns text language sql as $f$
@@ -155,18 +187,12 @@ select is(tests.q_as('carla', tests.act78('carla', 'HCYFL', $$action = 'league_i
   '[FR-012, US1-AS8] a cancelled invite: the operator, the invitee by name, the role label');
 
 -- ---------------------------------------------------------------------------------------------------------
--- F. the MFA entries of dual-role admins and the actor cases (FR-012, FR-013, plan Q3)
+-- F. the old second-step entries of dual-role admins and the actor cases (FR-012, FR-013, plan Q3)
 -- ---------------------------------------------------------------------------------------------------------
-select tests.err($$select tests.reset_pia_by_wanda()$$);
-select is(tests.q($$select (e.league_ids = array[tests.league_id('Hill Country')])::text || '/' || (e.organization_ids = array[tests.org_id('Wimberley')])::text from audit.entry e where e.action = 'admin.mfa_reset' and e.subject_adult_id = tests.uid('pia')$$), 'true/true',
-  '[FR-013, §3.2] a dual-role admin''s reset entry (by a Wimberley co-admin): her league and her org');
+select tests.err($$select tests.w78_wanda()$$);
 select is(tests.q_as('otto', tests.act78('otto', 'Hill Country', $$action = 'admin.mfa_reset'$$)), 'admin.mfa_reset/adult/~/false/true/Pia Price/~/~/~/~/~/~/~',
   '[FR-012, plan Q3, I1] a reset by an org co-admin who holds no league role here: actor_elsewhere, NO actor name; the subject by name');
-select tests.err($$delete from auth.mfa_factors where user_id = tests.uid('pia')$$);   -- what the API does with the auth factor a reset returns (057)
-select is(tests.err($$select tests.enroll_mfa('pia')$$), 'none', 'fixture step: pia sets up a new second step (as a Wimberley admin and a Hill Country league admin)');
-select is(tests.q($$select (e.league_ids = array[tests.league_id('Hill Country')])::text || '/' || (e.organization_ids = array[tests.org_id('Wimberley')])::text from audit.entry e
-                     where e.action = 'admin.mfa_enrolled' and e.subject_adult_id = tests.uid('pia') order by e.id desc limit 1$$), 'true/true',
-  '[FR-013, §3.2] her new enrollment names her league AND her org (the first one, made before she held the league role, named only the org)');
+select tests.err($$select tests.leg78('admin.mfa_enrolled', 'pia', 'pia', array['Wimberley'], array['Hill Country'], '{"kind": "passkey"}')$$);   -- a later enrolment, made after she held the league role
 select is(tests.q_as('otto', tests.act78('otto', 'Hill Country', $$action = 'admin.mfa_enrolled' and subject_name = 'Pia Price'$$)), 'admin.mfa_enrolled/adult/Pia Price/false/false/Pia Price/~/~/~/~/passkey/~/~',
   '[FR-012] ... and it reads as pia''s own step in Hill Country (she holds a league role there, so she is not "elsewhere")');
 
@@ -174,8 +200,6 @@ select is(tests.q_as('wanda', $$select count(*) from audit.entry e where e.actio
           || tests.err_as('wanda', $$select e.league_ids from audit.entry e where e.action = 'admin.mfa_reset' and e.subject_adult_id = tests.uid('pia')$$), '1/42501',
   '[FR-016 hardening] wanda (Wimberley admin) reads the reset entry of dual-role pia, but selecting its league_ids is refused (42501)');
 select tests.err($$select tests.w78_glenn()$$);
-select is(tests.q($$select (e.league_ids = array[tests.league_id('HCYFL')])::text || '/' || (e.organization_ids = array[tests.org_id('Mustangs')])::text from audit.entry e
-                     where e.action = 'admin.mfa_reset' and e.subject_adult_id = tests.uid('glenn')$$), 'true/true', 'fixture step: dana (Mustangs admin, HCYFL league admin) reset glenn''s factor (a league admin of HCYFL and a Mustangs admin)');
 select is(tests.q_as('carla', tests.act78('carla', 'HCYFL', $$action = 'admin.mfa_reset'$$)), 'admin.mfa_reset/adult/Dana Davis/false/false/Glenn Hartley/~/~/~/~/~/~/~',
   '[FR-012, plan Q3] a reset by someone who holds a league role in this league: named (Dana Davis), not elsewhere, not "me" for carla');
 select is(tests.q_as('dana', tests.act78('dana', 'HCYFL', $$action = 'admin.mfa_reset'$$)), 'admin.mfa_reset/adult/Dana Davis/true/false/Glenn Hartley/~/~/~/~/~/~/~',
@@ -183,13 +207,8 @@ select is(tests.q_as('dana', tests.act78('dana', 'HCYFL', $$action = 'admin.mfa_
 select is(tests.q_as('carla', $$select count(*) from app.league_activity(tests.league_id('HCYFL')) a where to_jsonb(a)::text like '%Mustangs%' and action = 'admin.mfa_reset'$$), '0',
   '[FR-015, I1] the reset line carries no org name (the org of the shared admin role is not in the row)');
 
--- operator reset and lockout (league-only subject carla, via the real commands)
-select tests.err($$select count(*) from ops.reset_mfa(tests.uid('otto'))$$);
-select is(tests.q($$select count(*) from audit.entry e where e.action = 'admin.mfa_reset' and e.subject_adult_id = tests.uid('otto') and e.league_ids = array[tests.league_id('Hill Country')] and e.actor_kind = 'operator'$$), '1',
-  '[FR-013, §3.2] ops.reset_mfa for a league-only admin: one entry, his league, the operator as actor');
-do $$ begin for i in 1..5 loop perform tests.q_as('api_service', $q$select app.mfa_record_failure(tests.uid('carla'), 'mfa')$q$); end loop; end $$;
-select is(tests.q($$select (e.league_ids = array[tests.league_id('HCYFL')])::text from audit.entry e where e.action = 'admin.mfa_locked_out' and e.subject_adult_id = tests.uid('carla')$$), 'true',
-  '[FR-013, §3.2] a league-only admin''s lockout names her league');
+-- a lockout of a league-only subject (carla)
+select tests.err($$select tests.leg78('admin.mfa_locked_out', 'carla', 'carla', null, array['HCYFL'], null)$$);
 select is(tests.q_as('dana', tests.act78('dana', 'HCYFL', $$action = 'admin.mfa_locked_out'$$)), 'admin.mfa_locked_out/adult/Carla Mendez/false/false/Carla Mendez/~/~/~/~/~/~/~',
   '[FR-012, US edge case] the lockout line: carla locked out (actor and subject), no org');
 

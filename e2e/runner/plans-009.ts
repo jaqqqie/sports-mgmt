@@ -1,6 +1,6 @@
 /**
- * Runner plans for the 009 flows (registration). Seeds and checks go through the public API as harness personas (Ida: an MFA-checked admin; Priya, Sam, Rosa, Daniel: guardians) and the owner connection for
- * read-only assertions; Hal (an admin with no second step yet) is on the phone. Every season is dated from the org's today (America/Chicago), so the flows do not rot.
+ * Runner plans for the 009 flows (registration). Seeds and checks go through the public API as harness personas (Ida: an admin; Priya, Sam, Rosa, Daniel: guardians) and the owner connection for
+ * read-only assertions; Hal (an admin) is on the phone. Every season is dated from the org's today (America/Chicago), so the flows do not rot.
  * Written and validated statically; NOT run (simulator runs are paused; release blocker 25). Assumption to confirm at the first run: a value a CHECK puts in `c.env` (REG_LINK) reaches the segments after it.
  */
 import { randomUUID } from "node:crypto";
@@ -30,11 +30,11 @@ export function dobForAge(asOf: string, age: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** League HCYFL, org Chargers; Ida (harness, MFA set up) first admin; Hal (no second step) a co-admin. Hal's address is `hal` ("EMAIL") unless `halKey` says otherwise. */
+/** League HCYFL, org Chargers; Ida (harness) first admin; Hal a co-admin. Hal's address is `hal` ("EMAIL") unless `halKey` says otherwise. */
 export async function chargers(c: Ctx, halKey = "EMAIL"): Promise<string> {
   const league = await c.h.createLeague("HCYFL");
   c.s.orgId = await c.h.createOrg(league, "Boerne Youth Chargers");
-  const ida = await c.h.firstAdmin(c.s.orgId, c.h.email("ida"), IDA, { rpId: c.linksHost });
+  const ida = await c.h.firstAdmin(c.s.orgId, c.h.email("ida"), IDA);
   const hal = await c.h.adult(c.h.email("hal"), HAL);
   await c.h.addCoAdmin(c.s.orgId, ida, hal);
   c.env[halKey] = hal.email;

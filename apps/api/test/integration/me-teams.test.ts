@@ -1,21 +1,17 @@
-// areas: auth, coach, admin-mfa
+// areas: auth, coach
 /**
  * [FR-019, R13] GET /v1/me: admin.orgCount (orgs in my Admin area), teams.count (my active team assignments in
  * non-archived seasons) and teams.memberOrgCount (orgs where I hold a team-scoped role). The Teams tab shows for
- * teams.count > 0 only; the Admin tab keeps 002's rule. GET /v1/mfa adminOrgCount counts roles that need the second step.
- * Tests-first: migrations 36-46 do not exist yet. Contract: contracts/api.md "GET /v1/me".
+ * teams.count > 0 only; the Admin tab keeps 002's rule. Contract: contracts/api.md "GET /v1/me".
  */
-import { MfaStatus } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
   acceptAs,
-  addCoAdminWithMfa,
+  addCoAdmin,
   assignStaff,
   coachUser,
-  expectError,
   inviteCoach,
-  parsed,
   staffWorld,
   teamStaffUrl,
 } from "./_util.js";
@@ -71,7 +67,7 @@ describe("[FR-019] the numbers behind the Admin and Teams tabs", () => {
   it("an admin who is also a coach (Marcus) has both", async () => {
     const sw = await staffWorld(w, "mt-both");
     const marcus = await w.signIn("mt-marcus");
-    await addCoAdminWithMfa(sw.admin, sw.org.orgId, marcus);
+    await addCoAdmin(sw.admin, sw.org.orgId, marcus);
     expect(await me(marcus)).toEqual({
       admin: { orgCount: 1, leagueCount: 0, receivesUpdates: true },
       teams: { count: 0, memberOrgCount: 0 },
@@ -145,15 +141,5 @@ describe("[FR-019] the numbers behind the Admin and Teams tabs", () => {
       { expectedVersion: 1 },
     );
     expect((await me(c.coach)).teams).toEqual({ count: 0, memberOrgCount: 1 });
-  });
-});
-
-describe("[R13, ADR 0011] the second sign-in step is for roles that need it", () => {
-  it("GET /v1/mfa says adminOrgCount 0 for a pure coach, and /v1/mfa/enroll is 403 not_admin; an admin who coaches counts 1", async () => {
-    const sw = await staffWorld(w, "mt-mfa");
-    const c = await coachUser(w, sw.admin, sw, sw.team[T34N] as string, "head", "mt-mfa-c");
-    expect(parsed(await c.coach.get("/v1/mfa"), 200, MfaStatus).adminOrgCount).toBe(0);
-    expectError(await c.coach.post("/v1/mfa/enroll", { kind: "totp" }), 403, "not_admin");
-    expect(parsed(await sw.admin.get("/v1/mfa"), 200, MfaStatus).adminOrgCount).toBe(1);
   });
 });

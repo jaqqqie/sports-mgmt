@@ -36,7 +36,6 @@ interface LookupRow {
   league_name: string | null;
   role_key: string | null;
   role_label: string | null;
-  role_needs_mfa: boolean | null;
   role_is_admin: boolean | null;
   role_description: string | null;
   role_scope: string | null;
@@ -79,7 +78,6 @@ export async function lookupAdminInvite(
         key: r.role_key,
         label: r.role_label,
         description: r.role_description,
-        needsMfa: r.role_needs_mfa === true,
         isAdmin: r.role_is_admin === true,
         scope: r.role_scope === "org" ? "org" : "team",
       },
@@ -161,16 +159,10 @@ export async function declineAdminInvite(tx: Tx, tokenHash: Buffer): Promise<voi
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
- * `GET /v1/admin/orgs`: no admin-area permission anywhere -> `[]`; some held but none usable (no fresh second
- * step) -> 403 (an empty list would be ambiguous). Only the orgs where I hold an admin-area permission are listed.
+ * `GET /v1/admin/orgs`: no admin-area permission anywhere -> `[]`. Only the orgs where I hold an admin-area
+ * permission are listed.
  */
 export async function listOrgs(tx: Tx): Promise<OrgSummary[]> {
-  const gate = await tx<{ held: number; usable: number }[]>`
-    select (select count(*)::int from authz.my_admin_area_org_ids()) as held,
-           (select count(*)::int from authz.my_admin_area_org_ids_mfa()) as usable`;
-  const g = gate[0];
-  if (!g || g.held === 0) return [];
-  if (g.usable === 0) throw ApiProblem.of("mfa_required");
   const rows = await tx<
     { id: string; name: string; league_id: string | null; league_name: string | null }[]
   >`
@@ -200,7 +192,6 @@ interface AdminRowDb {
   last_name: string;
   is_me: boolean;
   started_at: Date;
-  has_factor: boolean;
 }
 
 const toAdminRow = (r: AdminRowDb): AdminRow => ({
@@ -210,7 +201,6 @@ const toAdminRow = (r: AdminRowDb): AdminRow => ({
   lastName: r.last_name,
   isMe: r.is_me,
   since: r.started_at.toISOString(),
-  secondStep: r.has_factor ? "set_up" : "not_set_up",
 });
 
 /**
@@ -221,8 +211,7 @@ async function adminRows(tx: Tx, orgId: string, membershipId?: string): Promise<
   const only = membershipId ? tx`and m.id = ${membershipId}::uuid` : tx``;
   return tx<AdminRowDb[]>`
     select m.id as membership_id, m.adult_id, a.first_name, a.last_name,
-           (m.adult_id = authz.current_adult_id()) as is_me, m.started_at,
-           exists (select 1 from app.mfa_factor f where f.adult_id = m.adult_id and f.status = 'active') as has_factor
+           (m.adult_id = authz.current_adult_id()) as is_me, m.started_at
       from app.membership m join app.adult a on a.id = m.adult_id
      where m.organization_id = ${orgId}::uuid and m.status = 'active' and app.role_is_admin(m.role) ${only}
      order by a.first_name, a.last_name, m.id`;
@@ -330,8 +319,6 @@ export async function getAdminDetail(
     ...base,
     can: {
       remove: permissions.includes("staff.manage") && !base.isMe,
-      resetSecondStep:
-        permissions.includes("admin_mfa.manage") && !base.isMe && base.secondStep === "set_up",
       leave: permissions.includes("staff.manage") && base.isMe && activeAdmins > 1,
     },
   };
@@ -396,17 +383,6 @@ export async function removeAdmin(tx: Tx, membershipId: string): Promise<void> {
 
 export async function leaveOrg(tx: Tx, orgId: string): Promise<void> {
   await tx`select app.leave_org(${orgId}::uuid)`;
-}
-
-/** The gotrue factor to delete once this transaction has committed (research R7). */
-export async function resetAdminMfa(
-  tx: Tx,
-  membershipId: string,
-): Promise<{ adultId: string; authFactorId: string } | null> {
-  const rows = await tx<{ adult_id: string; auth_factor_id: string }[]>`
-    select * from app.reset_admin_mfa(${membershipId}::uuid)`;
-  const r = rows[0];
-  return r ? { adultId: r.adult_id, authFactorId: r.auth_factor_id } : null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -47,14 +47,14 @@ export async function getMe(tx: Tx): Promise<MeResponse | null> {
     };
   }
   // The Admin tab shows iff `admin.orgCount` is above zero (orgs where I hold an admin-area permission), the Teams
-  // tab iff `teams.count` is; no MFA check, no org names (contracts/api.md, research R4).
+  // tab iff `teams.count` is; no org names (contracts/api.md, research R4).
   return {
     authUserId: row.auth_user_id,
     email: row.email,
     profile,
     admin: {
       orgCount: row.has_profile ? row.admin_org_count : 0,
-      // 008b: leagues where I hold a league-area permission; no MFA check, like orgCount.
+      // 008b: leagues where I hold a league-area permission, like orgCount.
       leagueCount: row.has_profile ? row.admin_league_count : 0,
       // 007: admin updates go only to people holding an admin role (one that can manage staff), not to office staff.
       receivesUpdates: row.has_profile && row.receives_updates,

@@ -23,11 +23,7 @@ begin
   perform ops.create_org(v_l, 'Lions 023');
   perform ops.create_org(v_l, 'Tigers 023');
   perform tests.add_first_admin('Lions 023', 'tia');
-  perform tests.enroll_mfa('tia');
-  perform tests.pass_mfa('tia');
   perform tests.add_first_admin('Tigers 023', 'tom');
-  perform tests.enroll_mfa('tom');
-  perform tests.pass_mfa('tom');
   perform tests.become_owner();
 end $f$;
 
@@ -66,7 +62,7 @@ create function tests.tupd(p_id text, p_set text) returns text language sql as $
   select format('update app.team set %s where id = %s', p_set, tests.u_(p_id))
 $f$;
 
-select is(tests.err($$select tests.w023()$$), 'none', 'fixture: two orgs in one league, tia (Lions) and tom (Tigers) with a fresh MFA check');
+select is(tests.err($$select tests.w023()$$), 'none', 'fixture: two orgs in one league, tia (Lions) and tom (Tigers)');
 
 -- fixtures through the commands
 select is(tests.err_as('tia', tests.cs('s1', 'Spring 023')), 'none', 'fixture: season Spring 023 (Lions)');

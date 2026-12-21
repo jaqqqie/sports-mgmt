@@ -1,12 +1,12 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US2-2] co-admin accepts (harness) and is an admin at once (025: no confirm step); the new admin must set up a second step"
-tags: [admin, admin-mfa]
+name: "[US2-2] co-admin accepts (harness) and is an admin at once (025: no confirm step)"
+tags: [admin]
 ---
 # 025: edited without a simulator run; see release blocker 39
-# Covers: [US2-2] the invitee accepts and waits; every admin is notified; any MFA-checked admin sees the accepter's name
-#   and sign-in email, confirms, and only then is the invitee an admin (who then still has no second step).
+# Covers: [US2-2] the invitee accepts and waits; every admin is notified; any admin sees the accepter's name
+#   and sign-in email, confirms, and only then is the invitee an admin (who then still).
 #   The accepter is the harness persona Ida (a second person on the same simulator would need a second sign-in).
-# RUNNER: seed: league HCYFL, org Chargers; Hal (EMAIL, Hal Admin) is its first admin, no second step. Ida (EMAIL2,
+# RUNNER: seed: league HCYFL, org Chargers; Hal (EMAIL, Hal Admin) is its first admin. Ida (EMAIL2,
 # Ida Admin) is an adult with a profile and no role.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -20,7 +20,7 @@ tags: [admin, admin-mfa]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading
@@ -49,13 +49,10 @@ tags: [admin, admin-mfa]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-check.yaml
-    env:
-      METHOD: passkey
-      TOTP_URL: ${TOTP_URL}
+    file: _lib/open-org-page.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading
     timeout: 15000
 - assertVisible: ".*Ida Admin.*"
-# RUNNER: via the API: Ida is now an active admin of Chargers and has no second step yet (she must set one up first).
+# RUNNER: via the API: Ida is now an active admin of Chargers (she must set one up first).

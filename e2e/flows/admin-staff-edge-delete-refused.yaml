@@ -4,7 +4,7 @@ tags: [staff, teams]
 ---
 # Covers: [Edge "Deleting a team"] Edit team's Delete on 3rd–4th Navy (Luis Ortega is head coach) shows "3rd–4th Navy still has coaches" / "Remove 3rd–4th Navy's coaches first, or archive it." with OK only (no delete
 #   confirmation, no request) and the team stays; [SI-14] 5th Gold is archived with Ray Dawson recorded: its team page, opened from the Archived teams list, shows the coach row but no Add a coach and no sheet.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL divisions and the
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin. Fall 2027 (harness) has the four HCYFL divisions and the
 # teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Luis Ortega is head coach of 3rd-4th Navy. Ray Dawson was head coach of 5th Gold, which is archived.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

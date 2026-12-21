@@ -3,7 +3,7 @@
 -- matter (data-model 005 §6.2: the order of refusals, replay, the 20 limit, the no-op, the version returned, audit payloads).
 -- The world is built HERE: league "League 067" with Eagles 067 {pia, rex} and Owls 067 {quin}, plus zed (no role); names outside
 -- the data-model §9 seed, so this file passes before and after tests.seed_teams() exists.
--- The order of refusals (§6.2): SM001/SM016 -> SM023 -> SM009 (null version) / SM022 -> SM026 -> SM030 -> SM009 / SM023 divisionId
+-- The order of refusals (§6.2): SM001 -> SM023 -> SM009 (null version) / SM022 -> SM026 -> SM030 -> SM009 / SM023 divisionId
 -- -> SM024 -> SM028 -> write.
 begin;
 select plan(129);
@@ -25,14 +25,8 @@ begin
   perform ops.create_org(v_l, 'Eagles 067');
   perform ops.create_org(v_l, 'Owls 067');
   perform tests.add_first_admin('Eagles 067', 'pia');
-  perform tests.enroll_mfa('pia');
-  perform tests.pass_mfa('pia');
   perform tests.add_admin('Eagles 067', 'pia', 'rex');
-  perform tests.enroll_mfa('rex');
-  perform tests.pass_mfa('rex');
   perform tests.add_first_admin('Owls 067', 'quin');
-  perform tests.enroll_mfa('quin');
-  perform tests.pass_mfa('quin');
   perform tests.become_owner();
 end $f$;
 

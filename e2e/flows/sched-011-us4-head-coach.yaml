@@ -5,7 +5,7 @@ tags: [schedules, coach]
 # Covers: [US4-AS1] Teams, the team row, the Schedule card above the Roster card: "3 to come · 1 game", Add practice and "Games are set by Boerne Youth Chargers."; [US4-AS3] Add practice: title "Add practice", no Game/Practice segments, a date, the times,
 #   the place, Save goes back to the team page ("4 to come · 1 game"); [US4-AS4] the game's page has no Edit event, Cancel event or Delete and no History; [US4-AS3, SC-002] cancel a practice in 5 taps counted from the Teams tab: (1) the team row, (2) the
 #   practice's row, (3) Cancel event, (4) a reason, (5) the confirm button; the page then says "Cancelled · Weather". Answers the Teams-tab notifications re-ask through _lib/open-teams.yaml. The service refusals of AS4 and AS5 are checked via the API.
-# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin. "Fall 2027" (starts tomorrow, four grade divisions, registration open) with the teams 3rd–4th Navy, Gold, White and K–2nd Navy. Luis Ortega (EMAIL, a coach)
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin. "Fall 2027" (starts tomorrow, four grade divisions, registration open) with the teams 3rd–4th Navy, Gold, White and K–2nd Navy. Luis Ortega (EMAIL, a coach)
 #   is head coach and Kendra Price (harness) assistant of 3rd–4th Navy; Priya Ortega (harness) is the guardian of Ava Nguyen, on Navy. Navy has practices P1 (day+2) and P2 (day+3) and a game G1 (day+4, 9:00–10:30 AM, Helotes Hawks, home, arrive by 8:15 AM);
 #   Gold has a practice. NEW_LABEL is the calendar label of day+6, where the new practice goes. P1_ID, P2_ID, G1_ID, GOLD_ID are the ids.
 # RUNNER: session link for $EMAIL -> SESSION_LINK

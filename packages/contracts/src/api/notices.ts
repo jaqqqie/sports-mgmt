@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CursorQuery, IsoDate, IsoDateTime, Relationship, Uuid } from "./common.js";
-import { MfaMethod } from "./mfa.js";
+import { MfaMethod } from "./mfa-history.js";
 import { CancelReason, EventKind, TimeOfDay } from "./schedules.js";
 import { TeamPosition } from "./staff.js";
 
@@ -89,7 +89,7 @@ export const NoticeParams = z.strictObject({
   position: TeamPosition.nullable().optional(),
   /** True when the notice is about the admin role. Absent on older notices: 002's sentence. */
   isAdminRole: z.boolean().optional(),
-  /** 007: on `staff_confirmed`, whether the role needs a second sign-in step. */
+  /** 007: on `staff_confirmed` notices written before 026, whether the role needed the second sign-in step. History only. */
   needsMfa: z.boolean().optional(),
   /** 007: true when the acting admin never belonged to the recipient's org; `actorName` is then absent. */
   actorElsewhere: z.boolean().optional(),

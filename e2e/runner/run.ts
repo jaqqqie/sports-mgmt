@@ -37,7 +37,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Harness, Persona, rand, type StackEnv, startTotpHelper } from "./harness.ts";
+import { Harness, Persona, rand, type StackEnv } from "./harness.ts";
 import { Mailpit } from "./mailpit.ts";
 import { type Ctx, planFor, type State } from "./plans.ts";
 import { ALL_PASSES, type Pass, selectRuns } from "./select.ts";
@@ -53,7 +53,6 @@ const SCHEME = "sportsmgmt";
 const LINKS_HOST = "links.example.invalid";
 const API_PORT = 8787;
 const API_BASE = `http://127.0.0.1:${API_PORT}`;
-const HELPER_PORT = Number(process.env.E2E_HELPER_PORT ?? 8788);
 const SB_EXCLUDE =
   "studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgrest,postgres-meta";
 
@@ -184,9 +183,6 @@ async function startApi(stack: StackEnv): Promise<{ proc: ChildProcess; ownerUrl
       SUPABASE_URL: stack.apiUrl,
       SUPABASE_SECRET_KEY: stack.secretKey,
       SUPABASE_PUBLISHABLE_KEY: stack.publishableKey,
-      WEBAUTHN_RP_ID: LINKS_HOST,
-      WEBAUTHN_RP_ORIGINS: `https://${LINKS_HOST}`,
-      MFA_TOTP_ISSUER: "Sports app",
       LINKS_HOST,
       APP_SCHEME: SCHEME,
       APP_DISPLAY_NAME: "Sports",
@@ -431,8 +427,6 @@ interface Result {
   note?: string;
 }
 
-let totp: { forget: (udid: string) => void } | undefined;
-
 async function runFlow(
   pass: Pass,
   udid: string,
@@ -461,7 +455,6 @@ async function runFlow(
       scheme: SCHEME,
       linksHost: LINKS_HOST,
       env: {
-        TOTP_URL: `http://127.0.0.1:${HELPER_PORT}/totp/${udid}`,
         // "true" on the accessibility text sizes (xxxl-se): a flow can take another tap path where rows outgrow the screen.
         LARGEST_TEXT: String(pass.contentSize.startsWith("accessibility")),
       },
@@ -480,7 +473,6 @@ async function runFlow(
     let apiIdx = 0;
     let segNo = 0;
     try {
-      totp?.forget(udid);
       spawnSync("xcrun", ["simctl", "pbcopy", udid], {
         input: "",
         stdio: ["pipe", "ignore", "ignore"],
@@ -735,10 +727,6 @@ async function main(): Promise<number> {
   const { proc: api } = await startApi(stack);
   const h = new Harness(stack, API_BASE, stack.dbUrl);
   const mail = new Mailpit({ baseUrl: stack.mailpitUrl });
-  const helper = startTotpHelper(HELPER_PORT, (u) =>
-    (simctl(["pbpaste", u], true).stdout as string).trim(),
-  );
-  totp = { forget: (u) => helper.forget(u) };
   const results: Result[] = [];
   const flowsPerPass: Record<string, number> = {};
   let app = "";
@@ -799,7 +787,6 @@ async function main(): Promise<number> {
     else for (const pass of passes) await runPass(pass);
   } finally {
     api.kill("SIGTERM");
-    helper.server.close();
     await h.close();
     shutdownAll();
   }

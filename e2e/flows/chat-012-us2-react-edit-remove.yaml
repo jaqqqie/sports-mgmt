@@ -5,7 +5,7 @@ tags: [chat]
 # Covers: [US2-AS1] a long-press opens the menu: the six reactions, Reply, Copy, Report; [US2-AS3] 👍 shows the chip "👍 1", highlighted because it includes Kendra; [US2-AS6] on Luis's post the menu has no Edit and no Remove;
 #   [US2-AS4] Edit on her own post opens the edit bar, Save shows "Edited"; [US2-AS5] Remove asks "Remove this message?", Remove leaves "Message removed"; [US2-AS7, AS6] one audit entry each, and the refusals of the direct calls are
 #   checked via the API.
-# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (harness; head coach) and Kendra Price (EMAIL; assistant coach)
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin; "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (harness; head coach) and Kendra Price (EMAIL; assistant coach)
 #   of Navy; Rob Brooks (harness) guardian of Ella Brooks and Carlos Garza (harness) of Mateo Garza, both on Navy. LUIS_POST is Luis's post "Bring water bottles Thursday", OWN_POST Kendra's "Cleats or turf shoes?".
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

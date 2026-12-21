@@ -1,11 +1,11 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US2-5] an MFA-checked admin removes another admin: the removed admin loses access at once and is notified"
+name: "[US2-5] an admin removes another admin: the removed admin loses access at once and is notified"
 tags: [admin, notices]
 ---
 # Covers: [US2-5] Hal removes Ida after confirming; Ida loses admin access at once (also on her other sessions) and is
 #   told who removed her; the remaining admin sees the change in Activity.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
     file: _lib/start-signed-in.yaml
@@ -18,7 +18,7 @@ tags: [admin, notices]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

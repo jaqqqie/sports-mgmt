@@ -68,8 +68,7 @@ export type RoomPosts = {
 
 /**
  * The room's posts: one window of pages, merged with `changes` by id. The first page is anchored at the first unread post, or around a
- * post (`at`, from a push or the report page). A 404 is lost access (`onNotFound`) and a 403 `mfa_required` the second-step screen
- * (`onMfa`). New posts from `changes` (not those already in the window) are reported to `onNewPosts`.
+ * post (`at`, from a push or the report page). A 404 is lost access (`onNotFound`). New posts from `changes` (not those already in the window) are reported to `onNewPosts`.
  */
 export function useRoomPosts(opts: {
   teamId: string;
@@ -79,7 +78,6 @@ export function useRoomPosts(opts: {
   firstUnread: string | null;
   viewerId: string;
   onNotFound: () => void;
-  onMfa: () => void;
   onNewPosts: (posts: ChatPost[]) => void;
 }): RoomPosts {
   const { teamId, ready, at, firstUnread, viewerId } = opts;
@@ -112,10 +110,7 @@ export function useRoomPosts(opts: {
   const fail = useCallback((e: unknown): void => {
     if (!alive.current) return;
     if (isApiError(e, "not_found")) cb.current.onNotFound();
-    else if (isApiError(e, "mfa_required")) {
-      setStatus("waiting"); // the first page is read again once the header answers (the second step was done)
-      cb.current.onMfa();
-    } else {
+    else {
       setError(e);
       setStatus((s) => (s === "ready" ? s : "error"));
     }

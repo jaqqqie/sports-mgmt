@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
   acceptAs,
-  addCoAdminWithMfa,
+  addCoAdmin,
   addDivision,
   addTeam,
   assignStaff,
@@ -121,7 +121,7 @@ describe("[US3-1] GET /v1/teams groups by org, then season, with the position an
     const { sw } = await world("ct-marcus");
     const o = sw.org.orgId;
     const marcus = await w.signIn("ct-marcus-m");
-    await addCoAdminWithMfa(sw.admin, o, marcus);
+    await addCoAdmin(sw.admin, o, marcus);
     await assignStaff(
       sw.admin,
       o,
@@ -172,7 +172,7 @@ describe("[US3-3, FR-009] GET /v1/teams/:teamId is read-only and shows names and
   it("the whole page for Luis: details, coaches with (you), org contacts as names, my assignment", async () => {
     const { sw, navy, luis, kendra } = await world("ct-detail");
     const marcus = await w.signIn("ct-detail-m");
-    await addCoAdminWithMfa(sw.admin, sw.org.orgId, marcus);
+    await addCoAdmin(sw.admin, sw.org.orgId, marcus);
     const res = await luis.coach.get(`/v1/teams/${navy}`);
     const d = parsed(res, 200, CoachTeamDetail);
     expect(d.org).toEqual({ id: sw.org.orgId, name: sw.org.orgName });
@@ -215,7 +215,7 @@ describe("[US3-3, FR-009] GET /v1/teams/:teamId is read-only and shows names and
     );
     expect(d.admins.every((a) => Object.keys(a).join() === "name")).toBe(true);
     expect(d.me).toEqual({ assignmentId: luis.assignmentId, version: 1 });
-    // FR-009 / Principle II: no ids of other adults, no contact, no MFA state
+    // FR-009 / Principle II: no ids of other adults, no contact
     const text = JSON.stringify(res.body);
     for (const secret of [
       kendra.coach.userId,
@@ -225,7 +225,6 @@ describe("[US3-3, FR-009] GET /v1/teams/:teamId is read-only and shows names and
       sw.admin.email,
       kendra.coach.phone,
       sw.admin.phone,
-      "mfa",
     ])
       expect(text).not.toContain(secret);
   });

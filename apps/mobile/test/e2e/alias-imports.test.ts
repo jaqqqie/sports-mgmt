@@ -35,7 +35,7 @@ const targets = new Set(
   ),
 );
 
-/** The file an alias names itself (e.g. `src/mfa/passkey/impl.ts`): what TypeScript and Jest see, never bundled. */
+/** The file an alias names itself (e.g. `src/e2e/session-link.ts`): what TypeScript and Jest see, never bundled. */
 const aliasFiles = new Set(ALIASED.map((a) => noExt(path.join(SRC, a.slice(2)))));
 
 function sourceFiles(dir: string): string[] {

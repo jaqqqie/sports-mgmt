@@ -1,7 +1,6 @@
 /**
  * T012 [US1-5, US4-3, FR-008, FR-016] noticeSentence for the office-staff notices (`@/features/notices/noticeText`, data-model §5, contracts §3).
- *  - staff_confirmed for an org-wide role: no team, "You’re now registrar of Boerne Youth Chargers." (025) and, only when the role needs a
- *    second step (`params.needsMfa`), "You'll set up your second sign-in step next time you open Admin."
+ *  - staff_confirmed for an org-wide role: no team, "You’re now registrar of Boerne Youth Chargers." (025).
  *  - staff_role_removed (new kind): "Dana Whitfield removed you as registrar of Boerne Youth Chargers."
  *  - staff_removed with `roleLabel: null` (Remove from staff over several roles): the 006 line, no role.
  *  - staff_invite_rejected, org-wide: "Your registrar invite for Boerne Youth Chargers was closed. Ask an admin for a new invite."
@@ -24,19 +23,16 @@ const staff = (kind: string, params: Record<string, unknown>): NoticeItem =>
   });
 
 describe("[US1-5, FR-008] staff_confirmed for an org-wide role", () => {
-  it("names the role and the org, and the second step when the role needs it", () => {
+  it("names the role and the org", () => {
     expect(
       noticeSentence(
         staff("staff_confirmed", {
           roleLabel: "Registrar",
-          needsMfa: true,
           scope: "org",
           position: null,
         }),
       ),
-    ).toBe(
-      "You’re now registrar of Boerne Youth Chargers. You'll set up your second sign-in step next time you open Admin.",
-    );
+    ).toBe("You’re now registrar of Boerne Youth Chargers.");
   });
 
   it("a treasurer reads the same with its own label", () => {
@@ -44,34 +40,17 @@ describe("[US1-5, FR-008] staff_confirmed for an org-wide role", () => {
       noticeSentence(
         staff("staff_confirmed", {
           roleLabel: "Treasurer",
-          needsMfa: true,
           scope: "org",
           position: null,
         }),
       ),
-    ).toBe(
-      "You’re now treasurer of Boerne Youth Chargers. You'll set up your second sign-in step next time you open Admin.",
-    );
-  });
-
-  it("without needsMfa there is no second-step sentence (the role's data decides, not its name)", () => {
-    const s = noticeSentence(
-      staff("staff_confirmed", {
-        roleLabel: "Registrar",
-        needsMfa: false,
-        scope: "org",
-        position: null,
-      }),
-    );
-    expect(s).toBe("You’re now registrar of Boerne Youth Chargers.");
-    expect(s).not.toMatch(/second sign-in/);
+    ).toBe("You’re now treasurer of Boerne Youth Chargers.");
   });
 
   it("never says 'not on a team yet' and never calls the person an admin", () => {
     const s = noticeSentence(
       staff("staff_confirmed", {
         roleLabel: "Registrar",
-        needsMfa: true,
         scope: "org",
         position: null,
       }),
@@ -174,14 +153,14 @@ describe("[US1-7] the admins' notices about an office-staff invite use the role'
   });
 });
 
-describe("[T061] an org-wide staff_confirmed is told by params.scope, not by needsMfa", () => {
-  it("scope org without needsMfa still reads org-wide: no 'not on a team yet'", () => {
+describe("[T061] an org-wide staff_confirmed is told by params.scope", () => {
+  it("scope org still reads org-wide: no 'not on a team yet'", () => {
     expect(noticeSentence(staff("staff_confirmed", { roleLabel: "Registrar", scope: "org" }))).toBe(
       "You’re now registrar of Boerne Youth Chargers.",
     );
   });
-  it("needsMfa without scope is a team role's 006 text (the param no longer decides)", () => {
-    expect(noticeSentence(staff("staff_confirmed", { roleLabel: "Coach", needsMfa: false }))).toBe(
+  it("no scope is a team role's 006 text", () => {
+    expect(noticeSentence(staff("staff_confirmed", { roleLabel: "Coach" }))).toBe(
       "You’re now a coach of Boerne Youth Chargers. You’re not on a team yet.",
     );
   });

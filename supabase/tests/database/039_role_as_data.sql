@@ -1,7 +1,7 @@
 -- 039_role_as_data.sql  (T010, tests-first; SC-005, US5, FR-001, FR-003, FR-006, FR-008)
 -- Adding a role is data, not code: a team_manager role defined with the coach's permissions behaves exactly like a coach (invite, accept, confirm,
 -- read their team), with zero policies or functions changed, and retiring it follows FR-006. Also: changing a role's permissions changes access on the
--- next request (US5-2), and a role holding an MFA permission is held to the MFA check whatever its name (FR-008).
+-- next request (US5-2), and a role holding any permission works for its holders on a plain session whatever its name (FR-008).
 -- The world is tests.seed_world_or_diag() including tests.seed_staff() (data-model 006 §11). olga (001 outsider with a profile) becomes the team manager.
 begin;
 select plan(68);
@@ -32,8 +32,7 @@ begin
       ('season', 'select count(*) from app.season'), ('division', 'select count(*) from app.division'), ('team', 'select count(*) from app.team'),
       ('audit_entry', 'select count(*) from audit.entry'), ('child', 'select count(*) from app.child'),
       ('adult_others', 'select count(*) from app.adult where id <> (select authz.current_adult_id())'),
-      ('membership_others', 'select count(*) from app.membership where adult_id <> (select authz.current_adult_id())'),
-      ('mfa_factor_others', 'select count(*) from app.mfa_factor where adult_id <> (select authz.current_adult_id())')) t(name, sql) loop
+      ('membership_others', 'select count(*) from app.membership where adult_id <> (select authz.current_adult_id())')) t(name, sql) loop
     begin
       execute r.sql into n;
       if n > 0 then v := v || r.name || ' '; end if;
@@ -44,17 +43,17 @@ begin
   return coalesce(nullif(btrim(v), ''), 'nothing');
 end $f$;
 create function tests.gold() returns text language sql as $f$ select 'tests.team_id(''Chargers'', ''Fall 2027'', ''3rd–4th Gold'')' $f$;
-create function tests.tmdef(p_perms text default '{own_teams.read}', p_mfa boolean default false, p_scope text default 'team') returns text language sql as $f$
-  select format($q$select ops.define_role('team_manager', 'Team manager', 'Team managers', 'Helps run a team. Sees the teams they manage.', %s, %L::app.role_scope, true, null, null, 30::smallint, %L::app.permission_key[])$q$,
-                p_mfa::text, p_scope, p_perms)
+create function tests.tmdef(p_perms text default '{own_teams.read}', p_scope text default 'team') returns text language sql as $f$
+  select format($q$select ops.define_role('team_manager', 'Team manager', 'Team managers', 'Helps run a team. Sees the teams they manage.', %L::app.role_scope, true, null, null, 30::smallint, %L::app.permission_key[])$q$,
+                p_scope, p_perms)
 $f$;
 
 -- ---------------------------------------------------------------------------------------------------------
 -- A. The operator adds the role (SC-005, US5-1)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.err(tests.tmdef()), 'none', 'machinery: the operator defines team_manager (team scope, no MFA, own_teams.read, no positions)');
-select is(tests.q($$select label || '/' || plural_label || '/' || scope || '/' || needs_mfa || '/' || invitable || '/' || coalesce(head_label, '-') from app.role where key = 'team_manager'$$),
-  'Team manager/Team managers/team/false/true/-', '[FR-001, US5-1] the definition is stored with its labels');
+select is(tests.err(tests.tmdef()), 'none', 'machinery: the operator defines team_manager (team scope, own_teams.read, no positions)');
+select is(tests.q($$select label || '/' || plural_label || '/' || scope || '/' || invitable || '/' || coalesce(head_label, '-') from app.role where key = 'team_manager'$$),
+  'Team manager/Team managers/team/true/-', '[FR-001, US5-1] the definition is stored with its labels');
 select is(tests.qrows($$select permission_key::text from app.role_permission where role_key = 'team_manager'$$), 'own_teams.read', '[SC-005] it holds the coach''s permission set');
 select is(tests.q($$select ((select pol from h39) = tests.h39_policies())::text$$), 'true', '[SC-005, FR-003] zero policies changed: the hash of every app and audit policy is the same after the role exists');
 select is(tests.q($$select ((select fn from h39) = tests.h39_functions())::text$$), 'true', '[SC-005, FR-003] zero functions changed: the hash of every app and authz function body is the same');
@@ -66,9 +65,9 @@ select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tes
   'none', '[US5-1, FR-013] hal invites olga as team manager of 3rd–4th Gold (no position: the role has none)');
 select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('tm:inv2'), 'olga_bad', 'email', 'olga2@invite.example.test', tests.admin_token('olga_bad'), 'team_manager', %s, 'head')$$, tests.gold())),
   'SM009', '[§3.5] a position for a role without positions (SM009)');
-select is(tests.q_as('olga', $$select state || '/' || role_key || '/' || role_label || '/' || role_needs_mfa || '/' || team_name || '/' || season_name || '/' || coalesce(position_label, '-')
+select is(tests.q_as('olga', $$select state || '/' || role_key || '/' || role_label || '/' || team_name || '/' || season_name || '/' || coalesce(position_label, '-')
                                  from app.lookup_admin_invite(tests.admin_token('olga_tm'))$$),
-  'valid/team_manager/Team manager/false/3rd–4th Gold/Fall 2027/-', '[US5-1, FR-013] the acceptance screen shows the role''s own label, the team, and that no second step is needed');
+  'valid/team_manager/Team manager/3rd–4th Gold/Fall 2027/-', '[US5-1, FR-013] the acceptance screen shows the role''s own label and the team');
 select is(tests.q_as('olga', $$select state || '/' || (team_id is not null)::text || '/' || coalesce(position::text, '-') from app.accept_admin_invite(tests.admin_token('olga_tm'))$$), 'staff/true/-',
   '[002 FR-016, 025] olga accepts: she joins at once, on the team, with no position');
 select is(tests.q($$select (params ->> 'roleLabel') || '/' || kind::text from app.notice where recipient_adult_id = tests.uid('olga') and kind = 'staff_confirmed'$$),
@@ -147,20 +146,20 @@ select is(tests.q($$select count(*) from app.role where key = 'team_manager' and
 select is(tests.err($$delete from app.role where key = 'team_manager'$$), '23503', '[FR-006] and cannot be deleted while memberships, invites or history refer to it');
 
 -- ---------------------------------------------------------------------------------------------------------
--- G. FR-004 / FR-008: a role with an MFA permission is refused unless it needs MFA, and then the gate applies to its holders
+-- G. FR-004 / FR-008: a team role may not hold an admin permission; an org role that holds one works for its holders on a plain session
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.deferred_err(tests.tmdef('{staff.read}', false, 'team')), 'SM031', '[FR-004, SC-005] (test fix: team scope, an org-scoped role without MFA is refused earlier with SM009) an attempt to give a no-MFA role an admin permission is refused when saved');
-select is(tests.err($$select ops.define_role('office', 'Office', 'Office', 'Reads staff', true, 'org'::app.role_scope, true, null, null, 50::smallint, array['staff.read']::app.permission_key[])$$), 'none',
-  'machinery: an MFA role holding staff.read is accepted');
+select is(tests.deferred_err(tests.tmdef('{staff.read}', 'team')), 'SM031', '[FR-004, SC-005] an attempt to give a team-scoped role an admin permission is refused when saved');
+select is(tests.err($$select ops.define_role('office', 'Office', 'Office', 'Reads staff', 'org'::app.role_scope, true, null, null, 50::smallint, array['staff.read']::app.permission_key[])$$), 'none',
+  'machinery: an org role holding staff.read is accepted');
 select is(tests.err_as('hal', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('off:inv'), 'office_p', 'email', 'fay@pgtap.example.test', tests.admin_token('office_p'), 'office', null, null)$$), 'none',
   'machinery: hal invites fay as office staff (org scope)');
 select is(tests.err_as('fay', $$select app.accept_admin_invite(tests.admin_token('office_p'))$$), 'none', 'machinery: fay accepts');
 select is(tests.q($$select status::text from app.membership where adult_id = tests.uid('fay') and role = 'office'$$), 'active', 'machinery: fay holds the office role in Chargers at once');
-select is(tests.q_as('fay', $$select count(*) from app.admin_invite$$), '0', '[FR-008, SC-005] fay holds staff.read but has no second factor or check: she reads no invites');
+select is(tests.q_as('fay', $$select count(*) > 0 from app.admin_invite$$), 'true', '[FR-008, SC-005] fay holds staff.read on a plain session: she reads the invites');
 select is(tests.err_as('fay', $$select app.revoke_admin_invite(tests.admin_invite_id('mia'))$$), 'SM001', '[FR-008, FR-007] and gets no command through (office does not hold staff.manage): SM001');
-select is(tests.err($$select ops.define_role('office', 'Office', 'Office', 'Reads staff', true, 'org'::app.role_scope, true, null, null, 50::smallint, array['staff.read', 'staff.manage']::app.permission_key[])$$), 'none', 'machinery: the operator gives office staff.manage too');
-select is(tests.err_as('fay', $$select app.revoke_admin_invite(tests.admin_invite_id('mia'))$$), 'SM016',
-  '[FR-008, SC-005] on her next request the permission is live, and because it needs MFA and she has no check: SM016, whatever the role is called');
+select is(tests.err($$select ops.define_role('office', 'Office', 'Office', 'Reads staff', 'org'::app.role_scope, true, null, null, 50::smallint, array['staff.read', 'staff.manage']::app.permission_key[])$$), 'none', 'machinery: the operator gives office staff.manage too');
+select is(tests.err_as('fay', $$select app.revoke_admin_invite(tests.admin_invite_id('mia'))$$), 'none',
+  '[FR-008, SC-005] on her next request the permission is live and the command works, whatever the role is called');
 
 
 -- 011: schedules as data (data-model 011 §8)
@@ -179,7 +178,7 @@ select is(tests.rb($$select ops.define_role_positions('coach', array['own_team_p
   '[FR-008, US5-2 spirit] ops.define_role_positions gives the ASSISTANT position the permission: kendra adds a practice with no code or policy change');
 select is(tests.rb($$select ops.define_role_positions('coach', array[]::app.permission_key[], array[]::app.permission_key[])$$, format('tests.err_as(%L, %L)', 'luis', tests.add39('luis'))), 'SM001',
   '[FR-008] taking it away from the head position stops luis on the next request');
-select is(tests.rb($$select ops.define_role('sched_viewer', 'Viewer', 'Viewers', 'Reads schedules', true, 'org', true, null, null, 60::smallint, array['season_setup.read', 'schedules.read']::app.permission_key[])$$, $$tests.q('select count(*) from app.permission where key = ''schedules.read'' and exists (select 1 from app.role_permission where role_key = ''sched_viewer'' and permission_key = key)')$$), '1',
+select is(tests.rb($$select ops.define_role('sched_viewer', 'Viewer', 'Viewers', 'Reads schedules', 'org', true, null, null, 60::smallint, array['season_setup.read', 'schedules.read']::app.permission_key[])$$, $$tests.q('select count(*) from app.permission where key = ''schedules.read'' and exists (select 1 from app.role_permission where role_key = ''sched_viewer'' and permission_key = key)')$$), '1',
   '[FR-008, SC-005] a role defined with season_setup.read + schedules.read holds the permission as data (an invitee in it would read every schedule through the unchanged team_event policy; the read itself is 090''s)');
 
 -- ---------------------------------------------------------------------------------------------------------
@@ -191,21 +190,21 @@ select is(tests.rb($$select tests.chat_send('luis', 'Navy27', 'Field change')$$,
 select is(tests.rb($$select tests.chat_send('luis', 'Navy27', 'Field change'); select ops.define_role_positions('coach', array['own_team_practices.manage', 'own_team_chat.moderate']::app.permission_key[], array['own_team_chat.moderate']::app.permission_key[])$$,
                    $$tests.err_as('kendra', format('select app.remove_chat_post(%L, null)', tests.chat_id('Navy27', 'luis', 'Field change')))$$), 'none',
   '[012, ADR 0017] ops.define_role_positions gives the ASSISTANT position own_team_chat.moderate: kendra removes luis''s post with no code or policy change');
--- a role the code has never heard of, holding season_setup.read and team_chats.read, reads a room (after the second step)
-select is(tests.rb($$select ops.define_role('chatreader', 'Chat reader', 'Chat readers', 'Reads team chats', true, 'org', true, null, null, 90::smallint, array['season_setup.read', 'team_chats.read']::app.permission_key[]);
-                     select tests.add_staff('Chargers', 'hal', 'olga', 'chatreader', null, null, 'olga_cr'); select tests.enroll_mfa('olga'); select tests.pass_mfa('olga')$$,
+-- a role the code has never heard of, holding season_setup.read and team_chats.read, reads a room 
+select is(tests.rb($$select ops.define_role('chatreader', 'Chat reader', 'Chat readers', 'Reads team chats', 'org', true, null, null, 90::smallint, array['season_setup.read', 'team_chats.read']::app.permission_key[]);
+                     select tests.add_staff('Chargers', 'hal', 'olga', 'chatreader', null, null, 'olga_cr')$$,
                    $$tests.q_as('olga', 'select count(*) from app.chat_room_header(tests.chat_team(''Navy27''))')$$), '1',
   '[012, SC-005] a role defined with season_setup.read and team_chats.read reads a team''s room: no code or policy names it');
 -- taking own_team_chat.participate from the coach role empties coaches' rooms (the position row that needs it is dropped in the same step)
 select is(tests.rb($$select tests.chat_send('luis', 'Navy27', 'Field change')$$, $$tests.q_as('luis', 'select count(*) > 0 from app.my_chat_rooms(now())')$$), 'true',
   '[012 FR-001] control: luis has a room (head coach of Navy)');
 select is(tests.rb($$select ops.define_role_positions('coach', array['own_team_practices.manage']::app.permission_key[], '{}'::app.permission_key[]);
-                     select ops.define_role(r.key, r.label, r.plural_label, r.description, r.needs_mfa, r.scope, r.invitable, r.head_label, r.assistant_label, r.sort_order,
+                     select ops.define_role(r.key, r.label, r.plural_label, r.description, r.scope, r.invitable, r.head_label, r.assistant_label, r.sort_order,
                                             array(select rp.permission_key from app.role_permission rp where rp.role_key = 'coach' and rp.permission_key <> 'own_team_chat.participate'))
                        from app.role r where r.key = 'coach'$$,
                    $$tests.q_as('luis', 'select count(*) from app.my_chat_rooms(now())')$$), '0',
   '[012 FR-001] without own_team_chat.participate the coach role gives no room: luis''s list is empty (the block is rolled back, which restores it)');
-select is(tests.deferred_err($$select ops.define_role(r.key, r.label, r.plural_label, r.description, r.needs_mfa, r.scope, r.invitable, r.head_label, r.assistant_label, r.sort_order,
+select is(tests.deferred_err($$select ops.define_role(r.key, r.label, r.plural_label, r.description, r.scope, r.invitable, r.head_label, r.assistant_label, r.sort_order,
                                             array(select rp.permission_key from app.role_permission rp where rp.role_key = 'coach' and rp.permission_key <> 'own_team_chat.participate'))
                        from app.role r where r.key = 'coach'$$), 'SM031',
   '[012 §2.3 rule 4] taking participate away while the head position still holds own_team_chat.moderate is refused at commit');

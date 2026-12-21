@@ -26,7 +26,7 @@ import {
   teamAudit,
   versionOf,
 } from "./_roster-util.js";
-import { addCoAdminWithMfa, parsed, registerGuardianPhone } from "./_util.js";
+import { addCoAdmin, parsed, registerGuardianPhone } from "./_util.js";
 import { createWorld } from "./setup.js";
 
 let w: World;
@@ -53,7 +53,7 @@ async function family(tag: string) {
     await coachOf(w, rw, `${tag}-luis`, NAVY, "head", { firstName: "Luis", lastName: "Ortega" })
   ).coach;
   const ida = await w.signIn(`${tag}-ida`);
-  await addCoAdminWithMfa(rw.admin, rw.org.orgId, ida);
+  await addCoAdmin(rw.admin, rw.org.orgId, ida);
   return { rw, o: rw.org.orgId, s: rw.seasonId, priya, sam, zoe, luis, ida };
 }
 type Family = Awaited<ReturnType<typeof family>>;

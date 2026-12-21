@@ -26,7 +26,7 @@ const TABLE: [string, unknown][] = [
   [`${M}/app/(tabs)/admin/league/index.tsx`, A("league")],
   [`${M}/features/admin/LeaguePage.tsx`, A("league")],
   [`${M}/features/admin/OrgPage.tsx`, A("admin")],
-  [`${M}/features/admin/MfaCheck.tsx`, A("admin-mfa")],
+  [`${M}/features/admin/AdminGate.tsx`, A("admin")],
   [`${M}/app/(tabs)/kids/[childId]/teams/[teamId]/schedule.tsx`, A("schedules")],
   [`${M}/app/(tabs)/kids/sign-up/index.tsx`, A("registration")],
   [`${M}/app/(tabs)/kids/[childId]/invite.tsx`, A("guardian-invites")],
@@ -37,7 +37,7 @@ const TABLE: [string, unknown][] = [
   [`${M}/app/(tabs)/kids/[childId]/edit.tsx`, A("kids")],
   ["e2e/runner/validate.ts", "shared"],
   ["e2e/flows/us1-01-signin-code.yaml", "none"],
-  ["e2e/flows/_lib/totp.js", "none"],
+  ["e2e/flows/_lib/admin-prompt.yaml", "none"],
   ["e2e/flows/_lib/enter-code.yaml", "none"],
   ["e2e/flows/TESTIDS.md", "none"],
   ["e2e/flows/_lib/notes.txt", undefined],
@@ -69,7 +69,7 @@ const TABLE: [string, unknown][] = [
   [`${MIG}065_65_roster_schema.sql`, A("rosters")],
   [`${MIG}041_41_authz_006.sql`, "shared"],
   [`${MIG}010_10_commands_core.sql`, "shared"],
-  [`${MIG}055_55_mfa_elsewhere.sql`, A("admin-mfa")],
+  [`${MIG}055_55_mfa_elsewhere.sql`, A("admin")],
   [`${MIG}067_67_schedules.sql`, A("schedules")],
   [`${MIG}070_70_chat.sql`, A("chat")],
   [`${MIG}061_61_registration.sql`, A("registration")],
@@ -82,7 +82,6 @@ const TABLE: [string, unknown][] = [
   [`${M}/features/children/ChildCard.tsx`, A("kids")],
   ["apps/api/src/routes/invites.ts", A("guardian-invites")],
   [`${M}/features/guardians/GuardianList.tsx`, A("guardians")],
-  [`${M}/mfa/passkey/software.ts`, A("admin-mfa")],
   ["apps/api/src/routes/teams.ts", A("teams")],
   ["apps/api/src/routes/seasons.ts", A("seasons")],
   ["apps/api/src/routes/coach.ts", A("coach")],
@@ -129,7 +128,9 @@ const TABLE: [string, unknown][] = [
     A("guardian-invites", "admin", "staff", "notices", "home"),
   ],
   ["supabase/migrations/20270101000081_81_x.sql", "shared"],
-  ["supabase/migrations/20270101000082_82_x.sql", undefined],
+  ["supabase/migrations/20270101000082_82_x.sql", "shared"],
+  // a new migration nobody claimed yet is unmapped on purpose
+  ["supabase/migrations/20270101000099_99_x.sql", undefined],
 ];
 
 for (const [path, want] of TABLE) {
@@ -138,9 +139,9 @@ for (const [path, want] of TABLE) {
   });
 }
 
-test("FR-003 the area list has the 20 areas (the 18 of the 2026-12-09 re-check, plus 015 home and 013 fees)", () => {
-  assert.equal(AREAS.length, 20);
-  assert.equal(new Set(AREAS).size, 20);
+test("FR-003 the area list has no duplicates and no retired admin-mfa area (026)", () => {
+  assert.equal(new Set(AREAS).size, AREAS.length);
+  assert.ok(!(AREAS as readonly string[]).includes("admin-mfa"));
   for (const a of [
     "seasons",
     "teams",

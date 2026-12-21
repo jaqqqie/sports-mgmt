@@ -1,5 +1,5 @@
 /**
- * 020 [US1 AS-6, AS-7] [SC-003] Search on the Manage root: an admin whose check is fresh types at least 2 letters and the root's other
+ * 020 [US1 AS-6, AS-7] [SC-003] Search on the Manage root: an admin types at least 2 letters and the root's other
  * parts give way to Players, Families and Teams (names matching anywhere, case ignored), each opening today's page; "No matches";
  * Clear. Registrations are read only once the field is first focused (D4). No search for a coach with no admin role (AS-7).
  * World: 010's roster fake (Fall 2027 of the Chargers: Leo Ortega on 3rd–4th Gold with guardians Priya and Sam Ortega; Lily Tran with no
@@ -7,13 +7,9 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import type { SeasonRegistration } from "@sm/contracts";
-import { useQuery } from "@tanstack/react-query";
 import { act, fireEvent, userEvent, waitFor } from "@testing-library/react-native";
-import { queryKeys } from "@/api/keys";
 import Manage from "@/app/(tabs)/admin/index";
-import { mfaApi } from "@/mfa/client";
 import { allText, fill, newApi, press, textOf } from "../_support";
-import { mfaStatus } from "../fake-api/mfa";
 import {
   exampleTeams,
   REGID,
@@ -27,14 +23,6 @@ import { renderApp } from "../render";
 import { COACH_DETAIL015, COACH_TEAMS015, coachMe015, ID } from "../schedules-support";
 import { coltsSeason, ORG1, SID, seasonsWorld } from "../seasons-support";
 
-const fresh = {
-  mfa: {
-    status: mfaStatus({ factor: "passkey", fresh: true }),
-    validCode: "123456",
-    rejectPasskey: false,
-    failures: 0,
-  },
-};
 const registration: SeasonRegistration = {
   state: "open",
   closedReason: null,
@@ -55,21 +43,11 @@ const api = () => {
     org2: [coltsSeason()],
     chargersOver: { permissions: ROSTER_PERMISSIONS },
   });
-  return rosterApi({ world: { admin: w.admin, me: w.me, ...fresh } });
+  return rosterApi({ world: { admin: w.admin, me: w.me } });
 };
 
-function Gate() {
-  useQuery({ queryKey: queryKeys.mfa, queryFn: mfaApi.status });
-  return null;
-}
 const open = async (a = api()) => {
-  const r = await renderApp(
-    <>
-      <Gate />
-      <Manage />
-    </>,
-    { api: a },
-  );
+  const r = await renderApp(<Manage />, { api: a });
   await waitFor(() => expect(r.queryByTestId("manage-search")).not.toBeNull());
   await r.settle();
   return r;

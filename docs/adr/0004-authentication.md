@@ -66,3 +66,7 @@
 ## Amendment (2026-11-29)
 
 Spike S1 confirmed the per-statement `auth.sessions` check works, so the planned fallback (drop the check, `jwt_expiry = 300`) was dropped and plan risk R1 closed. No change to the decision itself.
+
+## Amendment (2026-12-20, specs/026-no-second-sign-in)
+
+- The "Admin MFA" bullet and the constitution's admin-MFA constraint no longer apply: admins sign in like everyone else (ADR 0026).

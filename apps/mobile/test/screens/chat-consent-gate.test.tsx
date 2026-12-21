@@ -6,7 +6,7 @@
  * gate refetches after each answer; skipped when push isn't available on this build; "Not now" records a no for the purpose on this
  * phone and the tab doesn't ask again), plan gate Q3 (a no is recorded), ADR 0009 (consent is data).
  * Versions and prompts: guardian `push.guardian_notices.v2` (new `GuardianChatPrompt`; yes -> `enablePush`, no -> `recordPushDeclined`),
- * staff `push.staff_notices.v3` (`StaffNotificationsPrompt variant="teams"`), admin `push.admin_notices.v2` (`AdminNotificationsPrompt`).
+ * staff `push.staff_notices.v3` (`StaffNotificationsPrompt variant="teams"`), admin `push.admin_notices.v3` (`AdminNotificationsPrompt`).
  * Ids (T021): chat-guardian-prompt, chat-guardian-heading, chat-guardian-allow, chat-guardian-not-now, chat-guardian-error,
  * teams-notifications-* (006), admin-push, admin-push-heading, admin-push-allow, admin-push-later (002), chat-heading.
  * The wording texts themselves are pinned in chat-consent-wording.test.tsx.
@@ -109,7 +109,7 @@ describe("[FR-017] [ADR 0009] the answers are recorded with the chat-naming vers
     expect(r.queryByTestId("chat-guardian-prompt")).toBeNull();
   });
 
-  it("guardian 'Not now': never asks the OS; records a no under v2 (gate Q3); the tab does not ask again", async () => {
+  it("guardian 'Not now': never asks the OS; records a no under v3 (gate Q3); the tab does not ask again", async () => {
     const device = createFakeDevice();
     const api = world(["guardian_notices"]);
     const r = await open(api, device);
@@ -168,7 +168,7 @@ describe("[FR-017] [ADR 0009] the answers are recorded with the chat-naming vers
     });
   });
 
-  it("admin 'Turn on': records admin_notices under push.admin_notices.v2; 'Later': a no under v2", async () => {
+  it("admin 'Turn on': records admin_notices under push.admin_notices.v3; 'Later': a no under v3", async () => {
     const device = createFakeDevice();
     const yes = world(["admin_notices"]);
     const r1 = await open(yes, device);
@@ -177,7 +177,7 @@ describe("[FR-017] [ADR 0009] the answers are recorded with the chat-naming vers
     expect(consent(yes)[0]).toMatchObject({
       purpose: "admin_notices",
       granted: true,
-      consentWordingVersion: "push.admin_notices.v2",
+      consentWordingVersion: "push.admin_notices.v3",
     });
     const no = world(["admin_notices"]);
     const r2 = await open(no, createFakeDevice());
@@ -186,7 +186,7 @@ describe("[FR-017] [ADR 0009] the answers are recorded with the chat-naming vers
     expect(consent(no)[0]).toMatchObject({
       purpose: "admin_notices",
       granted: false,
-      consentWordingVersion: "push.admin_notices.v2",
+      consentWordingVersion: "push.admin_notices.v3",
     });
   });
 });

@@ -1,15 +1,15 @@
 -- 072_office_access.sql  (T010 + T021, tests-first; specs/007-office-staff FR-004, FR-005, FR-008, FR-016, FR-006, SC-003, SC-005, Principles I, II, VII)
 -- Part 1 (T010): who is told, and how, when a NON-ADMIN ORG-WIDE role (registrar, treasurer) is confirmed or rejected (data-model §3.3, research R3, F3, F4), and that
 --                an admin-role subject, the admins' own notices and the already-held case are unchanged.
--- Part 2 (T021, SC-003): a registrar and a treasurer read ONLY what FR-004 lists (org name and league, seasons, divisions, teams) and only AFTER a fresh MFA check,
---                read nothing else (staff, invites, contacts, MFA status, activity, audit, children), and every write command refuses them (SM001).
+-- Part 2 (T021, SC-003): a registrar and a treasurer read ONLY what FR-004 lists (org name and league, seasons, divisions, teams) on a plain session,
+--                read nothing else (staff, invites, contacts, activity, audit, children), and every write command refuses them (SM001).
 -- The world is tests.seed_world_or_diag() + tests.seed_office_or_diag() (00001_helpers.sql; research R13): 3 orgs in 2 leagues (Chargers and Mustangs in HCYFL, Rams in Hill Country).
---   priya  registrar of all three AND assistant of Chargers K–2nd Navy, no second-step factor.     tom  treasurer of all three, factor set up, no check passed yet.
+--   priya  registrar of all three AND assistant of Chargers K–2nd Navy.     tom  treasurer of all three.
 -- Added in this file: olga (registrar of Chargers ONLY: made in part 1), fay (treasurer of Rams ONLY: other league, other org). They prove one tenant's office staff cannot reach another's.
 -- Hand-computed counts (Fall 2027 world, 004/005 seeds): seasons Chargers 3 (Fall 2026 archived, Spring 2027 Flag, Fall 2027) + Mustangs 1 + Rams 1 = 5;
 --   divisions Chargers 2 (Fall 2026) + 2 (Fall 2027 copy) + Mustangs 1 (8U) + Rams 1 (Mini) = 6; teams Chargers 4 (K–2nd Navy, 3rd–4th Navy, Gold, White) + Mustangs 1 + Rams 1 = 6.
 begin;
-select plan(98);
+select plan(83);
 
 select tests.seed_world_or_diag();
 select tests.seed_office_or_diag();
@@ -45,8 +45,8 @@ end $f$;
 -- ---------------------------------------------------------------------------------------------------------
 -- Part 1A. Confirm a registrar: the person concerned gets a STAFF notice (F3, R3), the admins their usual one
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.q($$select count(*) from app.role where key in ('registrar', 'treasurer') and scope = 'org' and needs_mfa and invitable$$), '2',
-  '[FR-001, machinery] the registrar and treasurer role rows exist: org-wide, need MFA, invitable (migration 51)');
+select is(tests.q($$select count(*) from app.role where key in ('registrar', 'treasurer') and scope = 'org' and invitable$$), '2',
+  '[FR-001, machinery] the registrar and treasurer role rows exist: org-wide, invitable (migration 51)');
 select is(tests.err_as('hal', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n72:i1'), 'olga_reg', 'email', 'olga@pgtap.example.test', tests.admin_token('olga_reg'), 'registrar', null, null)$$), 'none',
   'machinery: hal invites olga as registrar (no team, no position)');
 select tests.mark();
@@ -56,8 +56,8 @@ select is(tests.q($$select count(*) from tests.new_notices() where recipient = '
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_notices() where recipient = 'olga'$$), 'olga:staff_confirmed:subject',
   '[FR-008, FR-016, §3.3] the new registrar gets exactly one notice: staff_confirmed, audience subject, and NO admin_acceptance_confirmed');
 select is(tests.np('olga', 'staff_confirmed'),
-  jsonb_build_object('actorName', 'Olga Owens', 'orgName', 'Chargers', 'roleLabel', 'Registrar', 'needsMfa', true, 'scope', 'org', 'position', null, 'isAdminRole', false),
-  '[§3.3] params exactly {actorName, orgName, roleLabel, needsMfa, scope: org, position: null, isAdminRole: false}: the second-step sentence in the app keys on needsMfa');
+  jsonb_build_object('actorName', 'Olga Owens', 'orgName', 'Chargers', 'roleLabel', 'Registrar', 'scope', 'org', 'position', null, 'isAdminRole', false),
+  '[§3.3, 026] params exactly {actorName, orgName, roleLabel, scope: org, position: null, isAdminRole: false}');
 select is(tests.ntarget('olga', 'staff_confirmed'), '-', '[§3.3] no team: team_id is null for an org-wide role');
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_notices() where recipient in ('hal', 'ida', 'dana', 'jon', 'kim', 'lee')$$),
   tests.srt('hal:admin_acceptance_confirmed:admin', 'ida:admin_acceptance_confirmed:admin'), '[FR-006, §3.3, 025] every Chargers admin (hal, ida) gets admin_acceptance_confirmed: the accepter is the actor');
@@ -131,7 +131,7 @@ select is(tests.q($$select count(*) from app.membership where adult_id = tests.u
 select is(tests.q($$select count(*) from tests.new_notices() where recipient = 'priya' and kind = 'staff_confirmed'$$), '0', '[US1-7] and no second "confirmed" notice');
 
 -- ---------------------------------------------------------------------------------------------------------
--- Part 2. SC-003: office staff reach season setup and nothing else, only after a fresh check; every write is refused
+-- Part 2. SC-003: office staff reach season setup and nothing else; every write is refused
 -- ---------------------------------------------------------------------------------------------------------
 -- every probe: 'Y' when rows are visible as the current role (42501 and 0 rows both count as hidden). Order is the order of the expectations below.
 create function tests.g72_visible() returns text language plpgsql as $f$
@@ -157,9 +157,6 @@ begin
       ('adult_private_others', 'select count(*) from app.adult_private where adult_id <> (select authz.current_adult_id())'),
       ('membership_others', 'select count(*) from app.membership where adult_id <> (select authz.current_adult_id())'),
       ('team_assignment_others', 'select count(*) from app.team_assignment where adult_id <> (select authz.current_adult_id())'),
-      ('mfa_factor_others', 'select count(*) from app.mfa_factor where adult_id <> (select authz.current_adult_id())'),
-      ('mfa_check_others', 'select count(*) from app.mfa_check where adult_id <> (select authz.current_adult_id())'),
-      ('mfa_failure', 'select count(*) from app.mfa_failure'),
       ('push_registration', 'select count(*) from app.push_registration'),
       ('consent_event', 'select count(*) from app.consent_event'),
       ('push_outbox', 'select count(*) from app.push_outbox'),
@@ -184,8 +181,6 @@ create function tests.g72_cmds() returns table (name text, sql text) language sq
     ('revoke_admin_invite', $c$select app.revoke_admin_invite(tests.admin_invite_id('Jordan Ellis'))$c$),
     ('remove_admin', $c$select app.remove_admin(tests.membership_id('ida', 'Chargers'))$c$),
     ('leave_org', $c$select app.leave_org(tests.org_id('Chargers'))$c$),
-    ('reset_admin_mfa', $c$select app.reset_admin_mfa(tests.role_membership_id('tom', 'Chargers', 'treasurer'))$c$),
-    ('reset_admin_mfa_admin', $c$select app.reset_admin_mfa(tests.membership_id('ida', 'Chargers'))$c$),
     ('create_season', $c$select * from app.create_season(tests.org_id('Chargers'), tests.uid('g72:season'), 'Gate Season', 'tackle_football', '2028-08-01', '2028-11-01', '2028-09-01', null)$c$),
     ('update_season', $c$select app.update_season(tests.org_id('Chargers'), tests.season_id('Chargers', 'Spring 2027 Flag'), tests.season_version('Chargers', 'Spring 2027 Flag'), '{"name":"Gate Renamed"}'::jsonb)$c$),
     ('archive_season', $c$select app.archive_season(tests.org_id('Chargers'), tests.season_id('Chargers', 'Spring 2027 Flag'), tests.season_version('Chargers', 'Spring 2027 Flag'))$c$),
@@ -247,24 +242,14 @@ select is(tests.q($$select count(distinct m.organization_id) || '/' || count(dis
                       where m.adult_id = tests.uid('tom') and m.role = 'treasurer' and m.status = 'active'$$), '3/2', '[SC-003, fixture] tom is treasurer in 3 orgs of 2 leagues');
 select is(tests.q($$select count(*) from app.admin_invite where invitee_name in ('Jordan Ellis', 'Ashley Moore') and status = 'pending' and organization_id = tests.org_id('Chargers')$$), '2', 'fixture: two pending invites (a registrar and a coach) in Chargers, with contact rows to protect');
 
--- enrol and check: Priya has no factor in the seed; olga and fay are new
-select is(tests.err($$select tests.enroll_mfa('priya')$$) || '/' || tests.err($$select tests.enroll_mfa('olga')$$), 'none/none', 'machinery: priya and olga set up their second step');
+-- olga and fay are new
 select is(tests.err_as('ida', $$select * from app.create_admin_invite(tests.org_id('Rams'), tests.uid('n72:i6'), 'fay_tre', 'email', 'fay@pgtap.example.test', tests.admin_token('fay_tre'), 'treasurer', null, null)$$), 'none', 'machinery: ida invites fay as treasurer of Rams');
 select is(tests.q_as('fay', $$select state from app.accept_admin_invite(tests.admin_token('fay_tre'))$$), 'staff', 'machinery: fay accepts: treasurer of Rams only (the other league)');
-select is(tests.err($$select tests.enroll_mfa('fay')$$), 'none', 'machinery: fay sets up her second step');
 
--- ---- before the check: nothing at all (FR-004, US2-5) ----
-select is(tests.q_as('tom', $$select tests.g72_visible()$$), 'nothing', '[FR-004, US2-5, SC-003] tom has a factor but has not passed the check: he reads no org data at all, not even the org name');
-select is(tests.q_as('priya', $$select tests.g72_visible()$$), 'nothing', '[US2-5, SC-003] priya (registrar and coach, factor set up, no check): nothing');
-select is(tests.q_as('olga', $$select tests.g72_visible()$$), 'nothing', '[US2-5, SC-003] olga before the check: nothing');
-select is(tests.q_as('fay', $$select tests.g72_visible()$$), 'nothing', '[US2-5, SC-003] fay before the check: nothing');
-select is(tests.g72_refused('tom'), 'ok', '[FR-004, SC-003] before the check, every write command refuses tom with SM001 (not SM016: he holds no manage permission at all)');
-
--- ---- after a fresh check ----
-select is(tests.err($$select tests.pass_mfa('tom')$$) || '/' || tests.err($$select tests.pass_mfa('priya')$$) || '/' || tests.err($$select tests.pass_mfa('olga')$$) || '/' || tests.err($$select tests.pass_mfa('fay')$$), 'none/none/none/none',
-  'machinery: all four pass the second-step check now');
+-- ---- on a plain session: what FR-004 lists, nothing else ----
+select is(tests.g72_refused('tom'), 'ok', '[FR-004, SC-003] every write command refuses tom with SM001 (he holds no manage permission at all)');
 select is(tests.q_as('tom', $$select tests.g72_visible()$$), 'league organization season division team',
-  '[FR-004, SC-003] tom after the check reads exactly the org''s name and league, its seasons, divisions and teams: no staff, invite, contact, audit, MFA, push, notice or child table');
+  '[FR-004, SC-003] tom reads exactly the org''s name and league, its seasons, divisions and teams: no staff, invite, contact, audit, push, notice or child table');
 select is(tests.q_as('priya', $$select tests.g72_visible()$$), 'league organization season division team',
   '[US2-3, SC-003] priya (registrar AND coach) reads exactly the same: holding both roles gives nothing beyond the two put together, and no other adult''s assignment');
 select is(tests.q_as('tom', $$select (select count(*) from app.season) || '/' || (select count(*) from app.division) || '/' || (select count(*) from app.team)$$), '5/6/6',
@@ -272,7 +257,7 @@ select is(tests.q_as('tom', $$select (select count(*) from app.season) || '/' ||
 select is(tests.qrows_as('priya', $$select o.name || ':' || count(*) from app.season s join app.organization o on o.id = s.organization_id group by o.name$$),
   tests.srt('Chargers:3', 'Mustangs:1', 'Rams:1'), '[SC-003] priya''s seasons by org: Chargers 3, Mustangs 1, Rams 1');
 select is(tests.qrows_as('tom', $$select distinct l.name from app.league l$$), tests.srt('HCYFL', 'Hill Country'), '[FR-004] tom reads both league names (his orgs are in two leagues)');
-select is(tests.g72_refused('tom'), 'ok', '[FR-004, FR-005, SC-003] after the check, every command in the list refuses tom with SM001: invites, confirmations, MFA reset, removals, season, division, team, staff writes');
+select is(tests.g72_refused('tom'), 'ok', '[FR-004, FR-005, SC-003] every command in the list refuses tom with SM001: invites, confirmations, removals, season, division, team, staff writes');
 select is(tests.g72_refused('priya'), 'ok', '[FR-004, FR-005, SC-003, US2-3] and priya: even her coach membership gives no write command');
 select is(tests.g72_refused('olga'), 'ok', '[SC-003] and olga');
 select is(tests.g72_refused('fay'), 'ok', '[SC-003, Principle I] and fay, whose org is Rams: aimed at Chargers every command is SM001 too');
@@ -280,14 +265,11 @@ select is(tests.q_as('priya', $$select count(*) from app.team_assignment$$), '1'
 select is(tests.qrows_as('priya', $$select org_name || ':' || team_name || ':' || position from app.my_coached_teams()$$), 'Chargers:K–2nd Navy:assistant',
   '[US2-3] the Teams tab data is unchanged: K–2nd Navy as in 006, and no empty-org row for the orgs where she is only registrar');
 select is(tests.q_as('tom', $$select count(*) from app.my_coached_teams()$$), '0', '[US2, SC-003] tom has no Teams rows: the treasurer role adds no team');
-select is(tests.q_as('tom', $$select count(*) from app.mfa_factor where adult_id = tests.uid('tom')$$), '1', '[FR-004] a person reads their own second-step factor');
-select is(tests.q_as('priya', $$select count(*) from app.mfa_factor where adult_id = tests.uid('tom')$$), '0', '[FR-004, Principle II] but not anyone else''s: no MFA status for office staff');
-select is(tests.q_as('hal', $$select count(*) from app.mfa_factor where adult_id = tests.uid('tom')$$), '1', '[FR-011, F13, control] an admin (admin_mfa.manage) does read tom''s: the staff page''s second-step line');
 select ok(tests.q_as('tom', $$select count(*) from app.my_team_people(tests.team_id('Chargers', 'Fall 2027', 'K–2nd Navy'))$$) in ('0', 'ERROR:SM001'),
   '[FR-004] the people of a team are not readable by a treasurer (no rows or SM001)');
 
 -- ---- tenant isolation: office staff of ONE org ----
-select is(tests.q_as('olga', $$select tests.g72_visible()$$), 'league organization season division team', '[SC-003] olga (registrar of Chargers only) after the check: the same table list');
+select is(tests.q_as('olga', $$select tests.g72_visible()$$), 'league organization season division team', '[SC-003] olga (registrar of Chargers only): the same table list');
 select is(tests.qrows_as('olga', $$select o.name from app.organization o$$), 'Chargers', '[Principle I, SC-003] olga reads the Chargers row and no other org');
 select is(tests.qrows_as('olga', $$select name from app.league$$), 'HCYFL', '[Principle I, SC-003] and HCYFL only, not Hill Country');
 select is(tests.q_as('olga', $$select (select count(*) from app.season) || '/' || (select count(*) from app.division) || '/' || (select count(*) from app.team)$$), '3/4/4',
@@ -299,10 +281,6 @@ select is(tests.q_as('fay', $$select (select count(*) from app.season) || '/' ||
 select is(tests.err_as('olga', $$select * from app.create_season(tests.org_id('Rams'), tests.uid('g72:xs'), 'Cross Season', 'cheer', '2028-08-01', '2028-11-01', '2028-09-01', null)$$), 'SM001', '[Principle I, SC-003] olga cannot write in Rams (SM001)');
 select is(tests.err_as('olga', $$select * from app.create_admin_invite(tests.org_id('Mustangs'), tests.uid('g72:xi'), 'Cross Invite', 'email', 'cross72@invite.example.test', tests.admin_token('g72x'), 'registrar', null, null)$$), 'SM001', '[Principle I, SC-003] nor invite in Mustangs');
 select is(tests.err_as('fay', $$select * from app.add_team(tests.org_id('Rams'), tests.division_id('Rams', 'Fall 2027 Cheer', 'Mini'), tests.uid('g72:xt'), 'Own Org Team')$$), 'SM001', '[FR-004, SC-003] fay cannot write in her OWN org either: read-only');
-
--- ---- a stale check (older than 7 days) is no check ----
-select is(tests.err($$select tests.pass_mfa('tom', 'stale', now() - interval '7 days' - interval '1 minute')$$), 'none', 'machinery: tom has a second session whose check is 7 days and 1 minute old');
-select is(tests.q_sess('tom', 'stale', $$select tests.g72_visible()$$), 'nothing', '[US2-5, 002] a check older than 7 days gives no read: the gate asks again');
 
 -- ---- direct writes are refused too (the database, not the app, holds the line) ----
 select is(tests.err_as('tom', $$update app.season set name = 'Hacked'$$), '42501', '[FR-004, FR-005, Principle I] tom cannot update a season by direct SQL');
@@ -333,14 +311,6 @@ select is(tests.q($$select count(*) from tests.new_notices() where kind = 'leagu
   '[T054, R12] registrars and treasurers (priya, tom, olga, fay) get no league_renamed notice');
 select is(tests.q($$select string_agg(recipient, ',' order by recipient) from tests.new_notices() where kind = 'league_renamed' and recipient in ('hal', 'ida', 'dana', 'jon')$$), 'dana,hal,ida,jon',
   '[T054, R12] the admins of HCYFL''s orgs are told, as before');
-
--- ---- T059: a second step reset by an admin of another club names no one in the clubs the actor never belonged to ----
-select tests.mark();
-select is(tests.err_as('dana', $$select * from app.reset_admin_mfa(tests.role_membership_id('tom', 'Mustangs', 'treasurer'))$$), 'none', 'machinery: dana (Mustangs only) resets tom''s second step');
-select is(coalesce(tests.np('hal', 'admin_mfa_reset') ->> 'actorElsewhere', '-') || '/' || (tests.np('hal', 'admin_mfa_reset') ? 'actorName')::text, 'true/false',
-  '[T059, FR-016] hal (Chargers admin; dana never held a role there) gets actorElsewhere true and no actorName');
-select is(coalesce(tests.np('jon', 'admin_mfa_reset') ->> 'actorName', '-') || '/' || (tests.np('jon', 'admin_mfa_reset') ? 'actorElsewhere')::text, 'Dana Davis/false',
-  '[T059] jon (Mustangs admin, dana''s own club) gets her name and no actorElsewhere');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- Part 3 (010, FR-010): the office roles get nothing from rosters (data-model 010 §8)

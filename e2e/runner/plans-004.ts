@@ -1,7 +1,6 @@
 /**
  * Runner plans for the 004 flows (seasons and divisions). Shared helpers: plans.ts. Seeds and checks go through the
- * admin API as Ida (an MFA-checked admin, harness side); Hal (EMAIL) is on the phone and sets his second step up in
- * the flow. Calendar days the flows tap are handed over as regexes in env (`*_LABEL`), computed from the org's today
+ * admin API as Ida (an admin, harness side); Hal (EMAIL) is on the phone. Calendar days the flows tap are handed over as regexes in env (`*_LABEL`), computed from the org's today
  * so the flows do not rot (`_lib/pick-date.yaml` taps them by accessibility label: UNVERIFIED, plan R6).
  */
 import { assert, type Ctx, type Plan } from "./plans.ts";
@@ -53,11 +52,11 @@ export function wizardDates(c: Ctx, today: string): void {
   c.env.BAD_END_LABEL = dayLabel(addDays(start, -3));
 }
 
-/** League HCYFL and org Chargers; Ida (EMAIL2, MFA set up) is the first admin; Hal (EMAIL, no second step yet) is a co-admin. */
+/** League HCYFL and org Chargers; Ida (EMAIL2) is the first admin; Hal (EMAIL) is a co-admin. */
 export async function seasonsOrg(c: Ctx): Promise<string> {
   const league = await c.h.createLeague("HCYFL");
   c.s.orgId = await c.h.createOrg(league, "Chargers");
-  const ida = await c.h.firstAdmin(c.s.orgId, c.h.email("ida"), IDA, { rpId: c.linksHost });
+  const ida = await c.h.firstAdmin(c.s.orgId, c.h.email("ida"), IDA);
   const hal = await c.h.adult(c.h.email("hal"), HAL);
   await c.h.addCoAdmin(c.s.orgId, ida, hal);
   c.env.EMAIL = hal.email;
@@ -230,9 +229,7 @@ export const PLANS_004: Record<string, Plan> = {
         // Hal is also an admin of the Mustangs (Ora, first admin by the operator's invite, adds him).
         const league = await c.h.createLeague("Metro Youth League");
         c.s.org2Id = await c.h.createOrg(league, "Mustangs");
-        const ora = await c.h.firstAdmin(c.s.org2Id, c.h.email("ora"), ORA, {
-          rpId: c.linksHost,
-        });
+        const ora = await c.h.firstAdmin(c.s.org2Id, c.h.email("ora"), ORA);
         await c.h.addCoAdmin(c.s.org2Id, ora, c.s.hal);
       }
     },

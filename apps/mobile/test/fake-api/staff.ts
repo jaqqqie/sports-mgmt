@@ -196,12 +196,10 @@ export function installStaff(t: RouteTable): void {
       })
       .filter((s) => s.assignments.length > 0);
     const mayManage = org.permissions.includes("staff.manage");
-    const seesSecondStep = org.permissions.includes("admin_mfa.manage");
     const memberships = person.memberships.map((m) => ({
       membershipId: m.membershipId,
       roleKey: m.roleKey,
       since: MEMBERSHIP_SINCE,
-      secondStep: seesSecondStep ? (m.secondStep ?? null) : null,
     }));
     const nonAdmin = memberships.filter((m) => !isAdminRole(world, m.roleKey)).length;
     const member: StaffMember = {
@@ -214,8 +212,6 @@ export function installStaff(t: RouteTable): void {
       can: {
         removeFromStaff: mayManage && nonAdmin > 0,
         removeRole: mayManage && nonAdmin >= 2,
-        resetSecondStep:
-          seesSecondStep && !person.isMe && memberships.some((m) => m.secondStep === "set_up"),
       },
     };
     return ok(member);

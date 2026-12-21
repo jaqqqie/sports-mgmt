@@ -21,12 +21,6 @@ function sortedAdmins(admins: readonly AdminRow[]): AdminRow[] {
   );
 }
 
-function adminSubtitle(a: AdminRow): string {
-  return a.secondStep === "set_up"
-    ? "Second sign-in step set up"
-    : "Second sign-in step not set up yet";
-}
-
 const INVITE_PENDING_WORDS = "Invited, pending";
 const INVITE_PENDING_STATUS = "Invite pending";
 
@@ -65,7 +59,6 @@ export function AdminsCard({
               key={a.membershipId}
               testID="org-admin-row"
               title={a.isMe ? `${name} (you)` : name}
-              subtitle={adminSubtitle(a)}
               leading={<Avatar initials={initialsOf(name)} label={name} />}
               onPress={() => go.openAdmin(a)}
             />

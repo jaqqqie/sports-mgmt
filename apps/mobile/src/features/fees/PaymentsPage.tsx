@@ -51,7 +51,7 @@ export const summarySpoken = (s: SeasonPayments["summary"]): string =>
  * The Payments page (A3; US1 AS15-AS18, Changed after approval 1 and 2): "{Season} payments", the three totals in the page's one
  * emphasised block, the filters Unpaid (first), Paid and Refunded, then the rows (the API's order: last name, first name). The
  * filter is screen state, so Back from a payment keeps it, and focus returns to the row that opened it (`rememberOpener`).
- * A 404 is the fees permission gone, a 403 the MFA gate, a 410 the season gone (`useSeasonPayments`).
+ * A 404 is the fees permission gone, a 410 the season gone (`useSeasonPayments`).
  */
 export function PaymentsPage({ orgId, seasonId }: { orgId: string; seasonId: string }) {
   const styles = useStyles();

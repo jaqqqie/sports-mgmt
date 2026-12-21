@@ -18,12 +18,6 @@ export interface OperatorConfig {
   links: LinksConfig;
 }
 
-export interface AuthAdminConfig {
-  supabaseUrl: string;
-  /** Used only for the Auth Admin API (gotrue factor deletes). Never printed. */
-  secretKey: string;
-}
-
 type Env = Record<string, string | undefined>;
 
 const get = (env: Env, name: string): string | undefined => {
@@ -60,13 +54,4 @@ export function requireLinks(cfg: OperatorConfig): LinksConfig {
   const have = cfg.links.form === "https" ? cfg.links.linksHost : cfg.links.appScheme;
   if (have === "") throw new OperatorConfigError([`${need} is missing`]);
   return cfg.links;
-}
-
-/** For `mfa:reset`: the Auth Admin API settings. */
-export function loadAuthAdminConfig(env: Env): AuthAdminConfig {
-  const problems = missing(env, ["SUPABASE_URL", "SUPABASE_SECRET_KEY"]);
-  const url = get(env, "SUPABASE_URL");
-  if (url !== undefined && !URL.canParse(url)) problems.push("SUPABASE_URL is invalid");
-  if (problems.length > 0) throw new OperatorConfigError(problems);
-  return { supabaseUrl: url as string, secretKey: get(env, "SUPABASE_SECRET_KEY") as string };
 }

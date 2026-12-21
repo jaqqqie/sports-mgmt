@@ -55,7 +55,7 @@ import {
   teamSchedule,
   WHITE,
 } from "./_schedule-util.js";
-import { enrollMfa, shiftIso } from "./_util.js";
+import { shiftIso } from "./_util.js";
 import { createWorld } from "./setup.js";
 
 let w: World;
@@ -368,7 +368,6 @@ describe("US1: an admin puts a team's games and practices on the schedule", () =
   it("[US1-1, FR-008] a registrar sees no schedule: 404 on the card, the form, the preview and the add, with the admin's control on each", async () => {
     const priya = await w.signIn("so1-registrar");
     await addOfficeRole(sw, priya, "registrar");
-    await enrollMfa(priya);
     const rule = { firstDate: sw.plan.firstTue, untilDate: sw.plan.untilDate, weekdays: [2, 4] };
     await expectNoWrites(w, [sw.org.orgId], async () => {
       expectHidden(await teamSchedule(priya, nScope), await teamSchedule(sw.admin, nScope));
@@ -421,7 +420,6 @@ describe("US2: an admin sees every team's schedule for the season", () => {
     );
     priya = await w.signIn("so2-registrar");
     await addOfficeRole(sw, priya, "registrar");
-    await enrollMfa(priya);
     // Navy 28 + Gold (1 game + 4 practices + 120) + White 120 + 5th Navy 1 = 274 to come, one of them (Navy's) cancelled and not counted
     toCome = 28 + 125 + 120 + 1;
   }, HOOK);

@@ -133,9 +133,7 @@ describe("[FR-019] every admin kind reads as a sentence", () => {
           params: { ...full, method: "co_admin" },
         }),
       ),
-    ).toBe(
-      "Hal Okafor reset your second sign-in step for Admin. You'll set up a new one next time you open Admin.",
-    );
+    ).toBe("Hal Okafor reset your second sign-in step for Admin.");
   });
 
   it("never shows a contact value or a code", () => {

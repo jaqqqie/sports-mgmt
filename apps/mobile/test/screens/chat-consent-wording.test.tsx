@@ -24,7 +24,7 @@ const GUARDIAN_V2 =
 const STAFF_V3 =
   "We'll tell you on this phone when an admin adds you to a team, changes your position or removes you, when your team's schedule changes, and when there's a new message in your team's chat. Alerts never include names or team names. You can turn them off in Account.";
 const ADMIN_V2 =
-  "We'll tell you when admins are invited, join, leave, or change their second sign-in step, and when there's a new message in a team chat you've posted in. Notifications never include names. They only say there's an update, and you open the app to read it. You can change this any time in Account.";
+  "We'll tell you when admins are invited, join or leave, and when there's a new message in a team chat you've posted in. Notifications never include names. They only say there's an update, and you open the app to read it. You can change this any time in Account.";
 const INVITE_ORG_V2 =
   "We'll tell you on this phone when an admin changes your role or removes you. Alerts never include names. You can turn them off in Account.";
 
@@ -50,7 +50,7 @@ describe("[FR-017] the guardian text and its one owner", () => {
     });
   });
 
-  it("the onboarding 'Not now' records a no under v2", async () => {
+  it("the onboarding 'Not now' records a no under v3", async () => {
     const device = createFakeDevice();
     const api = newApi({ me: aliceMe });
     const r = await renderApp(<Onboarding />, { api, device });
@@ -140,7 +140,7 @@ describe("[FR-017] staff: Teams v3 and the org-wide invite_org.v2, verbatim", ()
 });
 
 describe("[FR-017] admin v2, verbatim", () => {
-  it("shows the text with the chat clause ('a team chat you've posted in') and records admin_notices under push.admin_notices.v2", async () => {
+  it("shows the text with the chat clause ('a team chat you've posted in') and records admin_notices under push.admin_notices.v3", async () => {
     const device = createFakeDevice();
     const r = await renderApp(<AdminNotificationsPrompt onDone={() => {}} />, {
       api: newApi({ me: aliceMe }),
@@ -153,11 +153,11 @@ describe("[FR-017] admin v2, verbatim", () => {
       channel: "push",
       purpose: "admin_notices",
       granted: true,
-      consentWordingVersion: "push.admin_notices.v2",
+      consentWordingVersion: "push.admin_notices.v3",
     });
   });
 
-  it("'Not now' records a no under v2", async () => {
+  it("'Not now' records a no under v3", async () => {
     const r = await renderApp(<AdminNotificationsPrompt onDone={() => {}} />, {
       api: newApi({ me: aliceMe }),
     });
@@ -165,7 +165,7 @@ describe("[FR-017] admin v2, verbatim", () => {
     expect(consent(r)[0]).toMatchObject({
       purpose: "admin_notices",
       granted: false,
-      consentWordingVersion: "push.admin_notices.v2",
+      consentWordingVersion: "push.admin_notices.v3",
     });
   });
 });

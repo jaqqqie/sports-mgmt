@@ -1,7 +1,7 @@
 /**
  * Runner plans for the 012 flows (team chat). Same cast as the spec's example world (spec "User Scenarios"): Boerne Youth Chargers, Fall 2027, 3rd–4th Navy with head coach Luis Ortega,
- * assistant Kendra Price and guardians Rob and Tanya Brooks (Ella), Carlos Garza (Mateo). Ida (harness, MFA-checked admin) seeds and acts through the admin API; Hal Admin is the admin on a
- * phone (a co-admin without a second step, so his flows set the passkey up first). Whoever is on the phone is `EMAIL` (the second person `EMAIL2`), and every persona the runner mints a session
+ * assistant Kendra Price and guardians Rob and Tanya Brooks (Ella), Carlos Garza (Mateo). Ida (harness, admin) seeds and acts through the admin API; Hal Admin is the admin on a
+ * phone (a co-admin). Whoever is on the phone is `EMAIL` (the second person `EMAIL2`), and every persona the runner mints a session
  * link for is a direct value of `c.s` (run.ts finds it by address): Rob is `c.s.alice`, Luis or Kendra `c.s.coach`, Hal `c.s.hal`; everyone else is in `c.s.people`.
  * Harness-side chat pushes: the e2e API runs `PUSH_SENDER=fake` in its own process, which keeps no log a runner can read, so "the fake sender's log" is read as the `app.push_outbox` rows of the
  * post (`Harness.chatOutbox`): a row ends `sent` only when the dispatcher passed every rule at send (membership, Mute, presence, consent) and the fake sender took it. Harness personas get a
@@ -354,7 +354,7 @@ export const PLANS_012: Record<string, Plan> = {
     ],
   },
 
-  // US4: Hal (EMAIL, admin, phone; second step set up on the phone) opens Navy's room from the admin team page, posts, and finds the room in his Chat tab.
+  // US4: Hal (EMAIL, admin, phone) opens Navy's room from the admin team page, posts, and finds the room in his Chat tab.
   "chat-012-us4-admin-room": {
     seed: async (c) => {
       const w = await world(c);
@@ -364,8 +364,7 @@ export const PLANS_012: Record<string, Plan> = {
       c.env.NAVY_ID = team(c, NAVY);
     },
     checks: [
-      // Hal's post is in the room once, with the Admin tag. Read from the database: Hal's API token here is from before the phone set up his second step, and chat refuses it
-      // (the Chat tab and the moderator banner are asserted on the phone). The room reaching his Chat tab is the flow's last step.
+      // Hal's post is in the room once, with the Admin tag. Read from the database (the Chat tab and the moderator banner are asserted on the phone). The room reaching his Chat tab is the flow's last step.
       async (c) => {
         const t = team(c, NAVY);
         const mine = await c.h.sql<{ sender_place: string; sender_tag: string | null }>(
@@ -434,7 +433,7 @@ export const PLANS_012: Record<string, Plan> = {
     ],
   },
 
-  // US6: Rob (EMAIL, phone) reports Carlos's edited post with a note; Hal (EMAIL2, same phone, second step set up there) reads the report from Activity, removes the post and closes it.
+  // US6: Rob (EMAIL, phone) reports Carlos's edited post with a note; Hal (EMAIL2, same phone) reads the report from Activity, removes the post and closes it.
   "chat-012-us6-report": {
     seed: async (c) => {
       const w = await world(c);

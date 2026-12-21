@@ -38,7 +38,7 @@ import {
   WHITE,
 } from "./_roster-util.js";
 import {
-  addCoAdminWithMfa,
+  addCoAdmin,
   coachUser,
   conflictBody,
   createSeason,
@@ -550,7 +550,7 @@ describe("[FR-003, analysis F1] the version is checked first, in both commands",
     const x = await small("ro-who");
     const navy = x.rw.team[NAVY] as string;
     const other = await w.signIn("ro-who-other");
-    await addCoAdminWithMfa(x.rw.admin, x.o, other);
+    await addCoAdmin(x.rw.admin, x.o, other);
     const r = await x.roster();
     const items = currentItems(r, [x.zoe.registrationId, x.ava.registrationId]);
     // another admin puts Ava on Gold after the picker opened
@@ -878,7 +878,7 @@ describe("[US2-AS6, FR-003] two admins change the same registration's team at on
   it("the second save is a 409 naming the first admin; the child is on the first admin's team", async () => {
     const x = await small("ro-two");
     const other = await w.signIn("ro-two-other");
-    await addCoAdminWithMfa(x.rw.admin, x.o, other);
+    await addCoAdmin(x.rw.admin, x.o, other);
     const v = await versionOf(x.rw.admin, x.o, x.s, x.zoe.registrationId);
     await setTeamOk(x.rw.admin, x.o, x.s, x.zoe.registrationId, v, x.rw.team[NAVY] as string);
     const second = await setTeam(

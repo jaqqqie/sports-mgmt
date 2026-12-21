@@ -2,11 +2,11 @@ appId: com.example.sportsmgmt.e2e
 name: "[US4-1..4] an admin removes a person as one role (Remove as registrar), stays on their page, then removes them from staff"
 tags: [staff]
 ---
-# Covers: [US4-1] the staff member page of Priya Natarajan shows a card per role ("Registrar" with its description and "Second sign-in step not set up yet"; "Coach" with K–2nd Navy · Assistant) and Remove as on each;
+# Covers: [US4-1] the staff member page of Priya Natarajan shows a card per role ("Registrar" with its description; "Coach" with K–2nd Navy · Assistant) and Remove as on each;
 #   [US4-2, US4-3] "Remove as registrar" asks "Remove Priya Natarajan as registrar?" / "Priya Natarajan stays a coach."; confirming stays on the page, announces
 #   "Removed Priya Natarajan as registrar." and the page then has only the Coach card and no Remove as; [US4-4] Remove from staff then asks "Remove Priya Natarajan from staff?" / "Priya Natarajan comes off K–2nd Navy." and returns to the
 #   Staff page with "Removed Priya Natarajan from staff."; the org page's Activity card says "removed Priya Natarajan as registrar" and "removed Priya Natarajan from staff (was coach of K–2nd Navy)".
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL divisions
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin. Fall 2027 (harness) has the four HCYFL divisions
 # and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Priya Natarajan is a registrar and assistant coach of K-2nd Navy; Tom Becker is a treasurer.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -43,9 +43,6 @@ tags: [staff]
 - assertVisible:
     id: staff-member-role-heading
     text: "Coach"
-- assertVisible:
-    id: staff-member-second-step
-    text: "Second sign-in step not set up yet"
 - assertVisible:
     id: staff-member-team-row
     text: ".*K.2nd Navy.*Assistant.*"

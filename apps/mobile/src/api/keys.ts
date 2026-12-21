@@ -10,8 +10,7 @@ export const queryKeys = {
   registrationLink: (code: string) => ["registration-link", code] as const,
   notices: ["notices"] as const,
   notice: (noticeId: string) => ["notices", noticeId] as const,
-  // 002: MFA status (read by the Admin gate), the caller's orgs, one org and what hangs off it.
-  mfa: ["mfa"] as const,
+  // 002: the caller's orgs, one org and what hangs off it.
   // The list key is not a prefix of any per-org key (and vice versa): touching one never touches the other.
   adminOrgs: ["admin", "orgs", "list"] as const,
   // 008b: leagues keep to the same rule (the list key is no prefix of a league key), and `league(id)` is the id's own cache.

@@ -20,7 +20,6 @@ import {
   removeAdmin,
   requireAdminMembershipInOrg,
   requireMembershipInOrg,
-  resetAdminMfa,
   reshareAdminInvite,
   revokeAdminInvite,
 } from "../db/queries/admin.js";
@@ -32,10 +31,9 @@ import { ApiProblem, parseJson, parseWith } from "../middleware/errors.js";
 import { INVITE_CREATE_RULES, rateLimit } from "../middleware/rate-limit.js";
 
 /**
- * contracts/api.md "The gate". Order of refusals: the permission not held in the org -> 404, held but its second
- * step is stale -> 403 `mfa_required`, then the action's own errors. The SELECT routes run `requirePermission`
- * (or `requireAdminArea`) first; the commands repeat the same two checks in the database
- * (`app.require_permission`), which is what the write routes rely on. Raw invite tokens exist here only to build
+ * contracts/api.md "The gate". Order of refusals: the permission not held in the org -> 404, then the action's own
+ * errors. The SELECT routes run `requirePermission` (or `requireAdminArea`) first; the commands repeat the check in
+ * the database (`app.require_permission`), which is what the write routes rely on. Raw invite tokens exist here only to build
  * the response of create/reshare.
  */
 export function adminRoutes(deps: AppDeps): Hono<AppEnv> {
@@ -158,26 +156,6 @@ export function adminRoutes(deps: AppDeps): Hono<AppEnv> {
       await removeAdmin(tx, membershipId); // SM015 (yourself) is checked before SM018 (last admin)
     });
     deps.kickDispatcher();
-    return c.body(null, 204);
-  });
-
-  app.post("/admin/orgs/:orgId/admins/:membershipId/reset-mfa", async (c) => {
-    const { orgId, membershipId } = parseWith(MembershipParams, c.req.param());
-    const reset = await asCaller(deps.sql, c, async (tx) => {
-      await requirePermission(tx, orgId, "admin_mfa.manage");
-      await requireMembershipInOrg(tx, orgId, membershipId);
-      return resetAdminMfa(tx, membershipId);
-    });
-    deps.kickDispatcher();
-    // After the commit: the database already refuses the factor everywhere (data-model §5.1 clause 2). If gotrue's
-    // delete fails, the stale factor is removed at the target's next enrolment (research R7).
-    if (reset) {
-      try {
-        await deps.authAdmin.deleteFactor(reset.adultId, reset.authFactorId);
-      } catch {
-        deps.logger.warn({ upstream: "gotrue" }, "factor delete after reset failed");
-      }
-    }
     return c.body(null, 204);
   });
 

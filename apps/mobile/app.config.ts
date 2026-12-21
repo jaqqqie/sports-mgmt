@@ -86,10 +86,7 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
       : {}),
     // 011: urgent schedule notices (a same-day cancellation) are sent time-sensitive (research F8, R15); a personal team can't sign it.
     entitlements: { "com.apple.developer.usernotifications.time-sensitive": true },
-    // `webcredentials:` lets the app create and use passkeys for the relying party LINKS_HOST (research R9, R11).
-    ...(personal
-      ? {}
-      : { associatedDomains: [`applinks:${LINKS_HOST}`, `webcredentials:${LINKS_HOST}`] }),
+    ...(personal ? {} : { associatedDomains: [`applinks:${LINKS_HOST}`] }),
   },
   android: {
     package: appId,

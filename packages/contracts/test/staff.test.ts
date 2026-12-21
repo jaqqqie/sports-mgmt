@@ -29,7 +29,6 @@ const coach = {
   label: "Coach",
   pluralLabel: "Coaches",
   description: "Coaches a team",
-  needsMfa: false,
   scope: "team",
   invitable: true,
   isAdmin: false,
@@ -179,28 +178,20 @@ describe("staff page, person page and summary", () => {
       firstName: "Luis",
       lastName: "Ortega",
       isMe: true,
-      memberships: [{ membershipId: u(60), roleKey: "coach", since: at, secondStep: null }],
+      memberships: [{ membershipId: u(60), roleKey: "coach", since: at }],
       seasons: [{ season, assignments: [assignment] }],
-      can: { removeFromStaff: true, removeRole: false, resetSecondStep: false },
+      can: { removeFromStaff: true, removeRole: false },
     };
     expect(StaffMember.parse(m)).toEqual(m);
     const office = {
       ...m,
       memberships: [
-        { membershipId: u(60), roleKey: "registrar", since: at, secondStep: "set_up" },
-        { membershipId: u(61), roleKey: "treasurer", since: at, secondStep: "not_set_up" },
+        { membershipId: u(60), roleKey: "registrar", since: at },
+        { membershipId: u(61), roleKey: "treasurer", since: at },
       ],
-      can: { removeFromStaff: true, removeRole: true, resetSecondStep: true },
+      can: { removeFromStaff: true, removeRole: true },
     };
     expect(StaffMember.parse(office)).toEqual(office);
-    const bad = { ...m, memberships: [{ ...m.memberships[0], secondStep: "maybe" }] };
-    expect(StaffMember.safeParse(bad).success).toBe(false);
-    expect(
-      StaffMember.safeParse({
-        ...m,
-        memberships: [{ membershipId: u(60), roleKey: "coach", since: at }],
-      }).success,
-    ).toBe(false);
     expect(StaffMember.safeParse({ ...m, can: { removeFromStaff: true } }).success).toBe(false);
   });
   it("RemovePersonFromStaffRequest: 1-20 memberships, up to 200 assignments", () => {

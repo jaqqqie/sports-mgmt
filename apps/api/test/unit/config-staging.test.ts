@@ -13,8 +13,6 @@ const base: Record<string, string> = {
   SUPABASE_SECRET_KEY: "sb_secret_FAKE_for_tests",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_key",
   LINKS_HOST: "sm-staging.fly.example.invalid",
-  WEBAUTHN_RP_ID: "sm-staging.fly.example.invalid",
-  WEBAUTHN_RP_ORIGINS: "https://sm-staging.fly.example.invalid",
   LINKS_FORM: "https",
   APP_SCHEME: "sportsmgmt",
   APP_DISPLAY_NAME: "Sideline360 Beta",
@@ -76,9 +74,6 @@ describe("staging allowances", () => {
     expect(messageOf({ ...staging, STRIPE_MODE: "off" })).toContain("STRIPE_MODE must be stripe");
     expect(messageOf({ ...staging, SUPABASE_JWT_SECRET: "x" })).toContain("SUPABASE_JWT_SECRET");
     expect(messageOf({ ...staging, LINKS_FORM: "scheme" })).toContain("LINKS_FORM=scheme");
-    expect(messageOf({ ...staging, WEBAUTHN_RP_ORIGINS: "http://x.example.invalid" })).toContain(
-      "WEBAUTHN_RP_ORIGINS",
-    );
     expect(messageOf({ ...staging, STRIPE_RETURN_BASE_URL: "http://x.example.invalid" })).toContain(
       "STRIPE_RETURN_BASE_URL must be https",
     );

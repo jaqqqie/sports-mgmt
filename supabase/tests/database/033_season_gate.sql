@@ -1,21 +1,20 @@
 -- 033_season_gate.sql  (T010, tests-first; FR-011, SC-003, 002 FR-006/FR-007)
--- No season or division command and no season or division read succeeds without an active admin role in that org AND a passed MFA
--- check, in 100% of the attempts, including direct calls to the database functions the API wraps. TABLE-DRIVEN like 032: for each
+-- No season or division command and no season or division read succeeds without an active admin role in that org, in 100% of the
+-- attempts, including direct calls to the database functions the API wraps. TABLE-DRIVEN: for each
 -- "state of the caller", every season command of data-model 004 §6.2 (8 commands) is tried against Chargers (or Mustangs for jon),
 -- and the two relations are read, each try in its own rolled-back sub-transaction.
 --
---   command refused when the check is not fresh:  SM016 mfa_required (an active admin, but this session's check is not fresh)
 --   command refused for non-admins:               SM001 (existence not revealed; 002 data-model §5.1, §6.1)
 --   reads: zero rows of the target org's seasons and divisions (not an error): 004 data-model §4
 --
--- States (plan "Testing strategy"): hal control, ida control (TOTP, two orgs), hal_nocheck, hal_stale, hal after ops.reset_mfa,
--- jon (Mustangs, no factor), kim (removed), olga (no role), alice (guardian), dana (admin of ANOTHER org, aimed at Chargers), and hal
--- with a revoked session. Control rows prove the gate opens (the same calls then succeed).
+-- States (plan "Testing strategy"): hal control, ida control (two orgs), jon (a co-admin of Mustangs on a plain session), kim (removed),
+-- olga (no role), alice (guardian), dana (admin of ANOTHER org, aimed at Chargers), and hal with a revoked session. Control rows prove
+-- the gate opens (the same calls then succeed).
 -- The world is tests.seed_world_or_diag(): data-model 004 §9 (Fall 2026 archived with 2 divisions, Fall 2027 with 2 copies, Spring 2027 Flag
 -- empty, all in Chargers; Mustangs has its own "Fall 2027" with 8U). The lookups tests.season_id / division_id / season_version /
 -- division_version are written by T022 and are SECURITY DEFINER like tests.child_id (they are called while acting as the persona).
 begin;
-select plan(113);
+select plan(80);
 
 select tests.seed_world_or_diag();
 
@@ -63,8 +62,6 @@ begin
       set local session_replication_role = replica;
       delete from app.team where division_id = tests.division_id('Chargers', 'Fall 2027', '3rd–4th');
       set local session_replication_role = origin;
-    when 'reset' then
-      perform count(*) from ops.reset_mfa(tests.uid('hal'));
     when 'session_gone' then
       perform tests.revoke_session('hal');
     else
@@ -127,30 +124,12 @@ select is(tests.qrows($$select c.relname from pg_policy pol join pg_class c on c
   '[FR-011, SC-003, data-model 004 §4] season and division each have exactly one policy, built from authz.my_org_ids_with (season_setup.read; no clause without the check)');
 
 -- ---------------------------------------------------------------------------------------------------------
--- 1. Refused: SM016 for the admin whose check is not fresh; reads are empty
+-- 1. A co-admin on a plain session (no check, no factor): the same calls succeed and the same rows are read (026)
 -- ---------------------------------------------------------------------------------------------------------
--- 1a. hal_nocheck: signed in on a second session, never passed the check
-select is(r.code, 'SM016', format('[FR-011, SC-003, 002 FR-006] hal_nocheck (no check on this session): %s is refused with SM016', r.name))
-  from tests.gate_run('control', 'hal_nocheck', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'cmd' order by r.name;
-select is(r.code, '0', format('[FR-011, SC-003] hal_nocheck reads zero rows: %s', r.name))
-  from tests.gate_run('control', 'hal_nocheck', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'read' order by r.name;
-
--- 1b. hal_stale: the check is 7 days + 1 minute old (002 FR-007)
-select is(r.code, 'SM016', format('[FR-011, SC-003, 002 FR-007] hal_stale (check 7 days + 1 min old): %s is refused with SM016', r.name))
-  from tests.gate_run('control', 'hal_stale', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'cmd' order by r.name;
-select is(r.code, '0', format('[FR-011, SC-003, 002 FR-007] hal_stale reads zero rows: %s', r.name))
-  from tests.gate_run('control', 'hal_stale', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'read' order by r.name;
-
--- 1c. hal after ops.reset_mfa: the factor is removed, every phone loses freshness at once (002 FR-010)
-select is(r.code, 'SM016', format('[FR-011, SC-003, 002 FR-010] hal after an operator reset: %s is refused with SM016', r.name))
-  from tests.gate_run('reset', 'hal', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'cmd' order by r.name;
-select is(r.code, '0', format('[FR-011, SC-003, 002 FR-010] hal after an operator reset reads zero rows: %s', r.name))
-  from tests.gate_run('reset', 'hal', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'read' order by r.name;
-
--- 1d. jon: an admin of Mustangs with no second step yet (aimed at Mustangs, where the seed has Fall 2027 and 8U)
-select is(r.code, 'SM016', format('[FR-011, SC-003, 002 US1-3] jon (no factor yet), aimed at Mustangs: %s is refused with SM016', r.name))
-  from tests.gate_run('control', 'jon', 'Mustangs', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '8U') r where r.kind = 'cmd' order by r.name;
-select is(r.code, '0', format('[FR-011, SC-003] jon reads zero rows of Mustangs: %s', r.name))
+select is(r.code, 'none', format('[026] jon (co-admin of Mustangs, plain session): %s succeeds', r.name))
+  from tests.gate_run('control', 'jon', 'Mustangs', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '8U') r
+ where r.kind = 'cmd' and r.name in ('create_season', 'update_season', 'archive_season', 'add_division', 'update_division') order by r.name;
+select is(r.code, '1', format('[026] jon reads Mustangs'' rows: %s', r.name))
   from tests.gate_run('control', 'jon', 'Mustangs', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '8U') r where r.kind = 'read' order by r.name;
 
 -- ---------------------------------------------------------------------------------------------------------
@@ -160,7 +139,7 @@ select is(r.code, 'SM001', format('[FR-011, SC-003] olga (no role): %s is refuse
   from tests.gate_run('control', 'olga', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'cmd' order by r.name;
 select is(r.code, '0', format('[FR-011, SC-003] olga reads zero rows: %s', r.name))
   from tests.gate_run('control', 'olga', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'read' order by r.name;
-select is(r.code, 'SM001', format('[FR-011, SC-003, 002 FR-017] kim (removed, factor and fresh check still in place): %s is refused with SM001', r.name))
+select is(r.code, 'SM001', format('[FR-011, SC-003, 002 FR-017] kim (removed): %s is refused with SM001', r.name))
   from tests.gate_run('control', 'kim', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'cmd' order by r.name;
 select is(r.code, '0', format('[FR-011, SC-003, 002 FR-017] kim reads zero rows: %s', r.name))
   from tests.gate_run('control', 'kim', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'read' order by r.name;
@@ -168,7 +147,7 @@ select is(r.code, 'SM001', format('[FR-011, SC-003, Principle V] alice (a guardi
   from tests.gate_run('control', 'alice', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'cmd' order by r.name;
 select is(r.code, '0', format('[FR-011, SC-003, Principle V] alice reads zero rows: %s', r.name))
   from tests.gate_run('control', 'alice', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'read' order by r.name;
-select is(r.code, 'SM001', format('[FR-011, SC-003] dana (an admin, fresh, of ANOTHER organization, same league) aimed at Chargers: %s is refused with SM001', r.name))
+select is(r.code, 'SM001', format('[FR-011, SC-003] dana (an admin of ANOTHER organization, same league) aimed at Chargers: %s is refused with SM001', r.name))
   from tests.gate_run('control', 'dana', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'cmd' order by r.name;
 select is(r.code, '0', format('[FR-011, SC-003] dana reads zero rows of Chargers: %s', r.name))
   from tests.gate_run('control', 'dana', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'read' order by r.name;
@@ -180,15 +159,15 @@ select is(r.code, '0', format('[FR-011, SC-003, 002 US3-4] hal''s revoked sessio
   from tests.gate_run('session_gone', 'hal', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'read' order by r.name;
 
 -- ---------------------------------------------------------------------------------------------------------
--- 3. Control: with a fresh check the very same calls go through (the gate is the only thing that stopped them)
+-- 3. Control: the admins of the org (hal; ida, who holds two orgs)
 -- ---------------------------------------------------------------------------------------------------------
-select is(r.code, 'none', format('[FR-011, SC-003] control: hal (passkey, fresh): %s succeeds', r.name))
+select is(r.code, 'none', format('[FR-011, SC-003] control: hal: %s succeeds', r.name))
   from tests.gate_run('control_empty', 'hal', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'cmd' order by r.name;
 -- hand computation (data-model 004 §9): Chargers holds 3 seasons (Fall 2026, Fall 2027, Spring 2027 Flag) and 4 divisions
 -- (Fall 2026: K–2nd, 3rd–4th; Fall 2027: its 2 copies); a read counts the org's rows only
 select is(r.code, case r.name when 'season' then '3' when 'division' then '4' end, format('[FR-011, SC-003] control: hal reads his organization''s rows: %s', r.name))
   from tests.gate_run('control', 'hal', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'read' order by r.name;
-select is(r.code, 'none', format('[FR-011, SC-003, 002 FR-007] control: ida (authenticator app, an admin of Chargers and Rams): %s succeeds', r.name))
+select is(r.code, 'none', format('[FR-011, SC-003, 002 FR-007] control: ida (an admin of Chargers and Rams): %s succeeds', r.name))
   from tests.gate_run('control_empty', 'ida', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'cmd' order by r.name;
 select is(r.code, case r.name when 'season' then '3' when 'division' then '4' end, format('[FR-011, SC-003] control: ida reads Chargers'' rows: %s', r.name))
   from tests.gate_run('control', 'ida', 'Chargers', 'Fall 2027', 'Fall 2026', 'Spring 2027 Flag', '3rd–4th') r where r.kind = 'read' order by r.name;

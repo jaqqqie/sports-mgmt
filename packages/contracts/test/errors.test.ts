@@ -27,16 +27,15 @@ describe("errors", () => {
     expect(Object.keys(HTTP_STATUS_BY_ERROR_CODE).sort()).toEqual([...API_ERROR_CODES].sort());
   });
   it("002 codes map to the contracts/api.md statuses", () => {
-    expect(SM_MAPPING.SM016).toEqual({ name: "mfa_required", code: "mfa_required", status: 403 });
     expect(SM_MAPPING.SM017.code).toBe("admin_limit");
     expect(SM_MAPPING.SM018.code).toBe("last_admin");
     expect(SM_MAPPING.SM019).toMatchObject({ code: "not_admin", status: 403 });
-    expect(SM_MAPPING.SM020).toMatchObject({ code: "mfa_already_enrolled", status: 409 });
     expect(SM_MAPPING.SM021).toMatchObject({ code: "internal", status: 500 });
-    expect(HTTP_STATUS_BY_ERROR_CODE.mfa_invalid).toBe(422);
     expect(API_ERROR_CODES).not.toContain("recovery_code_invalid");
-    expect(HTTP_STATUS_BY_ERROR_CODE.mfa_locked).toBe(429);
-    expect(API_ERROR_CODES).toHaveLength(60);
+    // 026: the second sign-in step is gone; its codes and SM016/SM020 are no longer raised or mapped.
+    for (const c of ["mfa_required", "mfa_already_enrolled", "mfa_invalid", "mfa_locked"])
+      expect(API_ERROR_CODES).not.toContain(c);
+    expect(SM_MAPPING.SM016.code).toBe("internal");
   });
   it("004 codes map to the contracts/api.md statuses", () => {
     expect(SM_MAPPING.SM022).toEqual({ name: "edit_conflict", code: "edit_conflict", status: 409 });

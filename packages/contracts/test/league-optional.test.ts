@@ -51,7 +51,6 @@ describe("[FR-007] the league of an org is optional in every response that carri
         key: "org_admin",
         label: "Admin",
         description: "Runs the organization.",
-        needsMfa: true,
         isAdmin: true,
         scope: "org",
       },

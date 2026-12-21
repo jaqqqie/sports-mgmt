@@ -29,11 +29,7 @@ begin
   perform ops.create_org(v_l, 'Falcons 022');
   perform ops.create_org(v_l, 'Hornets 022');
   perform tests.add_first_admin('Falcons 022', 'pia');
-  perform tests.enroll_mfa('pia');
-  perform tests.pass_mfa('pia');
   perform tests.add_first_admin('Hornets 022', 'quin');
-  perform tests.enroll_mfa('quin');
-  perform tests.pass_mfa('quin');
   perform tests.become_owner();
 end $f$;
 
@@ -91,7 +87,7 @@ begin
   return tests.q(p_probe);
 end $f$;
 
-select is(tests.err($$select tests.w022()$$), 'none', 'fixture: two orgs in one league, pia (Falcons) and quin (Hornets) with a fresh MFA check');
+select is(tests.err($$select tests.w022()$$), 'none', 'fixture: two orgs in one league, pia (Falcons) and quin (Hornets)');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- A. No unaudited change (data-model 004 §5.7, Principle IV). The constraint triggers fire at commit; deferred_err

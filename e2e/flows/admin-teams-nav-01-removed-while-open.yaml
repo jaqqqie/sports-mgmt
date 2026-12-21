@@ -5,8 +5,8 @@ tags: [teams, navigation]
 # Covers: navigation contract and Edge Cases: (a) Edit team open and Ida deletes the team: Hal's save returns to the division page; (b) Hal picks the 6th as the move target and Ida
 #   removes the 6th: the save is refused with "That division was removed. Choose again.", the list refreshes, and choosing the 5th then moves the team; (c) a
 #   division page is open and Ida removes the division: the next action returns to the season page with no second copy of it.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Fall 2027 (harness) has the four HCYFL divisions; 3rd-4th has the teams 3rd-4th Navy, 3rd-4th Gold and 3rd-4th White, the 5th has 5th Navy and 5th Gold, K-2nd and 6th have none.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

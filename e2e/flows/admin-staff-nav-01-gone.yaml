@@ -6,7 +6,7 @@ tags: [staff, coach, navigation]
 #   and is removed from staff: "You're no longer a coach of 5th Navy." and Teams shows its empty state; (c) Hal has Kendra Price's sheet open on 3rd–4th Navy and Ida makes Kendra head coach first: his Make head coach is
 #   refused with "Ida Admin changed this a moment ago. Here's what's saved now." and the sheet shows the current state. The coach's page learns of the change when his next request is refused, so (a) and (b) tap
 #   Step down from this team and confirm. UNVERIFIED until a run: where the two "no longer" messages show (the plan announces them; the flow expects them in the Teams notice).
-# RUNNER: seed: league HCYFL, org Chargers; Ida (Ida Admin, harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL
+# RUNNER: seed: league HCYFL, org Chargers; Ida (Ida Admin, harness) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin. Fall 2027 (harness) has the four HCYFL
 # divisions and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Luis Ortega (head) and Kendra Price (assistant) coach 3rd-4th Navy. Ray Dawson (EMAIL2, a coach) is head coach of 3rd-4th Gold and 5th Navy.
 # RUNNER: session link for $EMAIL2 -> SESSION_LINK
 - runFlow:
@@ -92,7 +92,7 @@ tags: [staff, coach, navigation]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

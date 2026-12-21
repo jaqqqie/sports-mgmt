@@ -18,7 +18,7 @@
  *
  * Writes answer what the real API answers (contracts "Errors"): 201 / 200 `ChatPostResponse` (replayed on the same `postId`), 409
  * `season_archived` / `team_archived` / `chat_post_removed` / `chat_edit_window_closed` / `chat_already_reported` / `edit_conflict`
- * (`conflict: { changedBy: null, changedAt }`), 403 `mfa_required`, 404, 410, 422 `fields`. `chat.fail(...)` injects any answer for any
+ * (`conflict: { changedBy: null, changedAt }`), 404, 410, 422 `fields`. `chat.fail(...)` injects any answer for any
  * path and method; `chat.requests` logs the writes with their bodies; `chat.reads` logs the GETs.
  */
 import type {
@@ -211,7 +211,6 @@ export function roomRow(over: Partial<ChatRoomRow> = {}): ChatRoomRow {
     orgName: ORG_NAME,
     archived: false,
     muted: false,
-    needsCheck: false,
     today: TODAY,
     unread: 0,
     mention: false,
@@ -228,8 +227,8 @@ export function roomRow(over: Partial<ChatRoomRow> = {}): ChatRoomRow {
 export interface FakeRoom {
   header: ChatRoomHeader;
   people: ChatPeople;
-  /** "ok", or what every route of the room answers: "gone" 404, "needs_check" 403 `mfa_required` (`/room` still answers). */
-  access: "ok" | "needs_check" | "gone";
+  /** "ok", or what every route of the room answers: "gone" 404. */
+  access: "ok" | "gone";
   entries: Array<{ seq: number; rev: number; post: ChatPost }>;
   reactors: Record<string, ChatReactors["emojis"]>;
   readThrough: string | null;
@@ -374,11 +373,10 @@ export function chatOn(base: FakeApi, init: ChatInit = {}): ChatApi {
     }
     return null;
   };
-  /** The gate of every `{teamId}` route: 404, 403 `mfa_required`, or the room. */
+  /** The gate of every `{teamId}` route: 404, or the room. */
   const gate = (teamId: string): FakeRoom | ReturnType<typeof err> => {
     const room = chat.rooms[teamId];
     if (!room || room.access === "gone") return err(404, "not_found");
-    if (room.access === "needs_check") return err(403, "mfa_required");
     return room;
   };
   const frozen = (room: FakeRoom) =>
@@ -412,7 +410,6 @@ export function chatOn(base: FakeApi, init: ChatInit = {}): ChatApi {
     const mRoomOf = rx(/^\/v1\/chat\/posts\/([^/]+)\/room$/, path);
     if (mRoomOf && method === "GET") {
       const hit = find(mRoomOf[1] as string);
-      // The one route that answers `needs_check` with the team id (contracts "Room and posts").
       return hit && hit.room.access !== "gone"
         ? reply(200, { teamId: hit.teamId })
         : err(404, "not_found");
@@ -532,7 +529,6 @@ export function chatOn(base: FakeApi, init: ChatInit = {}): ChatApi {
     if (mPost) {
       const hit = find(mPost[1] as string);
       if (!hit || hit.room.access === "gone") return err(404, "not_found");
-      if (hit.room.access === "needs_check") return err(403, "mfa_required");
       const { room, e } = hit;
       const sub = mPost[2] ?? "";
       const update = (next: ChatPost) => {

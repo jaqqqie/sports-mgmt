@@ -261,7 +261,7 @@ describe("[US2-5, US2-6, FR-009, FR-010, SC-005] remove", () => {
 
 describe("[T102] an admin who is also a member", () => {
   it("posts with the member tag (not 'Admin') and keeps remove-any in that room", async () => {
-    // Ida is an org admin (MFA-checked) and the head coach of 6th Navy.
+    // Ida is an org admin and the head coach of 6th Navy.
     const adminPost = await sendOk(cw.hal, cw.sixth, "Admin note in 6th Navy");
     const mine = await sendOk(cw.ida, cw.sixth, "Head coach Ida here");
     expect(mine.post.sender).toMatchObject({ place: "team_staff", tag: "Head coach" });

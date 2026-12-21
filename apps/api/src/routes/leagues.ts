@@ -10,7 +10,7 @@ import { ApiProblem, parseWith } from "../middleware/errors.js";
 
 /**
  * contracts/api.md (008b). Same order of refusals as the org routes: the permission not held in the league -> 404
- * `not_found`, held but its second step is stale -> 403 `mfa_required`. Reads only; there are no league writes.
+ * `not_found`. Reads only; there are no league writes.
  */
 export function leagueRoutes(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();

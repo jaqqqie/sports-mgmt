@@ -93,7 +93,6 @@ describe("[US1-1, quickstart 3] the tab, the list and the header before any post
       seasonName: "Fall 2027",
       archived: false,
       muted: false,
-      needsCheck: false,
       unread: 0,
       mention: false,
       lastPost: null,

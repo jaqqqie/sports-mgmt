@@ -5,7 +5,7 @@ tags: [a11y, fees]
 # Covers: Principle XI: the 013 screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE): the child page's fee row with Pay, the pay step with its Pay and
 #   Pay later buttons, the season page's Fees card (Connected, the amount, the count, Who has paid, Change fee), the Payments page (summary, filters, rows) and the payment page (status, history, Mark as paid).
 #   Screenshots are kept in the run's debug output for the manual contrast and clipping look. The recorded VoiceOver pass stays release blocker 37(e).
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; Dana (EMAIL, Dana Admin; co-admin with no second step yet) is ALSO the guardian of Leo Admin, registered in Fall 2027 (LEO_REG), Unpaid.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) first admin; Dana (EMAIL, Dana Admin; co-admin) is ALSO the guardian of Leo Admin, registered in Fall 2027 (LEO_REG), Unpaid.
 #   "Fall 2027" has a $150 fee, the org is connected to the fake Stripe; Sofia Ortega is paid by card (SOFIA_REG), Mia Castillo by a cash mark (4 grade divisions).
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

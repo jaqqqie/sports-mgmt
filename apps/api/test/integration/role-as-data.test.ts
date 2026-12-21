@@ -14,7 +14,6 @@ import {
   assignStaff,
   coachUser,
   defineTestRole,
-  enrollMfa,
   expectError,
   orgActivityItems,
   orgDetail,
@@ -76,7 +75,6 @@ describe("[SC-005, US5-1] a new team-scoped role with the coach's permissions", 
       label: "Team manager",
       pluralLabel: "Team managers",
       description: "Helps run a team.",
-      needsMfa: false,
       scope: "team",
       invitable: true,
       isAdmin: false,
@@ -184,8 +182,8 @@ describe("[SC-005, US5-1] a new team-scoped role with the coach's permissions", 
   });
 });
 
-describe("[SC-005, FR-008] an org-scoped role with an admin-area permission: matching access, MFA by the role's own flag", () => {
-  it("a 'viewer' with season_setup.read gets the season pages and nothing else, and only after its own second step", async () => {
+describe("[SC-005, FR-008] an org-scoped role with an admin-area permission: matching access", () => {
+  it("a 'viewer' with season_setup.read gets the season pages and nothing else", async () => {
     const sw = await staffWorld(w, "rd-viewer");
     const o = sw.org.orgId;
     const roleKey = await defineTestRole(w, {
@@ -193,21 +191,17 @@ describe("[SC-005, FR-008] an org-scoped role with an admin-area permission: mat
       pluralLabel: "Season viewers",
       description: "Can look at seasons and teams.",
       scope: "org",
-      needsMfa: true,
       permissions: ["season_setup.read"],
     });
     const viewer = await w.signIn("rd-viewer-v");
     await joinAs(sw, viewer, roleKey);
     const season = `/v1/admin/orgs/${o}/seasons/${sw.seasonId}`;
-    // not enrolled yet: the permission needs the second step -> 403, never data
-    expectError(await viewer.get(season), 403, "mfa_required");
     const me = (
       await viewer.get<{ admin: { orgCount: number; receivesUpdates: boolean } }>("/v1/me")
     ).body;
     expect(me.admin.orgCount).toBe(1);
     // 007: a non-admin role never receives admin updates, whatever its permissions
     expect(me.admin.receivesUpdates).toBe(false);
-    await enrollMfa(viewer);
     expect((await viewer.get(season)).status).toBe(200);
     const detail = await orgDetail(viewer, o);
     expect(detail.permissions).toEqual(["season_setup.read"]);
@@ -246,7 +240,6 @@ describe("[SC-005, FR-008] an org-scoped role with an admin-area permission: mat
     const r = (await roles(sw.admin)).find((x) => x.key === roleKey);
     expect(r).toMatchObject({
       isAdmin: false,
-      needsMfa: true,
       scope: "org",
       permissions: ["season_setup.read"],
     });
@@ -340,53 +333,17 @@ describe("[US5-2, FR-006] a retired role", () => {
   });
 });
 
-describe("[FR-004, US5-3] a role holding a permission that needs MFA must need MFA", () => {
-  it("is refused when saved, for admin permissions with needsMfa false, and nothing is left behind", async () => {
-    const key = `tr_refused_${randomUUID().slice(0, 6)}`;
-    await refused(() =>
-      defineTestRole(w, { key, scope: "org", needsMfa: false, permissions: ["staff.read"] }),
-    );
-    await refused(() =>
-      defineTestRole(w, {
-        key: `${key}b`,
-        scope: "org",
-        needsMfa: false,
-        permissions: ["own_teams.read", "season_setup.manage"],
-      }),
-    );
-    expect(await w.sql("select 1 from app.role where key like $1", [`${key}%`])).toEqual([]);
+describe("[FR-004, US5-3] what a role may hold", () => {
+  it("an org-scoped role may hold an admin-area permission, and its holders get it on a plain session", async () => {
+    const key = `tr_ok_${randomUUID().slice(0, 6)}`;
+    await defineTestRole(w, { key, scope: "org", permissions: ["staff.read"] });
+    expect(await w.sql("select 1 from app.role where key = $1", [key])).toHaveLength(1);
   });
 
-  it("a team-scoped role may not hold an admin-area permission (research R5) even with needsMfa true", async () => {
+  it("a team-scoped role may not hold an admin-area permission (research R5), and nothing is left behind", async () => {
     const key = `tr_team_admin_${randomUUID().slice(0, 6)}`;
-    await refused(() =>
-      defineTestRole(w, { key, scope: "team", needsMfa: true, permissions: ["activity.read"] }),
-    );
+    await refused(() => defineTestRole(w, { key, scope: "team", permissions: ["activity.read"] }));
     expect(await w.sql("select 1 from app.role where key = $1", [key])).toEqual([]);
-  });
-
-  it("org admin and treasurer must always need MFA, whatever permissions they hold (constitution, 007: treasurer exists)", async () => {
-    await refused(() =>
-      defineTestRole(w, {
-        key: "org_admin",
-        label: "Admin",
-        pluralLabel: "Admins",
-        description: "x",
-        scope: "org",
-        needsMfa: false,
-        permissions: [],
-      }),
-    );
-    // The treasurer is a real row now: the pin is an UPDATE of that row, which the role definition check refuses
-    // because the role holds season_setup.read (an admin-area permission). `define_role` is not used: with no
-    // permissions it would rewrite the real treasurer for every later test.
-    await refused(() => w.sql("update app.role set needs_mfa = false where key = 'treasurer'"));
-    expect(await w.sql("select 1 from app.role where key = 'treasurer' and not needs_mfa")).toEqual(
-      [],
-    );
-    expect(await w.sql("select 1 from app.role where key = 'org_admin' and not needs_mfa")).toEqual(
-      [],
-    );
   });
 });
 

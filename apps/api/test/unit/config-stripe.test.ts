@@ -23,8 +23,6 @@ const base: Record<string, string> = {
   ANDROID_SHA256_FINGERPRINTS: "00:11:22",
   PUSH_SENDER: "fake",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_key",
-  WEBAUTHN_RP_ID: "links.example.invalid",
-  WEBAUTHN_RP_ORIGINS: "https://links.example.invalid",
 };
 const stripeVars = {
   STRIPE_MODE: "stripe",

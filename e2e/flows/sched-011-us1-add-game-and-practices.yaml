@@ -6,7 +6,7 @@ tags: [schedules]
 #   [US1-AS3] a game (date, start 9:00 AM, end 10:30 AM, arrive by 8:15 AM, Helotes Hawks, Home, Champion HS Stadium) saves, the form goes back to the team page and the card reads "1 to come · 1 game" with the game's row;
 #   [US1-AS4, SC-001] Practice with "Repeats every week", Tuesday and Thursday, the first and until dates: the preview "<n> practices", its summary and the button "Add <n> practices"; ONE save puts them all on the schedule
 #   ("<n+1> to come · 1 game"). The announcements ("Added a game on Sat, …", "Added <n> practices.") are spoken, not drawn: their text is covered by the mobile tests. SC-001's 60 seconds is timed at the first run (release blocker 27(a)).
-# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; Hal (EMAIL, Hal Admin) co-admin with no second step. "Fall 2027" (starts in 7 days, four grade divisions, registration open) with the teams
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin; Hal (EMAIL, Hal Admin) co-admin. "Fall 2027" (starts in 7 days, four grade divisions, registration open) with the teams
 #   3rd–4th Navy, Gold and White and K–2nd Navy. Luis Ortega (harness) is head coach of 3rd–4th Navy; Priya Ortega (harness) is the guardian of Ava Nguyen, who is on Navy. No events. GAME_LABEL, FIRST_LABEL, UNTIL_LABEL: the calendar day labels
 #   of the game (a Saturday), the first Monday on or after the season's second day, and 41 days after it; PRACTICE_COUNT, PRACTICE_SUMMARY: what the preview shows for Tuesdays and Thursdays between them.
 # RUNNER: session link for $EMAIL -> SESSION_LINK

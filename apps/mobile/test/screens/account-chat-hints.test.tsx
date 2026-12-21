@@ -84,7 +84,7 @@ describe("[FR-017] the switches record the chat-naming version", () => {
     });
   });
 
-  it("admin on: records admin_notices granted under push.admin_notices.v2", async () => {
+  it("admin on: records admin_notices granted under push.admin_notices.v3", async () => {
     const device = createFakeDevice();
     const r = await open(adminMe(), device);
     await userEvent.press(r.byTestId("account-admin-notifications-switch"));
@@ -94,7 +94,7 @@ describe("[FR-017] the switches record the chat-naming version", () => {
       channel: "push",
       purpose: "admin_notices",
       granted: true,
-      consentWordingVersion: "push.admin_notices.v2",
+      consentWordingVersion: "push.admin_notices.v3",
     });
   });
 });

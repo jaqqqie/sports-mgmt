@@ -9,7 +9,7 @@
  * 11. Payments page 404 -> today's admin lost-access result (Home, the sentence), not an error page on the stack.
  * 14. Payment page and Payments page, the Manage tab re-pressed -> the tab's root (leaving is never held back).
  * 15. Payment page 404 -> the same result as 11 (not a stack of two error pages).
- * 16. Payment page 403 mfa_required -> AdminGate's check over the same stack; after the check the payment page is still on top.
+ * 16. (removed with the second step)
  * 17. The in-app browser closes with each result -> the stack is unchanged; focus Connect Stripe / Finish Stripe setup / "Connected".
  * 18. Mark paid and Undo -> unchanged, focus `payment-status`; Set fee Save and Cancel -> unchanged, focus `fees-set`.
  */
@@ -19,8 +19,6 @@ import { unstable_settings } from "@/app/(tabs)/admin/_layout";
 import Season from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/index";
 import Payment from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/payments/[registrationId]";
 import Payments from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/payments/index";
-import { ADULT_KEYS } from "@/auth/secure-storage";
-import { AdminGate } from "@/features/admin/AdminGate";
 import { markLeavingViaTab } from "@/features/common/leaveViaTab";
 import { press } from "../_support";
 import {
@@ -31,17 +29,15 @@ import {
   seasonFees,
 } from "../fake-api/fees-admin";
 import { harness } from "../fake-api/harness";
-import { emptyMfaWorld, mfaStatus } from "../fake-api/mfa";
 import { changeParams } from "../fake-api/mocks/expo-router";
 import { browser } from "../mocks/expo-web-browser";
-import { createFakeDevice, renderApp } from "../render";
+import { renderApp } from "../render";
 
 type RenderedApp = Awaited<ReturnType<typeof renderApp>>;
 
 import { applyNav } from "../stack-sim";
 
 jest.mock("expo-web-browser", () => require("../mocks/expo-web-browser"), { virtual: true });
-jest.mock("@/mfa/passkey/impl", () => require("../fake-api/mocks/passkey-impl"));
 
 const ADMIN = "/(tabs)/admin";
 const ORG = `${ADMIN}/${PAY.org}`;
@@ -252,43 +248,6 @@ describe("[stack 14] the Manage tab re-pressed", () => {
       expect(applyNav(stack, [{ method: "dismissAll", href: null }])).toEqual([ADMIN]);
     },
   );
-});
-
-describe("[stack 16] the payment page's 403 mfa_required", () => {
-  it("AdminGate's check shows over the same stack (no navigation); once checked again the payment page is on top", async () => {
-    const api = feesAdminApi({
-      world: { mfa: { ...emptyMfaWorld(), status: mfaStatus({ factor: "passkey", fresh: true }) } },
-    });
-    // The admin-updates prompt was answered on this phone (as `admin-gate.test.tsx` sets it up), so the gate asks only the MFA check.
-    const device = createFakeDevice();
-    device.secureStore.set(
-      `${ADULT_KEYS.adminPushPromptAnswered}.00000000-0000-4000-8000-0000000000a1`,
-      "true",
-    );
-    const r = await renderApp(
-      <AdminGate root={false}>
-        <Payment />
-      </AdminGate>,
-      { api, device, params: { ...params, registrationId: PAY.leo } },
-    );
-    expect(r.queryByTestId("payment-heading")).not.toBeNull();
-    api.seed({ mfa: { ...emptyMfaWorld(), status: mfaStatus({ factor: "passkey" }) } } as never);
-    api.fail("GET", /\/payments\/[^/]+$/, { status: 403, code: "mfa_required" });
-    await r.queryClient.refetchQueries({
-      queryKey: ["admin", "orgs", PAY.org, "seasons", PAY.season, "payments", PAY.leo],
-    });
-    await r.settle();
-    expect(r.queryByTestId("mfa-check-heading")).not.toBeNull();
-    expect(r.queryByTestId("payment-heading")).toBeNull();
-    expect(nav(r)).toEqual([]);
-    api.seed({
-      mfa: { ...emptyMfaWorld(), status: mfaStatus({ factor: "passkey", fresh: true }) },
-    } as never);
-    await r.queryClient.invalidateQueries({ queryKey: ["mfa"] });
-    await r.settle();
-    expect(r.queryByTestId("payment-heading")).not.toBeNull();
-    expect(nav(r)).toEqual([]);
-  });
 });
 
 describe("[stack 17] the in-app browser closes", () => {

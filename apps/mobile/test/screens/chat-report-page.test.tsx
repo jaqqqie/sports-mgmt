@@ -289,19 +289,6 @@ describe("[US6-4] [US6-5] the actions", () => {
   });
 });
 
-describe("[T113] an admin without a fresh second step", () => {
-  it("403 mfa_required shows the Admin-tab sentence and none of the report", async () => {
-    const api = world();
-    api.chat.fail("GET", detailPath, { status: 403, code: "mfa_required" }, 5);
-    const r = await open(api);
-    expect(has(r, "chat-mfa-needed")).toBe(true);
-    expect(has(r, "chat-mfa-go-admin")).toBe(true);
-    for (const k of ["post", "reporter", "remove", "open", "close", "notice"])
-      expect(has(r, `report-page-${k}`)).toBe(false);
-    expect(allText(r)).not.toMatch(/Carlos|knee/);
-  });
-});
-
 describe("[US6-4] a report the adult can't read", () => {
   it("410 (the report or team was deleted, or the caller sent the post): the not-available notice and none of the report", async () => {
     const api = world();

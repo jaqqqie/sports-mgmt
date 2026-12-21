@@ -5,9 +5,9 @@
  * with fewer, so the entry is lowered in the same change).
  */
 export const FAST_SCROLLS_ALLOWED: Readonly<Record<string, number>> = {
-  "_lib/mfa-after-setup.yaml": 1,
+  "_lib/admin-prompt.yaml": 1,
   "_lib/skip-onboarding.yaml": 2,
-  "a11y-02-admin-tour.yaml": 6,
+  "a11y-02-admin-tour.yaml": 5,
   "a11y-03-seasons-tour.yaml": 10,
   "a11y-04-teams-tour.yaml": 4,
   "a11y-05-staff-tour.yaml": 9,

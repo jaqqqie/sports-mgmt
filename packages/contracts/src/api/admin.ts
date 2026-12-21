@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { AdminInviteRow, CursorQuery, IsoDate, IsoDateTime, Name, Uuid } from "./common.js";
 import { InviteContact, TokenRequest } from "./invites.js";
-import { MfaMethod } from "./mfa.js";
+import { MfaMethod } from "./mfa-history.js";
 import { CancelReason, EventKind } from "./schedules.js";
 import { DivisionBasis, SeasonsSummary } from "./seasons.js";
 import { PermissionKey, StaffInviteRow, StaffSummary, TeamPosition } from "./staff.js";
 
-// --- Invitee side (no admin role or MFA needed) ---
+// --- Invitee side (no admin role needed) ---
 
 export const AdminInviteLookupRequest = TokenRequest;
 export type AdminInviteLookupRequest = z.infer<typeof AdminInviteLookupRequest>;
@@ -32,7 +32,6 @@ export const AdminInviteLookupResponse = z.discriminatedUnion("state", [
       label: z.string(),
       /** 007: the role definition's description (data), shown on the accept screen. */
       description: z.string(),
-      needsMfa: z.boolean(),
       isAdmin: z.boolean(),
       scope: z.enum(["org", "team"]),
     }),
@@ -54,7 +53,7 @@ export const AdminInviteLookupResponse = z.discriminatedUnion("state", [
     inviteId: Uuid,
     inviter: AdminInviter,
     leagueName: z.string(),
-    role: z.object({ label: z.string(), description: z.string(), needsMfa: z.boolean() }),
+    role: z.object({ label: z.string(), description: z.string() }),
   }),
   z.object({
     state: z.literal("already_league_admin"),
@@ -111,7 +110,6 @@ export const AdminRow = z.object({
   lastName: z.string(),
   isMe: z.boolean(),
   since: IsoDateTime,
-  secondStep: z.enum(["set_up", "not_set_up"]),
 });
 export type AdminRow = z.infer<typeof AdminRow>;
 
@@ -358,6 +356,6 @@ export const AdminReshareResponse = z.object({
 export type AdminReshareResponse = z.infer<typeof AdminReshareResponse>;
 
 export const AdminDetail = AdminRow.extend({
-  can: z.object({ remove: z.boolean(), resetSecondStep: z.boolean(), leave: z.boolean() }),
+  can: z.object({ remove: z.boolean(), leave: z.boolean() }),
 });
 export type AdminDetail = z.infer<typeof AdminDetail>;

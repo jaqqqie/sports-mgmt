@@ -31,15 +31,13 @@ export function handleLeagueGone(queryClient: QueryClient, leagueId: string): vo
   });
 }
 
-/** `403 mfa_required` shows the gate again; `404` on a league route is "no access" (when a league is known). */
+/** `404` on a league route is "no access" (when a league is known). */
 export function useLeagueFailure(leagueId?: string): (error: unknown) => void {
   const queryClient = useQueryClient();
   return useCallback(
     (error: unknown) => {
       if (!isApiError(error)) return;
-      if (error.code === "mfa_required") {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.mfa });
-      } else if (error.status === 404 && leagueId) {
+      if (error.status === 404 && leagueId) {
         handleLeagueGone(queryClient, leagueId);
       }
     },

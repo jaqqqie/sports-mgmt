@@ -8,7 +8,7 @@
 -- World: seed_all_012. Writes run in tests.rb blocks (rolled back). In the seed, alice and bob (guardians of C1, Navy) and gus and dana hold phones on push.guardian_notices.v1; nobody
 -- else has a phone. tests.mark() makes the world's own outbox rows "seen"; the blocks empty the outbox first. Every object is named inside a string (red state).
 begin;
-select plan(68);
+select plan(70);
 
 select tests.seed_all_012();
 
@@ -217,6 +217,8 @@ select is(tests.rb(tests.reset098() || '; ' || tests.v2098() || '; ' || tests.ph
   'claimed:alice,bob|skipped:hal:skipped_no_consent', '[FR-017, FR-003] an admin who has posted in the room, on push.admin_notices.v1: skipped_no_consent');
 select is(tests.rb(tests.reset098() || '; ' || tests.v2098() || '; ' || tests.ph098('hal', 'admin_notices', 'push.admin_notices.v2') || '; ' || tests.luis098(), 'tests.cl098()'),
   'claimed:alice,bob,hal|skipped:<none>', '[FR-017, FR-003] on push.admin_notices.v2: claimed (hal is in chat_people because he posted, and still holds team_chats.read)');
+select is(tests.rb(tests.reset098() || '; ' || tests.v2098() || '; ' || tests.ph098('hal', 'admin_notices', 'push.admin_notices.v3') || '; ' || tests.luis098(), 'tests.cl098()'),
+  'claimed:alice,bob,hal|skipped:<none>', '[026, ADR 0009] on push.admin_notices.v3 (the wording without the second sign-in step): claimed, as on v2');
 select is(tests.rb(tests.reset098() || '; ' || tests.v2098() || '; ' || tests.ph098('ida', 'admin_notices', 'push.admin_notices.v2') || '; ' || tests.luis098(), 'tests.cl098()'),
   'claimed:alice,bob|skipped:<none>', '[FR-003, FR-021] an admin who has NOT posted in the room (ida) is not in it: no row, no push, whatever her consent');
 -- a parent who is also a coach: judged as staff_notices (place from chat_member_place: staff wins)
@@ -248,8 +250,8 @@ select is(tests.rb(tests.reset098() || '; ' || tests.ph098('luis', 'staff_notice
 -- the wording list, the consent function and the opt-out row (data-model §3.1, §3.6)
 select is(tests.qrows($$select 'guardian:' || w from unnest(app.chat_push_wordings('guardian_notices'::app.consent_purpose)) w union all select 'staff:' || w from unnest(app.chat_push_wordings('staff_notices'::app.consent_purpose)) w
                          union all select 'admin:' || w from unnest(app.chat_push_wordings('admin_notices'::app.consent_purpose)) w$$),
-  tests.srt('guardian:push.guardian_notices.v2', 'staff:push.staff_notices.v3', 'staff:push.staff_notices.invite.v3', 'admin:push.admin_notices.v2'),
-  '[FR-017, plan Q1, contracts CHAT_PUSH_WORDINGS] app.chat_push_wordings: guardian v2; staff v3 and invite.v3; admin v2 (the contracts test pins a literal copy of this list)');
+  tests.srt('guardian:push.guardian_notices.v2', 'staff:push.staff_notices.v3', 'staff:push.staff_notices.invite.v3', 'admin:push.admin_notices.v2', 'admin:push.admin_notices.v3'),
+  '[FR-017, plan Q1, contracts CHAT_PUSH_WORDINGS] app.chat_push_wordings: guardian v2; staff v3 and invite.v3; admin v2 and v3 (026) (the contracts test pins a literal copy of this list)');
 select is(tests.err_as('luis', $$select app.record_consent_for(tests.installation('luis'), 'staff_notices', true, 'push.staff_notices.v3')$$) || '/'
           || tests.err_as('luis', $$select app.record_consent_for(tests.installation('luis'), 'staff_notices', true, 'push.staff_notices.invite.v3')$$) || '/'
           || tests.err_as('luis', $$select app.record_consent_for(tests.installation('luis'), 'staff_notices', true, 'push.staff_notices.v4')$$), 'none/none/SM009',
@@ -258,8 +260,10 @@ select is(tests.err_as('luis', $$select app.record_consent_for(tests.installatio
           || '/' || tests.err_as('luis', $$select app.record_consent_for(tests.installation('luis'), 'staff_notices', true, 'push.staff_notices.invite_org.v1')$$), 'none/none/none',
   '[R6, P56] the old staff versions are still accepted (history, old builds): v1, v2 and the org-role invite wording');
 select is(tests.err_as('hal', $$select app.record_consent_for(tests.installation('hal'), 'admin_notices', true, 'push.admin_notices.v2')$$) || '/' || tests.err_as('hal', $$select app.record_consent_for(tests.installation('hal'), 'admin_notices', true, 'push.admin_notices.v1')$$)
-          || '/' || tests.err_as('hal', $$select app.record_consent_for(tests.installation('hal'), 'admin_notices', true, 'push.admin_notices.v3')$$), 'none/none/SM009',
-  '[P56] admin v2 is accepted next to v1; v3 is not a wording');
+          || '/' || tests.err_as('hal', $$select app.record_consent_for(tests.installation('hal'), 'admin_notices', true, 'push.admin_notices.v4')$$), 'none/none/SM009',
+  '[P56] admin v2 is accepted next to v1; v4 is not a wording');
+select is(tests.err_as('hal', $$select app.record_consent_for(tests.installation('hal'), 'admin_notices', true, 'push.admin_notices.v3')$$), 'none',
+  '[026, ADR 0009] admin v3 (the prompt without the second sign-in step) is recorded');
 select is(tests.rb($$select tests.authenticate_as_adult('alice'); select app.unregister_push(tests.installation('alice'), true); select tests.become_owner()$$,
                    $$tests.q($i$select wording_version || ':' || granted::text from app.consent_event where adult_id = tests.uid('alice') and purpose = 'guardian_notices' order by id desc limit 1$i$)$$), 'push.guardian_notices.v2:false',
   '[R6, P55] unregister_push with the opt-out now records the chat wording (v2) as the guardian''s no');

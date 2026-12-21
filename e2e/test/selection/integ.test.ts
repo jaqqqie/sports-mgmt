@@ -16,7 +16,6 @@ const CORE = [
   "league-isolation",
   "coach-isolation",
   "access-after-removal",
-  "sc005-admin-gate",
   "role-as-data",
 ];
 const F = (name: string, ...areas: string[]) => ({ name, areas });
@@ -30,7 +29,6 @@ const FILES = [
   F("league-isolation", "league"),
   F("coach-isolation", "coach"),
   F("access-after-removal", "staff"),
-  F("sc005-admin-gate", "admin"),
   F("role-as-data", "staff"),
   F("staff-invite", "staff"),
   F("rosters-isolation", "rosters"),
@@ -39,7 +37,7 @@ const FILES = [
 const names = (xs: string[]) => [...xs].sort();
 const inOrder = (xs: string[]) => FILES.map((f) => f.name).filter((n) => xs.includes(n));
 
-test("FR-009 INTEG_CORE is exactly the owner's six files", () => {
+test("FR-009 INTEG_CORE is exactly the owner's core files (sc005-admin-gate left with the second sign-in step, 026)", () => {
   assert.deepEqual(INTEG_CORE, CORE);
 });
 
@@ -171,10 +169,8 @@ test("US1-AS2 FR-003 shared server code, shared packages and root build files ch
   }
 });
 
-test("D2 the test authenticator, the workspace file and the selection code itself choose every file, and say why", () => {
+test("D2 the workspace file and the selection code itself choose every file, and say why", () => {
   for (const p of [
-    "packages/test-authenticator/src/index.ts",
-    "packages/test-authenticator/package.json",
     "pnpm-workspace.yaml",
     "e2e/selection/integ.ts",
     "e2e/selection/areas.ts",

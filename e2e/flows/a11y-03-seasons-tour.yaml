@@ -5,8 +5,8 @@ tags: [a11y, seasons]
 # Covers: [SC-005] / Principle XI: the seasons screens render, scroll and keep their controls reachable in dark mode
 #   (iPhone 15) and at the largest content size (iPhone SE), including the calendar sheet. Screenshots are kept in the run's debug
 #   output for the manual contrast / clipping look. The recorded VoiceOver pass stays release blocker 2.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Seasons (harness): Fall 2027 (current, 4 divisions) and the archived Fall 2026. START_LABEL/END_LABEL: days for the wizard's season.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -20,7 +20,7 @@ tags: [a11y, seasons]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

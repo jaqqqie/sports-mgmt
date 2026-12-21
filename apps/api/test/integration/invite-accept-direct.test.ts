@@ -375,9 +375,9 @@ describe("org admin invites [FR-002, FR-003, FR-004, FR-008, FR-009, SC-002, SC-
     expect((await bea.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount).toBe(0);
     expect(await orgLookup(bea, inv.token)).toMatchObject({ state: "valid", orgName: org.orgName });
     expect(await acceptOrg(bea, inv.token)).toEqual({ state: "admin" });
-    // an admin at once: the Admin tab counts the org; the data waits for the second step (FR-006 of 002)
+    // an admin at once: the Admin tab counts the org and its data opens
     expect((await bea.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount).toBe(1);
-    expectError(await bea.get("/v1/admin/orgs"), 403, "mfa_required");
+    expect((await bea.get("/v1/admin/orgs")).status).toBe(200);
     // FR-009, SC-004: created, then confirmed by the accepter
     expect(await auditActions(inv.inviteId)).toEqual([
       "admin_invite.created",
@@ -480,7 +480,7 @@ describe("org admin invites [FR-002, FR-003, FR-004, FR-008, FR-009, SC-002, SC-
       noTeam: false,
     });
     expect(await membershipCount(sw.org.orgId, reg.userId)).toBe(1);
-    expectError(await reg.get("/v1/admin/orgs"), 403, "mfa_required"); // the registrar's role needs the second step
+    expect((await reg.get("/v1/admin/orgs")).status).toBe(200); // the registrar holds season_setup.read: the org opens at once
     expect(await auditActions(inv.inviteId)).toEqual([
       "admin_invite.created",
       "admin_invite.confirmed",
@@ -488,7 +488,7 @@ describe("org admin invites [FR-002, FR-003, FR-004, FR-008, FR-009, SC-002, SC-
     expect(await acceptanceKinds(reg)).toEqual(["staff_confirmed:subject"]);
     expect(await acceptanceKinds(sw.admin)).toContain("admin_acceptance_confirmed:admin");
     const mine = (await notices(reg)).find((n) => n.kind === "staff_confirmed");
-    expect(mine?.params).toMatchObject({ scope: "org", roleLabel: "Registrar", needsMfa: true });
+    expect(mine?.params).toMatchObject({ scope: "org", roleLabel: "Registrar" });
   });
 
   it("[US2-AS1, SC-001] a coach invite: the wrong address is refused; the right one joins the team at once and can open it", async () => {

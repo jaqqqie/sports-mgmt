@@ -4,7 +4,7 @@ tags: [admin]
 ---
 # Covers: [US2-4] four variants (the runner runs this flow once per variant): revoked, declined, accepted (by someone
 #   else, awaiting confirmation), expired (older than 7 days). The person opening the link learns nothing about the org.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, MFA set up) is its admin and made an invite for "Carla Mendes"
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its admin and made an invite for "Carla Mendes"
 # (EMAIL, a seeded adult with a profile); the variant then closes the invite. INVITE_URL = that invite's link in the custom scheme.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

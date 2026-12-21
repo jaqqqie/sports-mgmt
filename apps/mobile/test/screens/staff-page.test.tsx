@@ -72,8 +72,7 @@ const ADMIN = role({
   key: "org_admin",
   label: "Admin",
   pluralLabel: "Admins",
-  description: "Everything: seasons, teams, people and settings. Needs the Face ID step.",
-  needsMfa: true,
+  description: "Everything: seasons, teams, people and settings.",
   scope: "org",
   invitable: true,
   isAdmin: true,
@@ -88,7 +87,6 @@ const COACH = role({
   pluralLabel: "Coaches",
   description:
     "Sees only the teams they coach, each player's name, grade and age, and the team's schedule. Head coaches also set practices. Play counts come later.",
-  needsMfa: false,
   scope: "team",
   invitable: true,
   isAdmin: false,

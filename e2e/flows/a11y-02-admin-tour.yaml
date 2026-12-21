@@ -5,8 +5,8 @@ tags: [a11y, admin]
 # Covers: [FR-026] / Principle XI: the new admin screens render, scroll and keep their controls reachable in dark mode
 #   (iPhone 15) and at the largest content size (iPhone SE). Screenshots are kept in the run's debug output for the
 #   manual contrast / clipping look. The recorded VoiceOver pass stays release blocker 2.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
     file: _lib/start-signed-in.yaml
@@ -18,19 +18,6 @@ tags: [a11y, admin]
     timeout: 15000
 - tapOn:
     id: tab-manage
-- extendedWaitUntil:
-    visible:
-      id: mfa-setup-heading
-    timeout: 20000
-- takeScreenshot: a11y-admin-setup
-- scrollUntilVisible:
-    centerElement: true
-    timeout: 60000
-    speed: 90
-    element:
-      id: mfa-setup-passkey
-- tapOn:
-    id: mfa-setup-passkey
 - extendedWaitUntil:
     visible:
       id: "admin-push-heading|manage-root|manage-root-one|manage-root-loading|org-name-heading"

@@ -1,58 +1,40 @@
 /**
  * T013 [FR-009, FR-016, R7, F7, F8] The Admin gate and the Account switches follow role facts from `GET /v1/me`:
- *  - Admin gate: `me.admin.receivesUpdates === false` (registrar, treasurer) goes setup/check -> the Admin stack with no admin-updates prompt;
+ *  - Admin gate: `me.admin.receivesUpdates === false` (registrar, treasurer) goes straight to the Admin stack with no admin-updates prompt;
  *    an admin and an admin who is also office staff keep the one-time prompt.
  *  - Account: the "Admin updates" switch (`account-admin-notifications-switch`) only with `receivesUpdates`; the staff-notices switch
  *    (`account-staff-notifications-switch`) with `teams.memberOrgCount > 0`, so an office-only person gets it and sees no Admin updates.
  */
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { describe, expect, it } from "@jest/globals";
 import { Text } from "react-native";
 import Account from "@/app/(tabs)/home/account/index";
 import { ADULT_KEYS } from "@/auth/secure-storage";
 import { AdminGate } from "@/features/admin/AdminGate";
 import { allText, itIsAccessibleLargest, newApi, press } from "../_support";
 import { adminMe } from "../admin-fixtures";
-import { emptyMfaWorld, mfaStatus } from "../fake-api/mfa";
-import { fakePasskey } from "../fake-api/mocks/passkey-impl";
 import { aliceMe } from "../fixtures";
 import { officeMe, withReceivesUpdates } from "../office-support";
 import { createFakeDevice, renderApp } from "../render";
 
-jest.mock("@/mfa/passkey/impl", () => require("../fake-api/mocks/passkey-impl"));
-beforeEach(() => fakePasskey.reset());
-
 const ADULT = "00000000-0000-4000-8000-0000000000a1";
 const ORG = <Text testID="org-page">Chargers</Text>;
 
-const gate = async (
-  me: ReturnType<typeof officeMe>,
-  status = mfaStatus({ factor: "passkey", fresh: true }),
-  answered = false,
-) => {
+const gate = async (me: ReturnType<typeof officeMe>, answered = false) => {
   const device = createFakeDevice();
   if (answered) device.secureStore.set(`${ADULT_KEYS.adminPushPromptAnswered}.${ADULT}`, "true");
-  const api = newApi({ me, mfa: { ...emptyMfaWorld(), status } });
+  const api = newApi({ me });
   const r = await renderApp(<AdminGate>{ORG}</AdminGate>, { api, device });
   return { r, api };
 };
 
 describe("[FR-009] the Admin gate's admin-updates prompt", () => {
-  it("a registrar or treasurer (receivesUpdates false) passes the check and goes straight to Admin", async () => {
+  it("a registrar or treasurer (receivesUpdates false) goes straight to Admin", async () => {
     const { r } = await gate(officeMe());
     expect(r.queryByTestId("admin-push-heading")).toBeNull();
     expect(r.queryByTestId("org-page")).not.toBeNull();
   });
 
-  it("first time: setup -> Face ID -> Admin, with no prompt in between", async () => {
-    const { r, api } = await gate(officeMe(), mfaStatus());
-    expect(r.queryByTestId("mfa-setup-heading")).not.toBeNull();
-    await press(r, "mfa-setup-passkey");
-    expect(r.queryByTestId("admin-push-heading")).toBeNull();
-    expect(r.queryByTestId("org-page")).not.toBeNull();
-    expect(api.callsTo("POST", "/v1/mfa/verify")).toHaveLength(1);
-  });
-
-  it("an admin (receivesUpdates) who has not answered is asked once, after the check", async () => {
+  it("an admin (receivesUpdates) who has not answered is asked once", async () => {
     const { r } = await gate(withReceivesUpdates(adminMe(1), true));
     expect(r.queryByTestId("admin-push-heading")).not.toBeNull();
     expect(r.queryByTestId("org-page")).toBeNull();
@@ -67,19 +49,9 @@ describe("[FR-009] the Admin gate's admin-updates prompt", () => {
   });
 
   it("the prompt is never asked of someone who already answered it", async () => {
-    const { r } = await gate(
-      withReceivesUpdates(adminMe(1), true),
-      mfaStatus({ factor: "passkey", fresh: true }),
-      true,
-    );
+    const { r } = await gate(withReceivesUpdates(adminMe(1), true), true);
     expect(r.queryByTestId("admin-push-heading")).toBeNull();
     expect(r.queryByTestId("org-page")).not.toBeNull();
-  });
-
-  it("the check is still asked of an office-staff member whose check is gone (002's rule, unchanged)", async () => {
-    const { r } = await gate(officeMe(), mfaStatus({ factor: "passkey" }));
-    expect(r.queryByTestId("mfa-check-heading")).not.toBeNull();
-    expect(r.queryByTestId("org-page")).toBeNull();
   });
 });
 

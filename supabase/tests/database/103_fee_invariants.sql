@@ -1,12 +1,12 @@
 -- 103_fee_invariants.sql  (013 T011, tests-first; FR-004, FR-006, FR-007, FR-012, FR-014, FR-017, SC-004, Principle I; data-model 013 §2.1-§2.3, §3.6, §7 row 103; tasks P42)
 -- The five fee tables: RLS on, no policy and no grant for any role; the columns; the keys (the composite FKs of card_payment and fee_mark reference the EXISTING
 -- season_registration_id_season_org_key: no second unique key, P42); every CHECK by its SQLSTATE (23514), uniqueness (23505), foreign keys (23503); the one standing
--- mark per registration (fee_mark_one_standing); season_fee goes with its season (cascade) while the audit entries stay; the two permission rows (area admin, MFA);
+-- mark per registration (fee_mark_one_standing); season_fee goes with its season (cascade) while the audit entries stay; the two permission rows (area admin);
 -- assert_role_definitions refusing fees.manage without fees.read and fees.read without season_setup.read (SM031); only org_admin holds either key.
 -- World: seed_all_009 + the fee world (tests.seed_fees_world(), helpers-013.sql): season_fee 2 (Chargers 15000, Mustangs 9000), org_stripe_account 1 (Chargers),
 -- card_payment 2 (R1 refunded, R2 paid), fee_mark 1 (R5), stripe_event 2. Fixtures for the control writes use Wimberley (no fee, no account) and R6, inside rolled-back blocks.
 begin;
-select plan(127);
+select plan(126);
 
 select tests.seed_fees_world();
 
@@ -28,9 +28,9 @@ begin
   execute 'set constraints all deferred';
   return v;
 end $f$;
-create function tests.dr103(p_key text, p_mfa boolean, p_scope text, p_perms text) returns text language sql as $f$
-  select format('select ops.define_role(%L, %L, %L, %L, %s, %L::app.role_scope, true, null, null, 50::smallint, %L::app.permission_key[])',
-                p_key, 'Label ' || p_key, 'Labels ' || p_key, 'Description of ' || p_key, p_mfa::text, p_scope, p_perms) $f$;
+create function tests.dr103(p_key text, p_scope text, p_perms text) returns text language sql as $f$
+  select format('select ops.define_role(%L, %L, %L, %L, %L::app.role_scope, true, null, null, 50::smallint, %L::app.permission_key[])',
+                p_key, 'Label ' || p_key, 'Labels ' || p_key, 'Description of ' || p_key, p_scope, p_perms) $f$;
 -- season_fee insert for Wimberley's 'Reg Fall' (it has no fee)
 create function tests.fee103(p_amount text, p_version text default '1') returns text language sql as $f$
   select format('insert into app.season_fee (season_id, organization_id, amount_cents, version, updated_by_adult_id) values (tests.season_id(''Wimberley'', ''Reg Fall''), tests.org_id(''Wimberley''), %s, %s, tests.uid(''pia''))', p_amount, p_version) $f$;
@@ -76,7 +76,7 @@ select is(tests.q($$select count(*) filter (where has_table_privilege(r.rolname,
                       cross join (values ('app.season_fee'::regclass), ('app.org_stripe_account'::regclass), ('app.card_payment'::regclass), ('app.fee_mark'::regclass), ('app.stripe_event'::regclass)) t(oid)
                       cross join (values ('DELETE'), ('TRUNCATE'), ('TRIGGER')) p(priv)$$), '0',
   '[SC-004] ... nor DELETE, TRUNCATE or TRIGGER');
-select is(tests.err_as('hal', format('select count(*) from app.%I', t)), '42501', '[SC-004, FR-015] hal (a fresh Chargers admin) cannot read app.' || t || ' directly: 42501')
+select is(tests.err_as('hal', format('select count(*) from app.%I', t)), '42501', '[SC-004, FR-015] hal (a Chargers admin) cannot read app.' || t || ' directly: 42501')
   from unnest(array['season_fee', 'org_stripe_account', 'card_payment', 'fee_mark', 'stripe_event']) t;
 select is(tests.err_as('hal', tests.fee103('15000')), '42501', '[SC-004] an admin cannot write season_fee directly: only app.set_season_fee does');
 select is(tests.err_as('api_service', tests.evt103()), '42501', '[FR-017] api_service cannot write stripe_event directly: only the six service functions do');
@@ -245,35 +245,34 @@ select is(tests.rb(tests.delsetup103() || $$; select tests.authenticate_as_adult
 -- ---------------------------------------------------------------------------------------------------------
 -- 6. The two permission rows and who holds them (FR-014, §2.1, §2.5)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.q($$select concat_ws('|', key, area, needs_mfa::text, description) from app.permission where key = 'fees.read'$$),
-  'fees.read|admin|true|See a season''s fee, whether Stripe is connected, and who has paid: each registration''s child name, division, status and date, and its payments.',
-  '[FR-014, §2.1] fees.read: admin area, needs the second step, its description');
-select is(tests.q($$select concat_ws('|', key, area, needs_mfa::text, description) from app.permission where key = 'fees.manage'$$),
-  'fees.manage|admin|true|Connect the organization to Stripe, set a season''s fee, and mark fees paid by cash or cheque or undo that.',
-  '[FR-014, §2.1] fees.manage: admin area, needs the second step, its description');
+select is(tests.q($$select concat_ws('|', key, area, description) from app.permission where key = 'fees.read'$$),
+  'fees.read|admin|See a season''s fee, whether Stripe is connected, and who has paid: each registration''s child name, division, status and date, and its payments.',
+  '[FR-014, §2.1] fees.read: admin area, its description');
+select is(tests.q($$select concat_ws('|', key, area, description) from app.permission where key = 'fees.manage'$$),
+  'fees.manage|admin|Connect the organization to Stripe, set a season''s fee, and mark fees paid by cash or cheque or undo that.',
+  '[FR-014, §2.1] fees.manage: admin area, its description');
 select is(tests.q($$select string_agg(e::text, ',' order by e) from (select e from unnest(enum_range(null::app.permission_key)) e offset 23) x$$), 'fees.read,fees.manage',
   '[§1] the two labels follow the 23 existing ones, in the order of PERMISSION_KEYS');
 select is(tests.qrows($$select role_key || ':' || permission_key::text from app.role_permission where permission_key::text in ('fees.read', 'fees.manage')$$),
   tests.srt('org_admin:fees.read', 'org_admin:fees.manage'), '[FR-014, §2.5, Assumptions] only org_admin holds either key: no coach, registrar, treasurer or league admin');
-select is(tests.q($$select count(*) from app.role_permission where role_key = 'org_admin'$$), '17', '[§2.5] the org admin holds seventeen permissions (the fifteen of 012 and the two fee keys)');
+select is(tests.q($$select count(*) from app.role_permission where role_key = 'org_admin'$$), '16', '[§2.5, 026] the org admin holds sixteen permissions (the fourteen of 012, once admin_mfa.manage is retired, and the two fee keys)');
 select is(tests.q($$select count(*) from app.role_position_permission where permission_key::text in ('fees.read', 'fees.manage')$$), '0', '[§2.2] no position grants a fee permission (admin-area keys are refused there: rule 011-1)');
-select is(tests.q($$select count(*) from audit.entry where action = 'role.changed' and actor_kind = 'operator' and organization_ids is null and after ->> 'key' = 'org_admin' and after -> 'permissions' ? 'fees.manage'$$), '1',
+select is(tests.q($$select count(*) from audit.entry where action = 'role.changed' and actor_kind = 'operator' and organization_ids is null and after ->> 'key' = 'org_admin' and after -> 'permissions' ? 'fees.manage' and not (before -> 'permissions' ? 'fees.manage')$$), '1',
   '[§2.5] migration 77 wrote one role.changed entry for the org admin that adds the fee keys');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 7. assert_role_definitions (data-model §2.2): fees.manage needs fees.read; fees.read needs season_setup.read (SM031 at commit)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.t103(tests.dr103('fee_a', true, 'org', '{fees.manage,season_setup.read}')), 'SM031', '[FR-014, §2.2] a role with fees.manage and no fees.read is refused (SM031)');
-select is(tests.t103(tests.dr103('fee_a', true, 'org', '{fees.manage,fees.read}')), 'SM031', '[FR-014, §2.2] fees.manage and fees.read without season_setup.read is refused (SM031)');
-select is(tests.t103(tests.dr103('fee_a', true, 'org', '{fees.read}')), 'SM031', '[FR-014, §2.2] fees.read alone, without season_setup.read, is refused (SM031: the fee routes check the season under RLS)');
-select is(tests.t103(tests.dr103('fee_a', true, 'org', '{fees.read,season_setup.read}')), 'none', '[§2.2] control: fees.read with season_setup.read is accepted');
-select is(tests.t103(tests.dr103('fee_a', true, 'org', '{fees.manage,fees.read,season_setup.read}')), 'none', '[§2.2] control: fees.manage with fees.read and season_setup.read is accepted');
-select is(tests.t103(tests.dr103('fee_a', false, 'org', '{fees.read,season_setup.read}')), 'SM031', '[FR-014, 002] a role holding a fee permission must need the second step (SM031)');
-select is(tests.t103(tests.dr103('fee_a', true, 'team', '{fees.read,season_setup.read}')), 'SM031', '[FR-014] a team-scoped role cannot hold an admin-area fee permission (SM031)');
-select is(tests.t103($$select ops.define_role(r.key, r.label, r.plural_label, r.description, r.needs_mfa, r.scope, r.invitable, r.head_label, r.assistant_label, r.sort_order,
+select is(tests.t103(tests.dr103('fee_a', 'org', '{fees.manage,season_setup.read}')), 'SM031', '[FR-014, §2.2] a role with fees.manage and no fees.read is refused (SM031)');
+select is(tests.t103(tests.dr103('fee_a', 'org', '{fees.manage,fees.read}')), 'SM031', '[FR-014, §2.2] fees.manage and fees.read without season_setup.read is refused (SM031)');
+select is(tests.t103(tests.dr103('fee_a', 'org', '{fees.read}')), 'SM031', '[FR-014, §2.2] fees.read alone, without season_setup.read, is refused (SM031: the fee routes check the season under RLS)');
+select is(tests.t103(tests.dr103('fee_a', 'org', '{fees.read,season_setup.read}')), 'none', '[§2.2] control: fees.read with season_setup.read is accepted');
+select is(tests.t103(tests.dr103('fee_a', 'org', '{fees.manage,fees.read,season_setup.read}')), 'none', '[§2.2] control: fees.manage with fees.read and season_setup.read is accepted');
+select is(tests.t103(tests.dr103('fee_a', 'team', '{fees.read,season_setup.read}')), 'SM031', '[FR-014] a team-scoped role cannot hold an admin-area fee permission (SM031)');
+select is(tests.t103($$select ops.define_role(r.key, r.label, r.plural_label, r.description, r.scope, r.invitable, r.head_label, r.assistant_label, r.sort_order,
                           array(select rp.permission_key from app.role_permission rp where rp.role_key = r.key and rp.permission_key <> 'fees.read')) from app.role r where r.key = 'org_admin'$$), 'SM031',
   '[§2.2] the org admin role itself cannot lose fees.read while it keeps fees.manage');
-select is(tests.t103($$select ops.define_role(r.key, r.label, r.plural_label, r.description, r.needs_mfa, r.scope, r.invitable, r.head_label, r.assistant_label, r.sort_order,
+select is(tests.t103($$select ops.define_role(r.key, r.label, r.plural_label, r.description, r.scope, r.invitable, r.head_label, r.assistant_label, r.sort_order,
                           array(select rp.permission_key from app.role_permission rp where rp.role_key = r.key and rp.permission_key not in ('fees.read', 'fees.manage'))) from app.role r where r.key = 'org_admin'$$), 'none',
   '[§2.2] control: dropping both fee keys together is accepted (the pair rule holds, nothing else depends on them)');
 

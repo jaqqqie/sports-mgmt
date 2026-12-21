@@ -38,7 +38,7 @@ import {
   scheduleWorld,
   soonSlot,
 } from "./_schedule-util.js";
-import { defineTestRole, enrollMfa, shiftIso } from "./_util.js";
+import { defineTestRole, shiftIso } from "./_util.js";
 import { createWorld } from "./setup.js";
 
 let w: World;
@@ -544,14 +544,12 @@ describe("[FR-013, SC-006] org activity", () => {
     const roleKey = await defineTestRole(w, {
       scope: "org",
       invitable: true,
-      needsMfa: true,
       label: "Auditor",
       pluralLabel: "Auditors",
       permissions: ["activity.read", "season_setup.read"],
     });
     const auditor = await w.signIn("sn-auditor");
     await addOfficeRole(sw, auditor, roleKey);
-    await enrollMfa(auditor);
     const seen = await orgActivity(auditor, sw.org.orgId);
     expect(seen.length).toBeGreaterThan(0); // the reader works: it sees season and staff lines
     expect(seen.filter((i) => i.action.startsWith("team_event."))).toEqual([]);
@@ -559,7 +557,6 @@ describe("[FR-013, SC-006] org activity", () => {
     // the registrar holds no activity.read at all: 404
     const priya = await w.signIn("sn-registrar");
     await addOfficeRole(sw, priya, "registrar");
-    await enrollMfa(priya);
     const res = await priya.get(`/v1/admin/orgs/${sw.org.orgId}/activity`, {
       query: { limit: 50 },
     });

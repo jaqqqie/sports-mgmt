@@ -16,7 +16,8 @@ export const DeletePushRegistrationQuery = z.object({
   optOut: z.enum(["true", "false"]).transform((v) => v === "true"),
 });
 
-export const ADMIN_PUSH_CONSENT_WORDING_VERSION = "push.admin_notices.v2";
+/** 026: v3 drops the second sign-in step from the wording; v2 consents stay valid (v2 named more). */
+export const ADMIN_PUSH_CONSENT_WORDING_VERSION = "push.admin_notices.v3";
 
 export const STAFF_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.v3";
 /** Asked on the invite acceptance screen (D19). */
@@ -36,7 +37,7 @@ export const SCHEDULE_PUSH_WORDINGS = [
 export const CHAT_PUSH_WORDINGS = {
   guardian_notices: ["push.guardian_notices.v2"],
   staff_notices: ["push.staff_notices.v3", "push.staff_notices.invite.v3"],
-  admin_notices: ["push.admin_notices.v2"],
+  admin_notices: ["push.admin_notices.v2", "push.admin_notices.v3"],
 } as const;
 
 /**
@@ -57,7 +58,8 @@ export const RecordConsentRequest = z.discriminatedUnion("purpose", [
     channel: z.literal("push"),
     purpose: z.literal("admin_notices"),
     granted: z.boolean(),
-    consentWordingVersion: z.literal(ADMIN_PUSH_CONSENT_WORDING_VERSION),
+    /** v3 (026) is current; v2 is still taken from app builds made before 026 (the database accepts both). */
+    consentWordingVersion: z.enum(["push.admin_notices.v2", ADMIN_PUSH_CONSENT_WORDING_VERSION]),
   }),
   z.object({
     installationId: Uuid,

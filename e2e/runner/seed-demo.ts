@@ -3,27 +3,24 @@
  *
  *   pnpm --filter @sm/e2e seed:demo [--reset] [--serve | --stop]
  *   pnpm --filter @sm/e2e seed:demo --serve-only      (the API only, on data seeded earlier)
- *   pnpm --filter @sm/e2e seed:demo --codes           (the current admin sign-in codes)
  *
  * Starts the local Supabase stack when it is down, builds and starts the API with the FAKE Stripe gateway, and builds
  * the "Boerne Youth Chargers" world through the public API, the same way the e2e plans do (harness.ts). `--reset` runs
  * `supabase db reset` first; without it the seed refuses when the demo accounts already exist. `--serve` keeps the API
  * running afterwards (the fake gateway lives in the API's memory, so only that process can take a demo card payment or
  * refund); `--stop` also stops the local stack. Everything is fake: addresses are `@example.com`, no real Stripe call.
- * The admins' authenticator secrets are saved to `.e2e/demo-totp.json` (ignored by git) for `--codes`.
  *
  * Hosted staging (docs/staging.md step 8): `seed:demo --target staging --yes [--real-admin a@x.com,b@x.com] [--real-parent c@x.com]`.
  * It writes the same world to the hosted Supabase project through the hosted API, from STAGING_* variables
  * (deploy/staging/seed.env.example). It never resets, never starts a stack, refuses without `--yes`, refuses addresses on this
  * machine, and refuses when the demo data is already there. The fake Stripe steps are skipped (staging runs Stripe test mode,
  * connected by an admin in the app). Each real adult becomes a guardian of Leo and Sofia; `--real-admin` adults are also org
- * co-admins with an authenticator setup key printed. Those addresses exist only on the command line, never in a file in the repo.
+ * co-admins. Those addresses exist only on the command line, never in a file in the repo.
  */
 import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { closeSync, mkdirSync, openSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { totpCode } from "@sm/test-authenticator";
 import { Harness, type Persona, rand, type StackEnv } from "./harness.ts";
 import { addDays } from "./plans-004.ts";
 import { dobForAge, registerAs } from "./plans-009.ts";
@@ -31,7 +28,6 @@ import { payByCard } from "./plans-013.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url)).replace(/\/$/, "");
 const CACHE = process.env.E2E_CACHE ?? join(ROOT, ".e2e");
-let TOTP_FILE = join(CACHE, "demo-totp.json");
 const API_PORT = Number(process.env.DEMO_API_PORT ?? 8787);
 let API_BASE = `http://127.0.0.1:${API_PORT}`;
 const LINKS_HOST = "links.example.invalid";
@@ -149,9 +145,6 @@ async function startApi(stack: StackEnv): Promise<ChildProcess> {
       SUPABASE_URL: stack.apiUrl,
       SUPABASE_SECRET_KEY: stack.secretKey,
       SUPABASE_PUBLISHABLE_KEY: stack.publishableKey,
-      WEBAUTHN_RP_ID: LINKS_HOST,
-      WEBAUTHN_RP_ORIGINS: `https://${LINKS_HOST}`,
-      MFA_TOTP_ISSUER: "Sports app (demo)",
       LINKS_HOST,
       APP_SCHEME: "sportsmgmt",
       APP_DISPLAY_NAME: "Sports",
@@ -195,28 +188,6 @@ interface Row {
   sees: string;
 }
 
-/** A software-less second step: authenticator-app (TOTP) enrolment through the API, as the phone's setup screen does. */
-async function enrollTotp(p: Persona): Promise<string> {
-  const e = await p.post<{
-    kind: string;
-    factorId: string;
-    challengeId: string;
-    totp: { secret: string };
-  }>("/v1/mfa/enroll", { kind: "totp" });
-  check(e.status === 200 && e.body.kind === "totp", `totp enrol answered ${e.status}`);
-  // A code is valid for its 30 s step: never use one in the last 4 s of it.
-  const toNext = 30000 - (Date.now() % 30000);
-  if (toNext < 4000) await sleep(toNext + 200);
-  const v = await p.post<{ session: { accessToken: string } }>("/v1/mfa/verify", {
-    factorId: e.body.factorId,
-    challengeId: e.body.challengeId,
-    code: totpCode(e.body.totp.secret),
-  });
-  check(v.status === 200, `totp verify answered ${v.status}`);
-  p.token = v.body.session.accessToken;
-  return e.body.totp.secret;
-}
-
 interface RealAdult {
   email: string;
   first: string;
@@ -243,12 +214,8 @@ function realAdult(spec: string, fallbackLast: string): RealAdult {
   return { email: lower, first: chunk[0]?.toUpperCase() + chunk.slice(1), last: fallbackLast };
 }
 
-async function seed(
-  h: Harness,
-  opts: SeedOptions,
-): Promise<{ rows: Row[]; secrets: Record<string, string> }> {
+async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
   const rows: Row[] = [];
-  const secrets: Record<string, string> = {};
   const add = (p: Persona, role: string, sees: string) =>
     rows.push({ who: `${p.firstName} ${p.lastName}`, email: p.email, role, sees });
 
@@ -268,14 +235,9 @@ async function seed(
   say("creating the organization, admins and coaches ...");
   const league = await h.createLeague("Hill Country Youth Football League");
   const orgId = await h.createOrg(league, "Boerne Youth Chargers");
-  const dana = await h.firstAdmin(orgId, mail("dana", "whitfield"), name("Dana", "Whitfield"), {
-    mfa: false,
-    rpId: LINKS_HOST,
-  });
-  secrets.dana = await enrollTotp(dana);
+  const dana = await h.firstAdmin(orgId, mail("dana", "whitfield"), name("Dana", "Whitfield"));
   const marcus = await h.adult(mail("marcus", "reyes"), name("Marcus", "Reyes"));
   await h.addCoAdmin(orgId, dana, marcus);
-  secrets.marcus = await enrollTotp(marcus);
 
   say("creating the season, divisions and teams ...");
   const season = await h.createSeason(dana, orgId, {
@@ -474,14 +436,11 @@ async function seed(
     await h.addGuardian(priya, kids.Sofia as string, p, "parent");
     if (admin) {
       await h.addCoAdmin(orgId, dana, p);
-      secrets[who.email] = await enrollTotp(p);
     }
     add(
       p,
       admin ? "Org admin (co-admin) and parent" : "Parent (second guardian)",
-      admin
-        ? "Admin tab like Dana; also Leo and Sofia. Asked for an authenticator code after the email code"
-        : "Leo and Sofia, same access as Priya",
+      admin ? "Admin tab like Dana; also Leo and Sofia" : "Leo and Sofia, same access as Priya",
     );
   }
 
@@ -513,19 +472,10 @@ async function seed(
   );
   add(rosa, "Parent", "Mia (registered, no team yet, Paid by cash) and Diego (not registered yet)");
   say(`seeded ${SEASON}: registration closes ${closeDate}, fee $${FEE_CENTS / 100}`);
-  return { rows, secrets };
+  return { rows };
 }
 
 // ---------- output ----------
-
-function printCodes(): void {
-  if (!existsSync(TOTP_FILE)) fail("no saved authenticator secrets: run the seed first");
-  const secrets = JSON.parse(readFileSync(TOTP_FILE, "utf8")) as Record<string, string>;
-  for (const [who, secret] of Object.entries(secrets)) {
-    const left = 30 - Math.floor((Date.now() / 1000) % 30);
-    say(`${who}: ${totpCode(secret)}  (valid for about ${left} s)`);
-  }
-}
 
 /** The hosted stack the seed may write to (`--target staging --yes`): everything comes from the environment, nothing is started or reset. */
 function stagingStack(): StackEnv {
@@ -545,7 +495,6 @@ function stagingStack(): StackEnv {
         "a STAGING_* value points at this machine; --target staging is for the hosted stack only",
       );
   if (!API_BASE.startsWith("https://")) fail("STAGING_API_BASE_URL must be an https address");
-  TOTP_FILE = join(CACHE, "demo-totp-staging.json");
   return stack;
 }
 
@@ -557,12 +506,11 @@ async function main(): Promise<void> {
   if (staging) {
     for (const f of ["reset", "serve", "serve-only", "stop"])
       if (flag(f)) fail(`--${f} is for the local stack only and is refused with --target staging`);
-    stagingStack(); // validates the environment; also points TOTP_FILE at the staging file
+    stagingStack(); // validates the environment
   } else if (listOpt("real-admin").length + listOpt("real-parent").length > 0)
     fail(
       "--real-admin and --real-parent need --target staging (the local seed uses fake addresses only)",
     );
-  if (flag("codes")) return printCodes();
   const realAdmins = listOpt("real-admin").map((s) => realAdult(s, "Admin"));
   const realParents = listOpt("real-parent").map((s) => realAdult(s, "Parent"));
   if (staging) return seedStaging({ staging, realAdmins, realParents });
@@ -603,18 +551,11 @@ async function main(): Promise<void> {
   } finally {
     await h.close();
   }
-  mkdirSync(dirname(TOTP_FILE), { recursive: true });
-  writeFileSync(TOTP_FILE, JSON.stringify(result.secrets, null, 2));
 
   say("\nWho to sign in as (every address is fake; all codes arrive in Mailpit)\n");
   for (const r of result.rows)
     say(`${r.who.padEnd(16)} ${r.email.padEnd(30)} ${r.role}\n${"".padEnd(17)}${r.sees}`);
   say(`\nMailpit (the email sign-in code): ${stack.mailpitUrl}`);
-  say("Admins (Dana, Marcus) are asked for an authenticator code after the email code.");
-  for (const [who, secret] of Object.entries(result.secrets))
-    say(
-      `  ${who} authenticator setup key: ${secret}  (add it as a time-based key; or run seed:demo --codes)`,
-    );
   say("\nApp build settings for the dev app (local values):");
   say(`  EXPO_PUBLIC_API_BASE_URL=${API_BASE}`);
   say(`  EXPO_PUBLIC_SUPABASE_URL=${stack.apiUrl}`);
@@ -666,19 +607,12 @@ async function seedStaging(opts: SeedOptions): Promise<void> {
   } finally {
     await h.close();
   }
-  mkdirSync(dirname(TOTP_FILE), { recursive: true });
-  writeFileSync(TOTP_FILE, JSON.stringify(result.secrets, null, 2));
 
   say(
     "\nWho to sign in as. The @example.com people are fake (no email arrives); the real addresses get the code by email.\n",
   );
   for (const r of result.rows)
     say(`${r.who.padEnd(16)} ${r.email.padEnd(30)} ${r.role}\n${"".padEnd(17)}${r.sees}`);
-  say(
-    "\nAdmins are asked for an authenticator code after the email code. Add each setup key as a time-based key:",
-  );
-  for (const [who, secret] of Object.entries(result.secrets)) say(`  ${who}: ${secret}`);
-  say("Later codes for the fake admins: pnpm --filter @sm/e2e seed:demo --target staging --codes");
 }
 
 main().then(

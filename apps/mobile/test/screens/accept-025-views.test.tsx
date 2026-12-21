@@ -1,7 +1,7 @@
 /**
  * 025 (specs/025-invite-accept-no-approval, contracts/api.md §9.2 and §9.3): the new views of the two accept screens, from the
  * contract and not from the code: "wrong address" (FR-004), "no email" (FR-006), the Joined view of a staff accept whose head place
- * was taken or whose team was archived (FR-010), the second-step line without a confirmation, and "Sign out and use another email".
+ * was taken or whose team was archived (FR-010), and "Sign out and use another email".
  * Each view runs `expectAccessible` in light and dark, on the phone and the iPad, and at the largest text size.
  * Needs of the fake API (contracts §4): `world.lookups[token]` and `admin.lookups[token]` take the states `wrong_address` and
  * `no_email`; `admin.acceptAnswer` takes the `staff` answer with `headTaken` / `noTeam`; the accept and decline routes answer
@@ -173,7 +173,7 @@ const coAdmin = {
 } as const;
 const coach = {
   ...coAdmin,
-  role: { key: "coach", label: "Coach", needsMfa: false, isAdmin: false },
+  role: { key: "coach", label: "Coach", isAdmin: false },
   team: { name: "3rd–4th White", seasonName: "Fall 2027", positionLabel: "Head coach" },
 } as const;
 const registrar = {
@@ -182,7 +182,6 @@ const registrar = {
     key: "registrar",
     label: "Registrar",
     description: "Handles sign-ups",
-    needsMfa: true,
     isAdmin: false,
     scope: "org",
   },
@@ -193,7 +192,7 @@ const leagueInvite = {
   inviteId: AID.invite2,
   inviter: { kind: "operator" },
   leagueName: "HCYFL",
-  role: { label: "League admin", description: "Runs the league", needsMfa: true },
+  role: { label: "League admin", description: "Runs the league" },
 } as const;
 
 const orgWorld = (lookup: unknown, acceptAnswer?: AdminInviteAcceptResponse) =>
@@ -344,36 +343,7 @@ describe("[FR-010, contracts §9.3] org accept: the Joined view", () => {
   });
 });
 
-describe("[contracts §9.3] the second-step line no longer mentions a confirmation", () => {
-  it("an admin role that needs the step says it is set up next, before anything shows", async () => {
-    const r = await openOrg({
-      ...coAdmin,
-      role: {
-        key: "org_admin",
-        label: "Admin",
-        description: "",
-        needsMfa: true,
-        isAdmin: true,
-        scope: "org",
-      },
-    });
-    expect(textOf(r.byTestId("admin-accept-mfa-line"))).toBe(
-      "You set up a second sign-in step next, with Face ID or an authenticator app, before you see anything.",
-    );
-  });
-
-  it("an org-wide role that needs it says it is set up on this phone right after Accept", async () => {
-    const r = await openOrg(registrar);
-    expect(textOf(r.byTestId("admin-accept-mfa-line"))).toBe(
-      "This role needs a second sign-in step. You’ll set it up on this phone right after you accept.",
-    );
-  });
-
-  it("a role that needs none says so", async () => {
-    const r = await openOrg(coach);
-    expect(textOf(r.byTestId("admin-accept-mfa-line"))).toBe("No second sign-in step is needed.");
-  });
-
+describe("[contracts §9.3] no invitation mentions a confirmation", () => {
   it("no invitation view says confirm, waiting or approve, and none offers a waiting state", async () => {
     for (const lookup of [coAdmin, coach, registrar, leagueInvite]) {
       const r = await openOrg(lookup);

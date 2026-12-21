@@ -16,7 +16,6 @@ import { retryTransient } from "@/features/common/errors";
 import { registrationApi } from "@/features/registration/registrationApi";
 import { seasonsApi } from "@/features/seasons/seasonsApi";
 import { staffApi } from "@/features/staff/staffApi";
-import { mfaApi } from "@/mfa/client";
 import type { SearchSource } from "./searchResults";
 import type { OrgReads } from "./todoRows";
 
@@ -36,37 +35,24 @@ export type ManageOrg = {
 
 /**
  * What the Manage root reads (020 plan "Contracts"): only today's reads, with today's query keys, so the pages its rows open are
- * already cached. Admin reads are made only while the adult's two-step check is fresh (`GET /v1/mfa`, D3): before that they would
- * answer `403 mfa_required`, and a coach's root must never ask for the check. Registrations are read only once search is used (D4).
+ * already cached. Admin reads are made only for an adult who holds an admin role. Registrations are read only once search is used (D4).
  */
 export function useManageData({ searchOn }: { searchOn: boolean }) {
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: queryKeys.me, queryFn: api.me, retry: retryTransient });
   const isCoach = (me.data?.teams.count ?? 0) > 0;
   const isAdmin = (me.data?.admin.orgCount ?? 0) + (me.data?.admin.leagueCount ?? 0) > 0;
-  // The check as this phone last read it (an admin-only root is behind `AdminGate`, which reads it; a coach's root never asks for it,
-  // so it reads nothing here: the admin parts show once any gate this session has seen a fresh check, D3).
-  const mfa = useQuery({
-    queryKey: queryKeys.mfa,
-    queryFn: mfaApi.status,
-    enabled: false,
-    retry: retryTransient,
-  });
-  // The same rule as `AdminGate` (`gateStateFor`): the server's `check.fresh`, not the phone's clock, so an admin-only root behind an open
-  // gate never falls back to the row. When the check runs out, a root read answers `403 mfa_required` and the status is read again.
-  const fresh = isAdmin && mfa.data?.factor != null && mfa.data.check.fresh;
-
-  const orgs = useAdminOrgs({ enabled: fresh });
-  const leagues = useAdminLeagues({ enabled: fresh });
-  const orgList = fresh ? [...(orgs.data?.orgs ?? [])].sort(byName) : [];
-  const leagueList = fresh ? [...(leagues.data?.leagues ?? [])].sort(byName) : [];
+  const orgs = useAdminOrgs({ enabled: isAdmin });
+  const leagues = useAdminLeagues({ enabled: isAdmin });
+  const orgList = isAdmin ? [...(orgs.data?.orgs ?? [])].sort(byName) : [];
+  const leagueList = isAdmin ? [...(leagues.data?.leagues ?? [])].sort(byName) : [];
   const has = (o: OrgSummary, p: OrgSummary["permissions"][number]) => o.permissions.includes(p);
 
   const details = useQueries({
     queries: orgList.map((o) => ({
       queryKey: queryKeys.org(o.id),
       queryFn: () => adminApi.org(o.id),
-      enabled: fresh,
+      enabled: isAdmin,
       retry: retryTransient,
     })),
   });
@@ -75,7 +61,7 @@ export function useManageData({ searchOn }: { searchOn: boolean }) {
     queries: staffOrgs.map((o) => ({
       queryKey: queryKeys.staff(o.id),
       queryFn: () => staffApi.page(o.id),
-      enabled: fresh,
+      enabled: isAdmin,
       retry: retryTransient,
     })),
   });
@@ -88,7 +74,7 @@ export function useManageData({ searchOn }: { searchOn: boolean }) {
     queries: seasonKeys.map((k) => ({
       queryKey: queryKeys.season(k.orgId, k.seasonId),
       queryFn: () => seasonsApi.season(k.orgId, k.seasonId),
-      enabled: fresh,
+      enabled: isAdmin,
       retry: retryTransient,
     })),
   });
@@ -100,12 +86,12 @@ export function useManageData({ searchOn }: { searchOn: boolean }) {
     queries: registrationKeys.map((k) => ({
       queryKey: queryKeys.seasonRegistrations(k.orgId, k.seasonId),
       queryFn: () => registrationApi.list(k.orgId, k.seasonId),
-      enabled: fresh && searchOn,
+      enabled: searchOn,
       retry: retryTransient,
     })),
   });
 
-  // What a failed admin read means beyond its own box (002): `403 mfa_required` asks for the check again; a 404 on an org's own read
+  // What a failed admin read means beyond its own box (002): a 404 on an org's own read
   // is "no longer an admin" (today's handling). Never `handleSeasonGone`: a season deleted elsewhere just drops out of To do.
   const errors = [...details, ...staffPages, ...seasons, ...registrations].map((q) => q.error);
   const errorKey = errors.map((e) => (e ? "x" : "-")).join("");
@@ -115,11 +101,6 @@ export function useManageData({ searchOn }: { searchOn: boolean }) {
   useEffect(() => {
     if (errorKey === "") return;
     const now = latest.current;
-    // The check ran out: read it again, so the root falls back to the "Organizations and leagues" row (the gates refetch it too).
-    if (now.errors.some((e) => isApiError(e) && e.code === "mfa_required"))
-      void queryClient
-        .fetchQuery({ queryKey: queryKeys.mfa, queryFn: mfaApi.status, staleTime: 0 })
-        .catch(() => undefined);
     now.details.forEach((d, i) => {
       const org = now.orgList[i];
       if (org && isApiError(d.error) && d.error.status === 404) handleOrgGone(queryClient, org.id);
@@ -152,7 +133,7 @@ export function useManageData({ searchOn }: { searchOn: boolean }) {
         : [];
     }),
   };
-  const listsPending = fresh && (orgs.isPending || leagues.isPending);
+  const listsPending = isAdmin && (orgs.isPending || leagues.isPending);
   const todoPending =
     listsPending ||
     details.some((d) => d.isPending) ||
@@ -169,7 +150,6 @@ export function useManageData({ searchOn }: { searchOn: boolean }) {
     me,
     isCoach,
     isAdmin,
-    fresh,
     orgs,
     leagues,
     orgList,
@@ -185,7 +165,7 @@ export function useManageData({ searchOn }: { searchOn: boolean }) {
       for (const q of todoFailed) void q.refetch();
     },
     refetchAll: () => {
-      if (!fresh) return;
+      if (!isAdmin) return;
       void orgs.refetch();
       void leagues.refetch();
       for (const q of [...details, ...staffPages, ...seasons]) void q.refetch();

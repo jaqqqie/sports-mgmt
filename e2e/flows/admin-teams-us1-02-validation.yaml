@@ -5,8 +5,8 @@ tags: [teams]
 # Covers: [US1-4] on Add a team an empty name ("Enter a team name."), 41 characters ("Use 40 characters or fewer.") and a name another team of the season
 #   already has, ignoring case, in the same division or another, archived included ("Another team in this season is called ...") each show next to the field and save
 #   nothing; Cancel with text typed asks "Discard this team?"; Keep editing stays, Discard returns to the division page.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Fall 2027 (harness) has the four HCYFL divisions; 5th has 5th Navy; 3rd-4th has an archived 3rd-4th Gold (and the active 3rd-4th Navy and 3rd-4th White).
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

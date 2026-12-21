@@ -4,8 +4,8 @@ tags: [a11y, teams]
 ---
 # Covers: [SC-007] / Principle XI: the teams screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE).
 #   Screenshots are kept in the run's debug output for the manual contrast / clipping look. The recorded VoiceOver pass stays release blocker 17 (c).
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Fall 2027 (harness) has the four HCYFL divisions; 3rd-4th has Navy, Gold and White and an archived 3rd-4th Old; the 5th has 5th Navy and 5th Gold.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

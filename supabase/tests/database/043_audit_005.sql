@@ -5,7 +5,7 @@
 -- The world is tests.seed_world_or_diag() (data-model 005 §9): the seed is built only through the commands, so its own entries are checked first.
 -- Source: data-model 005 §3.3, §3.4, §6.2, §9; spec FR-010, FR-011, SC-005.
 begin;
-select plan(50);
+select plan(49);
 
 select tests.seed_world_or_diag();
 
@@ -119,7 +119,6 @@ select is(tests.err_as('hal', tests.ut('au5:t1', 1, '''{"name":"Stale"}''')), 'S
 select is(tests.err_as('hal', tests.ut('au5:t1', 4, '''{"name":"K–2nd Navy"}''')), 'SM024', '[FR-001] a taken name is refused: SM024');
 select is(tests.err_as('hal', tests.ut('au5:t1', 4, '''{"colour":"red"}''')), 'SM009', '[FR-001] an invalid patch is refused: SM009');
 select is(tests.err_as('olga', tests.at('au5:x1', tests.dv('K–2nd'), 'Olga Team')), 'SM001', '[FR-009] a non-admin is refused: SM001');
-select is(tests.err_as('hal_nocheck', tests.at('au5:x2', tests.dv('K–2nd'), 'Nocheck Team')), 'SM016', '[FR-009] an admin without a fresh check is refused: SM016');
 select is(tests.err_as('hal', tests.at('au5:x3', 'tests.division_id(''Mustangs'', ''Fall 2027'', ''8U'')', 'Foreign Team')), 'SM023',
   '[SC-004] adding to another org''s division is refused: SM023');
 select is(tests.err_as('hal', format('select app.remove_division(tests.org_id(''Chargers''), %s, 1)', tests.dv('K–2nd'))), 'SM029',
@@ -215,14 +214,14 @@ select is(tests.payload_is('team.deleted', 'au5:t1', 'before', $$jsonb_build_obj
   '[§3.4, Principle IV] team.deleted: before keeps every field (the row is gone; 006 adds endedStaffCount), after is null');
 
 -- ---------------------------------------------------------------------------------------------------------
--- 5. Who can read the entries (002's audit policy, unchanged): fresh admins of the org only
+-- 5. Who can read the entries (002's audit policy, unchanged): admins of the org only
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q_as('hal', $$select count(*) from audit.entry where team_id = tests.uid('au5:t1')$$), '7',
   '[FR-010, SC-005] hal reads the seven entries of the audit team: added, updated x3, archived, restored, deleted');
-select is(tests.q_as('hal_stale', $$select count(*) from audit.entry where team_id = tests.uid('au5:t1')$$) || '/'
+select is(tests.q_as('kim', $$select count(*) from audit.entry where team_id = tests.uid('au5:t1')$$) || '/'
           || tests.q_as('dana', $$select count(*) from audit.entry where team_id = tests.uid('au5:t1')$$) || '/'
           || tests.q_as('alice', $$select count(*) from audit.entry where team_id = tests.uid('au5:t1')$$), '0/0/0',
-  '[FR-009, SC-004] without a fresh check, from another org, or as a guardian: none of those entries is readable');
+  '[FR-009, SC-004] as a removed admin, from another org, or as a guardian: none of those entries is readable');
 
 select * from finish();
 rollback;

@@ -7,7 +7,7 @@
 -- World: seed_all_010 (helpers-010.sql). Hand counts (helpers-010.sql header): team_spot rows Chargers 3 (C1 Navy, C4 Navy ended, C4 Gold), Wimberley 1,
 -- Mustangs 1. my_team_roster: Navy = C1 only (C4 moved to Gold), Gold = C4 only.
 begin;
-select plan(224);
+select plan(218);
 
 select tests.seed_all_010();
 
@@ -27,7 +27,7 @@ select is(tests.q($$select count(*) from app.team_spot$$), '5', 'premise: the 01
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.matrix_check(v.p, 'app.team_spot', 'SELECT', v.e), v.e, format('[FR-014, SC-005] %s reads %s team_spot rows', v.p, v.e))
   from (values ('hal', '3'), ('ida', '3'), ('dana', '1'), ('pia', '1'),
-               ('hal_stale', '0'), ('hal_nocheck', '0'), ('jon', '0'), ('kim', '0'), ('lee', '0'), ('mia', '0'),
+               ('jon', '1'), ('kim', '0'), ('lee', '0'), ('mia', '0'),
                ('alice', '0'), ('bob', '0'), ('gus', '0'), ('evan', '0'), ('fay', '0'), ('olga', '0'), ('nina', '0'), ('alice_revoked', '0'),
                ('luis', '0'), ('kendra', '0'), ('ray', '0'), ('cody', '0'), ('rex', '0'), ('priya', '0'), ('tom', '0'), ('carla', '0'),
                ('anon', '42501'), ('service_role', '42501'), ('sm_operator', '42501'), ('api_service', '42501')) v(p, e)
@@ -64,7 +64,7 @@ select is(tests.err_as('ray', $$select * from app.my_team_roster(tests.tm('Navy'
 select is(tests.q_as(v.p, $$select count(*) from app.my_team_roster(tests.tm('Navy'))$$), v.e, format('[FR-010, FR-014, SC-005] %s: %s from Navy', v.p, v.e))
   from (values ('luis', '1'), ('kendra', '1'), ('ray', 'ERROR:SM001'), ('ida', 'ERROR:SM001'), ('cody', 'ERROR:SM001'), ('rex', 'ERROR:SM001'), ('priya', 'ERROR:SM001'), ('tom', 'ERROR:SM001'),
                ('carla', 'ERROR:SM001'), ('olga', 'ERROR:SM001'), ('hal', 'ERROR:SM001'), ('dana', 'ERROR:SM001'), ('pia', 'ERROR:SM001'), ('alice', 'ERROR:SM001'), ('bob', 'ERROR:SM001'),
-               ('gus', 'ERROR:SM001'), ('evan', 'ERROR:SM001'), ('fay', 'ERROR:SM001'), ('jon', 'ERROR:SM001'), ('hal_stale', 'ERROR:SM001'))
+               ('gus', 'ERROR:SM001'), ('evan', 'ERROR:SM001'), ('fay', 'ERROR:SM001'), ('jon', 'ERROR:SM001'))
        v(p, e)
  order by v.p;
 select is(tests.err_as('hal', $$select * from app.my_team_roster(tests.tm('Navy'))$$) || '/' || tests.err_as('hal', $$select * from app.my_team_roster(tests.tm('Gold'))$$), 'SM001/SM001',
@@ -106,7 +106,7 @@ select is(tests.q_as('alice', $$select (select string_agg(a ->> 'firstName', ','
 select is(tests.q_as('alice', $$select team_staff::text from app.my_child_registrations(tests.child_id('C1')) where org_name = 'Wimberley'$$), '[]',
   '[FR-013] a team with no coach: an empty list, not null (null means no team)');
 select is(tests.q_as('alice', $$select coalesce(string_agg(distinct k, ',' order by k), 'none') from app.my_child_registrations(tests.child_id('C1')) r, jsonb_array_elements(r.team_staff) a, jsonb_object_keys(a) k$$),
-  'firstName,isHead,lastName,roleLabel,rolePluralLabel', '[FR-013, Principle II] a coach entry holds exactly those five keys: no adult id, no phone, no email, no MFA state, no role key');
+  'firstName,isHead,lastName,roleLabel,rolePluralLabel', '[FR-013, Principle II] a coach entry holds exactly those five keys: no adult id, no phone, no email, no role key');
 select is(tests.q_as('alice', $$select count(*) from app.my_child_registrations(tests.child_id('C1')) r where r.team_staff::text ~* '(\+1|@|phone|email|contact|adult|key)'$$), '0',
   '[FR-013] the staff text contains no phone, email, contact or id');
 select is(tests.q_as('alice', $$select count(*) from app.my_child_registrations(tests.child_id('C1')) r where r.team_staff::text ~* 'Hal|Dawson|Ray'$$), '0',
@@ -136,7 +136,6 @@ select is(tests.err_as(v.p, tests.set_team_sql(v.o, tests.rid(v.r), tests.tm(v.t
                ('ray', 'Chargers', 'C1', 'Gold', 'SM001'), ('priya', 'Chargers', 'C1', 'Gold', 'SM001'), ('tom', 'Chargers', 'C1', 'Gold', 'SM001'), ('carla', 'Chargers', 'C1', 'Gold', 'SM001'),
                ('olga', 'Chargers', 'C1', 'Gold', 'SM001'), ('gus', 'Chargers', 'C1', 'Gold', 'SM001'), ('rex', 'Chargers', 'C1', 'Gold', 'SM001'),
                ('dana', 'Chargers', 'C1', 'Gold', 'SM001'), ('pia', 'Chargers', 'C1', 'Gold', 'SM001'), ('jon', 'Chargers', 'C1', 'Gold', 'SM001'),
-               ('hal_stale', 'Chargers', 'C1', 'Gold', 'SM016'), ('hal_nocheck', 'Chargers', 'C1', 'Gold', 'SM016'),
                ('hal', 'Mustangs', 'M3', 'Reg8U', 'SM001'), ('hal', 'Wimberley', 'W1', 'Wim', 'SM001'))
        v(p, o, r, t, e)
  order by v.p, v.o;
@@ -147,8 +146,6 @@ select is(tests.err_detail_as('hal', tests.set_team_sql('Chargers', tests.rid('C
 select is(tests.err_as(p, tests.add_sql('Chargers', tests.tm('Gold'), '[]'::jsonb)) || '/' || tests.err_as(p, tests.add_sql('Chargers', tests.tm('Gold'), tests.items(tests.rid('C1')))), 'SM001/SM001',
   format('[FR-010, FR-014] add_registrations_to_team: %s is refused before the items are even looked at (SM001 for empty and for valid items)', p))
   from unnest(array['alice', 'luis', 'ray', 'priya', 'tom', 'carla', 'dana', 'pia', 'gus', 'olga']) p order by p;
-select is(tests.err_as('hal_stale', tests.add_sql('Chargers', tests.tm('Gold'), tests.items(tests.rid('C1')))) || '/' || tests.err_as('hal_nocheck', tests.add_sql('Chargers', tests.tm('Gold'), tests.items(tests.rid('C1')))),
-  'SM016/SM016', '[FR-010, 002] rosters.manage needs the MFA check: an admin without a fresh one is refused (SM016)');
 select is(tests.err_detail_as('hal', tests.add_sql('Chargers', tests.tm('Wim'), tests.items(tests.rid('C1')))) || '/' || tests.err_detail_as('hal', tests.add_sql('Chargers', tests.tm('Reg8U'), tests.items(tests.rid('C1')))),
   'SM023:teamId/SM023:teamId', '[Principle I] add_registrations_to_team with another org''s team: SM023 teamId (a team of another org looks like a missing one)');
 select is(tests.err_as('hal', tests.add_sql('Chargers', tests.tm('Gold'), jsonb_build_array(jsonb_build_object('registrationId', tests.rid('M3'), 'expectedVersion', tests.reg_version(tests.rid('M3')))))), 'SM023',
@@ -189,12 +186,12 @@ create function tests.hash085() returns text language sql security definer set s
   select md5(coalesce((select string_agg(schemaname || '.' || tablename || '.' || policyname || ':' || coalesce(qual, '') || ':' || coalesce(with_check, ''), '|' order by schemaname, tablename, policyname) from pg_policies where schemaname in ('app', 'audit')), '')
           || coalesce((select string_agg(n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || '):' || p.prosrc, '|' order by n.nspname, p.proname, pg_get_function_identity_arguments(p.oid))
                          from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('app', 'authz')), '')) $f$;
--- olga becomes the holder of a role defined later: org-wide (needs the second step) or team-scoped (no second step)
+-- olga becomes the holder of a role defined later: org-wide or team-scoped
 create function tests.orgrole085(p_perms text) returns text language sql as $f$
-  select format($q$select ops.define_role('ros085', 'Roster helper', 'Roster helpers', 'Puts children on teams.', true, 'org'::app.role_scope, true, null, null, 60::smallint, %L::app.permission_key[]);
-                   select tests.add_staff('Chargers', 'hal', 'olga', 'ros085', null, null, 'ros085'); select tests.enroll_mfa('olga'); select tests.pass_mfa('olga')$q$, p_perms) $f$;
+  select format($q$select ops.define_role('ros085', 'Roster helper', 'Roster helpers', 'Puts children on teams.', 'org'::app.role_scope, true, null, null, 60::smallint, %L::app.permission_key[]);
+                   select tests.add_staff('Chargers', 'hal', 'olga', 'ros085', null, null, 'ros085')$q$, p_perms) $f$;
 create function tests.teamrole085(p_perms text) returns text language sql as $f$
-  select format($q$select ops.define_role('tros085', 'Team helper', 'Team helpers', 'Sees the team and its roster.', false, 'team'::app.role_scope, true, null, null, 61::smallint, %L::app.permission_key[]);
+  select format($q$select ops.define_role('tros085', 'Team helper', 'Team helpers', 'Sees the team and its roster.', 'team'::app.role_scope, true, null, null, 61::smallint, %L::app.permission_key[]);
                    select tests.add_staff('Chargers', 'hal', 'olga', 'tros085', tests.tm('Navy'), null, 'tros085')$q$, p_perms) $f$;
 select is(tests.rb(tests.orgrole085('{season_setup.read,registrations.read,rosters.manage}'), format('tests.err_as(%L, %L)', 'olga', tests.set_team_sql('Chargers', tests.rid('C3'), tests.tm('5thNavy')))), 'none',
   '[FR-010, ADR 0015, 039] a role defined later with season_setup.read + registrations.read + rosters.manage puts a child on a team: no policy or function was changed to allow it');

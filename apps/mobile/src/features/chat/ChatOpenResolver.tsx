@@ -21,8 +21,7 @@ const useStyles = makeStyles((t) => ({
 
 /**
  * A chat push opens here (`push/handlers.ts` pushes `/(tabs)/chat/open/[postId]`, research F11): ask which room the post is in, then REPLACE
- * this screen with the room at that post, so Back lands on the Chat root and never on this page. The answer holds only a team id, also for an
- * admin whose second step is stale (the room then shows `ChatMfaNeeded`). A 404 is lost access: the sentence is announced and the stack goes
+ * this screen with the room at that post, so Back lands on the Chat root and never on this page. The answer holds only a team id. A 404 is lost access: the sentence is announced and the stack goes
  * to the Chat root (`dismissTo`, not a push: the stack is `[chat]`, never `[chat, chat]`). Shows only a spinner until then, nothing of the room.
  */
 export function ChatOpenResolver({ postId }: { postId: string }) {

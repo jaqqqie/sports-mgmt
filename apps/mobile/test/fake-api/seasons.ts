@@ -4,13 +4,13 @@
  * `AdminWorld.today` (the org's today, default "2027-08-10"). Status, order, `can` and `today` are recomputed on
  * every read, so a test that moves `today` or edits a season sees the effect (`present`).
  *
- * Like the 002 fake it does not model the MFA gate: a test makes a route answer 403 with `api.fail(...)` or
- * `controls.failNext(route, "mfa_required")`. Request bodies are checked against the `@sm/contracts` request
+ * A test makes a route fail with `api.fail(...)` or
+ * `controls.failNext(route, status)`. Request bodies are checked against the `@sm/contracts` request
  * schemas (a screen that sends a malformed body fails the test with a 422). Error ids follow the contract:
  * `410 gone` for an unknown season or division in a known org, `404` for an unknown org.
  *
  * Controls (reachable as `api.seasons`):
- *   failNext(route, "network" | "mfa_required" | status)   the next request to `route` fails; nothing is committed
+ *   failNext(route, "network" | status)   the next request to `route` fails; nothing is committed
  *   commitThenDropResponse(route)                          the next request to `route` commits, the client sees a network error
  *   changeAsOtherAdmin(id, { by, at, patch? })             another admin saved a season or division (bumps its version)
  *   removeAsOtherAdmin(id)                                 another admin deleted the season / removed the division / deleted the team
@@ -295,7 +295,7 @@ export function seasonRouteOf(method: string, pathname: string): SeasonRoute | n
   return null;
 }
 
-export type FailKind = "network" | "mfa_required" | number;
+export type FailKind = "network" | number;
 export interface SeasonRequestLog {
   route: SeasonRoute;
   method: string;
@@ -327,7 +327,7 @@ const CODE_BY_STATUS = (status: number): ApiErrorCode =>
   status === 401
     ? "unauthenticated"
     : status === 403
-      ? "mfa_required"
+      ? "not_admin"
       : status === 404
         ? "not_found"
         : status === 410
@@ -417,8 +417,7 @@ export function createSeasonsFake(world: FakeWorld): SeasonsFake {
       if (at < 0) return null;
       const [hit] = failures.splice(at, 1);
       if (!hit || hit.kind === "network") return "network";
-      const status = hit.kind === "mfa_required" ? 403 : hit.kind;
-      return fail(status, hit.kind === "mfa_required" ? "mfa_required" : CODE_BY_STATUS(status));
+      return fail(hit.kind, CODE_BY_STATUS(hit.kind));
     },
 
     conflictFor(pathname) {

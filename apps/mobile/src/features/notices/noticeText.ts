@@ -35,7 +35,7 @@ function enrolledWith(method: NoticeItem["params"]["method"]): string {
 function mfaResetSentence(n: NoticeItem): string {
   const actor = adminActor(n);
   if (n.audience === "subject") {
-    return `${actor} reset your second sign-in step for Admin. You'll set up a new one next time you open Admin.`;
+    return `${actor} reset your second sign-in step for Admin.`;
   }
   return `${actor} reset the second sign-in step for ${n.params.subjectName ?? "an admin"}.`;
 }
@@ -101,11 +101,7 @@ function staffSentence(n: NoticeItem): string {
       }
       // An org-wide role (007) says so with `scope`; a team role accepted with no team (archived) says "not on a team yet".
       if (n.params.scope === "org") {
-        const next =
-          n.params.needsMfa === true
-            ? " You'll set up your second sign-in step next time you open Admin."
-            : "";
-        return `You’re now ${role} of ${org}.${next}`;
+        return `You’re now ${role} of ${org}.`;
       }
       return `You’re now ${withArticle(role)} of ${org}. You’re not on a team yet.`;
     case "staff_role_removed":
@@ -218,9 +214,7 @@ export function noticeSentence(n: NoticeItem): string {
         ? `You accepted the admin invite for ${org}.`
         : `${adminActor(n)} accepted the admin invite for ${org}.`;
     case "admin_acceptance_confirmed":
-      return forYou
-        ? `You’re now an admin of ${org}. You’ll set up your second sign-in step next time you open Admin.`
-        : `${subject} is now an admin of ${org}.`;
+      return forYou ? `You’re now an admin of ${org}.` : `${subject} is now an admin of ${org}.`;
     case "admin_acceptance_rejected":
       return forYou
         ? `Your admin invite for ${org} was closed. Ask for a new invite if you still need access.`

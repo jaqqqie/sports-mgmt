@@ -118,18 +118,12 @@ describe("log redaction [FR-029]", () => {
 });
 
 /**
- * 002 [FR-025, contracts/api.md "Logging"]: every new route is driven with marker values (codes, tokens, credentials,
+ * 002 [FR-025, contracts/api.md "Logging"]: every new route is driven with marker values (tokens,
  * names, contacts) and none may reach the captured output; each line keeps to the allowlist. The database is a stub
- * that always fails, so every route must be mounted (its pattern is logged, not "unmatched") and fail the same way. The paths with a real
- * gotrue and real data are re-checked in integration/mfa-enroll.test.ts and mfa-verify.test.ts.
+ * that always fails, so every route must be mounted (its pattern is logged, not "unmatched") and fail the same way.
  */
 const M = {
   token: "sekrit-admin-invite-token-0123456789abcdefghijk",
-  totp: "424242",
-  factor: "7c1d2a4e-5b6d-4e8f-9a0b-aaaaaaaaaaaa",
-  challenge: "7c1d2a4e-5b6d-4e8f-9a0b-bbbbbbbbbbbb",
-  credential: "marker-credential-id-QWERTYUIOP",
-  signature: "marker-signature-ASDFGHJKL",
   name: "Marker Mcperson",
   email: "marker.mcperson@example.test",
   phone: "+14155550177",
@@ -163,31 +157,7 @@ const divisionFields = {
 };
 const SEASONS = `/v1/admin/orgs/${ORG}/seasons`;
 const TEAM_STAFF = `${SEASONS}/${SEASON}/teams/${TEAM}/staff`;
-const code = { factorId: M.factor, challengeId: M.challenge, code: M.totp };
-const passkey = (type: "create" | "request") => ({
-  factorId: M.factor,
-  challengeId: M.challenge,
-  passkey: {
-    type,
-    credential: {
-      id: M.credential,
-      rawId: M.credential,
-      type: "public-key",
-      response:
-        type === "create"
-          ? { clientDataJSON: M.signature, attestationObject: M.signature }
-          : { clientDataJSON: M.signature, authenticatorData: M.signature, signature: M.signature },
-      clientExtensionResults: {},
-    },
-  },
-});
 const ROUTES: [method: string, path: string, body?: unknown][] = [
-  ["GET", "/v1/mfa"],
-  ["POST", "/v1/mfa/enroll", { kind: "totp" }],
-  ["POST", "/v1/mfa/challenge"],
-  ["POST", "/v1/mfa/verify", code],
-  ["POST", "/v1/mfa/verify", passkey("create")],
-  ["POST", "/v1/mfa/verify", passkey("request")],
   ["POST", "/v1/admin-invites/lookup", { token: M.token }],
   ["POST", "/v1/admin-invites/accept", { token: M.token }],
   ["POST", "/v1/admin-invites/decline", { token: M.token }],
@@ -208,7 +178,6 @@ const ROUTES: [method: string, path: string, body?: unknown][] = [
   ["POST", `/v1/admin/invites/${INV}/revoke`],
   ["GET", `/v1/admin/orgs/${ORG}/admins/${MEM}`],
   ["POST", `/v1/admin/orgs/${ORG}/admins/${MEM}/remove`],
-  ["POST", `/v1/admin/orgs/${ORG}/admins/${MEM}/reset-mfa`],
   ["POST", `/v1/admin/orgs/${ORG}/leave`],
   ["GET", `${SEASONS}/archived`],
   ["GET", `${SEASONS}/copy-sources`],
@@ -306,8 +275,6 @@ describe("log redaction on the 002 routes [FR-025]", () => {
       SUPABASE_URL: "http://127.0.0.1:54321",
       SUPABASE_SECRET_KEY: "sb_secret_x",
       SUPABASE_PUBLISHABLE_KEY: "sb_publishable_x",
-      WEBAUTHN_RP_ID: "links.example.invalid",
-      WEBAUTHN_RP_ORIGINS: "https://links.example.invalid",
       LINKS_HOST: "links.example.invalid",
       APP_SCHEME: "sportsmgmt",
       APP_DISPLAY_NAME: "Sports",

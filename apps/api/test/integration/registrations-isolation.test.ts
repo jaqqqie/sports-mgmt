@@ -24,7 +24,6 @@ import {
 import {
   addDivision,
   createSeason,
-  enrollMfa,
   expectError,
   newStandaloneAdminOrg,
   orgToday,
@@ -248,7 +247,7 @@ describe("[FR-010, Assumptions] no other role gets registration access in 009", 
   it("a registrar and a treasurer of the Chargers: refused on every registration route; the Season page shows no registration and no counts", async () => {
     const ow = await officeWorld(w, "iso-office");
     const h = await somethingToHide(ow, "iso-office");
-    // tom has a fresh check (the 007 world); priya has no second step set up: both are refused, neither learns anything
+    // neither holds a registration permission: both are refused, neither learns anything
     for (const who of [ow.priya.actor, ow.tom.actor]) {
       for (const [path, body] of [
         [`${windowUrl(ow.org.orgId, h.seasonId)}/open`, { expectedVersion: null, closeDate: null }],
@@ -256,15 +255,13 @@ describe("[FR-010, Assumptions] no other role gets registration access in 009", 
         [`${registrationUrl(ow.org.orgId, h.seasonId, h.rid)}/remove`, { expectedVersion: 1 }],
       ] as const) {
         const res = await who.post(path, body);
-        expect([403, 404], `${path}: ${JSON.stringify(res.body)}`).toContain(res.status);
+        expect(res.status, `${path}: ${JSON.stringify(res.body)}`).toBe(404);
       }
-      expect([403, 404]).toContain(
+      expect(
         (await who.get(`/v1/admin/orgs/${ow.org.orgId}/seasons/${h.seasonId}/registrations`))
           .status,
-      );
-      expect([403, 404]).toContain(
-        (await who.get(registrationUrl(ow.org.orgId, h.seasonId, h.rid))).status,
-      );
+      ).toBe(404);
+      expect((await who.get(registrationUrl(ow.org.orgId, h.seasonId, h.rid))).status).toBe(404);
     }
     const tomPage = await ow.tom.actor.get<{
       registration: unknown;
@@ -304,7 +301,6 @@ describe("[FR-010, Assumptions] no other role gets registration access in 009", 
     const rid = await registerOk(parent.actor, o.code, parent.child.id);
     const carla = await w.signIn("iso-league-carla");
     await makeLeagueAdmin(w, carla, hal.org.leagueId);
-    await enrollMfa(carla);
     expectError(
       await carla.get(`/v1/admin/orgs/${hal.org.orgId}/seasons/${hal.seasonId}/registrations`),
       404,

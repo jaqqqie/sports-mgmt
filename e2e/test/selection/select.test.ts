@@ -19,7 +19,7 @@ const FLOWS = [
   F("us1-01-signin-code", ["auth"], ["_lib/enter-code"]),
   F("us1-05-add-child", ["kids"], ["_lib/outer"]),
   F("us2-03-accept-confirm", ["guardian-invites"]),
-  F("admin-us2-02-accept-confirm", ["admin", "admin-mfa"]),
+  F("admin-us2-02-accept-confirm", ["admin"]),
   F("admin-us2-01-invite", ["admin"]),
   F("admin-seasons-us1-01-create-empty", ["seasons"]),
   F("admin-seasons-nav-01-wizard", ["seasons", "navigation"]),

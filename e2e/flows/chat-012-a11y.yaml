@@ -7,7 +7,7 @@ tags: [a11y, chat]
 #   019: the header's bell mutes and unmutes in one tap; Reply under a post starts a reply; at the largest text on the iPhone SE (text capped at 2x) each
 #   walked post fits in the list: scrolling down until its Reply button shows, its sender's name is still on screen (US2 AS-2, release blocker 28).
 #   The recorded VoiceOver pass stays release blocker 28(b).
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (EMAIL; head coach) and Kendra Price (harness; assistant) of Navy; Rob Brooks (harness)
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) first admin; "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (EMAIL; head coach) and Kendra Price (harness; assistant) of Navy; Rob Brooks (harness)
 #   is the guardian of Ella Brooks, Tanya Brooks (harness) the second guardian, Carlos Garza (harness) of Mateo Garza, all on Navy. The room has Rob's question (OTHERS_POST), Carlos's edited offer (EDITED_POST), Luis's quoted reply with a 👍 from Rob (REPLY_POST),
 #   Kendra's post mentioning Luis (MENTION_POST) and Tanya's removed post. LONG_TEXT is 940 characters of ordinary words.
 # RUNNER: session link for $EMAIL -> SESSION_LINK

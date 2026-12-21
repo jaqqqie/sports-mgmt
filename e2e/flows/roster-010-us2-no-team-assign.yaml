@@ -5,7 +5,7 @@ tags: [rosters]
 # Covers: [US2-AS1] "5 registered · 3 have no team", filters All · 5 and No team · 3, with No team "Needs a division · 1" and "3rd–4th · 2 of 4 have no team"; [US2-AS2, US2-AS3] Lily's registration Team card, 3rd–4th White,
 #   Save team, "Lily Tran is on 3rd–4th White."; back on the list the filter is still No team and the heading reads "3rd–4th · 1 of 4 has no team"; [US2-AS4] the division page's "No team yet · 1" card and team counts;
 #   [US2-AS5, SC-002] Assign on Zoe, the sheet "Put Zoe Martinez on", one tap on 3rd–4th Navy saves: "Zoe Martinez is on 3rd–4th Navy.", the card is gone, Navy reads "2 players".
-# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; Hal (EMAIL, Hal Admin) co-admin with no second step. "Fall 2027" (start in 60 days, four grade divisions, registration open) with the teams
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin; Hal (EMAIL, Hal Admin) co-admin. "Fall 2027" (start in 60 days, four grade divisions, registration open) with the teams
 #   3rd–4th Navy, Gold and White. Priya Ortega (harness) registered Ava Nguyen (on Navy), Leo Ortega (on Gold), Lily Tran and Zoe Martinez (no team), all grade 3 in 3rd–4th, and Mia Castillo (grade 7, needs a division).
 #   LILY_REG, ZOE_REG are the registrations' ids; WHITE_ID, NAVY_ID the teams' ids.
 # RUNNER: session link for $EMAIL -> SESSION_LINK

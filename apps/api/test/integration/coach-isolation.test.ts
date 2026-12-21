@@ -1,7 +1,7 @@
-// areas: admin, admin-mfa, seasons, teams, staff, coach
+// areas: admin, seasons, teams, staff, coach
 /**
  * [SC-004, FR-007, FR-009, US3-5] A coach reads and changes nothing outside FR-009: not the org page, not a season, a team,
- * the staff list, an invite, the activity, MFA status, nor any other team, including other teams of their own org.
+ * the staff list, an invite, the activity, nor any other team, including other teams of their own org.
  * Three orgs in two leagues (O1 and O2 share a league, O3 is in another); a coach in O1 and one in O2. Every org route
  * (002, 004, 005 and the 006 staff routes) is called as each coach against every org, their own included, and is
  * 404 not_found with a body equal to an unknown id's, and changes nothing. Admins' reads and writes still work.
@@ -168,11 +168,6 @@ const ROUTES: Route[] = [
     name: "remove admin",
     method: "POST",
     path: (o) => `/v1/admin/orgs/${o.orgId}/admins/${o.adminMembershipId}/remove`,
-  },
-  {
-    name: "reset second step",
-    method: "POST",
-    path: (o) => `/v1/admin/orgs/${o.orgId}/admins/${o.adminMembershipId}/reset-mfa`,
   },
   { name: "leave", method: "POST", path: (o) => `/v1/admin/orgs/${o.orgId}/leave` },
   {
@@ -396,15 +391,13 @@ describe("[SC-004, FR-007, FR-009] a coach is refused on every org route, their 
         });
       }
     }
-    expect(n).toBeGreaterThan(400);
+    expect(n).toBeGreaterThan(390);
     expect(await snapshot(), "nothing half-applied").toBe(before);
   }, 120_000);
 
-  it("the Admin list is empty and the second-step calls say not_admin", async () => {
+  it("the Admin list is empty", async () => {
     for (const [, who] of coaches()) {
       expect(parsed(await who.get("/v1/admin/orgs"), 200, OrgsResponse).orgs).toEqual([]);
-      expectError(await who.post("/v1/mfa/enroll", { kind: "totp" }), 403, "not_admin");
-      expectError(await who.post("/v1/mfa/challenge"), 403, "not_admin");
       expect((await who.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount).toBe(
         0,
       );
@@ -451,7 +444,6 @@ describe("[SC-004, FR-007, FR-009] a coach is refused on every org route, their 
       o3.orgName,
       o3.teamAName,
       "Intruder",
-      "mfa",
       "invite",
     ])
       expect(text, `no "${secret}"`).not.toContain(secret);

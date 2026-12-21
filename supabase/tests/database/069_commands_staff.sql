@@ -6,7 +6,7 @@
 -- p1..p8 and zoe are adults with a profile and no role. Names outside the §11 seed, so this file passes before and after tests.seed_staff() exists.
 -- Roles added for the file (operator, as 039 does): mgr69 (team, no positions), nop69 (team, no positions), noinv69 (team, not invitable), ret69 (team, retired).
 --
--- Order of refusals (§7.3): SM001/SM016 -> replay -> locate (SM023) -> null version (SM009) / stale (SM022) -> season/team archived (SM026/SM030)
+-- Order of refusals (§7.3): SM001 -> replay -> locate (SM023) -> null version (SM009) / stale (SM022) -> season/team archived (SM026/SM030)
 --   -> role (SM009 unknown or wrong scope; SM036 retired) -> field validation (SM009) -> SM037 / SM035 / SM034 / SM033 / SM017 -> write.
 begin;
 select plan(157);
@@ -38,18 +38,14 @@ begin
   perform tests.add_first_admin('Lions 069', 'ana');
   perform tests.add_first_admin('Tigers 069', 'ben');
   foreach w in array array['ana', 'ben'] loop
-    perform tests.enroll_mfa(w);
-    perform tests.pass_mfa(w);
   end loop;
   -- cal is a second admin: invited by ana (operator invites only start an org with no admin), accepted, confirmed
   perform tests.add_admin('Lions 069', 'ana', 'cal');
-  perform tests.enroll_mfa('cal');
-  perform tests.pass_mfa('cal');
   perform tests.become_owner();
-  perform ops.define_role('mgr69', 'Manager 069', 'Managers 069', 'No positions', false, 'team'::app.role_scope, true, null, null, 40::smallint, array['own_teams.read']::app.permission_key[]);
-  perform ops.define_role('nop69', 'Nopos 069', 'Nopos 069', 'No positions', false, 'team'::app.role_scope, true, null, null, 41::smallint, array['own_teams.read']::app.permission_key[]);
-  perform ops.define_role('noinv69', 'Noinv 069', 'Noinv 069', 'Not invitable', false, 'team'::app.role_scope, false, null, null, 42::smallint, array['own_teams.read']::app.permission_key[]);
-  perform ops.define_role('ret69', 'Retired 069', 'Retired 069', 'Retired at once', false, 'team'::app.role_scope, true, null, null, 43::smallint, array['own_teams.read']::app.permission_key[]);
+  perform ops.define_role('mgr69', 'Manager 069', 'Managers 069', 'No positions', 'team'::app.role_scope, true, null, null, 40::smallint, array['own_teams.read']::app.permission_key[]);
+  perform ops.define_role('nop69', 'Nopos 069', 'Nopos 069', 'No positions', 'team'::app.role_scope, true, null, null, 41::smallint, array['own_teams.read']::app.permission_key[]);
+  perform ops.define_role('noinv69', 'Noinv 069', 'Noinv 069', 'Not invitable', 'team'::app.role_scope, false, null, null, 42::smallint, array['own_teams.read']::app.permission_key[]);
+  perform ops.define_role('ret69', 'Retired 069', 'Retired 069', 'Retired at once', 'team'::app.role_scope, true, null, null, 43::smallint, array['own_teams.read']::app.permission_key[]);
   perform ops.retire_role('ret69');
   perform tests.authenticate_as_adult('ana');
   perform app.create_season(tests.org_id('Lions 069'), tests.uid('s69:season'), 'Fall 069', 'tackle_football'::app.sport, date '2027-08-03', date '2027-11-14', date '2027-09-01', null::uuid);
@@ -105,7 +101,7 @@ create function tests.tver(p_team_name text) returns text language sql as $f$ se
 -- the replayed flag of a create/assign result, as the persona
 create function tests.rep(p_persona text, p_sql text) returns text language sql as $f$ select tests.q_as(p_persona, format('select r.replayed::text from (%s) r', p_sql)) $f$;
 create function tests.lk(p_label text) returns text language sql as $f$
-  select format($q$select state || '/' || coalesce(role_key, '-') || '/' || coalesce(role_label, '-') || '/' || coalesce(role_needs_mfa::text, '-') || '/' || coalesce(team_name, '-') || '/' || coalesce(season_name, '-') || '/' || coalesce(position_label, '-')
+  select format($q$select state || '/' || coalesce(role_key, '-') || '/' || coalesce(role_label, '-') || '/' || coalesce(team_name, '-') || '/' || coalesce(season_name, '-') || '/' || coalesce(position_label, '-')
                   from app.lookup_admin_invite(tests.admin_token(%L))$q$, p_label)
 $f$;
 create function tests.invid(p_label text) returns text language sql as $f$ select format('tests.admin_invite_id(%L)', p_label) $f$;
@@ -166,7 +162,7 @@ select is(tests.q($$select role || '/' || (team_id = tests.uid('s69:team:a'))::t
 -- =========================================================================================================
 -- B. lookup, accept, get_admin_acceptance, confirm (§7.3)
 -- =========================================================================================================
-select is(tests.q_as('p1', tests.lk('p1')), 'valid/coach/Coach/false/Alpha/Fall 069/Head coach', '[US1-6, FR-013] the acceptance screen: role, team, season, position, and no second step needed');
+select is(tests.q_as('p1', tests.lk('p1')), 'valid/coach/Coach/Alpha/Fall 069/Head coach', '[US1-6, FR-013] the acceptance screen: role, team, season, position');
 select is(tests.q_as('p1', $$select state || '/' || (team_id = tests.uid('s69:team:a'))::text || '/' || position::text || '/' || position_label || '/' || head_taken::text || '/' || no_team::text
                               from app.accept_admin_invite(tests.admin_token('p1'))$$), 'staff/true/head/Head coach/false/false',
   '[002 FR-016, 025] accepting joins at once: the team, the place given, no head taken, a team that exists');
@@ -183,7 +179,7 @@ select is(tests.q($$select count(*) from app.membership where adult_id = tests.u
 select is(tests.ae69('admin_invite.confirmed', $$(e.after -> 'membershipReused')::text || '/' || (e.after ->> 'assignmentId' is not null)$$), 'true/true', '[§8] the entry says membershipReused');
 -- already on the team: lookup, accept
 select is(tests.err_as('ana', tests.ci('ic3', 'p1_a', 'coach', 'c', 'assistant')), 'none', 'machinery: an invite for p1 to Gamma again');
-select is(tests.q_as('p1', tests.lk('p1_a')), 'already_on_team/coach/Coach/false/-/-/-', '[§7.3, 007] lookup: state already_on_team carries the invite''s role (key, label, needs MFA), nothing else');
+select is(tests.q_as('p1', tests.lk('p1_a')), 'already_on_team/coach/Coach/-/-/-', '[§7.3, 007] lookup: state already_on_team carries the invite''s role (key, label), nothing else');
 select is(tests.q_as('p1', $$select state from app.accept_admin_invite(tests.admin_token('p1_a'))$$), 'already_on_team', '[Edge Cases, §7.3] accepting while already on the team closes the invite: already_on_team');
 select is(tests.q($$select status::text || '/' || close_reason from app.admin_invite where invitee_name = 'p1_a'$$), 'revoked/already_on_team', '[§3.5] closed with the new reason');
 -- joined at once: p2 on Gamma
@@ -211,7 +207,7 @@ select is(tests.ae69('admin_invite.confirmed', $$(e.after -> 'teamArchived')::te
 -- retired role at lookup, accept, revoke
 select is(tests.err_as('ana', tests.ci('ic7', 'm2', 'mgr69', 'f', null, 'Lions 069', 'p6@pgtap.example.test')), 'none', 'machinery: a mgr69 invite m2 on Fifth');
 select is(tests.err($$select ops.retire_role('mgr69')$$), 'none', 'machinery: the operator retires mgr69 (m1 = mgrb and m2 are still pending)');
-select is(tests.q_as('p7', tests.lk('mgrb')), 'invalid/-/-/-/-/-/-', '[FR-006, §7.3] a pending invite of a retired role looks up as invalid');
+select is(tests.q_as('p7', tests.lk('mgrb')), 'invalid/-/-/-/-/-', '[FR-006, §7.3] a pending invite of a retired role looks up as invalid');
 select is(tests.err_as('p7', $$select app.accept_admin_invite(tests.admin_token('mgrb'))$$), 'SM007', '[FR-006, §7.3] and cannot be accepted (SM007)');
 select is(tests.err_as('p6', $$select app.accept_admin_invite(tests.admin_token('m2'))$$), 'SM007', '[FR-006, 025] the same for m2: SM007');
 select is(tests.err_as('ana', $$select app.revoke_admin_invite(tests.admin_invite_id('mgrb'))$$), 'none', '[FR-006] a pending invite of a retired role can be revoked');

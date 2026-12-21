@@ -5,14 +5,14 @@ tags: [fees, navigation]
 # Covers: navigation contract (013 navigation.md §1, §4): `sportsmgmt://stripe-return?o=<org>&s=<season>&r=done` opened with the app closed and Dana signed in lands on the Fall 2027 season page (scrolled to the Fees card, its
 #   heading "Fees" focused: the focus is a component-test check); Back goes to the Manage/Admin root, with no stale page between. (While the app runs the auth session catches this URL itself: US1-AS2 in the
 #   connect flow.)
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; Dana (EMAIL, Dana Admin) co-admin with no second step yet. "Fall 2027" with four grade divisions and registration open. RETURN_LINK = the
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) first admin; Dana (EMAIL, Dana Admin) co-admin. "Fall 2027" with four grade divisions and registration open. RETURN_LINK = the
 #   stripe-return link with the org and season ids.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
     file: _lib/start-signed-in.yaml
     env:
       LINK: ${SESSION_LINK}
-# the second step is set up once (so the admin pages open without a check), then the app is closed
+# the admin updates prompt is answered once, then the app is closed
 - runFlow:
     file: _lib/open-season.yaml
     env:

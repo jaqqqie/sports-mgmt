@@ -22,7 +22,7 @@ create function tests.ids094(variadic p text[]) returns text language sql as $f$
 create function tests.mine094(p_who text, p_perm text) returns text language sql as $f$
   select tests.qrows_as(p_who, format('select authz.my_team_ids_with(%L)', p_perm)) $f$;
 -- the PRE-011 definition recomputed from first principles: an active assignment, through a role that holds the permission role-wide, on a team and a season
--- that are not archived (none of the three permissions below needs MFA)
+-- that are not archived
 create function tests.ref094(p_who text, p_perm text) returns text language plpgsql security definer set search_path = '' as $f$
 declare v text;
 begin

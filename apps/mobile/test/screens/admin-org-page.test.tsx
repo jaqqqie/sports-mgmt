@@ -42,19 +42,11 @@ describe("[FR-027] [US1-7] what the org page shows", () => {
     expect(JSON.stringify(r.byTestId("org-league").children)).toContain("HCYFL");
   });
 
-  it("lists the admins, marks you, and says whether each has set up the second step (SI-8)", async () => {
-    const r = await open(
-      api(chargers({ admins: [aliceRow, { ...halRow, secondStep: "not_set_up" }] })),
-    );
+  it("lists the admins and marks you", async () => {
+    const r = await open(api(chargers({ admins: [aliceRow, halRow] })));
     const card = JSON.stringify(r.byTestId("org-admins-card").children);
     expect(card).toContain("Alice Rivera (you)");
     expect(card).toContain("Hal Okafor");
-    expect(JSON.stringify(rowByLabel(r, "org-admin-row", /Hal/).props.accessibilityLabel)).toMatch(
-      /not set up/i,
-    );
-    expect(
-      JSON.stringify(rowByLabel(r, "org-admin-row", /Alice/).props.accessibilityLabel),
-    ).not.toMatch(/not set up/i);
   });
 
   it("an admin row opens the admin detail", async () => {
@@ -96,7 +88,6 @@ describe("[US2-1] [FR-018] invite a co-admin", () => {
       label: "Site admin",
       scope: "org",
       isAdmin: true,
-      needsMfa: true,
       permissions: ["staff.manage", "staff.read"],
     });
     const coach = role({ key: "coach", label: "Coach", scope: "team", isAdmin: false });
@@ -273,16 +264,6 @@ describe("[US2-5] removed while open, and the gate", () => {
     expect(r.queryClient.getQueryData(queryKeys.org(AID.org2))).toEqual({ id: AID.org2 });
     await r.queryClient.invalidateQueries({ queryKey: queryKeys.adminOrgs });
     expect(r.queryClient.getQueryState(queryKeys.org(AID.org2))?.isInvalidated).toBe(false);
-  });
-
-  it("a 403 mfa_required invalidates the MFA status so the gate reappears", async () => {
-    const a = api();
-    const r = await open(a);
-    r.queryClient.setQueryData(queryKeys.mfa, { adminOrgCount: 1, adminLeagueCount: 0 });
-    a.fail("GET", `/v1/admin/orgs/${AID.org1}`, { status: 403, code: "mfa_required" }, Infinity);
-    await r.queryClient.refetchQueries({ queryKey: queryKeys.org(AID.org1) });
-    await r.settle();
-    expect(r.queryClient.getQueryState(queryKeys.mfa)?.isInvalidated).toBe(true);
   });
 
   it("[FR-027] offline after the page loaded: the page stays, no 'no longer an admin', no sign-out", async () => {

@@ -47,7 +47,7 @@ select is(tests.q_as('hal', $$select count(*) from app.team where id = tests.tea
 select is(tests.q_as('dana', $$select count(*) from app.team where organization_id = tests.org_id('Chargers')$$), '0',
   '[SC-004] dana reads none of Chargers'' teams');
 select is(tests.q_as('alice', $$select count(*) from app.team$$) || '/' || tests.q_as('hal_stale', $$select count(*) from app.team$$) || '/' || tests.q_as('kim', $$select count(*) from app.team$$),
-  '0/0/0', '[SC-004, FR-009] a guardian, an admin without a fresh check and a removed admin read no team');
+  '0/0/0', '[SC-004, FR-009] a guardian and a removed admin read no team');
 select is(tests.q_as('ida', $$select count(*) from audit.entry where team_id is not null$$) || '/' || tests.q_as('hal', $$select count(*) from audit.entry where team_id is not null$$)
           || '/' || tests.q_as('dana', $$select count(*) from audit.entry where team_id is not null$$),
   '18/15/4', '[SC-004, §9, 006 §11, 025] team audit entries follow the same walls: ida 18, hal 15, dana 4 (the staff chains, one entry shorter each, and events that name a team)');

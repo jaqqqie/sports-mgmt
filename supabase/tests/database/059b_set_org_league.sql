@@ -1,6 +1,6 @@
 -- 059b_set_org_league.sql  (T015, tests-first; specs/008-league-layer FR-003, FR-004, FR-005, FR-006, FR-009, FR-010, FR-011, SC-002, US2-AS1..9, Principles I and IV)
 -- World: tests.seed_world() (Chargers and Mustangs in HCYFL; Rams in Hill Country; ida administers Chargers and Rams) plus, built here, "Joiner":
---   an org created with no league, admins ana and bea (passkey, fresh), cal (admin, then removed by ana), wes (head coach of a team), rita (registrar, fresh check).
+--   an org created with no league, admins ana and bea, cal (admin, then removed by ana), wes (head coach of a team), rita (registrar).
 -- Recipients (FR-006): the ACTIVE holders of an admin role: ana and bea. Not cal (removed), wes (coach), rita (registrar).
 begin;
 select plan(69);
@@ -36,11 +36,7 @@ select tests.make_user('wes'); select tests._ensure_session('wes', 'main'); sele
 select tests.make_user('rita'); select tests._ensure_session('rita', 'main'); select tests.profile('rita', 'Rita', 'Reyes', '+14155550145');
 select is(tests.q_as('sm_operator', $$select (ops.create_org(null, 'Joiner') is not null)::text$$), 'true', 'fixture (T003): the operator creates Joiner with no league');
 select is(tests.err($$select tests.add_first_admin('Joiner', 'ana')$$), 'none', 'fixture: ana is the first admin of Joiner');
-select tests.err($$select tests.enroll_mfa('ana')$$);
-select tests.err($$select tests.pass_mfa('ana')$$);
 select is(tests.err($$select tests.add_admin('Joiner', 'ana', 'bea')$$), 'none', 'fixture: bea is a second admin');
-select tests.err($$select tests.enroll_mfa('bea')$$);
-select tests.err($$select tests.pass_mfa('bea')$$);
 select is(tests.err($$select tests.add_admin('Joiner', 'ana', 'cal')$$), 'none', 'fixture: cal is a third admin ...');
 select tests.err($$select tests.authenticate_as_adult('ana')$$);
 select is(tests.err($$select app.remove_admin(tests.membership_id('cal', 'Joiner'))$$), 'none', 'fixture: ... removed by ana, so she holds no admin role now');
@@ -52,8 +48,6 @@ select tests.err($$select app.add_team(tests.org_id('Joiner'), tests.uid('divisi
 select tests.err($$select tests.become_owner()$$);
 select is(tests.err($$select tests.add_staff('Joiner', 'ana', 'wes', 'coach', tests.uid('team:Joiner:8U Navy'), 'head')$$), 'none', 'fixture: wes is head coach of 8U Navy');
 select is(tests.err($$select tests.add_staff('Joiner', 'ana', 'rita', 'registrar', null, null, 'rita_reg')$$), 'none', 'fixture: rita is registrar');
-select tests.err($$select tests.enroll_mfa('rita')$$);
-select tests.err($$select tests.pass_mfa('rita')$$);
 select is(tests.qrows($$select m.adult_id::text from app.membership m where m.organization_id = tests.org_id('Joiner') and m.status = 'active' and m.role = 'org_admin'$$),
   tests.srt(tests.uid('ana')::text, tests.uid('bea')::text), 'fixture: Joiner''s active admins are ana and bea (cal removed; wes and rita hold other roles)');
 select is(tests.q_as('ana', $$select count(*) from app.league$$) || '/' || tests.q_as('rita', $$select count(*) from app.league$$), '0/0',

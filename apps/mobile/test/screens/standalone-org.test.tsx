@@ -72,11 +72,10 @@ describe("[SC-003, US1-AS3] the org page", () => {
 });
 
 describe("[US1-AS2, SC-003] the accept screen", () => {
-  const admin = { key: "org_admin", label: "Admin", needsMfa: true, isAdmin: true, scope: "org" };
+  const admin = { key: "org_admin", label: "Admin", isAdmin: true, scope: "org" };
   const registrar = {
     key: "registrar",
     label: "Registrar",
-    needsMfa: true,
     isAdmin: false,
     scope: "org",
   };

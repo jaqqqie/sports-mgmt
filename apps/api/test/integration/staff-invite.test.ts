@@ -3,7 +3,7 @@
  * [US1, FR-013, FR-014, FR-011, FR-012, FR-022] Inviting staff: create (201) and replay (200), the share message,
  * lookup/accept, the head slot, an archived team, already on the team, limits, retired roles. Tests-first:
  * migrations 36-46 and routes/staff.ts do not exist yet. Contract: contracts/api.md "Invites" and "Errors".
- * World: the spec's Fall 2027 (staffWorld), Dana's role played by the MFA-checked admin.
+ * World: the spec's Fall 2027 (staffWorld), Dana's role played by the admin.
  */
 import { randomUUID } from "node:crypto";
 import {
@@ -62,8 +62,7 @@ describe("[US1-1] GET /v1/roles: step 1 reads role definitions, not the app", ()
     expect(adminRole).toMatchObject({
       label: "Admin",
       pluralLabel: "Admins",
-      description: "Everything: seasons, teams, people and settings. Needs the Face ID step.",
-      needsMfa: true,
+      description: "Everything: seasons, teams, people and settings.",
       scope: "org",
       invitable: true,
       isAdmin: true,
@@ -76,7 +75,6 @@ describe("[US1-1] GET /v1/roles: step 1 reads role definitions, not the app", ()
       "staff.read",
       "staff.manage",
       "activity.read",
-      "admin_mfa.manage",
       "own_teams.read",
       "registrations.read",
       "registrations.manage",
@@ -94,7 +92,6 @@ describe("[US1-1] GET /v1/roles: step 1 reads role definitions, not the app", ()
       pluralLabel: "Coaches",
       description:
         "Sees only the teams they coach, each player's name, grade and age, and the team's schedule. Head coaches also set practices. Play counts come later.",
-      needsMfa: false,
       scope: "team",
       invitable: true,
       isAdmin: false,
@@ -393,7 +390,7 @@ describe("[FR-012] 100 staff memberships plus open staff invites; admins are lim
 });
 
 describe("[US1-6, US1-7, FR-014] lookup and accept (the coach is on the team at once, 025)", () => {
-  it("lookup shows the inviter, role, team, position and MFA need; accept makes the coach, with the team page open to them", async () => {
+  it("lookup shows the inviter, role, team and position; accept makes the coach, with the team page open to them", async () => {
     const sw = await staffWorld(w, "si-flow");
     const team = sw.team[T34W] as string;
     const ashley = await w.signIn("si-flow-ashley", {
@@ -409,7 +406,7 @@ describe("[US1-6, US1-7, FR-014] lookup and accept (the coach is on the team at 
       inviter: { kind: "adult", firstName: sw.admin.firstName },
       orgName: sw.org.orgName,
       leagueName: sw.org.leagueName,
-      role: { key: "coach", label: "Coach", needsMfa: false, isAdmin: false },
+      role: { key: "coach", label: "Coach", isAdmin: false },
       team: { name: T34W, seasonName: "Fall 2027", positionLabel: "Head coach" },
     });
     const accepted = parsed(

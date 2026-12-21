@@ -4,8 +4,8 @@ tags: [seasons]
 ---
 # Covers: edge case "Many divisions": a season has at most 30 divisions; beyond that the season page explains the limit instead of
 #   offering Add a division.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Fall 2027 (harness) has 30 divisions (Grade 0..12 and Age 3..19).
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -19,7 +19,7 @@ tags: [seasons]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

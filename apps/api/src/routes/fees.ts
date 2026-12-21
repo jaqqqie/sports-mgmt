@@ -36,8 +36,8 @@ import { withFeeConflict } from "./withConflict.js";
 
 /**
  * 013 fees (contracts/api.md §1.1 and §1.2). The guardian's pay-start runs as the caller in one transaction; every
- * admin route opens with the permission gate (`fees.read` for reads, `fees.manage` for writes: not held -> 404, no fresh
- * second step -> 403), then the season in the path, then a definer read or command. No route reads a fee table under RLS.
+ * admin route opens with the permission gate (`fees.read` for reads, `fees.manage` for writes: not held -> 404),
+ * then the season in the path, then a definer read or command. No route reads a fee table under RLS.
  * Stripe is called only through `deps.payments`; Connect and sync make their Stripe calls outside any transaction.
  */
 export function feesRoutes(deps: AppDeps): Hono<AppEnv> {

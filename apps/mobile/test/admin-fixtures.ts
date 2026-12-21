@@ -41,7 +41,6 @@ export const ADMIN_PERMISSIONS = [
   "staff.read",
   "staff.manage",
   "activity.read",
-  "admin_mfa.manage",
 ] as const satisfies readonly PermissionKey[];
 
 export const adminMe = (orgCount = 1): MeResponse => ({
@@ -56,7 +55,6 @@ export const aliceRow: AdminRow = {
   lastName: "Rivera",
   isMe: true,
   since: "2026-11-20T10:00:00.000Z",
-  secondStep: "set_up",
 };
 export const halRow: AdminRow = {
   membershipId: AID.mHal,
@@ -65,7 +63,6 @@ export const halRow: AdminRow = {
   lastName: "Okafor",
   isMe: false,
   since: "2026-11-25T10:00:00.000Z",
-  secondStep: "set_up",
 };
 
 export function pendingInvite(over: Partial<AdminInviteRow> = {}): AdminInviteRow {
@@ -211,7 +208,6 @@ export const ADMIN_ROLE = role({
   label: "Admin",
   pluralLabel: "Admins",
   description: "Everything: seasons, teams, people and settings.",
-  needsMfa: true,
   scope: "org",
   invitable: true,
   isAdmin: true,

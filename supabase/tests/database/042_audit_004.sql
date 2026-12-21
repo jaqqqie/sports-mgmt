@@ -5,7 +5,7 @@
 -- The world is tests.seed_world_or_diag() (data-model 004 §9): the seed is built only through the commands, so its own entries are checked first.
 -- Source: data-model 004 §3.3, §3.4, §6.2, §9; spec FR-012, FR-013, SC-004.
 begin;
-select plan(62);
+select plan(61);
 
 select tests.seed_world_or_diag();
 
@@ -87,8 +87,8 @@ select is(tests.q($$select (after -> 'copiedFrom' ->> 'divisionCount') || '/' ||
   '[FR-012, §3.4] ... and its single entry records the copy: 2 divisions from "Fall 2026"');
 select is(tests.q($$select count(*) from audit.entry where organization_ids && array[tests.org_id('Chargers')]$$) || '/'
           || tests.q($$select count(*) from audit.entry where organization_ids && array[tests.org_id('Mustangs')]$$) || '/'
-          || tests.q($$select count(*) from audit.entry where organization_ids && array[tests.org_id('Rams')]$$), '35/12/9',
-  '[SC-004, §9, 006 §11, 025] per-org entry totals after the seed: Chargers 35, Mustangs 12, Rams 9 (the 42/14/10 of before, each accept now one entry shorter: 7 + 2 + 1) (the 002 hand counts plus the seasons, the 005 teams and the 006 staff chains)');
+          || tests.q($$select count(*) from audit.entry where organization_ids && array[tests.org_id('Rams')]$$), '32/11/8',
+  '[SC-004, §9, 006 §11, 025] per-org entry totals after the seed: Chargers 32, Mustangs 11, Rams 8 (the 42/14/10 of before, each accept now one entry shorter: 7 + 2 + 1, and 026 removed the factor-enrolment entries: 3 + 1 + 1) (the 002 hand counts plus the seasons, the 005 teams and the 006 staff chains)');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 2. One entry per command, by hal (Chargers). Nothing else is written: no notice, no outbox row, no sensitive row.
@@ -118,7 +118,6 @@ select is(tests.err_as('hal', tests.us('au:s1', 1, '{"name":"Stale"}')), 'SM022'
 select is(tests.err_as('hal', tests.us('au:s1', 2, '{"name":"Fall 2026"}')), 'SM024', '[FR-012] a taken name is refused: SM024');
 select is(tests.err_as('hal', tests.us('au:s1', 2, '{"endDate":"1999-01-01"}')), 'SM009', '[FR-012] an invalid patch is refused: SM009');
 select is(tests.err_as('olga', tests.cs('au:x1', 'Olga Season', 'cheer', '2027-06-01', '2027-08-15', '2027-06-01')), 'SM001', '[FR-011] a non-admin is refused: SM001');
-select is(tests.err_as('hal_nocheck', tests.cs('au:x2', 'Nocheck Season', 'cheer', '2027-06-01', '2027-08-15', '2027-06-01')), 'SM016', '[FR-011] an admin without a fresh check is refused: SM016');
 select is(tests.err_as('hal', tests.cs('au:x3', 'Foreign Copy', 'cheer', '2027-06-01', '2027-08-15', '2027-06-01', 'tests.season_id(''Mustangs'', ''Fall 2027'')')), 'SM023',
   '[SC-003] copying another org''s season is refused: SM023');
 select is(tests.q($$select tests.audit_total() - (select n from t042)$$) || '/'
@@ -231,14 +230,14 @@ select is(tests.payload_is('season.created', 'au:r1', 'after', $$jsonb_build_obj
   '[§3.4] a season created from scratch has copiedFrom null (also in Rams)');
 
 -- ---------------------------------------------------------------------------------------------------------
--- 5. Who can read the entries (002's audit policy, unchanged): fresh admins of the org only
+-- 5. Who can read the entries (002's audit policy, unchanged): admins of the org only
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q_as('hal', $$select count(*) from audit.entry where season_id = tests.uid('au:s1')$$), '10',
   '[FR-012, SC-004] hal reads the ten entries of the audit season: season.created, division.added, division.updated x3, division.removed, season.updated, season.archived, season.restored, season.deleted');
-select is(tests.q_as('hal_stale', $$select count(*) from audit.entry where season_id = tests.uid('au:s1')$$) || '/'
+select is(tests.q_as('kim', $$select count(*) from audit.entry where season_id = tests.uid('au:s1')$$) || '/'
           || tests.q_as('dana', $$select count(*) from audit.entry where season_id = tests.uid('au:s1')$$) || '/'
           || tests.q_as('alice', $$select count(*) from audit.entry where season_id = tests.uid('au:s1')$$), '0/0/0',
-  '[FR-011, SC-003] without a fresh check, from another org, or as a guardian: none of those entries is readable');
+  '[FR-011, SC-003] as a removed admin, from another org, or as a guardian: none of those entries is readable');
 
 select * from finish();
 rollback;

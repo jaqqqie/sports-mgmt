@@ -5,7 +5,7 @@
 -- Source: data-model 002 §3, §5.2-§5.6, §6.4. Direct DML here is done as the table owner on purpose: the invariants
 -- must hold even when a command is bypassed. The world is tests.seed_world() (00001_helpers.sql header).
 begin;
-select plan(82);
+select plan(72);
 
 -- ---------------------------------------------------------------------------------------------------------
 -- A. Audit coverage of the new tables (data-model 002 §5.6). Must run BEFORE the seed: the trigger looks for any
@@ -207,32 +207,6 @@ select is(tests.err($$insert into app.membership (organization_id, adult_id) val
 select is(tests.err($$insert into app.admin_invite (organization_id, inviter_kind, invited_by_adult_id, invitee_name, token_hash)
                        values (tests.org_id('Rams'), 'adult', tests.uid('ida'), 'l11', sha256('l11'::bytea))$$), 'SM017',
   '[FR-018] a direct invite insert above the limit is refused too (trigger on admin_invite)');
-
--- ---------------------------------------------------------------------------------------------------------
--- F. One active factor per adult (FR-009, data-model 002 §5.5, §3.6, §3.8, §3.9)
--- ---------------------------------------------------------------------------------------------------------
-select is(tests.err_as('api_service', $$select app.mfa_record_enrollment(tests.uid('hal'), tests.session_id('hal'), tests.uid('hal:factor'), 'passkey')$$), 'SM020',
-  '[FR-009] enrolling a second factor while one is active raises SM020 mfa_already_enrolled (before the unique index)');
-select is(tests.err($$insert into app.mfa_factor (adult_id, auth_factor_id, kind) values (tests.uid('hal'), gen_random_uuid(), 'passkey')$$), '23505',
-  '[FR-009] the unique index mfa_factor_one_active refuses a second active factor');
-select is(tests.err($$update app.mfa_factor set status = 'removed' where adult_id = tests.uid('hal')$$), '23514',
-  '[data-model 002 §3.6] check: status active <=> removed_at is null');
-select is(tests.err($$insert into app.mfa_factor (adult_id, auth_factor_id, kind, status, removed_at, removed_reason, removed_by_kind)
-                       values (tests.uid('hal'), tests.uid('hal:factor'), 'passkey', 'removed', now(), 'operator_reset', 'operator')$$), '23505',
-  '[data-model 002 §3.6] auth_factor_id is unique: one record per gotrue factor');
-select tests.err($$select count(*) from ops.reset_mfa(tests.uid('hal'))$$);
-select is(tests.q($$select status::text || '/' || removed_reason::text || '/' || removed_by_kind::text from app.mfa_factor where adult_id = tests.uid('hal')$$),
-  'removed/operator_reset/operator', '[FR-004, FR-010] the operator reset marks the factor removed with its reason');
-select is(tests.err($$insert into app.mfa_factor (adult_id, auth_factor_id, kind) values (tests.uid('hal'), gen_random_uuid(), 'totp')$$), 'none',
-  '[FR-010] after a removal a new active factor can be recorded (history stays: two rows for hal)');
-select is(tests.q($$select count(*) from app.mfa_factor where adult_id = tests.uid('hal')$$), '2', '[Principle IV] the removed factor row is kept as history');
-select is(tests.err($$insert into app.mfa_failure (adult_id, kind) values (tests.uid('ida'), 'bogus')$$), '23514',
-  '[FR-008] a failure is of kind mfa');
-select is(tests.err($$insert into app.mfa_failure (adult_id, kind) values (tests.uid('ida'), 'mfa')$$), 'none',
-  '[FR-008] bookkeeping rows need no audit entry (the lockout itself is audited)');
-select is(tests.err($$insert into app.mfa_check (session_id, adult_id, factor_id, passed_at)
-                       select session_id, adult_id, factor_id, now() from app.mfa_check where adult_id = tests.uid('ida')$$), '23505',
-  '[FR-007] one check per session (session_id is the key; re-checks upsert)');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- G. A removed member can come back as a new row; the history stays (data-model 002 §3.3)

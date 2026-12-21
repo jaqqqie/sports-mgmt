@@ -125,8 +125,8 @@ function AdminList({
 }
 
 /**
- * Today's Admin list (after the MFA gate), H3: the page the Manage root's "Organizations and leagues" row opens (`admin/orgs`, a pushed
- * page with a native header) for an admin whose check was not fresh. Waits for both lists before drawing anything (R6).
+ * Today's Admin list, H3 (`admin/orgs`, a pushed
+ * page with a native header). Waits for both lists before drawing anything (R6).
  * 020: always the sectioned list, even for one org or league. Drawing that org's page here (as when it was the tab's root) put an org
  * page under the route `orgs`, so a later `dismissTo [orgId]` (a deleted season, lost registrations access) stacked a second copy of it.
  */

@@ -5,8 +5,8 @@ tags: [teams]
 # Covers: [US1-5] the 5th has 19 active teams and 1 archived: Add a team is replaced by "A division can have up to 20 teams, archived ones included."; moving a team into the
 #   5th is refused with "5th already has 20 teams. Choose another division."; Edge Cases "archived season": Fall 2026 (archived) has a division with an active and an archived
 #   team; its division page has no Add a team, Edit division or Remove division, lists "Archived teams (1)", and both team rows open read-only without Restore team.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Fall 2027 (harness): 3rd-4th has 3rd-4th Navy; the 5th has 20 teams (5th T01..T20, T20 archived). The archived Fall 2026 has a 5th with Old Active and Old Archived (archived).
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

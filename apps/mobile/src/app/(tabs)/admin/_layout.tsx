@@ -23,14 +23,12 @@ function Opened({ onOpen, children }: { onOpen: () => void; children: ReactNode 
  * (`index`, `orgs`, `teams/[teamId]/index`, `[orgId]/index`):
  *  - `teams/**`: `TeamsGate`, the staff-alerts ask (a coach's pages);
  *  - the root (020: one Manage root): `TeamsGate` for an adult with teams, else `AdminGate`;
- *  - everything else, `orgs` included: `AdminGate`, the two-step check.
- * Each page wears its own gate, so a gated page is a pushed page with Back, and My teams never meets the check. Once the check is
- * passed its state is shared (the `mfa` query), so a later gated page opens at once.
+ *  - everything else, `orgs` included: `AdminGate`, the admin-updates ask.
+ * Each page wears its own gate, so a gated page is a pushed page with Back, and My teams never meets the ask.
  *
- * One gate at a time: a link, notice or push to a deep page keeps the root mounted underneath it, and two gates would run two checks
- * (two passkey prompts) and two notification asks. A page that is not in front and has not let its page through has no gate mounted at
- * all; it mounts one when it comes to the front, which reads the shared `mfa` query and the answers kept on the phone (not state kept
- * by an earlier gate), so a passed check or an answered ask never comes back on Back. A page that has opened keeps its gate and page.
+ * One gate at a time: a link, notice or push to a deep page keeps the root mounted underneath it, and two gates would run two notification asks. A page that is not in front and has not let its page through has no gate mounted at
+ * all; it mounts one when it comes to the front, which reads the answers kept on the phone (not state kept
+ * by an earlier gate), so an answered ask never comes back on Back. A page that has opened keeps its gate and page.
  */
 function ManageGate({ name, children }: { name: string; children: ReactNode }) {
   const focused = useIsFocused();
@@ -63,7 +61,7 @@ export default function AdminLayout() {
     >
       {/* The root draws its own title and status-bar spacer; without this the header shows the route name ("index"). */}
       <Stack.Screen name="index" options={{ headerShown: false }} />
-      {/* Today's Admin root for an admin whose check is not fresh (the root's "Organizations and leagues"): a pushed page with Back. */}
+      {/* Today's Admin root (organizations and leagues): a pushed page with Back. */}
       <Stack.Screen name="orgs" options={{ title: "" }} />
       <Stack.Screen name="teams/[teamId]/index" options={{ title: "" }} />
       {/* A team card's Chat on the Manage root (020): today's room, its own header. */}

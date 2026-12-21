@@ -13,7 +13,7 @@ import { EditConflict, SeasonDetail } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
-  addCoAdminWithMfa,
+  addCoAdmin,
   addDivision,
   addTeam,
   createSeason,
@@ -88,7 +88,7 @@ async function withTeams(tag: string) {
 async function withTwoAdmins(tag: string) {
   const base = await withTeams(tag);
   const marcus = await w.signIn(`${tag}-marcus`);
-  await addCoAdminWithMfa(base.admin, base.o, marcus);
+  await addCoAdmin(base.admin, base.o, marcus);
   return { ...base, marcus };
 }
 

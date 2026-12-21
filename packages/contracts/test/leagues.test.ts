@@ -20,7 +20,6 @@ import {
   LeagueSummary,
   LeaguesResponse,
   MeResponse,
-  MfaStatus,
   ORG_AUDIT_ACTIONS,
   PERMISSION_KEYS,
   PermissionKey,
@@ -70,7 +69,6 @@ describe("[FR-017] league permissions are appended to PERMISSION_KEYS in databas
       label: "X",
       pluralLabel: "Xs",
       description: "d",
-      needsMfa: true,
       scope: "org",
       invitable: true,
       isAdmin: false,
@@ -133,7 +131,6 @@ describe("[FR-015] member, admin and invite rows carry names and dates only", ()
     const parsed = LeagueAdminRow.parse({
       ...row,
       email: "c@example.test",
-      secondStep: "set_up",
       adultId: u(9),
     });
     expect(Object.keys(parsed).sort()).toEqual(Object.keys(row).sort());
@@ -347,7 +344,7 @@ describe("[FR-010, FR-015] LeagueDetail", () => {
   });
 });
 
-describe("[FR-007, FR-008] me.admin.leagueCount and MfaStatus.adminLeagueCount", () => {
+describe("[FR-007, FR-008] me.admin.leagueCount", () => {
   const me = {
     authUserId: u(1),
     email: "a@b.co",
@@ -363,31 +360,16 @@ describe("[FR-007, FR-008] me.admin.leagueCount and MfaStatus.adminLeagueCount",
       false,
     );
   });
-  const status = {
-    adminOrgCount: 0,
-    adminLeagueCount: 2,
-    factor: null,
-    check: { fresh: false, expiresAt: null },
-    lockedUntil: null,
-  };
-  it("MfaStatus carries adminLeagueCount; the check stays fresh-or-not as before", () => {
-    expect(MfaStatus.parse(status)).toEqual(status);
-    const { adminLeagueCount: _gone, ...old } = status;
-    expect(MfaStatus.safeParse(old).success).toBe(false);
-    expect(MfaStatus.safeParse({ ...status, check: { fresh: false, expiresAt: at } }).success).toBe(
-      false,
-    );
-  });
 });
 
 describe("[FR-005, FR-006] the invite lookup and accept responses gain league states", () => {
-  it("valid_league: inviter, league name, and the role's label, description and second-step need", () => {
+  it("valid_league: inviter, league name, and the role's label and description", () => {
     const v = {
       state: "valid_league",
       inviteId: u(7),
       inviter: { kind: "operator" },
       leagueName: "Hill Country Youth Football and Cheer",
-      role: { label: "League admin", description: "Runs the league's page.", needsMfa: true },
+      role: { label: "League admin", description: "Runs the league's page." },
     };
     expect(AdminInviteLookupResponse.parse(v)).toEqual(v);
     expect(

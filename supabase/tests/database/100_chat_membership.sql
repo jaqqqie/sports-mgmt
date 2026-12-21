@@ -2,14 +2,14 @@
 -- LG1 / Risk R2: a person reads a room, has it in their rooms list, and is in its people list in the SAME cases, on the seed and after each change that adds or takes away a way into a room.
 -- Per persona, over all twelve teams of the world:
 --   A = the teams where authz.can_read_chat is true (as the persona);   B = the teams in app.my_chat_rooms (as the persona);   C = the teams whose app.chat_people has the persona (internal, as the owner).
--- For everyone who is not an org admin A = B = C. For an admin with a fresh check B = C (members, plus rooms where they have posted) and A is every team of the org on top.
+-- For everyone who is not an org admin A = B = C. For an admin B = C (members, plus rooms where they have posted) and A is every team of the org on top.
 -- Each change below is made through the public commands (the way a person would be taken into or out of a room) and the three sets are read again IN THE SAME TRANSACTION: no access the same
 -- statement it happens (LG1). Then: archived season or team (read yes, post no), an admin who posted and loses the admin role, an admin who also coaches (team_staff, once), a parent who is
 -- also a coach (staff wins, once), a second child on the same team and a coach re-assigned (Risk R14's joined_at cases).
 -- Labels: Navy = Chargers Reg Fall 3rd-4th Navy; Navy27 = its Fall 2027 namesake; K2Navy27 = Fall 2027 K-2nd Navy; Gold, Gold27, White, White27 (archived), 5thNavy; Wim; Reg8U; Mustang27 (8U Navy, Fall 2027); Stars.
 -- World: seed_all_012. Every object is named inside a string (red state).
 begin;
-select plan(38);
+select plan(37);
 
 select tests.seed_all_012();
 
@@ -28,7 +28,7 @@ begin
   a := tests.q_as(p_who, $q$select coalesce(string_agg(tests.lab100(t.id), ',' order by tests.lab100(t.id) collate "C"), '-') from unnest(tests.all_teams100()) t(id) where authz.can_read_chat(t.id)$q$);
   b := tests.q_as(p_who, $q$select coalesce(string_agg(tests.lab100(team_id), ',' order by tests.lab100(team_id) collate "C"), '-') from app.my_chat_rooms(now())$q$);
   c := tests.q(format($q$select coalesce(string_agg(tests.lab100(t.id), ',' order by tests.lab100(t.id) collate "C"), '-') from unnest(tests.all_teams100()) t(id)
-                          where exists (select 1 from app.chat_people(t.id) p where p.adult_id = tests.uid(%L))$q$, case when p_who in ('hal_stale', 'hal_nocheck') then 'hal' else p_who end));   -- the same adult, another session
+                          where exists (select 1 from app.chat_people(t.id) p where p.adult_id = tests.uid(%L))$q$, p_who));   -- the same adult, another session
   return a || '|' || b || '|' || c;
 end $f$;
 -- 'persona=expected' pairs, '<none>' or the disagreements
@@ -73,16 +73,14 @@ create function tests.add100() returns text language sql as $f$ select $s$select
 select is(tests.cmp100('tests.sets100', 'luis=Navy,Navy27|Navy,Navy27|Navy,Navy27', 'kendra=Navy,Navy27|Navy,Navy27|Navy,Navy27', 'ray=Gold,Gold27,Stars|Gold,Gold27,Stars|Gold,Gold27,Stars',
                           'alice=Gold,Navy,Wim|Gold,Navy,Wim|Gold,Navy,Wim', 'bob=Navy,Wim|Navy,Wim|Navy,Wim', 'priya=K2Navy27|K2Navy27|K2Navy27'), '<none>',
   '[LG1, R2, FR-001] on the seed, for coaches and guardians: can_read_chat = the rooms list = chat_people, team by team');
-select is(tests.cmp100('tests.sets100', 'gus=-|-|-', 'olga=-|-|-', 'rex=-|-|-', 'cody=-|-|-', 'tom=-|-|-', 'carla=-|-|-', 'evan=-|-|-', 'fay=-|-|-', 'kim=-|-|-', 'lee=-|-|-', 'mia=-|-|-', 'jon=-|-|-'), '<none>',
-  '[LG1, SC-003] for everyone with no way into a room the three sets are empty: a removed guardian, no role, ended assignments, treasurer, league admin, pending invites, a removed admin and an admin without a fresh check');
--- Admins with a fresh check: B = C (members, plus rooms they posted in); A adds every team of the org. hal posted in Navy; ida did not post; dana is a member of Reg8U; pia posted in Wim.
+select is(tests.cmp100('tests.sets100', 'gus=-|-|-', 'olga=-|-|-', 'rex=-|-|-', 'cody=-|-|-', 'tom=-|-|-', 'carla=-|-|-', 'evan=-|-|-', 'fay=-|-|-', 'kim=-|-|-', 'lee=-|-|-', 'mia=-|-|-'), '<none>',
+  '[LG1, SC-003] for everyone with no way into a room the three sets are empty: a removed guardian, no role, ended assignments, treasurer, league admin, pending invites and a removed admin');
+-- Admins: B = C (members, plus rooms they posted in); A adds every team of the org. hal posted in Navy; ida did not post; dana is a member of Reg8U; pia posted in Wim.
 select is(tests.cmp100('tests.sets100',
     'hal=5thNavy,Gold,Gold27,K2Navy27,Navy,Navy27,White,White27|Navy|Navy',
     'ida=5thNavy,Gold,Gold27,K2Navy27,Navy,Navy27,Stars,White,White27|Gold,K2Navy27|Gold,K2Navy27',
-    'dana=Mustang27,Reg8U|Reg8U|Reg8U', 'pia=Wim|Wim|Wim'), '<none>',
-  '[LG1, US4-1, FR-003] admins: can_read_chat covers every team of their orgs (hal 8 Chargers teams; ida those plus Rams'' Mini Stars; dana Mustangs'' two; pia Wimberley''s one); the rooms list and chat_people hold the rooms they are in or posted in');
-select is(tests.cmp100('tests.sets100', 'hal_stale=-|Navy|Navy', 'hal_nocheck=-|Navy|Navy'), '<none>',
-  '[LG1, research R18] without a fresh check hal reads nothing, but the room he posted in is still in his list (needs_check) and in chat_people (a push can still be queued for him and the claim decides)');
+    'dana=Mustang27,Reg8U|Reg8U|Reg8U', 'jon=Mustang27,Reg8U|-|-', 'pia=Wim|Wim|Wim'), '<none>',
+  '[LG1, US4-1, FR-003] admins: can_read_chat covers every team of their orgs (hal 8 Chargers teams; ida those plus Rams'' Mini Stars; dana and jon Mustangs'' two; pia Wimberley''s one); the rooms list and chat_people hold the rooms they are in or posted in');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 2. a child taken off, moved, withdrawn or removed: the guardians lose the room in the same statement (LG1)

@@ -1,9 +1,8 @@
 /**
  * T041 [US1/US2] Accept admin invite: `@/app/admin-invite/accept` (modal over the tabs), param `{ t: <token> }`
- * (contracts/links.md). US1-1/US1-2 (operator invite: admin at once, then the Admin tab and MFA setup),
+ * (contracts/links.md). US1-1/US1-2 (operator invite: admin at once, then the Admin tab),
  * US2-2 (025: a co-admin invite is an admin at once too), US2-4 (no longer valid: nothing about the org),
- * edge "already an admin" and own invite, FR-015 (operator shown as "Sports app team" and that a second
- * sign-in step follows), FR-027 (row "Accept admin invite": focus the invitation sentence; close goes to Home).
+ * edge "already an admin" and own invite, FR-015 (operator shown as "Sports app team"), FR-027 (row "Accept admin invite": focus the invitation sentence; close goes to Home).
  * 025: the wrong-address and no-email views, the Joined view (head place taken, team archived), and the staff landing.
  * Ids: admin-accept-sentence (focus), admin-accept-button, admin-decline-button, admin-accept-wrong-address,
  * admin-accept-switch-account, admin-accept-no-email, admin-accept-joined, admin-accept-continue, admin-accept-invalid, admin-accept-already, admin-accept-own, admin-accept-close.
@@ -50,7 +49,7 @@ const coAdminInvite = {
 /** A team role: no second step. Role words are data (the label and position label come from the lookup). */
 const coachInvite = {
   ...coAdminInvite,
-  role: { key: "coach", label: "Coach", needsMfa: false, isAdmin: false },
+  role: { key: "coach", label: "Coach", isAdmin: false },
   team: { name: "3rd–4th White", seasonName: "Fall 2027", positionLabel: "Head coach" },
 } as const;
 /** Manage shows for them (an admin of an org elsewhere), so a landing with no team opens it. */
@@ -89,12 +88,8 @@ describe("[FR-015] what the invitee sees before accepting", () => {
     );
   });
 
-  it("says a second sign-in step follows, and that nobody has to confirm it first (025)", async () => {
-    expect(allText(await open())).toMatch(/second sign-in step/i);
+  it("says nobody has to confirm it first (025)", async () => {
     const co = allText(await open(world(coAdminInvite)));
-    expect(co).toContain(
-      "You set up a second sign-in step next, with Face ID or an authenticator app, before you see anything.",
-    );
     expect(co).not.toMatch(/confirm|waiting|approv/i);
   });
 
@@ -113,7 +108,7 @@ describe("[FR-015] what the invitee sees before accepting", () => {
 });
 
 describe("[US1-2] accepting an operator invite", () => {
-  it("makes the caller an admin at once: invalidates me and opens the Admin tab (the gate then sets up the second step)", async () => {
+  it("makes the caller an admin at once: invalidates me and opens the Admin tab", async () => {
     const a = world();
     const r = await open(a);
     r.queryClient.setQueryData(queryKeys.me, adminMe(0));
@@ -262,7 +257,7 @@ itIsAccessible("[FR-026] [SC-007]", "accept admin invite, co-admin", (v) =>
 );
 
 describe("[US1-6] a team-role invite", () => {
-  it("names the role, position, team and season, and says no second sign-in step is needed", async () => {
+  it("names the role, position, team and season", async () => {
     const r = await open(world(coachInvite));
     expect(JSON.stringify(r.byTestId("admin-accept-sentence").children)).toMatch(
       /Hal invited you to join Boerne Youth Chargers/,
@@ -270,17 +265,13 @@ describe("[US1-6] a team-role invite", () => {
     expect(JSON.stringify(r.byTestId("admin-accept-role-line").children)).toContain(
       "Coach: head coach of 3rd–4th White (Fall 2027)",
     );
-    expect(JSON.stringify(r.byTestId("admin-accept-mfa-line").children)).toContain(
-      "No second sign-in step is needed.",
-    );
-    expect(allText(r)).not.toMatch(/Face ID/);
   });
 
   it("a role with no position reads 'a team manager on …'", async () => {
     const r = await open(
       world({
         ...coachInvite,
-        role: { key: "team_manager", label: "Team manager", needsMfa: false, isAdmin: false },
+        role: { key: "team_manager", label: "Team manager", isAdmin: false },
         team: { name: "3rd–4th White", seasonName: "Fall 2027", positionLabel: null },
       }),
     );
@@ -289,12 +280,10 @@ describe("[US1-6] a team-role invite", () => {
     );
   });
 
-  it("an admin invite has no role line and keeps 002's second-step line", async () => {
+  it("an admin invite has no role line and no second-step line", async () => {
     const r = await open(world(coAdminInvite));
     expect(r.queryByTestId("admin-accept-role-line")).toBeNull();
-    expect(JSON.stringify(r.byTestId("admin-accept-mfa-line").children)).toMatch(
-      /second sign-in step/,
-    );
+    expect(r.queryByTestId("admin-accept-mfa-line")).toBeNull();
   });
 
   it("already on the team (lookup): says so, nothing changed, no Accept", async () => {
@@ -513,39 +502,7 @@ itIsAccessible("[FR-026] [SC-007]", "the staff-alerts ask after Accept", async (
   return r;
 });
 
-describe("[006 fix 2] the wording follows the invite's role (isAdmin, needsMfa, label)", () => {
-  it("a role that needs a second step (not an admin, a team role) says so on the invitation", async () => {
-    const r = await open(
-      world({
-        ...coachInvite,
-        role: { key: "scorer", label: "Scorekeeper", needsMfa: true, isAdmin: false },
-      }),
-    );
-    expect(allText(r)).toContain(
-      "You set up a second sign-in step next, with Face ID or an authenticator app, before you see anything.",
-    );
-  });
-
-  it("an org-wide role that needs one says it is set up on this phone right after Accept", async () => {
-    const r = await open(
-      world({
-        ...coachInvite,
-        role: {
-          key: "registrar",
-          label: "Registrar",
-          description: "Handles sign-ups",
-          needsMfa: true,
-          isAdmin: false,
-          scope: "org",
-        },
-        team: null,
-      }),
-    );
-    expect(textOf(r.byTestId("admin-accept-mfa-line"))).toBe(
-      "This role needs a second sign-in step. You’ll set it up on this phone right after you accept.",
-    );
-  });
-
+describe("[006 fix 2] the wording follows the invite's role (isAdmin, label)", () => {
   it("the header title: 'Admin invitation' for an admin invite, 'Invitation' for any other role", async () => {
     await open(world(coAdminInvite));
     expect(harness.title).toBe("Admin invitation");

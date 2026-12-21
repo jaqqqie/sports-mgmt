@@ -5,7 +5,7 @@ tags: [staff]
 # Covers: [US4-1] the org page row reads "Staff · 5 coaches, 3 teams without a coach" (the 5 counts Ashley's pending invite) and opens the Staff page; [US4-2] the Staff page shows the season choice, By role / By team and Invite staff;
 #   By role lists the Coaches section (each person once with positions and teams, "also an admin" for Marcus, Ashley "invite pending") and the "Teams without a coach" card (K–2nd Navy, K–2nd Gold, 5th Gold; not 3rd–4th White,
 #   which has a pending invite); [US4-3] By team lists each team with its coaches or "No coach" and Add a coach; [US4-4] a person row opens their staff page; a pending invite row opens the invite sheet with the team and position line.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL divisions
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin. Fall 2027 (harness) has the four HCYFL divisions
 # and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Luis Ortega is head coach and Kendra Price assistant of 3rd-4th Navy; Ray Dawson is head coach of 3rd-4th Gold and 5th Navy;
 # Marcus Reyes is an admin and head coach of 6th Navy; Ashley Moore has a pending invite to be head coach of 3rd-4th White. K-2nd Navy, K-2nd Gold and 5th Gold have no coach.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -20,7 +20,7 @@ tags: [staff]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

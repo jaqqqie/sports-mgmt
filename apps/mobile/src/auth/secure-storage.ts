@@ -24,13 +24,6 @@ export const SECURE_KEYS = {
   pushAdminConsentAdult: "pushAdminConsentAdult",
   /** Auth user id of the adult whose latest staff-notices consent on this phone is yes (local mirror, like `pushAdminConsentAdult`). */
   pushStaffConsentAdult: "pushStaffConsentAdult",
-  /**
-   * e2e variant only (research R10): the software passkey (JSON: key, credential id, counter). It models a passkey synced
-   * by the OS, so sign-out leaves it; only the e2e `mode=forget` link or a reinstall (the first-launch wipe) removes it.
-   */
-  e2eSoftPasskey: "e2eSoftPasskey",
-  /** e2e variant only: "unsupported" | "supported", set by the e2e link (`mode=`); absent means supported. Cleared with the passkey on reinstall. */
-  e2ePasskeyMode: "e2ePasskeyMode",
 } as const;
 
 /**

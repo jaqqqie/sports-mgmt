@@ -1,6 +1,6 @@
 # 0011. Admin MFA: passkey by default, TOTP fallback, resets instead of recovery codes, DB-enforced freshness
 
-- Status: Accepted (2026-12-02, with the 006 spec; decision unchanged)
+- Status: Superseded by [0026](0026-no-admin-second-sign-in-step.md) (2026-12-20); was Accepted (2026-12-02, with the 006 spec)
 - Date: 2026-11-30 (spike S1 measured 2026-12-01)
 - Feature: specs/002-org-admin-mfa
 - Extends: [0004](0004-authentication.md) (its "Admin MFA" bullet: "TOTP, or passkeys if Supabase supports them … enforced with `aal2` checks in `authz`"). This ADR replaces that bullet: enforcement reads the database, not the JWT's `aal`.

@@ -1,12 +1,12 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US2-1..4, FR-004, FR-005, SC-003] a registrar sets up the second step, sees the club's seasons read-only, and finds no staff, activity or write controls"
+name: "[US2-1..4, FR-004, FR-005, SC-003] a registrar opens Admin, sees the club's seasons read-only, and finds no staff, activity or write controls"
 tags: [staff]
 ---
-# Covers: [US2-1] a registrar opens Admin, sets up the second sign-in step (no admin-updates ask) and lands on the org page with the Seasons card only: no Staff row, Admins, Activity or backup-admin cards; [US2-2] the Seasons card has no
+# Covers: [US2-1] a registrar opens Admin (no admin-updates ask) and lands on the org page with the Seasons card only: no Staff row, Admins, Activity or backup-admin cards; [US2-2] the Seasons card has no
 #   New season button and its season rows open the season page, which has no add-division, edit, archive or delete controls; [US2-3] a division page has no add-team or edit controls and a team page has no Coaches card and no Edit
 #   team. Read-only everywhere. Independent test US2, SC-003 (the isolation proofs are the API and pgTAP tests).
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin. Fall 2027 (harness) has the four HCYFL divisions and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold,
-# 6th Navy. Priya Natarajan (EMAIL) is an adult with a profile and an active registrar membership in Chargers, and no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its first admin. Fall 2027 (harness) has the four HCYFL divisions and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold,
+# 6th Navy. Priya Natarajan (EMAIL) is an adult with a profile and an active registrar membership in Chargers, and.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
     file: _lib/start-signed-in.yaml
@@ -21,7 +21,7 @@ tags: [staff]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

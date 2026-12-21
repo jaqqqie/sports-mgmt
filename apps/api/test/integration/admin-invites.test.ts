@@ -1,4 +1,4 @@
-// areas: admin, guardian-invites, admin-mfa
+// areas: admin, guardian-invites
 /**
  * Admin invites: the invitee side and the admin's side of creating and confirming (FR-013..FR-018, US1-1, US1-2,
  * US2-1..US2-4). Tests-first: routes/admin-invites.ts, routes/admin.ts and the 002 migrations do not exist yet.
@@ -38,7 +38,7 @@ const lookup = async (a: Actor, token: string) =>
   parsed(await a.post("/v1/admin-invites/lookup", { token }), 200, AdminInviteLookupResponse);
 const INVALID = { state: "invalid" };
 
-/** An org whose first admin (with MFA) is `admin`. */
+/** An org whose first admin is `admin`. */
 async function scene(tag: string) {
   const org = await createOrg(w);
   const admin = await w.signIn(`ai-a-${tag}`);
@@ -61,8 +61,7 @@ describe("the operator's first-admin invite [US1-1, US1-2, FR-015]", () => {
       role: {
         key: "org_admin",
         label: "Admin",
-        description: "Everything: seasons, teams, people and settings. Needs the Face ID step.",
-        needsMfa: true,
+        description: "Everything: seasons, teams, people and settings.",
         isAdmin: true,
         scope: "org",
       },
@@ -70,7 +69,7 @@ describe("the operator's first-admin invite [US1-1, US1-2, FR-015]", () => {
     });
   });
 
-  it("accept makes them an admin at once: Admin tab count, membership, audit and notice; no MFA yet [US1-2, US1-3]", async () => {
+  it("accept makes them an admin at once: Admin tab count, membership, audit and notice [US1-2, US1-3]", async () => {
     const org = await createOrg(w);
     const hal = await w.signIn("ai-first-2");
     const inv = await operatorInvite(w, org.orgId, { email: hal.email });
@@ -87,8 +86,8 @@ describe("the operator's first-admin invite [US1-1, US1-2, FR-015]", () => {
     expect(m).toEqual([{ status: "active", role: "org_admin", source_invite_id: inv.inviteId }]);
     expect(await orgAuditCount(w, org.orgId, "admin_invite.accepted_direct")).toBe(1);
     expect(await noticeKinds(hal)).toContain("admin_joined:subject");
-    // no organization data without the second step (FR-006)
-    expectError(await hal.get(`/v1/admin/orgs/${org.orgId}`), 403, "mfa_required");
+    // the organization opens at once, with nothing else to do (026)
+    expect((await hal.get(`/v1/admin/orgs/${org.orgId}`)).status).toBe(200);
     // the invite link is single-use
     expect(await lookup(hal, inv.token)).toEqual(INVALID);
     expectError(
@@ -200,7 +199,7 @@ describe("a link that is no longer valid reveals nothing [FR-014, US2-4]", () =>
 });
 
 describe("a co-admin invite, invitee side [US2-2, FR-015, FR-016]", () => {
-  it("lookup shows the inviter's first name; accept makes them an admin at once, with no second step yet", async () => {
+  it("lookup shows the inviter's first name; accept makes them an admin at once", async () => {
     const { org, admin } = await scene("co-1");
     const bea = await w.signIn("ai-co-1");
     const inv = await inviteCoAdmin(admin, org.orgId, bea, "Bea Newadmin");
@@ -214,8 +213,7 @@ describe("a co-admin invite, invitee side [US2-2, FR-015, FR-016]", () => {
       role: {
         key: "org_admin",
         label: "Admin",
-        description: "Everything: seasons, teams, people and settings. Needs the Face ID step.",
-        needsMfa: true,
+        description: "Everything: seasons, teams, people and settings.",
         isAdmin: true,
         scope: "org",
       },
@@ -224,15 +222,12 @@ describe("a co-admin invite, invitee side [US2-2, FR-015, FR-016]", () => {
     const res = await bea.post("/v1/admin-invites/accept", { token: inv.token });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body).toEqual({ state: "admin" });
-    // an admin at once: the tab, the list row and no data until the second step
+    // an admin at once: the tab, the list row and the org's data
     expect((await bea.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount).toBe(1);
-    expectError(await bea.get(`/v1/admin/orgs/${org.orgId}`), 403, "mfa_required");
+    expect((await bea.get(`/v1/admin/orgs/${org.orgId}`)).status).toBe(200);
     const d = await orgDetail(admin, org.orgId);
     expect(d.openInvites).toEqual([]);
-    expect(d.admins.find((r) => r.adultId === bea.userId)).toMatchObject({
-      isMe: false,
-      secondStep: "not_set_up",
-    });
+    expect(d.admins.find((r) => r.adultId === bea.userId)).toMatchObject({ isMe: false });
     expect(d.limits.used).toBe(2); // the invite became the membership: net zero
     expect(await orgAuditCount(w, org.orgId, "admin_invite.confirmed")).toBe(1);
     expect(await noticeKinds(bea)).toContain("admin_acceptance_confirmed:subject");

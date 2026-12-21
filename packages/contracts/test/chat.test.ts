@@ -401,7 +401,7 @@ describe("SM051..SM053 [contracts 'Errors']", () => {
 describe("consent constants and requests [FR-017, contracts 'Changed schemas', research R6]", () => {
   it("the versions", () => {
     expect(PUSH_CONSENT_WORDING_VERSION).toBe("push.guardian_notices.v2");
-    expect(ADMIN_PUSH_CONSENT_WORDING_VERSION).toBe("push.admin_notices.v2");
+    expect(ADMIN_PUSH_CONSENT_WORDING_VERSION).toBe("push.admin_notices.v3");
     expect(STAFF_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.v3");
     expect(STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite.v3");
     expect(STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite_org.v2");
@@ -419,7 +419,7 @@ describe("consent constants and requests [FR-017, contracts 'Changed schemas', r
     expect(CHAT_PUSH_WORDINGS).toEqual({
       guardian_notices: ["push.guardian_notices.v2"],
       staff_notices: ["push.staff_notices.v3", "push.staff_notices.invite.v3"],
-      admin_notices: ["push.admin_notices.v2"],
+      admin_notices: ["push.admin_notices.v2", "push.admin_notices.v3"],
     });
   });
   const inst = id;
@@ -439,20 +439,20 @@ describe("consent constants and requests [FR-017, contracts 'Changed schemas', r
         .success,
     ).toBe(false);
   });
-  it("admin takes v2 only, with yes or no", () => {
+  it("admin takes v3 (026) and, from older builds, v2, with yes or no; v1 is refused", () => {
     const a = { installationId: inst, channel: "push", purpose: "admin_notices" };
     expect(
       RecordConsentRequest.safeParse({
         ...a,
         granted: true,
-        consentWordingVersion: "push.admin_notices.v2",
+        consentWordingVersion: "push.admin_notices.v3",
       }).success,
     ).toBe(true);
     expect(
       RecordConsentRequest.safeParse({
         ...a,
         granted: false,
-        consentWordingVersion: "push.admin_notices.v2",
+        consentWordingVersion: "push.admin_notices.v3",
       }).success,
     ).toBe(true);
     expect(
@@ -462,6 +462,13 @@ describe("consent constants and requests [FR-017, contracts 'Changed schemas', r
         consentWordingVersion: "push.admin_notices.v1",
       }).success,
     ).toBe(false);
+    expect(
+      RecordConsentRequest.safeParse({
+        ...a,
+        granted: true,
+        consentWordingVersion: "push.admin_notices.v2",
+      }).success,
+    ).toBe(true);
   });
   it("staff takes v3, invite.v3 or invite_org.v2 and refuses v1, v2, invite.v2 and invite_org.v1", () => {
     const s = { installationId: inst, channel: "push", purpose: "staff_notices", granted: true };

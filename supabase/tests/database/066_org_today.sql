@@ -28,11 +28,7 @@ begin
   perform ops.create_org(v_l, 'Lions 066');
   perform ops.create_org(v_l, 'Tigers 066');
   perform tests.add_first_admin('Lions 066', 'pia');
-  perform tests.enroll_mfa('pia');
-  perform tests.pass_mfa('pia');
   perform tests.add_first_admin('Tigers 066', 'quin');
-  perform tests.enroll_mfa('quin');
-  perform tests.pass_mfa('quin');
   perform tests.become_owner();
 end $f$;
 
@@ -41,7 +37,7 @@ create function tests.today(p_at text, p_persona text default 'pia', p_org text 
   select tests.q_as(p_persona, format('select app.org_today(tests.org_id(%L), %L::timestamptz)::text', p_org, p_at))
 $f$;
 
-select is(tests.err($$select tests.w066()$$), 'none', 'fixture: Lions 066 {pia} and Tigers 066 {quin} in one league, zed with no role; pia and quin have a fresh MFA check');
+select is(tests.err($$select tests.w066()$$), 'none', 'fixture: Lions 066 {pia} and Tigers 066 {quin} in one league, zed with no role');
 select tests.become_owner();
 
 -- ---------------------------------------------------------------------------------------------------------

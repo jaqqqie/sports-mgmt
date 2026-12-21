@@ -57,7 +57,6 @@ const COACH = role({
   pluralLabel: "Coaches",
   description:
     "Sees only the teams they coach, each player's name, grade and age, and the team's schedule. Head coaches also set practices. Play counts come later.",
-  needsMfa: false,
   scope: "team",
   invitable: true,
   isAdmin: false,
@@ -71,7 +70,6 @@ const TEAM_MANAGER = role({
   label: "Team manager",
   pluralLabel: "Team managers",
   description: "Keeps the team running.",
-  needsMfa: false,
   scope: "team",
   invitable: true,
   isAdmin: false,

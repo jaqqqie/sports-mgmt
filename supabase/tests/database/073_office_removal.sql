@@ -9,7 +9,7 @@
 --              ida {org_admin, coach K–2nd Navy, registrar}   tom {treasurer}
 --   Rams: priya registrar, tom treasurer, ray coach (Mini Stars).     Mustangs: priya registrar, tom treasurer.
 begin;
-select plan(79);
+select plan(75);
 
 select tests.seed_world_or_diag();
 select tests.seed_office_or_diag();
@@ -116,7 +116,6 @@ select is(tests.audit_delta_as('hal', format($$select app.remove_staff(tests.org
   'ERROR:SM022', '[FR-014] an assignment set that differs from the membership''s (kendra''s treasurer role has none): SM022, nothing written');
 select is(tests.audit_delta_as('hal', format($$select app.remove_staff(tests.org_id('Chargers'), tests.membership_id('ida', 'Chargers'), array[]::uuid[])$$)), 'ERROR:SM015', '[FR-013, 006] an admin membership: SM015 (002''s Remove admin governs it)');
 select is(tests.err_as('priya', format($$select app.remove_staff(tests.org_id('Chargers'), tests.role_membership_id('kendra', 'Chargers', 'treasurer'), array[]::uuid[])$$)), 'SM001', '[FR-004, SC-003] a registrar cannot remove staff: SM001');
-select is(tests.err_as('hal_stale', format($$select app.remove_staff(tests.org_id('Chargers'), tests.role_membership_id('kendra', 'Chargers', 'treasurer'), array[]::uuid[])$$)), 'SM016', '[FR-014, 002] an admin without a fresh check: SM016');
 select is(tests.err_as('dana', format($$select app.remove_staff(tests.org_id('Chargers'), tests.role_membership_id('kendra', 'Chargers', 'treasurer'), array[]::uuid[])$$)), 'SM001', '[Principle I] an admin of another org: SM001');
 
 -- ---------------------------------------------------------------------------------------------------------
@@ -146,8 +145,6 @@ select is(tests.err_as('luis', tests.rps('Chargers', 'kendra')), 'SM001', '[FR-0
 select is(tests.err_as('tom', tests.rps('Chargers', 'kendra')), 'SM001', '[FR-004, SC-003] a treasurer cannot: SM001');
 select is(tests.err_as('priya', tests.rps('Chargers', 'kendra')), 'SM001', '[FR-004, SC-003] a registrar cannot: SM001');
 select is(tests.err_as('dana', tests.rps('Chargers', 'kendra')), 'SM001', '[Principle I] an admin of another org cannot: SM001');
-select is(tests.err_as('hal_stale', tests.rps('Chargers', 'kendra')), 'SM016', '[002] an admin whose check is over 7 days old: SM016');
-select is(tests.err_as('hal_nocheck', tests.rps('Chargers', 'kendra')), 'SM016', '[002] an admin with no check: SM016');
 
 -- success: priya, registrar and assistant on K–2nd Navy (the spec's example)
 select tests.mark();
@@ -172,8 +169,7 @@ select is(tests.q($$select status::text || '/' || ended_reason::text || '/' || (
   'ended/left_staff/true', '[FR-013] her K–2nd Navy assignment ended as left_staff, by hal, in the same change');
 select is(tests.q($$select count(*) from app.membership where adult_id = tests.uid('priya') and organization_id = tests.org_id('Chargers') and status = 'removed' and ended_by_adult_id = tests.uid('hal') and ended_by_kind = 'adult'$$), '2',
   '[FR-013] both memberships are removed, by hal');
--- access ends at once (US4-3): priya now reads seasons of Rams and Mustangs only (she needs a check: she has a factor now)
-select is(tests.err($$select tests.enroll_mfa('priya')$$) || '/' || tests.err($$select tests.pass_mfa('priya')$$), 'none/none', 'machinery: priya sets up her second step and passes the check');
+-- access ends at once (US4-3): priya now reads seasons of Rams and Mustangs only 
 select is(tests.qrows_as('priya', $$select o.name || ':' || count(*) from app.season s join app.organization o on o.id = s.organization_id group by o.name$$), tests.srt('Mustangs:1', 'Rams:1'),
   '[FR-013, US4] her access to Chargers season setup ended at once; the other two orgs still show');
 select is(tests.audit_delta_as('hal', tests.rps('Chargers', 'priya')), 'ERROR:SM023', '[FR-014, R6] a replay: SM023 (gone) and no second audit entry');

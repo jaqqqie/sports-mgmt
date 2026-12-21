@@ -32,17 +32,14 @@ export function handleOrgGone(queryClient: QueryClient, orgId: string): void {
 }
 
 /**
- * What every Admin request failure means beyond its own message: `403 mfa_required` shows the MFA gate again
- * (R14), `404` is "no longer an admin" (when an org is known). Returns a handler for `onError`/an effect.
+ * What every Admin request failure means beyond its own message: `404` is "no longer an admin" (when an org is known). Returns a handler for `onError`/an effect.
  */
 export function useAdminFailure(orgId?: string): (error: unknown) => void {
   const queryClient = useQueryClient();
   return useCallback(
     (error: unknown) => {
       if (!isApiError(error)) return;
-      if (error.code === "mfa_required") {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.mfa });
-      } else if (error.status === 404 && orgId) {
+      if (error.status === 404 && orgId) {
         handleOrgGone(queryClient, orgId);
       }
     },

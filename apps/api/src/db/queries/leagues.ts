@@ -7,7 +7,6 @@ import {
   PERMISSION_KEYS,
   type PermissionKey,
 } from "@sm/contracts";
-import { ApiProblem } from "../../middleware/errors.js";
 import type { Tx } from "../pool.js";
 import { type Cursor, encodeCursor } from "./cursor.js";
 
@@ -37,7 +36,6 @@ interface LeagueLookupRow {
   league_name: string | null;
   role_label: string | null;
   role_description: string | null;
-  role_needs_mfa: boolean | null;
   masked_email: string | null;
 }
 
@@ -67,7 +65,6 @@ export async function lookupLeagueInvite(
       role: {
         label: r.role_label,
         description: r.role_description,
-        needsMfa: r.role_needs_mfa === true,
       },
     };
   }
@@ -102,15 +99,9 @@ export async function declineLeagueInvite(tx: Tx, tokenHash: Buffer): Promise<vo
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
- * `GET /v1/admin/leagues`: no league-area permission held -> `[]`; some held but the check isn't fresh -> 403
- * `mfa_required` (an empty list would be ambiguous). Leagues by name, then id.
+ * `GET /v1/admin/leagues`: no league-area permission held -> `[]`. Leagues by name, then id.
  */
 export async function listLeagues(tx: Tx): Promise<LeagueSummary[]> {
-  const gate = await tx<{ held: number; fresh: boolean }[]>`
-    select (select count(*)::int from authz.my_league_area_ids()) as held, authz.mfa_fresh() as fresh`;
-  const g = gate[0];
-  if (!g || g.held === 0) return [];
-  if (!g.fresh) throw ApiProblem.of("mfa_required");
   const rows = await tx<
     { id: string; name: string; member_org_count: number; role_labels: string[] }[]
   >`

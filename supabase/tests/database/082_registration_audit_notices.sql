@@ -6,7 +6,7 @@
 --   registration_window.opened 3 (Chargers, Mustangs, Wimberley)   registration.created 7 (R1, R2, R3, R4, R5, R6, R7)   registration.withdrawn 1 (R1)
 --   registration.removed 1 (R4).   And the notices: bob registration_made x3 (R1, R2, R6), alice registration_withdrawn x1, dana registration_removed x1.
 begin;
-select plan(64);
+select plan(63);
 
 select tests.seed_all_009();
 
@@ -102,7 +102,6 @@ select is(tests.refused082('hal', $$select app.place_registration(tests.org_id('
 select is(tests.refused082('bob', $$select * from app.register_child(tests.uid('y082'), tests.code('Chargers'), tests.child_id('C1'), '3', null, 'registration.sharing.v1')$$), 'SM041/0', '[FR-008] an already-registered refusal writes no entry');
 select is(tests.refused082('olga', $$select app.withdraw_registration(tests.uid('reg:C1:Chargers:2'))$$), 'SM001/0', '[FR-021] a refusal for a non-guardian writes no entry');
 select is(tests.refused082('alice', $$select app.remove_registration(tests.org_id('Chargers'), tests.uid('reg:C1:Chargers:2'), 1)$$), 'SM001/0', '[FR-010] a guardian trying an admin command: refused, no entry');
-select is(tests.refused082('hal_nocheck', $$select app.close_registration(tests.org_id('Chargers'), tests.season_id('Chargers', 'Reg Fall'), 1)$$), 'SM016/0', '[MFA] no fresh check: refused, no entry');
 select is(tests.refused082('alice', $$select * from app.register_child(tests.uid('reg:C1:Chargers:2'), tests.code('Chargers'), tests.child_id('C1'), '3', tests.division_id('Chargers', 'Reg Fall', '3rd–4th'), 'registration.sharing.v1')$$), 'none/0',
   '[ADR 0014] a replay (the seed''s own id, same child, season and adult) answers and writes no entry');
 

@@ -7,7 +7,7 @@
 --   ida           admin of Chargers and Rams AND assistant coach of Chargers K-2nd Navy (the Marcus case)
 -- Matrix counts of data-model 006 §11 (team_assignment): hal 5, ida 6, dana 1, luis/kendra 2, ray 2, cody/rex 0.
 begin;
-select plan(77);
+select plan(76);
 
 select tests.seed_world_or_diag();
 
@@ -35,9 +35,6 @@ begin
       ('adult_others', 'select count(*) from app.adult where id <> (select authz.current_adult_id())'),
       ('adult_private_others', 'select count(*) from app.adult_private where adult_id <> (select authz.current_adult_id())'),
       ('membership_others', 'select count(*) from app.membership where adult_id <> (select authz.current_adult_id())'),
-      ('mfa_factor_others', 'select count(*) from app.mfa_factor where adult_id <> (select authz.current_adult_id())'),
-      ('mfa_check', 'select count(*) from app.mfa_check'),
-      ('mfa_failure', 'select count(*) from app.mfa_failure'),
       ('push_registration', 'select count(*) from app.push_registration'),
       ('consent_event', 'select count(*) from app.consent_event'),
       ('push_outbox', 'select count(*) from app.push_outbox'),
@@ -72,7 +69,7 @@ create function tests.navy() returns text language sql as $f$ select 'tests.team
 -- A. Table reads: luis reads nothing but his own rows and his team's assignments (FR-009)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q_as('luis', $$select tests.g38_visible('')$$), 'nothing',
-  '[SC-004, FR-009, Principles I, II, VI] luis sees no row of league, organization, invites (+ contact), season, division, team, audit, mfa, child or family tables, and no other adult');
+  '[SC-004, FR-009, Principles I, II, VI] luis sees no row of league, organization, invites (+ contact), season, division, team, audit, child or family tables, and no other adult');
 select is(tests.q_as('luis', $$select count(*) || '/' || count(*) filter (where adult_id = tests.uid('luis')) from app.membership$$), '1/1', '[FR-009] luis reads his own membership row and no other');
 select is(tests.q_as('luis', $$select count(*) from app.team_assignment$$), '1', '[FR-009, §11, review S1] luis reads 1 assignment row: his own, never kendra''s');
 select is(tests.q_as('luis', $$select count(*) from app.team_assignment where adult_id <> tests.uid('luis')$$), '0', '[FR-009, review S1] no other adult''s raw assignment row, on his team or off it');
@@ -81,7 +78,7 @@ select is(tests.q_as('luis', $$select count(*) from app.my_team_people(tests.tea
 select is(tests.q_as('luis', $$select count(*) from app.team_assignment where team_id = tests.team_id('Chargers', 'Fall 2027', '3rd–4th Gold')$$), '0', '[SC-004] 3rd–4th Gold''s rows are invisible to him (same org, same division)');
 select is(tests.q_as('luis', $$select count(*) from app.team_assignment where team_id = tests.team_id('Chargers', 'Fall 2027', 'K–2nd Navy')$$), '0', '[SC-004] ... and K–2nd Navy''s (ida, rex)');
 select is(tests.q_as('luis', $$select count(*) from app.team_assignment where adult_id = tests.uid('ida') or ended_at is not null$$), '0', '[FR-009] no ended rows and nobody from other teams');
-select is(tests.q_as('luis', $$select (select count(*) from app.permission) || '/' || (select count(*) from app.role) || '/' || (select count(*) from app.role_permission)$$), '25/5/26',
+select is(tests.q_as('luis', $$select (select count(*) from app.permission) || '/' || (select count(*) from app.role) || '/' || (select count(*) from app.role_permission)$$), '24/5/25',
   '[§4] the three definition tables are readable by every signed-in adult (not personal data)');
 select is(tests.err_as('anon', $$select count(*) from app.role$$), '42501', '[§1] anon cannot read the definition tables');
 select is(tests.err_as('service_role', $$select count(*) from app.team_assignment$$), '42501', '[§1] service_role cannot read assignments');
@@ -98,7 +95,7 @@ select is(tests.q_as('cody', $$select count(*) from app.team_assignment$$), '0',
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select pg_get_function_result('app.my_coached_teams()'::regprocedure)$$),
   'TABLE(organization_id uuid, org_name text, league_name text, season_id uuid, season_name text, season_start date, season_end date, season_age_as_of date, division_id uuid, division_name text, division_basis app.division_basis, division_range_from integer, division_range_to integer, division_weight_limit_lb integer, team_id uuid, team_name text, assignment_id uuid, assignment_version integer, role_key text, "position" app.team_position)',
-  '[FR-009, §7.3] the result carries exactly the allowed columns: names, dates, range and weight, own assignment; no other adult, no contact, no MFA');
+  '[FR-009, §7.3] the result carries exactly the allowed columns: names, dates, range and weight, own assignment; no other adult, no contact');
 select is(tests.qrows_as('luis', $$select org_name || '|' || league_name || '|' || season_name || '|' || season_start || '|' || season_end || '|' || season_age_as_of || '|' || division_name || '|' || division_range_from
                                      || '-' || division_range_to || '|' || division_weight_limit_lb || '|' || team_name || '|' || role_key || '|' || position from app.my_coached_teams()$$),
   'Chargers|HCYFL|Fall 2027|2027-08-03|2027-11-14|2027-09-01|3rd–4th|3-4|100|3rd–4th Navy|coach|head',
@@ -124,7 +121,7 @@ select is(tests.err_as('api_service', $$select count(*) from app.my_coached_team
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select pg_get_function_result('app.my_team_people(uuid)'::regprocedure)$$),
   'TABLE(kind text, first_name text, last_name text, role_key text, "position" app.team_position, is_me boolean)',
-  '[FR-009, §7.3] names, role and position only: no ids of other adults, no contact, no MFA state');
+  '[FR-009, §7.3] names, role and position only: no ids of other adults, no contact');
 select is(tests.qrows_as('luis', format($$select kind || ':' || first_name || ' ' || last_name || ':' || coalesce(position::text, '-') || ':' || is_me from app.my_team_people(%s)$$, tests.navy())),
   tests.srt('admin:Hal Hill:-:false', 'admin:Ida Ito:-:false', 'staff:Kendra Price:assistant:false', 'staff:Luis Ortega:head:true'),
   '[FR-009, US3-3] luis on 3rd–4th Navy: himself (you), kendra, and the org''s admins by name; kim (removed) and lee/mia (not admins yet) are not listed');
@@ -167,8 +164,7 @@ select is(tests.err_as('hal', $$select app.restore_season(tests.org_id('Chargers
 select is(tests.q_as('hal', $$select count(*) from app.team_assignment$$), '5', '[§11, SC-004] hal reads O1''s 5 assignments (luis, kendra, ray, rex ended, ida)');
 select is(tests.q_as('ida', $$select count(*) from app.team_assignment$$), '6', '[§11] ida reads O1''s 5 and O3''s 1 (ray on Mini Stars)');
 select is(tests.q_as('dana', $$select count(*) from app.team_assignment$$), '1', '[§11, Principle I] dana (O2) reads only cody''s ended row, nothing of O1 or O3');
-select is(tests.q_as('hal_stale', $$select count(*) from app.team_assignment$$), '0', '[FR-008] an admin with a stale check reads no assignments (staff.read needs MFA)');
-select is(tests.q_as('hal_nocheck', $$select count(*) from app.team_assignment$$), '0', '[FR-008] ... nor one with no check');
+select is(tests.q_as('jon', $$select count(*) from app.team_assignment$$), '1', '[026] jon, a co-admin of O2 on a plain session, reads the same single row as dana');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- F. Direct calls with foreign ids (SC-004)

@@ -21,11 +21,7 @@ begin
   perform ops.create_org(v_l, 'Bears 068');
   perform ops.create_org(v_l, 'Cubs 068');
   perform tests.add_first_admin('Bears 068', 'cora');
-  perform tests.enroll_mfa('cora');
-  perform tests.pass_mfa('cora');
   perform tests.add_first_admin('Cubs 068', 'dev');
-  perform tests.enroll_mfa('dev');
-  perform tests.pass_mfa('dev');
   perform tests.become_owner();
 end $f$;
 
@@ -66,7 +62,7 @@ create function tests.ae(p_expr text) returns text language sql as $f$
   select tests.q(format('select (%s)::text from (select * from audit.entry where action = ''season.created'' and organization_ids @> array[tests.org_id(''Bears 068'')] order by id desc limit 1) e', p_expr))
 $f$;
 
-select is(tests.err($$select tests.w068()$$), 'none', 'fixture: Bears 068 (cora) and Cubs 068 (dev), each with a fresh MFA check');
+select is(tests.err($$select tests.w068()$$), 'none', 'fixture: Bears 068 (cora) and Cubs 068 (dev), each');
 
 -- Source season "Src 068": D1 (grade 0-2): Red, Blue; D2 (grade 3-4): Green, Grey (archived); D3 (grade 5-6): no teams
 select is(tests.err_as('cora', tests.cs('src', 'Src 068')), 'none', 'fixture: season Src 068');

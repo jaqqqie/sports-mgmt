@@ -25,8 +25,7 @@ const ADMIN = role({
   key: "org_admin",
   label: "Admin",
   pluralLabel: "Admins",
-  description: "Everything: seasons, teams, people and settings. Needs the Face ID step.",
-  needsMfa: true,
+  description: "Everything: seasons, teams, people and settings.",
   scope: "org",
   invitable: true,
   isAdmin: true,
@@ -47,7 +46,6 @@ const COACH = role({
   pluralLabel: "Coaches",
   description:
     "Sees only the teams they coach, each player's name, grade and age, and the team's schedule. Head coaches also set practices. Play counts come later.",
-  needsMfa: false,
   scope: "team",
   invitable: true,
   isAdmin: false,
@@ -62,7 +60,6 @@ const TEAM_MANAGER = role({
   label: "Team manager",
   pluralLabel: "Team managers",
   description: "Keeps the team running and sees only their own team.",
-  needsMfa: false,
   scope: "team",
   invitable: true,
   isAdmin: false,
@@ -77,7 +74,6 @@ const REGISTRAR = role({
   label: "Registrar",
   pluralLabel: "Registrars",
   description: "Sees registrations.",
-  needsMfa: true,
   scope: "org",
   invitable: false,
   isAdmin: false,
@@ -92,7 +88,6 @@ const OLD_ROLE = role({
   label: "Scorekeeper",
   pluralLabel: "Scorekeepers",
   description: "Retired.",
-  needsMfa: false,
   scope: "team",
   invitable: true,
   isAdmin: false,
@@ -139,9 +134,7 @@ describe("[US1-1] step 1", () => {
     const hints = Object.fromEntries(
       options(r).map((n) => [textOf(n).trim(), n.props.accessibilityHint]),
     );
-    expect(hints.Admin).toBe(
-      "Everything: seasons, teams, people and settings. Needs the Face ID step.",
-    );
+    expect(hints.Admin).toBe("Everything: seasons, teams, people and settings.");
     expect(hints.Coach).toBe(
       "Sees only the teams they coach, each player's name, grade and age, and the team's schedule. Head coaches also set practices. Play counts come later.",
     );

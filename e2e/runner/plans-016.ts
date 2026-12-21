@@ -1,5 +1,5 @@
 /**
- * Runner plan for the 016 flow (Needs you on Home). Seed (the 009 cast, through the public API as harness personas): league HCYFL, org Boerne Youth Chargers; Ida (harness, MFA set up) first admin.
+ * Runner plan for the 016 flow (Needs you on Home). Seed (the 009 cast, through the public API as harness personas): league HCYFL, org Boerne Youth Chargers; Ida (harness) first admin.
  * "Fall 2027" (starts in 60 days) is open and Leo Ortega is registered for it by Priya (so the Chargers are an org Leo has played with); "Spring 2028" (starts in 200 days, after Fall ends)
  * has its registration open with a close date in 40 days. Sofia (Priya's second child) has no registration, so the row names Leo only. Priya (harness) is on the phone as EMAIL.
  * Env: EMAIL (Priya), SPRING_ID (the season id: the row and button test ids), LEO_ID. Every date is taken from the org's today, so the flow does not rot at any hour.

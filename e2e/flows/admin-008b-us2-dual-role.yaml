@@ -1,14 +1,14 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US2-AS1..AS3, FR-009, FR-016] a league admin who is also an org admin: Manage root lists the league and the org, one second step, Back returns to the Manage root"
+name: "[US2-AS1..AS3, FR-009, FR-016] a league admin who is also an org admin: Manage root lists the league and the org, Back returns to the Manage root"
 tags: [league]
 ---
 # Covers: [US2-AS1] the Manage root (020) shows the title Manage, a league row (Hill Country Youth Football and Cheer, "League admin
 #   · 4 member organizations") and an Organizations section (Boerne Youth Chargers, with its league's name); [FR-009] two in total,
-#   so the sectioned list (the page is the root only when exactly one league or org is listed); [US2-AS3] one second-step setup
-#   covers both pages; [FR-009] Back from a page returns to the row that opened it (the league row, then the org row);
+#   so the sectioned list (the page is the root only when exactly one league or org is listed);
+#   [US2-AS3] [FR-009] Back from a page returns to the row that opened it (the league row, then the org row);
 #   [FR-016] the league role added no organization role (database check).
 # RUNNER: seed (operator functions): league HCYFL with four member orgs (the Chargers is the first), league CTYFL, a standalone
-# org; Dana Whitfield (EMAIL) is the Chargers' first admin with no second step yet, and she accepted a league admin invite for HCYFL.
+# org; Dana Whitfield (EMAIL) is the Chargers' first admin, and she accepted a league admin invite for HCYFL.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
     file: _lib/start-signed-in.yaml
@@ -20,9 +20,9 @@ tags: [league]
     timeout: 15000
 - tapOn:
     id: tab-manage
-# one second-step setup for both roles
+# the one-time admin updates prompt covers both roles
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 # US2-AS1: the Manage root lists the league and the org (two in total, so no landing on one page)
 - extendedWaitUntil:
     visible:
@@ -66,8 +66,6 @@ tags: [league]
     visible:
       id: org-name-heading
     timeout: 15000
-- assertNotVisible:
-    id: mfa-check-heading
 - assertNotVisible: ".*Comfort Youth Bobcats.*"
 - tapOn: "Back"
 - extendedWaitUntil:

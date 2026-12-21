@@ -3,7 +3,7 @@
 -- (data-model 004 §6.2: the order of refusals, replay, copy, no-op, the version returned). Source: data-model 004 §3.1, §6.2.
 -- The world is built HERE: league "League 064" with Falcons 064 {pia, rex} and Hornets 064 {quin}, plus zed (no role); names
 -- outside the data-model §9 seed, so this file passes before and after tests.seed_seasons() exists.
--- The order of refusals (§6.2 "in this order"): SM001/SM016 -> SM023 -> SM022 -> SM026 -> SM009 -> SM024/SM025/SM027 -> write.
+-- The order of refusals (§6.2 "in this order"): SM001 -> SM023 -> SM022 -> SM026 -> SM009 -> SM024/SM025/SM027 -> write.
 -- Audit counts and payloads are 042's job; this file counts entries only where a replay or a no-op must write none.
 begin;
 select plan(161);
@@ -28,14 +28,8 @@ begin
   perform ops.create_org(v_l, 'Falcons 064');
   perform ops.create_org(v_l, 'Hornets 064');
   perform tests.add_first_admin('Falcons 064', 'pia');
-  perform tests.enroll_mfa('pia');
-  perform tests.pass_mfa('pia');
   perform tests.add_admin('Falcons 064', 'pia', 'rex');
-  perform tests.enroll_mfa('rex');
-  perform tests.pass_mfa('rex');
   perform tests.add_first_admin('Hornets 064', 'quin');
-  perform tests.enroll_mfa('quin');
-  perform tests.pass_mfa('quin');
   perform tests.become_owner();
 end $f$;
 
@@ -87,7 +81,7 @@ create function tests.n_seasons(p_season text) returns text language sql as $f$
   select tests.q(format('select count(*) from app.season where id = %s', tests.u_(p_season)))
 $f$;
 
-select is(tests.err($$select tests.w064()$$), 'none', 'fixture: Falcons 064 {pia, rex} and Hornets 064 {quin} in one league, zed with no role; every admin has a fresh MFA check');
+select is(tests.err($$select tests.w064()$$), 'none', 'fixture: Falcons 064 {pia, rex} and Hornets 064 {quin} in one league, zed with no role');
 select tests.become_owner();
 
 -- ---------------------------------------------------------------------------------------------------------

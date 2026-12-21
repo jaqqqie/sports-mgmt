@@ -1,10 +1,8 @@
 // Which module the e2e-swapped specifiers resolve to (research R10, contracts/tooling.md C1). Kept apart from
-// metro.config.js so a unit test can check the table without starting Metro. Test-only code (the software
-// authenticator, the session link) must never be in a non-e2e bundle: only variant `e2e` gets the first file.
+// metro.config.js so a unit test can check the table without starting Metro. Test-only code (the session link) must never be in a non-e2e bundle: only variant `e2e` gets the first file.
 const path = require("node:path");
 
 const TABLE = {
-  "@/mfa/passkey/impl": { dir: ["mfa", "passkey"], e2e: "software", other: "native" },
   "@/e2e/session-link": { dir: ["e2e"], e2e: "session-link.e2e", other: "session-link" },
   // 011: Maestro can't drive the native time spinner, so the e2e build types "HH:MM" into a text field (004 plan R6's fallback).
   // 013 (research R16): the e2e build has no Stripe sheet to drive, so a fake one takes its place; the real file holds the SDK.

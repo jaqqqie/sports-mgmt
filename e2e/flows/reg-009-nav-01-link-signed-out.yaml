@@ -5,7 +5,7 @@ tags: [registration, navigation]
 # Covers: [US1-AS3] the link opened while signed out: the sign-in screen first (the code is kept for the detour), then, after sign-in, the season's link page (opened over the Kids tab); [Edge: the link is opened by
 #   someone with no children] the page lists no child and offers Add a child; the child is added and Back from the add screen returns to the link page (not the Kids list), which now lists the child with Register;
 #   Back from the link page goes to the Kids list.
-# RUNNER: seed: org Chargers (league HCYFL), Ida (harness, second step set up) first admin; "Fall 2027" (start in 60 days, four grade divisions) with registration opened by Ida; REG_LINK = its link
+# RUNNER: seed: org Chargers (league HCYFL), Ida (harness) first admin; "Fall 2027" (start in 60 days, four grade divisions) with registration opened by Ida; REG_LINK = its link
 # (sportsmgmt://r#c=<22 characters>). EMAIL = a fresh address: Carla Mendes signs up on the phone (profile in the flow), so she has no child yet.
 - launchApp:
     clearState: true

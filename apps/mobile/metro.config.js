@@ -7,7 +7,7 @@ const { resolveE2eAlias } = require("./metro.e2e-alias");
 const config = getDefaultConfig(__dirname);
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
-  // `@/mfa/passkey/impl` and `@/e2e/session-link` are the test-only modules in the e2e build and the real/no-op ones otherwise.
+  // `@/e2e/session-link` and the others in the table are the test-only modules in the e2e build and the real ones otherwise.
   const impl = resolveE2eAlias(moduleName, process.env.APP_VARIANT);
   if (impl) return context.resolveRequest(context, impl, platform);
   const fromWorkspacePackage = /[\\/]packages[\\/][^\\/]+[\\/]src[\\/]/.test(

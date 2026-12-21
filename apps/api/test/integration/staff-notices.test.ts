@@ -17,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
   acceptAs,
-  addCoAdminWithMfa,
+  addCoAdmin,
   assignStaff,
   expectError,
   inviteCoach,
@@ -320,7 +320,7 @@ describe("[FR-025, US3-4] who is NOT told", () => {
   it("stepping down sends nothing to the coach who stepped down, and no admin is notified or pushed", async () => {
     const sw = await staffWorld(w, "sn-step");
     const b = await w.signIn("sn-step-b");
-    await addCoAdminWithMfa(sw.admin, sw.org.orgId, b);
+    await addCoAdmin(sw.admin, sw.org.orgId, b);
     await registerAdminPhone(b);
     const navy = sw.team[T34N] as string;
     const luis = await join(sw, navy, "head", "Luis", "Ortega", { wording: WORD });
@@ -475,7 +475,7 @@ describe("[Principle VII, ADR 0009] the staff_notices consent", () => {
   it("[ADR 0009] admin_notices consent never covers a staff notice: an admin who coaches, with only the admin consent, gets the notice and no push", async () => {
     const sw = await staffWorld(w, "sn-both");
     const marcus = await w.signIn("sn-marcus");
-    await addCoAdminWithMfa(sw.admin, sw.org.orgId, marcus);
+    await addCoAdmin(sw.admin, sw.org.orgId, marcus);
     await registerAdminPhone(marcus);
     await w.runDispatcher();
     w.push.clear();
@@ -501,7 +501,7 @@ describe("[Principle VII, ADR 0009] the staff_notices consent", () => {
   it("and the other way round: the staff consent does not cover an admin notice", async () => {
     const sw = await staffWorld(w, "sn-rev");
     const marcus = await w.signIn("sn-rev-m");
-    await addCoAdminWithMfa(sw.admin, sw.org.orgId, marcus);
+    await addCoAdmin(sw.admin, sw.org.orgId, marcus);
     await registerStaffPhone(marcus, true);
     await w.runDispatcher();
     w.push.clear();

@@ -1,13 +1,12 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US1-AS2..AS6, FR-005, FR-009..FR-011, SC-001] a league admin: invitation, Accept, second step, the league page as the Admin root, the member list"
+name: "[US1-AS2..AS6, FR-005, FR-009..FR-011, SC-001] a league admin: invitation, Accept, the league page as the Admin root, the member list"
 tags: [league]
 ---
 # Covers: [US1-AS2] [FR-005] the invitation reads "The Sports app team invited you to be a league admin of <league>." with the role
-#   line and the second-step line; [US1-AS3] Accept makes her a league admin at once; [US1-AS4] the Admin tab asks for the second
-#   sign-in step, and then the root is the league's page (one league, no org: that page is the root, FR-009); [US1-AS5] the page:
+#   line; [US1-AS3] Accept makes her a league admin at once; [US1-AS4] the Admin tab asks the one-time admin updates question, and then the root is the league's page (one league, no org: that page is the root, FR-009); [US1-AS5] the page:
 #   name, "League · 4 member organizations", the Member organizations card, the League admins card ("You", "Invite pending"), the
 #   League activity card, no League seasons card; [US1-AS6] [FR-011] the member list: four names, none of CTYFL or a standalone org.
-#   [SC-001] counted on the phone: after the operator's one command and one link, sign-in, Accept, second-step setup, and nothing
+#   [SC-001] counted on the phone: after the operator's one command and one link, sign-in, Accept, and nothing
 #   else before the league page.
 # RUNNER: seed (operator functions): league "Hill Country Youth Football and Cheer" with four member orgs, league "Central Texas
 # Youth Football League" with Round Rock Youth Football, standalone org Wimberley Youth Football; an open league admin invite for
@@ -53,19 +52,13 @@ tags: [league]
 - assertVisible:
     id: admin-accept-role-line
 - assertVisible: ".*League admin.*"
-- assertVisible: ".*This role needs a second sign-in step\\. You set it up next, with Face ID or an authenticator app, before you see anything\\..*"
 - assertVisible:
     id: admin-decline-button
 - tapOn:
     id: admin-accept-button
-# US1-AS4: nothing of the league before the second step
-- extendedWaitUntil:
-    visible:
-      id: mfa-setup-heading
-    timeout: 20000
-- assertNotVisible: ".*Hill Country.*"
+# US1-AS4: the one-time admin updates prompt comes before the league page
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 # US1-AS5 / FR-009: the league page is the Admin root
 - extendedWaitUntil:
     visible:

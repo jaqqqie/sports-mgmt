@@ -4,8 +4,8 @@ tags: [teams]
 ---
 # Covers: [US2-7, FR-012] Hal has Edit team open on 5th Navy; Ida renames it; Hal's save is refused with "Ida Admin changed this a moment ago. Here's what's saved now."
 #   and the form shows the saved name; leaving the form saves nothing.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Fall 2027 (harness) has the four HCYFL divisions; 3rd-4th has the teams 3rd-4th Navy, 3rd-4th Gold and 3rd-4th White, the 5th has 5th Navy and 5th Gold, K-2nd and 6th have none.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

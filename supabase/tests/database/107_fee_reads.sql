@@ -201,7 +201,7 @@ select is(tests.card107('ida', 'Rams', 'amount_cents, stripe_state, paid_count, 
 select is(tests.rb(tests.as107('ida', tests.fee_sql_set('Chargers', '1', '12000')), $c$tests.card107('hal', 'Chargers', 'amount_cents, version, updated_by_is_me')$c$), '12000|2|false', '[ADR 0014, §3.3] after another admin changes the fee: the new amount, version 2, and "set by me" is false for hal');
 select is(tests.rb(tests.arch107(), $c$tests.card107('hal', 'Chargers', 'amount_cents, season_archived, paid_count, active_count')$c$), '15000|true|2|3', '[edge "archived season"] an archived season''s card still reads: the fee, archived true, the counts');
 select is(tests.card107(v.who, 'Chargers', 'amount_cents'), '<null>', '[SC-004] the card of ' || v.who || ' is no row (zero rows: nothing to read)')  /* n=4 */
-  from (values ('luis'), ('alice'), ('priya'), ('hal_stale')) v(who);
+  from (values ('luis'), ('alice'), ('priya'), ('kim')) v(who);
 -- the Stripe state (§3.1 org_stripe_state): not_connected / needs_details / connected
 select is(tests.rb(format('update app.org_stripe_account set card_payments_status = %L, details_submitted = %s where organization_id = tests.org_id(''Chargers'')', v.status, v.details),
                    $c$tests.card107('hal', 'Chargers', 'stripe_state')$c$), v.expect, '[AS-2, M11, §3.1] account ' || v.status || ', details submitted ' || v.details || ': ' || v.expect)  /* n=11 */

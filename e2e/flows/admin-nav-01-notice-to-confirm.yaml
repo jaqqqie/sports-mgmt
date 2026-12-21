@@ -1,12 +1,12 @@
 appId: com.example.sportsmgmt.e2e
-name: "[nav] after a restart: unlock, Activity notice, MFA check, then the confirmation; Back returns to Activity"
+name: "[nav] after a restart: unlock, Activity notice, then the confirmation; Back returns to Activity"
 tags: [navigation, admin, notices]
 ---
 # 025: edited without a simulator run; see release blocker 39
-# Covers: navigation contract "Confirm admin acceptance": from a notice the order is lock, MFA check, then the
+# Covers: navigation contract "Confirm admin acceptance": from a notice the order is lock, then the
 #   confirmation screen; Back returns to where it was opened from (Activity). The push-banner tap cannot be automated
 #   (001 research S2); the notice row opens the same destination.
-# RUNNER: seed: league HCYFL, org Chargers; Hal (EMAIL, Hal Admin) is its first admin, no second step. Ida (EMAIL2) is an
+# RUNNER: seed: league HCYFL, org Chargers; Hal (EMAIL, Hal Admin) is its first admin. Ida (EMAIL2) is an
 # adult with a profile and no role. Face ID is enrolled on the simulator; the session link's lock flag turns the app lock on.
 # RUNNER: session link for $EMAIL (lock on) -> SESSION_LINK
 - runFlow:
@@ -20,7 +20,7 @@ tags: [navigation, admin, notices]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading
@@ -67,12 +67,9 @@ tags: [navigation, admin, notices]
     timeout: 15000
 - tapOn:
     id: "notice-row-.*"
-# unlock first (done), then the MFA check (a new session), then the screen. The biometric unlock never counts as the check.
+# unlock first (done), then the screen.
 - runFlow:
-    file: _lib/mfa-check.yaml
-    env:
-      METHOD: passkey
-      TOTP_URL: ${TOTP_URL}
+    file: _lib/open-org-page.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading
@@ -93,5 +90,3 @@ tags: [navigation, admin, notices]
     visible:
       id: org-name-heading
     timeout: 15000
-- assertNotVisible:
-    id: mfa-check-heading

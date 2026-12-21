@@ -4,7 +4,7 @@ tags: [rosters]
 ---
 # Covers: [US5-AS3] Edit team on 3rd–4th White (two players), Archive team and Delete team each show "3rd–4th White has 2 players. Take them off the team first, then try again." with OK only (no archive or delete
 #   confirmation, no request); OK closes the dialog, the form and then the team page stay. Moving the team to another division shows the same refusal and is covered by the mobile tests.
-# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; Hal (EMAIL, Hal Admin) co-admin with no second step. "Fall 2027" (start in 60 days, four grade divisions, registration open) with the teams
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin; Hal (EMAIL, Hal Admin) co-admin. "Fall 2027" (start in 60 days, four grade divisions, registration open) with the teams
 #   3rd–4th Navy, Gold and White. Priya Ortega (harness) registered Lily Tran and Zoe Martinez (grade 3, 3rd–4th); both are on 3rd–4th White.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

@@ -137,9 +137,10 @@ describe("[P86] 010 and 011 details keep their mapping", () => {
       status: 404,
       error: { code: "not_found" },
     });
+    // 026: the second step is gone, so its old database code is a plain internal error, never a 403 the app could act on
     expect(mapDbError({ code: "SM016" })).toMatchObject({
-      status: 403,
-      error: { code: "mfa_required" },
+      status: 500,
+      error: { code: "internal" },
     });
   });
 });

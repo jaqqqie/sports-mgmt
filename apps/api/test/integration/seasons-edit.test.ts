@@ -9,7 +9,7 @@ import { ArchivedSeasonsResponse, EditConflict, SeasonDetail } from "@sm/contrac
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
-  addCoAdminWithMfa,
+  addCoAdmin,
   addDivision,
   addHcyflDivisions,
   createSeason,
@@ -479,7 +479,7 @@ describe("[US3-6, FR-014] two admins editing the same thing: the second save is 
   async function twoAdmins(tag: string) {
     const base = await withSeason(tag);
     const marcus = await w.signIn(`${tag}-marcus`);
-    await addCoAdminWithMfa(base.admin, base.org.orgId, marcus);
+    await addCoAdmin(base.admin, base.org.orgId, marcus);
     return { ...base, marcus };
   }
 

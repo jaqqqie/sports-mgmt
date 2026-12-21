@@ -130,7 +130,7 @@ const columns = (tx: Tx) => tx`
   to_char(n.created_at at time zone 'utc', ${MICROS_FORMAT}::text) as created_micros,
   n.read_at, n.child_id, n.invite_id, n.organization_id, n.admin_invite_id, n.params,
   (n.child_id is not null and n.child_id in (select authz.my_active_child_ids())) as has_child_access,
-  -- Admin targets (contracts/api.md Notices): still an active admin, no MFA needed to compute it.
+  -- Admin targets (contracts/api.md Notices): still an active admin.
   coalesce(n.organization_id in (select authz.my_admin_area_org_ids()), false) as is_org_admin,
   -- 006: the staff notice's team, and whether I may still open it (a team of mine now, ended or archived: no).
   n.team_id, n.urgent, n.team_event_id, n.chat_report_id,

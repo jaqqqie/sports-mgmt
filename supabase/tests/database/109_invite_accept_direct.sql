@@ -214,9 +214,9 @@ select is(tests.q($$select count(*) from app.membership where adult_id in (tests
   '[SC-002] neither holds a Lions membership');
 select is(tests.q_as('reg1', $$select count(*) from app.membership where adult_id = tests.uid('reg1') and organization_id = tests.org_id('Lions 025')$$), '0',
   '[FR-002] reg1 sees no membership of the org before accepting');
-select is(tests.q_as('reg1', $$select state || '/' || role_key || '/' || org_name || '/' || role_needs_mfa::text || '/' || role_is_admin::text || '/' || (masked_email is null)::text
-                                from app.lookup_admin_invite(tests.admin_token('reg1'))$$), 'valid/registrar/Lions 025/true/false/true',
-  '[contracts §1 state 6] the invited address sees the org, the role (registrar needs the second step, is not an admin) and no masked address');
+select is(tests.q_as('reg1', $$select state || '/' || role_key || '/' || org_name || '/' || role_is_admin::text || '/' || (masked_email is null)::text
+                                from app.lookup_admin_invite(tests.admin_token('reg1'))$$), 'valid/registrar/Lions 025/false/true',
+  '[contracts §1 state 6] the invited address sees the org, the role (registrar is not an admin) and no masked address');
 
 -- F1 office role: registrar (org-wide, non-admin) accepts at once
 select tests.mark();
@@ -233,9 +233,9 @@ select is(tests.q_as('reg1', $$select count(*) from app.membership where adult_i
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_admin_notices()$$),
   tests.srt('ana:admin_acceptance_confirmed:admin', 'cal:admin_acceptance_confirmed:admin', 'reg1:staff_confirmed:subject'),
   '[FR-008, US2-AS6, contracts §7] both admins (ana, cal = 2) get one notice; the accepter gets staff_confirmed; nothing says waiting');
-select is(tests.q($$select (params ->> 'scope') || '/' || (params ->> 'needsMfa') || '/' || (params ->> 'roleLabel') || '/' || (params ->> 'orgName') || '/' || (params ->> 'isAdminRole')
-                      from tests.new_admin_notices() where recipient = 'reg1'$$), 'org/true/Registrar/Lions 025/false',
-  '[contracts §7] the org-role staff_confirmed params: scope org, needsMfa, role label, org name, isAdminRole false');
+select is(tests.q($$select (params ->> 'scope') || '/' || (params ->> 'roleLabel') || '/' || (params ->> 'orgName') || '/' || (params ->> 'isAdminRole')
+                      from tests.new_admin_notices() where recipient = 'reg1'$$), 'org/Registrar/Lions 025/false',
+  '[contracts §7] the org-role staff_confirmed params: scope org, role label, org name, isAdminRole false');
 
 -- F2 team role, head coach on Alpha
 select is(tests.err($$select tests.admin_invite_to('Lions 025', 'ana', 'c1', 'c1@pgtap.example.test', 'coach', tests.uid('i25:team:alpha'), 'head')$$), 'none',
@@ -356,8 +356,8 @@ select is(tests.q($$select (count(*) filter (where role = 'org_admin'))::text ||
 select is(tests.err($$select tests.admin_invite_to('Lions 025', 'ana', 'co1', 'co1@pgtap.example.test')$$) || '/' || tests.err($$select tests.admin_invite_to('Lions 025', 'ana', 'co2', 'co2@pgtap.example.test')$$),
   'none/none', 'machinery: ana invites co1 and co2 as co-admins');
 select is(tests.q_as('co1', $$select count(*) from app.membership where adult_id = tests.uid('co1') and organization_id = tests.org_id('Lions 025')$$), '0', '[FR-002] co1 holds nothing before accepting');
-select is(tests.q_as('co1', $$select state || '/' || role_key || '/' || role_is_admin::text || '/' || role_needs_mfa::text from app.lookup_admin_invite(tests.admin_token('co1'))$$),
-  'valid/org_admin/true/true', '[contracts §1] the lookup says admin role, second step needed');
+select is(tests.q_as('co1', $$select state || '/' || role_key || '/' || role_is_admin::text from app.lookup_admin_invite(tests.admin_token('co1'))$$),
+  'valid/org_admin/true', '[contracts §1] the lookup says admin role');
 select tests.mark();
 select is((select split_part(r, '/', 1) || '/' || split_part(r, '/', 3) from (select tests.audit_delta_as('co1', tests.accept_sql('org', 'co1')) r) s),
   '1/admin_invite.confirmed', '[FR-009, SC-004] one entry: admin_invite.confirmed');

@@ -4,7 +4,7 @@ tags: [staff]
 ---
 # Covers: [US3-1] By role lists the Registrars card (Priya Natarajan "Also a coach"; Jordan Ellis "invite pending"), the Treasurers card (Tom Becker "Treasurer") and the Coaches card, in that order, each titled with the role's plural
 #   label; [US3-2] Priya's row in Coaches reads "Assistant, K–2nd Navy · also registrar"; [US3-3] a person row opens the staff member page with a card per role; [US3-4] By team still lists coaches only.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL divisions
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin. Fall 2027 (harness) has the four HCYFL divisions
 # and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Priya Natarajan is a registrar and assistant coach of K-2nd Navy; Tom Becker is a treasurer; Jordan Ellis has a pending registrar invite.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

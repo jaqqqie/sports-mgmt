@@ -48,7 +48,6 @@ const ADMIN = role({
   key: "org_admin",
   label: "Admin",
   pluralLabel: "Admins",
-  needsMfa: true,
   scope: "org",
   isAdmin: true,
   sortOrder: 10,

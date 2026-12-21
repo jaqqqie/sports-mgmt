@@ -171,9 +171,9 @@ select is(tests.ae44j('admin_invite.confirmed', $$jsonb_build_object('arch', e.a
 -- ---------------------------------------------------------------------------------------------------------
 -- D. Operator role entries (FR-005, FR-020, FR-021)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.audit_delta($$select ops.define_role('aud_role', 'Aud role', 'Aud roles', 'For the audit test', false, 'team'::app.role_scope, true, null, null, 60::smallint, array['own_teams.read']::app.permission_key[])$$),
+select is(tests.audit_delta($$select ops.define_role('aud_role', 'Aud role', 'Aud roles', 'For the audit test', 'team'::app.role_scope, true, null, null, 60::smallint, array['own_teams.read']::app.permission_key[])$$),
   '1/0/role.defined', '[FR-020] defining a role writes one role.defined entry');
-select is(tests.audit_delta($$select ops.define_role('aud_role', 'Aud role', 'Aud roles', 'For the audit test', false, 'team'::app.role_scope, true, null, null, 60::smallint, array['own_teams.read']::app.permission_key[])$$),
+select is(tests.audit_delta($$select ops.define_role('aud_role', 'Aud role', 'Aud roles', 'For the audit test', 'team'::app.role_scope, true, null, null, 60::smallint, array['own_teams.read']::app.permission_key[])$$),
   '0/0/-', '[SC-006] defining it again writes nothing');
 select is(tests.audit_delta($$select ops.retire_role('aud_role')$$), '1/0/role.retired', '[FR-020] retiring writes one role.retired entry');
 select is(tests.q($$select count(*) from audit.entry where action in ('role.defined', 'role.changed', 'role.retired') and (organization_ids is not null or actor_kind <> 'operator')$$), '0',

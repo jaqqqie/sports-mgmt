@@ -1,33 +1,29 @@
-// areas: admin, admin-mfa, league
+// areas: admin, league
 /**
  * The operator CLI (FR-003, FR-004, FR-017, quickstart §4): `pnpm --filter @sm/api operator <command>` is
  * `tsx src/operator/cli.ts`. Black-box: each test spawns the real entry with the documented environment against the
- * local stack, so no internal module names are pinned. It connects as `sm_operator` (OPERATOR_DATABASE_URL) and uses
- * the Auth Admin API for gotrue factor deletes. Tests-first: `src/operator/*` and migration 23 do not exist yet.
+ * local stack, so no internal module names are pinned. It connects as `sm_operator` (OPERATOR_DATABASE_URL).
  */
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { AdminInviteLookupResponse, MfaStatus } from "@sm/contracts";
+import { AdminInviteLookupResponse } from "@sm/contracts";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
-  addCoAdminWithMfa,
+  addCoAdmin,
   createLeague,
   createOrg,
   createStandaloneOrg,
   expectError,
-  gotrueFactorCount,
   makeFirstAdmin,
   newStandaloneAdminOrg,
   noticeKinds,
   orgAuditCount,
   orgDetail,
   parsed,
-  refreshStatus,
-  refreshTokenOf,
   setUpFirstAdmin,
 } from "./_util.js";
 import { createWorld, readStackEnv } from "./setup.js";
@@ -293,7 +289,7 @@ describe("orgs:list, org:show, adult:find [quickstart §4]", () => {
     const hal = await w.signIn("cli-show-a");
     const ida = await w.signIn("cli-show-b");
     await setUpFirstAdmin(w, hal, org.orgId);
-    await addCoAdminWithMfa(hal, org.orgId, ida);
+    await addCoAdmin(hal, org.orgId, ida);
     const list = await operator(["orgs:list"]);
     expect(list.code, list.err).toBe(0);
     const line = list.out.split("\n").find((l) => l.includes(org.orgName));
@@ -532,63 +528,16 @@ describe("org:join-league, org:leave-league, org:move-league [US2-AS1..AS3, FR-0
   });
 });
 
-describe("mfa:reset [FR-004, FR-010, US3-3]", () => {
-  it("needs --identity-checked; then removes the second step everywhere, deletes the gotrue factor, notifies the other admins and the person", async () => {
+describe("mfa:reset is gone [026]", () => {
+  it("the command is unknown: exit 1, nothing changes, and the usage no longer lists it", async () => {
     const org = await createOrg(w);
-    const owner = await w.signIn("cli-mfa-o");
-    const lost = await w.signIn("cli-mfa-l");
-    await setUpFirstAdmin(w, owner, org.orgId);
-    const added = await addCoAdminWithMfa(owner, org.orgId, lost);
-    expect((await lost.get(`/v1/admin/orgs/${org.orgId}`)).status).toBe(200);
-
-    const refused = await operator(["mfa:reset", "--adult", lost.userId]);
-    expect(refused.code).not.toBe(0);
-    expect(parsed(await lost.get("/v1/mfa"), 200, MfaStatus).factor).not.toBeNull();
-    expect(await gotrueFactorCount(w, lost.userId)).toBe(1);
-
-    const lostRefresh = await refreshTokenOf(w, lost.sessionId);
-    const r = await operator(["mfa:reset", "--adult", lost.userId, "--identity-checked"]);
-    expect(r.code, r.err).toBe(0);
-    expectError(await lost.get("/v1/mfa"), 401, "unauthenticated"); // every session of theirs ended (F1)
-    expect(await refreshStatus(lostRefresh)).toBeGreaterThanOrEqual(400);
-    expect(
-      await w.sql("select 1 from auth.sessions where user_id = $1 and id = $2", [
-        lost.userId,
-        lost.sessionId,
-      ]),
-    ).toHaveLength(0);
-    const lostNew = await w.secondSession(lost);
-    expect(parsed(await lostNew.get("/v1/mfa"), 200, MfaStatus).factor).toBeNull();
-    expectError(await lostNew.get(`/v1/admin/orgs/${org.orgId}`), 403, "mfa_required");
-    expect(await gotrueFactorCount(w, lost.userId)).toBe(0);
-    const f = await w.sql<{ status: string; removed_reason: string; removed_by_kind: string }>(
-      "select status::text, removed_reason::text, removed_by_kind::text from app.mfa_factor where auth_factor_id = $1",
-      [added.mfa.factorId],
-    );
-    expect(f).toEqual([
-      { status: "removed", removed_reason: "operator_reset", removed_by_kind: "operator" },
-    ]);
-    expect(await orgAuditCount(w, org.orgId, "admin.mfa_reset")).toBe(1);
-    expect((await noticeKinds(owner)).filter((k) => k.startsWith("admin_mfa_reset"))).toEqual([
-      "admin_mfa_reset:admin",
-    ]);
-    expect((await noticeKinds(lostNew)).filter((k) => k.startsWith("admin_mfa_reset"))).toEqual([
-      "admin_mfa_reset:subject",
-    ]);
-    const items = (
-      await owner.get<{ items: { kind: string; params: { method?: string } }[] }>("/v1/notices")
-    ).body.items;
-    expect(items.find((i) => i.kind === "admin_mfa_reset")?.params.method).toBe("operator");
-  });
-
-  it("an adult with no second step: a clear failure, nothing changes", async () => {
-    const org = await createOrg(w);
-    const x = await w.signIn("cli-mfa-none");
-    await makeFirstAdmin(w, x, org.orgId); // an admin who never set up a second step
+    const x = await w.signIn("cli-mfa-gone");
+    await makeFirstAdmin(w, x, org.orgId);
     const before = await orgAuditCount(w, org.orgId);
     const r = await operator(["mfa:reset", "--adult", x.userId, "--identity-checked"]);
-    expect(r.code).not.toBe(0);
+    expect(r.code).toBe(1);
     expect(await orgAuditCount(w, org.orgId)).toBe(before);
+    expect((await operator([])).out + (await operator([])).err).not.toContain("mfa:reset");
   });
 });
 
@@ -653,9 +602,9 @@ describe("admin:remove and admin:restore [FR-004, FR-017]", () => {
     expect(restore.code, restore.err).toBe(0);
     expect((await hal.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount).toBe(1);
     expect(await orgAuditCount(w, org.orgId, "admin.restored")).toBe(1);
-    // a restored admin is an admin whose second step is still on file: they still need to pass the check
+    // a restored admin reads the org on a new session, with nothing else to do
     const phone = await w.secondSession(hal);
-    expectError(await phone.get(`/v1/admin/orgs/${org.orgId}`), 403, "mfa_required");
+    expect((await phone.get(`/v1/admin/orgs/${org.orgId}`)).status).toBe(200);
   });
 
   it("restoring an active admin is refused", async () => {
@@ -725,7 +674,7 @@ describe("the CLI's own hygiene [Principle II, FR-025]", () => {
         "select 1 from app.adult limit 1",
         "select 1 from audit.entry limit 1",
         "select authz.has_permission(null, 'staff.read')",
-        "select app.my_mfa_status()",
+        "select app.me()",
       ])
         await expect(sql.unsafe(q), q).rejects.toMatchObject({ code: "42501" });
     } finally {

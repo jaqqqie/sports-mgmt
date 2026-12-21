@@ -4,8 +4,8 @@ tags: [seasons]
 ---
 # Covers: [US1-6] an empty step 1 names each missing field; an end date before the start date, a division name already used in the
 #   season, a grade "to" below "from" and an age "to" below "from" are each refused next to the field.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Fall 2027 (harness) already has a division called 5th. START_LABEL is a day, BAD_END_LABEL a day 3 days earlier in the same month.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -19,7 +19,7 @@ tags: [seasons]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

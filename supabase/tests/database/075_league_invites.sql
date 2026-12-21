@@ -58,10 +58,10 @@ select is(tests.q_as('glenn', $$select app.invite_target(tests.league_admin_toke
 select is(tests.q_as('glenn', $$select app.invite_target(tests.admin_token('lee'))$$), 'org', '[data-model §3.4] an org admin invite hash (lee, Chargers) targets "org"');
 select is(tests.q_as('glenn', $$select app.invite_target(tests.token_hash('no such token'))$$), '<null>', '[data-model §3.4] an unknown hash targets nothing');
 select is(tests.err_as('anon', $$select app.invite_target(tests.league_admin_token('glenn'))$$), '42501', '[data-model §3.4] anon cannot ask which table holds a hash');
-select is(tests.q_as('glenn', $$select concat_ws('/', state, league_name, role_label, role_needs_mfa::text, inviter_kind::text, coalesce(inviter_first_name, '~'), (role_description is not null)::text)
+select is(tests.q_as('glenn', $$select concat_ws('/', state, league_name, role_label, inviter_kind::text, coalesce(inviter_first_name, '~'), (role_description is not null)::text)
                                   from app.lookup_league_invite(tests.league_admin_token('glenn'))$$),
-  'valid/HCYFL/League admin/true/operator/~/true',
-  '[FR-005, US1-AS2] the lookup gives the league name, the role "League admin", that it needs the second step, and the operator as inviter (no first name)');
+  'valid/HCYFL/League admin/operator/~/true',
+  '[FR-005, US1-AS2] the lookup gives the league name, the role "League admin" and the operator as inviter (no first name)');
 select is(tests.q_as('glenn', $$select state || '/' || (invite_id is not null)::text from app.lookup_league_invite(tests.league_admin_token('glenn'))$$), 'valid/true',
   '[FR-005] a valid lookup carries the invite id');
 select is(tests.q_as('olga', $$select state || '/' || (invite_id is null)::text || '/' || (league_name is null)::text from app.lookup_league_invite(tests.token_hash('no such token'))$$),
@@ -88,8 +88,8 @@ select is(tests.qrows_as('glenn', $$select league_id::text from app.league_membe
   '[FR-006] glenn reads his own league membership row (own rows are always readable)');
 select is(tests.qrows_as('glenn', $$select authz.my_league_ids_holding('league.read')$$), tests.league_id('HCYFL')::text,
   '[FR-006, FR-007] glenn now holds league.read in HCYFL');
-select is(tests.qrows_as('glenn', $$select authz.my_league_ids_with('league.read')$$), '<none>',
-  '[FR-007, FR-017] ... but it is not usable until he has set up and passed the second step (every league permission needs it)');
+select is(tests.qrows_as('glenn', $$select authz.my_league_ids_with('league.read')$$), tests.league_id('HCYFL')::text,
+  '[FR-007, 026] ... and it is usable at once, on a plain session');
 select is(tests.q($$select count(*) from tests.new_admin_notices()$$), '0', '[FR-014] accepting tells nobody');
 select is(tests.err_as('glenn', $$select app.accept_league_invite(tests.league_admin_token('glenn'))$$), 'SM007', '[FR-006] a used link cannot be accepted again: SM007');
 select is(tests.err_as('olga', $$select app.accept_league_invite(tests.league_admin_token('glenn'))$$), 'SM007', '[FR-006] nor by someone else: SM007');

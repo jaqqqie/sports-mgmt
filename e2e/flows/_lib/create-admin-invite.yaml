@@ -1,6 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 ---
-# Sub-flow (002). Needs env INVITEE (name) and INVITEE_EMAIL. Starts on the org page of an MFA-checked admin; ends on the
+# Sub-flow (002). Needs env INVITEE (name) and INVITEE_EMAIL. Starts on the org page of an admin; ends on the
 # invite sent state (Copy link is on screen) with the share sheet dismissed.
 - scrollUntilVisible:
     centerElement: true

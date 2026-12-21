@@ -12,7 +12,7 @@ import { withRosterConflict } from "./withConflict.js";
 
 /**
  * contracts/api.md (010) "Admin". The gate first (`registrations.read` for the read, `rosters.manage` for the write:
- * not held -> 404, no fresh second step -> 403), then the ids in the path (410), then the command, which repeats the
+ * not held -> 404), then the ids in the path (410), then the command, which repeats the
  * gate and decides every rule under its locks. The dispatcher is kicked after a write: the notices are queued.
  */
 export function rosterRoutes(deps: AppDeps): Hono<AppEnv> {

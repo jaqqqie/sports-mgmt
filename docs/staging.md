@@ -94,11 +94,11 @@ Things the migrations assume that I could not test against a hosted project: `dr
 **[you]**, all in the Supabase dashboard:
 
 1. **Data API off.** Project Settings, Data API: turn it off. The app and API never use PostgREST (CLAUDE.md, ADR 0001).
-2. **TOTP on.** Authentication, Sign In / Providers, Multi-Factor: enable TOTP, enroll and verify. Leave WebAuthn off (no passkeys on staging; admins use an authenticator app). Release blocker 9.
+2. **Multi-factor: nothing to do.** Admins have no second sign-in step since 026 (ADR 0026); leave the Multi-Factor settings as they are. Factors enrolled before 026 are inert.
 3. **Email sign-in.** Authentication, Sign In / Providers: Email on, "Confirm email" on. Set the OTP length to 6 and the expiry to 600 seconds (the app says codes last 10 minutes).
 4. **Email templates, both of them.** Authentication, Email Templates. Open **Magic Link**, set the subject to `Your sign-in code` and paste in the whole of `supabase/templates/magic_link.html`. Then do exactly the same for **Confirm signup**. A person who has never signed in gets the Confirm signup email (because "Confirm email" is on); everyone after their first sign-in gets the Magic Link one. If Confirm signup is left as Supabase wrote it, a new person's first email has no code and a web link that confirms them in a browser and signs in nobody; the second email they ask for works (this happened on 2026-12-19, specs/024-first-sign-in-email). The app signs in with the 6 digit code, which only appears if the template contains `{{ .Token }}`.
 5. **Signing keys.** Project Settings, JWT Keys: use the new asymmetric signing keys (a current ECC key is the default for new projects). The API checks tokens against `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json` and never uses the old shared secret in production. Make sure a key shows as "Current".
-6. **Rate limits.** Authentication, Rate Limits: raise **token verifications** to 300 per 5 minutes and **MFA challenge and verify** to 100 per 5 minutes for staging (the seed makes many sessions in a row; it also waits between them, step 7). Release blocker 14 stays open for the real environment: all API calls reach Supabase from one address, so these limits are shared by every user.
+6. **Rate limits.** Authentication, Rate Limits: raise **token verifications** to 300 per 5 minutes for staging (the seed makes many sessions in a row; it also waits between them, step 7). All API calls reach Supabase from one address, so these limits are shared by every user.
 7. **Email sending.** The built-in mailer sends only to addresses of your Supabase organization, and only a few emails an hour. That is enough for two people who are both members (step 0). If sign-in codes stop arriving, wait an hour or add a custom sender under Authentication, SMTP Settings (a free Resend account works).
 
 8. **Check the sign-in emails (required).** After any change on this page, and before anyone new signs in:
@@ -127,7 +127,7 @@ Another read-only look: `pnpm exec supabase config diff`. It does not compare th
    - `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`;
    - `APPLE_TEAM_ID`: the co-member's 10 character team id (Apple Developer, Membership details);
    - the Stripe keys from step 4. For the two webhook secrets put a placeholder (`whsec_placeholder_placeholder_1`) now; step 6 replaces them. The API will not start with them missing;
-   - the address fields (`LINKS_HOST`, `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_ORIGINS`, `STRIPE_RETURN_BASE_URL`): you do not know the address until the service exists. Put `x.invalid`, `x.invalid`, `https://x.invalid`, `https://x.invalid`, let it deploy (it may fail its first health check, that is fine), read the real address at the top of the service page (`https://<name>.onrender.com`), then edit those four to the real host (host only for the first two, with `https://` for the others) and save. Render redeploys.
+   - the address fields (`LINKS_HOST`, `STRIPE_RETURN_BASE_URL`): you do not know the address until the service exists. Put `x.invalid` and `https://x.invalid`, let it deploy (it may fail its first health check, that is fine), read the real address at the top of the service page (`https://<name>.onrender.com`), then edit those two to the real host (host only for the first, with `https://` for the second) and save. The `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_ORIGINS` and `MFA_TOTP_ISSUER` variables are no longer read (026); delete them if they are set. Render redeploys.
 4. Open `https://<name>.onrender.com/healthz`. It answers `{"ok":true,"db":"ok"}`. Open `https://<name>.onrender.com/.well-known/apple-app-site-association`: it shows your team id and `com.sideline360.app.beta`.
 
 The Blueprint sets `NODE_ENV=production` and `DEPLOY_ENV=staging`. That is the closest to real: every production rule stays on (https links, no HS256 secret, Stripe required, `LINKS_FORM=https`) except two, which `DEPLOY_ENV=staging` changes: fake push is allowed and no Expo token is needed (no push on this Apple account), and **Stripe test keys are required** instead of live keys (so staging cannot move real money). See `apps/api/src/config.ts` and `apps/api/test/unit/config-staging.test.ts`.
@@ -222,10 +222,9 @@ On the phone: sign in with your email; the code arrives from Supabase's mailer; 
 
 ## Intentionally skipped
 
-- A custom domain (the links host is the `onrender.com` address; release blockers 1, 7, 8: the real domain, passkeys and the links must be redone for real users, and changing the passkey RP ID later orphans every enrolled passkey);
+- A custom domain (the links host is the `onrender.com` address; release blocker 1: the real domain and the links must be redone for real users);
 - Push notifications (no APNs key on that Apple account): the beta build asks for no push token, and the API runs with `PUSH_SENDER=fake` (blockers 3, 13, 20);
 - Apple Pay (`APPLE_MERCHANT_ID` unset);
-- Passkeys (admins use the authenticator app, TOTP; blocker 7);
 - A real email sender (Supabase's built-in one, limited);
 - Android, a store release, monitoring, backups beyond Supabase's defaults.
 
@@ -234,7 +233,7 @@ This environment holds demo data only. Do not put real children's information in
 ## Not verified without the cloud
 
 - That `supabase db push` succeeds on a hosted project (`drop extension pg_graphql`, the foreign key to `auth.users`).
-- Hosted auth: TOTP enrol and verify through the API, the rate limits, the mailer limits. (Sign-in emails: step 3.8 checks them. The names of the settings the check reads were not confirmed against a hosted project when it was written; if it says "could not check: the answer has no …", the check needs fixing, not the project.)
+- Hosted auth: the rate limits, the mailer limits. (Sign-in emails: step 3.8 checks them. The names of the settings the check reads were not confirmed against a hosted project when it was written; if it says "could not check: the answer has no …", the check needs fixing, not the project.)
 - Render: the Docker build (it builds locally and boots against a local database, see the report), the health check, `TRUST_PROXY_HOPS=1` (the number of proxies in front of the API on Render is not confirmed; if the rate limit counts the wrong address, change that one value).
 - Apple fetching the links file from an `onrender.com` host (it is a normal https host with a valid certificate and no redirect, and `onrender.com` is on the public suffix list like `fly.dev`, which does not stop Apple, but I could not test it). If the associated domain gives trouble, set the variable `EXPO_PUBLIC_LINKS_HOST` anyway and remove the `associatedDomains` line for `beta` in `apps/mobile/app.config.ts`; sign-in does not depend on it (links use the custom scheme, release blocker 1).
 - EAS: `corepack` and `node` fields of the build profile (`eas.json`) with pnpm 12 in a monorepo, and a build that downloads the whole workspace (it installs the Supabase CLI binary as a root dev dependency; slow but harmless).

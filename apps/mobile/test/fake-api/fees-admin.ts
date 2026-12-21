@@ -11,7 +11,7 @@
  *   POST …/payments/:registrationId/undo-mark {}                                 -> RegistrationPayment; 410 gone when no mark stands
  *   POST /v1/admin/orgs/:orgId/stripe/connect { seasonId }                       -> { url }; 409 card_payments_unavailable when the server is off
  *   POST /v1/admin/orgs/:orgId/stripe/sync {}                                    -> { stripe }
- * The 404 (permission taken away), 403 `mfa_required`, 410 and 502 answers are injected with `api.fail(...)`.
+ * The 404 (permission taken away), 410 and 502 answers are injected with `api.fail(...)`.
  *
  * The caller's permission is the org's `permissions` in the admin world (`feesAdminWorld`): the Fees card on the season page shows only with
  * `fees.read`. What each answer says (`can.*`) is the test's data, as the API computes it.

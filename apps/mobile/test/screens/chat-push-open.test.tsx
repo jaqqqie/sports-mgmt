@@ -2,15 +2,12 @@
  * T025 [US1] [US4] The push resolver (`@/app/(tabs)/chat/open/[postId]`, `ChatOpenResolver`).
  * US1-8 (a tap on a chat push opens the room at that post), "Navigation and focus contract" (from a push: the room at the post;
  * Back returns to the Chat root; a room the adult can no longer see opens the Chat root with "You're no longer in this team's
- * chat."), contracts `GET /v1/chat/posts/{postId}/room` (answers `{ teamId }` to a member, a moderator AND an admin who needs the
- * second sign-in step: the one route that skips the 403 step; 404 otherwise), R18 (an admin without a fresh check: the resolver
- * replaces itself with the room, whose header answers 403 `mfa_required` and shows `ChatMfaNeeded`), plan "Flows (app)" (the resolver
+ * chat."), contracts `GET /v1/chat/posts/{postId}/room` (answers `{ teamId }` to a member and a moderator; 404 otherwise), plan "Flows (app)" (the resolver
  * `replace`s, never `push`es, and a 404 is `dismissTo("/(tabs)/chat")` plus the announcement).
- * Ids (T021): chat-open-loading, chat-mfa-needed, chat-mfa-go-admin.
+ * Ids (T021): chat-open-loading.
  */
 import { describe, expect, it } from "@jest/globals";
 import { userEvent } from "@testing-library/react-native";
-import Room from "@/app/(tabs)/chat/[teamId]";
 import Resolver from "@/app/(tabs)/chat/open/[postId]";
 import { LockGate } from "@/lock/LockGate";
 import { biometricKey, newApi, textOf } from "../_support";
@@ -19,7 +16,7 @@ import { aliceMe } from "../fixtures";
 import { createFakeDevice, renderApp } from "../render";
 
 const SENTENCE = "You're no longer in this team's chat.";
-const world = (access: "ok" | "needs_check" | "gone" = "ok") => {
+const world = (access: "ok" | "gone" = "ok") => {
   const api = navyChat(newApi({ me: aliceMe }), [
     chatPost({ n: 1 }),
     chatPost({ n: 2, sender: PEOPLE.kendra }),
@@ -60,28 +57,6 @@ describe("[nav] a room the adult can no longer see", () => {
     const r = await open(world(), "b0000000-0000-4000-8000-000000009999");
     expect(r.router.calls.map((c) => [c.method, c.href])).toEqual([["dismissTo", "/(tabs)/chat"]]);
     expect(r.announcements).toContain(SENTENCE);
-  });
-});
-
-describe("[R18] an admin who needs the second sign-in step", () => {
-  it("/room answers { teamId } although the room itself would answer 403: the resolver still replaces to the room", async () => {
-    const api = world("needs_check");
-    const r = await open(api);
-    expect(r.router.calls.map((c) => [c.method, c.href])).toEqual([
-      ["replace", `/(tabs)/chat/${CH.navy}?at=${PID(2)}`],
-    ]);
-    expect(r.announcements).not.toContain(SENTENCE);
-  });
-
-  it("the room it lands on shows 'Confirm it's you in Manage to open this chat.' with Go to Admin", async () => {
-    const api = world("needs_check");
-    const r = await renderApp(<Room />, { api, params: { teamId: CH.navy, at: PID(2) } });
-    expect(textOf(r.byTestId("chat-mfa-needed"))).toContain(
-      "Confirm it's you in Manage to open this chat.",
-    );
-    expect(r.queryByTestId("chat-mfa-go-admin")).not.toBeNull();
-    expect(r.announcements).not.toContain(SENTENCE);
-    expect(r.router.calls.filter((c) => c.method === "dismissTo")).toEqual([]);
   });
 });
 

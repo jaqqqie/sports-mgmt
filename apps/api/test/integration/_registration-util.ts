@@ -19,7 +19,6 @@ import {
   addDivision,
   createSeason,
   HCYFL_DIVISIONS,
-  type MfaSetup,
   newAdminOrg,
   type Org,
   orgToday,
@@ -56,7 +55,6 @@ export function dobForAge(asOf: string, age: number): string {
 export interface RegWorld {
   org: Org;
   admin: Actor;
-  mfa: MfaSetup;
   today: string;
   seasonId: string;
   seasonName: string;
@@ -67,13 +65,13 @@ export interface RegWorld {
   division: Record<string, string>;
 }
 
-/** A fresh org with one MFA-checked admin, a season "Fall 2027" (relative dates) with the four HCYFL grade divisions. Registration is NOT opened. */
+/** A fresh org with one admin, a season "Fall 2027" (relative dates) with the four HCYFL grade divisions. Registration is NOT opened. */
 export async function regWorld(
   w: World,
   tag: string,
   opts: { divisions?: boolean; seasonName?: string } = {},
 ): Promise<RegWorld> {
-  const { org, admin, mfa } = await newAdminOrg(w, tag);
+  const { org, admin } = await newAdminOrg(w, tag);
   const today = await orgToday(admin, org.orgId);
   const startDate = shiftIso(today, 60);
   const endDate = shiftIso(today, 150);
@@ -93,7 +91,6 @@ export async function regWorld(
   return {
     org,
     admin,
-    mfa,
     today,
     seasonId: page.id,
     seasonName,
