@@ -382,9 +382,11 @@ describe("[US1-6] [SC-002] a post by someone else appears without leaving the ro
     const api = world([post({ n: 1 })]);
     const r = await open(api);
     await socket.connect(CH.navy);
+    await r.settle(); // opening the room and starting to watch each catch up once (034)
+    const before = api.callsTo("GET", `/v1/chat/rooms/${CH.navy}/changes`).length;
     await socket.latest().receive({ t: "changed", teamId: CH.gold });
     await r.settle();
-    expect(api.callsTo("GET", `/v1/chat/rooms/${CH.navy}/changes`)).toEqual([]);
+    expect(api.callsTo("GET", `/v1/chat/rooms/${CH.navy}/changes`)).toHaveLength(before);
   });
 
   it("an edit, a removal and a reaction by others replace the post by id (not appended)", async () => {
@@ -453,11 +455,13 @@ describe("[US1-6] with no live socket, a 5 s refetch covers it (contracts: CHAT_
     const api = world([post({ n: 1 })]);
     const r = await open(api);
     await socket.connect(CH.navy);
+    await r.settle(); // opening the room and starting to watch each catch up once (034)
+    const before = api.callsTo("GET", `/v1/chat/rooms/${CH.navy}/changes`).length;
     await act(async () => {
       jest.advanceTimersByTime(12_000);
     });
     await r.settle();
-    expect(api.callsTo("GET", `/v1/chat/rooms/${CH.navy}/changes`)).toEqual([]);
+    expect(api.callsTo("GET", `/v1/chat/rooms/${CH.navy}/changes`)).toHaveLength(before);
   });
 
   it("the socket closing with 4001 (token expired) goes back to the fallback", async () => {

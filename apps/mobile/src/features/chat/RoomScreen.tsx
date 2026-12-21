@@ -20,6 +20,7 @@ import { AlertText, LoadError } from "@/features/common/errors";
 import {
   ConfirmDialog,
   makeStyles,
+  Placeholder,
   SystemFontAbove,
   Text,
   useFrameInsets,
@@ -40,7 +41,7 @@ import { allowedActions } from "./postActions";
 import { ReactorsSheet } from "./ReactorsSheet";
 import { ReadOnlyBar } from "./ReadOnlyBar";
 import { ReportSheet } from "./ReportSheet";
-import { RoomHeader } from "./RoomHeader";
+import { RoomHeader, RoomHeaderLoading } from "./RoomHeader";
 import { RoomInfoSheet } from "./RoomInfoSheet";
 import { TypingLine } from "./TypingLine";
 import { useAdultId } from "./useAdultId";
@@ -52,6 +53,7 @@ import { COMPOSER, REMOVE, ROOM } from "./wording";
 
 const useStyles = makeStyles((t) => ({
   root: { flex: 1, backgroundColor: t.color.background },
+  loading: { flex: 1, padding: t.space.lg },
   stack: {
     gap: t.space.sm,
     paddingHorizontal: t.space.lg,
@@ -112,9 +114,16 @@ export function RoomScreen({
   }, [notFound, goLost]);
 
   // The header of an earlier visit is still cached on a reopen; its first-unread mark is old (posts came in while the list was showing), so
-  // the posts, and the "New messages" divider that comes from the mark, wait for the header read made on this open.
+  // the posts, read beside it, show only once the header read made on this open has answered: the "New messages" divider comes from the mark.
   const ready = header !== undefined && headerQuery.isFetchedAfterMount;
   const people = usePeople(teamId, ready);
+  // Until the header answers, the name comes from the list the room was opened from, when the app has it (034).
+  const listed = header
+    ? undefined
+    : qc.getQueryData<Awaited<ReturnType<typeof chatApi.rooms>>>(queryKeys.chatRooms);
+  const listedName = [...(listed?.active ?? []), ...(listed?.archived ?? [])].find(
+    (r) => r.teamId === teamId,
+  )?.teamName;
 
   /* ---- read marks ---- */
   const sentByMe = useRef(false);
@@ -624,6 +633,8 @@ export function RoomScreen({
                   if (mutedNow === null) void toggleMute(next, true);
                 }}
               />
+            ) : listedName ? (
+              <RoomHeaderLoading name={listedName} />
             ) : null}
             {moderator ? (
               <AdminBanner
@@ -632,17 +643,23 @@ export function RoomScreen({
                 }}
               />
             ) : null}
-            {headerQuery.isError && !notFound ? (
+            {(headerQuery.isError && !notFound) || posts.status === "error" ? (
               <View style={styles.stack}>
-                <LoadError error={headerQuery.error} onRetry={() => void headerQuery.refetch()} />
+                <LoadError
+                  error={headerQuery.isError ? headerQuery.error : posts.error}
+                  onRetry={() => {
+                    if (headerQuery.isError) void headerQuery.refetch();
+                    if (posts.status === "error") posts.retry();
+                  }}
+                />
               </View>
             ) : null}
-            {posts.status === "error" ? (
-              <View style={styles.stack}>
-                <LoadError error={posts.error} onRetry={posts.retry} />
+            {posts.status === "loading" && (header || !headerQuery.isError) ? (
+              <View style={styles.loading} testID="chat-room-loading">
+                <Placeholder />
               </View>
             ) : null}
-            {header && posts.status !== "error" ? (
+            {header && posts.status === "ready" ? (
               <PostList
                 rows={rows}
                 today={header.today}
@@ -653,7 +670,7 @@ export function RoomScreen({
                 onOlder={() => void posts.loadOlder()}
                 hasNewer={posts.newerCursor !== null}
                 onNewer={() => void posts.loadNewer()}
-                empty={posts.status === "ready" && views.length === 0}
+                empty={views.length === 0}
                 emptyRef={(node) => {
                   emptyRef.current = node;
                 }}
@@ -676,7 +693,8 @@ export function RoomScreen({
             </View>
             <View style={{ paddingBottom: barClearance }}>
               {header && readOnly ? <ReadOnlyBar team={archivedBy === "team"} /> : null}
-              {header && !readOnly && header.can.post ? (
+              {/* Not while the first page loads: a message sent then would have no list to show in (034). */}
+              {header && !readOnly && header.can.post && posts.status !== "loading" ? (
                 <Composer
                   teamId={teamId}
                   adultId={adultId}

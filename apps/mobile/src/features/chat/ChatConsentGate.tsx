@@ -13,8 +13,8 @@ import { GuardianChatPrompt } from "./GuardianChatPrompt";
 /**
  * The Chat tab's consent re-ask (spec FR-017, research R6 to R8, contracts "ChatConsentAsks" path): the server says which purposes still
  * need an answer on THIS phone, in order guardian, staff, admin, each with its chat-naming wording. The prompt stands in place of the
- * list; after each answer the asks are read again, and the list shows when none is left. Skipped when push isn't available in this build,
- * and when the asks can't be read (the list is never held back by a failed read).
+ * list; after each answer the asks are read again, and the list shows when none is left. The list is never held back by the read (034):
+ * it shows while the asks are on their way, when they can't be read, and when push isn't available in this build.
  */
 export function ChatConsentGate({ children }: { children: ReactNode }) {
   const available = isPushAvailable();
@@ -46,7 +46,6 @@ export function ChatConsentGate({ children }: { children: ReactNode }) {
   useRefreshOnFocus(reread);
 
   if (!available) return <>{children}</>;
-  if (installationId === null || asks.isPending) return null;
   const next = asks.data?.asks[0];
   const done = () => void asks.refetch();
   if (next === "guardian_notices") return <GuardianChatPrompt onDone={done} />;

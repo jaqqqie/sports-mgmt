@@ -25,7 +25,7 @@ type NativeWebSocket = new (
  * adult who is typing.
  *  - Connects while the room's screen is in front and the app is active (`AppState`), with the session's bearer token in a header;
  *    closes when either stops. After a close it reconnects with backoff and a fresh token (the server closes with 4001 at token
- *    expiry); the first `watching` after a gap also reads `changes`, since a `changed` in the gap was never sent.
+ *    expiry); each `watching` also reads `changes`, since a `changed` before it was never sent.
  *  - While not watching (connecting, closed, denied) the room is read every `CHAT_FALLBACK_REFETCH_MS` instead.
  *  - `sendTyping` sends `{ t: "typing" }` at most once per `CHAT_TYPING_SEND_EVERY_MS`, and only while watching. `sendTypingStop` sends
  *    `{ t: "typing_stop" }` at once (the composer was cleared or sent) and lets the next keystroke send `typing` again; leaving the room
@@ -63,7 +63,6 @@ export function useChatLive(opts: {
     let dead = false;
     let attempt = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let everWatched = false;
 
     const schedule = () => {
       if (dead) return;
@@ -104,8 +103,7 @@ export function useChatLive(opts: {
           attempt = 0;
           canPost.current = m.canPost;
           setWatching(true);
-          if (everWatched) cb.current.onChanged(); // catch up on what the gap missed
-          everWatched = true;
+          cb.current.onChanged(); // catch up on what was missed before watching, the first time too (034)
         } else if (m.t === "denied" && m.teamId === teamId) {
           setWatching(false);
           cb.current.onDenied();

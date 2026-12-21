@@ -13,7 +13,8 @@
  */
 import { describe, expect, it, jest } from "@jest/globals";
 import ChatIndex from "@/app/(tabs)/chat/index";
-import { newApi, press } from "../_support";
+import { setChatNotice } from "@/features/chat/lostAccess";
+import { newApi, press, textOf } from "../_support";
 import { type ChatApi, type ChatInit, chatOn, roomRow } from "../fake-api/chat";
 import { aliceMe } from "../fixtures";
 import { createFakeDevice, renderApp } from "../render";
@@ -205,5 +206,41 @@ describe("[FR-017] skipped when push isn't available on this build", () => {
     } finally {
       mockAppVariant = "dev";
     }
+  });
+});
+
+describe("[034 A4] the list is not held back by the check", () => {
+  it("the list shows while the asks are on their way; a due one then replaces it and nothing is recorded by itself", async () => {
+    const api = world(["guardian_notices"]);
+    const release = api.chat.holdReads(/consent-asks$/);
+    const r = await open(api);
+    expect(r.queryByTestId("chat-heading")).not.toBeNull();
+    expect(r.queryByTestId("chat-list")).not.toBeNull();
+    expect(r.queryByTestId("chat-guardian-prompt")).toBeNull();
+    release();
+    await r.settle();
+    expect(r.queryByTestId("chat-guardian-prompt")).not.toBeNull();
+    expect(r.queryByTestId("chat-heading")).toBeNull();
+    expect(r.focus.testID()).toBe("chat-guardian-heading");
+    expect(consent(api)).toEqual([]);
+  });
+
+  it("the lost-room sentence is still there after a due question is answered", async () => {
+    setChatNotice("Lost room sentence");
+    const api = world(["guardian_notices"]);
+    const r = await open(api);
+    expect(r.queryByTestId("chat-guardian-prompt")).not.toBeNull();
+    api.chat.consentAsks = [];
+    await press(r, "chat-guardian-not-now");
+    expect(textOf(r.byTestId("chat-notice"))).toBe("Lost room sentence");
+    setChatNotice(null);
+  });
+
+  it("the asks can't be read: the list stays", async () => {
+    const api = world(["guardian_notices"]);
+    api.chat.fail("GET", /consent-asks$/, { status: 400, code: "bad_request" }, 5);
+    const r = await open(api);
+    expect(r.queryByTestId("chat-list")).not.toBeNull();
+    expect(r.queryByTestId("chat-guardian-prompt")).toBeNull();
   });
 });
