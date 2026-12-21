@@ -1,6 +1,6 @@
 /** T033 [FR-030] [FR-032] Button and IconButton primitives (contracts/theme-tokens.md "Mobile usage"). */
 import { describe, expect, it, jest } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import { userEvent } from "@testing-library/react-native";
 import { Button, IconButton } from "@/ui";
 import { styleOf, tapSize } from "../_support";
@@ -16,8 +16,8 @@ describe("[FR-030] Button", () => {
   it("meets the 44 pt tap target (minHeight/minWidth or hitSlop)", async () => {
     const r = await renderApp(<Button label="OK" onPress={() => {}} />);
     const size = tapSize(r.view.getByRole("button", { name: "OK" }));
-    expect(size.height).toBeGreaterThanOrEqual(themeFor("light").size.minTapTarget);
-    expect(size.width).toBeGreaterThanOrEqual(themeFor("light").size.minTapTarget);
+    expect(size.height).toBeGreaterThanOrEqual(light.size.minTapTarget);
+    expect(size.width).toBeGreaterThanOrEqual(light.size.minTapTarget);
   });
 
   it("calls onPress when pressed and not when disabled", async () => {
@@ -37,8 +37,8 @@ describe("[FR-030] Button", () => {
   });
 
   it("[FR-032] takes its colours from the theme tokens, light and dark (primary uses accent; danger uses danger)", async () => {
-    for (const scheme of ["light", "dark"] as const) {
-      const t = themeFor(scheme);
+    for (const scheme of ["light"] as const) {
+      const t = light;
       const r = await renderApp(
         <>
           <Button label="Save" onPress={() => {}} />
@@ -64,7 +64,7 @@ describe("[FR-030] Button", () => {
   });
 
   it("passes expectAccessible in light and dark", async () => {
-    for (const scheme of ["light", "dark"] as const) {
+    for (const scheme of ["light"] as const) {
       await expectAccessible(
         await renderApp(<Button label="Continue" onPress={() => {}} />, { scheme }),
       );

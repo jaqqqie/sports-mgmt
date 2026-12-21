@@ -55,7 +55,7 @@ describe("[FR-030] ConfirmDialog", () => {
   });
 
   it("passes expectAccessible light and dark", async () => {
-    for (const scheme of ["light", "dark"] as const) {
+    for (const scheme of ["light"] as const) {
       await expectAccessible(
         await renderApp(
           <ConfirmDialog

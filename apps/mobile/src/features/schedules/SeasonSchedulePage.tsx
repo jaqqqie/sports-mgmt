@@ -6,7 +6,16 @@ import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
-import { EmptyState, FilterButton, Heading, makeStyles, Placeholder, SwitchRow, Text } from "@/ui";
+import {
+  EmptyState,
+  FilterButton,
+  Heading,
+  makeStyles,
+  Placeholder,
+  SwitchRow,
+  Text,
+  useFrameInsets,
+} from "@/ui";
 import { EventRow } from "./EventRow";
 import { seasonScheduleLost } from "./lostAccess";
 import type { SeasonScheduleRow } from "./scheduleApi";
@@ -18,6 +27,7 @@ const ADMIN_TEAM = "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[division
 
 const useStyles = makeStyles((t) => ({
   root: { flex: 1, backgroundColor: t.color.background },
+  list: { flex: 1, backgroundColor: t.color.background },
   content: {
     width: "100%" as const,
     maxWidth: t.layout.maxContentWidth,
@@ -55,6 +65,7 @@ function itemsOf(rows: readonly SeasonScheduleRow[]): Item[] {
  */
 export function SeasonSchedulePage({ orgId, seasonId }: { orgId: string; seasonId: string }) {
   const styles = useStyles();
+  const insets = useFrameInsets();
   const router = useRouter();
   const [divisionId, setDivisionId] = useState<string | null>(null);
   const [teamId, setTeamId] = useState<string | null>(null);
@@ -150,7 +161,7 @@ export function SeasonSchedulePage({ orgId, seasonId }: { orgId: string; seasonI
   ) : null;
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { paddingBottom: insets.bottom }]}>
       <Stack.Screen options={{ title: first ? SEASON_PAGE.title(first.season.name) : "" }} />
       <FlatList
         testID="season-schedule-list"
@@ -158,7 +169,8 @@ export function SeasonSchedulePage({ orgId, seasonId }: { orgId: string; seasonI
         keyExtractor={(i) => i.id}
         initialNumToRender={40}
         contentContainerStyle={styles.content}
-        contentInsetAdjustmentBehavior="automatic"
+        style={styles.list}
+        contentInsetAdjustmentBehavior="never"
         onEndReached={() => {
           if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
         }}

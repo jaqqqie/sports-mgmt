@@ -2,6 +2,7 @@ export { Avatar, type AvatarProps } from "./Avatar";
 export { Banner, type BannerProps } from "./Banner";
 export { Button, type ButtonProps, type ButtonVariant } from "./Button";
 export { Card } from "./Card";
+export { ChildMark, type ChildMarkProps } from "./ChildMark";
 export {
   CheckboxRow,
   type CheckboxRowProps,
@@ -17,6 +18,7 @@ export { DateField, type DateFieldProps } from "./DateField";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { ErrorBox, type ErrorBoxProps } from "./ErrorBox";
 export { FilterButton } from "./FilterButton";
+export { type FrameInsets, useFrameInsets } from "./frame";
 export { Icon, type IconProps } from "./Icon";
 export { IconButton, type IconButtonProps } from "./IconButton";
 export { ICON_NAMES, type IconName } from "./icons";

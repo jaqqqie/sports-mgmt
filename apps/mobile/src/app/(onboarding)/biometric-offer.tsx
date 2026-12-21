@@ -3,7 +3,6 @@ import { useRef, useState } from "react";
 import { useInitialFocus } from "@/a11y/focus";
 import { promptBiometrics, setBiometricEnabled } from "@/lock/biometrics";
 import { useLockControls } from "@/lock/controls";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { useNoBack } from "@/onboarding/useNoBack";
 import { Button, Heading, Screen, Text } from "@/ui";
 
@@ -47,8 +46,7 @@ export default function BiometricOffer() {
   };
 
   return (
-    <Screen scroll>
-      <StatusBarSpacer />
+    <Screen scroll headerless>
       <Heading ref={headingRef} testID="biometric-offer-heading" level="display">
         Unlock with Face ID or fingerprint
       </Heading>

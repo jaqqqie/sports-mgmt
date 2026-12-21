@@ -8,7 +8,7 @@
  * Test ids (navigation.md §6): child-season-fee-<registrationId> (the status label and its line), child-season-pay-<registrationId>.
  */
 import { describe, expect, it } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import { within } from "@testing-library/react-native";
 import type { TestInstance } from "test-renderer";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
@@ -68,7 +68,7 @@ describe("[US1-AS11, FR-010] Unpaid", () => {
     expect(fee(r)).toContain("Unpaid");
     expect(fee(r)).toContain("Season fee $150, not paid yet.");
     expect(textOf(r.byTestId(`child-season-pay-${FEE.regLeo}`))).toBe("Pay $150");
-    const t = themeFor("light").color;
+    const t = light.color;
     expect(tintOf(statusNode(r), "Unpaid")).toBe(t.statusWarning);
   });
 
@@ -121,7 +121,7 @@ describe("[US1-AS12, AS13, FR-016] Paid and Refunded", () => {
     expect(fee(r)).toContain("Paid");
     expect(fee(r)).toContain("Paid $150 on Jun 2, 2027");
     expect(r.queryByTestId(`child-season-pay-${FEE.regLeo}`)).toBeNull();
-    expect(tintOf(statusNode(r), "Paid")).toBe(themeFor("light").color.statusNeutral);
+    expect(tintOf(statusNode(r), "Paid")).toBe(light.color.statusNeutral);
   });
 
   it("[H2] two $150 card payments (the API sends the FIRST one's amount): still `Paid $150 on <first date>`, not $300", async () => {
@@ -163,14 +163,12 @@ describe("[US1-AS12, AS13, FR-016] Paid and Refunded", () => {
     expect(fee(r)).toContain("Refunded");
     expect(fee(r)).toContain(`${ORG} refunded $150 on Jul 20, 2027`);
     expect(r.queryByTestId(`child-season-pay-${FEE.regLeo}`)).toBeNull();
-    expect(tintOf(statusNode(r), "Refunded")).toBe(themeFor("light").color.statusInfo);
+    expect(tintOf(statusNode(r), "Refunded")).toBe(light.color.statusInfo);
   });
 
   it("`Registered` stays beside the fee label (positive), the fee never replaces it", async () => {
     const { r } = await open([childReg({ fee: paidByCard() })]);
-    expect(tintOf(r.byTestId("child-season-row"), "Registered")).toBe(
-      themeFor("light").color.statusPositive,
-    );
+    expect(tintOf(r.byTestId("child-season-row"), "Registered")).toBe(light.color.statusPositive);
   });
 });
 

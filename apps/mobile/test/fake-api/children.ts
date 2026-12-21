@@ -40,12 +40,13 @@ const me = (world: FakeWorld) => ({
 export function installChildren(t: RouteTable): void {
   t.route("GET", "/v1/children", ({ world }) => {
     const children: ChildSummary[] = world.children
-      .map((c) => ({
+      .map((c, i) => ({
         id: c.id,
         firstName: c.firstName,
         lastName: c.lastName,
         preferredName: c.preferredName,
         myRole: c.myRole,
+        colorSlot: i, // the world keeps children in the order they were added
       }))
       .sort(
         (a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName),

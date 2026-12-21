@@ -4,7 +4,7 @@
  * The theme side (ten roles, contrast pairs, differing lightness) is `packages/theme/test/status-roles.test.ts`.
  */
 import { describe, expect, it } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import type { TestInstance } from "test-renderer";
 import { StatusLabel } from "@/ui";
 import { styleOf } from "../_support";
@@ -47,11 +47,11 @@ describe("[FR-003] StatusLabel tones", () => {
     expect(r.queryByTestId("status")).not.toBeNull();
   });
 
-  describe.each(["light", "dark"] as const)("%s", (scheme) => {
+  describe.each(["light"] as const)("%s", (scheme) => {
     it.each(TONES)(
       "%s: word in onStatus%s on the statusX tint (theme roles, no literals)",
       async (tone, role, word) => {
-        const t = themeFor(scheme).color as Record<string, string>;
+        const t = light.color as Record<string, string>;
         const r = await renderApp(<StatusLabel tone={tone} text={word} testID="status" />, {
           scheme,
         });

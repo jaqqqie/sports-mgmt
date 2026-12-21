@@ -5,7 +5,6 @@ import { announce } from "@/a11y/announce";
 import { focusNode, useInitialFocus } from "@/a11y/focus";
 import { requestCode, routeAfterSignIn, verifyCode } from "@/auth/sign-in";
 import { RATE_LIMITED_MESSAGE } from "@/features/common/errors";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { Banner, Button, Heading, Screen, Text, TextField } from "@/ui";
 
 /** `max_frequency` on the email provider: a new code can be requested this long after the last one. */
@@ -90,7 +89,6 @@ export default function Code() {
 
   return (
     <Screen scroll keyboardPersistTaps>
-      <StatusBarSpacer />
       <Heading level="display">Enter your code</Heading>
       <Text
         variant="body"

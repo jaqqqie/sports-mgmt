@@ -50,7 +50,8 @@ export function ChatConsentGate({ children }: { children: ReactNode }) {
   const next = asks.data?.asks[0];
   const done = () => void asks.refetch();
   if (next === "guardian_notices") return <GuardianChatPrompt onDone={done} />;
-  if (next === "staff_notices") return <StaffNotificationsPrompt variant="teams" onDone={done} />;
+  if (next === "staff_notices")
+    return <StaffNotificationsPrompt variant="teams" onDone={done} root />;
   if (next === "admin_notices") return <AdminNotificationsPrompt onDone={done} />;
   return <>{children}</>;
 }

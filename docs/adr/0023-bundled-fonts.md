@@ -1,6 +1,6 @@
 # 0023. Fonts ship inside the app build, as files in the repo
 
-- Status: Accepted
+- Status: Accepted (amended 2026-12-21, 027: Manrope replaces Inter and Barlow Condensed)
 - Date: 2026-12-12
 - Feature: specs/023-scoreboard-look
 
@@ -23,3 +23,6 @@ The Scoreboard look (023) uses Inter for body text and Barlow Condensed for page
 - About 1.2 MB of font files in the repo and in the app.
 - A new face or weight means copying one more file, recording it in `SOURCES.md` and adding it to the plugin list.
 - Looks that don't use these fonts (Calm) keep the system font; the files stay in the build.
+
+## Amendment (027, 2026-12-21)
+Direction G ("Connected feel") uses one family, Manrope, so the Scoreboard and Calm looks and their fonts are gone. The four faces the app uses are Manrope Regular, SemiBold, Bold and ExtraBold (`@expo-google-fonts/manrope@0.4.3`), committed under `apps/mobile/assets/fonts/` by PostScript name with the SIL OFL 1.1 licence and sha256 in `SOURCES.md`. Inter and Barlow Condensed files and licences are deleted. Everything else above stands: embedded by the `expo-font` plugin, no `fontWeight` on a named face, no new npm dependency (the tarball was fetched with `npm pack` and copied). About 0.5 MB of font files now, down from 1.2 MB. The system font is still used in the chat room at the largest text sizes (`SystemFontAbove`).

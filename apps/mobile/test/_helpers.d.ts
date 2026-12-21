@@ -30,7 +30,8 @@ import type { TestInstance } from "test-renderer";
 import type { AdminWorld } from "./fake-api/admin";
 import type { FamilyWorld } from "./fake-api/family-events";
 
-export type Scheme = "light" | "dark";
+/** One look, light only (027). */
+export type Scheme = "light";
 /** phone = 390 pt wide (iPhone 15); ipad = 820 pt wide (centred one column, `layout.maxContentWidth`). */
 export type Viewport = "phone" | "ipad";
 export interface Variant {
@@ -40,7 +41,7 @@ export interface Variant {
   label: string;
 }
 /** `render.tsx` also exports `createFakeDevice(): FakeDevice` (the default device `renderApp` uses; tests flip flags on it before rendering).
- * `render.tsx` exports `VARIANTS: readonly Variant[]` = light/dark x phone/ipad (4 entries). */
+ * `render.tsx` exports `VARIANTS: readonly Variant[]` = light x phone/ipad (2 entries). */
 
 /* ----------------------------------------------------------------------------------------- *
  * Fake API (contracts/api.md). Stateful: POST /v1/children adds to the caller's children, etc.

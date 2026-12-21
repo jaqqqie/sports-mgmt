@@ -74,7 +74,8 @@ const MONTHS_AHEAD = 12;
 const ALL_PAGES = "9999-12-31";
 
 const useStyles = makeStyles((t) => ({
-  list: { flex: 1 },
+  // The page colour on the list itself, so pulling past either end shows it (the frame, 027).
+  list: { flex: 1, backgroundColor: t.color.background },
   content: {
     flexGrow: 1,
     width: "100%" as const,
@@ -250,10 +251,11 @@ export function ScheduleScreen() {
   const rowId = (e: FamilyEvent) => (month ? `schedule-month-row-${e.id}` : `schedule-row-${e.id}`);
 
   return (
-    <Screen testID="schedule" clearStatusBar>
+    <Screen testID="schedule" headerless>
       <SectionList<FamilyEvent, DaySection>
         ref={listRef}
         style={styles.list}
+        contentInsetAdjustmentBehavior="never"
         contentContainerStyle={styles.content}
         sections={sections}
         keyExtractor={(e) => e.id}

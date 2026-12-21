@@ -8,7 +8,7 @@
  * `disabled?`, `testID?`.
  */
 import { describe, expect, it, jest } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import { userEvent } from "@testing-library/react-native";
 import { CheckboxRow } from "@/ui";
 import { allText, tapSize } from "../_support";
@@ -99,8 +99,8 @@ describe("[SC-007] CheckboxRow: accessibility", () => {
   it("meets the minimum tap target from the tokens", async () => {
     const r = await renderApp(<Row checked />);
     const size = tapSize(r.view.getByTestId("season-new-copy-teams"));
-    expect(size.height).toBeGreaterThanOrEqual(themeFor("light").size.minTapTarget);
-    expect(size.width).toBeGreaterThanOrEqual(themeFor("light").size.minTapTarget);
+    expect(size.height).toBeGreaterThanOrEqual(light.size.minTapTarget);
+    expect(size.width).toBeGreaterThanOrEqual(light.size.minTapTarget);
   });
 
   it("keeps its label at large Dynamic Type", async () => {
@@ -110,7 +110,7 @@ describe("[SC-007] CheckboxRow: accessibility", () => {
   });
 
   it("passes expectAccessible in light and dark, checked and unchecked, phone and iPad", async () => {
-    for (const scheme of ["light", "dark"] as const) {
+    for (const scheme of ["light"] as const) {
       for (const viewport of ["phone", "ipad"] as const) {
         for (const checked of [true, false]) {
           await expectAccessible(await renderApp(<Row checked={checked} />, { scheme, viewport }));

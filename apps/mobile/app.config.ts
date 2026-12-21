@@ -67,7 +67,7 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: APP_SCHEME,
-  userInterfaceStyle: "automatic",
+  userInterfaceStyle: "light",
   ios: {
     bundleIdentifier: appId,
     supportsTablet: true,
@@ -131,17 +131,16 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
         remindersPermission: false,
       },
     ],
-    // 023 (ADR 0023): the Scoreboard look's fonts, built into the app; each file is named after its PostScript name,
+    // 023 (ADR 0023, 027): Manrope, the app's one font family, built into the app; each file is named after its PostScript name,
     // which is the family name the theme uses on iOS and Android.
     [
       "expo-font",
       {
         fonts: [
-          "./assets/fonts/Inter-Regular.ttf",
-          "./assets/fonts/Inter-SemiBold.ttf",
-          "./assets/fonts/Inter-Bold.ttf",
-          "./assets/fonts/BarlowCondensed-Bold.ttf",
-          "./assets/fonts/BarlowCondensed-ExtraBold.ttf",
+          "./assets/fonts/Manrope-Regular.ttf",
+          "./assets/fonts/Manrope-SemiBold.ttf",
+          "./assets/fonts/Manrope-Bold.ttf",
+          "./assets/fonts/Manrope-ExtraBold.ttf",
         ],
       },
     ],

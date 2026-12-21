@@ -8,7 +8,6 @@ import { api, isApiError, isNetworkError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { signOut } from "@/auth/session";
 import { nextOnboardingRoute } from "@/onboarding/next";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { useNoBack } from "@/onboarding/useNoBack";
 import { Banner, Button, Heading, RadioGroup, RadioOption, Screen, Text, TextField } from "@/ui";
 
@@ -106,8 +105,7 @@ export default function Profile() {
   };
 
   return (
-    <Screen scroll keyboardPersistTaps>
-      <StatusBarSpacer />
+    <Screen scroll keyboardPersistTaps headerless>
       <Heading level="display">About you</Heading>
       <Text variant="body" tone="muted">
         Your name is shown to the other guardians of your children. Your phone number stays private

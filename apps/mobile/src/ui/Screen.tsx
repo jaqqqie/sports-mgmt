@@ -1,10 +1,12 @@
 import type { ComponentRef, ReactNode, Ref } from "react";
 import { ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useFrameInsets } from "./frame";
 import { makeStyles } from "./theme";
 
 const useStyles = makeStyles((t) => ({
   root: { flex: 1, backgroundColor: t.color.background },
+  // The page colour on the scroll view itself: pulling past the top or bottom shows it, never a blank band.
+  scroll: { flex: 1, backgroundColor: t.color.background },
   grow: { flexGrow: 1 },
   content: {
     flexGrow: 1,
@@ -26,15 +28,18 @@ export type ScreenProps = {
   /** Keep taps working while the keyboard is up (forms). */
   keyboardPersistTaps?: boolean;
   /**
-   * A headerless tab root: keep the top safe area (status bar) clear, outside the scroll view, so content scrolls
-   * up to the status bar and never under the clock.
+   * No native header above this screen (a tab root, sign-in, onboarding): the frame keeps the top safe area (the clock)
+   * clear, outside the scroll view, so content scrolls up to the clock and never under it. A screen under a header
+   * leaves this off: it already starts below the header.
    */
-  clearStatusBar?: boolean;
+  headerless?: boolean;
 };
 
 /**
- * Page background plus one centred column no wider than `layout.maxContentWidth` (phone: full width;
- * iPad: centred). Screens never set fixed widths.
+ * The shared screen frame: page background plus one centred column no wider than `layout.maxContentWidth` (phone: full width;
+ * iPad: centred). Screens never set fixed widths. The frame sets the safe-area spacing itself (iOS's automatic scroll
+ * adjustment is off, which is what let a screen open scrolled up under the clock), so every screen opens with its top in
+ * view, and the page colour fills everything past the content.
  */
 export function Screen({
   children,
@@ -42,10 +47,10 @@ export function Screen({
   scrollRef,
   testID = "screen",
   keyboardPersistTaps,
-  clearStatusBar,
+  headerless,
 }: ScreenProps) {
   const styles = useStyles();
-  const insets = useSafeAreaInsets();
+  const insets = useFrameInsets(headerless);
   const column = (
     <View testID={`${testID}-content`} style={styles.content}>
       {children}
@@ -54,17 +59,15 @@ export function Screen({
   return (
     <View
       testID={testID}
-      style={[
-        styles.root,
-        { paddingBottom: insets.bottom, paddingTop: clearStatusBar ? insets.top : 0 },
-      ]}
+      style={[styles.root, { paddingBottom: insets.bottom, paddingTop: insets.top }]}
     >
       {scroll ? (
         <ScrollView
           ref={scrollRef}
+          style={styles.scroll}
           contentContainerStyle={styles.grow}
           keyboardShouldPersistTaps={keyboardPersistTaps ? "handled" : "never"}
-          contentInsetAdjustmentBehavior="automatic"
+          contentInsetAdjustmentBehavior="never"
           // iOS: lift the content above the keyboard and scroll the focused field into view. Without it the code and
           // phone fields sat behind the number pad at the largest text size on the small phone (e2e a11y pass, T069).
           automaticallyAdjustKeyboardInsets

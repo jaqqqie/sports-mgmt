@@ -1,6 +1,6 @@
 /** T033 [FR-030] [FR-032] Text and Heading primitives; Dynamic Type must never be disabled. */
 import { describe, expect, it } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import { Heading, Text } from "@/ui";
 import { styleOf } from "../_support";
 import { renderApp } from "../render";
@@ -9,8 +9,8 @@ describe("[FR-032] Text maps variant to theme type tokens", () => {
   it.each(["display", "title", "heading", "body", "label", "caption"] as const)(
     "variant %s uses that role's font size and line height from the theme (light and dark)",
     async (variant) => {
-      for (const scheme of ["light", "dark"] as const) {
-        const t = themeFor(scheme);
+      for (const scheme of ["light"] as const) {
+        const t = light;
         const r = await renderApp(<Text variant={variant}>Sample</Text>, { scheme });
         const s = styleOf(r.view.getByText("Sample"));
         expect(s.fontSize).toBe(t.type[variant].fontSize);
@@ -26,7 +26,7 @@ describe("[FR-032] Text maps variant to theme type tokens", () => {
         Hint
       </Text>,
     );
-    expect(styleOf(r.view.getByText("Hint")).color).toBe(themeFor("light").color.textMuted);
+    expect(styleOf(r.view.getByText("Hint")).color).toBe(light.color.textMuted);
   });
 });
 

@@ -129,7 +129,14 @@ describe("children [FR-007] [FR-011] [FR-033]", () => {
   it("list and detail round-trip", () => {
     const list = {
       children: [
-        { id: u(1), firstName: "Sam", lastName: "D", preferredName: null, myRole: "guardian" },
+        {
+          id: u(1),
+          firstName: "Sam",
+          lastName: "D",
+          preferredName: null,
+          myRole: "guardian",
+          colorSlot: 0,
+        },
       ],
     };
     expect(ChildrenListResponse.parse(list)).toEqual(list);

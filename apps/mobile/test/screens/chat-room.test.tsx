@@ -13,7 +13,7 @@
  * Grouping (`groupPosts`, domain): 4:59 apart groups, 5:00 does not; a post between breaks the group.
  */
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import { act, fireEvent, userEvent } from "@testing-library/react-native";
 import { Linking, StyleSheet } from "react-native";
 import Room from "@/app/(tabs)/chat/[teamId]";
@@ -131,7 +131,7 @@ describe("[US1-4] posts, oldest at the top, with day separators", () => {
     const r = await open(
       world([post({ n: 1, text: "Map: https://maps.example.test/field4 thanks" })]),
     );
-    // 023 review: underlined, so colour is not its only cue (in Scoreboard the accent is the ink's navy).
+    // 023 review: underlined, so colour is not its only cue (the accent is the ink).
     expect(StyleSheet.flatten(r.byTestId(`chat-link-${PID(1)}`).props.style)).toMatchObject({
       textDecorationLine: "underline",
     });
@@ -155,7 +155,7 @@ describe("[US1-4] posts, oldest at the top, with day separators", () => {
     );
     expect(r.queryByTestId(`chat-mention-${PID(1)}-${PEOPLE.kendra.adultId}`)).not.toBeNull();
     // 023 review: drawn in the label's face, so colour is not its only cue.
-    const t = themeFor("light");
+    const t = light;
     expect(
       StyleSheet.flatten(r.byTestId(`chat-mention-${PID(1)}-${PEOPLE.kendra.adultId}`).props.style),
     ).toMatchObject({ fontFamily: t.font.family[t.type.label.family] });

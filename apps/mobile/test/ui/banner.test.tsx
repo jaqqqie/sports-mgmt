@@ -1,6 +1,6 @@
 /** T033 [FR-030] Banner primitive (offline and error) and Retry; spec edge case "No connection". */
 import { describe, expect, it, jest } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import { userEvent } from "@testing-library/react-native";
 import { Banner } from "@/ui";
 import { styleOf } from "../_support";
@@ -35,15 +35,15 @@ describe("Banner", () => {
   });
 
   it("[FR-032] an error banner uses the danger token for its accent, light and dark", async () => {
-    for (const scheme of ["light", "dark"] as const) {
+    for (const scheme of ["light"] as const) {
       const r = await renderApp(<Banner kind="error" message="Something went wrong" />, { scheme });
       const s = styleOf(r.byTestId("banner"));
-      expect([s.backgroundColor, s.borderColor]).toContain(themeFor(scheme).color.danger);
+      expect([s.backgroundColor, s.borderColor]).toContain(light.color.danger);
     }
   });
 
   it("[FR-030] passes expectAccessible light and dark", async () => {
-    for (const scheme of ["light", "dark"] as const) {
+    for (const scheme of ["light"] as const) {
       await expectAccessible(
         await renderApp(<Banner kind="offline" message="Offline" onRetry={() => {}} />, { scheme }),
       );

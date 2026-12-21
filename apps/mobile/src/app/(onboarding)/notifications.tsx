@@ -2,7 +2,6 @@ import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { useInitialFocus } from "@/a11y/focus";
 import { anchored, finalRoute, markOnboarded } from "@/onboarding/next";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { useNoBack } from "@/onboarding/useNoBack";
 import { GUARDIAN_NOTICES_PROMPT } from "@/push/consentWording";
 import { enablePush, isPushAvailable, recordPushDeclined } from "@/push/registration";
@@ -63,8 +62,7 @@ export default function Notifications() {
   };
 
   return (
-    <Screen scroll>
-      <StatusBarSpacer />
+    <Screen scroll headerless>
       <Heading ref={headingRef} testID="notifications-heading" level="display">
         Get notified about updates
       </Heading>

@@ -5,7 +5,7 @@
  * Ids: `<testID>-dec`, `<testID>-inc`, `<testID>-value` (plan Appendix A: division-from-dec/-inc/-value).
  */
 import { describe, expect, it, jest } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import { act, userEvent } from "@testing-library/react-native";
 import { Stepper } from "@/ui/Stepper";
 import { itIsAccessible, tapSize, textOf } from "../_support";
@@ -85,8 +85,8 @@ describe("[FR-009] the + and - buttons", () => {
       expect(b.props.accessibilityRole).toBe("button");
       expect(String(b.props.accessibilityLabel ?? "").trim()).not.toBe("");
       const size = tapSize(b);
-      expect(size.width).toBeGreaterThanOrEqual(themeFor("light").size.minTapTarget);
-      expect(size.height).toBeGreaterThanOrEqual(themeFor("light").size.minTapTarget);
+      expect(size.width).toBeGreaterThanOrEqual(light.size.minTapTarget);
+      expect(size.height).toBeGreaterThanOrEqual(light.size.minTapTarget);
     }
   });
 });

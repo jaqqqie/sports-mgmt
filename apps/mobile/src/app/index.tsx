@@ -37,7 +37,7 @@ export default function Index() {
   if (session.status === "signedOut") return <Redirect href="/(auth)/sign-in" />;
   if (me.isError) {
     return (
-      <Screen>
+      <Screen headerless>
         <ErrorBox message={describeError(me.error).message} onRetry={() => void me.refetch()} />
       </Screen>
     );

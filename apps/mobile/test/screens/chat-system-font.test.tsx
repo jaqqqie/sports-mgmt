@@ -3,7 +3,7 @@
  * 12% wider than the iPhone's font and, at the largest size, a post no longer fits on an iPhone SE. The 2x cap stays (WCAG 1.4.4).
  */
 import { describe, expect, it } from "@jest/globals";
-import { themeFor, withSystemFont } from "@sm/theme";
+import { light, withSystemFont } from "@sm/theme";
 import Room from "@/app/(tabs)/chat/[teamId]";
 import { CHAT_SYSTEM_FONT_ABOVE } from "@/features/chat/RoomScreen";
 import { newApi } from "../_support";
@@ -33,9 +33,9 @@ async function postFont(fontScale: number) {
 }
 
 describe("[023] chat room font by text size", () => {
-  const t = themeFor("light");
+  const t = light;
 
-  it("at normal sizes the room uses the look's Inter", async () => {
+  it("at normal sizes the room uses Manrope", async () => {
     expect(await postFont(1)).toEqual({
       fontFamily: t.font.family.regular,
       fontWeight: undefined,
@@ -46,7 +46,7 @@ describe("[023] chat room font by text size", () => {
     });
   });
 
-  it("above 1.5x it uses the platform font with the look's weight; the 2x cap is unchanged", async () => {
+  it("above 1.5x it uses the platform font with the role's weight; the 2x cap is unchanged", async () => {
     expect(await postFont(2)).toEqual({
       fontFamily: "System",
       fontWeight: t.type.body.fontWeight,
@@ -57,8 +57,8 @@ describe("[023] chat room font by text size", () => {
 });
 
 describe("[023] withSystemFont", () => {
-  it("swaps only the font; sizes and colours stay the look's; one object per theme", () => {
-    const t = themeFor("dark");
+  it("swaps only the font; sizes and colours stay the theme's; one object per theme", () => {
+    const t = light;
     const s = withSystemFont(t);
     expect(s.font.named).toBe(false);
     expect(Object.values(s.font.family).every((f) => f === "System")).toBe(true);
@@ -67,8 +67,8 @@ describe("[023] withSystemFont", () => {
     expect(withSystemFont(t)).toBe(s);
   });
 
-  it("leaves a system-font look as it is", () => {
-    const calm = themeFor("light", "calm");
-    expect(withSystemFont(calm)).toBe(calm);
+  it("leaves a system-font theme as it is", () => {
+    const s = withSystemFont(light);
+    expect(withSystemFont(s)).toBe(s);
   });
 });

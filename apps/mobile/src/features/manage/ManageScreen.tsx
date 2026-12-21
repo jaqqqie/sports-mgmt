@@ -6,7 +6,6 @@ import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { useChatRooms } from "@/features/chat/useChatRooms";
 import { useTeamsNotice } from "@/features/coach/teamsNotice";
 import { useMyTeams } from "@/features/coach/useMyTeams";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { Heading, Screen, Text } from "@/ui";
 import { MyTeamsSection } from "./MyTeamsSection";
 import type { Go } from "./nav";
@@ -83,8 +82,7 @@ export function ManageScreen() {
       : "manage-root";
 
   return (
-    <Screen scroll scrollRef={scrollRef} testID={screenId}>
-      <StatusBarSpacer />
+    <Screen scroll scrollRef={scrollRef} testID={screenId} headerless>
       <Heading ref={titleRef} level="display" testID="manage-title">
         {MANAGE.title}
       </Heading>

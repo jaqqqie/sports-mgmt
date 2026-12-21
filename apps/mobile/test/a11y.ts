@@ -4,7 +4,7 @@
  */
 
 import { expect } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import { StyleSheet } from "react-native";
 import type { TestInstance } from "test-renderer";
 import type { ExpectAccessible } from "./_helpers";
@@ -20,11 +20,8 @@ const INTERACTIVE_ROLES = new Set([
   "tab",
   "imagebutton",
 ]);
-const MIN_TARGET = themeFor("light").size.minTapTarget;
-const DANGER = new Set([
-  themeFor("light").color.danger.toLowerCase(),
-  themeFor("dark").color.danger.toLowerCase(),
-]);
+const MIN_TARGET = light.size.minTapTarget;
+const DANGER = new Set([light.color.danger.toLowerCase()]);
 
 type Insets = number | { top?: number; bottom?: number; left?: number; right?: number } | undefined;
 const inset = (h: Insets, a: "top" | "left", b: "bottom" | "right"): number =>

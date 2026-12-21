@@ -31,7 +31,7 @@ import { harness, normaliseHref } from "./fake-api/harness";
 
 export { createFakeDevice };
 
-export const VARIANTS: readonly Variant[] = (["light", "dark"] as const).flatMap((scheme) =>
+export const VARIANTS: readonly Variant[] = (["light"] as const).flatMap((scheme) =>
   (["phone", "ipad"] as const).map((viewport) => ({
     scheme,
     viewport,
@@ -159,19 +159,17 @@ function installDeviceSpies(
 }
 
 function TestProviders({
-  scheme,
   queryClient,
   frame,
   children,
 }: {
-  scheme: "light" | "dark";
   queryClient: QueryClient;
   frame: { x: number; y: number; width: number; height: number };
   children: ReactNode;
 }) {
   return (
     <SafeAreaProvider initialMetrics={{ frame, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
-      <ThemeProvider scheme={scheme}>
+      <ThemeProvider>
         <QueryClientProvider client={queryClient}>
           <SessionProvider>{children}</SessionProvider>
         </QueryClientProvider>
@@ -181,7 +179,7 @@ function TestProviders({
 }
 
 export const renderApp: RenderApp = async (element: ReactElement, options = {}) => {
-  const { scheme = "light", viewport = "phone", params = {}, fontScale = 1 } = options;
+  const { viewport = "phone", params = {}, fontScale = 1 } = options;
   const api = (options.api ?? createFakeApi()) as FakeApiImpl;
   const device = options.device ?? createFakeDevice();
   const announcements: string[] = [];
@@ -235,7 +233,7 @@ export const renderApp: RenderApp = async (element: ReactElement, options = {}) 
 
   const frame = { x: 0, y: 0, width: WIDTH[viewport], height: HEIGHT[viewport] };
   const view = await render(
-    <TestProviders scheme={scheme} queryClient={queryClient} frame={frame}>
+    <TestProviders queryClient={queryClient} frame={frame}>
       {element}
     </TestProviders>,
   );

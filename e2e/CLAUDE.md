@@ -14,5 +14,5 @@ Maestro phone flows (`flows/`), their runner, and the test selection (`selection
 - Seed data must work at any hour of the day, org time: "today" and "in two hours" break late in the evening.
 - `scripts/verify --flows <words>` matches words as substrings of flow names: use the full prefix (`roster-010-us1`), and remember the accessibility flows also need the dark and largest-text passes.
 - If a change moves where the app lands (after sign-in, relaunch or a link), renames a tab or a test id, or edits a shared step in `flows/_lib/`, list every flow that waits for the old screen or calls that step, and run those with `--flows` before any full check.
-- Before fixing a failing flow, run it without your change (`E2E_LOOK=calm scripts/verify --flows <flow>` for a look change, otherwise on `main`). A failure that happens anyway goes in `docs/release-blockers.md`, not in your change.
+- Before fixing a failing flow, run it without your change (on `main`). A failure that happens anyway goes in `docs/release-blockers.md`, not in your change.
 - A full run owns the simulators and resets the database: never start one beside another project's simulator work, and say how long it should take when you start it.

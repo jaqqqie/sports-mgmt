@@ -61,7 +61,7 @@ export function HomeScreen() {
   };
 
   return (
-    <Screen scroll scrollRef={scrollRef} clearStatusBar>
+    <Screen scroll scrollRef={scrollRef} headerless>
       <HomeHeader
         title={headingDate(isoOfDate(new Date()))}
         titleRef={titleRef}

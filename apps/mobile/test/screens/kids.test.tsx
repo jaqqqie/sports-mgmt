@@ -5,11 +5,13 @@
  * local sign-out), edge "No connection". Scroll restore and tab re-press are Maestro-only.
  */
 import { describe, expect, it } from "@jest/globals";
+import { childColors } from "@sm/theme";
 import Kids from "@/app/(tabs)/kids/index";
 import { setGoneNotice } from "@/features/admin/goneNotice";
-import { itIsAccessible, newApi, press } from "../_support";
+import { itIsAccessible, newApi, press, styleOf } from "../_support";
 import { aliceMe, c1AsAlice, c1AsBob, c2AsAlice, ID } from "../fixtures";
 import { createFakeDevice, renderApp } from "../render";
+import { findAll } from "../schedules-support";
 
 const aliceApi = () => newApi({ me: aliceMe, children: [c1AsAlice(), c2AsAlice()] });
 
@@ -32,6 +34,16 @@ describe("[US1-5] the home list", () => {
     expect(r.queryByTestId(`kid-row-${ID.c1}`)).not.toBeNull();
     expect(r.queryByTestId(`kid-row-${ID.c2}`)).toBeNull();
     expect(JSON.stringify(r.view.toJSON())).not.toContain("Maya");
+  });
+
+  it("[027 A3] each row wears its child's colour by the order they were added, next to the name", async () => {
+    const r = await renderApp(<Kids />, { api: aliceApi() });
+    const markOf = (id: string) =>
+      findAll(r.byTestId(`kid-row-${id}`), (n) => styleOf(n as never).borderRadius === 9999).map(
+        (n) => styleOf(n as never).backgroundColor,
+      );
+    expect(markOf(ID.c1)).toContain(childColors[0]);
+    expect(markOf(ID.c2)).toContain(childColors[1]);
   });
 
   it("tapping a child opens that child's profile in the Kids tab", async () => {

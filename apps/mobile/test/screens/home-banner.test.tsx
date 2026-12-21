@@ -11,7 +11,7 @@
  * contracts' test id list does not have yet (asked for in the stage-4 report). The "3 of 9" text is read by its words.
  */
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import { act, fireEvent } from "@testing-library/react-native";
 import { AccessibilityInfo, StyleSheet } from "react-native";
 import Home from "@/app/(tabs)/home/index";
@@ -147,14 +147,10 @@ const colourOf = (card: unknown, words: string): unknown[] =>
   );
 
 describe("[023 US2 FR-003 FR-004] the emphasised card (plan D6)", () => {
-  const t = themeFor("light");
-  const td = themeFor("dark");
+  const t = light;
 
   it("a card is filled with `emphasis`; the time is `emphasisTime` in the `time` type; other lines per D6", async () => {
-    for (const [scheme, th] of [
-      ["light", t],
-      ["dark", td],
-    ] as const) {
+    for (const [scheme, th] of [["light", t]] as const) {
       const r = await open(famEvents(), { scheme });
       const card = r.byTestId(`home-card-${FAM_EV.f1}`);
       expect(
@@ -333,12 +329,10 @@ describe("[US1 AS-5] cancelled and changed", () => {
 });
 
 describe("[FR-012] the banner draws theme roles only", () => {
-  it("every colour the banner and its cards use is one of the theme's for the scheme, light and dark", async () => {
-    for (const scheme of ["light", "dark"] as const) {
+  it("every colour the banner and its cards use is one of the theme's", async () => {
+    for (const scheme of ["light"] as const) {
       const r = await open(famEvents(), { scheme });
-      const allowed = new Set(
-        Object.values(themeFor(scheme).color).map((c) => String(c).toLowerCase()),
-      );
+      const allowed = new Set(Object.values(light.color).map((c) => String(c).toLowerCase()));
       const used = new Set<string>();
       for (const n of findAll(r.byTestId("home-banner"), () => true)) {
         const style = StyleSheet.flatten(n.props.style as never) as

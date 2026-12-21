@@ -44,7 +44,11 @@ function ManageGate({ name, children }: { name: string; children: ReactNode }) {
       return (
         <ManageWaiting error={me.error} failed={me.isError} onRetry={() => void me.refetch()} />
       );
-    return me.data.teams.count > 0 ? <TeamsGate>{page}</TeamsGate> : <AdminGate>{page}</AdminGate>;
+    return me.data.teams.count > 0 ? (
+      <TeamsGate root>{page}</TeamsGate>
+    ) : (
+      <AdminGate>{page}</AdminGate>
+    );
   }
   return <AdminGate root={false}>{page}</AdminGate>;
 }
