@@ -6,12 +6,7 @@ import { AlertText } from "@/features/common/errors";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { recordStaffNoticesConsent, STAFF_CONSENT_VERSIONS } from "@/push/registration";
 import { Button, Heading, Screen, Text } from "@/ui";
-import {
-  ALERTS_PROMPT,
-  INVITE_ALERTS_PROMPT,
-  INVITE_ORG_ALERTS_PROMPT,
-  TEAMS_PROMPT,
-} from "./wording";
+import { ALERTS_PROMPT, INVITE_ORG_ALERTS_PROMPT, TEAMS_PROMPT } from "./wording";
 
 /** Remember on this phone that this adult has answered, yes or no (asked once per adult per phone; plan D19). */
 async function markAnswered(variant: Variant): Promise<void> {
@@ -21,10 +16,9 @@ async function markAnswered(variant: Variant): Promise<void> {
   await setAdultSecure(ADULT_KEYS.staffPushPromptVersion, adult, STAFF_CONSENT_VERSIONS[variant]);
 }
 
-type Variant = "invite" | "invite_org" | "teams";
+type Variant = "invite_org" | "teams";
 
 const COPY = {
-  invite: { ...INVITE_ALERTS_PROMPT, allow: TEAMS_PROMPT.allow, notNow: TEAMS_PROMPT.notNow },
   invite_org: {
     ...INVITE_ORG_ALERTS_PROMPT,
     allow: TEAMS_PROMPT.allow,
@@ -33,13 +27,13 @@ const COPY = {
   teams: TEAMS_PROMPT,
 } as const;
 
-/** Test ids: both invite variants are "the ask after Accept". */
-const ID_PREFIX = { invite: "invite", invite_org: "invite", teams: "teams" } as const;
+/** Test ids: the org-wide variant is "the ask after Accept". */
+const ID_PREFIX = { invite_org: "invite", teams: "teams" } as const;
 
 /**
- * The staff-alerts ask (FR-025, Principle VII; plan D19), one component in two places. Variant `invite` is shown on the
- * acceptance screen right after a coach invitee taps Accept (wording `push.staff_notices.invite.v3`; `invite_org` after an org-wide role's Accept, `push.staff_notices.invite_org.v1`, no teams); variant `teams` is
- * the fallback on the first Teams-tab open (`push.staff_notices.v3`). Says what is sent before the phone's own permission
+ * The staff-alerts ask (FR-025, Principle VII; plan D19), one component in two places. Variant `teams` (`push.staff_notices.v3`) is shown on the
+ * acceptance screen right after a team role's Accept, and on the first Teams-tab open; `invite_org` after an org-wide role's Accept
+ * (`push.staff_notices.invite_org.v2`, no teams). Says what is sent before the phone's own permission
  * is asked, then records the answer under purpose `staff_notices`. Either answer marks the adult as asked on this phone
  * (`ADULT_KEYS.staffPushPromptAnswered`) and stores the wording version they answered (`staffPushPromptVersion`) and calls `onDone`; a failed "Turn on alerts" stays here with an error so the
  * person can try again. The caller shows this only when push is available. Focus: the heading.

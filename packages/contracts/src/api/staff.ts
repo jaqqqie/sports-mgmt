@@ -86,7 +86,7 @@ export const TeamStaffEntry = z.discriminatedUnion("kind", [
     inviteeName: z.string(),
     roleKey: z.string(),
     position: TeamPosition.nullable(),
-    status: z.enum(["pending", "awaiting_confirmation"]),
+    status: z.enum(["pending"]),
     expiresAt: IsoDateTime,
   }),
 ]);

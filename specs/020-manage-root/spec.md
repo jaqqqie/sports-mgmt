@@ -15,7 +15,7 @@ Today the Manage tab's root (`apps/mobile/src/features/coach/ManageRoot.tsx`, 01
 - an admin with no team: today's **Admin root** behind the two-step check: the org page itself when the adult administers exactly one org or league (`AdminRoot` → `OrgPage`), else a list of leagues and organizations;
 - both: My teams plus one row "Organizations and leagues" opening the Admin root behind the check.
 
-Nothing tells an admin what is waiting (sign-ups with no team, invites to confirm) without opening each season and the Staff page; a coach reaches a team's schedule or chat in three taps (team page, then a card, or the Chat tab).
+Nothing tells an admin what is waiting (sign-ups with no team; 025: invites to confirm no longer exist) without opening each season and the Staff page; a coach reaches a team's schedule or chat in three taps (team page, then a card, or the Chat tab).
 
 Existing reads this slice uses (no new endpoint): `GET /v1/me`, `GET /v1/mfa`, `GET /v1/teams` (My teams), `GET /v1/admin/orgs`, `GET /v1/admin/leagues`, `GET /v1/admin/orgs/{orgId}` (`OrgDetail`: seasons, admins, open admin invites, permissions), `GET /v1/admin/orgs/{orgId}/staff` (`StaffPage`: people, open staff invites), `GET /v1/admin/orgs/{orgId}/seasons/{seasonId}` (`SeasonDetail`: divisions with teams, `noTeamCount`, registration `needsDivisionCount`), `GET /v1/admin/orgs/{orgId}/seasons/{seasonId}/registrations` (child names, guardian names, team), `GET /v1/chat/rooms`.
 
@@ -23,7 +23,7 @@ Existing reads this slice uses (no new endpoint): `GET /v1/me`, `GET /v1/mfa`, `
 
 ### User Story 1: One Manage root for coaches and admins (Priority: P1)
 
-Dana coaches 3rd–4th Navy and is an admin of the Boerne Youth Chargers. Dana taps **Manage**. The screen says **Manage**. A search field "Search players, teams and families". **To do**: "Fall 2027: 9 sign-ups with no team", "Confirm Sam Ortega" (an accepted staff invite), "2 staff invites waiting for an answer". **My teams**: a card per team, "3rd–4th Navy", "Head coach · Fall 2027 · In season", with **Roster**, **Schedule** and **Chat**. **Boerne Youth Chargers**: rows **Seasons & teams** ("2 seasons"), **Staff** ("12 people"), **Admins** ("3 admins").
+Dana coaches 3rd–4th Navy and is an admin of the Boerne Youth Chargers. Dana taps **Manage**. The screen says **Manage**. A search field "Search players, teams and families". **To do**: "Fall 2027: 9 sign-ups with no team", "2 staff invites waiting for an answer". **My teams**: a card per team, "3rd–4th Navy", "Head coach · Fall 2027 · In season", with **Roster**, **Schedule** and **Chat**. **Boerne Youth Chargers**: rows **Seasons & teams** ("2 seasons"), **Staff** ("12 people"), **Admins** ("3 admins").
 
 **Why this priority**: it's the slice.
 
@@ -33,7 +33,7 @@ Dana coaches 3rd–4th Navy and is an admin of the Boerne Youth Chargers. Dana t
 
 1. **Given** any adult who sees Manage, **When** they tap it, **Then** the root shows the heading "Manage" and, in order, the parts that apply: search (AS-6), To do (AS-3), My teams (AS-2), then one card per org and one row per league they administer (AS-4). An admin with no team meets today's two-step check first (as today); a coach never does to see the root.
 2. **Given** a coach, **Then** My teams shows one card per team (today's teams read, the same grouping: org name when several, season line "Fall 2027 · In season"), each card with the team's name (tapping it opens today's coach team page), today's caption (`myTeamCaption`), and three outline buttons: **Roster** (the coach team page, scrolled to its Roster card), **Schedule** (today's coach team schedule), **Chat** (the team's room, in the Manage stack; shown only when the coach is in the room, today's rooms read). Today's empty text ("You're not on a team right now. …") when there's none.
-3. **Given** an admin whose check is fresh, **Then** **To do** lists, per org they administer, from existing reads: (a) per current or upcoming season with `registrations.read`: "<Season>: <N> sign-ups with no team" when N > 0, N = registrations needing a division + placed registrations with no team (`SeasonDetail`), opening today's Registrations page for that season; (b) per invite (admin or staff) waiting for the admin's confirmation: "Confirm <name>", opening today's confirm page; (c) open staff invites not yet answered, when any: "<N> staff invites waiting for an answer" ("1 staff invite …"), opening today's Staff page. The heading reads "To do · <total rows>". No rows: the section is absent.
+3. **Given** an admin whose check is fresh, **Then** **To do** lists, per org they administer, from existing reads: (a) per current or upcoming season with `registrations.read`: "<Season>: <N> sign-ups with no team" when N > 0, N = registrations needing a division + placed registrations with no team (`SeasonDetail`), opening today's Registrations page for that season; (b) *(Changed by 025 (2026-12-20): removed: the "Confirm <name>" rows, since no invite waits for confirmation.)* (c) open staff invites not yet answered, when any: "<N> staff invites waiting for an answer" ("1 staff invite …"), opening today's Staff page. The heading reads "To do · <total rows>". No rows: the section is absent.
 4. **Given** an admin whose check is fresh, **Then** each org they administer has a card headed by its name with rows: **Seasons & teams** ("<N> seasons", non-archived) opening today's org page; **Staff** ("<N> people") opening today's Staff page, only with `staff.read`; **Admins** ("<N> admins") opening today's org page scrolled to its Admins card. Each league they administer is a row with its name and today's second line (`LEAGUE.rowSecondLine`) opening today's league page.
 5. **Given** a coach who is also an admin and whose check is not fresh, **Then** search, To do and the org cards are not shown; in their place is today's row "Organizations and leagues" (it opens today's Admin root behind the check). Back from there after passing the check shows the full root.
 6. **Given** an admin whose check is fresh, **When** they type at least 2 letters in search, **Then** the root's other parts are replaced by results in three groups, each of at most 20, names matching anywhere, case ignored (`toLowerCase` only: no `normalize`, which needs Hermes' Intl data, ADR 0013): **Players** (children registered in the orgs' current and upcoming seasons: "Leo Ortega", "3rd–4th Navy · Fall 2027" or "No team · Fall 2027"), **Families** (guardians named on those registrations: "Priya Ortega", "Guardian of Leo Ortega"), **Teams** (teams of those seasons and the adult's own teams: "3rd–4th Navy", "3rd–4th · Fall 2027"). A player or family opens today's registration page; a team opens today's admin team page (or the coach team page for a team that is only in My teams). "No matches" when none; **Clear** empties the field. *Decided overnight: search covers only what the existing season and registration reads return (current and upcoming seasons of the admin's orgs); no server search read.*
@@ -84,7 +84,7 @@ None new. No new personal data: search shows names the admin already reads on th
 
 ## Success Criteria *(mandatory)*
 
-- **SC-001**: An admin sees every sign-up with no team and every invite to confirm, across their orgs, on one screen with no taps beyond Manage.
+- **SC-001**: An admin sees every sign-up with no team *(Changed by 025 (2026-12-20): removed: "and every invite to confirm")*, across their orgs, on one screen with no taps beyond Manage.
 - **SC-002**: A coach reaches a team's schedule or chat in one tap from Manage (today: two to three).
 - **SC-003**: Search finds a registered child of a current season by part of their name within the root (component test).
 - **SC-004**: Every phone flow that passes on the base branch passes on this branch, rewritten where plan "Flows" says.
@@ -92,7 +92,7 @@ None new. No new personal data: search shows names the admin already reads on th
 ## Changed after approval (overnight, 2026-12-12; each can be undone before the PR merges)
 
 - AS-5 / D3: the root does not read `GET /v1/mfa` itself; a coach who is also an admin sees search, To do and the org cards only after passing the check somewhere this session (else the row). Undo: let the root read the status.
-- AS-3: "Confirm <name>" rows need `staff.manage` (the permission that confirms).
+- AS-3: "Confirm <name>" rows need `staff.manage` (the permission that confirms). *(Changed by 025 (2026-12-20): no longer applies: the rows are removed.)*
 - Navigation: an org page opened from the root always has Back to the root; a deleted season and lost registrations access return to the org page (`dismissTo [orgId]`) in every case.
 - Phone flows: absorbed in the shared step (plan D10 revised) rather than an extra step in ~36 flows.
 

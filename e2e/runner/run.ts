@@ -664,14 +664,6 @@ async function twoDevice(h: Harness, mail: Mailpit, app: string): Promise<boolea
     marker("EMAIL2"),
   );
   const carla = await h.existing(env.EMAIL2 as string, { first: "Carla", last: "Mendes" });
-  const before = await carla.get(`/v1/children/${child.id}`);
-  steps["iPhone 15: Alice confirms from Activity"] = await runSteps(
-    A,
-    join(dirTD, "alice-2-confirm.yaml"),
-    env,
-    "td-alice-2",
-    async () => {},
-  );
   steps["iPhone SE: Carla sees the child"] = await runSteps(
     B,
     join(dirTD, "carla-2-sees-child.yaml"),
@@ -680,12 +672,11 @@ async function twoDevice(h: Harness, mail: Mailpit, app: string): Promise<boolea
     async () => {},
   );
   const after = await carla.get<{ can: Record<string, boolean> }>(`/v1/children/${child.id}`);
-  const ok = before.status === 404 && after.status === 200 && after.body.can.invite === false;
+  const ok = after.status === 200 && after.body.can.invite === false;
   const md = [
     "# two-device run",
     "",
-    `- before confirmation, Carla's GET of the child: ${before.status} (expected 404)`,
-    `- after confirmation: ${after.status} (expected 200), can.invite=${String(after.body.can?.invite)}`,
+    `- after Carla accepts (025: no confirm step): ${after.status} (expected 200), can.invite=${String(after.body.can?.invite)}`,
     ...Object.entries(steps).map(([k, v]) => `- ${k}: ${v}s`),
     `- total: ${secs(t0)}s`,
     `- result: ${ok ? "pass" : "FAIL"}`,

@@ -133,7 +133,7 @@ select is(tests.q_as('carla', $$select count(*) from audit.entry$$) || '/' || te
 -- ---------------------------------------------------------------------------------------------------------
 -- D. closed_already_admin is written but never shown (§4)
 -- ---------------------------------------------------------------------------------------------------------
-select tests.err($$select tests.op_league_invite('HCYFL', 'carla2', 'Carla Mendez')$$);
+select tests.err($$select tests.op_league_invite('HCYFL', 'carla2', 'Carla Mendez', 'email', 'carla@pgtap.example.test')$$);
 select tests.err_as('carla', $$select app.accept_league_invite(tests.league_admin_token('carla2'))$$);
 select is(tests.q($$select count(*) from audit.entry where action = 'league_invite.closed_already_admin' and league_ids = array[tests.league_id('HCYFL')]$$), '1', '[FR-013, §4] the already-admin close is written, with its league');
 select is(tests.q_as('carla', $$select count(*) from app.league_activity(tests.league_id('HCYFL')) where action = 'league_invite.closed_already_admin'$$) || '/' || tests.q_as('carla', $$select count(*) from app.league_activity(tests.league_id('HCYFL'))$$),

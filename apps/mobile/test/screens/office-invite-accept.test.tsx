@@ -2,12 +2,12 @@
  * T013 [US1-4, FR-007, FR-016, FR-017] Accept an invite to an org-wide role (`@/app/admin-invite/accept`, param `{ t: <token> }`).
  * The lookup carries `role.description` and `role.scope` (contracts §1). For a registrar or treasurer:
  *  - the sentence "Hal invited you to join Boerne Youth Chargers (HCYFL)." then the role line "Registrar: <description>" (`admin-accept-role-line`)
- *    then, when the role needs MFA, "This role needs a second sign-in step. After an admin confirms you, you'll set it up on this phone."
+ *    then, when the role needs MFA, "This role needs a second sign-in step. You'll set it up on this phone right after you accept." (025)
  *    (`admin-accept-mfa-line`);
- *  - the alerts ask right after Accept describes confirmation and removal only, never teams, and records wording version
- *    `push.staff_notices.invite_org.v1` (R8); a team role keeps `push.staff_notices.invite.v3`;
- *  - the waiting state and the header title are the 006 rules read from the role's data.
- * Ids reused from 006: admin-accept-sentence, admin-accept-role-line, admin-accept-mfa-line, admin-accept-button, admin-accept-waiting,
+ *  - the alerts ask right after Accept describes role changes and removal only, never teams, and records wording version
+ *    `push.staff_notices.invite_org.v2` (R8, 025); a team role is asked the Teams ask (`push.staff_notices.v3`);
+ *  - after the ask (or when it isn't asked) the person lands on Manage: nobody confirms anything (025).
+ * Ids reused from 006: admin-accept-sentence, admin-accept-role-line, admin-accept-mfa-line, admin-accept-button,
  * invite-notifications-prompt / -heading / -not-now / -allow.
  */
 import { describe, expect, it, jest } from "@jest/globals";
@@ -89,10 +89,12 @@ const coachInvite = {
   team: { name: "3rd–4th White", seasonName: "Fall 2027", positionLabel: "Head coach" },
 } as const;
 
+/** An office-role holder sees Manage (an org of theirs), so a landing without a team opens it rather than Home. */
+const officeMe = { ...aliceMe, admin: { ...aliceMe.admin, orgCount: 1 } };
 const world = (lookup: unknown) =>
   newApi({
-    me: aliceMe,
-    admin: { orgs: [], activity: {}, acceptances: {}, lookups: { [ADMIN_TOKEN]: lookup as never } },
+    me: officeMe,
+    admin: { orgs: [], activity: {}, lookups: { [ADMIN_TOKEN]: lookup as never } },
   });
 const open = (lookup: unknown, extra: Record<string, unknown> = {}) =>
   renderApp(<AcceptAdminInvite />, { api: world(lookup), params: { t: ADMIN_TOKEN }, ...extra });
@@ -126,7 +128,7 @@ describe("[US1-4, FR-007] what the invitee sees before accepting", () => {
   it("says a second sign-in step is needed and when it is set up", async () => {
     const r = await open(registrarInvite);
     expect(text(r, "admin-accept-mfa-line")).toMatch(
-      /This role needs a second sign-in step\. After an admin confirms you, you.ll set it up on this phone\./,
+      /This role needs a second sign-in step\. You.ll set it up on this phone right after you accept\./,
     );
     expect(text(r, "admin-accept-mfa-line")).not.toMatch(/No second sign-in step is needed/);
   });
@@ -152,30 +154,30 @@ describe("[US1-4, FR-007] what the invitee sees before accepting", () => {
 
 describe("[FR-016, R8] the alerts ask after Accept for an org-wide role", () => {
   const BODY =
-    "We'll tell you on this phone when an admin confirms you or removes you. Alerts never include names. You can turn them off in Account.";
+    "We'll tell you on this phone when an admin changes your role or removes you. Alerts never include names. You can turn them off in Account.";
 
-  it("asks before the waiting state, with wording about confirmation and removal and no word about teams", async () => {
+  it("asks before the landing, with wording about role changes and removal and no word about teams", async () => {
     const r = await open(registrarInvite);
     await press(r, "admin-accept-button");
     expect(r.queryByTestId("invite-notifications-prompt")).not.toBeNull();
-    expect(r.queryByTestId("admin-accept-waiting")).toBeNull();
+    expect(r.router.lastHref()).toBeNull();
     expect(r.focus.testID()).toBe("invite-notifications-heading");
     const t = allText(r);
-    expect(t).toContain("Want a heads-up when an admin confirms you?");
+    expect(t).toContain("Want alerts about your staff role?");
     expect(t.replace(/[’‘]/g, "'")).toContain(BODY);
     expect(JSON.stringify(r.byTestId("invite-notifications-prompt").children)).not.toMatch(/team/i);
   });
 
-  it("'Not now' records a no under the org-wide wording version, then shows the wait", async () => {
+  it("'Not now' records a no under the org-wide wording version, then lands on Manage", async () => {
     const r = await open(registrarInvite);
     await press(r, "admin-accept-button");
     await press(r, "invite-notifications-not-now");
     expect(r.api.callsTo("POST", "/v1/consent")[0]?.body).toMatchObject({
       purpose: "staff_notices",
       granted: false,
-      consentWordingVersion: "push.staff_notices.invite_org.v1",
+      consentWordingVersion: "push.staff_notices.invite_org.v2",
     });
-    expect(r.queryByTestId("admin-accept-waiting")).not.toBeNull();
+    expect(r.router.lastHref()).toBe("/(tabs)/admin");
   });
 
   it("'Turn on alerts' records the yes under the org-wide wording version and marks it answered", async () => {
@@ -186,30 +188,31 @@ describe("[FR-016, R8] the alerts ask after Accept for an org-wide role", () => 
     expect(r.api.callsTo("POST", "/v1/consent")[0]?.body).toMatchObject({
       purpose: "staff_notices",
       granted: true,
-      consentWordingVersion: "push.staff_notices.invite_org.v1",
+      consentWordingVersion: "push.staff_notices.invite_org.v2",
     });
     expect(device.secureStore.get(answeredKey)).toBe("true");
-    expect(r.queryByTestId("admin-accept-waiting")).not.toBeNull();
+    expect(r.router.lastHref()).toBe("/(tabs)/admin");
   });
 
-  it("a team role keeps its own wording version and its team wording", async () => {
+  it("a team role gets the Teams ask and its version", async () => {
     const r = await open(coachInvite);
     await press(r, "admin-accept-button");
     expect(allText(r)).toMatch(/team/i);
-    await press(r, "invite-notifications-not-now");
+    expect(r.queryByTestId("teams-notifications-prompt")).not.toBeNull();
+    await press(r, "teams-notifications-not-now");
     expect(r.api.callsTo("POST", "/v1/consent")[0]?.body).toMatchObject({
-      consentWordingVersion: "push.staff_notices.invite.v3",
+      consentWordingVersion: "push.staff_notices.v3",
     });
   });
 
-  it("already answered on this phone: straight to the wait", async () => {
+  it("already answered on this phone: straight to the landing", async () => {
     const device = createFakeDevice();
     device.secureStore.set(answeredKey, "true");
-    device.secureStore.set(versionKey, "push.staff_notices.invite_org.v1");
+    device.secureStore.set(versionKey, "push.staff_notices.invite_org.v2");
     const r = await open(registrarInvite, { device });
     await press(r, "admin-accept-button");
     expect(r.queryByTestId("invite-notifications-prompt")).toBeNull();
-    expect(r.queryByTestId("admin-accept-waiting")).not.toBeNull();
+    expect(r.router.lastHref()).toBe("/(tabs)/admin");
   });
 });
 
@@ -258,20 +261,6 @@ describe("[US1-7] already holds the role (lookup state already_admin)", () => {
   });
 });
 
-describe("[US1-4] the waiting state", () => {
-  it("'You're not a registrar yet' with the second step to come; never 'admin'", async () => {
-    const r = await open(registrarInvite);
-    await press(r, "admin-accept-button");
-    await press(r, "invite-notifications-not-now");
-    const t = allText(r);
-    expect(t).toContain("Waiting for an admin to confirm");
-    expect(t).toContain(
-      "You’re not a registrar yet. You’ll get a notice in Activity once an admin of the organization confirms it’s you, and then you’ll set up your second sign-in step.",
-    );
-    expect(t).not.toMatch(/not an admin yet/i);
-  });
-});
-
 itIsAccessibleLargest("[FR-017] [SC-006]", "accept a registrar invite", (v) =>
   open(registrarInvite, v),
 );
@@ -284,16 +273,6 @@ itIsAccessibleLargest(
   async (v) => {
     const r = await open(registrarInvite, v);
     await press(r, "admin-accept-button");
-    return r;
-  },
-);
-itIsAccessibleLargest(
-  "[FR-017] [SC-006]",
-  "a registrar waiting for an admin to confirm",
-  async (v) => {
-    const r = await open(registrarInvite, v);
-    await press(r, "admin-accept-button");
-    await press(r, "invite-notifications-not-now");
     return r;
   },
 );

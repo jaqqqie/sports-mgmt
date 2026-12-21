@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US1-3, US1-4, FR-014] inviting from a team page skips step 1 and presets the team; Head coach is refused where one exists; a head taken before confirming becomes Confirm as assistant"
 tags: [staff]
 ---
+# 025: edited without a simulator run; see release blocker 39
 # Covers: [US1-3] Add a coach, Invite a new coach on a team page opens step 2 with the team already chosen and no step 1 or season choice; [US1-4] on 3rd–4th Navy (Luis Ortega is head) Head coach can't be
 #   chosen and the form says "Luis Ortega is head coach"; on 3rd–4th White Hal invites Ashley as head coach, copies the link, Ashley accepts (harness), the harness plants Ray Dawson as head of 3rd–4th White (the API refuses it while the invite holds the slot),
 #   and the confirmation says "Ray Dawson is now head coach of 3rd–4th White." with Confirm as assistant [FR-014]; the team page then lists Ashley as assistant.
@@ -137,30 +138,10 @@ tags: [staff]
       ROW: team-staff-row
       ROW_TEXT: ".*Ashley Moore.*"
 # RUNNER: xcrun simctl pbpaste -> ADMIN_INVITE_URL.
-# RUNNER: via the API, as Ashley: accept the copied link (awaiting confirmation); then plant Ray Dawson as head coach of 3rd-4th White directly (the head is taken before Hal confirms; the API never allows it, FR-014 race).
+# RUNNER: via the API: plant Ray Dawson as head coach of 3rd-4th White directly (the API never allows it while the invite holds the place, FR-014 race), then Ashley accepts the copied link: she joins as assistant at once (025).
+# 025: no confirm screen; Hal opens the org page, where the activity says Ashley joined as assistant
 - tapOn:
-    id: tab-home
-- tapOn:
-    id: home-bell
-- extendedWaitUntil:
-    visible:
-      id: "notice-row-.*"
-    timeout: 15000
-- tapOn:
-    id: "notice-row-.*"
-- extendedWaitUntil:
-    visible:
-      id: admin-confirm-head-taken
-    timeout: 20000
-- assertVisible:
-    id: admin-confirm-head-taken
-    text: ".*Ray Dawson is now head coach of 3rd.4th White.*"
-- assertVisible:
-    id: admin-confirm-as-assistant
-- assertVisible:
-    id: admin-reject-button
-- tapOn:
-    id: admin-confirm-as-assistant
+    id: tab-manage
 - extendedWaitUntil:
     visible:
       id: org-name-heading

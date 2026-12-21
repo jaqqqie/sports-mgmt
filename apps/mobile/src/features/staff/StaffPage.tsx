@@ -57,7 +57,7 @@ const noneYet = (plural: string): string => `No ${lower(plural)} yet`;
  * The Staff page (006 US4, FR-013, FR-015): heading (focus), the season choice, By role / By team, Invite staff.
  * Everything role-shaped comes from the role definitions and the people's own data (FR-003): a section per non-admin
  * role that is held or offered, the gaps card for the first team role (SI-17), each team with its staff or "No coach"
- * and Add. A person row opens their page; an invite row opens 002's invite sheet (or the confirm screen once accepted).
+ * and Add. A person row opens their page; an invite row opens 002's invite sheet.
  * On return, focus goes to the row or button that opened the view above, else the notice, else the heading.
  */
 export function StaffPage({ orgId }: { orgId: string }) {
@@ -110,17 +110,8 @@ export function StaffPage({ orgId }: { orgId: string }) {
 
   const sheetInvite = page?.invites.find((i) => i.inviteId === sheetInviteId) ?? null;
   const openInvite = (i: StaffInviteRow, h: Holder) => {
-    if (i.status === "awaiting_confirmation") {
-      open(h, () =>
-        router.push({
-          pathname: `${ORG}/confirm/[inviteId]`,
-          params: { orgId, inviteId: i.inviteId },
-        }),
-      );
-    } else {
-      remember(h as RefObject<unknown>);
-      setSheetInviteId(i.inviteId);
-    }
+    remember(h as RefObject<unknown>);
+    setSheetInviteId(i.inviteId);
   };
 
   const teamRoles = roles.filter((r) => !r.isAdmin);

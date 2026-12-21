@@ -13,7 +13,6 @@ import { CoachTeamDetail, OrgsResponse } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
-  acceptAs,
   addDivision,
   addTeam,
   assignStaff,
@@ -63,7 +62,6 @@ interface OrgFx {
   membershipB: string;
   adminMembershipId: string;
   pendingInviteId: string;
-  awaitingInviteId: string;
 }
 let o1: OrgFx;
 let o2: OrgFx;
@@ -89,14 +87,9 @@ async function mkOrg(tag: string, org: Awaited<ReturnType<typeof createOrg>>): P
     lastName: `Beta${tag}`,
   });
   const pendingPerson = await w.signIn(`ci-pend-${tag}`);
-  const awaitingPerson = await w.signIn(`ci-await-${tag}`);
   const pending = await inviteCoach(admin, org.orgId, idOf(withA, `${tag} Navy`), pendingPerson, {
     position: "assistant",
   });
-  const awaiting = await inviteCoach(admin, org.orgId, idOf(withA, `${tag} Navy`), awaitingPerson, {
-    position: "assistant",
-  });
-  await acceptAs(awaitingPerson, awaiting.token);
   const detail = await orgDetail(admin, org.orgId);
   return {
     orgId: org.orgId,
@@ -116,7 +109,6 @@ async function mkOrg(tag: string, org: Awaited<ReturnType<typeof createOrg>>): P
     membershipB: b.membershipId,
     adminMembershipId: (detail.admins[0] as { membershipId: string }).membershipId,
     pendingInviteId: pending.inviteId,
-    awaitingInviteId: awaiting.inviteId,
   };
 }
 
@@ -193,17 +185,6 @@ const ROUTES: Route[] = [
     method: "POST",
     path: (o) => `/v1/admin/invites/${o.pendingInviteId}/revoke`,
   },
-  {
-    name: "acceptance",
-    method: "GET",
-    path: (o) => `/v1/admin/invites/${o.awaitingInviteId}/acceptance`,
-  },
-  {
-    name: "confirm",
-    method: "POST",
-    path: (o) => `/v1/admin/invites/${o.awaitingInviteId}/confirm`,
-  },
-  { name: "reject", method: "POST", path: (o) => `/v1/admin/invites/${o.awaitingInviteId}/reject` },
   {
     name: "archived seasons",
     method: "GET",
@@ -348,7 +329,6 @@ const UNKNOWN: OrgFx = {
   membershipB: "00000000-0000-4000-8000-0000000000b8",
   adminMembershipId: "00000000-0000-4000-8000-0000000000b9",
   pendingInviteId: "00000000-0000-4000-8000-0000000000ba",
-  awaitingInviteId: "00000000-0000-4000-8000-0000000000bb",
   coachB: { userId: "00000000-0000-4000-8000-0000000000bc" } as Actor,
 };
 const hit = (who: Actor, r: Route, o: OrgFx) =>

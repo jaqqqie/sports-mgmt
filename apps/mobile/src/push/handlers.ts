@@ -49,7 +49,7 @@ let lastHandled: string | null = null;
  * Root-layout hook (spike S2: the listener lives at the root, not in a screen). Signed in:
  *  - a tapped push (warm or cold start) opens `/(tabs)/home/activity/[noticeId]`; the lock gate is above the
  *    navigator, so it still shows first. The detail screen (`from=push`) fetches the notice and, for
- *    `confirm_acceptance`, replaces itself with the child profile and the confirm screen above it.
+ *    a chat report, replaces itself with the report page.
  *  - a tapped chat push returns the Chat stack to its root, then opens `/(tabs)/chat/open/[postId]` (the resolver replaces itself with the room);
  *  - a push received in the foreground refreshes the notices list and the chat queries;
  *  - this phone's registration is refreshed (token, last seen).

@@ -231,22 +231,19 @@ export const COMMANDS: Record<string, Command> = {
     },
   },
   "admin:invite": {
-    usage: 'admin:invite --org <id> --name "<name>" (--email <address> | --phone <+number>)',
-    options: { org: "string", name: "string", email: "string", phone: "string" },
+    usage: 'admin:invite --org <id> --name "<name>" --email <address>',
+    options: { org: "string", name: "string", email: "string" },
     async run(a, { sql, config, now }) {
       const org = uuid(a, "org");
       const name = text(a, "name");
       const email = typeof a.email === "string" ? a.email.trim() : "";
-      const phone = typeof a.phone === "string" ? a.phone.trim() : "";
-      if ((email === "") === (phone === ""))
-        throw new CommandError("Give exactly one contact: --email or --phone.");
+      if (email === "") throw new CommandError("Give --email: invites are for an email address.");
       const links = requireLinks(config);
-      const kind = email !== "" ? "email" : "phone";
       const token = newInviteToken();
       // `kind` stays untyped: sm_operator has no usage on schema app, so it cannot even name `app.contact_kind`.
       const [r] = await sql<{ id: string }[]>`
-        select ops.create_admin_invite(${org}::uuid, ${name}::text, ${kind},
-                                       ${email || phone}::text, ${hashToken(token)}::bytea) as id`;
+        select ops.create_admin_invite(${org}::uuid, ${name}::text, ${"email"},
+                                       ${email}::text, ${hashToken(token)}::bytea) as id`;
       return [
         `invite ${r?.id}`,
         `expires ${new Date(now().getTime() + SEVEN_DAYS_MS).toISOString()}`,
@@ -265,28 +262,24 @@ export const COMMANDS: Record<string, Command> = {
     },
   },
   "league:invite-admin": {
-    usage:
-      'league:invite-admin --league <id> --name "<name>" (--email <address> | --phone <+number>)',
-    options: { league: "string", name: "string", email: "string", phone: "string" },
+    usage: 'league:invite-admin --league <id> --name "<name>" --email <address>',
+    options: { league: "string", name: "string", email: "string" },
     async run(a, { sql, config, now }) {
       const league = uuid(a, "league");
       const name = text(a, "name");
       const email = typeof a.email === "string" ? a.email.trim() : "";
-      const phone = typeof a.phone === "string" ? a.phone.trim() : "";
-      if ((email === "") === (phone === ""))
-        throw new CommandError("Give exactly one contact: --email or --phone.");
+      if (email === "") throw new CommandError("Give --email: invites are for an email address.");
       const links = requireLinks(config);
       // `ops.list_leagues()` is the pre-check and the source of the league's name for the limit refusal.
       const leagues = await sql<LeagueRow[]>`select * from ops.list_leagues()`;
       const known = leagues.find((l) => l.league_id === league);
       if (known === undefined) throw new CommandError("Not found.");
-      const kind = email !== "" ? "email" : "phone";
       const token = newInviteToken();
       let id: string | undefined;
       try {
         const [r] = await sql<{ id: string }[]>`
-          select ops.create_league_admin_invite(${league}::uuid, ${name}::text, ${kind},
-                                                ${email || phone}::text, ${hashToken(token)}::bytea) as id`;
+          select ops.create_league_admin_invite(${league}::uuid, ${name}::text, ${"email"},
+                                                ${email}::text, ${hashToken(token)}::bytea) as id`;
         id = r?.id;
       } catch (e) {
         const err = e as { code?: unknown; detail?: unknown } | null;

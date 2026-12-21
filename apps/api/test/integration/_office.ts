@@ -1,5 +1,5 @@
 /**
- * 007 (specs/007-office-staff) support for the office-staff integration tests: invite, accept and confirm a registrar or
+ * 007 (specs/007-office-staff) support for the office-staff integration tests: invite and accept a registrar or
  * treasurer over HTTP, and a world with Priya (registrar and assistant on K–2nd Navy), Tom (treasurer) and Jordan's pending
  * registrar invite. Raw JSON shapes on purpose: these tests must compile before packages/contracts learns the 007 fields
  * (contracts/api.md §1), so new fields are read from the response body, never through a schema that would strip them.
@@ -83,16 +83,14 @@ export async function inviteOffice(
   };
 }
 
-/** Invite, accept (as `actor`), confirm (as the world's admin) an org-wide role. Returns the invite and the new membership id. */
+/** Invite, accept (as `actor`; in at once, 025) an org-wide role. Returns the invite and the new membership id. */
 export async function addOfficeRole(
   sw: { org: OrgRef; admin: Actor },
   actor: Actor,
   roleKey: string,
 ): Promise<{ inviteId: string; membershipId: string }> {
   const inv = await inviteOffice(sw.admin, sw.org.orgId, roleKey, actor, actor.firstName);
-  expect(await acceptAs(actor, inv.token)).toBe("awaiting_confirmation");
-  const conf = await sw.admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`);
-  expect(conf.status, JSON.stringify(conf.body)).toBe(200);
+  expect(await acceptAs(actor, inv.token)).toBe("staff");
   const person = (await staffPageOf(sw.admin, sw.org.orgId)).people.find(
     (p) => p.adultId === actor.userId,
   );
@@ -104,7 +102,7 @@ export async function addOfficeRole(
   };
 }
 
-/** An existing signed-in adult becomes a coach of `teamId` through invite, accept, confirm. */
+/** An existing signed-in adult becomes a coach of `teamId` through invite and accept. */
 export async function addCoachRole(
   sw: { org: OrgRef; admin: Actor },
   actor: Actor,
@@ -112,9 +110,7 @@ export async function addCoachRole(
   position: "head" | "assistant",
 ): Promise<{ inviteId: string }> {
   const inv = await inviteCoach(sw.admin, sw.org.orgId, teamId, actor, { position });
-  expect(await acceptAs(actor, inv.token)).toBe("awaiting_confirmation");
-  const conf = await sw.admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`);
-  expect(conf.status, JSON.stringify(conf.body)).toBe(200);
+  expect(await acceptAs(actor, inv.token)).toBe("staff");
   return { inviteId: inv.inviteId };
 }
 

@@ -71,25 +71,9 @@ function GuardianRow({
 
 const INVITE_PENDING_STATUS = "Invite pending";
 
-const isAwaiting = (invite: OpenInviteView): boolean => invite.status === "awaiting_confirmation";
-
-/** Under the name: the relationship, and for an accepted invite what happens next. A pending one says so in a status label. */
-function inviteSubtitle(invite: OpenInviteView, managing: boolean): string {
-  const relationship = relationshipLabel(invite.relationship);
-  if (isAwaiting(invite)) {
-    return managing
-      ? `${relationship} · Accepted, tap to confirm`
-      : `${relationship} · Accepted, waiting for confirmation`;
-  }
-  return relationship;
-}
-
-/** The spoken label, as it always was: the name, the relationship and the invite's state in words. */
-function inviteLabel(invite: OpenInviteView, managing: boolean): string {
-  const subtitle = isAwaiting(invite)
-    ? inviteSubtitle(invite, managing)
-    : `${inviteSubtitle(invite, managing)} · Invited, pending`;
-  return `${invite.inviteeName}, ${subtitle}`;
+/** The spoken label: the name, the relationship and the invite's state in words. */
+function inviteLabel(invite: OpenInviteView): string {
+  return `${invite.inviteeName}, ${relationshipLabel(invite.relationship)} · Invited, pending`;
 }
 
 /** Guardians, then the invites still open (only the managing guardian can act on those). */
@@ -106,11 +90,9 @@ export function GuardianList({ child, go }: { child: ChildDetail; go: Navigate }
           key={invite.inviteId}
           testID={`invite-row-${invite.inviteId}`}
           title={invite.inviteeName}
-          subtitle={inviteSubtitle(invite, managing)}
-          accessibilityLabel={inviteLabel(invite, managing)}
-          {...(isAwaiting(invite)
-            ? null
-            : { status: { tone: "warning", text: INVITE_PENDING_STATUS } })}
+          subtitle={relationshipLabel(invite.relationship)}
+          accessibilityLabel={inviteLabel(invite)}
+          status={{ tone: "warning", text: INVITE_PENDING_STATUS }}
           leading={<Avatar initials={initialsOf(invite.inviteeName)} label={invite.inviteeName} />}
           {...(managing ? { onPress: () => go.openInvite(invite) } : null)}
         />

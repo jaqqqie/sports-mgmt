@@ -120,7 +120,7 @@ describe("team staff entries", () => {
     inviteeName: "Ashley Moore",
     roleKey: "coach",
     position: null,
-    status: "awaiting_confirmation",
+    status: "pending",
     expiresAt: at,
   };
   it("member and invite round-trip", () => {

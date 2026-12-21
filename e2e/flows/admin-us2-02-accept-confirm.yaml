@@ -1,7 +1,8 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US2-2] co-admin accepts (harness), waits; an admin confirms from Activity after the MFA check; the new admin must set up a second step"
+name: "[US2-2] co-admin accepts (harness) and is an admin at once (025: no confirm step); the new admin must set up a second step"
 tags: [admin, admin-mfa]
 ---
+# 025: edited without a simulator run; see release blocker 39
 # Covers: [US2-2] the invitee accepts and waits; every admin is notified; any MFA-checked admin sees the accepter's name
 #   and sign-in email, confirms, and only then is the invitee an admin (who then still has no second step).
 #   The accepter is the harness persona Ida (a second person on the same simulator would need a second sign-in).
@@ -32,7 +33,7 @@ tags: [admin, admin-mfa]
 - tapOn:
     id: admin-invite-copy-link
 # RUNNER: xcrun simctl pbpaste -> ADMIN_INVITE_URL.
-# RUNNER: via the API, as Ida: accept the copied admin link -> state awaiting_confirmation; Ida holds no membership yet.
+# RUNNER: via the API, as Ida: accept the copied admin link -> state admin; Ida is an active admin at once.
 - runFlow:
     file: _lib/sign-out.yaml
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -44,30 +45,14 @@ tags: [admin, admin-mfa]
     visible:
       id: home-title
     timeout: 15000
-# the new session has not passed the check: opening the notice shows the check first, then the confirmation
+# 025: there is no confirm step: Ida is an admin as soon as she accepts; the new session asks Hal for the check, then the org page lists her
 - tapOn:
-    id: tab-home
-- tapOn:
-    id: home-bell
-- extendedWaitUntil:
-    visible:
-      id: "notice-row-.*"
-    timeout: 15000
-- tapOn:
-    id: "notice-row-.*"
+    id: tab-manage
 - runFlow:
     file: _lib/mfa-check.yaml
     env:
       METHOD: passkey
       TOTP_URL: ${TOTP_URL}
-- extendedWaitUntil:
-    visible:
-      id: admin-confirm-sentence
-    timeout: 15000
-- assertVisible: ".*Ida Admin.*"
-- assertVisible: ".*${EMAIL2}.*"
-- tapOn:
-    id: admin-confirm-button
 - extendedWaitUntil:
     visible:
       id: org-name-heading

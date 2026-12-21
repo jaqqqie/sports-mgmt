@@ -11,7 +11,7 @@ export const STAFF_PUSH_BODIES = {
   staff_position_changed: "Your place on a team changed. Open the app to see it.",
   staff_unassigned: "You've been taken off a team. Open the app to see it.",
   staff_removed: "Your staff role changed. Open the app to see it.",
-  staff_invite_rejected: "An invite you accepted wasn't confirmed. Open the app to see it.",
+  staff_invite_rejected: "An invite you accepted was closed. Open the app to see it.",
   staff_role_removed: "Your staff role changed. Open the app to see it.",
   staff_schedule_event_added: "A team event was added. Open the app to see it.",
   staff_schedule_event_changed: "A team event was changed. Open the app to see it.",

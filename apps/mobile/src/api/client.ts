@@ -1,12 +1,10 @@
 import {
-  AcceptanceResponse,
   AcceptResponse,
   ActivityResponse,
   type ApiErrorCode,
   ApiErrorSchema,
   ChildDetail,
   ChildrenListResponse,
-  ConfirmResponse,
   type CreateChildRequest,
   CreateChildResponse,
   type CreateInviteRequest,
@@ -268,11 +266,6 @@ export const api = {
   lookupInvite: (token: string) => call(LookupResponse, "POST", "/v1/invites/lookup", { token }),
   acceptInvite: (token: string) => call(AcceptResponse, "POST", "/v1/invites/accept", { token }),
   declineInvite: (token: string) => request("POST", "/v1/invites/decline", { body: { token } }),
-  acceptance: (inviteId: string) =>
-    call(AcceptanceResponse, "GET", `/v1/invites/${enc(inviteId)}/acceptance`),
-  confirmInvite: (inviteId: string) =>
-    call(ConfirmResponse, "POST", `/v1/invites/${enc(inviteId)}/confirm`),
-  rejectInvite: (inviteId: string) => request("POST", `/v1/invites/${enc(inviteId)}/reject`),
 
   removeGuardian: (childId: string, guardianshipId: string) =>
     request("POST", `/v1/children/${enc(childId)}/guardians/${enc(guardianshipId)}/remove`),

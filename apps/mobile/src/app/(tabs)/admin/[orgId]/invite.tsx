@@ -13,16 +13,12 @@ import { ActionError } from "@/features/common/errors";
 import { formatWhen } from "@/features/common/format";
 import { useStringParam } from "@/features/common/params";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
-import {
-  CONTACT_KIND_CHOICES,
-  type ContactKind,
-  parseContact,
-} from "@/features/staff/inviteContact";
+import { parseContact } from "@/features/staff/inviteContact";
 import { clearInviteDraft, getInviteDraft, saveInviteDraft } from "@/features/staff/inviteDraft";
 import { shareInviteMessage } from "@/features/staff/shareInvite";
 import { useRoles } from "@/features/staff/useRoles";
 import { INVITE_STEP2, ORG_INVITE } from "@/features/staff/wording";
-import { Button, Heading, RadioGroup, RadioOption, Screen, Text, TextField } from "@/ui";
+import { Button, Heading, Screen, Text, TextField } from "@/ui";
 
 type Errors = { name?: string | undefined; contact?: string | undefined };
 
@@ -31,8 +27,7 @@ const INVITE_ERRORS = {
 } as const;
 
 /**
- * Invite a co-admin (US2-1, FR-017): their name and the email or phone number the invite is meant for (shown only
- * to the admin who confirms who accepted). Create opens the share sheet with the link; the in-app "Copy link"
+ * Invite a co-admin (US2-1, FR-017): their name and the email address the invite is meant for (only that address can accept it, 025). Create opens the share sheet with the link; the in-app "Copy link"
  * stays beside it (the share sheet cannot be driven by the e2e flows, as in 001). Back asks to discard when typed.
  * 006: the words come from the role's definition (`label`, `isAdmin`, `needsMfa`): an admin role reads exactly as in 002;
  * another org-scoped role is "Invite a <label>" and doesn't promise a second step it doesn't need. From Invite staff,
@@ -56,7 +51,6 @@ export default function InviteCoAdmin() {
   const queryClient = useQueryClient();
   const onFailure = useAdminFailure(orgId);
   const [name, setName] = useState(draft?.name ?? "");
-  const [kind, setKind] = useState<ContactKind>(draft?.kind ?? "email");
   const [contact, setContact] = useState(draft?.contact ?? "");
   const [errors, setErrors] = useState<Errors>({});
   const [created, setCreated] = useState<{
@@ -81,14 +75,13 @@ export default function InviteCoAdmin() {
         roleKey,
         inviteId,
         name,
-        kind,
         contact,
         seasonId: "",
         teamId: "",
         position: null,
       });
     }
-  }, [fromStep1, created, orgId, roleKey, inviteId, name, kind, contact]);
+  }, [fromStep1, created, orgId, roleKey, inviteId, name, contact]);
   const exitToStaff = () => {
     clearInviteDraft(orgId);
     markSaved();
@@ -120,7 +113,7 @@ export default function InviteCoAdmin() {
   const submit = () => {
     const found: Errors = {};
     if (name.trim() === "") found.name = "Enter their name.";
-    const parsed = parseContact(kind, contact);
+    const parsed = parseContact(contact);
     if (!parsed.ok) found.contact = parsed.message;
     setErrors(found);
     if (!parsed.ok || Object.keys(found).length > 0) return;
@@ -174,10 +167,7 @@ export default function InviteCoAdmin() {
     <Screen scroll keyboardPersistTaps>
       <Stack.Screen options={{ title: ORG_INVITE.title(role) }} />
       <Heading>{ORG_INVITE.title(role)}</Heading>
-      <Text tone="muted">
-        Send the invite link yourself from your own phone. They sign in with their own email, and an
-        admin confirms who accepted.
-      </Text>
+      <Text tone="muted">{ORG_INVITE.intro}</Text>
       <TextField
         ref={nameRef}
         testID="admin-invite-name"
@@ -193,35 +183,21 @@ export default function InviteCoAdmin() {
         textContentType="none"
         returnKeyType="next"
       />
-      <RadioGroup label="The invite is for their">
-        {CONTACT_KIND_CHOICES.map((c) => (
-          <RadioOption
-            key={c.value}
-            testID={c.testID}
-            label={c.label}
-            selected={c.value === kind}
-            onPress={() => {
-              setKind(c.value);
-              setErrors((e) => ({ ...e, contact: undefined }));
-            }}
-          />
-        ))}
-      </RadioGroup>
       <TextField
         testID="admin-invite-contact"
-        label={kind === "email" ? "Their email" : "Their phone number"}
-        hint="Only admins will see this, when they confirm who accepted."
+        label={INVITE_STEP2.contactLabel}
+        hint={INVITE_STEP2.contactHint}
         value={contact}
         onChangeText={(t) => {
           setContact(t);
           setErrors((e) => ({ ...e, contact: undefined }));
         }}
         error={errors.contact}
-        keyboardType={kind === "email" ? "email-address" : "phone-pad"}
+        keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
-        autoComplete="off"
-        textContentType="none"
+        autoComplete="email"
+        textContentType="emailAddress"
         returnKeyType="done"
         onSubmitEditing={submit}
       />

@@ -87,8 +87,8 @@ select is(tests.q($$select (after -> 'copiedFrom' ->> 'divisionCount') || '/' ||
   '[FR-012, §3.4] ... and its single entry records the copy: 2 divisions from "Fall 2026"');
 select is(tests.q($$select count(*) from audit.entry where organization_ids && array[tests.org_id('Chargers')]$$) || '/'
           || tests.q($$select count(*) from audit.entry where organization_ids && array[tests.org_id('Mustangs')]$$) || '/'
-          || tests.q($$select count(*) from audit.entry where organization_ids && array[tests.org_id('Rams')]$$), '42/14/10',
-  '[SC-004, §9, 006 §11] per-org entry totals after the seed: Chargers 16 + 6 + 5 + 15 = 42, Mustangs 7 + 2 + 1 + 4 = 14, Rams 4 + 2 + 1 + 3 = 10 (the 002 hand counts plus the seasons, the 005 teams and the 006 staff chains)');
+          || tests.q($$select count(*) from audit.entry where organization_ids && array[tests.org_id('Rams')]$$), '35/12/9',
+  '[SC-004, §9, 006 §11, 025] per-org entry totals after the seed: Chargers 35, Mustangs 12, Rams 9 (the 42/14/10 of before, each accept now one entry shorter: 7 + 2 + 1) (the 002 hand counts plus the seasons, the 005 teams and the 006 staff chains)');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 2. One entry per command, by hal (Chargers). Nothing else is written: no notice, no outbox row, no sensitive row.

@@ -77,13 +77,12 @@ const ashley = (s: Scene) =>
   w.signIn(`ev6-ashley-${s.orgId.slice(0, 4)}`, {
     profile: { firstName: "Ashley", lastName: "Moore", phone: "+15125550142" },
   });
-const pendingInvite = async (s: Scene, accept = false) => {
+const pendingInvite = async (s: Scene) => {
   const who = await ashley(s);
   const inv = await inviteCoach(s.a, s.orgId, s.team[T34W] as string, who, {
     position: "head",
     name: "Ashley Moore",
   });
-  if (accept) await acceptAs(who, inv.token);
   return { who, inv };
 };
 const staffed = async (s: Scene) => {
@@ -117,33 +116,13 @@ const EVENTS: Event[] = [
     adminNotice: "admin_invite_sent:admin",
   },
   {
-    name: "invite accepted",
+    name: "invite accepted (joins at once, 025)",
     prepare: async (s) => pendingInvite(s),
     run: async (_s, p) => void (await acceptAs(p.who, p.inv.token)),
-    action: "admin_invite.accepted",
-    sentence: () =>
-      `Ashley Moore accepted the invite to be head coach of ${T34W} (Fall 2027) and is waiting for confirmation`,
-    adminNotice: "admin_acceptance_awaiting_confirmation:admin",
-    byInvitee: true,
-  },
-  {
-    name: "invite confirmed",
-    prepare: async (s) => pendingInvite(s, true),
-    run: async (s, p) => {
-      const r = await s.a.post(`/v1/admin/invites/${p.inv.inviteId}/confirm`);
-      expect(r.status, JSON.stringify(r.body)).toBe(200);
-    },
     action: "admin_invite.confirmed",
     sentence: () => `Ashley Moore joined as head coach of ${T34W} (Fall 2027)`,
     adminNotice: "admin_acceptance_confirmed:admin",
-  },
-  {
-    name: "invite rejected",
-    prepare: async (s) => pendingInvite(s, true),
-    run: async (s, p) => void (await s.a.post(`/v1/admin/invites/${p.inv.inviteId}/reject`)),
-    action: "admin_invite.rejected",
-    sentence: (who) => `${who} declined to add Ashley Moore as head coach of ${T34W} (Fall 2027)`,
-    adminNotice: "admin_acceptance_rejected:admin",
+    byInvitee: true,
   },
   {
     name: "invite revoked",

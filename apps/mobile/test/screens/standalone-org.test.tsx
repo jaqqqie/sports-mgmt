@@ -86,7 +86,6 @@ describe("[US1-AS2, SC-003] the accept screen", () => {
     inviter: { kind: "operator" },
     orgName: "Wimberley Youth Football",
     leagueName: null,
-    needsConfirmation: false,
     role: admin,
     team: null,
     ...over,
@@ -95,7 +94,7 @@ describe("[US1-AS2, SC-003] the accept screen", () => {
     const r = await renderApp(<AcceptAdminInvite />, {
       api: newApi({
         me: aliceMe,
-        admin: { orgs: [], activity: {}, acceptances: {}, lookups: { [ADMIN_TOKEN]: l as never } },
+        admin: { orgs: [], activity: {}, lookups: { [ADMIN_TOKEN]: l as never } },
       }),
       params: { t: ADMIN_TOKEN },
     });
@@ -116,9 +115,7 @@ describe("[US1-AS2, SC-003] the accept screen", () => {
   });
 
   it("a co-admin's invite to a standalone org names the inviter and still has no bracket", async () => {
-    const s = await sentence(
-      lookup({ inviter: { kind: "adult", firstName: "Ana" }, needsConfirmation: true }),
-    );
+    const s = await sentence(lookup({ inviter: { kind: "adult", firstName: "Ana" } }));
     expect(s).toMatch(/^Ana invited you to be an admin of Wimberley Youth Football\.$/);
   });
 

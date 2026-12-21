@@ -10,23 +10,18 @@ import {
 import { Hono } from "hono";
 import type { AppEnv } from "../context.js";
 import { asCaller } from "../db/as-user.js";
-import { getChildDetail } from "../db/queries/children.js";
 import {
   acceptInvite,
-  confirmAcceptance,
   createInvite,
   declineInvite,
-  getAcceptance,
   hashToken,
-  inviteChildId,
   lookupInvite,
   newInviteToken,
-  rejectAcceptance,
   reshareInvite,
   revokeInvite,
 } from "../db/queries/invites.js";
 import type { AppDeps } from "../deps.js";
-import { ApiProblem, parseJson, parseWith } from "../middleware/errors.js";
+import { parseJson, parseWith } from "../middleware/errors.js";
 import { INVITE_CREATE_RULES, INVITE_LOOKUP_RULES, rateLimit } from "../middleware/rate-limit.js";
 
 /**
@@ -46,7 +41,7 @@ export function invitesRoutes(deps: AppDeps): Hono<AppEnv> {
       appScheme: config.appScheme,
       form: config.linksForm,
     });
-    const shareMessage = `${inviterFirstName} invited you to be a guardian on ${config.appDisplayName}. Open this link on your phone: ${inviteUrl}`;
+    const shareMessage = `${inviterFirstName} invited you to be a guardian on ${config.appDisplayName}. Open this link on your phone and sign in with the email address the invite is for: ${inviteUrl}`;
     return { inviteUrl, shareMessage };
   }
 
@@ -87,9 +82,9 @@ export function invitesRoutes(deps: AppDeps): Hono<AppEnv> {
 
   app.post("/invites/accept", lookupLimit, async (c) => {
     const { token } = await parseJson(c, AcceptRequest);
-    const state = await asCaller(deps.sql, c, (tx) => acceptInvite(tx, hashToken(token)));
+    const out = await asCaller(deps.sql, c, (tx) => acceptInvite(tx, hashToken(token)));
     deps.kickDispatcher();
-    return c.json({ state });
+    return c.json(out);
   });
 
   app.post("/invites/decline", lookupLimit, async (c) => {
@@ -109,32 +104,6 @@ export function invitesRoutes(deps: AppDeps): Hono<AppEnv> {
   app.post("/invites/:inviteId/revoke", async (c) => {
     const { inviteId } = parseWith(InviteIdParams, c.req.param());
     await asCaller(deps.sql, c, (tx) => revokeInvite(tx, inviteId));
-    deps.kickDispatcher();
-    return c.body(null, 204);
-  });
-
-  app.get("/invites/:inviteId/acceptance", async (c) => {
-    const { inviteId } = parseWith(InviteIdParams, c.req.param());
-    const out = await asCaller(deps.sql, c, (tx) => getAcceptance(tx, inviteId));
-    if (!out) throw ApiProblem.of("not_found");
-    return c.json(out);
-  });
-
-  app.post("/invites/:inviteId/confirm", async (c) => {
-    const { inviteId } = parseWith(InviteIdParams, c.req.param());
-    const child = await asCaller(deps.sql, c, async (tx) => {
-      const childId = await inviteChildId(tx, inviteId);
-      await confirmAcceptance(tx, inviteId); // raises SM001 / SM002 / SM007 as the contract says
-      return childId ? getChildDetail(tx, childId) : null;
-    });
-    deps.kickDispatcher();
-    if (!child) throw ApiProblem.of("not_found");
-    return c.json({ child });
-  });
-
-  app.post("/invites/:inviteId/reject", async (c) => {
-    const { inviteId } = parseWith(InviteIdParams, c.req.param());
-    await asCaller(deps.sql, c, (tx) => rejectAcceptance(tx, inviteId));
     deps.kickDispatcher();
     return c.body(null, 204);
   });

@@ -54,7 +54,7 @@ export async function staffWorld(c: Ctx): Promise<void> {
       ).id;
 }
 
-/** `who` becomes an active coach, on `teamName` in `position` when given (invite, accept and confirm through the API). */
+/** `who` becomes an active coach, on `teamName` in `position` when given (invite and accept through the API; 025: no confirm step). */
 async function coach(
   c: Ctx,
   who: Who,
@@ -131,7 +131,7 @@ export const PLANS_006: Record<string, Plan> = {
         );
         assert(
           !page.invites.some((i) => i.inviteeName === "Ashley Moore"),
-          "the invite is closed once confirmed",
+          "the invite is closed once accepted",
         );
         const me = await c.s.coach.get<{ admin: { orgCount: number }; teams: { count: number } }>(
           "/v1/me",
@@ -153,16 +153,20 @@ export const PLANS_006: Record<string, Plan> = {
     },
     checks: [
       async (c) => {
-        // Ashley accepts the link Hal copied (head of 3rd–4th White), then Ray is planted as head of 3rd–4th White before Hal
-        // confirms (the API refuses it while Ashley's invite holds the slot; FR-014 covers the race).
-        const url = c.copied.ADMIN_INVITE_URL as string;
-        const state = await c.h.acceptAdminInvite(c.s.coach, c.h.adminTokenOf(url));
-        assert(state === "awaiting_confirmation", "Ashley waits for confirmation");
+        // Ray is planted as head of 3rd–4th White (the API refuses it while Ashley's invite holds the slot; FR-014 covers
+        // the race), then Ashley accepts the link Hal copied (head of 3rd–4th White): the place is taken, so she joins as
+        // assistant at once (025, FR-010).
         await c.h.plantHead(
           c.s.orgId,
           team(c, `${TH} White`),
           c.s.people.ray as Persona,
           c.s.ida.userId,
+        );
+        const url = c.copied.ADMIN_INVITE_URL as string;
+        const accepted = await c.h.acceptAdminInvite(c.s.coach, c.h.adminTokenOf(url));
+        assert(
+          accepted.state === "staff" && accepted.headTaken === true,
+          `Ashley joins as assistant, head taken (${accepted.state})`,
         );
       },
       async (c) => {
@@ -344,9 +348,8 @@ export const PLANS_006: Record<string, Plan> = {
     },
     checks: [
       async (c) => {
-        // Ashley accepted on the phone. Ida confirms her, adds her to 5th Navy as head, then makes her head of 3rd–4th Navy
-        // (a swap: Luis becomes the assistant). Each change is a notice for her.
-        await c.h.confirmStaffInvite(c.s.ida, c.s.adminInvite);
+        // Ashley accepted on the phone and is on the team at once (025). Ida adds her to 5th Navy as head, then makes her
+        // head of 3rd–4th Navy (a swap: Luis becomes the assistant). Each change is a notice for her.
         await assign(c, "ashley", "5th Navy", "head");
         await c.h.setPositionAs(
           c.s.ida,

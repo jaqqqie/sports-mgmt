@@ -124,7 +124,6 @@ describe("[US1-4, FR-007] lookup: the role's description and scope", () => {
       inviter: { kind: "adult", firstName: sw.admin.firstName },
       orgName: sw.org.orgName,
       leagueName: sw.org.leagueName,
-      needsConfirmation: true,
       role: {
         key: "registrar",
         label: "Registrar",
@@ -166,8 +165,8 @@ describe("[US1-4, FR-007] lookup: the role's description and scope", () => {
   });
 });
 
-describe("[US1-5, FR-008, FR-016] confirm: the person is told as staff, the admins as before", () => {
-  it("Jordan is confirmed: staff_confirmed (subject), no admin_acceptance_confirmed; params name the role and the second step; no team target", async () => {
+describe("[US1-5, FR-008, FR-016] accept: the person is told as staff, the admins as before", () => {
+  it("Jordan accepts: staff_confirmed (subject), no admin_acceptance_confirmed; params name the role and the second step; no team target", async () => {
     const sw = await staffWorld(w, "oi-conf");
     const marcus = await w.signIn("oi-conf-marcus");
     await addCoAdminWithMfa(sw.admin, sw.org.orgId, marcus);
@@ -176,11 +175,11 @@ describe("[US1-5, FR-008, FR-016] confirm: the person is told as staff, the admi
     });
     const { membershipId } = await addOfficeRole(sw, jordan, "registrar");
     expect(membershipId).toBeTruthy();
-    // exactly one notice for the whole flow: nothing at accept (as for a coach, 071), then staff_confirmed. Not the admin wording at either step (F3).
+    // exactly one notice for the whole flow: staff_confirmed, at the accept (025). Not the admin wording at either step (F3).
     expect(await kindsOf(jordan)).toEqual(["staff_confirmed:subject"]);
     const item = (await notices(jordan))[0];
     expect(item?.params).toMatchObject({
-      actorName: `${sw.admin.firstName} ${sw.admin.lastName}`,
+      actorName: "Jordan Ellis", // the person who accepted (025)
       orgName: sw.org.orgName,
       roleLabel: "Registrar",
       needsMfa: true,
@@ -192,20 +191,6 @@ describe("[US1-5, FR-008, FR-016] confirm: the person is told as staff, the admi
     // the activity says so, in the role's words
     const line = orgActivitySentence((await orgActivityItems(sw.admin, sw.org.orgId))[0] as never);
     expect(line).toBe("Jordan Ellis joined as registrar");
-  });
-
-  it("a rejected registrar invite gives staff_invite_rejected (subject), not the admin kind", async () => {
-    const sw = await staffWorld(w, "oi-rej");
-    const jordan = await w.signIn("oi-rej-jordan");
-    const inv = await inviteOffice(sw.admin, sw.org.orgId, "registrar", jordan);
-    expect(await acceptAs(jordan, inv.token)).toBe("awaiting_confirmation");
-    const rej = await sw.admin.post(`/v1/admin/invites/${inv.inviteId}/reject`);
-    expect(rej.status, JSON.stringify(rej.body)).toBeLessThan(300);
-    expect(await kindsOf(jordan)).toEqual(["staff_invite_rejected:subject"]);
-    expect((await notices(jordan))[0]?.params).toMatchObject({
-      orgName: sw.org.orgName,
-      roleLabel: "Registrar",
-    });
   });
 
   it("an admin's own confirmation notice is unchanged (admin_acceptance_confirmed, subject)", async () => {
@@ -232,7 +217,7 @@ describe("[US1-5, FR-008, FR-016] confirm: the person is told as staff, the admi
       channel: "push",
       purpose: "staff_notices",
       granted: true,
-      consentWordingVersion: "push.staff_notices.invite_org.v1",
+      consentWordingVersion: "push.staff_notices.invite_org.v2",
     });
     expect(consent.status, JSON.stringify(consent.body)).toBe(204);
     expect(
@@ -242,13 +227,11 @@ describe("[US1-5, FR-008, FR-016] confirm: the person is told as staff, the admi
           [tom.userId],
         )
       ).map((r) => r.wording_version),
-    ).toEqual(["push.staff_notices.invite_org.v1"]);
+    ).toEqual(["push.staff_notices.invite_org.v2"]);
     const inv = await inviteOffice(sw.admin, sw.org.orgId, "treasurer", tom, "Tom Becker");
-    expect(await acceptAs(tom, inv.token)).toBe("awaiting_confirmation");
     await w.runDispatcher();
     w.push.clear();
-    const conf = await sw.admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`);
-    expect(conf.status, JSON.stringify(conf.body)).toBe(200);
+    expect(await acceptAs(tom, inv.token)).toBe("staff");
     await w.runDispatcher();
     const sent = w.push.messages.filter((m) => m.to === tom.pushToken);
     expect(sent.map((m) => m.body)).toEqual([STAFF_PUSH_BODIES.staff_confirmed]);

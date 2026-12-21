@@ -415,7 +415,7 @@ describe("[FR-005, FR-006] the invite lookup and accept responses gain league st
     });
     expect(AdminInviteAcceptResponse.parse({ state: "admin" })).toEqual({ state: "admin" });
     expect(AdminInviteAcceptResponse.safeParse({ state: "awaiting_confirmation" }).success).toBe(
-      true,
+      false,
     );
     expect(AdminInviteAcceptResponse.safeParse({ state: "league_admin" }).success).toBe(false);
   });

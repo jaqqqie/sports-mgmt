@@ -55,18 +55,18 @@ An org admin invites another person to be a co-admin, sending the link from thei
 
 **Why this priority**: a volunteer org needs more than one admin, and a second admin is also the main way back in after a lost phone (Story 3).
 
-**Independent Test**: admin A of org O invites B. B accepts on a second phone; A confirms; B sets up MFA and sees O. A removes B: B loses admin access at once and is told. An admin of another org P sees none of this.
+**Independent Test**: admin A of org O invites B. B accepts on a second phone, signed in with the email address A invited, and is an admin at once (Changed by 025 (2026-12-20): no confirm step); B sets up MFA and sees O. A removes B: B loses admin access at once and is told. An admin of another org P sees none of this.
 
 **Acceptance Scenarios**:
 
-1. **Given** an MFA-checked admin on the org's admin list, **When** they create a co-admin invite (name, and the phone number or email it is meant for), **Then** the share sheet opens with a message containing the link, and the admin list shows "Invited, pending".
-2. **Given** a co-admin invite link, **When** the invitee opens it and accepts, **Then** they see "Waiting for confirmation", every current admin is notified, and any MFA-checked admin can confirm or reject after seeing the accepting person's name and sign-in email. Only on confirmation does the person become an admin, and they must then set up MFA before seeing anything.
+1. **Given** an MFA-checked admin on the org's admin list, **When** they create a co-admin invite (name, and the email address it is meant for; Changed by 025 (2026-12-20): the phone number option is removed), **Then** the share sheet opens with a message containing the link, and the admin list shows "Invited, pending".
+2. **Given** a co-admin invite link, **When** the invitee opens it and accepts, **Then** the person becomes an admin at once, every current admin is notified, and they must then set up MFA before seeing anything. This works only when they are signed in with the email address the invite is for; anyone else gets no access. *(Changed by 025 (2026-12-20): replaces "Waiting for confirmation" and the admin confirm or reject.)*
 3. **Given** a pending invite, **When** an admin revokes it or taps "Share again", **Then** the old link stops working at once (Share again makes a new link and opens the share sheet).
-4. **Given** an invite that was accepted, declined, revoked, or is more than 7 days old, **When** anyone opens its link, **Then** they see that the invite is no longer valid and learn nothing about the organization. An acceptance not confirmed within 7 days also expires.
+4. **Given** an invite that was accepted, declined, revoked, or is more than 7 days old, **When** anyone opens its link, **Then** they see that the invite is no longer valid and learn nothing about the organization. *(Changed by 025 (2026-12-20): the sentence about an acceptance expiring after 7 days is removed: no acceptance waits.)*
 5. **Given** two or more admins, **When** an MFA-checked admin removes another admin and confirms, **Then** the removed admin loses admin access at once (including on phones where they're signed in), is told who removed them and when, and every remaining admin is notified.
 6. **Given** two or more admins, **When** an admin chooses "Leave this organization", **Then** they lose admin access and the others are notified.
 7. **Given** an org with one admin, **When** that admin tries to leave or remove themselves, **Then** it is refused with an explanation (an org can't be left without an admin; the operator can help).
-8. **Given** an adult who is not an MFA-checked admin of O, **When** they try to invite, confirm, revoke or remove for O by any means (including calling the service directly), **Then** it is refused.
+8. **Given** an adult who is not an MFA-checked admin of O, **When** they try to invite, revoke or remove for O by any means (including calling the service directly), **Then** it is refused.
 
 ---
 
@@ -99,7 +99,6 @@ Tabs: **Kids**, **Activity**, **Account**, and **Admin**, which is shown only to
 | Org page | Top; focus on org name heading | Restores its prior scroll | Top; Back goes to the Admin root (or to the tab the user came from when there is one org) |
 | Invite a co-admin | Focus on the name field | Discard confirmation if typed; returns to the org page at the admin list | n/a (not linkable) |
 | Accept admin invite | Top; focus on the invitation sentence | n/a | After sign-in if needed; Back/close goes to Kids, or to Admin once accepted |
-| Confirm admin acceptance | Focus on the sentence naming who accepted (name and email) | Returns to where it was opened from (Activity or org page) at its prior scroll | From a push notice: lock, then MFA check, then this screen; Back goes to the org page |
 | Admin detail (remove, reset MFA) | Focus on the admin's name heading | Returns to the org page at the admin list | n/a |
 | Org activity (See all) | Newest first, top; focus on title | Returns to the org page at the activity section | n/a |
 
@@ -146,14 +145,14 @@ Direction A, "Calm utility", and the theme tokens from 001 (FR-032 there) apply 
 - **FR-008**: Wrong MFA tries (passkey answers and authenticator codes) MUST be rate-limited per admin: after 5 wrong tries in 15 minutes, further tries are refused for 15 minutes and the admin's co-admins are notified.
 - **FR-009**: MFA setup MUST work entirely on one phone and the default path MUST NOT require installing another app (the fallback may, on phones with no built-in code store, e.g. Android — SI-1). The default factor is a passkey created with the phone's Face ID, Touch ID or fingerprint and saved to the phone's built-in password manager. Only when the phone can't save a passkey is an authenticator app offered as a fallback (one-tap link or copied setup key, confirmed with a current code). SMS codes are not offered. One factor per adult in this slice (a passkey or an authenticator, not both).
 - **FR-010**: An admin who can't use their second step (their passkey didn't sync to a new phone) MUST be able to regain access entirely on a phone when another MFA-checked admin of any org they administer resets their MFA. A sole admin contacts the Sports app team, and the operator reset (FR-004) applies. There are no recovery codes (user decision 2026-12-01: people lose them). Every recovery removes the old factor, requires a new one before any admin screen opens, and notifies every other admin of the adult's organizations.
-- **FR-011**: While an org has exactly one admin and no pending or awaiting-confirmation admin invite, its org page MUST show a card prompting that admin to add a backup admin ("Add a backup admin so you're never locked out", with "Invite an admin"), so a co-admin reset (FR-010) is available if they lose their phone.
+- **FR-011**: While an org has exactly one admin and no pending admin invite, its org page MUST show a card prompting that admin to add a backup admin ("Add a backup admin so you're never locked out", with "Invite an admin"), so a co-admin reset (FR-010) is available if they lose their phone.
 
 **Co-admin invites**
-- **FR-012**: All active admins of an org MUST have the same powers: any MFA-checked admin can invite co-admins, revoke pending invites, confirm or reject acceptances, remove another admin, and reset another admin's MFA. There is no primary admin. Any admin can leave unless they're the last one. Because every such change notifies all admins (FR-019), a wrongful removal is visible, and the operator can restore a removed admin (FR-004).
-- **FR-013**: A co-admin invite MUST record the invitee's name and the phone number or email it is meant for, and be sent from the inviter's phone via the share sheet. The platform MUST NOT send texts.
+- **FR-012**: All active admins of an org MUST have the same powers: any MFA-checked admin can invite co-admins, revoke pending invites, remove another admin, and reset another admin's MFA. There is no primary admin. Any admin can leave unless they're the last one. Because every such change notifies all admins (FR-019), a wrongful removal is visible, and the operator can restore a removed admin (FR-004).
+- **FR-013**: A co-admin invite MUST record the invitee's name and the email address it is meant for, and be sent from the inviter's phone via the share sheet. The platform MUST NOT send texts. *(Changed by 025 (2026-12-20): the phone number option is removed.)*
 - **FR-014**: Invite links (first-admin and co-admin) MUST be unguessable, single-use and expire after 7 days. Invalid links MUST reveal nothing beyond "this invite is no longer valid".
 - **FR-015**: Before accepting, the invitee MUST see who invited them (the operator shows as "Sports app team"), the organization's name and its league's name, and that the role needs MFA.
-- **FR-016**: A co-admin acceptance MUST NOT grant access by itself: an admin confirms it after seeing the accepting person's name and sign-in email, or rejects it. An unconfirmed acceptance expires after 7 days.
+- **FR-016**: Accepting a co-admin invite MUST make the person an admin at once. Only a person signed in with the email address the invite is for MAY open, accept or decline it; the database checks this. *(Changed by 025 (2026-12-20): replaces: an admin confirmed or rejected the acceptance, and an unconfirmed acceptance expired after 7 days. Undo is removal, FR-012.)*
 - **FR-017**: Removing an admin, or an admin leaving, MUST end their admin access at once, including on phones where they're already signed in. An org MUST always keep at least one active admin; only the operator can take away the last one.
 - **FR-018**: An org MUST have at most 10 admins and pending invites combined.
 
@@ -165,7 +164,7 @@ Direction A, "Calm utility", and the theme tokens from 001 (FR-032 there) apply 
 
 **Isolation, privacy, platform**
 - **FR-023**: An adult MUST NOT be able to read or change any organization, admin list, admin invite or org activity for an org they aren't an MFA-checked admin of, through the app or by calling the service directly. Being in the same league gives nothing in this slice.
-- **FR-024**: Admins of the same org MUST see each other's name and role; sign-in emails only as in FR-016. Adults' phone numbers stay private to their owner.
+- **FR-024**: Admins of the same org MUST see each other's name and role; sign-in emails are never shown. *(Changed by 025 (2026-12-20): the FR-016 exception is removed.)* Adults' phone numbers stay private to their owner.
 - **FR-025**: Passkey material, setup keys, authenticator codes and invite links MUST NOT appear in logs, error reports or analytics (extends 001 FR-029).
 - **FR-026**: Every new screen MUST meet the 001 bar: phone-sized, WCAG 2.1 AA, Dynamic Type, VoiceOver and TalkBack labels, both themes, 44-point targets, theme tokens only (001 FR-030, FR-032; Principles XI, XIII).
 - **FR-027**: Focus and scroll MUST follow the navigation and focus contract above.
@@ -253,3 +252,4 @@ Changes to the approved spec (2026-11-30) made later. Each can be undone until t
 | 2026-12-01 | **Recovery codes dropped** (user, option A): no codes at setup, no "type a recovery code" path; a lost phone is fixed by the synced passkey, a co-admin reset, or the operator for a sole admin. New FR-011: a "Add a backup admin" card on the org page while an org has one admin. US1-4/5, US3-1/2/3/5, FR-007/8/10/11/19/21/25, SC-001/003 and the navigation table updated; SI-2 and the recovery-code half of the F1 row no longer apply | User: "people are gonna lose the codes regardless" | before the PR |
 | 2026-12-01 | FR-009 followed as written: the authenticator-app button shows only when the phone can't save a passkey (unsupported, or saving one failed); this supersedes the "Open, your call" row above | User asked for the least setup friction; FR-009 is the approved text | any time (about 10 lines) |
 | 2026-12-01 | Release blocker 12 accepted by the user: passing the admin check on one phone signs that adult out of their other unchecked phones, which go back to the sign-in page | User: "bring them back to the sign in page" | any time |
+| 2026-12-20 | 025: accepting a co-admin invite makes the person an admin at once; invites are for an email address and only that address can accept (FR-011, 012, 013, 016, 024, US2 amended; the Confirm admin acceptance screen removed) | Owner decision (TestFlight feedback); the address check replaces the admin's look | ADR 0025 supersedes the confirm parts |

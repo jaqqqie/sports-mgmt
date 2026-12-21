@@ -62,17 +62,19 @@ select is(tests.q($$select ((select fn from h39) = tests.h39_functions())::text$
 -- ---------------------------------------------------------------------------------------------------------
 -- B. Invite, accept, confirm through the ordinary commands (US5-1)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('tm:inv'), 'olga_tm', 'email', 'olga@invite.example.test', tests.admin_token('olga_tm'), 'team_manager', %s, null)$$, tests.gold())),
+select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('tm:inv'), 'olga_tm', 'email', 'olga@pgtap.example.test', tests.admin_token('olga_tm'), 'team_manager', %s, null)$$, tests.gold())),
   'none', '[US5-1, FR-013] hal invites olga as team manager of 3rd–4th Gold (no position: the role has none)');
 select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('tm:inv2'), 'olga_bad', 'email', 'olga2@invite.example.test', tests.admin_token('olga_bad'), 'team_manager', %s, 'head')$$, tests.gold())),
   'SM009', '[§3.5] a position for a role without positions (SM009)');
-select is(tests.q_as('olga', $$select state || '/' || role_key || '/' || role_label || '/' || role_needs_mfa || '/' || team_name || '/' || season_name || '/' || coalesce(position_label, '-') || '/' || needs_confirmation
+select is(tests.q_as('olga', $$select state || '/' || role_key || '/' || role_label || '/' || role_needs_mfa || '/' || team_name || '/' || season_name || '/' || coalesce(position_label, '-')
                                  from app.lookup_admin_invite(tests.admin_token('olga_tm'))$$),
-  'valid/team_manager/Team manager/false/3rd–4th Gold/Fall 2027/-/true', '[US5-1, FR-013] the acceptance screen shows the role''s own label, the team, and that no second step is needed');
-select is(tests.q_as('olga', $$select app.accept_admin_invite(tests.admin_token('olga_tm'))$$), 'awaiting_confirmation', '[002 FR-016] olga accepts: it waits for an admin');
-select is(tests.q_as('hal', $$select role_key || '/' || role_label || '/' || team_usable || '/' || position_available from app.get_admin_acceptance(tests.admin_invite_id('olga_tm'))$$),
-  'team_manager/Team manager/true/true', '[FR-014] the confirmation screen shows the label too');
-select is(tests.err_as('hal', $$select app.confirm_admin_acceptance(tests.admin_invite_id('olga_tm'))$$), 'none', '[FR-014] hal confirms');
+  'valid/team_manager/Team manager/false/3rd–4th Gold/Fall 2027/-', '[US5-1, FR-013] the acceptance screen shows the role''s own label, the team, and that no second step is needed');
+select is(tests.q_as('olga', $$select state || '/' || (team_id is not null)::text || '/' || coalesce(position::text, '-') from app.accept_admin_invite(tests.admin_token('olga_tm'))$$), 'staff/true/-',
+  '[002 FR-016, 025] olga accepts: she joins at once, on the team, with no position');
+select is(tests.q($$select (params ->> 'roleLabel') || '/' || kind::text from app.notice where recipient_adult_id = tests.uid('olga') and kind = 'staff_confirmed'$$),
+  'Team manager/staff_confirmed', '[FR-014, 025] her joined notice shows the label too');
+select is(tests.q($$select status::text || '/' || (decided_by_adult_id is null)::text from app.admin_invite where id = tests.admin_invite_id('olga_tm')$$), 'confirmed/true',
+  '[FR-014, 025] the invite is confirmed in one step and nobody decided it');
 select is(tests.q($$select role || '/' || status from app.membership where adult_id = tests.uid('olga') and organization_id = tests.org_id('Chargers')$$), 'team_manager/active',
   '[FR-010, FR-014] olga now holds an active team_manager membership');
 select is(tests.q($$select role_key || '/' || (team_id = tests.team_id('Chargers', 'Fall 2027', '3rd–4th Gold'))::text || '/' || coalesce(position::text, '-') from app.team_assignment where adult_id = tests.uid('olga')$$),
@@ -90,7 +92,7 @@ select is(tests.q_as('olga', $$select count(*) from app.team_assignment$$), '1',
 select is(tests.err_as('olga', format($$select * from app.my_team_people(%s)$$, tests.navy())), 'SM001', '[SC-005] and no other team');
 select is(tests.err_as('olga', $$select * from app.assign_staff(tests.org_id('Chargers'), tests.uid('tm:asg'), tests.team_id('Chargers', 'Fall 2027', 'K–2nd Navy'), tests.uid('olga'), 'coach', 'assistant')$$), 'SM001',
   '[SC-005] she cannot manage staff (the role does not hold staff.manage)');
-select is(tests.err_as('olga', $$select * from app.get_admin_acceptance(tests.admin_invite_id('mia'))$$), 'SM001', '[SC-005] nor read acceptances');
+select is(tests.err_as('olga', $$select app.revoke_admin_invite(tests.admin_invite_id('mia'))$$), 'SM001', '[SC-005, 025] nor revoke an invite');
 select is(tests.err_as('olga', $$select app.step_down(tests.assignment_id('olga', 'Chargers', 'Fall 2027', '3rd–4th Gold'), tests.assignment_version('olga', 'Chargers', 'Fall 2027', '3rd–4th Gold'))$$), 'none',
   '[FR-018] she can step down (it is the own_teams.read permission, not the coach role)');
 select is(tests.q($$select count(*) from app.team_assignment where adult_id = tests.uid('olga') and status = 'active'$$), '0', 'machinery: stepped down');
@@ -118,12 +120,12 @@ select is(tests.err(tests.tmdef('{own_teams.read}')), 'none', 'machinery: re-def
 -- ---------------------------------------------------------------------------------------------------------
 -- F. US5-3 / FR-006: retire the role
 -- ---------------------------------------------------------------------------------------------------------
--- a pending invite and an awaiting acceptance, made before the retirement (mia is awaiting an ORG admin invite already; fay and lee-like outsiders carry these)
-select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('tm:inv3'), 'pend_tm', 'email', 'pend@invite.example.test', tests.admin_token('pend_tm'), 'team_manager', %s, null)$$, tests.gold())),
+-- two pending invites, made before the retirement (025: nothing waits for a confirmation any more)
+select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('tm:inv3'), 'pend_tm', 'email', 'olga@pgtap.example.test', tests.admin_token('pend_tm'), 'team_manager', %s, null)$$, tests.gold())),
   'none', 'machinery: a pending team_manager invite (pend_tm)');
-select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('tm:inv4'), 'wait_tm', 'email', 'wait@invite.example.test', tests.admin_token('wait_tm'), 'team_manager', %s, null)$$, tests.gold())),
+select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('tm:inv4'), 'wait_tm', 'email', 'fay@pgtap.example.test', tests.admin_token('wait_tm'), 'team_manager', %s, null)$$, tests.gold())),
   'none', 'machinery: another (wait_tm)');
-select is(tests.err_as('fay', $$select app.accept_admin_invite(tests.admin_token('wait_tm'))$$), 'none', 'machinery: fay accepts wait_tm: awaiting confirmation');
+select is(tests.q($$select status::text from app.admin_invite where id = tests.admin_invite_id('wait_tm')$$), 'pending', 'machinery: wait_tm stays pending');
 select is(tests.audit_delta($$select ops.retire_role('team_manager')$$), '1/0/role.retired', '[FR-006, FR-020] the operator retires team_manager');
 select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('tm:inv5'), 'late_tm', 'email', 'late@invite.example.test', tests.admin_token('late_tm'), 'team_manager', %s, null)$$, tests.gold())),
   'SM036', '[FR-006, US5-3] a new invite in the retired role: SM036 role_retired');
@@ -131,8 +133,8 @@ select is(tests.err_as('hal', $$select * from app.assign_staff(tests.org_id('Cha
   '[FR-006] assign_staff in the retired role: SM036');
 select is(tests.q_as('olga', $$select state from app.lookup_admin_invite(tests.admin_token('pend_tm'))$$), 'invalid', '[FR-006] the lookup of a pending invite in a retired role says invalid');
 select is(tests.err_as('olga', $$select app.accept_admin_invite(tests.admin_token('pend_tm'))$$), 'SM007', '[FR-006, §7.3] accepting it: SM007');
-select is(tests.err_as('hal', $$select app.confirm_admin_acceptance(tests.admin_invite_id('wait_tm'))$$), 'SM036', '[FR-006, §6.6] confirming the awaiting acceptance: SM036');
-select is(tests.err_as('hal', $$select app.reject_admin_acceptance(tests.admin_invite_id('wait_tm'))$$), 'none', '[§6.6] rejecting it is allowed');
+select is(tests.err_as('fay', $$select app.accept_admin_invite(tests.admin_token('wait_tm'))$$), 'SM007', '[FR-006, §6.6, 025] accepting the other pending invite in the retired role: SM007');
+select is(tests.err_as('fay', $$select app.decline_admin_invite(tests.admin_token('wait_tm'))$$), 'SM007', '[§6.6, 025, contracts §1 step 5] declining it: SM007 too (a retired role reads as invalid)');
 select is(tests.err_as('hal', $$select app.revoke_admin_invite(tests.admin_invite_id('pend_tm'))$$), 'none', '[FR-006, US5-3] a pending invite in a retired role can be revoked');
 select is(tests.qrows_as('olga', $$select team_name from app.my_coached_teams()$$), '3rd–4th Gold', '[FR-006, US5-3] the existing holder keeps her access');
 select is(tests.q($$select status::text from app.membership where adult_id = tests.uid('olga') and role = 'team_manager'$$), 'active', '[FR-006] ... and her membership');
@@ -150,14 +152,14 @@ select is(tests.err($$delete from app.role where key = 'team_manager'$$), '23503
 select is(tests.deferred_err(tests.tmdef('{staff.read}', false, 'team')), 'SM031', '[FR-004, SC-005] (test fix: team scope, an org-scoped role without MFA is refused earlier with SM009) an attempt to give a no-MFA role an admin permission is refused when saved');
 select is(tests.err($$select ops.define_role('office', 'Office', 'Office', 'Reads staff', true, 'org'::app.role_scope, true, null, null, 50::smallint, array['staff.read']::app.permission_key[])$$), 'none',
   'machinery: an MFA role holding staff.read is accepted');
-select is(tests.err_as('hal', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('off:inv'), 'office_p', 'email', 'office@invite.example.test', tests.admin_token('office_p'), 'office', null, null)$$), 'none',
+select is(tests.err_as('hal', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('off:inv'), 'office_p', 'email', 'fay@pgtap.example.test', tests.admin_token('office_p'), 'office', null, null)$$), 'none',
   'machinery: hal invites fay as office staff (org scope)');
 select is(tests.err_as('fay', $$select app.accept_admin_invite(tests.admin_token('office_p'))$$), 'none', 'machinery: fay accepts');
-select is(tests.err_as('hal', $$select app.confirm_admin_acceptance(tests.admin_invite_id('office_p'))$$), 'none', 'machinery: hal confirms: fay holds the office role in Chargers');
+select is(tests.q($$select status::text from app.membership where adult_id = tests.uid('fay') and role = 'office'$$), 'active', 'machinery: fay holds the office role in Chargers at once');
 select is(tests.q_as('fay', $$select count(*) from app.admin_invite$$), '0', '[FR-008, SC-005] fay holds staff.read but has no second factor or check: she reads no invites');
-select is(tests.err_as('fay', $$select * from app.get_admin_acceptance(tests.admin_invite_id('mia'))$$), 'SM001', '[FR-008, FR-007] and gets no command through (office does not hold staff.manage): SM001');
+select is(tests.err_as('fay', $$select app.revoke_admin_invite(tests.admin_invite_id('mia'))$$), 'SM001', '[FR-008, FR-007] and gets no command through (office does not hold staff.manage): SM001');
 select is(tests.err($$select ops.define_role('office', 'Office', 'Office', 'Reads staff', true, 'org'::app.role_scope, true, null, null, 50::smallint, array['staff.read', 'staff.manage']::app.permission_key[])$$), 'none', 'machinery: the operator gives office staff.manage too');
-select is(tests.err_as('fay', $$select * from app.get_admin_acceptance(tests.admin_invite_id('mia'))$$), 'SM016',
+select is(tests.err_as('fay', $$select app.revoke_admin_invite(tests.admin_invite_id('mia'))$$), 'SM016',
   '[FR-008, SC-005] on her next request the permission is live, and because it needs MFA and she has no check: SM016, whatever the role is called');
 
 

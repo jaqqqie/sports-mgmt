@@ -1,8 +1,8 @@
 /**
  * 020 [US1 AS-3] To do on the Manage root (`ToDo`, rows from `todoRows`): built only from today's reads (`OrgDetail`, `StaffPage`,
  * `SeasonDetail` of current and upcoming seasons), read only while the check is fresh. Rows: "<Season>: <N> sign-ups with no team"
- * (Registrations page), "Confirm <name>" for an admin or staff invite waiting for confirmation (the confirm page), "<N> staff invites
- * waiting for an answer" (Staff page); heading "To do · <rows>"; absent when there is nothing; permissions (Edge "Permissions"); the
+ * (Registrations page), "<N> staff invites
+ * not answered yet" (Staff page); heading "To do · <rows>"; absent when there is nothing; permissions (Edge "Permissions"); the
  * org name as the second line when several orgs; a failed read shows the error box with Try again (Edge "Failed reads").
  */
 import { describe, expect, it } from "@jest/globals";
@@ -94,13 +94,7 @@ function world(
   const orgs = o.orgs ?? [
     chargers({
       permissions: [...ADMIN_PERMISSIONS, "registrations.read"],
-      openInvites: [
-        pendingInvite({
-          inviteId: AID.invite1,
-          inviteeName: "Sam Ortega",
-          status: "awaiting_confirmation",
-        }),
-      ],
+      openInvites: [pendingInvite({ inviteId: AID.invite1, inviteeName: "Sam Ortega" })],
     }),
   ];
   return {
@@ -113,11 +107,7 @@ function world(
           invites: o.invites ?? [
             staffInvite({ inviteId: INV(1), inviteeName: "Ray Dawson" }),
             staffInvite({ inviteId: INV(2), inviteeName: "Jo Lee" }),
-            staffInvite({
-              inviteId: INV(3),
-              inviteeName: "Ashley Moore",
-              status: "awaiting_confirmation",
-            }),
+            staffInvite({ inviteId: INV(3), inviteeName: "Ashley Moore" }),
           ],
         },
       },
@@ -144,24 +134,20 @@ const open = async (w = world()) => {
   return r;
 };
 const rowTexts = (r: Awaited<ReturnType<typeof open>>) =>
-  r.view
-    .queryAllByTestId(/^manage-todo-(signups|confirm|staff-invites)-/)
-    .map((n) => textOf(n).trim());
+  r.view.queryAllByTestId(/^manage-todo-(signups|staff-invites)-/).map((n) => textOf(n).trim());
 
 describe("[US1 AS-3] To do", () => {
-  it("lists sign-ups with no team per current and upcoming season, invites to confirm, and staff invites waiting", async () => {
+  it("lists sign-ups with no team per current and upcoming season, and staff invites waiting (no row to confirm anyone)", async () => {
     const r = await open();
     expect(r.byTestId(`manage-todo-signups-${SID.fall27}`)).toBeTruthy();
     const texts = rowTexts(r);
     expect(texts).toEqual([
       expect.stringContaining("Fall 2027: 9 sign-ups with no team"),
       expect.stringContaining("Fall 2028: 1 sign-up with no team"),
-      expect.stringContaining("Confirm Sam Ortega"),
-      expect.stringContaining("Confirm Ashley Moore"),
-      expect.stringContaining("2 staff invites waiting for an answer"),
+      expect.stringContaining("3 staff invites not answered yet"),
     ]);
     expect(allText(r)).not.toContain("Spring 2027 Flag:");
-    expect(textOf(r.byTestId("manage-todo-heading"))).toBe("To do · 5");
+    expect(textOf(r.byTestId("manage-todo-heading"))).toBe("To do · 3");
   });
 
   it("one org: no org name under the rows", async () => {
@@ -180,20 +166,16 @@ describe("[US1 AS-3] To do", () => {
     expect(r.focus.testID()).toBe(`manage-todo-signups-${SID.fall27}`);
   });
 
-  it("a Confirm row opens today's confirm page; the staff invites row opens the Staff page", async () => {
+  it("the staff invites row opens the Staff page", async () => {
     const r = await open();
-    await press(r, `manage-todo-confirm-${AID.invite1}`);
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/${ORG1}/confirm/${AID.invite1}`);
-    await press(r, `manage-todo-confirm-${INV(3)}`);
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/${ORG1}/confirm/${INV(3)}`);
     await press(r, `manage-todo-staff-invites-${ORG1}`);
     expect(r.router.lastHref()).toBe(`/(tabs)/admin/${ORG1}/staff`);
   });
 
-  it("one staff invite: '1 staff invite waiting for an answer'", async () => {
+  it("one staff invite: '1 staff invite not answered yet'", async () => {
     const r = await open(world({ invites: [staffInvite({ inviteId: INV(1) })] }));
     expect(textOf(r.byTestId(`manage-todo-staff-invites-${ORG1}`))).toContain(
-      "1 staff invite waiting for an answer",
+      "1 staff invite not answered yet",
     );
   });
 
@@ -205,14 +187,13 @@ describe("[US1 AS-3] To do", () => {
     expect(r.queryByTestId("manage-todo-heading")).toBeNull();
   });
 
-  it("[Edge] permissions: without registrations.read no sign-ups; without staff.manage no Confirm; without staff.read no staff rows", async () => {
+  it("[Edge] permissions: without registrations.read no sign-ups; without staff.read no staff rows", async () => {
     const office = chargers({
       permissions: ["season_setup.read", "staff.read"],
-      openInvites: [pendingInvite({ status: "awaiting_confirmation" })],
+      openInvites: [pendingInvite()],
     });
     const r = await open(world({ orgs: [office] }));
     expect(r.queryByTestId(`manage-todo-signups-${SID.fall27}`)).toBeNull();
-    expect(r.queryByTestId(`manage-todo-confirm-${AID.invite1}`)).toBeNull();
     expect(r.queryByTestId(`manage-todo-staff-invites-${ORG1}`)).not.toBeNull();
 
     const reader = chargers({ permissions: ["season_setup.read", "registrations.read"] });

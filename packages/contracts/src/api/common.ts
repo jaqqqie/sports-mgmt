@@ -27,7 +27,7 @@ export const INVITE_STATUSES = [
 export const InviteStatus = z.enum(INVITE_STATUSES);
 export type InviteStatus = z.infer<typeof InviteStatus>;
 
-export const OpenInviteStatus = z.enum(["pending", "awaiting_confirmation"]);
+export const OpenInviteStatus = z.enum(["pending"]);
 
 export const CursorQuery = z.object({
   cursor: z.string().min(1).optional(),
@@ -47,7 +47,7 @@ export type ChangedBy = z.infer<typeof ChangedBy>;
 export const AdminInviteRow = z.object({
   inviteId: Uuid,
   inviteeName: z.string(),
-  status: z.enum(["pending", "awaiting_confirmation"]),
+  status: z.enum(["pending"]),
   expiresAt: IsoDateTime,
   /** "Sports app team" for the operator. */
   inviterName: z.string(),

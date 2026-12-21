@@ -35,40 +35,6 @@ export default function NoticeDetail() {
     if (data) markRead(data);
   }, [data, markRead]);
 
-  // FR-031 "Confirm acceptance": opened from a push, a notice that asks for confirmation goes straight to the
-  // confirm screen with the child profile under it, so Back lands on the child. (The lock gate is above the
-  // navigator, so the lock still shows first.) From the Activity list the notice is opened by `useNoticeRoutes`.
-  const confirmChildId =
-    fromPush && data?.target.type === "confirm_acceptance" ? data.childId : null;
-  const confirmInviteId = data?.target.type === "confirm_acceptance" ? data.target.inviteId : null;
-  const redirected = useRef(false);
-  useEffect(() => {
-    if (!confirmChildId || !confirmInviteId || redirected.current) return;
-    redirected.current = true;
-    router.replace({ pathname: "/(tabs)/kids/[childId]", params: { childId: confirmChildId } });
-    router.push({
-      pathname: "/(tabs)/kids/[childId]/confirm/[inviteId]",
-      params: { childId: confirmChildId, inviteId: confirmInviteId },
-    });
-  }, [confirmChildId, confirmInviteId, router]);
-
-  // The same for an admin acceptance: the org page goes under the confirm screen, so Back lands on the org.
-  const adminTarget =
-    fromPush && data?.target.type === "confirm_admin_acceptance" ? data.target : null;
-  const adminRedirected = useRef(false);
-  useEffect(() => {
-    if (!adminTarget || adminRedirected.current) return;
-    adminRedirected.current = true;
-    router.replace({
-      pathname: "/(tabs)/admin/[orgId]",
-      params: { orgId: adminTarget.organizationId },
-    });
-    router.push({
-      pathname: "/(tabs)/admin/[orgId]/confirm/[inviteId]",
-      params: { orgId: adminTarget.organizationId, inviteId: adminTarget.inviteId },
-    });
-  }, [adminTarget, router]);
-
   // 012: opened from a push, a chat report notice replaces itself with the report page, so Back lands on Activity.
   const reportTarget = fromPush && data?.target.type === "chat_report" ? data.target : null;
   const reportRedirected = useRef(false);
@@ -109,24 +75,10 @@ export default function NoticeDetail() {
               onPress={() => routes.open(data)}
             />
           ) : null}
-          {target?.type === "confirm_acceptance" ? (
-            <Button
-              label="Review and confirm"
-              testID="notice-open-confirm"
-              onPress={() => routes.open(data)}
-            />
-          ) : null}
           {target?.type === "admin_org" ? (
             <Button
               label="Open organization"
               testID="notice-open-org"
-              onPress={() => routes.open(data)}
-            />
-          ) : null}
-          {target?.type === "confirm_admin_acceptance" ? (
-            <Button
-              label="Review and confirm"
-              testID="notice-open-confirm"
               onPress={() => routes.open(data)}
             />
           ) : null}

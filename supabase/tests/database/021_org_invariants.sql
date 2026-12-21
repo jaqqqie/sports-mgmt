@@ -5,7 +5,7 @@
 -- Source: data-model 002 §3, §5.2-§5.6, §6.4. Direct DML here is done as the table owner on purpose: the invariants
 -- must hold even when a command is bypassed. The world is tests.seed_world() (00001_helpers.sql header).
 begin;
-select plan(83);
+select plan(82);
 
 -- ---------------------------------------------------------------------------------------------------------
 -- A. Audit coverage of the new tables (data-model 002 §5.6). Must run BEFORE the seed: the trigger looks for any
@@ -95,7 +95,7 @@ select is(tests.err($$update app.admin_invite set close_reason = 'bogus' where i
 select is(tests.q($$select (expires_at = created_at + interval '7 days')::text || '/' || status::text from app.admin_invite where id = tests.admin_invite_id('lee')$$),
   'true/pending', '[FR-014] an invite expires 7 days after creation and starts pending');
 select is(tests.q($$select contact_kind::text || '/' || contact_value from app.admin_invite_contact where invite_id = tests.admin_invite_id('lee')$$),
-  'phone/' || '+1415556' || lpad((abs(hashtext('lee')) % 10000)::text, 4, '0'), '[FR-013] the invitee contact is kept as typed (phone, E.164)');
+  'email/lee@pgtap.example.test', '[FR-013] the invitee contact is kept as typed (email, 025: invites are email only)');
 select is(tests.err($$with i as (insert into app.admin_invite (organization_id, inviter_kind, invited_by_adult_id, invitee_name, token_hash)
                                   values (tests.org_id('Chargers'), 'adult', tests.uid('hal'), 'c1', sha256('c1'::bytea)) returning id, organization_id)
                        insert into app.admin_invite_contact (invite_id, organization_id, contact_kind, contact_value)
@@ -118,31 +118,34 @@ select is(tests.q($$select count(*) from app.admin_invite where invitee_name ~ '
 select is(tests.err($$update app.admin_invite set status = 'pending' where id = tests.admin_invite_id('hal')$$), 'SM007',
   '[FR-014] confirmed is terminal: confirmed -> pending raises SM007');
 select is(tests.err($$update app.admin_invite set status = 'confirmed', decided_at = now() where id = tests.admin_invite_id('s1')$$), 'SM007',
-  '[FR-016] pending -> confirmed is only for operator invites: a co-admin invite must be accepted and then confirmed');
+  '[FR-016, 025] pending -> confirmed needs an accepter: with none it raises SM007');
 select is(tests.err($$update app.admin_invite set status = 'expired' where id = tests.admin_invite_id('s1')$$), 'SM007',
   '[data-model 002 §3.4] expiry is lazy: nothing writes status expired');
-select is(tests.err($$update app.admin_invite set status = 'awaiting_confirmation', accepted_by_adult_id = tests.uid('ida'), accepted_at = now(),
-                           acceptance_expires_at = now() + interval '7 days' where id = tests.admin_invite_id('s1')$$), 'SM007',
-  '[Edge: invitee is already an admin] an active admin of the org cannot be the accepter (the invite closes instead)');
-select is(tests.err($$update app.admin_invite set status = 'awaiting_confirmation', accepted_by_adult_id = tests.uid('hal'), accepted_at = now(),
-                           acceptance_expires_at = now() + interval '7 days' where id = tests.admin_invite_id('s1')$$), 'SM010',
-  '[FR-016] nobody accepts their own invite: accepter = inviter raises SM010');
 select is(tests.err($$update app.admin_invite set status = 'awaiting_confirmation', accepted_by_adult_id = tests.uid('olga'), accepted_at = now(),
-                           acceptance_expires_at = now() + interval '7 days' where id = tests.admin_invite_id('s1')$$), 'none',
-  '[US2-2] pending -> awaiting_confirmation by an outsider is allowed');
-select is(tests.err($$update app.admin_invite set status = 'pending' where id = tests.admin_invite_id('s1')$$), 'SM007',
-  '[FR-016] awaiting_confirmation -> pending is not a transition');
-select is(tests.err($$update app.admin_invite set status = 'confirmed', decided_by_adult_id = tests.uid('olga'), decided_at = now()
+                           acceptance_expires_at = now() + interval '7 days' where id = tests.admin_invite_id('s1')$$), 'SM007',
+  '[025] pending -> awaiting_confirmation is no longer a transition: SM007');
+select tests.err($$update app.admin_invite_contact set contact_value = 'ida@pgtap.example.test' where invite_id = tests.admin_invite_id('s1')$$);
+select is(tests.err($$update app.admin_invite set status = 'confirmed', accepted_by_adult_id = tests.uid('ida')
                        where id = tests.admin_invite_id('s1')$$), 'SM007',
-  '[US2-8] confirming needs an active admin of the org as decider (olga is not)');
-select is(tests.err($$update app.admin_invite set status = 'confirmed', decided_by_adult_id = tests.uid('kim'), decided_at = now()
-                       where id = tests.admin_invite_id('s1')$$), 'SM007',
-  '[US2-8, FR-017] ... nor is kim, who was removed');
-select is(tests.err($$update app.admin_invite set status = 'rejected', decided_by_adult_id = tests.uid('hal'), decided_at = now()
+  '[Edge: invitee is already an admin] an active admin of the org cannot be the accepter (the invite closes instead)');
+select is(tests.err($$update app.admin_invite set status = 'confirmed', accepted_by_adult_id = tests.uid('hal')
+                       where id = tests.admin_invite_id('s1')$$), 'SM010',
+  '[FR-016] nobody accepts their own invite: accepter = inviter raises SM010');
+select is(tests.err($$update app.admin_invite set status = 'confirmed', accepted_by_adult_id = tests.uid('olga')
+                       where id = tests.admin_invite_id('s1')$$), 'SM058',
+  '[025, FR-003] pending -> confirmed by someone who is not the invited address raises SM058');
+select tests.err($$update app.admin_invite_contact set contact_value = 'olga@pgtap.example.test' where invite_id = tests.admin_invite_id('s1')$$);
+select is(tests.err($$update app.admin_invite set status = 'confirmed', accepted_by_adult_id = tests.uid('olga')
                        where id = tests.admin_invite_id('s1')$$), 'none',
-  '[US2-2] awaiting_confirmation -> rejected by an active admin is allowed');
-select is(tests.err($$update app.admin_invite set status = 'confirmed', decided_by_adult_id = tests.uid('hal'), decided_at = now()
-                       where id = tests.admin_invite_id('s1')$$), 'SM007', '[FR-016] rejected is terminal');
+  '[US2-2, 025] pending -> confirmed by the invited address is allowed, in one step');
+select is(tests.q($$select (accepted_at is not null and decided_at is not null and decided_by_adult_id is null
+                            and acceptance_expires_at is null)::text from app.admin_invite where id = tests.admin_invite_id('s1')$$), 'true',
+  '[025] the trigger stamps accepted_at and decided_at, and leaves no decider and no acceptance window');
+select is(tests.err($$update app.admin_invite set status = 'pending' where id = tests.admin_invite_id('s1')$$), 'SM007',
+  '[FR-016] confirmed is terminal: confirmed -> pending is not a transition');
+select is(tests.err($$update app.admin_invite set status = 'rejected', decided_by_adult_id = tests.uid('hal'), decided_at = now()
+                       where id = tests.admin_invite_id('s1')$$), 'SM007',
+  '[025] confirmed -> rejected is not a transition (nobody rejects an acceptance any more)');
 
 select is(tests.err($$update app.admin_invite set status = 'revoked', close_reason = 'already_admin', closed_by_kind = 'adult',
                            closed_by_adult_id = tests.uid('olga'), closed_at = now() where id = tests.admin_invite_id('s2')$$), 'SM007',
@@ -162,24 +165,25 @@ select is(tests.err($$update app.admin_invite set status = 'revoked', closed_by_
 select is(tests.err($$update app.admin_invite set status = 'declined' where id = tests.admin_invite_id('s4')$$), 'SM007', '[US2-4] revoked is terminal');
 
 select tests.err($$update app.admin_invite set expires_at = now() - interval '1 minute' where id = tests.admin_invite_id('s5')$$);
-select is(tests.err($$update app.admin_invite set status = 'awaiting_confirmation', accepted_by_adult_id = tests.uid('olga'), accepted_at = now(),
-                           acceptance_expires_at = now() + interval '7 days' where id = tests.admin_invite_id('s5')$$), 'SM007',
+select is(tests.err($$update app.admin_invite set status = 'confirmed', accepted_by_adult_id = tests.uid('olga')
+                       where id = tests.admin_invite_id('s5')$$), 'SM007',
   '[FR-014, US2-4] an invite older than 7 days (effective status expired) cannot be accepted');
 select is(tests.err($$update app.admin_invite set status = 'revoked', closed_by_kind = 'adult', closed_by_adult_id = tests.uid('hal'), closed_at = now()
                        where id = tests.admin_invite_id('s5')$$), 'SM007', '[FR-014] ... nor revoked: an expired invite is dead');
 
 -- operator invite: pending -> confirmed without a confirmation step (US1-2)
 select tests.err($$select ops.create_org(tests.league_id('HCYFL'), 'Spare')$$);
-select tests.err($$select tests.op_invite('Spare', 'op1')$$);
+select tests.err($$select tests.op_invite('Spare', 'op1', 'email', 'olga@pgtap.example.test')$$);
 select is(tests.err($$update app.admin_invite set status = 'confirmed', accepted_by_adult_id = tests.uid('olga'), accepted_at = now(), decided_at = now()
                        where id = tests.admin_invite_id('op1')$$), 'none',
-  '[US1-2] an operator invite goes pending -> confirmed at once (no in-app confirmation)');
+  '[US1-2] an operator invite goes pending -> confirmed at once (the invited address accepts)');
 select is(tests.err($$update app.admin_invite set status = 'awaiting_confirmation' where id = tests.admin_invite_id('op1')$$), 'SM007', '[US1-2] confirmed is terminal');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- E. At most 10 admins plus open invites (FR-018, data-model 002 §5.4). Rams starts with ida = 1 unit.
 -- ---------------------------------------------------------------------------------------------------------
-select tests.err(format($$select tests.make_admin_invite('Rams', 'ida', 'l%s')$$, n)) from generate_series(1, 9) n;   -- 1 + 9 = 10
+select tests.err(format($$select tests.make_admin_invite('Rams', 'ida', 'l%s', 'email', %L)$$, n,
+                         case when n = 1 then 'olga@pgtap.example.test' end)) from generate_series(1, 9) n;   -- 1 + 9 = 10
 select tests.authenticate_as_adult('ida');
 select is(tests.q($$select count(*) from app.admin_invite where organization_id = tests.org_id('Rams') and status = 'pending' and invitee_name ~ '^l[0-9]+$'$$), '9',
   '[FR-018] nine open invites fit next to the one admin (10 units)');
@@ -192,15 +196,12 @@ select is(tests.err($$select app.create_admin_invite(tests.org_id('Rams'), null:
   '[FR-018, §3.4] an expired invite does not count: the invite fits again');
 select tests.authenticate_as_adult('olga');
 select is(tests.err($$select app.accept_admin_invite(tests.admin_token('l1'))$$), 'none',
-  '[FR-018] accepting at the limit is allowed (awaiting counts as one unit, as pending did)');
-select tests.authenticate_as_adult('ida');
-select is(tests.err($$select app.confirm_admin_acceptance(tests.admin_invite_id('l1'))$$), 'none',
-  '[FR-018] confirming at the limit is net zero (one unit moves from invite to admin): no SM017');
+  '[FR-018] accepting at the limit is net zero (one unit moves from invite to admin at once): no SM017');
 select tests.become_owner();
 select is(tests.q($$select (select count(*) from app.membership where organization_id = tests.org_id('Rams') and status = 'active' and role = 'org_admin')
                            + (select count(*) from app.admin_invite_v where organization_id = tests.org_id('Rams')
                                 and effective_status in ('pending','awaiting_confirmation'))$$), '10',
-  '[FR-018] units after the confirmation: 2 admins + l2..l8 and l10 (8 invites) = 10; expired l9 and confirmed l1 are not open');
+  '[FR-018] units after the accept: 2 admins + l2..l8 and l10 (8 invites) = 10; expired l9 and confirmed l1 are not open');
 select is(tests.err($$insert into app.membership (organization_id, adult_id) values (tests.org_id('Rams'), tests.uid('evan'))$$), 'SM017',
   '[FR-018] a direct membership insert above the limit is refused too (trigger on membership)');
 select is(tests.err($$insert into app.admin_invite (organization_id, inviter_kind, invited_by_adult_id, invitee_name, token_hash)

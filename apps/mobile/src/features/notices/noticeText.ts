@@ -92,16 +92,22 @@ function staffSentence(n: NoticeItem): string {
   const role = lower(n.params.roleLabel ?? "staff");
   switch (n.kind) {
     case "staff_confirmed":
-      if (n.params.teamName) return `${actor} confirmed you as ${placeOn(n)}${inSeason(n)}.`;
-      // An org-wide role (007) says so with `scope`; a team role confirmed before any assignment (006) reads as before.
+      if (n.params.teamName) {
+        const taken =
+          n.params.headTaken === true
+            ? " The head place was already taken, so you joined as an assistant."
+            : "";
+        return `You’re now ${placeOn(n)}${inSeason(n)}.${taken}`;
+      }
+      // An org-wide role (007) says so with `scope`; a team role accepted with no team (archived) says "not on a team yet".
       if (n.params.scope === "org") {
         const next =
           n.params.needsMfa === true
             ? " You'll set up your second sign-in step next time you open Admin."
             : "";
-        return `${actor} confirmed you as ${role} of ${org}.${next}`;
+        return `You’re now ${role} of ${org}.${next}`;
       }
-      return `${actor} confirmed you as ${withArticle(role)} of ${org}. You're not on a team yet.`;
+      return `You’re now ${withArticle(role)} of ${org}. You’re not on a team yet.`;
     case "staff_role_removed":
       return `${actor} removed you as ${role} of ${org}.`;
     case "staff_assigned":
@@ -113,7 +119,7 @@ function staffSentence(n: NoticeItem): string {
     case "staff_removed":
       return `${actor} removed you from the staff of ${org}.`;
     default:
-      return `Your ${role} invite for ${org} wasn't confirmed.`;
+      return `Your ${role} invite for ${org} was closed. Ask an admin for a new invite.`;
   }
 }
 
@@ -129,11 +135,15 @@ function staffRoleAdminSentence(n: NoticeItem, subject: string, org: string): st
     case "admin_invite_declined":
       return `${n.params.subjectName ?? n.params.actorName ?? "Someone"} declined the ${role} invite for ${org}.`;
     case "admin_acceptance_awaiting_confirmation":
-      return `${adminActor(n)} accepted the ${role} invite for ${org}. Confirm that it’s the person who was invited.`;
+      return `${adminActor(n)} accepted the ${role} invite for ${org}.`;
     case "admin_acceptance_confirmed":
-      return `${subject} is now ${n.params.teamName ? `${placeOn(n)}${inSeason(n)}` : `${withArticle(role)} of ${org}`}.`;
+      return `${subject} is now ${n.params.teamName ? `${placeOn(n)}${inSeason(n)}` : `${withArticle(role)} of ${org}`}.${
+        n.params.headTaken === true
+          ? " The head place was already taken, so they joined as an assistant."
+          : ""
+      }`;
     case "admin_acceptance_rejected":
-      return `${possessive(subject)} ${role} invite for ${org} wasn’t confirmed.`;
+      return `${possessive(subject)} ${role} invite for ${org} was closed.`;
     default:
       return null;
   }
@@ -166,27 +176,27 @@ export function noticeSentence(n: NoticeItem): string {
     case "invite_revoked":
       return `${actor} cancelled the invite for ${subject}.`;
     case "invite_accepted":
-      return `${actor} accepted the invite to be a guardian of ${child}. It is waiting for confirmation.`;
+      return `${actor} accepted the invite to be a guardian of ${child}.`;
     case "invite_declined":
       // `decline_invite` sends the invitee's name as `subjectName` (no actorName): that is who declined.
       return `${n.params.subjectName ?? n.params.actorName ?? "Someone"} declined the invite to be a guardian of ${child}.`;
     case "acceptance_awaiting_confirmation": {
       if (forYou) {
-        return `You accepted the invite for ${child}. You’ll get access once the managing guardian confirms it’s you.`;
+        return `You accepted the invite for ${child}.`;
       }
       const rel = n.params.relationship
         ? ` ${relationshipLabel(n.params.relationship).toLowerCase()}`
         : "";
-      return `${actor} accepted an invite to be ${possessive(child)}${rel}. Confirm that it’s the person who was invited.`;
+      return `${actor} accepted an invite to be ${possessive(child)}${rel}.`;
     }
     case "acceptance_confirmed":
       return forYou
-        ? `${actor} confirmed you as a guardian of ${child}. You now have access.`
+        ? `You’re now a guardian of ${child}.`
         : `${subject} is now a guardian of ${child}.`;
     case "acceptance_rejected":
       return forYou
-        ? `Your invite to be a guardian of ${child} wasn’t confirmed.`
-        : `${possessive(subject)} invite to be a guardian of ${child} wasn’t confirmed.`;
+        ? `Your invite to be a guardian of ${child} was closed. Ask for a new invite if you still need access.`
+        : `${possessive(subject)} invite to be a guardian of ${child} was closed. Send a new invite if they still need access.`;
     case "guardian_removed":
       return forYou
         ? `${actor} removed you as a guardian of ${child}.`
@@ -195,7 +205,7 @@ export function noticeSentence(n: NoticeItem): string {
       return `${actor} left as a guardian of ${child}.`;
     case "managing_handed_off":
       return forYou
-        ? `${actor} made you the managing guardian of ${child}. You can now invite, remove and confirm guardians.`
+        ? `${actor} made you the managing guardian of ${child}. You can now invite and remove guardians.`
         : `${actor} made ${subject} the managing guardian of ${child}.`;
     case "admin_invite_sent":
       return `${adminActor(n)} invited ${subject} to be an admin of ${org}.`;
@@ -205,16 +215,16 @@ export function noticeSentence(n: NoticeItem): string {
       return `${n.params.subjectName ?? n.params.actorName ?? "Someone"} declined the admin invite for ${org}.`;
     case "admin_acceptance_awaiting_confirmation":
       return forYou
-        ? `You accepted the admin invite for ${org}. You’ll become an admin once an admin confirms it’s you.`
-        : `${adminActor(n)} accepted the admin invite for ${org}. Confirm that it’s the person who was invited.`;
+        ? `You accepted the admin invite for ${org}.`
+        : `${adminActor(n)} accepted the admin invite for ${org}.`;
     case "admin_acceptance_confirmed":
       return forYou
-        ? `${adminActor(n)} confirmed you as an admin of ${org}. You’ll set up your second sign-in step next time you open Admin.`
+        ? `You’re now an admin of ${org}. You’ll set up your second sign-in step next time you open Admin.`
         : `${subject} is now an admin of ${org}.`;
     case "admin_acceptance_rejected":
       return forYou
-        ? `Your admin invite for ${org} wasn’t confirmed.`
-        : `${possessive(subject)} admin invite for ${org} wasn’t confirmed.`;
+        ? `Your admin invite for ${org} was closed. Ask for a new invite if you still need access.`
+        : `${possessive(subject)} admin invite for ${org} was closed.`;
     case "admin_joined":
       return `${n.params.subjectName ?? adminActor(n)} joined ${org} as an admin.`;
     case "admin_removed":

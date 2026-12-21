@@ -75,7 +75,6 @@ export function createFakeApi(): FakeApiImpl {
     activity: {} as Record<string, ActivityItem[]>,
     notices: [] as NoticeItem[],
     lookups: {},
-    acceptances: {},
     admin: emptyAdminWorld(),
     mfa: emptyMfaWorld(),
   };

@@ -4,10 +4,9 @@
  * makes a route answer 403 `mfa_required` through `api.fail(...)`.
  */
 import type {
-  AdminAcceptance,
+  AdminInviteAcceptResponse,
   AdminInviteLookupResponse,
   AdminInviteRow,
-  AdminRow,
   LeagueDetail,
   OrgActivityItem,
   OrgDetail,
@@ -24,6 +23,8 @@ import { isAdminRole, roleOf, sortStaff, staffOf } from "./staff";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX = 10;
+/** The team a team-role invite opens on accept, when a test does not set `acceptAnswer` (the lookup carries no team id). */
+const FAKE_TEAM_ID = "7e000000-0000-4000-8000-000000000001";
 
 /** 006: an org's staff as the Staff page lists them (`fake-api/staff.ts`). */
 export type StaffWorldMembership = StaffPerson["memberships"][number] & {
@@ -44,12 +45,14 @@ export interface AdminWorld {
   orgs: OrgDetail[];
   /** Full org activity, newest first, by org id (the org page shows `OrgDetail.activity`). */
   activity: Record<string, OrgActivityItem[]>;
-  /** `GET /v1/admin/invites/{id}/acceptance`, by invite id. */
-  acceptances: Record<string, AdminAcceptance>;
   /** `POST /v1/admin-invites/lookup` by raw token. Unlisted tokens answer `{ state: "invalid" }`. */
   lookups: Record<string, AdminInviteLookupResponse>;
-  /** What `POST /v1/admin-invites/accept` answers for a token that is `valid` (default `awaiting_confirmation`). */
-  acceptAnswer?: "admin" | "awaiting_confirmation";
+  /**
+   * What `POST /v1/admin-invites/accept` answers for a token that is `valid` (025). Default: `{ state: "admin" }` for an
+   * admin role, else `{ state: "staff" }`: a team-role invite gets the lookup's team place (a fixed fake team id, the position from the
+   * lookup's label), an org-wide role none (`teamId: null`).
+   */
+  acceptAnswer?: AdminInviteAcceptResponse;
   /** 004: each org's seasons (with their divisions) by org id (`fake-api/seasons.ts`). Absent: `OrgDetail.seasons` is the fixture's. */
   seasons?: Record<string, SeasonDetail[]>;
   /** 004: the orgs' "today" as `YYYY-MM-DD` (default "2027-08-10"); status and "ended" follow it. */
@@ -63,7 +66,6 @@ export interface AdminWorld {
 export const emptyAdminWorld = (): AdminWorld => ({
   orgs: [],
   activity: {},
-  acceptances: {},
   lookups: {},
 });
 
@@ -146,21 +148,39 @@ export function installAdmin(t: RouteTable): void {
     const w = adminWorld(world);
     const found = w.lookups[token];
     if (found?.state === "valid") {
-      return ok({
-        state: w.acceptAnswer ?? (found.needsConfirmation ? "awaiting_confirmation" : "admin"),
-      });
+      return ok(
+        w.acceptAnswer ??
+          ((found.role?.isAdmin ?? true)
+            ? { state: "admin" }
+            : {
+                state: "staff",
+                // As the server does: a team-role invite opens its team, with the invited position.
+                teamId: found.team ? FAKE_TEAM_ID : null,
+                position: found.team
+                  ? /assistant/i.test(found.team.positionLabel ?? "")
+                    ? "assistant"
+                    : "head"
+                  : null,
+                positionLabel: found.team?.positionLabel ?? null,
+                headTaken: false,
+                noTeam: false,
+              }),
+      );
     }
     if (found?.state === "already_admin") return ok({ state: "already_admin" });
     if (found?.state === "already_on_team") return ok({ state: "already_on_team" });
     if (found?.state === "own_invite") return fail(409, "cannot_accept_own_invite");
+    if (found?.state === "wrong_address") return fail(403, "invite_wrong_address");
+    if (found?.state === "no_email") return fail(410, "invite_no_email");
     return fail(410, "invite_invalid");
   });
 
   t.route("POST", "/v1/admin-invites/decline", ({ world, body }) => {
     const token = (body as { token?: string } | undefined)?.token ?? "";
-    return adminWorld(world).lookups[token]?.state === "valid"
-      ? noContent()
-      : fail(410, "invite_invalid");
+    const state = adminWorld(world).lookups[token]?.state;
+    if (state === "wrong_address") return fail(403, "invite_wrong_address");
+    if (state === "no_email") return fail(410, "invite_no_email");
+    return state === "valid" ? noContent() : fail(410, "invite_invalid");
   });
 
   // --- admin side ---
@@ -336,49 +356,6 @@ export function installAdmin(t: RouteTable): void {
     }
     const found = findInvite(world, params.inviteId);
     if (!found) return fail(410, "invite_invalid");
-    replaceOrg(world, {
-      ...found.org,
-      openInvites: found.org.openInvites.filter((i) => i.inviteId !== params.inviteId),
-    });
-    return noContent();
-  });
-
-  t.route("GET", "/v1/admin/invites/:inviteId/acceptance", ({ world, params }) => {
-    const a = adminWorld(world).acceptances[params.inviteId as string];
-    return a ? ok(a) : fail(410, "invite_invalid");
-  });
-
-  t.route("POST", "/v1/admin/invites/:inviteId/confirm", ({ world, params }) => {
-    const found = findInvite(world, params.inviteId);
-    const w = adminWorld(world);
-    const acceptance = w.acceptances[params.inviteId as string];
-    if (!found || !acceptance) return fail(410, "invite_invalid");
-    const { [params.inviteId as string]: _gone, ...rest } = w.acceptances;
-    w.acceptances = rest;
-    const row: AdminRow = {
-      membershipId: `a0${String(found.org.admins.length).padStart(6, "0")}-0000-4000-8000-0000000000bb`,
-      adultId: `00000000-0000-4000-8000-${String(found.org.admins.length).padStart(12, "7")}`,
-      firstName: acceptance.accepter.firstName,
-      lastName: acceptance.accepter.lastName,
-      isMe: false,
-      since: new Date().toISOString(),
-      secondStep: "not_set_up",
-    };
-    return ok(
-      replaceOrg(world, {
-        ...found.org,
-        admins: [...found.org.admins, row],
-        openInvites: found.org.openInvites.filter((i) => i.inviteId !== params.inviteId),
-      }),
-    );
-  });
-
-  t.route("POST", "/v1/admin/invites/:inviteId/reject", ({ world, params }) => {
-    const found = findInvite(world, params.inviteId);
-    const w = adminWorld(world);
-    if (!found || !w.acceptances[params.inviteId as string]) return fail(410, "invite_invalid");
-    const { [params.inviteId as string]: _gone, ...rest } = w.acceptances;
-    w.acceptances = rest;
     replaceOrg(world, {
       ...found.org,
       openInvites: found.org.openInvites.filter((i) => i.inviteId !== params.inviteId),

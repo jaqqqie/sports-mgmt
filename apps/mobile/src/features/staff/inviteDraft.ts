@@ -1,5 +1,3 @@
-import type { ContactKind } from "./inviteContact";
-
 /**
  * What an admin has typed in Invite staff, step 2, kept above the screen (per org) so that Back to step 1 and Next again
  * keeps it (navigation contract: "Back to step 1 keeps what was typed"). Step 1 starts every flow clean; a successful
@@ -11,7 +9,6 @@ export type InviteDraft = {
   /** The client id of the form, kept so a retry after Back is still a replay (FR-022). */
   inviteId: string | null;
   name: string;
-  kind: ContactKind;
   contact: string;
   seasonId: string;
   teamId: string;

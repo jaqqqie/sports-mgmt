@@ -184,7 +184,6 @@ describe("admin:invite prints a working first-admin link [US1-1, US1-2, FR-014, 
       inviter: { kind: "operator" },
       orgName: org.orgName,
       leagueName: org.leagueName,
-      needsConfirmation: false,
     });
     expect((await hal.post("/v1/admin-invites/accept", { token })).body).toEqual({
       state: "admin",
@@ -198,10 +197,18 @@ describe("admin:invite prints a working first-admin link [US1-1, US1-2, FR-014, 
     expect(JSON.stringify(w.logs)).not.toContain(token);
   });
 
-  it("the https form is printed when LINKS_FORM=https, with a phone contact", async () => {
+  it("the https form is printed when LINKS_FORM=https", async () => {
     const org = await createOrg(w);
     const r = await operator(
-      ["admin:invite", "--org", org.orgId, "--name", "Phone Person", "--phone", "+14155550142"],
+      [
+        "admin:invite",
+        "--org",
+        org.orgId,
+        "--name",
+        "Mail Person",
+        "--email",
+        "mail.person@example.test",
+      ],
       { LINKS_FORM: "https" },
     );
     expect(r.code, r.err).toBe(0);
@@ -210,7 +217,7 @@ describe("admin:invite prints a working first-admin link [US1-1, US1-2, FR-014, 
       "select contact_kind::text as k, contact_value as v from app.admin_invite_contact where organization_id = $1",
       [org.orgId],
     );
-    expect(row).toEqual([{ k: "phone", v: "+14155550142" }]);
+    expect(row).toEqual([{ k: "email", v: "mail.person@example.test" }]);
   });
 
   it("is refused when the org already has an admin: no link is printed and no invite is created (SI-5)", async () => {
@@ -236,11 +243,11 @@ describe("admin:invite prints a working first-admin link [US1-1, US1-2, FR-014, 
     ).toHaveLength(before.length);
   });
 
-  it("needs a contact, and exactly one", async () => {
+  it("needs an email: no --email is refused with a plain message, and --phone is not an option any more (025)", async () => {
     const org = await createOrg(w);
-    expect(
-      (await operator(["admin:invite", "--org", org.orgId, "--name", "Nobody"])).code,
-    ).not.toBe(0);
+    const none = await operator(["admin:invite", "--org", org.orgId, "--name", "Nobody"]);
+    expect(none.code).not.toBe(0);
+    expect(none.err.trim()).toBe("Give --email: invites are for an email address.");
     expect(
       (
         await operator([
@@ -248,9 +255,7 @@ describe("admin:invite prints a working first-admin link [US1-1, US1-2, FR-014, 
           "--org",
           org.orgId,
           "--name",
-          "Both",
-          "--email",
-          "a@example.test",
+          "Phone",
           "--phone",
           "+14155550143",
         ])

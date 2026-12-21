@@ -50,7 +50,7 @@ select is(tests.q_as('alice', $$select count(*) from app.team$$) || '/' || tests
   '0/0/0', '[SC-004, FR-009] a guardian, an admin without a fresh check and a removed admin read no team');
 select is(tests.q_as('ida', $$select count(*) from audit.entry where team_id is not null$$) || '/' || tests.q_as('hal', $$select count(*) from audit.entry where team_id is not null$$)
           || '/' || tests.q_as('dana', $$select count(*) from audit.entry where team_id is not null$$),
-  '23/19/5', '[SC-004, §9, 006 §11] team audit entries follow the same walls: ida 19 + 4, hal 5 + 14 (the staff chains and events that name a team), dana 1 + 4');
+  '18/15/4', '[SC-004, §9, 006 §11, 025] team audit entries follow the same walls: ida 18, hal 15, dana 4 (the staff chains, one entry shorter each, and events that name a team)');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 2. Writes by hal (Chargers) on other orgs' teams: p_org = Chargers -> SM023; p_org = the team's org -> SM001

@@ -1,6 +1,7 @@
 appId: com.example.sportsmgmt.e2e
 name: "[two-device] iPhone SE, Carla: open the link, sign in, accept"
 ---
+# 025: edited without a simulator run; see release blocker 39
 - launchApp:
     clearState: true
     clearKeychain: true
@@ -35,6 +36,6 @@ name: "[two-device] iPhone SE, Carla: open the link, sign in, accept"
     id: accept-submit
 - extendedWaitUntil:
     visible:
-      id: accept-waiting
+      id: child-heading
     timeout: 10000
-- assertVisible: ".*Waiting for Alice to confirm.*"
+- assertVisible: ".*Sam Rivera.*"

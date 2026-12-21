@@ -296,6 +296,8 @@ export function leagueApi(
     if (inviteRoute) {
       const found = state.lookups[token] as AdminInviteLookupResponse;
       if (bare.endsWith("/lookup")) return reply(200, found);
+      if (found.state === "wrong_address") return error(403, "invite_wrong_address");
+      if (found.state === "no_email") return error(410, "invite_no_email");
       if (bare.endsWith("/decline"))
         return found.state === "valid_league" ? reply(204) : error(410, "invite_invalid");
       if (found.state === "valid_league") return reply(200, { state: "admin" });

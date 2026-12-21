@@ -184,7 +184,7 @@ select is(tests.g38_raw('luis', $$select app.set_staff_position(tests.org_id('Ch
 select is(tests.g38_raw('luis', $$select app.remove_staff(tests.org_id('Chargers'), tests.membership_id('kendra', 'Chargers'), array[tests.assignment_id('kendra', 'Chargers', 'Fall 2027', '3rd–4th Navy')])$$), 'SM001', '[SC-004] luis removes kendra from staff: SM001');
 select is(tests.g38_raw('luis', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('iso:inv'), 'X Y', 'email', 'xy@invite.example.test', tests.admin_token('isoxy'), 'org_admin', null, null)$$), 'SM001',
   '[FR-007] luis invites an admin: SM001');
-select is(tests.g38_raw('luis', $$select * from app.get_admin_acceptance(tests.admin_invite_id('mia'))$$), 'SM001', '[FR-009] luis reads an acceptance (invitee contact): SM001');
+select is(tests.g38_raw('luis', $$select app.revoke_admin_invite(tests.admin_invite_id('mia'))$$), 'SM001', '[FR-009, 025] luis revokes an org invite: SM001');
 select is(tests.g38_raw('ray', $$select app.remove_staff(tests.org_id('Rams'), tests.membership_id('ray', 'Rams'), array[tests.assignment_id('ray', 'Rams', 'Fall 2027 Cheer', 'Mini Stars')])$$), 'SM001',
   '[SC-004] ray removing himself from the Rams'' staff is an admin act: SM001');
 

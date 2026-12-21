@@ -114,10 +114,8 @@ export const INVITE_STEP2 = {
   needTeam: "Choose a team.",
   needPosition: "Choose a position.",
   noTeams: "No teams in this season yet.",
-  contactFor: "The invite is for their",
-  contactLabel: (kind: "email" | "phone"): string =>
-    kind === "email" ? "Their email" : "Their phone number",
-  contactHint: "Only admins will see this, when they confirm who accepted.",
+  contactLabel: "Their email address",
+  contactHint: "Only someone who signs in with this email address can accept the invite.",
   /** The screen title when the role can't be found (a stale link). */
   unknownRoleTitle: "Invite staff",
   unknownRole: (what: string): string => `${what} is no longer offered.`,
@@ -238,22 +236,26 @@ export const ACCEPT = {
   /** The header of the acceptance screen: an admin invite keeps 002's words; any other role is just an invitation. */
   title: (role: Pick<RoleFacts, "isAdmin"> | null): string =>
     role?.isAdmin ? "Admin invitation" : "Invitation",
-  waitingTitle: "Waiting for an admin to confirm",
-  /** After Accept, while an admin confirms: what the person is not yet, and whether a second step follows. */
-  waitingBody: (role: RoleFacts | null): string => {
-    const notYet = !role || role.isAdmin ? "an admin" : withArticle(lower(role.label));
-    const second =
-      !role || role.needsMfa ? ", and then you’ll set up your second sign-in step." : ".";
-    return `You’re not ${notYet} yet. You’ll get a notice in Activity once an admin of the organization confirms it’s you${second}`;
-  },
   roleLine: (label: string, place: string, season: string): string =>
     `${label}: ${place} (${season})`,
   /** An org-wide role (007): "Registrar: <description>". */
   roleLineOrg: (label: string, description: string): string => `${label}: ${description}`,
   noSecondStep: "No second sign-in step is needed.",
-  /** An org-wide role that needs the step (007): an admin confirms first, then the person sets it up on this phone. */
+  /** An org-wide role that needs the step (007): the person sets it up on this phone right after Accept (025). */
   orgWideSecondStep:
-    "This role needs a second sign-in step. After an admin confirms you, you'll set it up on this phone.",
+    "This role needs a second sign-in step. You’ll set it up on this phone right after you accept.",
+  /** An admin role that needs the step: set up next, before anything shows. */
+  adminSecondStep:
+    "You set up a second sign-in step next, with Face ID or an authenticator app, before you see anything.",
+  /** The Joined view (025 FR-010): the head place was taken, or the team was archived. `team` is the team's name from the lookup. */
+  joinedAs: (team: string, assistantLabel: string): string =>
+    `You’ve joined ${team} as ${withArticle(lower(assistantLabel))}`,
+  joinedHeadTakenBody: (headLabel: string, assistantLabel: string): string =>
+    `${headLabel} was already taken, so you joined as ${withArticle(lower(assistantLabel))}. Your admins have been told.`,
+  joinedOrg: (org: string): string => `You’ve joined ${org}`,
+  joinedNoTeamBody:
+    "The team you were invited to was archived, so you’re on staff with no team for now. An admin can add you to a team.",
+  continue: "Continue",
   /** The invite's role is already held (US1-7), from its label; the admin role keeps 002's "an admin". */
   alreadyHeld: (label: string): string =>
     `You’re already ${withArticle(lower(label))} of this organization`,
@@ -272,36 +274,29 @@ export const ACCEPT_LEAGUE = {
   alreadyBody: "Nothing changed. You can find it under Manage.",
 } as const;
 
-/** The admin confirm screen (changed). `role` is the invite's role definition, or null while roles load (002's words). */
-export const CONFIRM = {
-  title: (role: Pick<RoleFacts, "label" | "isAdmin"> | null): string =>
-    !role || role.isAdmin ? "Confirm admin" : `Confirm ${lower(role.label)}`,
-  heading: (role: Pick<RoleFacts, "label" | "isAdmin"> | null): string =>
-    !role || role.isAdmin ? "Confirm new admin" : `Confirm new ${lower(role.label)}`,
-  /** The line under the sentence: what happens once the admin confirms. */
-  consequence: (org: string, role: RoleFacts | null): string =>
-    !role || role.isAdmin
-      ? `They become an admin of ${org} once you do${!role || role.needsMfa ? ", and set up their own second sign-in step" : ""}.`
-      : `They join ${org} once you do${role.needsMfa ? ", and set up their own second sign-in step" : ""}.`,
-  willJoin: (name: string, place: string, season: string): string =>
-    `${name} will join as ${place} (${season}).`,
-  noTeam: (team: string, name: string): string =>
-    `${team} was archived. ${name} will join with no team.`,
-  headTaken: (head: string, team: string, positionLabel: string): string =>
-    `${head} is now ${lower(positionLabel)} of ${team}.`,
-  asAssistant: (assistantLabel: string): string => `Confirm as ${lower(assistantLabel)}`,
-  alreadyOnTeam: (name: string, team: string): string => `${name} is already on ${team}.`,
+/** The words both accept screens use when the signed-in address is not the invited one, or the invite has no email (025). */
+export const INVITE_ADDRESS = {
+  wrongTitle: "This invite is for a different email address",
+  wrongBody: (maskedEmail: string): string =>
+    `It was sent to ${maskedEmail}. Sign in with that address to accept it, or ask the person who invited you to send a new invite to the address you use.`,
+  switchAccount: "Sign out and use another email",
+  close: "Close",
+  noEmailTitle: "This invite can’t be used",
+  noEmailBody:
+    "It was made for a phone number. Invites now go to an email address. Ask the person who invited you to send a new one.",
 } as const;
 
 /** Invite step 2 for an org-scoped role (002's form, reached from step 1 or the Admins card). `role` null: 002's words. */
 export const ORG_INVITE = {
   title: (role: Pick<RoleFacts, "label" | "isAdmin"> | null): string =>
     !role || role.isAdmin ? "Invite a co-admin" : INVITE_STEP2.title(role.label),
-  /** After the link is made: when it works until, and whether a second step follows an admin's confirmation. */
+  /** After the link is made: when it works until, who can accept, and whether a second step follows. */
   sent: (name: string, until: string, role: RoleFacts | null): string =>
-    `${name} has been invited. The link works until ${until}. ${
+    `${name} has been invited. The link works until ${until}. Only someone who signs in with that email address can accept it.${
       !role || role.needsMfa
-        ? "They’ll set up a second sign-in step after an admin confirms who they are."
-        : ACCEPT.noSecondStep
+        ? " They’ll set up a second sign-in step after they accept."
+        : ` ${ACCEPT.noSecondStep}`
     }`,
+  /** The line under the form's title (025: nobody confirms). */
+  intro: "Send the invite link yourself, from your own phone.",
 } as const;

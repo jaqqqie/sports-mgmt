@@ -59,16 +59,16 @@ select is(tests.err($$select app.remove_guardian(tests.gship_id('C3','dana'))$$)
   '[SC-004] ... cannot remove household 2''s guardian');
 select is(tests.err($$select app.hand_off_managing(tests.child_id('C3'), tests.gship_id('C3','dana'))$$), 'SM001',
   '[SC-004] ... cannot hand off household 2''s child');
-select is(tests.err($$select app.get_acceptance(tests.invite_id('fay'))$$), 'SM001',
-  '[FR-020] ... cannot read the acceptance (name and email) of Fay''s pending acceptance for C3');
+select is(tests.err($$select app.revoke_invite(tests.invite_id('fay'))$$), 'SM001',
+  '[FR-020, 025] ... cannot revoke household 2''s pending invite for Fay');
 
 select tests.authenticate_as_adult('fay');
-select is(tests.q($$select count(*) from app.child$$), '0', '[FR-018] Fay accepted but sees nothing of C3 until confirmed');
+select is(tests.q($$select count(*) from app.child$$), '0', '[FR-018] Fay holds only a pending invite and sees nothing of C3');
 select tests.authenticate_as_adult('evan');
 select is(tests.q($$select count(*) from app.guardian_invite$$), '0', '[FR-016] Evan holds a pending invite but cannot read invites');
 select tests.authenticate_as_adult('gus');
-select is(tests.q($$select count(*) from app.child$$) || '/' || tests.q($$select count(*) from app.notice$$), '0/3',
-  '[FR-025, US3-2] Gus sees nothing of C1 except his own three notices');
+select is(tests.q($$select count(*) from app.child$$) || '/' || tests.q($$select count(*) from app.notice$$), '0/2',
+  '[FR-025, US3-2] Gus sees nothing of C1 except his own two notices');
 select is(tests.q($$select count(*) from app.notice where kind = 'guardian_removed' and audience = 'subject'
                       and params ->> 'actorName' = 'Alice Adams' and params ->> 'childFirstName' = 'C1'$$), '1',
   '[FR-025] the removal notice names who removed him and keeps the child name snapshot, readable after access ended');

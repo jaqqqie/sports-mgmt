@@ -14,7 +14,7 @@ export function familyEvents(
   return request("GET", `/v1/family/events?${q.toString()}`, { response: FamilyEventsResponse });
 }
 
-/** What waits on the signed-in adult (`GET /v1/family/needs-you`, 016 contracts): acceptances to confirm, then open sign-ups. */
+/** What waits on the signed-in adult (`GET /v1/family/needs-you`, 016 contracts): open sign-ups. */
 export function needsYou(): Promise<NeedsYouResponse> {
   return request("GET", "/v1/family/needs-you", { response: NeedsYouResponse });
 }

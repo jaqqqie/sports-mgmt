@@ -312,7 +312,7 @@ describe("[US4-3, FR-012, R4] Remove as <role>", () => {
       "gone",
     );
     expect(await orgAuditCount(w, o), "a repeat writes no second entry").toBe(entries);
-  });
+  }, 30_000); // builds its own office world; timed out at 15 s in two full runs (024, 025) and passes alone
 });
 
 describe("[US4-4, FR-013, R5] Remove from staff", () => {
@@ -431,7 +431,7 @@ describe("[US4-4, FR-013, R5] Remove from staff", () => {
     });
     expectError(stale, 409, "edit_conflict");
     expect(conflictBody(stale.body)?.changedBy).toMatchObject({
-      name: fullName(marcus),
+      name: fullName(sw.priya.actor), // Priya accepted the treasurer role herself (025)
       isMe: false,
     });
     expect(typeof conflictBody(stale.body)?.changedAt).toBe("string");

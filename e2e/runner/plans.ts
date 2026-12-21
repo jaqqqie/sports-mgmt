@@ -108,8 +108,9 @@ export async function bob(c: Ctx, key: string): Promise<Persona> {
 export const fresh = (c: Ctx, key = "EMAIL") => {
   c.env[key] = c.h.email("fresh");
 };
-export async function pendingInvite(c: Ctx): Promise<void> {
-  const inv = await c.h.invite(c.s.alice, c.s.child.id);
+/** Alice invites `email` (025: only the person who signs in with that address can accept, so pass the accepter's own). */
+export async function pendingInvite(c: Ctx, email: string): Promise<void> {
+  const inv = await c.h.invite(c.s.alice, c.s.child.id, { email });
   c.s.invite = inv;
   c.env.INVITE_URL = inv.url;
 }

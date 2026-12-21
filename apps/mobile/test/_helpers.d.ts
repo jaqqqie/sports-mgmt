@@ -14,7 +14,6 @@
  * `renderApp` installs the fake API underneath it, so a test only sees HTTP-shaped calls.
  */
 import type {
-  AcceptanceResponse,
   ActivityItem,
   ApiErrorCode,
   ChildDetail,
@@ -74,9 +73,9 @@ export interface FakeWorld {
   notices: NoticeItem[];
   /** `POST /v1/invites/lookup` by raw token. Unlisted tokens answer `{ state: "invalid" }`. */
   lookups: Record<string, LookupResponse>;
-  /** `GET /v1/invites/{id}/acceptance`, by invite id. */
-  acceptances: Record<string, AcceptanceResponse>;
-  /** 002: orgs the caller administers, org activity, admin-invite lookups and acceptances (`fake-api/admin.ts`). */
+  /** The child `POST /v1/invites/accept` answers for a `valid` token (025; default: the first child, else a fixed id). */
+  acceptChildId?: string;
+  /** 002: orgs the caller administers, org activity and admin-invite lookups (`fake-api/admin.ts`). */
   admin?: AdminWorld;
   /** 002: the caller's MFA state (`fake-api/mfa.ts`). */
   mfa?: MfaWorld;

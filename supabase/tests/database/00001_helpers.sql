@@ -14,8 +14,8 @@
 --                        Bob Brown    guardian of C1 only (father), NOT of the sibling C2
 --                        Gus Green    was added to C1, then removed by Alice (status 'removed')
 --   Household 2          Dana Davis   managing guardian of C3
---                        Evan Evans   holds a PENDING invite for C3 (phone contact)
---                        Fay Foster   ACCEPTED an invite for C3: awaiting confirmation (no access)
+--                        Evan Evans   holds a PENDING invite for C3 (evan@pgtap.example.test)
+--                        Fay Foster   holds a PENDING invite for C3 too (025: no waiting acceptances; no access)
 --   Outsiders            Olga Owens   profile, no children
 --                        Nina Nash    auth user + live session, NO profile
 --                        anon         role only
@@ -40,7 +40,7 @@
 --   dana   (001 guardian of C3) also admin O2 (operator invite), passkey, fresh
 --   jon    admin O2 (co-admin, confirmed by dana), NO factor
 --   kim    admin O1 (confirmed by hal), enrolled with a fresh check, then removed by hal (factor + check remain)
---   lee    pending co-admin invite for O1 (phone contact)       mia   accepted an O1 invite: awaiting confirmation
+--   lee    pending co-admin invite for O1                       mia   pending co-admin invite for O1 (025: no waiting acceptances)
 --   olga   (001) outsider with no role
 -- Extra personas for tests.act_as: 'hal_stale', 'hal_nocheck' (hal's other sessions), 'sm_operator' (database role).
 
@@ -556,9 +556,10 @@ begin
   perform app.create_adult_profile(p_first, p_last, p_phone, 'age18.v1');
 end $$;
 
--- p_managing makes a pending invite (invitee_name = p_label, contact an example.test address).
+-- p_managing makes a pending invite (invitee_name = p_label; contact p_email, else p_label || '@pgtap.example.test',
+-- the address tests.make_user(p_label) gives that persona, so the default accepter matches (025).
 create or replace function tests.make_invite(p_child_first text, p_managing text, p_label text,
-                                             p_rel text default 'other', p_kind text default 'email')
+                                             p_rel text default 'other', p_kind text default 'email', p_email text default null)
 returns uuid
 language plpgsql as $$
 declare v_id uuid;
@@ -567,23 +568,21 @@ begin
   v_id := app.create_invite(
     tests.child_id(p_child_first), p_label, p_rel::app.relationship, p_kind::app.contact_kind,
     case when p_kind = 'phone' then '+1415555' || lpad((abs(hashtext(p_label)) % 10000)::text, 4, '0')
-         else p_label || '@invite.example.test' end,
+         else coalesce(p_email, p_label || '@pgtap.example.test') end,
     tests.token_hash(p_label));
   return v_id;
 end $$;
 
--- invite -> accept (as p_who) -> confirm (as p_managing). Returns the invite id.
+-- invite -> accept (as p_who, access at once; 025). Returns the invite id.
 create or replace function tests.add_guardian(p_child_first text, p_managing text, p_who text,
                                               p_rel text default 'parent', p_label text default null)
 returns uuid
 language plpgsql as $$
 declare v_label text := coalesce(p_label, p_who); v_inv uuid;
 begin
-  v_inv := tests.make_invite(p_child_first, p_managing, v_label, p_rel);
+  v_inv := tests.make_invite(p_child_first, p_managing, v_label, p_rel, 'email', p_who || '@pgtap.example.test');
   perform tests.authenticate_as_adult(p_who);
   perform app.accept_invite(tests.token_hash(v_label));
-  perform tests.authenticate_as_adult(p_managing);
-  perform app.confirm_acceptance(v_inv);
   return v_inv;
 end $$;
 
@@ -621,10 +620,8 @@ begin
   -- Household 2
   perform tests.authenticate_as_adult('dana');
   perform app.create_child('C3', 'Beta', null, v_dob3, 'mother'::app.relationship);
-  perform tests.make_invite('C3', 'dana', 'evan', 'father', 'phone');   -- stays pending
-  perform tests.make_invite('C3', 'dana', 'fay', 'mother');
-  perform tests.authenticate_as_adult('fay');
-  perform app.accept_invite(tests.token_hash('fay'));                  -- awaiting confirmation
+  perform tests.make_invite('C3', 'dana', 'evan', 'father');           -- stays pending
+  perform tests.make_invite('C3', 'dana', 'fay', 'mother');            -- stays pending (025: no waiting acceptances)
 
   -- Alice's second session, signed out (the revoked-session persona)
   perform tests.authenticate_as_adult('alice', 'revoked');
@@ -711,19 +708,19 @@ begin
 end $$;
 
 -- Operator-made invite (run as the owner, role 'none', which ops.* accepts as the operator; data-model §6.4).
-create or replace function tests.op_invite(p_org text, p_label text, p_kind text default 'email') returns uuid
+create or replace function tests.op_invite(p_org text, p_label text, p_kind text default 'email', p_email text default null) returns uuid
 language plpgsql as $$
 begin
   perform tests.become_owner();
   return ops.create_admin_invite(
     tests.org_id(p_org), p_label, p_kind::app.contact_kind,
     case when p_kind = 'phone' then '+1415556' || lpad((abs(hashtext(p_label)) % 10000)::text, 4, '0')
-         else p_label || '@invite.example.test' end,
+         else coalesce(p_email, p_label || '@pgtap.example.test') end,
     tests.admin_token(p_label));
 end $$;
 
 -- Co-admin invite made by the admin p_by.
-create or replace function tests.make_admin_invite(p_org text, p_by text, p_label text, p_kind text default 'email') returns uuid
+create or replace function tests.make_admin_invite(p_org text, p_by text, p_label text, p_kind text default 'email', p_email text default null) returns uuid
 language plpgsql as $$
 declare v_id uuid;
 begin
@@ -732,7 +729,7 @@ begin
   select r.invite_id into v_id from app.create_admin_invite(
     tests.org_id(p_org), null::uuid, p_label, p_kind::app.contact_kind,
     case when p_kind = 'phone' then '+1415556' || lpad((abs(hashtext(p_label)) % 10000)::text, 4, '0')
-         else p_label || '@invite.example.test' end,
+         else coalesce(p_email, p_label || '@pgtap.example.test') end,
     tests.admin_token(p_label)) r;
   return v_id;
 end $$;
@@ -742,23 +739,21 @@ create or replace function tests.add_first_admin(p_org text, p_who text, p_label
 language plpgsql as $$
 declare v_label text := coalesce(p_label, p_who);
 begin
-  perform tests.op_invite(p_org, v_label);
+  perform tests.op_invite(p_org, v_label, 'email', p_who || '@pgtap.example.test');
   perform tests.authenticate_as_adult(p_who);
   perform app.accept_admin_invite(tests.admin_token(v_label));
   perform tests.become_owner();
   return tests.membership_id(p_who, p_org);
 end $$;
 
--- co-admin invite by p_by -> accept (p_who) -> confirm (p_by). Returns the membership id.
+-- co-admin invite by p_by -> accept (p_who, an admin at once; 025). Returns the membership id.
 create or replace function tests.add_admin(p_org text, p_by text, p_who text, p_label text default null) returns uuid
 language plpgsql as $$
 declare v_label text := coalesce(p_label, p_who); v_inv uuid;
 begin
-  v_inv := tests.make_admin_invite(p_org, p_by, v_label);
+  v_inv := tests.make_admin_invite(p_org, p_by, v_label, 'email', p_who || '@pgtap.example.test');
   perform tests.authenticate_as_adult(p_who);
   perform app.accept_admin_invite(tests.admin_token(v_label));
-  perform tests.authenticate_as_adult(p_by);
-  perform app.confirm_admin_acceptance(v_inv);
   perform tests.become_owner();
   return tests.membership_id(p_who, p_org);
 end $$;
@@ -874,11 +869,9 @@ begin
   perform tests.authenticate_as_adult('hal');
   perform app.remove_admin(tests.membership_id('kim', 'Chargers'));
 
-  -- lee: pending invite (phone contact); mia: accepted, awaiting confirmation
-  perform tests.make_admin_invite('Chargers', 'hal', 'lee', 'phone');
+  -- lee, mia: pending invites (025: nobody waits for a confirmation any more)
+  perform tests.make_admin_invite('Chargers', 'hal', 'lee');
   perform tests.make_admin_invite('Chargers', 'hal', 'mia');
-  perform tests.authenticate_as_adult('mia');
-  perform app.accept_admin_invite(tests.admin_token('mia'));
 
   perform tests.become_owner();
   perform tests.mark();
@@ -997,29 +990,27 @@ end $$;
 -- Staff invite made by the admin p_by (fresh `main` session). p_team null for org roles. Returns the invite id (client-chosen, deterministic).
 -- The invitee_name is p_label; the raw token never appears: tests.admin_token(p_label) is what the API would store.
 create or replace function tests.make_staff_invite(p_org text, p_by text, p_label text, p_role text, p_team uuid, p_position text default null,
-                                                   p_kind text default 'email') returns uuid
+                                                   p_kind text default 'email', p_email text default null) returns uuid
 language plpgsql as $$
 declare v_id uuid := tests.uid('staff-invite:' || p_label);
 begin
   perform tests.authenticate_as_adult(p_by);
   perform app.create_admin_invite(tests.org_id(p_org), v_id, p_label, p_kind::app.contact_kind,
     case when p_kind = 'phone' then '+1415556' || lpad((abs(hashtext(p_label)) % 10000)::text, 4, '0')
-         else 'i' || md5(p_label) || '@invite.example.test' end,
+         else coalesce(p_email, lower(replace(p_label, ' ', '.')) || '@pgtap.example.test') end,
     tests.admin_token(p_label), p_role, p_team, p_position::app.team_position);
   return v_id;
 end $$;
 
--- invite -> accept (p_who) -> confirm (p_by). Returns the invite id.
+-- invite -> accept (p_who; joins at once, 025). Returns the invite id.
 create or replace function tests.add_staff(p_org text, p_by text, p_who text, p_role text, p_team uuid, p_position text default null,
                                            p_label text default null) returns uuid
 language plpgsql as $$
 declare v_label text := coalesce(p_label, p_who); v_inv uuid;
 begin
-  v_inv := tests.make_staff_invite(p_org, p_by, v_label, p_role, p_team, p_position);
+  v_inv := tests.make_staff_invite(p_org, p_by, v_label, p_role, p_team, p_position, 'email', p_who || '@pgtap.example.test');
   perform tests.authenticate_as_adult(p_who);
   perform app.accept_admin_invite(tests.admin_token(v_label));
-  perform tests.authenticate_as_adult(p_by);
-  perform app.confirm_admin_acceptance(v_inv);
   perform tests.become_owner();
   return v_inv;
 end $$;
@@ -1062,7 +1053,7 @@ begin
                            tests.uid('ida'), 'coach', 'assistant');
 
   -- Ashley Moore: no account, pending invite as assistant on 3rd-4th Gold
-  perform tests.make_staff_invite('Chargers', 'hal', 'Ashley Moore', 'coach', tests.team_id('Chargers', 'Fall 2027', '3rd–4th Gold'), 'assistant', 'phone');
+  perform tests.make_staff_invite('Chargers', 'hal', 'Ashley Moore', 'coach', tests.team_id('Chargers', 'Fall 2027', '3rd–4th Gold'), 'assistant');
 
   perform tests.become_owner();
   perform tests.mark();
@@ -1134,7 +1125,7 @@ begin
   -- Tom's second step is set up (one factor serves every org); Priya has not set hers up
   perform tests.enroll_mfa('tom');
 
-  perform tests.make_staff_invite('Chargers', 'hal', 'Jordan Ellis', 'registrar', null, null, 'phone');
+  perform tests.make_staff_invite('Chargers', 'hal', 'Jordan Ellis', 'registrar', null, null);
 
   perform tests.become_owner();
   perform tests.mark();
@@ -1195,14 +1186,15 @@ begin
 end $$;
 
 -- Operator-made league invite (run as the owner, role 'none', which ops.* accepts as the operator). Returns the invite id.
-create or replace function tests.op_league_invite(p_league text, p_label text, p_name text default null, p_kind text default 'email') returns uuid
+create or replace function tests.op_league_invite(p_league text, p_label text, p_name text default null, p_kind text default 'email',
+                                                   p_email text default null) returns uuid
 language plpgsql as $$
 begin
   perform tests.become_owner();
   return ops.create_league_admin_invite(
     tests.league_id(p_league), coalesce(p_name, p_label), p_kind::app.contact_kind,
     case when p_kind = 'phone' then '+1415557' || lpad((abs(hashtext(p_label)) % 10000)::text, 4, '0')
-         else lower(replace(p_label, ' ', '.')) || '@invite.example.test' end,
+         else coalesce(p_email, lower(replace(p_label, ' ', '.')) || '@pgtap.example.test') end,
     tests.league_admin_token(p_label));
 end $$;
 
@@ -1211,7 +1203,7 @@ create or replace function tests.add_league_admin(p_league text, p_who text, p_l
 language plpgsql as $$
 declare v_label text := coalesce(p_label, p_who);
 begin
-  perform tests.op_league_invite(p_league, v_label, coalesce(p_name, v_label));
+  perform tests.op_league_invite(p_league, v_label, coalesce(p_name, v_label), 'email', p_who || '@pgtap.example.test');
   perform tests.authenticate_as_adult(p_who);
   perform app.accept_league_invite(tests.league_admin_token(v_label));
   perform tests.become_owner();
@@ -2384,6 +2376,390 @@ end $$;
 
 -- ===== END 013 helpers (PART A) =====
 
+-- ===== BEGIN 025 helpers (invites bound to the sign-in address) =====
+-- helpers.sql  (025 T001): fixture helpers for 109_invite_accept_direct.sql and 110_close_waiting_acceptances.sql.
+--
+-- LANE A: paste this whole file at the end of supabase/tests/database/00001_helpers.sql (before the Part 2 checks of the file, with the other
+-- "===== BEGIN ... helpers =====" blocks), then move 109 and 110 into supabase/tests/database/.
+--
+-- Everything here is NEW and has its own names, so it does not depend on how you change the existing helpers
+-- (make_invite, make_admin_invite, op_invite, make_staff_invite, add_*): it calls app.* / ops.* directly with an explicit address.
+-- It does use these existing helpers, unchanged: tests.make_user, _ensure_session, profile, authenticate_as_adult, act_as,
+-- become_owner, token_hash, admin_token, league_admin_token, org_id, league_id, uid, add_first_admin (operator invite -> accept; the
+-- accepting persona's address must equal the invited one, which your new default (p_who || '@pgtap.example.test') gives),
+-- enroll_mfa, pass_mfa, mark, new_notices, new_admin_notices, q, q_as, qrows, srt, err, err_as, audit_delta_as, audit_total.
+--
+-- Addresses: every persona's sign-in address is the one tests.make_user gives it: <who>@pgtap.example.test.
+-- The world (tests.seed_invites_025) is built only through the public commands, except where a limit fixture has to be written directly.
+
+-- ---------------------------------------------------------------------------------------------------------
+-- Small utilities
+-- ---------------------------------------------------------------------------------------------------------
+-- The masked form data-model 025 R3 describes, built here WITHOUT app.mask_email so the test and the code do not share a rule:
+-- first character, three U+2022 bullets, '@', the domain.
+create or replace function tests.masked025(p_first text, p_domain text) returns text
+language sql immutable as $$ select p_first || repeat(chr(8226), 3) || '@' || p_domain $$;
+
+-- Change the sign-in address (and whether it is confirmed) of a test persona. Owner-side.
+create or replace function tests.set_email(p_who text, p_email text, p_confirmed boolean default true) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform tests.make_user(p_who);
+  update auth.users
+     set email = p_email,
+         email_confirmed_at = case when p_confirmed then coalesce(email_confirmed_at, now()) else null end
+   where id = tests.uid(p_who);
+end $$;
+
+-- The one active child of p_who with this first name (several children may share a first name: p_who tells them apart).
+create or replace function tests.child_of(p_who text, p_first text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select c.id into v
+    from app.child c join app.guardianship g on g.child_id = c.id
+   where g.adult_id = tests.uid(p_who) and g.status = 'active' and c.first_name = p_first
+   order by c.created_at, c.id limit 1;
+  return v;
+end $$;
+
+-- The newest audit entry of an action, one expression over alias e (text, or 'ERROR:<sqlstate>' / '<null>').
+create or replace function tests.last_entry(p_action text, p_expr text) returns text
+language sql as $$
+  select tests.q(format('select (%s)::text from (select * from audit.entry where action = %L order by id desc limit 1) e', p_expr, p_action))
+$$;
+
+-- ---------------------------------------------------------------------------------------------------------
+-- Invite makers with an explicit address. The label is the invitee name and the token label (as the older makers).
+-- ---------------------------------------------------------------------------------------------------------
+-- Guardian invite for child p_child_first (a child of p_managing) to p_email. Returns the invite id.
+create or replace function tests.invite_to(p_child_first text, p_managing text, p_label text, p_email text, p_rel text default 'other') returns uuid
+language plpgsql as $$
+declare v_id uuid;
+begin
+  perform tests.authenticate_as_adult(p_managing);
+  v_id := app.create_invite(tests.child_of(p_managing, p_child_first), p_label, p_rel::app.relationship,
+                            'email'::app.contact_kind, p_email, tests.token_hash(p_label));
+  perform tests.become_owner();   -- the caller goes on reading as the owner
+  return v_id;
+end $$;
+
+-- Org invite made by the admin p_by. p_role null = the default (org admin); p_team null for org roles. Returns the invite id
+-- (client-chosen, deterministic). Token: tests.admin_token(p_label).
+create or replace function tests.admin_invite_to(p_org text, p_by text, p_label text, p_email text, p_role text default null,
+                                                 p_team uuid default null, p_position text default null) returns uuid
+language plpgsql as $$
+declare v_id uuid := tests.uid('inv025:' || p_label);
+begin
+  perform tests.authenticate_as_adult(p_by);
+  perform app.create_admin_invite(tests.org_id(p_org), v_id, p_label, 'email'::app.contact_kind, p_email,
+                                  tests.admin_token(p_label), p_role, p_team, p_position::app.team_position);
+  perform tests.become_owner();   -- the caller goes on reading as the owner
+  return v_id;
+end $$;
+
+-- Operator-made first-admin invite (run as the owner, role 'none', which ops.* accepts as the operator). Token: admin_token(p_label).
+create or replace function tests.op_invite_to(p_org text, p_label text, p_email text) returns uuid
+language plpgsql as $$
+begin
+  perform tests.become_owner();
+  return ops.create_admin_invite(tests.org_id(p_org), p_label, 'email'::app.contact_kind, p_email, tests.admin_token(p_label));
+end $$;
+
+-- Operator-made league admin invite. Token: league_admin_token(p_label).
+create or replace function tests.op_league_invite_to(p_league text, p_label text, p_email text, p_name text default null) returns uuid
+language plpgsql as $$
+begin
+  perform tests.become_owner();
+  return ops.create_league_admin_invite(tests.league_id(p_league), coalesce(p_name, p_label), 'email'::app.contact_kind, p_email,
+                                        tests.league_admin_token(p_label));
+end $$;
+
+-- Turn an existing invite into a LEGACY phone invite (what staging holds from before 025: FR-006). p_family: 'guardian' | 'org' | 'league'.
+-- The email-only check that 025 puts on the contact tables (NOT VALID, so old rows stay) rejects the new value, so it is dropped for
+-- this one write and put back. Everything runs in the caller's (rolled-back) test transaction. Leaves the owner role.
+create or replace function tests.to_phone_contact(p_family text, p_invite uuid) returns void
+language plpgsql as $$
+declare v_phone text := '+14155558' || lpad((abs(hashtext(p_invite::text)) % 1000)::text, 3, '0');
+begin
+  perform tests.become_owner();
+  execute 'set constraints all immediate';   -- ALTER TABLE refuses a table with pending deferred trigger events
+  if p_family = 'guardian' then
+    alter table app.guardian_invite_contact drop constraint if exists guardian_invite_contact_email_only;
+    update app.guardian_invite_contact set contact_kind = 'phone', contact_value = v_phone where invite_id = p_invite;
+    alter table app.guardian_invite_contact add constraint guardian_invite_contact_email_only check (contact_kind = 'email') not valid;
+  elsif p_family = 'org' then
+    alter table app.admin_invite_contact drop constraint if exists admin_invite_contact_email_only;
+    update app.admin_invite_contact set contact_kind = 'phone', contact_value = v_phone where invite_id = p_invite;
+    alter table app.admin_invite_contact add constraint admin_invite_contact_email_only check (contact_kind = 'email') not valid;
+  else
+    alter table app.league_invite_contact drop constraint if exists league_invite_contact_email_only;
+    update app.league_invite_contact set contact_kind = 'phone', contact_value = v_phone where invite_id = p_invite;
+    alter table app.league_invite_contact add constraint league_invite_contact_email_only check (contact_kind = 'email') not valid;
+  end if;
+  execute 'set constraints all deferred';
+end $$;
+
+-- Plant an acceptance that is WAITING (status awaiting_confirmation, what 001/002/006/007 left on staging), with the transition trigger off,
+-- as tests.plant69 plants a head. p_days: how many days from now the acceptance lapses (negative: it already lapsed, so it reads 'expired').
+-- p_family: 'guardian' | 'org'. Leaves the owner role.
+create or replace function tests.plant_waiting(p_family text, p_invite uuid, p_accepter text, p_days int default 7) returns void
+language plpgsql as $$
+begin
+  perform tests.become_owner();
+  execute 'set constraints all immediate';
+  if p_family = 'guardian' then
+    alter table app.guardian_invite disable trigger user;
+    update app.guardian_invite
+       set status = 'awaiting_confirmation', accepted_by_adult_id = tests.uid(p_accepter), accepted_at = now() - interval '1 day',
+           acceptance_expires_at = now() + make_interval(days => p_days)
+     where id = p_invite;
+    alter table app.guardian_invite enable trigger user;
+  else
+    alter table app.admin_invite disable trigger user;
+    update app.admin_invite
+       set status = 'awaiting_confirmation', accepted_by_adult_id = tests.uid(p_accepter), accepted_at = now() - interval '1 day',
+           acceptance_expires_at = now() + make_interval(days => p_days)
+     where id = p_invite;
+    alter table app.admin_invite enable trigger user;
+  end if;
+  execute 'set constraints all deferred';
+end $$;
+
+-- Plant a HEAD assignment of p_team held by p_who (a bare or full adult), bypassing the triggers (a pending head invite on the team
+-- would otherwise refuse it), as tests.plant69 does. Needs the 025 world. Leaves the owner role.
+create or replace function tests.plant_head(p_org text, p_team uuid, p_who text) returns void
+language plpgsql as $$
+begin
+  perform tests.become_owner();
+  execute 'set constraints all immediate';
+  alter table app.team_assignment disable trigger user;
+  insert into app.membership (organization_id, adult_id, role)
+    select tests.org_id(p_org), tests.uid(p_who), 'coach'
+     where not exists (select 1 from app.membership m where m.adult_id = tests.uid(p_who) and m.organization_id = tests.org_id(p_org)
+                          and m.role = 'coach' and m.status = 'active');
+  insert into app.team_assignment (organization_id, team_id, membership_id, adult_id, role_key, position, created_by_adult_id, updated_by_adult_id)
+    select m.organization_id, p_team, m.id, m.adult_id, m.role, 'head'::app.team_position, tests.uid('ana'), tests.uid('ana')
+      from app.membership m
+     where m.adult_id = tests.uid(p_who) and m.organization_id = tests.org_id(p_org) and m.role = 'coach' and m.status = 'active';
+  alter table app.team_assignment enable trigger user;
+  execute 'set constraints all deferred';
+end $$;
+
+-- ---------------------------------------------------------------------------------------------------------
+-- Looking, accepting, declining as a persona
+-- ---------------------------------------------------------------------------------------------------------
+-- The lookup row as jsonb with the null columns dropped, so a test can say "this and nothing else".
+-- p_family: 'guardian' | 'org' | 'league'. Never raises: a failure is {"error": "<sqlstate>"}; no row is {"error": "no_row"}.
+create or replace function tests.lookup_json(p_persona text, p_family text, p_label text) returns jsonb
+language plpgsql as $$
+declare v jsonb;
+begin
+  begin
+    perform tests.act_as(p_persona);
+    if p_family = 'guardian' then
+      select jsonb_strip_nulls(to_jsonb(l)) into v from app.lookup_invite(tests.token_hash(p_label)) l;
+    elsif p_family = 'org' then
+      select jsonb_strip_nulls(to_jsonb(l)) into v from app.lookup_admin_invite(tests.admin_token(p_label)) l;
+    else
+      select jsonb_strip_nulls(to_jsonb(l)) into v from app.lookup_league_invite(tests.league_admin_token(p_label)) l;
+    end if;
+  exception when others then
+    v := jsonb_build_object('error', sqlstate);
+  end;
+  perform tests.become_owner();
+  return coalesce(v, jsonb_build_object('error', 'no_row'));
+end $$;
+
+-- Just the state ('valid', 'wrong_address', ...), or 'ERROR:<sqlstate>'.
+create or replace function tests.lookup_state(p_persona text, p_family text, p_label text) returns text
+language sql as $$
+  select coalesce(j ->> 'state', 'ERROR:' || (j ->> 'error')) from (select tests.lookup_json(p_persona, p_family, p_label) j) x
+$$;
+
+-- The SQL of an accept / decline for a label (use with tests.err_as, tests.q_as, tests.audit_delta_as).
+create or replace function tests.accept_sql(p_family text, p_label text) returns text
+language sql immutable as $$
+  select case p_family
+    when 'guardian' then format('select * from app.accept_invite(tests.token_hash(%L))', p_label)
+    when 'org' then format('select * from app.accept_admin_invite(tests.admin_token(%L))', p_label)
+    else format('select app.accept_league_invite(tests.league_admin_token(%L))', p_label)
+  end
+$$;
+
+create or replace function tests.decline_sql(p_family text, p_label text) returns text
+language sql immutable as $$
+  select case p_family
+    when 'guardian' then format('select app.decline_invite(tests.token_hash(%L))', p_label)
+    when 'org' then format('select app.decline_admin_invite(tests.admin_token(%L))', p_label)
+    else format('select app.decline_league_invite(tests.league_admin_token(%L))', p_label)
+  end
+$$;
+
+-- Status of an invite by label, any family ('<null>' when there is none).
+create or replace function tests.invite_status_of(p_family text, p_label text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v text;
+begin
+  if p_family = 'guardian' then
+    select status::text into v from app.guardian_invite where token_hash = tests.token_hash(p_label);
+  elsif p_family = 'org' then
+    select status::text into v from app.admin_invite where token_hash = tests.admin_token(p_label);
+  else
+    select status::text into v from app.league_invite where token_hash = tests.league_admin_token(p_label);
+  end if;
+  return coalesce(v, '<null>');
+end $$;
+
+-- ---------------------------------------------------------------------------------------------------------
+-- The 025 world
+-- ---------------------------------------------------------------------------------------------------------
+-- Personas (profile 'Xxx Test', address <name>@pgtap.example.test):
+--   guardians   gwen (managing guardian of Kit, Lim and Dup), nell (guardian of Kit; joined by the new path), stan (stranger: managing guardian
+--               of Sol, so "has a child elsewhere"), gran dot unc rue phil dupe lm1..lm7 ola fay gus (invitees), noprof (a sign-in, no profile)
+--               dupe is the managing guardian of her own child Dup (same first name, last name and birth date as gwen's Dup: US1-AS6)
+--   orgs        League 025 {Lions 025, Tigers 025, Hawks 025, Limits 025}, League 025b {} (a second tenant of leagues)
+--               Lions 025: admins ana (operator invite) and cal (invited by ana, accepted); season Fall 025 (D1: teams Alpha Bravo Charlie Delta Echo),
+--                 season Old 025 (OD: team Relic); Delta already holds 5 assistants (z1..z5); role ret025 (team scope, not yet retired)
+--               Tigers 025: admin ben.   Hawks 025: no admin (operator first-admin invites).
+--               Limits 025: admin lim, plus 99 coach memberships (x1..x99) and 8 more org admins (y1..y8), written directly.
+--   other       co1 co2 reg1 c1 c1b c2 c3 c3b c6 c7 ph1 rg100 ad10 op1 op2 op3 hk lea lea2 lea3 lp cora adel rex tess (invitees; profile only)
+--               hd (holds Bravo's head place when a test plants it), z1..z5 x1..x99 y1..y8 (bare adults: an adult row, no profile, no session)
+-- Notices and outbox rows made by building the world are marked seen (tests.mark()), so tests.new_notices() starts empty.
+create or replace function tests.seed_invites_025() returns void
+language plpgsql as $$
+declare
+  w text; gi int := 0; v_l uuid; v_org uuid; v_dob date := current_date - 3000;
+  v_names text[] := array['gwen','nell','stan','gran','dot','unc','rue','phil','dupe','lm1','lm2','lm3','lm4','lm5','lm6','lm7','ola','fay','gus',
+                          'ana','cal','ben','co1','co2','reg1','c1','c1b','c2','c3','c3b','c6','c7','ph1','rg100','ad10','op1','op2','op3','hk',
+                          'lea','lea2','lea3','lp','cora','adel','rex','tess','lim'];
+begin
+  perform tests.become_owner();
+  foreach w in array v_names loop
+    gi := gi + 1;
+    perform tests.make_user(w);
+    perform tests._ensure_session(w, 'main');
+    perform tests.profile(w, initcap(w), 'Test', '+14155559' || lpad(gi::text, 3, '0'));
+  end loop;
+  perform tests.become_owner();
+  perform tests.make_user('noprof');
+  perform tests._ensure_session('noprof', 'main');
+  perform tests.set_email('unc', 'unc@pgtap.example.test', false);   -- signed in, but the address was never confirmed
+
+  -- bare adults (an adult row only): they fill the limits and hold places
+  for gi in 1..99 loop perform tests.make_user('x' || gi); end loop;
+  for gi in 1..8 loop perform tests.make_user('y' || gi); end loop;
+  for gi in 1..5 loop perform tests.make_user('z' || gi); end loop;
+  perform tests.make_user('hd');
+  insert into app.adult (id, first_name, last_name)
+    select tests.uid(p || g), 'Bare', p || g
+      from (values ('x', 99), ('y', 8), ('z', 5)) v(p, n), generate_series(1, 99) g
+     where g <= n;
+  insert into app.adult (id, first_name, last_name) values (tests.uid('hd'), 'Bare', 'hd');
+
+  -- guardians' children
+  perform tests.authenticate_as_adult('gwen');
+  perform app.create_child('Kit', 'Kane', null, v_dob, 'mother'::app.relationship);
+  perform app.create_child('Lim', 'Kane', null, v_dob, 'mother'::app.relationship);
+  perform app.create_child('Dup', 'Twin', null, v_dob, 'mother'::app.relationship);
+  perform tests.authenticate_as_adult('dupe');
+  perform app.create_child('Dup', 'Twin', null, v_dob, 'mother'::app.relationship);
+  perform tests.authenticate_as_adult('stan');
+  perform app.create_child('Sol', 'Soto', null, v_dob, 'father'::app.relationship);
+  -- nell joins Kit through the new path
+  perform tests.invite_to('Kit', 'gwen', 'nell', 'nell@pgtap.example.test', 'father');
+  perform tests.authenticate_as_adult('nell');
+  perform app.accept_invite(tests.token_hash('nell'));
+
+  -- leagues, orgs and their first admins (operator invite -> accept by the invited address)
+  perform tests.become_owner();
+  v_l := ops.create_league('League 025');
+  perform ops.create_league('League 025b');
+  perform ops.create_org(v_l, 'Lions 025');
+  perform ops.create_org(v_l, 'Tigers 025');
+  perform ops.create_org(v_l, 'Hawks 025');
+  perform ops.create_org(v_l, 'Limits 025');
+  perform tests.add_first_admin('Lions 025', 'ana');
+  perform tests.add_first_admin('Tigers 025', 'ben');
+  perform tests.add_first_admin('Limits 025', 'lim');
+  foreach w in array array['ana', 'ben', 'lim'] loop
+    perform tests.enroll_mfa(w);
+    perform tests.pass_mfa(w);
+  end loop;
+  -- cal: second admin of Lions 025, invited by ana
+  perform tests.admin_invite_to('Lions 025', 'ana', 'cal', 'cal@pgtap.example.test');
+  perform tests.authenticate_as_adult('cal');
+  perform app.accept_admin_invite(tests.admin_token('cal'));
+
+  -- a team-scoped role that has no positions, retired later by the tests that need it
+  perform tests.become_owner();
+  perform ops.define_role('ret025', 'Retired 025', 'Retired 025', 'Retired later', false, 'team'::app.role_scope, true, null, null, 43::smallint,
+    array['own_teams.read']::app.permission_key[]);
+
+  -- Lions 025: two seasons (two periods), teams
+  perform tests.authenticate_as_adult('ana');
+  v_org := tests.org_id('Lions 025');
+  perform app.create_season(v_org, tests.uid('i25:season'), 'Fall 025', 'tackle_football'::app.sport, date '2027-08-03', date '2027-11-14', date '2027-09-01', null::uuid);
+  perform app.add_division(v_org, tests.uid('i25:season'), tests.uid('i25:div'), 'D1', 'grade'::app.division_basis, 0, 2, null);
+  perform app.create_season(v_org, tests.uid('i25:old'), 'Old 025', 'tackle_football'::app.sport, date '2026-08-03', date '2026-11-14', date '2026-09-01', null::uuid);
+  perform app.add_division(v_org, tests.uid('i25:old'), tests.uid('i25:odiv'), 'OD', 'grade'::app.division_basis, 0, 2, null);
+  foreach w in array array['alpha', 'bravo', 'charlie', 'delta', 'echo'] loop
+    perform app.add_team(v_org, tests.uid('i25:div'), tests.uid('i25:team:' || w), initcap(w));
+  end loop;
+  perform app.add_team(v_org, tests.uid('i25:odiv'), tests.uid('i25:team:relic'), 'Relic');
+
+  -- Delta: five assistants already (the 6-per-role limit is at 5 + the invite under test)
+  perform tests.become_owner();
+  insert into app.membership (organization_id, adult_id, role)
+    select v_org, tests.uid('z' || g), 'coach' from generate_series(1, 5) g;
+  insert into app.team_assignment (organization_id, team_id, membership_id, adult_id, role_key, position, created_by_adult_id, updated_by_adult_id)
+    select m.organization_id, tests.uid('i25:team:delta'), m.id, m.adult_id, m.role, 'assistant'::app.team_position, tests.uid('ana'), tests.uid('ana')
+      from app.membership m
+     where m.organization_id = v_org and m.adult_id in (select tests.uid('z' || g) from generate_series(1, 5) g);
+
+  -- Limits 025: lim + 8 admins = 9 of 10; 99 staff of 100
+  insert into app.membership (organization_id, adult_id, role)
+    select tests.org_id('Limits 025'), tests.uid('y' || g), 'org_admin' from generate_series(1, 8) g;
+  insert into app.membership (organization_id, adult_id, role)
+    select tests.org_id('Limits 025'), tests.uid('x' || g), 'coach' from generate_series(1, 99) g;
+
+  perform tests.become_owner();
+  perform tests.mark();
+end $$;
+
+-- 'true' when the world is what the header says it is (the first checks of 109 read it).
+create or replace function tests.world_ok() returns text
+language plpgsql security definer set search_path = '' as $$
+declare v_kit text; v_lions text;
+begin
+  select string_agg(a.first_name, ',' order by a.first_name) into v_kit
+    from app.guardianship g join app.adult a on a.id = g.adult_id
+   where g.child_id = tests.child_of('gwen', 'Kit') and g.status = 'active';
+  select string_agg(a.first_name, ',' order by a.first_name) into v_lions
+    from app.membership m join app.adult a on a.id = m.adult_id
+   where m.organization_id = tests.org_id('Lions 025') and m.status = 'active' and m.role = 'org_admin';
+  return ((v_kit = 'Gwen,Nell') and (v_lions = 'Ana,Cal'))::text;
+exception when others then
+  return 'false';
+end $$;
+
+-- A failing seed (a command that does not exist yet) is rolled back and reported as a TAP comment, so the file's tests fail one by one.
+create or replace function tests.seed_invites_025_or_diag() returns text
+language plpgsql as $$
+declare v_state text; v_msg text;
+begin
+  begin
+    perform tests.seed_invites_025();
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    v_state := sqlstate;
+    perform tests.become_owner();
+    return '# 025 SEED FAILED (' || v_state || '): ' || replace(v_msg, E'\n', ' ');
+  end;
+  return '# invites 025 world seeded';
+end $$;
+-- ===== END 025 helpers =====
+
 -- The 002 files start with `select tests.seed_world_or_diag();`. The 001 world is seeded first; if only the 002 part
 -- fails (the 002 migrations are missing), the 001 world stays, so the checks on 001 data keep their meaning.
 create or replace function tests.seed_world_or_diag() returns text
@@ -2556,27 +2932,27 @@ truncate tests.matrix;
 --            for every persona, 42501 for the four roles on all eight; permission | role_permission 23 | 24 (five chat keys; org admin +3, coach +1), role_position_permission 2.
 -- Feature 013 (data-model 013 §2.3): columns 47..51 = season_fee | org_stripe_account | card_payment | fee_mark | stripe_event: no policy, no grant: hidden for every persona with a session, 42501 for the four roles; permission | role_permission 25 | 26 (fees.read and fees.manage on the org admin role).
 --            5304 cells = 26 personas x 51 relations x 4 operations. The non-vacuous proof of the chat cells is 096 on tests.seed_chat.
---  notice       = own rows only: 'own_only' for every admin; mia 1 (admin_acceptance_awaiting_confirmation, subject); lee 0.
+--  notice       = own rows only: 'own_only' for every admin; mia 0 (025: her invite is still pending); lee 0.
 insert into tests.matrix (persona, tbl, op, expect)
 select s.persona, t.tbl, 'SELECT', (s.base || s.ext)[t.ord]
   from (values
-    ('alice',        array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','9','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('bob',          array['2','1','1','1','2','2','2','0','6','1','1','hidden','8','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('gus',          array['1','1','0','0','0','0','0','0','3','1','1','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('dana',         array['3','1','1','1','1','2','2','2','own_only','1','1','hidden','18','hidden'], array['1','1','3','3','3','3','1','hidden','hidden','1','1','1','25','5','26','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('alice',        array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','7','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('bob',          array['2','1','1','1','2','2','2','0','4','1','1','hidden','6','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('gus',          array['1','1','0','0','0','0','0','0','2','1','1','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('dana',         array['3','1','1','1','1','2','2','2','own_only','1','1','hidden','15','hidden'], array['1','1','3','3','3','3','1','hidden','hidden','1','1','1','25','5','26','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
     ('evan',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('fay',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('fay',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
     ('olga',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
     ('nina',         array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
     ('alice_revoked',array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('hal',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','42','hidden'], array['1','1','8','10','10','10','2','hidden','hidden','3','4','4','25','5','26','5','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('hal',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','35','hidden'], array['1','1','8','10','10','10','2','hidden','hidden','3','4','4','25','5','26','5','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
     ('hal_stale',    array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
     ('hal_nocheck',  array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('ida',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','51','hidden'], array['2','2','10','12','12','12','2','hidden','hidden','4','5','5','25','5','26','6','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('ida',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','43','hidden'], array['2','2','10','12','12','12','2','hidden','hidden','4','5','5','25','5','26','6','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
     ('jon',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
     ('kim',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
     ('lee',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('mia',          array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('mia',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
     ('luis',         array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','25','5','26','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
     ('kendra',       array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','25','5','26','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
     ('ray',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','2','0','0','0','0','hidden','hidden','0','0','0','25','5','26','2','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
@@ -2718,12 +3094,12 @@ select is(tests.q($$select count(*) from app.guardianship g join app.child c on 
 
 select is(tests.q($$select tests.invite_status('evan')$$), 'pending', '[US2-1] fixture: Evan holds a pending invite for C3');
 
-select is(tests.q($$select i.status::text || '/' || (i.accepted_by_adult_id = tests.uid('fay'))::text
+select is(tests.q($$select i.status::text || '/' || (i.accepted_by_adult_id is null)::text
              from app.guardian_invite i where i.id = tests.invite_id('fay')$$),
-  'awaiting_confirmation/true', '[US2-3] fixture: Fay accepted and awaits confirmation');
+  'pending/true', '[US2-3] fixture: Fay still holds a pending invite (025: nothing waits for a confirmation)');
 
 select is(tests.q($$select count(*) from app.guardianship where adult_id = tests.uid('fay')$$), '0',
-  '[FR-018] fixture: Fay has no guardianship until the managing guardian confirms');
+  '[FR-018] fixture: Fay has no guardianship until she accepts');
 
 select is(tests.q($$select count(*) from app.adult where id in (tests.uid('olga'), tests.uid('nina'))$$), '1',
   '[SC-004] fixture: Olga has a profile, Nina (auth user only) has none');
@@ -2745,8 +3121,8 @@ select is(tests.q($$select count(*) from app.consent_event where granted and wor
 select is(tests.q($$select count(*) from app.push_outbox$$), '0',
   '[FR-024] fixture: registered last, so the seed queued no push');
 
-select is(tests.q($$select count(*) from app.notice where recipient_adult_id = tests.uid('gus')$$), '3',
-  '[FR-025] fixture: Gus holds the three notices of his own add and removal (data-model §3.13)');
+select is(tests.q($$select count(*) from app.notice where recipient_adult_id = tests.uid('gus')$$), '2',
+  '[FR-025] fixture: Gus holds the two notices of his own add and removal (025: accepting joins at once, so no awaiting-confirmation notice)');
 
 select * from finish();
 rollback;

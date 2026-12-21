@@ -55,22 +55,10 @@ export async function familyEvents(
 }
 
 /**
- * 016 (FR-002, contracts/api.md `GET /v1/family/needs-you`): the acceptances waiting for my confirmation, then the open sign-ups of
- * the orgs my children play with, each in its function's order. Two calls, one transaction; no table read under RLS.
+ * 016 (FR-002, contracts/api.md `GET /v1/family/needs-you`): the open sign-ups of the orgs my children play with, in the function's order (025: no
+ * acceptances wait for confirmation any more). One call; no table read under RLS.
  */
 export async function needsYou(tx: Tx): Promise<NeedsYouResponse> {
-  const confirms = await tx<
-    {
-      invite_id: string;
-      child_id: string;
-      child_name: string;
-      accepter_name: string;
-      accepted_at: Date;
-    }[]
-  >`
-    select g.invite_id, g.child_id, g.child_name, g.accepter_name, g.accepted_at
-      from app.my_guardian_confirmations() g
-     order by g.accepted_at, g.invite_id`;
   const signUps = await tx<
     {
       season_id: string;
@@ -86,13 +74,6 @@ export async function needsYou(tx: Tx): Promise<NeedsYouResponse> {
      order by u.close_date nulls last, u.season_name, u.season_id`;
   return {
     items: [
-      ...confirms.map((r) => ({
-        kind: "confirm_guardian" as const,
-        inviteId: r.invite_id,
-        child: { id: r.child_id, name: r.child_name },
-        accepterName: r.accepter_name,
-        acceptedAt: r.accepted_at.toISOString(),
-      })),
       ...signUps.map((r) => ({
         kind: "season_sign_up" as const,
         seasonId: r.season_id,

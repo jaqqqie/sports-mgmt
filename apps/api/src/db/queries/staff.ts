@@ -98,7 +98,7 @@ interface TeamInviteRow {
   role_key: string;
   role_order: number;
   position: TeamPosition | null;
-  status: "pending" | "awaiting_confirmation";
+  status: "pending";
   expires_at: Date;
 }
 
@@ -128,12 +128,12 @@ export async function teamStaff(
   const invites = await tx<TeamInviteRow[]>`
     select i.id as invite_id, i.team_id, i.invitee_name, i.role as role_key, r.sort_order::int as role_order,
            i.position::text as position, i.effective_status as status,
-           case when i.effective_status = 'awaiting_confirmation' then i.acceptance_expires_at else i.expires_at end as expires_at
+           i.expires_at
       from app.admin_invite_v i
       join app.team t on t.id = i.team_id
       join app.role r on r.key = i.role
      where t.season_id = ${seasonId}::uuid and i.organization_id = ${orgId}::uuid
-       and i.effective_status in ('pending', 'awaiting_confirmation')
+       and i.effective_status = 'pending'
      order by i.created_at, i.id`;
 
   const byTeam = new Map<string, { m: MemberRow[]; i: TeamInviteRow[] }>();
@@ -227,7 +227,7 @@ export async function staffSummary(tx: Tx, orgId: string, today: string): Promis
              where m.organization_id = ${orgId}::uuid and m.status = 'active' and m.role = ${roleKey}::text)::int
          + (select count(*) from app.admin_invite_v i
              where i.organization_id = ${orgId}::uuid and i.role = ${roleKey}::text
-               and i.effective_status in ('pending', 'awaiting_confirmation'))::int as n,
+               and i.effective_status = 'pending')::int as n,
            (select count(*) from app.team t
              where t.season_id = ${season?.id ?? null}::uuid and t.archived_at is null)::int as teams,
            (select count(*) from app.team t
@@ -236,7 +236,7 @@ export async function staffSummary(tx: Tx, orgId: string, today: string): Promis
                                 where a.team_id = t.id and a.role_key = ${roleKey}::text and a.status = 'active')
                and not exists (select 1 from app.admin_invite_v i
                                 where i.team_id = t.id and i.role = ${roleKey}::text
-                                  and i.effective_status in ('pending', 'awaiting_confirmation')))::int as without`;
+                                  and i.effective_status = 'pending'))::int as without`;
   const c = counts[0];
   return {
     seasonId: season?.id ?? null,

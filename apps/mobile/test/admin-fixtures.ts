@@ -4,7 +4,6 @@
  * Comfort Colts, exists for the "several orgs" root. Invite tokens are fake, 43 chars.
  */
 import type {
-  AdminAcceptance,
   AdminInviteRow,
   AdminRow,
   MeResponse,
@@ -189,20 +188,6 @@ export function chargersAtLimit(): OrgDetail {
   return chargers({ admins: [aliceRow, halRow, ...more], openInvites: invites });
 }
 
-export const adminAcceptance: AdminAcceptance = {
-  inviteId: AID.invite1,
-  organization: { id: AID.org1, name: "Boerne Youth Chargers" },
-  inviteeName: "Dee Park",
-  intendedContact: { kind: "email", value: "dee.invited@example.test" },
-  // Signed in with a different email than the invite was meant for: the case an admin must spot.
-  accepter: { firstName: "Dana", lastName: "Parks", email: "dana.parks@example.test" },
-  acceptedAt: "2026-11-29T09:00:00.000Z",
-  expiresAt: "2026-12-06T09:00:00.000Z",
-  role: { key: "org_admin", label: "Admin" },
-  team: null,
-  position: null,
-};
-
 export function adminNotice(over: Partial<NoticeItem> = {}): NoticeItem {
   return notice({
     id: AID.notice1,
@@ -249,7 +234,7 @@ export function adminWorld(
   return {
     me: adminMe(orgs.length),
     roles: [ADMIN_ROLE],
-    admin: { orgs, activity: {}, acceptances: {}, lookups: {}, ...over },
+    admin: { orgs, activity: {}, lookups: {}, ...over },
   };
 }
 

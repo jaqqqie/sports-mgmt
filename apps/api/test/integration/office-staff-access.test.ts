@@ -50,11 +50,6 @@ const hiddenReads = (o: string, sw: OfficeWorld, adultId: string, membershipId: 
   { name: "a person", method: "get", path: `/v1/admin/orgs/${o}/people/${adultId}` },
   { name: "org activity", method: "get", path: `/v1/admin/orgs/${o}/activity` },
   { name: "an admin row", method: "get", path: `/v1/admin/orgs/${o}/admins/${membershipId}` },
-  {
-    name: "an acceptance",
-    method: "get",
-    path: `/v1/admin/invites/${sw.jordan.inviteId}/acceptance`,
-  },
 ];
 
 /** Every write the app can make (002, 004, 005, 006, 007), with valid bodies: a refusal must come from the permission, not from validation. */
@@ -179,16 +174,6 @@ const writes = (o: string, sw: OfficeWorld, adminMembershipId: string): Call[] =
       name: "revoke an invite",
       method: "post",
       path: `/v1/admin/invites/${sw.jordan.inviteId}/revoke`,
-    },
-    {
-      name: "confirm an acceptance",
-      method: "post",
-      path: `/v1/admin/invites/${sw.jordan.inviteId}/confirm`,
-    },
-    {
-      name: "reject an acceptance",
-      method: "post",
-      path: `/v1/admin/invites/${sw.jordan.inviteId}/reject`,
     },
     {
       name: "remove an admin",

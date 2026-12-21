@@ -7,21 +7,13 @@
  */
 import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent } from "@testing-library/react-native";
-import Confirm from "@/app/(tabs)/admin/[orgId]/confirm/[inviteId]";
 import OrgPage from "@/app/(tabs)/admin/[orgId]/index";
 import ManageChatRoom from "@/app/(tabs)/admin/teams/[teamId]/chat";
 import CoachTeamPage from "@/app/(tabs)/admin/teams/[teamId]/index";
 import { clearTeamsNotice, useTeamsNotice } from "@/features/coach/teamsNotice";
 import type { RenderedApp } from "../_helpers";
-import { newApi, press } from "../_support";
-import {
-  AID,
-  adminAcceptance,
-  adminWorld,
-  chargers,
-  colts,
-  pendingInvite,
-} from "../admin-fixtures";
+import { newApi } from "../_support";
+import { AID, adminWorld, chargers, colts } from "../admin-fixtures";
 import { CH, chatPost, navyChat, roomRow } from "../fake-api/chat";
 import { harness } from "../fake-api/harness";
 import { aliceMe } from "../fixtures";
@@ -115,28 +107,5 @@ describe("[FR-006] a team card's Chat, then the room is lost", () => {
     expect(room.announcements).toContain(LOST);
     expect(notice).toBe(LOST);
     clearTeamsNotice();
-  });
-});
-
-describe("[US1 AS-3] a To do Confirm row, then Confirm", () => {
-  it("[admin, confirm] -> Confirm -> [admin, org page]: today's exit (dismissTo [orgId]) takes the confirm page's place", async () => {
-    const api = newApi(
-      adminWorld(
-        [chargers({ openInvites: [pendingInvite({ status: "awaiting_confirmation" })] })],
-        {
-          acceptances: { [AID.invite1]: adminAcceptance },
-        },
-      ),
-    );
-    const r = await renderApp(<Confirm />, {
-      api,
-      params: { orgId: AID.org1, inviteId: AID.invite1 },
-    });
-    await press(r, "admin-confirm-button");
-    const confirm = `${MANAGE}/${AID.org1}/confirm/${AID.invite1}`;
-    expect(applyNav([MANAGE, confirm], [...r.router.calls])).toEqual([
-      MANAGE,
-      `${MANAGE}/${AID.org1}`,
-    ]);
   });
 });

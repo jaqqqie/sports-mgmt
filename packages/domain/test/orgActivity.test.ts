@@ -26,7 +26,13 @@ describe("org activity rendering [FR-022]", () => {
       "Hal Ng removed Ida Kim as an admin",
     );
     expect(orgActivitySentence({ actor: hal, action: "admin_invite.confirmed", subject })).toBe(
-      "Hal Ng confirmed Ida Kim as an admin",
+      "Ida Kim joined as an admin",
+    );
+    expect(orgActivitySentence({ actor: hal, action: "admin_invite.confirmed" })).toBe(
+      "A new admin joined",
+    );
+    expect(orgActivitySentence({ actor: hal, action: "admin_invite.accepted" })).toBe(
+      "Hal Ng accepted an admin invite",
     );
     expect(orgActivitySentence({ actor: hal, action: "admin.removed" })).toBe(
       "Hal Ng removed an admin",
@@ -438,9 +444,7 @@ describe("staff sentences [006 contracts: Org activity]", () => {
         action: "admin_invite.accepted",
         staff: staff(),
       }),
-    ).toBe(
-      "Ashley Moore accepted the invite to be head coach of 3rd–4th White (Fall 2027) and is waiting for confirmation",
-    );
+    ).toBe("Ashley Moore accepted the invite to be head coach of 3rd–4th White (Fall 2027)");
     expect(s({ ...base, action: "admin_invite.confirmed", staff: staff() })).toBe(
       "Ashley Moore joined as head coach of 3rd–4th White (Fall 2027)",
     );
@@ -486,7 +490,7 @@ describe("staff sentences [006 contracts: Org activity]", () => {
           subject: { name: "Mia Moore" },
           staff: st,
         }),
-      ).toBe("Dana Whitfield confirmed Mia Moore as an admin");
+      ).toBe("Mia Moore joined as an admin");
     }
   });
   it("revoked, declined and re-shared use the role noun", () => {
@@ -621,9 +625,7 @@ describe("staff sentences [006 contracts: Org activity]", () => {
     const subject = { name: "Pat Lee" };
     const org = (action: string) => s({ actor: dana, subject, action, staff: staff(registrar) });
     expect(org("admin_invite.created")).toBe("Dana Whitfield invited Pat Lee to be registrar");
-    expect(org("admin_invite.accepted")).toBe(
-      "Dana Whitfield accepted the invite to be registrar and is waiting for confirmation",
-    );
+    expect(org("admin_invite.accepted")).toBe("Dana Whitfield accepted the invite to be registrar");
     expect(org("admin_invite.confirmed")).toBe("Pat Lee joined as registrar");
     expect(org("admin_invite.rejected")).toBe(
       "Dana Whitfield declined to add Pat Lee as registrar",

@@ -41,6 +41,8 @@ practices and a few Saturday games on three teams; chat posts in 3rd–4th Charg
 
 Admin Payments page: 3 paid, 2 unpaid, 1 refunded.
 
+To try an invite yourself, invite one of these emails (or a new one) from the app, then sign in as that address to accept. Accepting gives access at once; there is no confirm step, and an invite can only be for an email address (025).
+
 ## Signing in
 
 1. Start the app (dev build on the simulator) pointed at the local stack: `EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8787`,

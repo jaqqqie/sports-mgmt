@@ -92,22 +92,11 @@ export function HomeScreen() {
         onAct={(item, openerId) => {
           opened(openerId);
           // Today's pages, in the Family stack as from Activity or a link (016 navigation contract); Back returns here.
-          if (item.kind === "confirm_guardian") {
-            markOpenedFrom(item.child.id, "home");
-            router.push(
-              {
-                pathname: "/(tabs)/kids/[childId]/confirm/[inviteId]",
-                params: { childId: item.child.id, inviteId: item.inviteId },
-              },
-              { withAnchor: true },
-            );
-          } else {
-            markOpenedFrom(item.code, "home");
-            router.push(
-              { pathname: "/(tabs)/kids/sign-up", params: { c: item.code } },
-              { withAnchor: true },
-            );
-          }
+          markOpenedFrom(item.code, "home");
+          router.push(
+            { pathname: "/(tabs)/kids/sign-up", params: { c: item.code } },
+            { withAnchor: true },
+          );
         }}
       />
       <NextUp

@@ -5,7 +5,7 @@
 -- The world is tests.seed_world_or_diag() including tests.seed_staff() (data-model 006 §11). olga, fay and jon (001 / 002 personas with a profile and no Chargers role)
 -- are the people invited. Source: data-model 006 §3.8; contracts "Notices" and "Push"; spec FR-025.
 begin;
-select plan(85);
+select plan(82);
 
 select tests.seed_world_or_diag();
 
@@ -36,17 +36,15 @@ exception when others then
 end $f$;
 
 -- ---------------------------------------------------------------------------------------------------------
--- A. Confirm (team role): staff_confirmed to the accepter only
+-- A. Accept (team role, 025: joins at once): staff_confirmed to the accepter only
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n71:i1'), 'olga_k', 'email', 'olgak@invite.example.test', tests.admin_token('olga_k'), 'coach', %s, 'head')$$, tests.k2())), 'none', 'machinery: hal invites olga as head of K–2nd Navy');
+select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n71:i1'), 'olga_k', 'email', 'olga@pgtap.example.test', tests.admin_token('olga_k'), 'coach', %s, 'head')$$, tests.k2())), 'none', 'machinery: hal invites olga as head of K–2nd Navy');
 select tests.mark();
-select is(tests.q_as('olga', $$select app.accept_admin_invite(tests.admin_token('olga_k'))$$), 'awaiting_confirmation', 'machinery: olga accepts');
-select is(tests.q($$select count(*) from tests.new_notices() where recipient = 'olga'$$), '0', '[§3.8] a coach invitee gets no admin_acceptance_awaiting_confirmation (or any) subject notice at accept');
-select tests.mark();
-select is(tests.err_as('hal', $$select app.confirm_admin_acceptance(tests.admin_invite_id('olga_k'))$$), 'none', 'machinery: hal confirms');
+select is(tests.q_as('olga', $$select state from app.accept_admin_invite(tests.admin_token('olga_k'))$$), 'staff', 'machinery: olga accepts and joins at once');
+select is(tests.q($$select count(*) from tests.new_notices() where recipient = 'olga'$$), '1', '[§3.8, 025] a coach invitee gets exactly one subject notice at accept');
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_notices() where recipient = 'olga'$$), 'olga:staff_confirmed:subject',
   '[FR-025, §3.8] the new coach gets exactly one notice: staff_confirmed, audience subject (and no admin_* kind)');
-select is(tests.np('olga', 'staff_confirmed'), jsonb_build_object('actorName', 'Hal Hill', 'orgName', 'Chargers', 'roleLabel', 'Coach', 'teamName', 'K–2nd Navy', 'seasonName', 'Fall 2027', 'positionLabel', 'Head coach', 'position', 'head', 'isAdminRole', false),
+select is(tests.np('olga', 'staff_confirmed'), jsonb_build_object('actorName', 'Olga Owens', 'orgName', 'Chargers', 'roleLabel', 'Coach', 'teamName', 'K–2nd Navy', 'seasonName', 'Fall 2027', 'positionLabel', 'Head coach', 'position', 'head', 'isAdminRole', false),
   '[§3.8, FR-003] params: actorName, orgName, roleLabel, teamName, seasonName, positionLabel (snapshots, strings) and the keys the app decides on: position "head", isAdminRole false');
 select is(tests.ntarget('olga', 'staff_confirmed'), 'K–2nd Navy', '[§3.8] the notice carries team_id (its target)');
 select is(tests.q($$select count(*) from tests.new_notices() where recipient in ('hal', 'ida', 'dana', 'jon') and kind like 'staff\_%'$$), '0', '[FR-021, FR-025] admins get no staff_* notice');
@@ -99,24 +97,23 @@ select is(tests.np('ray', 'staff_removed'), jsonb_build_object('actorName', 'Hal
 select is(tests.ntarget('ray', 'staff_removed'), '-', '[§3.8] no team target');
 
 -- ---------------------------------------------------------------------------------------------------------
--- E. Reject (team role), step down, archived team at confirm
+-- E. Accept as the invited coach, step down, archived team at accept
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n71:i2'), 'fay_rej', 'email', 'fayrej@invite.example.test', tests.admin_token('fay_rej'), 'coach', %s, 'assistant')$$, tests.k2())), 'none', 'machinery: hal invites fay to K–2nd Navy');
-select is(tests.q_as('fay', $$select app.accept_admin_invite(tests.admin_token('fay_rej'))$$), 'awaiting_confirmation', 'machinery: fay accepts');
+select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n71:i2'), 'fay_rej', 'email', 'fay@pgtap.example.test', tests.admin_token('fay_rej'), 'coach', %s, 'assistant')$$, tests.k2())), 'none', 'machinery: hal invites fay to K–2nd Navy');
 select tests.mark();
-select is(tests.err_as('hal', $$select app.reject_admin_acceptance(tests.admin_invite_id('fay_rej'))$$), 'none', 'machinery: hal rejects');
-select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_notices() where recipient = 'fay'$$), 'fay:staff_invite_rejected:subject', '[FR-025, §3.8] the accepter gets one staff_invite_rejected (no admin_acceptance_rejected)');
-select is(tests.np('fay', 'staff_invite_rejected'), jsonb_build_object('orgName', 'Chargers', 'roleLabel', 'Coach', 'position', 'assistant', 'isAdminRole', false), '[§3.8, FR-003] params: orgName, roleLabel, and the invited position (fay was invited as assistant), isAdminRole false');
+select is(tests.q_as('fay', $$select state from app.accept_admin_invite(tests.admin_token('fay_rej'))$$), 'staff', 'machinery: fay accepts');
+select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_notices() where recipient = 'fay'$$), 'fay:staff_confirmed:subject', '[FR-025, §3.8, 025] the accepter gets one staff_confirmed (no admin_* kind)');
+select is(tests.np('fay', 'staff_confirmed') - 'headTaken', jsonb_build_object('actorName', 'Fay Foster', 'orgName', 'Chargers', 'roleLabel', 'Coach', 'teamName', 'K–2nd Navy', 'seasonName', 'Fall 2027', 'positionLabel', 'Assistant', 'position', 'assistant', 'isAdminRole', false),
+  '[§3.8, FR-003, 025] params: the accepter is the actor; role, team, season, the position given, isAdminRole false');
 select tests.mark();
 select is(tests.err_as('luis', format($$select app.step_down(%s, %s)$$, tests.aid('luis', '3rd–4th Navy'), tests.aver('luis', '3rd–4th Navy'))), 'none', 'machinery: luis steps down');
 select is(tests.q($$select count(*) from tests.new_notices()$$), '0', '[FR-025, §3.8] stepping down sends nobody a notice (not the coach, not the admins)');
 
-select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n71:i3'), 'jon_arch', 'email', 'jonarch@invite.example.test', tests.admin_token('jon_arch'), 'coach', %s, 'assistant')$$, tests.gold())), 'none', 'machinery: hal invites jon to Gold');
-select is(tests.q_as('jon', $$select app.accept_admin_invite(tests.admin_token('jon_arch'))$$), 'awaiting_confirmation', 'machinery: jon accepts');
+select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n71:i3'), 'jon_arch', 'email', 'jon@pgtap.example.test', tests.admin_token('jon_arch'), 'coach', %s, 'assistant')$$, tests.gold())), 'none', 'machinery: hal invites jon to Gold');
 select is(tests.err_as('hal', $$select app.archive_team(tests.org_id('Chargers'), tests.team_id('Chargers', 'Fall 2027', '3rd–4th Gold'), tests.team_version('Chargers', 'Fall 2027', '3rd–4th Gold'))$$), 'none', 'machinery: Gold is archived meanwhile');
 select tests.mark();
-select is(tests.err_as('hal', $$select app.confirm_admin_acceptance(tests.admin_invite_id('jon_arch'))$$), 'none', 'machinery: hal confirms into the archived team');
-select is(tests.qrows($$select recipient || ':' || kind from tests.new_notices() where recipient = 'jon'$$), 'jon:staff_confirmed', '[FR-014, FR-025] jon is confirmed as a coach with no team');
+select is(tests.q_as('jon', $$select state || '/' || no_team::text from app.accept_admin_invite(tests.admin_token('jon_arch'))$$), 'staff/true', 'machinery: jon accepts into the archived team: staff, no team');
+select is(tests.qrows($$select recipient || ':' || kind from tests.new_notices() where recipient = 'jon'$$), 'jon:staff_confirmed', '[FR-014, FR-025, 025] jon joins as a coach with no team');
 select is(tests.ntarget('jon', 'staff_confirmed') || '/' || (tests.np('jon', 'staff_confirmed') ? 'teamName')::text, '-/false', '[§3.8] team_id is null and no teamName param when the team was archived');
 
 -- ---------------------------------------------------------------------------------------------------------

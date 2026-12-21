@@ -3,7 +3,7 @@
  * MFA-checked) seeds and acts through the admin API; Hal (EMAIL, a co-admin without a second step) is on the phone as the
  * admin, except in the read-only flow, where the registrar is on the phone as EMAIL. The new people of the spec's examples are
  * harness adults with a profile: Priya Natarajan, Tom Becker and Jordan Ellis. Office staff are made the way the app makes
- * them: an invite with a role, the invitee accepts, an admin confirms. The harness names the role keys because it speaks to
+ * them: an invite with a role, the invitee accepts. The harness names the role keys because it speaks to
  * the API; nothing in the app does. These flows are written and validated statically; they are not run (simulator runs are
  * paused, release blocker 18).
  */
@@ -28,7 +28,7 @@ async function person(c: Ctx, who: Who): Promise<Persona> {
   return p;
 }
 
-/** `who` holds `roleKey` (an org-wide office role): Ida invites, `who` accepts, Ida confirms. */
+/** `who` holds `roleKey` (an org-wide office role): Ida invites, `who` accepts (025: at once, no confirm step). */
 async function office(c: Ctx, who: Who, roleKey: string): Promise<Persona> {
   const p = (c.s.people[who] as Persona | undefined) ?? (await person(c, who));
   const inv = await c.h.inviteStaff(c.s.ida, c.s.orgId, {
@@ -36,9 +36,8 @@ async function office(c: Ctx, who: Who, roleKey: string): Promise<Persona> {
     email: p.email,
     roleKey,
   });
-  const state = await c.h.acceptAdminInvite(p, inv.token);
-  assert(state === "awaiting_confirmation", `${who} waits for confirmation (${state})`);
-  await c.h.confirmStaffInvite(c.s.ida, inv);
+  const accepted = await c.h.acceptAdminInvite(p, inv.token);
+  assert(accepted.state === "staff", `${who} joins as staff when accepting (${accepted.state})`);
   return p;
 }
 
@@ -74,7 +73,7 @@ export const PLANS_007: Record<string, Plan> = {
         const page = await c.h.staffPage(c.s.ida, c.s.orgId);
         assert(
           !page.invites.some((i) => i.inviteeName === "Jordan Ellis"),
-          "the invite is closed once confirmed",
+          "the invite is closed once accepted",
         );
         // Jordan set up the second step on the phone, which ended the harness's session: sign it in again.
         await c.h.reSignIn(jordan);

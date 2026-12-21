@@ -4,13 +4,12 @@
  * US2-1 (share sheet with the link), US2-7 (revoke), US2-8 (Share again rotates the link), FR-015,
  * FR-023 (limit), spec "Changed after approval" 2026-11-29 (in-app Copy link beside Share),
  * FR-031 (row "Invite a guardian": focus the name field; Back discards when typed).
- * Test ids: invite-name, relationship-<value>, invite-contact-email / invite-contact-phone (kind toggle),
- * invite-contact, invite-submit, invite-error, invite-sent, invite-copy-link, invite-share-again,
+ * Test ids: invite-name, relationship-<value>, invite-contact (email only, 025), invite-submit, invite-error, invite-sent, invite-copy-link, invite-share-again,
  * invite-revoke, errors invite-name-error / invite-relationship-error / invite-contact-error.
  */
 import { describe, expect, it } from "@jest/globals";
 import Invite from "@/app/(tabs)/kids/[childId]/invite";
-import { allText, fill, itIsAccessible, newApi, press } from "../_support";
+import { allText, fill, itIsAccessible, newApi, press, textOf } from "../_support";
 import { aliceMe, c1AsAlice, ID, openInvite } from "../fixtures";
 import { createFakeDevice, renderApp } from "../render";
 
@@ -22,7 +21,6 @@ const open = (a = api(), extra: Record<string, unknown> = {}) =>
 const sendInvite = async (r: Awaited<ReturnType<typeof open>>) => {
   await fill(r, "invite-name", "Carlos Mendez");
   await press(r, "relationship-grandparent");
-  await press(r, "invite-contact-email");
   await fill(r, "invite-contact", "carlos.invited@example.test");
   await press(r, "invite-submit");
 };
@@ -62,18 +60,35 @@ describe("[US2-1] [FR-015] creating and sharing an invite", () => {
     expect(r.queryByTestId("invite-sent")).not.toBeNull();
   });
 
-  it("a phone contact is sent as E.164", async () => {
+  it("[025 FR-005] there is no phone choice; a phone number is refused and nothing is sent", async () => {
     const a = api();
     const r = await open(a);
+    expect(r.queryByTestId("invite-contact-phone")).toBeNull();
+    expect(r.queryByTestId("invite-contact-email")).toBeNull();
     await fill(r, "invite-name", "Carlos Mendez");
     await press(r, "relationship-father");
-    await press(r, "invite-contact-phone");
     await fill(r, "invite-contact", "(415) 555-2671");
     await press(r, "invite-submit");
-    expect(a.callsTo("POST", /\/invites$/)[0]?.body).toMatchObject({
-      relationship: "father",
-      contact: { kind: "phone", value: "+14155552671" },
-    });
+    expect(a.callsTo("POST", /\/invites$/)).toEqual([]);
+    expect(allText(r)).toContain("Enter a valid email address.");
+  });
+
+  it("[025 FR-013] the field says 'Their email address', that only that address can accept, and nobody confirms", async () => {
+    const text = allText(await open());
+    expect(text).toContain("Their email address");
+    expect(text).toContain(
+      "Only someone who signs in with this email address can accept the invite.",
+    );
+    expect(text).toContain("Send the invite link yourself, from your own phone.");
+    expect(text).not.toMatch(/confirm/i);
+  });
+
+  it("[025 FR-013] the sent line names the address that can accept", async () => {
+    const r = await open();
+    await sendInvite(r);
+    expect(textOf(r.byTestId("invite-sent"))).toMatch(
+      /Carlos Mendez \(grandparent\) has been invited\. The link works until .+\. Only someone who signs in with carlos\.invited@example\.test can accept it\./,
+    );
   });
 
   it("the share message never names the child (it can be forwarded)", async () => {
@@ -94,7 +109,6 @@ describe("[US2-1] [FR-015] creating and sharing an invite", () => {
     const o = { name: "Carlos Mendez", relationship: true, contact: "c@example.test", ...change };
     if (o.name) await fill(r, "invite-name", o.name);
     if (o.relationship) await press(r, "relationship-grandparent");
-    await press(r, "invite-contact-email");
     await fill(r, "invite-contact", o.contact);
     await press(r, "invite-submit");
     expect(a.callsTo("POST", /\/invites$/)).toEqual([]);
