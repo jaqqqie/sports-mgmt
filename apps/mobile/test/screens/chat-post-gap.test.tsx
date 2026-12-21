@@ -5,7 +5,7 @@
  * that do not contain the post (`chat-post-<id>`).
  */
 import { describe, expect, it } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import Room from "@/app/(tabs)/chat/[teamId]";
 import { pullUpFor } from "@/features/chat/PostRow";
 import { newApi } from "../_support";
@@ -50,7 +50,7 @@ async function actionRowMarginTop(reactions: Parameters<typeof chatPost>[0]["rea
 
 describe("[FR-011] the action row under a post", () => {
   it("no reactions: pulled up by the tap target's slack, capped at the space above the row (review fix: never over the text)", async () => {
-    const t = themeFor("light");
+    const t = light;
     expect(await actionRowMarginTop([])).toBe(-pullUpFor(t, 1));
     expect(pullUpFor(t, 1)).toBe(t.space.xs * 2);
   });
@@ -61,7 +61,7 @@ describe("[FR-011] the action row under a post", () => {
 });
 
 describe("[FR-011] pullUpFor: the pull follows the text size", () => {
-  const t = themeFor("light");
+  const t = light;
   it("at 1x: the slack (12) capped at the text-to-row space (8)", () => {
     expect(pullUpFor(t, 1)).toBe(
       Math.min((t.size.minTapTarget - t.type.label.lineHeight) / 2, t.space.xs * 2),

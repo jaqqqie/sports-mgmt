@@ -1,7 +1,7 @@
 /** 023 [FR-008] ADR 0023: the fonts the `expo-font` plugin builds into the app are exactly the files in assets/fonts, and every face
- * the default look names is one of them (a face missing from the build would fall back to the system font silently). */
+ * the theme names is one of them (a face missing from the build would fall back to the system font silently). */
 import { describe, expect, it, jest } from "@jest/globals";
-import { looks } from "@sm/theme";
+import { light } from "@sm/theme";
 
 const { readdirSync, readFileSync } = jest.requireActual("node:fs") as {
   readdirSync(path: string): string[];
@@ -23,11 +23,8 @@ describe("bundled fonts", () => {
     expect(listed).toEqual(files);
   });
 
-  it("every face a named look uses is a bundled file (file name = PostScript name)", () => {
-    for (const look of Object.values(looks))
-      for (const theme of [look.light, look.dark])
-        if (theme.font.named)
-          for (const face of Object.values(theme.font.family))
-            expect(files).toContain(`${face}.ttf`);
+  it("every face the theme uses is a bundled file (file name = PostScript name)", () => {
+    expect(light.font.named).toBe(true);
+    for (const face of Object.values(light.font.family)) expect(files).toContain(`${face}.ttf`);
   });
 });

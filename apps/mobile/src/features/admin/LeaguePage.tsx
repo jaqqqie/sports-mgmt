@@ -4,7 +4,6 @@ import { type ScrollView, View } from "react-native";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { Button, Card, Heading, makeStyles, Placeholder, Row, Screen, Text } from "@/ui";
 import { ActivityCard, LeagueActivityList } from "./ActivityCard";
 import { useLeague } from "./useLeagueQueries";
@@ -50,8 +49,7 @@ export function LeaguePage({ leagueId, root = false }: { leagueId: string; root?
     });
   };
   return (
-    <Screen scroll scrollRef={scrollRef}>
-      {root ? <StatusBarSpacer /> : null}
+    <Screen scroll scrollRef={scrollRef} headerless={root}>
       <Stack.Screen options={{ title: data?.name ?? "League" }} />
       {league.isError ? (
         <LoadError error={league.error} onRetry={() => void league.refetch()} />

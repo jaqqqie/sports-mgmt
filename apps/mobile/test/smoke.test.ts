@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import { relationshipLabel } from "@sm/domain";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 
 describe("jest setup", () => {
   it("runs", () => {
@@ -10,7 +10,7 @@ describe("jest setup", () => {
 
 describe("workspace packages resolve under jest", () => {
   it("loads @sm/theme and @sm/domain (ESM TypeScript with .js specifiers)", () => {
-    expect(themeFor("dark").name).toBe("dark");
+    expect(light.name).toBe("light");
     expect(relationshipLabel(null)).toBe("Guardian");
   });
 });

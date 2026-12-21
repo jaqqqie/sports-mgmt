@@ -332,7 +332,7 @@ describe("[FR-013] the bar's parts pass expectAccessible", () => {
         })}
     </View>
   );
-  for (const scheme of ["light", "dark"] as const)
+  for (const scheme of ["light"] as const)
     for (const viewport of ["phone", "ipad"] as const)
       it(`${scheme}/${viewport}, at 1x and at the largest text size`, async () => {
         await open(coachMe(1, 1), badge(3));

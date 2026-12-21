@@ -1,6 +1,6 @@
 /** T074 [FR-030] [FR-032] RadioGroup / RadioOption / SwitchRow primitives, and Button's forwarded ref. */
 import { describe, expect, it, jest } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import { userEvent } from "@testing-library/react-native";
 import { createRef } from "react";
 import { Button, RadioGroup, RadioOption, SwitchRow } from "@/ui";
@@ -42,8 +42,8 @@ describe("[FR-030] RadioGroup / RadioOption", () => {
   it("meets the 44 pt tap target", async () => {
     const r = await renderApp(<Group value={null} />);
     const size = tapSize(r.view.getByTestId("r-mother"));
-    expect(size.height).toBeGreaterThanOrEqual(themeFor("light").size.minTapTarget);
-    expect(size.width).toBeGreaterThanOrEqual(themeFor("light").size.minTapTarget);
+    expect(size.height).toBeGreaterThanOrEqual(light.size.minTapTarget);
+    expect(size.width).toBeGreaterThanOrEqual(light.size.minTapTarget);
   });
 
   it("keeps its label at large Dynamic Type", async () => {
@@ -61,7 +61,7 @@ describe("[FR-030] RadioGroup / RadioOption", () => {
   });
 
   it("passes expectAccessible in light and dark", async () => {
-    for (const scheme of ["light", "dark"] as const) {
+    for (const scheme of ["light"] as const) {
       await expectAccessible(await renderApp(<Group value="mother" />, { scheme }));
     }
   });
@@ -106,7 +106,7 @@ describe("[FR-030] SwitchRow", () => {
   });
 
   it("passes expectAccessible in light and dark", async () => {
-    for (const scheme of ["light", "dark"] as const) {
+    for (const scheme of ["light"] as const) {
       await expectAccessible(await renderApp(<Row value onChange={() => {}} />, { scheme }));
     }
   });

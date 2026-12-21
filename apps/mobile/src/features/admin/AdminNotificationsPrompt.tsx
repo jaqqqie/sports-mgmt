@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { useInitialFocus } from "@/a11y/focus";
 import { ADULT_KEYS, setAdultSecure } from "@/auth/secure-storage";
 import { currentAdultId } from "@/auth/session";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { isPushAvailable, recordAdminNoticesConsent } from "@/push/registration";
 import { Banner, Button, Heading, Screen, Text } from "@/ui";
 
@@ -61,8 +60,7 @@ export function AdminNotificationsPrompt({
   };
 
   return (
-    <Screen scroll testID="admin-push">
-      {root ? <StatusBarSpacer /> : null}
+    <Screen scroll testID="admin-push" headerless={root}>
       <Heading ref={headingRef} testID="admin-push-heading" level="display">
         Get admin updates on this phone?
       </Heading>

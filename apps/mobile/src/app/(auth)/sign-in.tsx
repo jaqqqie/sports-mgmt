@@ -2,7 +2,6 @@ import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { useInitialFocus } from "@/a11y/focus";
 import { requestCode } from "@/auth/sign-in";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { Banner, Button, Heading, Screen, Text, TextField } from "@/ui";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -40,8 +39,7 @@ export default function SignIn() {
   };
 
   return (
-    <Screen scroll keyboardPersistTaps>
-      <StatusBarSpacer />
+    <Screen scroll keyboardPersistTaps headerless>
       <Heading level="display">Sign in</Heading>
       <Text variant="body" tone="muted">
         Enter your email. We'll send you a 6-digit code, or a link you can tap on this phone.

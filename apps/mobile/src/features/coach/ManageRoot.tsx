@@ -3,7 +3,6 @@ import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { LoadError, retryTransient } from "@/features/common/errors";
 import { ManageScreen } from "@/features/manage/ManageScreen";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { Placeholder, Screen } from "@/ui";
 
 /** Manage while `me` is not here: the 014 placeholder while it loads, the error box with Try again when it failed (nothing cached). */
@@ -17,13 +16,11 @@ export function ManageWaiting({
   onRetry: () => void;
 }) {
   return failed ? (
-    <Screen scroll testID="manage-load-error">
-      <StatusBarSpacer />
+    <Screen scroll testID="manage-load-error" headerless>
       <LoadError error={error} onRetry={onRetry} />
     </Screen>
   ) : (
-    <Screen testID="manage-loading">
-      <StatusBarSpacer />
+    <Screen testID="manage-loading" headerless>
       <Placeholder />
     </Screen>
   );

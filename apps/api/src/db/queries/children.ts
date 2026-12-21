@@ -9,15 +9,18 @@ interface SummaryRow {
   last_name: string;
   preferred_name: string | null;
   is_managing: boolean;
+  color_slot: number;
 }
 
 /**
- * Kids tab. Which children appear is decided by RLS on `app.child`; the join to my own guardianship row
+ * Kids tab. `colorSlot` is the child's rank among these rows by when it was added (the window runs over the same
+ * rows, so it counts only the caller's children); the list order is by name. Which children appear is decided by RLS on `app.child`; the join to my own guardianship row
  * only finds my role (RLS on `app.guardianship` shows every guardian of my children).
  */
 export async function listChildren(tx: Tx): Promise<ChildSummary[]> {
   const rows = await tx<SummaryRow[]>`
-    select c.id, c.first_name, c.last_name, c.preferred_name, g.is_managing
+    select c.id, c.first_name, c.last_name, c.preferred_name, g.is_managing,
+           (row_number() over (order by c.created_at, c.id) - 1)::int as color_slot
       from app.child c
       join app.guardianship g on g.child_id = c.id and g.adult_id = authz.current_adult_id()
      order by lower(c.first_name), lower(c.last_name), c.first_name, c.last_name, c.id`;
@@ -27,6 +30,7 @@ export async function listChildren(tx: Tx): Promise<ChildSummary[]> {
     lastName: r.last_name,
     preferredName: r.preferred_name,
     myRole: r.is_managing ? "managing" : "guardian",
+    colorSlot: r.color_slot,
   }));
 }
 

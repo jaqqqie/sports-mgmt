@@ -13,7 +13,7 @@
  * Ids: child-next-card, child-next-empty, child-next-then, child-quick-schedule, child-quick-chat, next-see-schedule.
  */
 import { describe, expect, it } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
 import type { FakeApi } from "../_helpers";
 import { allText, itIsAccessibleLargest, press, styleOf, textOf } from "../_support";
@@ -87,8 +87,8 @@ const lineColour = (card: unknown, words: string): unknown[] =>
 
 describe("[023 US2 FR-003 FR-004] the emphasised card (plan D6)", () => {
   it("filled with `emphasis`; 'Next up' muted; the when line `onEmphasis` with only the time in `emphasisTime`", async () => {
-    for (const scheme of ["light", "dark"] as const) {
-      const t = themeFor(scheme);
+    for (const scheme of ["light"] as const) {
+      const t = light;
       const r = await open(world([item()]), { scheme }); // Practice · Tue, Sep 7 · 6:00–7:30 PM
       const card = r.byTestId("child-next-card");
       expect(
@@ -103,7 +103,7 @@ describe("[023 US2 FR-003 FR-004] the emphasised card (plan D6)", () => {
   });
 
   it("a game: the time part is the start time alone", async () => {
-    const t = themeFor("light");
+    const t = light;
     const r = await open(world([item({ next: game(3) })]));
     expect(lineColour(r.byTestId("child-next-card"), "9:00 AM")).toEqual([t.color.emphasisTime]);
   });
@@ -114,7 +114,7 @@ describe("[023 US2 FR-003 FR-004] the emphasised card (plan D6)", () => {
   });
 
   it("a cancelled card uses neither `emphasis` nor `emphasisTime`", async () => {
-    const t = themeFor("light");
+    const t = light;
     const r = await open(
       world([item({ next: ev(2, { cancelled: { reason: "lightning", reasonText: null } }) })]),
     );

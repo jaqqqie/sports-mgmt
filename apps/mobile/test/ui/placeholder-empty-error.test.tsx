@@ -9,7 +9,7 @@
  *  - LoadError({ error, onRetry }) renders ErrorBox; messages and the 404 rule are today's (OFFLINE_MESSAGE etc.).
  */
 import { describe, expect, it, jest } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import { userEvent } from "@testing-library/react-native";
 import type { TestInstance } from "test-renderer";
 import { ApiError, NetworkError } from "@/api/client";
@@ -85,12 +85,12 @@ describe("[FR-004] Placeholder", () => {
   });
 
   it("takes its colour from the theme, light and dark", async () => {
-    for (const scheme of ["light", "dark"] as const) {
+    for (const scheme of ["light"] as const) {
       const r = await renderApp(<Placeholder rows={1} />, { scheme });
       const colour = styleOf(r.byTestId("placeholder-row")).backgroundColor;
       expect(typeof colour).toBe("string");
       // the theme's `placeholder` role (the border tone at 40%).
-      expect(colour).toBe(themeFor(scheme).color.placeholder);
+      expect(colour).toBe(light.color.placeholder);
     }
   });
 
@@ -210,8 +210,8 @@ describe("[FR-006] ErrorBox via LoadError", () => {
   });
 
   it("ErrorBox: danger border on a surface, no button without onRetry", async () => {
-    for (const scheme of ["light", "dark"] as const) {
-      const t = themeFor(scheme);
+    for (const scheme of ["light"] as const) {
+      const t = light;
       const r = await renderApp(<ErrorBox message="Something went wrong. Try again." />, {
         scheme,
       });

@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { useInitialFocus } from "@/a11y/focus";
 import { AlertText } from "@/features/common/errors";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { GUARDIAN_NOTICES_PROMPT } from "@/push/consentWording";
 import { enablePush, recordPushDeclined } from "@/push/registration";
 import { Button, Heading, Screen, Text } from "@/ui";
@@ -49,8 +48,7 @@ export function GuardianChatPrompt({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <Screen scroll testID="chat-guardian-prompt">
-      <StatusBarSpacer />
+    <Screen scroll testID="chat-guardian-prompt" headerless>
       <Heading ref={headingRef} level="display" testID="chat-guardian-heading">
         {GUARDIAN_PROMPT.heading}
       </Heading>

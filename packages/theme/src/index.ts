@@ -1,5 +1,6 @@
 // Theme tokens (FR-032, FR-030). Contract: specs/001-family-profiles/contracts/theme-tokens.md.
-// Colours are defined here and nowhere else, as named looks (023): Scoreboard (default) and Calm.
+// Colours are defined here and nowhere else. One look, light only: direction G, "Connected feel" (027;
+// docs/design/2026-12-connected-feel/HANDOFF.md "Design tokens"). Dark mode is a later feature.
 import { contrastRatio, parseHex, REQUIRED_RATIO } from "./contrast";
 
 export type ColorRole =
@@ -33,15 +34,13 @@ export type ColorRole =
   | "onEmphasisMuted"
   | "emphasisTime";
 export type SpaceStep = "none" | "xs" | "sm" | "md" | "lg" | "xl" | "xxl"; // none = 0
-export type RadiusStep = "none" | "sm" | "md" | "lg" | "full";
+/** `card` 22, `sheet` 28 (top corners), `bar` 34 (the floating tab bar). */
+export type RadiusStep = "none" | "sm" | "md" | "lg" | "card" | "sheet" | "bar" | "full";
 /** `time` (023): the emphasised block's start time. */
 export type TypeRole = "display" | "title" | "heading" | "body" | "label" | "caption" | "time";
-/** A named set of light and dark values (023). Users pick none yet; `DEFAULT_LOOK` is what everyone sees. */
-export type LookName = "scoreboard" | "calm";
 
 export interface Theme {
-  name: "light" | "dark";
-  look: LookName;
+  name: "light";
   color: Record<ColorRole, string>;
   space: Record<SpaceStep, number>;
   radius: Record<RadiusStep, number>;
@@ -53,10 +52,9 @@ export interface Theme {
     named: boolean;
     family: {
       regular: string;
-      medium: string;
+      semiBold: string;
       bold: string;
-      condensed: string;
-      condensedHeavy: string;
+      extraBold: string;
     };
   };
   type: Record<
@@ -66,6 +64,8 @@ export interface Theme {
       lineHeight: number;
       fontWeight: "400" | "500" | "600" | "700" | "800";
       family: keyof Theme["font"]["family"];
+      /** Letter spacing in em (negative = tighter), applied as `fontSize * tracking`. */
+      tracking?: number;
     }
   >;
   size: { minTapTarget: 44; avatar: number; icon: number; hairline: number };
@@ -73,14 +73,17 @@ export interface Theme {
   contrastPairs: Array<{ fg: ColorRole; bg: ColorRole; use: "text" | "largeText" | "ui" }>;
 }
 
-export interface Look {
-  name: LookName;
-  light: Theme;
-  dark: Theme;
-}
-
 const space: Theme["space"] = { none: 0, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
-const radius: Theme["radius"] = { none: 0, sm: 8, md: 12, lg: 16, full: 9999 };
+const radius: Theme["radius"] = {
+  none: 0,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  card: 22,
+  sheet: 28,
+  bar: 34,
+  full: 9999,
+};
 const size: Theme["size"] = { minTapTarget: 44, avatar: 48, icon: 24, hairline: 1 };
 const layout: Theme["layout"] = { maxContentWidth: 560, tabletMinWidth: 768 };
 
@@ -110,241 +113,119 @@ const contrastPairs: Theme["contrastPairs"] = [
   { fg: "emphasisTime", bg: "emphasis", use: "text" },
 ];
 
-const shared = { space, radius, size, layout, contrastPairs };
-
-// ---- Calm: direction A "Calm utility", the app's values before 023. ----
-
 // Platform default sans ("System" resolves to the OS font in React Native).
-const calmFont: Theme["font"] = {
+const systemFont: Theme["font"] = {
   named: false,
-  family: {
-    regular: "System",
-    medium: "System",
-    bold: "System",
-    condensed: "System",
-    condensedHeavy: "System",
-  },
-};
-// Base sizes for Dynamic Type; primitives scale them (never allowFontScaling={false}).
-const calmType: Theme["type"] = {
-  display: { fontSize: 32, lineHeight: 38, fontWeight: "700", family: "bold" },
-  title: { fontSize: 24, lineHeight: 30, fontWeight: "700", family: "bold" },
-  heading: { fontSize: 20, lineHeight: 26, fontWeight: "600", family: "medium" },
-  body: { fontSize: 17, lineHeight: 24, fontWeight: "400", family: "regular" },
-  label: { fontSize: 15, lineHeight: 20, fontWeight: "600", family: "medium" },
-  caption: { fontSize: 13, lineHeight: 18, fontWeight: "400", family: "regular" },
-  time: { fontSize: 24, lineHeight: 30, fontWeight: "700", family: "bold" },
+  family: { regular: "System", semiBold: "System", bold: "System", extraBold: "System" },
 };
 
-const calmLight: Theme = {
-  name: "light",
-  look: "calm",
-  color: {
-    background: "#F3F5F8",
-    surface: "#FFFFFF",
-    surfaceRaised: "#FFFFFF",
-    text: "#121821",
-    textMuted: "#434D5C",
-    border: "#76818F",
-    accent: "#1B58BA",
-    onAccent: "#FFFFFF",
-    danger: "#B42318",
-    onDanger: "#FFFFFF",
-    success: "#1A7A46",
-    focusRing: "#1B58BA",
-    overlay: "#0A0E1480",
-    statusPositive: "#D3EBDC",
-    onStatusPositive: "#145C35",
-    statusWarning: "#FFF3DC",
-    onStatusWarning: "#7A4100",
-    statusDanger: "#F5CFCB",
-    onStatusDanger: "#9A1C13",
-    statusInfo: "#E4EDFB",
-    onStatusInfo: "#1747A0",
-    statusNeutral: "#E3E7ED",
-    onStatusNeutral: "#121821",
-    placeholder: "#76818F66",
-    emphasis: "#1B58BA",
-    onEmphasis: "#FFFFFF",
-    onEmphasisMuted: "#FFFFFF",
-    emphasisTime: "#FFFFFF",
-  },
-  font: calmFont,
-  type: calmType,
-  ...shared,
-};
-
-// Ground from direction B's dark; calm blue accent family from direction A (lightened for dark).
-const calmDark: Theme = {
-  name: "dark",
-  look: "calm",
-  color: {
-    background: "#0A0E13",
-    surface: "#151B23",
-    surfaceRaised: "#1E2630",
-    text: "#F3F5F7",
-    textMuted: "#A9B4C2",
-    border: "#8794A5",
-    accent: "#7BAAF0",
-    onAccent: "#0A0E13",
-    danger: "#FF9087",
-    onDanger: "#0A0E13",
-    success: "#5FCB8B",
-    focusRing: "#7BAAF0",
-    overlay: "#000000A6",
-    statusPositive: "#173A28",
-    onStatusPositive: "#8FE0B0",
-    statusWarning: "#4A3510",
-    onStatusWarning: "#FFDFA8",
-    statusDanger: "#4A1D1A",
-    onStatusDanger: "#FF9C92",
-    statusInfo: "#1C3560",
-    onStatusInfo: "#A9C8F7",
-    statusNeutral: "#2A323D",
-    onStatusNeutral: "#D5DBE3",
-    placeholder: "#8794A566",
-    emphasis: "#7BAAF0",
-    onEmphasis: "#0A0E13",
-    onEmphasisMuted: "#0A0E13",
-    emphasisTime: "#0A0E13",
-  },
-  font: calmFont,
-  type: calmType,
-  ...shared,
-};
-
-// ---- Scoreboard, toned down (023): the design canvas's sections 7–8. Navy ink and controls, one navy block per
-// screen with its start time in lime; Barlow Condensed for page titles and times, Inter for the rest. ----
-
-const scoreboardFont: Theme["font"] = {
+const font: Theme["font"] = {
   named: true,
   family: {
-    regular: "Inter-Regular",
-    medium: "Inter-SemiBold",
-    bold: "Inter-Bold",
-    condensed: "BarlowCondensed-Bold",
-    condensedHeavy: "BarlowCondensed-ExtraBold",
+    regular: "Manrope-Regular",
+    semiBold: "Manrope-SemiBold",
+    bold: "Manrope-Bold",
+    extraBold: "Manrope-ExtraBold",
   },
 };
-const scoreboardType: Theme["type"] = {
-  display: { fontSize: 34, lineHeight: 36, fontWeight: "800", family: "condensedHeavy" },
-  title: { fontSize: 26, lineHeight: 28, fontWeight: "700", family: "condensed" },
-  // Section headings are Inter on the canvas (owner, plan gate 2026-12-12).
-  heading: { fontSize: 18, lineHeight: 24, fontWeight: "700", family: "bold" },
+
+// Base sizes for Dynamic Type; primitives scale them (never allowFontScaling={false}). Titles 28-34 / 800, tracking -0.02em.
+const type: Theme["type"] = {
+  display: {
+    fontSize: 34,
+    lineHeight: 38,
+    fontWeight: "800",
+    family: "extraBold",
+    tracking: -0.02,
+  },
+  title: { fontSize: 28, lineHeight: 34, fontWeight: "800", family: "extraBold", tracking: -0.02 },
+  heading: { fontSize: 18, lineHeight: 24, fontWeight: "800", family: "extraBold" },
   body: { fontSize: 17, lineHeight: 24, fontWeight: "400", family: "regular" },
-  label: { fontSize: 15, lineHeight: 20, fontWeight: "600", family: "medium" },
+  label: { fontSize: 15, lineHeight: 20, fontWeight: "700", family: "bold" },
   caption: { fontSize: 13, lineHeight: 18, fontWeight: "400", family: "regular" },
-  time: { fontSize: 40, lineHeight: 42, fontWeight: "800", family: "condensedHeavy" },
+  time: { fontSize: 44, lineHeight: 46, fontWeight: "800", family: "extraBold", tracking: -0.03 },
 };
 
-const scoreboardLight: Theme = {
+/** Direction G: warm page, white cards, ink controls; status tints from HANDOFF (cancelled, needs attention, OK). */
+export const light: Theme = {
   name: "light",
-  look: "scoreboard",
   color: {
-    background: "#F4F5F7",
+    background: "#F3F1EC",
     surface: "#FFFFFF",
     surfaceRaised: "#FFFFFF",
-    text: "#0E1A2B",
-    textMuted: "#4A5668",
-    // Darker than the canvas's divider grey so outline controls keep 3:1 (ui).
-    border: "#7A8494",
-    accent: "#0E1A2B",
+    text: "#14161B",
+    textMuted: "#4A4E57",
+    // Darker than HANDOFF's hairlines (#ECEAE4, #D9D6CF) so outline controls keep 3:1 (ui).
+    border: "#8A8D96",
+    accent: "#14161B",
     onAccent: "#FFFFFF",
-    danger: "#B42318",
+    danger: "#B3281A",
     onDanger: "#FFFFFF",
-    success: "#1A7A46",
-    focusRing: "#0E1A2B",
-    overlay: "#0A0E1480",
-    statusPositive: "#D3EBDC",
-    onStatusPositive: "#145C35",
-    statusWarning: "#FFF3DC",
-    onStatusWarning: "#7A4100",
-    statusDanger: "#F5CFCB",
-    onStatusDanger: "#9A1C13",
-    statusInfo: "#E4EDFB",
-    onStatusInfo: "#1747A0",
-    statusNeutral: "#E3E7ED",
-    onStatusNeutral: "#0E1A2B",
-    placeholder: "#7A849466",
-    emphasis: "#0E1A2B",
+    success: "#1F6B3F",
+    focusRing: "#14161B",
+    overlay: "#14161B80",
+    statusPositive: "#CBE8D6",
+    onStatusPositive: "#1F6B3F",
+    statusWarning: "#FFF4E6",
+    onStatusWarning: "#8A4200",
+    statusDanger: "#FBE6E2",
+    onStatusDanger: "#9B2C1C",
+    statusInfo: "#CFDDFA",
+    onStatusInfo: "#1B2F7A",
+    statusNeutral: "#ECEAE4",
+    onStatusNeutral: "#14161B",
+    placeholder: "#8A8D9666",
+    emphasis: "#14161B",
     onEmphasis: "#FFFFFF",
-    onEmphasisMuted: "#9FB0C6",
-    emphasisTime: "#C6F432",
+    onEmphasisMuted: "#C9CCD4",
+    emphasisTime: "#FFFFFF",
   },
-  font: scoreboardFont,
-  type: scoreboardType,
-  ...shared,
+  font,
+  type,
+  space,
+  radius,
+  size,
+  layout,
+  contrastPairs,
 };
 
-// No dark boards on the canvas: a near-black page, raised dark surfaces, pale controls, and the navy block lifted
-// so it stands apart from the page; lime stays the time.
-const scoreboardDark: Theme = {
-  name: "dark",
-  look: "scoreboard",
-  color: {
-    background: "#0A0F17",
-    surface: "#131B27",
-    surfaceRaised: "#1B2533",
-    text: "#F2F4F7",
-    textMuted: "#A9B4C2",
-    border: "#7D8899",
-    accent: "#E3E9F2",
-    onAccent: "#0E1A2B",
-    danger: "#FF9087",
-    onDanger: "#0A0E13",
-    success: "#5FCB8B",
-    focusRing: "#E3E9F2",
-    overlay: "#000000A6",
-    statusPositive: "#173A28",
-    onStatusPositive: "#8FE0B0",
-    statusWarning: "#4A3510",
-    onStatusWarning: "#FFDFA8",
-    statusDanger: "#4A1D1A",
-    onStatusDanger: "#FF9C92",
-    statusInfo: "#1C3560",
-    onStatusInfo: "#A9C8F7",
-    statusNeutral: "#2A323D",
-    onStatusNeutral: "#D5DBE3",
-    placeholder: "#7D889966",
-    emphasis: "#1F3354",
-    onEmphasis: "#FFFFFF",
-    onEmphasisMuted: "#B4C2D6",
-    emphasisTime: "#C6F432",
-  },
-  font: scoreboardFont,
-  type: scoreboardType,
-  ...shared,
-};
+/**
+ * Each child's colour, by the order they joined the family (`colorSlot`, from the API). White letters on all six
+ * keep at least 5:1 (the theme tests check it). Leo-blue and Sofia-coral are the first two (HANDOFF).
+ */
+export const childColors: readonly string[] = [
+  "#2F5BD3",
+  "#C2412D",
+  "#1F7A4D",
+  "#7A3FB8",
+  "#0E7180",
+  "#9A5B00",
+];
 
-export const looks: Record<LookName, Look> = {
-  scoreboard: { name: "scoreboard", light: scoreboardLight, dark: scoreboardDark },
-  calm: { name: "calm", light: calmLight, dark: calmDark },
-};
-
-/** The look everyone sees (023). Switching it is this one line. */
-export const DEFAULT_LOOK: LookName = "scoreboard";
-
-export const light: Theme = looks[DEFAULT_LOOK].light;
-export const dark: Theme = looks[DEFAULT_LOOK].dark;
-
-export function themeFor(
-  scheme: "light" | "dark" | null | undefined,
-  look: LookName = DEFAULT_LOOK,
-): Theme {
-  return scheme === "dark" ? looks[look].dark : looks[look].light;
+/** The colour for a child's slot: the list repeats after the sixth child. */
+export function childColor(slot: number): string {
+  const n = childColors.length;
+  return childColors[((Math.trunc(slot) % n) + n) % n] as string;
 }
 
 /**
- * The font keys a text style takes for a type role: the family always, the weight only when the look's families are
+ * The font keys a text style takes for a type role: the family always, the weight only when the families are
  * "System" (a named face carries its own weight; setting both can make iOS pick another face, plan D2).
  */
 export function fontFor(
   theme: Theme,
   role: TypeRole,
-): { fontFamily: string; fontWeight?: Theme["type"][TypeRole]["fontWeight"] } {
+): {
+  fontFamily: string;
+  fontWeight?: Theme["type"][TypeRole]["fontWeight"];
+  letterSpacing?: number;
+} {
   const spec = theme.type[role];
   const fontFamily = theme.font.family[spec.family];
-  return theme.font.named ? { fontFamily } : { fontFamily, fontWeight: spec.fontWeight };
+  const out = theme.font.named ? { fontFamily } : { fontFamily, fontWeight: spec.fontWeight };
+  return spec.tracking === undefined
+    ? out
+    : { ...out, letterSpacing: Math.round(spec.fontSize * spec.tracking * 100) / 100 };
 }
 
 /** Throws if any declared pair in the theme is below its required ratio. */
@@ -362,15 +243,15 @@ function assertContrast(theme: Theme): void {
 const systemFontCache = new WeakMap<Theme, Theme>();
 
 /**
- * The same theme with the platform font in place of the look's named faces (sizes, weights and colours unchanged).
- * The chat room uses it at the largest text sizes, where Inter's wider letters stop a post fitting on an iPhone SE
+ * The same theme with the platform font in place of the named faces (sizes, weights and colours unchanged).
+ * The chat room uses it at the largest text sizes, where Manrope's wider letters stop a post fitting on an iPhone SE
  * (023, user 2026-12-12; release blocker 28). Cached, so `makeStyles` sees one object per theme.
  */
 export function withSystemFont(theme: Theme): Theme {
   if (!theme.font.named) return theme;
   let out = systemFontCache.get(theme);
   if (out === undefined) {
-    out = { ...theme, font: calmFont };
+    out = { ...theme, font: systemFont };
     systemFontCache.set(theme, out);
   }
   return out;

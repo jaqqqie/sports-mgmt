@@ -74,7 +74,7 @@ export function ChatListScreen() {
   const failed = rooms.isError && !isApiError(rooms.error, "not_found");
 
   return (
-    <Screen scroll scrollRef={scrollRef}>
+    <Screen scroll scrollRef={scrollRef} headerless>
       <Heading ref={headingRef} level="display" testID="chat-heading">
         {CHAT.heading}
       </Heading>

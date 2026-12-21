@@ -1,7 +1,6 @@
 import { useRouter } from "expo-router";
 import { useRef } from "react";
 import { useInitialFocus } from "@/a11y/focus";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { Button, Heading, Screen, Text } from "@/ui";
 
 /**
@@ -14,8 +13,7 @@ export default function Under18() {
   const messageRef = useRef(null);
   useInitialFocus(messageRef);
   return (
-    <Screen scroll>
-      <StatusBarSpacer />
+    <Screen scroll headerless>
       <Heading level="display">You need to be 18 or older to use this app</Heading>
       <Text ref={messageRef} testID="under-18-message" variant="body">
         We haven't kept anything: no profile was made, and the sign-in we just set up for your email

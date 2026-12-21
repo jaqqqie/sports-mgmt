@@ -1,6 +1,6 @@
 /** T033 [FR-030] TextField primitive: label required, error announced, Dynamic Type, token styling. */
 import { describe, expect, it } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import { userEvent } from "@testing-library/react-native";
 import { TextField } from "@/ui";
 import { styleOf, tapSize } from "../_support";
@@ -33,7 +33,7 @@ describe("[FR-030] TextField", () => {
       msg.props.accessibilityLiveRegion === "polite" ||
       msg.props.accessibilityLiveRegion === "assertive";
     expect(announced).toBe(true);
-    expect(styleOf(msg).color).toBe(themeFor("light").color.danger);
+    expect(styleOf(msg).color).toBe(light.color.danger);
   });
 
   it("[T101] an error is in the accessible name or in the hint, never both", async () => {
@@ -72,7 +72,7 @@ describe("[FR-030] TextField", () => {
   });
 
   it("passes expectAccessible in light and dark, with and without an error", async () => {
-    for (const scheme of ["light", "dark"] as const) {
+    for (const scheme of ["light"] as const) {
       await expectAccessible(
         await renderApp(<TextField label="Email" value="" onChangeText={() => {}} />, { scheme }),
       );

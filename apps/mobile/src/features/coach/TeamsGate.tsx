@@ -15,7 +15,7 @@ export const coversSchedule = (version: string | null | undefined): boolean =>
  * schedule alerts (011: "Not now" to an older wording asks again), the prompt stands in place of the Teams stack.
  * Either answer shows the stack. Renders nothing while the phone's flag is being read.
  */
-export function TeamsGate({ children }: { children: ReactNode }) {
+export function TeamsGate({ children, root = false }: { children: ReactNode; root?: boolean }) {
   const [ask, setAsk] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -36,6 +36,7 @@ export function TeamsGate({ children }: { children: ReactNode }) {
   }, []);
 
   if (ask === null) return null;
-  if (ask) return <StaffNotificationsPrompt variant="teams" onDone={() => setAsk(false)} />;
+  if (ask)
+    return <StaffNotificationsPrompt variant="teams" onDone={() => setAsk(false)} root={root} />;
   return <>{children}</>;
 }

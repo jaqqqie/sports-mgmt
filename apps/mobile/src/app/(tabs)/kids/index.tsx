@@ -1,4 +1,3 @@
-import type { ChildSummary } from "@sm/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Redirect, useFocusEffect, useRouter, useScrollToTop } from "expo-router";
 import { type ComponentRef, useCallback, useRef } from "react";
@@ -10,11 +9,7 @@ import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { useSession } from "@/auth/session";
 import { setGoneNotice, useGoneNotice } from "@/features/admin/goneNotice";
 import { LoadError } from "@/features/common/errors";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
-import { Avatar, Banner, Button, EmptyState, Heading, Placeholder, Row, Screen } from "@/ui";
-
-const initials = (c: ChildSummary) =>
-  `${c.firstName.charAt(0)}${c.lastName.charAt(0)}`.toUpperCase();
+import { Banner, Button, ChildMark, EmptyState, Heading, Placeholder, Row, Screen } from "@/ui";
 
 /**
  * Kids (home), the first tab (US1-5): the children this adult is a guardian of, then "Add a child".
@@ -44,8 +39,7 @@ export default function Kids() {
 
   const children = kids.data?.children ?? [];
   return (
-    <Screen scroll scrollRef={scrollRef}>
-      <StatusBarSpacer />
+    <Screen scroll scrollRef={scrollRef} headerless>
       <Heading ref={titleRef} testID="kids-title" level="display">
         Kids
       </Heading>
@@ -68,7 +62,7 @@ export default function Kids() {
             testID={`kid-row-${child.id}`}
             title={name}
             subtitle={child.preferredName ? `Goes by ${child.preferredName} · ${role}` : role}
-            leading={<Avatar initials={initials(child)} label={name} />}
+            leading={<ChildMark name={child.firstName} colorSlot={child.colorSlot} size={48} />}
             onPress={() =>
               router.push({ pathname: "/(tabs)/kids/[childId]", params: { childId: child.id } })
             }

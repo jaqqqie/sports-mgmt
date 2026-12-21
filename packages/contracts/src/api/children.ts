@@ -16,6 +16,8 @@ export const ChildSummary = z.object({
   lastName: z.string(),
   preferredName: z.string().nullable(),
   myRole: GuardianRole,
+  /** 0-based rank of this child among the caller's children by when the child was added; the app maps it to a fixed colour (wraps after six). */
+  colorSlot: z.number().int().min(0),
 });
 export type ChildSummary = z.infer<typeof ChildSummary>;
 

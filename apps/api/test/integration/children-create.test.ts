@@ -227,6 +227,20 @@ describe("GET /v1/children [US1-5]", () => {
     expect(JSON.stringify(list)).not.toContain("Hidden");
   });
 
+  it("[027] colorSlot is the child's rank by when it was added, whatever the name order; each adult counts their own children", async () => {
+    const a = await w.signIn("kc-slot");
+    const other = await w.signIn("kc-slot-other");
+    await w.createChild(a, { firstName: "Zoe", lastName: "First" });
+    await w.createChild(other, { firstName: "Other", lastName: "Kid" });
+    await w.createChild(a, { firstName: "Abe", lastName: "Second" });
+    const list = parsed(await a.get("/v1/children"), 200, ChildrenListResponse);
+    const slotOf = (first: string) => list.children.find((c) => c.firstName === first)?.colorSlot;
+    expect(slotOf("Zoe")).toBe(0);
+    expect(slotOf("Abe")).toBe(1);
+    const theirs = parsed(await other.get("/v1/children"), 200, ChildrenListResponse);
+    expect(theirs.children[0]?.colorSlot).toBe(0);
+  });
+
   it("is an empty list for an adult with no children", async () => {
     const a = await w.signIn("kc-empty");
     expect(parsed(await a.get("/v1/children"), 200, ChildrenListResponse).children).toEqual([]);

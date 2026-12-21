@@ -19,10 +19,6 @@ export EXPO_PUBLIC_SUPABASE_URL=$(getv API_URL)
 export EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(getv PUBLISHABLE_KEY)
 export EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8787
 export EXPO_PUBLIC_LINKS_HOST=links.example.invalid
-# The theme look (packages/theme `looks`); empty means the default. Set through E2E_LOOK for an A/B of failing flows
-# against another look on the same build (023 retro; scripts/verify refuses it for the PR check).
-export EXPO_PUBLIC_LOOK=${E2E_LOOK:-}
-[[ -z $EXPO_PUBLIC_LOOK ]] || echo "build-ios: look $EXPO_PUBLIC_LOOK (E2E_LOOK), not the default" >&2
 export EXPO_NO_TELEMETRY=1 CI=1 NODE_ENV=production
 unset status_env
 [[ -n $EXPO_PUBLIC_SUPABASE_URL && -n $EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ]] || { echo "build-ios: stack status lacks API_URL or PUBLISHABLE_KEY" >&2; exit 1; }

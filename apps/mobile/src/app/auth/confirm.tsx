@@ -51,7 +51,7 @@ export default function Confirm() {
   };
 
   return (
-    <Screen scroll>
+    <Screen scroll headerless>
       {phase === "working" ? (
         <>
           <Heading level="title">Signing you in</Heading>

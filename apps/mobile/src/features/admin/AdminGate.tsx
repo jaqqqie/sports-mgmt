@@ -7,7 +7,6 @@ import { queryKeys } from "@/api/keys";
 import { ADULT_KEYS, getAdultSecure } from "@/auth/secure-storage";
 import { currentAdultId } from "@/auth/session";
 import { LoadError, retryTransient } from "@/features/common/errors";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { Heading, Screen } from "@/ui";
 import { AdminNotificationsPrompt } from "./AdminNotificationsPrompt";
 
@@ -66,16 +65,14 @@ export function AdminGate({
     case "loading":
       if (me.isError) {
         return (
-          <Screen scroll testID="admin-gate-error">
-            {root ? <StatusBarSpacer /> : null}
+          <Screen scroll testID="admin-gate-error" headerless={root}>
             <Heading level="display">Admin</Heading>
             <LoadError error={me.error} onRetry={() => void me.refetch()} />
           </Screen>
         );
       }
       return (
-        <Screen testID="admin-gate-loading">
-          {root ? <StatusBarSpacer /> : null}
+        <Screen testID="admin-gate-loading" headerless={root}>
           <ActivityIndicator accessibilityLabel="Loading" />
         </Screen>
       );

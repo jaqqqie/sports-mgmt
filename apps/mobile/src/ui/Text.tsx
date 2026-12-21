@@ -36,7 +36,7 @@ export type TextProps = Omit<ComponentProps<typeof RNText>, "style" | "allowFont
   /** A theme colour role; overrides `tone` (for colours no tone covers, such as a status label's ink). */
   color?: ColorRole;
   align?: "left" | "center";
-  /** Underlined: a link inside running text, so colour is not its only cue (023: in Scoreboard, `accent` is the ink's navy). */
+  /** Underlined: a link inside running text, so colour is not its only cue (023: `accent` is the ink). */
   underline?: boolean;
   /** In the label's face and weight at this variant's size: a mention inside running text (023, same reason). */
   strong?: boolean;

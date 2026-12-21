@@ -6,7 +6,7 @@
  * `transformIgnorePatterns` entry, stop and report (task T007).
  */
 import { describe, expect, it } from "@jest/globals";
-import { themeFor } from "@sm/theme";
+import { light } from "@sm/theme";
 import { processColor } from "react-native";
 import type { TestInstance } from "test-renderer";
 import { Icon } from "@/ui";
@@ -92,22 +92,22 @@ describe("[FR-007] [FR-032] Icon size and colour come from the theme", () => {
   it.each(VARIANTS.map((v) => v.scheme).filter((s, i, a) => a.indexOf(s) === i))(
     "%s: theme icon size and the default text colour",
     async (scheme) => {
-      const t = themeFor(scheme);
+      const t = light;
       const json = dump(await renderApp(<Icon name="add" testID="icon" />, { scheme }));
       expect(json).toContain(String(t.size.icon));
       expect(hasColour(json, t.color.text)).toBe(true);
     },
   );
 
-  it.each(["light", "dark"] as const)("%s: tone muted uses textMuted, not text", async (scheme) => {
-    const t = themeFor(scheme);
+  it.each(["light"] as const)("%s: tone muted uses textMuted, not text", async (scheme) => {
+    const t = light;
     const json = dump(await renderApp(<Icon name="add" tone="muted" testID="icon" />, { scheme }));
     expect(hasColour(json, t.color.textMuted)).toBe(true);
     expect(hasColour(json, t.color.text)).toBe(false);
   });
 
   it("scales with nothing but the theme: no size prop, the rendered size is size.icon", async () => {
-    const t = themeFor("light");
+    const t = light;
     const json = dump(await renderApp(<Icon name="close" testID="icon" />));
     // 24 per plan D1 (24x24 canvas); the theme value is what the test reads.
     expect(t.size.icon).toBe(24);

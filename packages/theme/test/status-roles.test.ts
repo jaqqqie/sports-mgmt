@@ -2,11 +2,11 @@
 // declared 4.5:1 text pair, and the tones differ in lightness (not colour alone, spec AS5).
 import { describe, expect, it } from "vitest";
 import { contrastRatio, REQUIRED_RATIO, relativeLuminance } from "../src/contrast";
-import { dark, light, withAccent } from "../src/index";
+import { light, withAccent } from "../src/index";
 
 const TONES = ["Positive", "Warning", "Danger", "Info", "Neutral"] as const;
 const roleNames = TONES.flatMap((t) => [`status${t}`, `onStatus${t}`]);
-for (const theme of [light, dark]) {
+for (const theme of [light]) {
   const colors = theme.color as Record<string, string>;
   describe(`${theme.name} status roles [FR-003]`, () => {
     it("defines all ten roles as hex colours", () => {
@@ -51,8 +51,6 @@ describe("status roles ignore the org accent (spec edge case, plan D3)", () => {
   it.each([
     [light, "#0C6B66"],
     [light, "#1B58BA"],
-    [dark, "#FFC72C"],
-    [dark, "#7BAAF0"],
   ])("withAccent leaves every status role of the %# theme alone", (theme, hex) => {
     const before = theme.color as Record<string, string>;
     const after = withAccent(theme, hex).color as Record<string, string>;

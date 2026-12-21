@@ -8,7 +8,6 @@ import { useAdminOrgs } from "@/features/admin/useAdminQueries";
 import { useAdminLeagues } from "@/features/admin/useLeagueQueries";
 import { LEAGUE } from "@/features/admin/wording";
 import { LoadError } from "@/features/common/errors";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { EmptyState, Heading, makeStyles, Placeholder, Row, Screen, type Text } from "@/ui";
 
 const useStyles = makeStyles((t) => ({ list: { gap: t.space.sm }, section: { gap: t.space.sm } }));
@@ -49,8 +48,7 @@ function AdminList({
   const total = leagueList.length + orgList.length;
   const failed = leagues.isError || orgs.isError;
   return (
-    <Screen scroll scrollRef={scrollRef}>
-      {root ? <StatusBarSpacer /> : null}
+    <Screen scroll scrollRef={scrollRef} headerless={root}>
       <Heading ref={titleRef} level="display" testID="admin-orgs-title">
         Admin
       </Heading>
@@ -137,8 +135,7 @@ export function AdminRoot({ root = true }: { root?: boolean }) {
   useRefreshOnFocus(orgs.refetch);
   if (leagues.isPending || orgs.isPending) {
     return (
-      <Screen>
-        {root ? <StatusBarSpacer /> : null}
+      <Screen headerless={root}>
         <Placeholder />
       </Screen>
     );

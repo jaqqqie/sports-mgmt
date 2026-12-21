@@ -3,7 +3,6 @@ import { useInitialFocus } from "@/a11y/focus";
 import { ADULT_KEYS, setAdultSecure } from "@/auth/secure-storage";
 import { currentAdultId } from "@/auth/session";
 import { AlertText } from "@/features/common/errors";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { recordStaffNoticesConsent, STAFF_CONSENT_VERSIONS } from "@/push/registration";
 import { Button, Heading, Screen, Text } from "@/ui";
 import { ALERTS_PROMPT, INVITE_ORG_ALERTS_PROMPT, TEAMS_PROMPT } from "./wording";
@@ -41,9 +40,12 @@ const ID_PREFIX = { invite_org: "invite", teams: "teams" } as const;
 export function StaffNotificationsPrompt({
   variant,
   onDone,
+  root = false,
 }: {
   variant: Variant;
   onDone: () => void;
+  /** Shown as the Manage root (no native header): keep the clock clear. Pushed pages and the invite modal have a header. */
+  root?: boolean;
 }) {
   const headingRef = useRef(null);
   useInitialFocus(headingRef);
@@ -81,8 +83,7 @@ export function StaffNotificationsPrompt({
   };
 
   return (
-    <Screen scroll testID={`${prefix}-notifications-prompt`}>
-      <StatusBarSpacer />
+    <Screen scroll testID={`${prefix}-notifications-prompt`} headerless={root}>
       <Heading ref={headingRef} testID={`${prefix}-notifications-heading`} level="display">
         {copy.title}
       </Heading>

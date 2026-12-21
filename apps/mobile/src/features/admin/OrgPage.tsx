@@ -11,7 +11,6 @@ import { isLostRegistrationsNotice } from "@/features/registration/wording";
 import { SeasonsCard } from "@/features/seasons/SeasonsCard";
 import { useRoles } from "@/features/staff/useRoles";
 import { staffRowText } from "@/features/staff/wording";
-import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
 import { Banner, Button, Card, Heading, Placeholder, Row, Screen, Text } from "@/ui";
 import { ActivityCard, OrgActivityList } from "./ActivityCard";
 import { AdminsCard } from "./AdminsCard";
@@ -81,8 +80,7 @@ export function OrgPage({
   const can = (permission: OrgDetail["permissions"][number]) =>
     data?.permissions.includes(permission) ?? false;
   return (
-    <Screen scroll scrollRef={scrollRef}>
-      {root ? <StatusBarSpacer /> : null}
+    <Screen scroll scrollRef={scrollRef} headerless={root}>
       <Stack.Screen options={{ title: data?.name ?? "Organization", ...originBack }} />
       {lostNotice !== null && isLostRegistrationsNotice(lostNotice) ? (
         <Banner kind="info" message={lostNotice} />
