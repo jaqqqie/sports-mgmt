@@ -2,9 +2,8 @@ import { CHAT_EMOJI_GLYPH, CHAT_EMOJIS, type ChatEmoji, type ChatPost } from "@s
 import { useCallback, useRef } from "react";
 import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
-import { Button, makeStyles, Tappable, Text } from "@/ui";
+import { Button, makeStyles, Sheet, Tappable, Text } from "@/ui";
 import type { PostActions } from "./postActions";
-import { Sheet } from "./Sheet";
 import { EMOJI_NAMES, MENU } from "./wording";
 
 const useStyles = makeStyles((t) => ({

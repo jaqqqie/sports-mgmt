@@ -3,9 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useInitialFocus } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
-import { Sheet } from "@/features/chat/Sheet";
 import { ActionError } from "@/features/common/errors";
-import { Button, Heading, RadioGroup, RadioOption, TextField } from "@/ui";
+import { Button, Heading, RadioGroup, RadioOption, Sheet, TextField } from "@/ui";
 import { MARK_PAID } from "./adminWording";
 import { feesApi } from "./feesApi";
 

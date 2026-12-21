@@ -70,6 +70,16 @@ export interface Theme {
   >;
   size: { minTapTarget: 44; avatar: number; icon: number; hairline: number };
   layout: { maxContentWidth: number; tabletMinWidth: number };
+  /**
+   * 028: the glass of the floating bar (HANDOFF "Glass"): a white fill at 72%, a 1 px white border, a soft shadow, and the
+   * blur behind it (`blur`, in expo-blur intensity 0-100, about CSS blur 20). The solid fallback keeps the border and shadow.
+   */
+  glass: {
+    fill: string;
+    border: string;
+    blur: number;
+    shadow: { color: string; opacity: number; radius: number; offsetY: number; elevation: number };
+  };
   contrastPairs: Array<{ fg: ColorRole; bg: ColorRole; use: "text" | "largeText" | "ui" }>;
 }
 
@@ -86,6 +96,13 @@ const radius: Theme["radius"] = {
 };
 const size: Theme["size"] = { minTapTarget: 44, avatar: 48, icon: 24, hairline: 1 };
 const layout: Theme["layout"] = { maxContentWidth: 560, tabletMinWidth: 768 };
+
+const glass: Theme["glass"] = {
+  fill: "rgba(255,255,255,0.72)",
+  border: "rgba(255,255,255,0.9)",
+  blur: 60,
+  shadow: { color: "#14161B", opacity: 0.16, radius: 30, offsetY: 10, elevation: 8 },
+};
 
 const contrastPairs: Theme["contrastPairs"] = [
   { fg: "text", bg: "background", use: "text" },
@@ -186,6 +203,7 @@ export const light: Theme = {
   radius,
   size,
   layout,
+  glass,
   contrastPairs,
 };
 

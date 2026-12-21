@@ -2,13 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSegments } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import { useEffect } from "react";
-import { useWindowDimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { View } from "react-native";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useChatBadge } from "@/features/chat/useChatBadge";
 import { markLeavingViaTab } from "@/features/common/leaveViaTab";
-import { Icon, type IconName, makeStyles, Text, useTheme } from "@/ui";
+import { Icon, type IconName, makeStyles, TabBar, Text, useTheme } from "@/ui";
 
 /**
  * Tab bar (015, ADR 0021; spec "Navigation and focus contract", spikes S2/S3; decision recorded here):
@@ -18,10 +17,10 @@ import { Icon, type IconName, makeStyles, Text, useTheme } from "@/ui";
  *  - `Tabs` from `expo-router/js-tabs`. Re-pressing the current tab pops its stack to the root, and a second press scrolls to
  *    the top: that is react-navigation's own behaviour plus `useScrollToTop(ref)` in each root list screen. The only custom
  *    tab-press code is the Manage and Family listener below.
- *  - The JS tab bar's default labels ignore Dynamic Type (spike S2), so every label is the themed `Text` primitive, which
- *    scales (to 2x, shrinking to fit). The icon sits above the label (`below-icon`). The focused tab is marked by an underline
- *    as well as colour, so it is not colour alone. UNVERIFIED on a device: the bar's own height at the largest content size
- *    (the Maestro dark / large-text pass checks it).
+ *  - The bar is the floating glass `TabBar` (028, `src/ui/TabBar.tsx`) given as the navigator's `tabBar`; it draws each tab's own
+ *    `tabBarIcon` and `tabBarLabel` below. Every label is the themed `Text` primitive, which scales (to 2x, shrinking to fit;
+ *    spike S2). The icon sits above the label. The focused tab is an ink pill with white icon and label, so it is not colour
+ *    alone. UNVERIFIED on a device: the bar's own height at the largest content size (the Maestro large-text pass checks it).
  *  - Tapping Manage or Family while a form is open discards it without the "Discard?" dialog (spec: the tab tap counts as
  *    leaving), so the `admin` and `kids` tabs' `tabPress` listener marks it (`leaveViaTab.ts`).
  *    Switching to another tab removes no screen, so it never asks and the stack is kept.
@@ -40,16 +39,9 @@ const useStyles = makeStyles((t) => ({
     minWidth: t.space.lg,
     paddingHorizontal: t.space.xs,
     borderRadius: t.radius.full,
-    backgroundColor: t.color.accent,
+    backgroundColor: t.color.danger,
     alignItems: "center" as const,
   },
-  underline: {
-    height: t.space.xs,
-    alignSelf: "stretch" as const,
-    borderRadius: t.radius.full,
-    backgroundColor: t.color.accent,
-  },
-  none: { height: t.space.xs, alignSelf: "stretch" as const },
 }));
 
 function TabIcon({
@@ -65,12 +57,12 @@ function TabIcon({
   const styles = useStyles();
   return (
     <View style={styles.iconBox}>
-      <Icon name={icon} tone={focused ? "default" : "muted"} />
+      <Icon name={icon} color={focused ? "onEmphasis" : "textMuted"} />
       {badge ? (
         <View style={styles.badge} importantForAccessibility="no-hide-descendants">
           <Text
             variant="caption"
-            tone="onAccent"
+            tone="onDanger"
             numberOfLines={1}
             maxFontSizeMultiplier={TAB_LABEL_MAX_FONT_SCALE}
           >
@@ -88,7 +80,7 @@ function TabLabel({ title, focused }: { title: string; focused: boolean }) {
     <View style={styles.label}>
       <Text
         variant="label"
-        tone={focused ? "default" : "muted"}
+        color={focused ? "onEmphasis" : "textMuted"}
         numberOfLines={1}
         // At the largest sizes a label is wider than a fifth of an SE screen: shrink to fit rather than clip.
         // Fills the tab width (label `alignSelf: stretch`) so iOS can measure.
@@ -98,7 +90,6 @@ function TabLabel({ title, focused }: { title: string; focused: boolean }) {
       >
         {title}
       </Text>
-      <View style={focused ? styles.underline : styles.none} />
     </View>
   );
 }
@@ -141,32 +132,12 @@ export default function TabsLayout() {
   useEffect(() => {
     if (meLoaded && !showManage && onManage) router.replace("/(tabs)/home");
   }, [meLoaded, showManage, onManage, router]);
-  const insets = useSafeAreaInsets();
-  const { fontScale } = useWindowDimensions();
-  const labelHeight = Math.ceil(
-    t.type.label.lineHeight * Math.min(fontScale, TAB_LABEL_MAX_FONT_SCALE),
-  );
-  const barHeight = Math.max(
-    t.size.minTapTarget + t.space.xs,
-    t.size.icon + labelHeight + 2 * t.space.xs + 2 * t.space.sm,
-  );
   return (
     <Tabs
       backBehavior="history"
+      tabBar={(props) => <TabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarLabelPosition: "below-icon",
-        tabBarStyle: {
-          height: barHeight + insets.bottom,
-          backgroundColor: t.color.surface,
-          borderTopColor: t.color.border,
-          borderTopWidth: t.size.hairline,
-        },
-        tabBarItemStyle: {
-          minHeight: t.size.minTapTarget,
-          minWidth: t.size.minTapTarget,
-          paddingHorizontal: t.space.xs,
-        },
         sceneStyle: { backgroundColor: t.color.background },
       }}
     >

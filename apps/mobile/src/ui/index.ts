@@ -1,4 +1,5 @@
 export { Avatar, type AvatarProps } from "./Avatar";
+export { useReduceMotion, useReduceTransparency } from "./accessibilitySettings";
 export { Banner, type BannerProps } from "./Banner";
 export { Button, type ButtonProps, type ButtonVariant } from "./Button";
 export { Card } from "./Card";
@@ -19,18 +20,22 @@ export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { ErrorBox, type ErrorBoxProps } from "./ErrorBox";
 export { FilterButton } from "./FilterButton";
 export { type FrameInsets, useFrameInsets } from "./frame";
+export { Glass, type GlassProps } from "./Glass";
 export { Icon, type IconProps } from "./Icon";
 export { IconButton, type IconButtonProps } from "./IconButton";
 export { ICON_NAMES, type IconName } from "./icons";
+export { useKeyboardShown } from "./keyboard";
 export { MessageField, type MessageFieldProps } from "./MessageField";
 export { useStackScreenOptions } from "./navigation";
 export { Placeholder, type PlaceholderProps } from "./Placeholder";
 export { Row, type RowProps } from "./Row";
 export { Screen, type ScreenProps } from "./Screen";
+export { Sheet, type SheetProps } from "./Sheet";
 export { StackedText } from "./StackedText";
 export { StatusLabel, type StatusLabelProps, type StatusTone } from "./StatusLabel";
 export { Stepper, type StepperProps } from "./Stepper";
 export { StruckText } from "./StruckText";
+export { TabBar } from "./TabBar";
 export { Tappable, type TappableProps } from "./Tappable";
 export {
   Heading,

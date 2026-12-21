@@ -15,6 +15,7 @@ import {
   SwitchRow,
   Text,
   useFrameInsets,
+  useTheme,
 } from "@/ui";
 import { EventRow } from "./EventRow";
 import { seasonScheduleLost } from "./lostAccess";
@@ -66,6 +67,7 @@ function itemsOf(rows: readonly SeasonScheduleRow[]): Item[] {
 export function SeasonSchedulePage({ orgId, seasonId }: { orgId: string; seasonId: string }) {
   const styles = useStyles();
   const insets = useFrameInsets();
+  const t = useTheme();
   const router = useRouter();
   const [divisionId, setDivisionId] = useState<string | null>(null);
   const [teamId, setTeamId] = useState<string | null>(null);
@@ -168,7 +170,10 @@ export function SeasonSchedulePage({ orgId, seasonId }: { orgId: string; seasonI
         data={itemsOf(all)}
         keyExtractor={(i) => i.id}
         initialNumToRender={40}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: t.space.lg + insets.contentBottom },
+        ]}
         style={styles.list}
         contentInsetAdjustmentBehavior="never"
         onEndReached={() => {

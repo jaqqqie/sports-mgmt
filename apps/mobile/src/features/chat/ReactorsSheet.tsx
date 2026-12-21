@@ -6,9 +6,8 @@ import { View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { queryKeys } from "@/api/keys";
 import { LoadError, retryTransient } from "@/features/common/errors";
-import { Button, Heading, makeStyles, Text } from "@/ui";
+import { Button, Heading, makeStyles, Sheet, Text } from "@/ui";
 import { chatApi } from "./chatApi";
-import { Sheet } from "./Sheet";
 import { REACTORS } from "./wording";
 
 const useStyles = makeStyles((t) => ({

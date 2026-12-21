@@ -4,9 +4,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useInitialFocus } from "@/a11y/focus";
 import { type ApiConflict, isApiError } from "@/api/client";
-import { Sheet } from "@/features/chat/Sheet";
 import { ActionError, AlertText } from "@/features/common/errors";
-import { Button, Text, TextField } from "@/ui";
+import { Button, Sheet, Text, TextField } from "@/ui";
 import { SET_FEE } from "./adminWording";
 import { feesApi } from "./feesApi";
 

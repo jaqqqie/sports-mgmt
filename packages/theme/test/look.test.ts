@@ -49,3 +49,11 @@ describe("child colours (A3)", () => {
     expect(childColor(13)).toBe(childColors[1]);
   });
 });
+
+describe("glass (028)", () => {
+  it("is white at 72% with a white 90% border, and a shadow", () => {
+    expect(light.glass.fill).toBe("rgba(255,255,255,0.72)");
+    expect(light.glass.border).toBe("rgba(255,255,255,0.9)");
+    expect(light.glass.shadow.opacity).toBeGreaterThan(0);
+  });
+});

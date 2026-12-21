@@ -20,6 +20,8 @@ import {
   Placeholder,
   Screen,
   Text,
+  useFrameInsets,
+  useTheme,
 } from "@/ui";
 import { AddToCalendar } from "./AddToCalendar";
 import { ChildChips } from "./ChildChips";
@@ -99,6 +101,8 @@ const useStyles = makeStyles((t) => ({
  */
 export function ScheduleScreen() {
   const styles = useStyles();
+  const t = useTheme();
+  const insets = useFrameInsets();
   const router = useRouter();
   const today = isoOfDate(new Date());
   const view = useScheduleView(today);
@@ -251,12 +255,15 @@ export function ScheduleScreen() {
   const rowId = (e: FamilyEvent) => (month ? `schedule-month-row-${e.id}` : `schedule-row-${e.id}`);
 
   return (
-    <Screen testID="schedule" headerless>
+    <Screen testID="schedule" headerless fill>
       <SectionList<FamilyEvent, DaySection>
         ref={listRef}
         style={styles.list}
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: t.space.lg + insets.contentBottom },
+        ]}
         sections={sections}
         keyExtractor={(e) => e.id}
         stickySectionHeadersEnabled={false}

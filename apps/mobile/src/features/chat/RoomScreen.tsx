@@ -17,7 +17,14 @@ import { isApiError, isNetworkError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { AlertText, LoadError } from "@/features/common/errors";
-import { ConfirmDialog, makeStyles, SystemFontAbove, Text } from "@/ui";
+import {
+  ConfirmDialog,
+  makeStyles,
+  SystemFontAbove,
+  Text,
+  useFrameInsets,
+  useKeyboardShown,
+} from "@/ui";
 import { ROW_MAX_FONT_SCALE } from "@/ui/Row";
 import { MaxFontScaleContext } from "@/ui/Text";
 import { AdminBanner } from "./AdminBanner";
@@ -305,6 +312,10 @@ export function RoomScreen({
   // KeyboardAvoidingView measures its own frame against its parent, not the window; the native header sits above it, so without this offset
   // the composer stays under the keyboard by the header's height.
   const frameRef = useRef<ComponentRef<typeof View>>(null);
+  // Above the floating tab bar the composer keeps the bar's clearance; while the keyboard is up it sits right on the keyboard (the bar is under it or gone).
+  const frameInsets = useFrameInsets();
+  const keyboardShown = useKeyboardShown();
+  const barClearance = keyboardShown ? 0 : frameInsets.contentBottom;
   const [topOffset, setTopOffset] = useState(0);
   const [infoOpen, setInfoOpen] = useState(false);
   const [mutedNow, setMutedNow] = useState<boolean | null>(null);
@@ -648,24 +659,26 @@ export function RoomScreen({
             <View style={styles.stack}>
               <TypingLine names={names} />
             </View>
-            {header && readOnly ? <ReadOnlyBar team={archivedBy === "team"} /> : null}
-            {header && !readOnly && header.can.post ? (
-              <Composer
-                teamId={teamId}
-                adultId={adultId}
-                people={people.data}
-                replyTo={replyTo}
-                onStopReply={() => setReplyTo(null)}
-                editing={editingPost}
-                onCancelEdit={() => setEditingId(null)}
-                onSend={send}
-                onSaveEdit={saveEdit}
-                onTyping={live.sendTyping}
-                onTypingStop={live.sendTypingStop}
-                restore={restore}
-                focusNonce={composerFocusNonce}
-              />
-            ) : null}
+            <View style={{ paddingBottom: barClearance }}>
+              {header && readOnly ? <ReadOnlyBar team={archivedBy === "team"} /> : null}
+              {header && !readOnly && header.can.post ? (
+                <Composer
+                  teamId={teamId}
+                  adultId={adultId}
+                  people={people.data}
+                  replyTo={replyTo}
+                  onStopReply={() => setReplyTo(null)}
+                  editing={editingPost}
+                  onCancelEdit={() => setEditingId(null)}
+                  onSend={send}
+                  onSaveEdit={saveEdit}
+                  onTyping={live.sendTyping}
+                  onTypingStop={live.sendTypingStop}
+                  restore={restore}
+                  focusNonce={composerFocusNonce}
+                />
+              ) : null}
+            </View>
           </MaxFontScaleContext.Provider>
         </SystemFontAbove>
         {menuPost ? (

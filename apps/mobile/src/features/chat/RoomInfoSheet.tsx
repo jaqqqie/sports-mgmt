@@ -2,9 +2,8 @@ import type { ChatRoomHeader } from "@sm/contracts";
 import { chatTagLabel } from "@sm/domain";
 import { useRef } from "react";
 import { useFocusWhenReady } from "@/a11y/focus";
-import { Button, Heading, SwitchRow, Text } from "@/ui";
+import { Button, Heading, Sheet, SwitchRow, Text } from "@/ui";
 import type { ChatPeopleData } from "./chatApi";
-import { Sheet } from "./Sheet";
 import { INFO } from "./wording";
 
 /**
