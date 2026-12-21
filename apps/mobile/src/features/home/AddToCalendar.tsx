@@ -16,21 +16,17 @@ type Outcome = { kind: "result"; text: string } | { kind: "denied" } | { kind: "
 
 /**
  * "Add these to my phone's calendar" (spec US2): `events` are the shown scope's upcoming, not cancelled events (List: all that match
- * the chip; Month: the shown month's). When `complete` is false more pages are needed first: the button asks for them (`onNeedAll`),
- * says "Getting events…", and asks the question once they are in. Hidden when there is nothing to add.
+ * the chip; Month: the shown month's). When `complete` is false more pages are needed first: the button says "Getting events…" and asks the question once they are in. Hidden when there is nothing to add.
  */
 export function AddToCalendar({
   events,
   complete,
   failed,
-  onNeedAll,
 }: {
   events: readonly FamilyEvent[];
   complete: boolean;
   /** A page needed for `complete` failed (the screen shows its Try again). */
   failed: boolean;
-  /** List only: read every page (true) while "Getting events…", stop (false) after. */
-  onNeedAll?: (all: boolean) => void;
 }) {
   const styles = useStyles();
   const [phase, setPhase] = useState<Phase>("idle");
@@ -39,12 +35,10 @@ export function AddToCalendar({
   useEffect(() => {
     if (phase !== "getting") return;
     if (failed) {
-      onNeedAll?.(false);
       setPhase("idle");
       setOutcome({ kind: "failed" });
       announce(CALENDAR.failed);
     } else if (complete) {
-      onNeedAll?.(false);
       if (events.length > 0) setPhase("asking");
       else {
         setPhase("idle");
@@ -52,17 +46,14 @@ export function AddToCalendar({
         announce(CALENDAR.nothing);
       }
     }
-  }, [phase, failed, complete, events.length, onNeedAll]);
+  }, [phase, failed, complete, events.length]);
 
   if (phase === "idle" && complete && events.length === 0 && outcome === null) return null;
 
   const start = () => {
     setOutcome(null);
     if (complete) setPhase("asking");
-    else {
-      onNeedAll?.(true);
-      setPhase("getting");
-    }
+    else setPhase("getting");
   };
   const add = async () => {
     setPhase("adding");

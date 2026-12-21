@@ -84,7 +84,7 @@ export const SCHEDULE_VIEW = {
   all: "All",
   previousMonth: "Previous month",
   nextMonth: "Next month",
-  weekdays: ["S", "M", "T", "W", "T", "F", "S"],
+  weekdays: ["M", "T", "W", "T", "F", "S", "S"],
   nothingThisDay: "Nothing on this day",
   nothingThisMonth: "Nothing scheduled this month",
   seeMoreInMonth: "See more in Month",
