@@ -30,7 +30,8 @@ import { MaxFontScaleContext } from "@/ui/Text";
 import { AdminBanner } from "./AdminBanner";
 import { Composer, type OutgoingPost } from "./Composer";
 import { type ChatPeopleData, chatApi } from "./chatApi";
-import { chatErrorMessage, isArchivedRefusal } from "./errors";
+import { chatErrorMessage, isArchivedRefusal, isEventGoneRefusal } from "./errors";
+import { eventTagLabel } from "./eventTag";
 import { lostRoom, type RoomContext } from "./lostAccess";
 import { type ListRow, PostList } from "./PostList";
 import { PostMenuSheet } from "./PostMenuSheet";
@@ -47,7 +48,7 @@ import { useChatLive } from "./useChatLive";
 import { usePeople } from "./usePeople";
 import { useRoomHeader } from "./useRoomHeader";
 import { useRoomPosts } from "./useRoomPosts";
-import { REMOVE, ROOM } from "./wording";
+import { COMPOSER, REMOVE, ROOM } from "./wording";
 
 const useStyles = makeStyles((t) => ({
   root: { flex: 1, backgroundColor: t.color.background },
@@ -84,9 +85,12 @@ export function RoomScreen({
   teamId,
   context,
   at,
+  event,
 }: {
   teamId: string;
   context: RoomContext;
+  /** The event the next post is about (031): opened from an event page; the tag can be removed. */
+  event?: { id: string; kind: "game" | "practice"; date: string } | undefined;
   /** Open around this post (a push, or Open in chat on a report). */
   at?: string | undefined;
 }) {
@@ -95,6 +99,7 @@ export function RoomScreen({
   const adultId = useAdultId();
   const [viewerId] = useState(() => randomUUID());
   const { query: headerQuery, header, notFound } = useRoomHeader(teamId);
+  const [tagged, setTagged] = useState(event ?? null);
 
   const lost = useRef(false);
   const goLost = useCallback(() => {
@@ -356,6 +361,7 @@ export function RoomScreen({
         text: item.text,
         quotePostId: item.quotePostId,
         mentionAdultIds: item.mentionAdultIds,
+        ...(item.eventId ? { eventId: item.eventId } : null),
       });
       sentByMe.current = true;
       posts.upsert(res.post);
@@ -379,14 +385,22 @@ export function RoomScreen({
       }
       // Refused for good: nothing was sent. The text goes back to the composer; a closed room turns read-only in place.
       setPending((p) => p.filter((x) => x.item.postId !== item.postId));
-      if (isArchivedRefusal(e)) {
+      const eventGone = isEventGoneRefusal(e);
+      if (!eventGone && event && item.eventId === event.id) setTagged(event);
+      if (eventGone) {
+        // The text stays, the tag goes: the event no longer exists.
+        setRestore({ text: item.text, nonce: ++restoreNonce.current });
+        setNotice(COMPOSER.eventGone);
+      } else if (isArchivedRefusal(e)) {
         setRestore({ text: item.text, nonce: ++restoreNonce.current });
         void refetchHeaderNow();
       } else
         setRestore({ text: item.text, nonce: ++restoreNonce.current, error: chatErrorMessage(e) });
     }
   };
-  const send = (item: OutgoingPost) => {
+  const send = (sent: OutgoingPost) => {
+    const item = tagged ? { ...sent, eventId: tagged.id } : sent;
+    setTagged(null);
     setNotice(null);
     setRoomError(null);
     setPending((p) => [...p, { item, status: "sending" }]);
@@ -531,6 +545,7 @@ export function RoomScreen({
         editableUntil: null,
         can: { edit: false, remove: false, report: false, react: false },
         reportedByMe: false,
+        event: null,
       } satisfies ChatPost,
     }));
   const views: PostView[] = [...posts.posts.map((post) => ({ post })), ...pendingViews];
@@ -676,6 +691,14 @@ export function RoomScreen({
                   onTypingStop={live.sendTypingStop}
                   restore={restore}
                   focusNonce={composerFocusNonce}
+                  eventTag={
+                    tagged
+                      ? {
+                          label: eventTagLabel(tagged, header?.today ?? ""),
+                          onRemove: () => setTagged(null),
+                        }
+                      : null
+                  }
                 />
               ) : null}
             </View>

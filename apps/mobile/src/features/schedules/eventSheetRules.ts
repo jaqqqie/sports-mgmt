@@ -75,6 +75,14 @@ const ROOM = {
 } as const;
 
 /** The team's room in the stack the sheet is open in, so Back from the room returns to the sheet. */
-export function roomHref(stack: GuardianStack | undefined, teamId: string) {
-  return { pathname: ROOM[stack ?? "kids"], params: { teamId } };
+export function roomHref(
+  stack: GuardianStack | undefined,
+  teamId: string,
+  event?: { id: string; kind: "game" | "practice"; date: string },
+) {
+  const params: Record<string, string> = { teamId };
+  // 031: the room opens with an "About <event>" tag above the message box
+  if (event)
+    Object.assign(params, { eventId: event.id, eventKind: event.kind, eventDate: event.date });
+  return { pathname: ROOM[stack ?? "kids"], params };
 }

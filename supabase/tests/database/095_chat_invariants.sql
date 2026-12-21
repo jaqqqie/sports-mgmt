@@ -198,7 +198,7 @@ select is(tests.q($$select count(*) from unnest(array['authenticated', 'anon', '
                         or has_sequence_privilege(r.role, 'app.chat_post_seq', 'SELECT') or has_sequence_privilege(r.role, 'app.chat_rev_seq', 'UPDATE')$$), '0',
   '[data-model §2.1] no app role may use the sequences: only definer functions call nextval');
 select is(tests.qrows($$select indexname from pg_indexes where schemaname = 'app' and tablename = 'chat_post' and indexname like 'chat\_post\_by\_%'$$),
-  tests.srt('chat_post_by_room', 'chat_post_by_rev', 'chat_post_by_room_time', 'chat_post_by_sender'), '[data-model §2.5] the four read indexes exist');
+  tests.srt('chat_post_by_room', 'chat_post_by_rev', 'chat_post_by_room_time', 'chat_post_by_sender', 'chat_post_by_event'), '[data-model §2.5] the four read indexes exist');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 7. the cascade from a deleted team (FR-022): posts, history, mentions, reactions, reports, outbox rows go; the notice stays with chat_report_id null
@@ -257,8 +257,8 @@ select is(tests.q($$select provolatile::text from pg_proc where oid = 'app.chat_
 -- review fixes (migration 73, T105, T108)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select count(*) from pg_attribute a join pg_class c on c.oid = a.attrelid
-                      where c.relnamespace = 'app'::regnamespace and c.relname like 'chat\_%' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped$$), '60',
-  '[T105] premise: the eight chat tables have 60 columns, so the comment checks below are not vacuous');
+                      where c.relnamespace = 'app'::regnamespace and c.relname like 'chat\_%' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped$$), '61',
+  '[T105] premise: the eight chat tables have 61 columns, so the comment checks below are not vacuous');
 select is(tests.qrows($$select c.relname || '.' || a.attname from pg_attribute a join pg_class c on c.oid = a.attrelid
                           where c.relnamespace = 'app'::regnamespace and c.relname like 'chat\_%' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped
                             and coalesce(btrim(col_description(c.oid, a.attnum)), '') = ''$$), '<none>',

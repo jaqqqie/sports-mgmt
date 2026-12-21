@@ -276,6 +276,12 @@ export const RULES: Rule[] = [
     "packages/domain/src/schedule.ts",
     `${MIG}/*_{67,68,69}_*.sql`,
   ),
+  // posts about an event (031): chat posts carry an event of the team's schedule, and deleting the event drops the tag
+  ...rules(
+    area("chat", "schedules"),
+    "a chat post about an event: migration 84 adds the column, the foreign key on the schedule's events and the chat reads",
+    `${MIG}/*_84_*.sql`,
+  ),
   // chat (012)
   ...rules(
     area("chat"),

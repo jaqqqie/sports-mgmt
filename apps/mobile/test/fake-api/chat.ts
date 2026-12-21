@@ -169,6 +169,7 @@ export function chatPost(i: PostInit): ChatPost {
       ...i.can,
     },
     reportedByMe: i.reportedByMe ?? false,
+    event: null,
   } as ChatPost;
 }
 /** A quote of `p` as the server sends it. */
@@ -504,6 +505,7 @@ export function chatOn(base: FakeApi, init: ChatInit = {}): ChatApi {
           editableUntil: new Date(Date.parse(t.at) + 15 * 60_000).toISOString(),
           can: { edit: true, remove: true, report: false, react: true },
           reportedByMe: false,
+          event: null,
         } as ChatPost;
         room.entries.push({ seq, rev: bump(), post });
         room.header = {

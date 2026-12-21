@@ -76,7 +76,9 @@ describe("[030 A4] Reply in the team chat", () => {
   it("opens the team's room in the same stack when the adult has the room", async () => {
     const r = await open(EV(1));
     await userEvent.press(r.byTestId("event-reply"));
-    expect(r.router.lastHref()).toBe(`/(tabs)/home/chat/${ID.navy}`);
+    // 031: the room opens with the event's tag in its params
+    expect(r.router.lastHref()).toContain(`/(tabs)/home/chat/${ID.navy}`);
+    expect(r.router.lastHref()).toContain("eventId=");
   });
 
   it("is not there when the adult has no room for the team", async () => {

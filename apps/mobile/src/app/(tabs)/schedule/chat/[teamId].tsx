@@ -1,4 +1,5 @@
 import { RoomScreen } from "@/features/chat/RoomScreen";
+import { useEventParam } from "@/features/chat/useEventParam";
 import { useStringParam } from "@/features/common/params";
 
 /**
@@ -6,5 +7,7 @@ import { useStringParam } from "@/features/common/params";
  * lands on the Schedule root. Back returns to the sheet.
  */
 export default function ScheduleChatRoomRoute() {
-  return <RoomScreen teamId={useStringParam("teamId")} context="schedule" />;
+  return (
+    <RoomScreen teamId={useStringParam("teamId")} context="schedule" event={useEventParam()} />
+  );
 }

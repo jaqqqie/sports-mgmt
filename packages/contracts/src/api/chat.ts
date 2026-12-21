@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { IsoDate, IsoDateTime, Uuid } from "./common.js";
-import { TimeOfDay } from "./schedules.js";
+import { EventKind, TimeOfDay } from "./schedules.js";
 
 export const CHAT_TEXT_MAX = 1000; // spec FR-006
 export const CHAT_COUNTER_FROM = 900; // spec US1-5 ("87 left")
@@ -99,6 +99,20 @@ export const ChatReactionCount = z.strictObject({
 });
 
 /**
+ * The event a post is about (031): only for a reader who can also read the team's schedule, and not on a removed post; else null.
+ * Kind, day and time only; no place, notes or roster.
+ */
+export const ChatPostEvent = z.strictObject({
+  id: Uuid,
+  kind: EventKind,
+  date: IsoDate,
+  startTime: TimeOfDay,
+  cancelled: z.boolean(),
+  ended: z.boolean(),
+});
+export type ChatPostEvent = z.infer<typeof ChatPostEvent>;
+
+/**
  * One post as the caller sees it (data-model §3.5 columns P). strictObject: a key beyond these (who removed it, earlier
  * text, reporters) fails the API's own test parse.
  */
@@ -129,6 +143,8 @@ export const ChatPost = z.strictObject({
     react: z.boolean(),
   }),
   reportedByMe: z.boolean(),
+  /** The event this post is about, when the caller may read the team's schedule (031). */
+  event: ChatPostEvent.nullable(),
 });
 export type ChatPost = z.infer<typeof ChatPost>;
 
@@ -266,6 +282,8 @@ export const SendChatPostRequest = z.object({
   quotePostId: Uuid.nullable(),
   /** Each must be in the room and appear as "@" + their name in the text (research R14). */
   mentionAdultIds: z.array(Uuid).max(CHAT_MENTIONS_MAX),
+  /** An event of this room's team the post is about (031); anything else is `fields.eventId = "invalid"`. */
+  eventId: Uuid.nullable().optional(),
 });
 export const ChatPostResponse = z.object({ post: ChatPost, replayed: z.boolean() });
 export const EditChatPostRequest = z.object({
@@ -332,6 +350,17 @@ export const CloseChatReportRequest = z.object({ expectedVersion: z.number().int
 export const ChatReportVersion = z.object({ version: z.number().int().min(1) });
 
 export const ChatRoomParams = z.object({ teamId: Uuid });
+
+/** 031: `GET /chat/rooms/:teamId/events/:eventId/posts`: the latest posts about one event, newest first, and how many there are. */
+export const ChatEventPostsParams = z.object({ teamId: Uuid, eventId: Uuid });
+export const ChatEventPostsQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+export const ChatEventPosts = z.object({
+  items: z.array(ChatPost),
+  total: z.number().int().min(0),
+});
+export type ChatEventPosts = z.infer<typeof ChatEventPosts>;
 export const ChatPostParams = z.object({ postId: Uuid });
 export const ChatReactionParams = z.object({ postId: Uuid, emoji: ChatEmoji });
 export const ChatReportParams = z.object({ orgId: Uuid, reportId: Uuid });

@@ -21,3 +21,9 @@ export const isArchivedRefusal = (error: unknown): boolean => {
   const code = (error as { code?: string } | null)?.code;
   return code === "season_archived" || code === "team_archived";
 };
+
+/** 031: the event the post was about is gone (deleted while the room was open): 422 `validation_failed` with `fields.eventId = "invalid"`. */
+export const isEventGoneRefusal = (error: unknown): boolean => {
+  const e = error as { code?: string; fields?: Record<string, string> } | null;
+  return e?.code === "validation_failed" && e.fields?.eventId === "invalid";
+};

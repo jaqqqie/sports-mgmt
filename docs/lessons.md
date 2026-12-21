@@ -43,3 +43,4 @@ repeat can be recognised. The full old text is in git history
 - 2026-12-14 · 013 · A provider spike waited on keys that never came; the feature was built against the fake.
 - 2026-12-20 · 025 · A password-takeover path was missed by hand testing and found by the security review.
 - 2026-12-20 (026): `integ-wiring.test.ts` stubbed vitest output with `\x1b` through `/bin/sh printf %b`; dash (Linux) doesn't expand `\x`, so the quick check was red on Linux only. Octal `\033` works in both shells.
+- 2026-12-21 (031): API integration tests leave rows in the local DB, which breaks the pgTAP files' clean-start checks in `verify --quick`; run pgTAP before integration tests or `supabase db reset` between.
