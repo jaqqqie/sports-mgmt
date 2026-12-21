@@ -12,6 +12,7 @@ import { useOriginBack } from "@/features/notices/useOriginBack";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import { Button, Card, ConfirmDialog, Heading, Placeholder, Screen, StatusLabel, Text } from "@/ui";
 import { CancelSheet, isPageError } from "./CancelSheet";
+import { EventChatSection } from "./EventChatSection";
 import { HistoryCard } from "./HistoryCard";
 import { eventRemoved, lostAccess } from "./lostAccess";
 import { where } from "./routes";
@@ -201,6 +202,13 @@ export function EventPage({ scope, eventId }: { scope: Scope; eventId: string })
             ) : null}
             {changedText(e) ? <Text testID="event-changed">{changedText(e)}</Text> : null}
           </Card>
+          {scope.kind === "teams" ? (
+            <EventChatSection
+              scope={scope}
+              event={{ id: e.id, kind: e.kind, date: e.date }}
+              teamName={data.team.name}
+            />
+          ) : null}
           {data.history ? <HistoryCard history={data.history} /> : null}
           <ActionError error={failure} testID="event-error" onRetry={() => remove.mutate()} />
           {can?.edit ? (

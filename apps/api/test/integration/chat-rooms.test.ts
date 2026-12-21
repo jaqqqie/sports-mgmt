@@ -62,6 +62,7 @@ const POST_KEYS = [
   "cursor",
   "edited",
   "editableUntil",
+  "event",
   "id",
   "localDate",
   "localTime",

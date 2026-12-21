@@ -59,6 +59,8 @@ export const COMPOSER = {
   notSent: "Not sent. Tap to retry.",
   replyingTo: (name: string) => `Replying to ${name}`,
   stopReplying: "Stop replying",
+  eventGone: "That event no longer exists. Your message is still here.",
+  removeEventTag: "Remove the event tag",
   editing: "Editing message",
   cancel: "Cancel",
   save: "Save",

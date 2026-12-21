@@ -61,6 +61,7 @@ const post = {
   editableUntil: "2027-09-02T21:27:00.000Z",
   can: { edit: true, remove: true, report: false, react: true },
   reportedByMe: false,
+  event: null,
 };
 
 /**

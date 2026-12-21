@@ -4,6 +4,7 @@ import {
   type ChatChanges as ChatChangesSchema,
   type ChatConsentAsks as ChatConsentAsksSchema,
   type ChatEmoji,
+  type ChatEventPosts,
   type ChatPeople as ChatPeopleSchema,
   type ChatPlace,
   type ChatPost,
@@ -89,6 +90,7 @@ interface PostRow {
   can_report: boolean;
   can_react: boolean;
   reported_by_me: boolean;
+  event: ChatPost["event"];
 }
 
 /** Columns P, from a function result aliased `p`. Dates and bigints as text; the rest as the database returns them. */
@@ -96,7 +98,7 @@ const postColumns = (tx: Tx) => tx`
   p.post_id, p.seq::text as seq, p.rev::text as rev, p.version, p.sender_adult_id, p.sender_name, p.sender_place::text as sender_place,
   p.sender_tag, p.created_at, p.local_date::text as local_date, p.local_time::text as local_time, p.body, p.removed, p.edited,
   p.quote_post_id, p.quote_seq::text as quote_seq, p.quote_sender_name, p.quote_body, p.quote_removed,
-  p.mentions, p.reactions, p.editable_until, p.can_edit, p.can_remove, p.can_report, p.can_react, p.reported_by_me`;
+  p.mentions, p.reactions, p.editable_until, p.can_edit, p.can_remove, p.can_report, p.can_react, p.reported_by_me, p.event`;
 
 export function toChatPost(r: PostRow): ChatPost {
   return {
@@ -135,6 +137,7 @@ export function toChatPost(r: PostRow): ChatPost {
     editableUntil: r.editable_until === null ? null : r.editable_until.toISOString(),
     can: { edit: r.can_edit, remove: r.can_remove, report: r.can_report, react: r.can_react },
     reportedByMe: r.reported_by_me,
+    event: r.event,
   };
 }
 
@@ -212,6 +215,7 @@ export interface SendArgs {
   text: string;
   quotePostId: string | null;
   mentionAdultIds: string[];
+  eventId?: string | null | undefined;
 }
 
 export async function sendChatPost(
@@ -221,8 +225,37 @@ export async function sendChatPost(
 ): Promise<{ post: ChatPost; replayed: boolean }> {
   const rows = await tx<{ post_id: string; replayed: boolean }[]>`
     select post_id, replayed
-      from app.send_chat_post(${teamId}::uuid, ${a.postId}::uuid, ${a.text}::text, ${a.quotePostId}::uuid, ${a.mentionAdultIds}::uuid[])`;
+      from app.send_chat_post(${teamId}::uuid, ${a.postId}::uuid, ${a.text}::text, ${a.quotePostId}::uuid, ${a.mentionAdultIds}::uuid[], ${a.eventId ?? null}::uuid)`;
   return { post: await mustChatPost(tx, a.postId), replayed: rows[0]?.replayed === true };
+}
+
+/** The raw row of a post inside `app.chat_event_posts().posts` (snake_case, instants as text). */
+type EventPostJson = Omit<PostRow, "created_at" | "editable_until"> & {
+  created_at: string;
+  editable_until: string | null;
+};
+
+/** 031: the latest posts about one event, newest first, and the total. Empty when the room can't be read (the route gates first). */
+export async function chatEventPosts(
+  tx: Tx,
+  teamId: string,
+  eventId: string,
+  limit: number,
+): Promise<ChatEventPosts> {
+  const rows = await tx<{ posts: EventPostJson[]; total: number }[]>`
+    select posts, total from app.chat_event_posts(${teamId}::uuid, ${eventId}::uuid, ${limit}::int, now())`;
+  const row = rows[0];
+  if (!row) return { items: [], total: 0 };
+  return {
+    items: row.posts.map((j) =>
+      toChatPost({
+        ...j,
+        created_at: new Date(j.created_at),
+        editable_until: j.editable_until === null ? null : new Date(j.editable_until),
+      }),
+    ),
+    total: row.total,
+  };
 }
 
 export async function editChatPost(

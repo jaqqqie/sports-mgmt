@@ -279,7 +279,7 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                            and has_function_privilege('authenticated', p.oid, 'EXECUTE')
                            and p.proname not in ('me','create_adult_profile','update_adult_profile','create_child','update_child',
                               'create_invite','reshare_invite','revoke_invite','lookup_invite','accept_invite','decline_invite','remove_guardian','leave_child','hand_off_managing',
-                              'register_push','unregister_push','unregister_all_push','mark_notice_read','record_consent','org_activity','invite_effective_status',
+                              'register_push','unregister_push','unregister_all_push','mark_notice_read','record_consent','org_activity','chat_event_posts','invite_effective_status',
                               'lookup_admin_invite','accept_admin_invite','decline_admin_invite','create_admin_invite','reshare_admin_invite',
                               'revoke_admin_invite','remove_admin',
                               'leave_org','record_consent_for','create_season','update_season','archive_season','restore_season','delete_season','add_division','update_division','remove_division','org_today',

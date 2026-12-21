@@ -63,7 +63,7 @@ select is(tests.qrows($$select attname from pg_attribute where attrelid = 'app.t
   tests.srt('arrive_time', 'opponent', 'home_away', 'notes', 'cancelled_at', 'cancelled_by_adult_id', 'cancel_reason', 'cancel_reason_text', 'last_change_at', 'last_change_was'),
   '[§2.6] the nullable columns are exactly Arrive by, the game-only pair, the notes, the cancellation four and the last-change two');
 select is(tests.qrows($$select indexname from pg_indexes where schemaname = 'app' and tablename = 'team_event'$$),
-  tests.srt('team_event_pkey', 'team_event_by_team', 'team_event_by_season', 'team_event_by_add', 'team_event_locations'),
+  tests.srt('team_event_pkey', 'team_event_by_team', 'team_event_by_season', 'team_event_by_add', 'team_event_locations', 'team_event_id_team_id_key'),
   '[§2.6] the primary key and the four named indexes');
 select is(tests.qrows($$select tgname from pg_trigger where tgrelid = 'app.team_event'::regclass and not tgisinternal$$),
   tests.srt('team_event_derive', 'team_event_bump_version', 'team_event_require_audit'), '[§2.7] team_event has the derive, version-bump and audit-required triggers, and no others');

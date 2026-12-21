@@ -55,6 +55,8 @@ export type OutgoingPost = {
   quotePostId: string | null;
   mentionAdultIds: string[];
   quote: ChatPost["quote"];
+  /** The event this post is about (031), set by the room from its tag. */
+  eventId?: string | null;
 };
 
 /** `@Name` references that still appear in the text (contracts: each `mentionAdultIds` entry must appear as "@" + its name). */
@@ -80,6 +82,7 @@ export function Composer({
   onTypingStop,
   restore,
   focusNonce,
+  eventTag = null,
 }: {
   teamId: string;
   adultId: string | null;
@@ -98,6 +101,8 @@ export function Composer({
   restore: { text: string; nonce: number; error?: string } | null;
   /** Moves focus to the field (and raises the keyboard) when it changes from 0 (Reply). */
   focusNonce: number;
+  /** "About Thursday's practice" above the field, with a way to remove it (031 A1); null when the post is about nothing. */
+  eventTag?: { label: string; onRemove: () => void } | null;
 }) {
   const styles = useStyles();
   const [text, setTextState] = useState("");
@@ -261,6 +266,19 @@ export function Composer({
                 testID="chat-edit-save"
               />
             </View>
+          </View>
+        ) : null}
+        {eventTag && !editing ? (
+          <View style={styles.bar} testID="chat-event-tag">
+            <View style={styles.barText}>
+              <Text variant="label">{eventTag.label}</Text>
+            </View>
+            <IconButton
+              icon="close"
+              label={COMPOSER.removeEventTag}
+              onPress={eventTag.onRemove}
+              testID="chat-event-tag-remove"
+            />
           </View>
         ) : null}
         <MentionPicker options={options} onPick={pick} />

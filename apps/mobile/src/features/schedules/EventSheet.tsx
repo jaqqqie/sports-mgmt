@@ -25,6 +25,7 @@ import {
   StruckText,
   Text,
 } from "@/ui";
+import { EventChatSection } from "./EventChatSection";
 import {
   canReplyInChat,
   familyEventOf,
@@ -185,11 +186,24 @@ export function EventSheet({ scope, eventId }: { scope: GuardianScope; eventId: 
               ))}
             </View>
           ) : null}
+          <EventChatSection
+            scope={scope}
+            event={{ id: e.id, kind: e.kind, date: e.date }}
+            teamName={data.team.name}
+          />
           {reply ? (
             <Button
               label={EVENT_SHEET.reply}
               testID="event-reply"
-              onPress={() => router.push(roomHref(scope.stack, scope.teamId) as never)}
+              onPress={() =>
+                router.push(
+                  roomHref(scope.stack, scope.teamId, {
+                    id: e.id,
+                    kind: e.kind,
+                    date: e.date,
+                  }) as never,
+                )
+              }
             />
           ) : null}
           {next ? (

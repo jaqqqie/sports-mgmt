@@ -78,7 +78,8 @@ const SCHEDULE_DETAIL =
   /^(kind|date|startTime|endTime|arriveTime|location|opponent|homeAway|notes|firstDate|untilDate|weekdays|reason|reasonText):([a-z_]+)(?::([0-9]+))?$/;
 
 /** 012: `<field>:<reason>` (contracts "Errors"); no count. 011's `notes` is a different field, so the two lists never overlap. */
-const CHAT_DETAIL = /^(postId|text|quotePostId|mentions|reportId|note|through|around):([a-z_]+)$/;
+const CHAT_DETAIL =
+  /^(postId|text|quotePostId|eventId|mentions|reportId|note|through|around):([a-z_]+)$/;
 
 export function problem(
   code: ApiErrorCode,
