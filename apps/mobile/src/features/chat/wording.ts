@@ -25,6 +25,7 @@ export const ROOM = {
   removed: "Message removed",
   edited: "Edited",
   roomInfo: "Room info",
+  back: "Back",
   adminBanner:
     "You're not a member of this room. As an admin you can read it, post and remove messages.",
   readOnlySeason: "This season is archived. The chat is read-only.",
@@ -34,21 +35,20 @@ export const ROOM = {
   reportedAnnounce: "Reported.",
   removedAnnounce: "Message removed.",
   loadFailed: "We couldn't load this chat.",
-  /** 019: the header's subtitle under the team name ("Team chat" until the people read answers). */
+  /** The header's subtitle: "Team chat", or whose team it is to a parent ("Leo's team"), then the people once they are read. */
   teamChat: "Team chat",
-  people: (n: number) => `Team chat · ${n} ${n === 1 ? "person" : "people"}`,
+  teamOf: (children: string) => `${possessive(children)} team`,
+  people: (whose: string, n: number) => `${whose} · ${n} ${n === 1 ? "person" : "people"}`,
   /** 019: the "<N> new" divider (spoken "<N> new messages"); `newMessages` when newer posts aren't loaded. */
   newCount: (n: number) => `${n > 99 ? "99+" : n} new`,
   newCountSpoken: (n: number) => (n === 1 ? "1 new message" : `${n > 99 ? "99+" : n} new messages`),
-  /** 019: the header's bell, spoken with its state; announced after a tap. */
-  notificationsOn: "Notifications on",
-  notificationsMuted: "Notifications muted",
-  mutedAnnounce: "Muted",
-  unmutedAnnounce: "Unmuted",
-  /** 019: Reply and React under a post (visible words are `MENU.reply` / `MENU.react`). */
+  /** Reply and "⋯" under a post (035: "⋯" opens the menu, whose reactions come first). */
   replyTo: (name: string) => `Reply to ${name}`,
-  reactTo: (name: string) => `React to ${possessive(name)} message`,
+  moreFor: (name: string) => `More actions for ${possessive(name)} message`,
 } as const;
+
+/** The pinned strip over the messages (035 A4). */
+export const NEXT = { label: "NEXT", spoken: "Next", cancelled: "Cancelled" } as const;
 
 export const COMPOSER = {
   placeholder: "Message",

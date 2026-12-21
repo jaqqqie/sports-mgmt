@@ -63,7 +63,7 @@ describe("[US1-8] pushTargetFromResponse", () => {
 
 describe("[US1-8] the listener", () => {
   let tapped: ((r: Notifications.NotificationResponse) => void) | null;
-  let received: (() => void) | null;
+  let received: ((n?: unknown) => void) | null;
   let last: Notifications.NotificationResponse | null;
   beforeEach(() => {
     tapped = null;
@@ -124,6 +124,21 @@ describe("[US1-8] the listener", () => {
     const r = await mount();
     tapped?.(response({ v: 1, chatPostId: POST, text: "x" }));
     expect(r.router.hrefs()).toEqual([]);
+  });
+
+  it("a notice received in the foreground refreshes the schedules on screen; a chat push does not (035)", async () => {
+    const r = await mount();
+    const qc: QueryClient = r.queryClient;
+    const keys = [
+      ["children", "c1", "schedules"],
+      ["teams", "t1", "schedule", { past: false }],
+    ];
+    for (const k of keys) qc.setQueryData(k, {});
+    const stale = () => keys.map((k) => qc.getQueryState(k)?.isInvalidated);
+    received?.(response({ v: 1, chatPostId: POST }).notification);
+    expect(stale()).toEqual([false, false]);
+    received?.(response({ v: 1, noticeId: NOTICE }).notification);
+    expect(stale()).toEqual([true, true]);
   });
 
   it('a chat push received in the foreground invalidates ["chat"] and ["notices"]', async () => {

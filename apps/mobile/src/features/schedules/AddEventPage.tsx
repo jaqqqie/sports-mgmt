@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { announce } from "@/a11y/announce";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
+import { useOverRoom } from "@/features/chat/roomBelow";
 import { ActionError, AlertText, LoadError, retryTransient } from "@/features/common/errors";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import {
@@ -192,6 +193,9 @@ export function AddEventPage({ scope, eventId }: { scope: Scope; eventId?: strin
   const ready = editing ? ev !== undefined : true;
   useFocusWhenReady(titleRef, ready);
 
+  const overRoom = useOverRoom();
+  // Over an event opened from a chat room (035): back to that event, which finds it gone, says so and goes on to the room.
+  const removed = () => (overRoom ? router.back() : eventRemoved(scope));
   const lost = (error: unknown) => isApiError(error) && error.status === 404;
   const lose = () => {
     if (leaving.current) return;
@@ -204,7 +208,7 @@ export function AddEventPage({ scope, eventId }: { scope: Scope; eventId?: strin
   useEffect(() => {
     if (editing && isApiError(detail.error, "gone") && !leaving.current) {
       leaving.current = true;
-      eventRemoved(scope);
+      removed();
     }
   });
 
@@ -313,7 +317,7 @@ export function AddEventPage({ scope, eventId }: { scope: Scope; eventId?: strin
       } else if (isApiError(error, "gone")) {
         if (!leaving.current) {
           leaving.current = true;
-          eventRemoved(scope);
+          removed();
         }
       }
     },

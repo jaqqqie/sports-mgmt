@@ -3,15 +3,38 @@ import { chatTagLabel, initials, postA11yLabel, textSegments, timeLabel } from "
 import type { Theme } from "@sm/theme";
 import { Fragment, type ReactNode, useMemo, useRef } from "react";
 import { Linking, PanResponder, useWindowDimensions, View } from "react-native";
-import { Avatar, MAX_FONT_SCALE, makeStyles, Tappable, Text, useTheme } from "@/ui";
+import {
+  Avatar,
+  Icon,
+  MAX_FONT_SCALE,
+  makeStyles,
+  smallAvatarSize,
+  Tappable,
+  Text,
+  useTheme,
+} from "@/ui";
 import type { PostActions } from "./postActions";
 import { QuoteBlock } from "./QuoteBlock";
 import { ReactionChips } from "./ReactionChips";
 import { COMPOSER, MENU, ROOM } from "./wording";
 
 const useStyles = makeStyles((t) => ({
-  row: { flexDirection: "row" as const, gap: t.space.md, paddingVertical: t.space.xs },
-  gutter: { width: t.size.avatar },
+  row: {
+    flexDirection: "row" as const,
+    alignItems: "flex-end" as const,
+    gap: t.space.sm,
+    paddingVertical: t.space.xs,
+  },
+  bubble: {
+    alignSelf: "flex-start" as const,
+    maxWidth: "100%" as const,
+    gap: t.space.xs,
+    paddingHorizontal: t.space.md,
+    paddingVertical: t.space.sm,
+    borderRadius: t.radius.lg,
+    borderBottomLeftRadius: t.space.xs,
+    backgroundColor: t.color.surface,
+  },
   body: { flex: 1, gap: t.space.xs },
   head: {
     flexDirection: "row" as const,
@@ -50,8 +73,9 @@ export type PostView = { post: ChatPost; pending?: "sending" | "failed" };
  * One post (US1-4): an avatar and the sender's name and tag on the first of a group, the quote, the text with
  * highlighted mentions and tappable links, the reaction chips, and for a pending post its "Sending…" / "Not sent. Tap to retry." state.
  * The labelled element (`chat-post-<id>`) reads "Name, tag, time: text"; a long press opens the menu, and every action of the menu and the
- * swipe is also an accessibility action (FR-031). One row under the text holds the chips, Reply and React (019 US1 AS-3) when the post
- * allows them, then the time and "Edited" (one row since 022, so a post fits the list at the largest text on an iPhone SE; row 34): Reply does what the menu's Reply does, React opens the menu (its six reactions are at the top).
+ * swipe is also an accessibility action (FR-031). The text sits in a white bubble (035, G-3). One row under it holds the chips, Reply and
+ * "⋯" when the post allows them, then "Edited" (one row since 022, so a post fits the list at the largest text on an iPhone SE; row 34):
+ * Reply does what the menu's Reply does, "⋯" opens the menu (its six reactions are at the top).
  */
 export function PostRow({
   view,
@@ -93,6 +117,8 @@ export function PostRow({
   );
   const links = segments.flatMap((s) => (s.kind === "link" ? [s.href] : []));
   const quote = post.quote;
+  // "⋯" whenever the menu has something to offer (in a read-only room that is Copy and Report).
+  const more = Object.values(actions).some(Boolean);
 
   const replyRef = useRef(onAction);
   replyRef.current = onAction;
@@ -135,7 +161,13 @@ export function PostRow({
       ? postA11yLabel(post)
       : `${post.sender.name}, ${chatTagLabel(post.sender)}: ${post.text ?? ""}`;
   const label = `${base}${quote ? `, reply to ${quote.senderName}` : ""}`;
-  const time = pending === undefined ? timeLabel(post.localTime) : null;
+  // On the name's line; a follow-up in a group has no such line, so its time is under the text.
+  const timeText =
+    pending === undefined ? (
+      <Text variant="caption" tone="muted" testID={`chat-time-${post.id}`}>
+        {timeLabel(post.localTime)}
+      </Text>
+    ) : null;
 
   let text: ReactNode;
   if (post.removed || post.text === null) {
@@ -176,11 +208,12 @@ export function PostRow({
 
   return (
     <View style={styles.row} {...swipe.panHandlers}>
-      <View style={styles.gutter}>
+      <View style={{ width: smallAvatarSize(fontScale, theme.size.avatar) }}>
         {startsGroup ? (
           <Avatar
             initials={initials(post.sender.name)}
             label={post.sender.name}
+            small={post.sender.place === "family" ? "quiet" : "ink"}
             testID={`chat-avatar-${post.id}`}
           />
         ) : null}
@@ -204,18 +237,21 @@ export function PostRow({
                 <Text variant="caption" tone="muted" testID={`chat-tag-${post.id}`}>
                   {chatTagLabel(post.sender)}
                 </Text>
+                {timeText}
               </View>
             ) : null}
-            {quote ? (
-              <QuoteBlock postId={post.id} quote={quote} onPress={() => onJump(quote.postId)} />
-            ) : null}
-            {text}
+            <View style={styles.bubble}>
+              {quote ? (
+                <QuoteBlock postId={post.id} quote={quote} onPress={() => onJump(quote.postId)} />
+              ) : null}
+              {text}
+            </View>
           </View>
         </Tappable>
         {pending === undefined ? (
           <View
             style={
-              post.reactions.length === 0 && (actions.reply || actions.react)
+              post.reactions.length === 0 && (actions.reply || more)
                 ? { marginTop: -pullUpFor(theme, fontScale) }
                 : undefined
             }
@@ -240,24 +276,18 @@ export function PostRow({
                       </View>
                     </Tappable>
                   ) : null}
-                  {actions.react ? (
+                  {more ? (
                     <Tappable
-                      label={ROOM.reactTo(post.sender.name)}
+                      label={ROOM.moreFor(post.sender.name)}
                       onPress={onMenu}
-                      testID={`chat-react-${post.id}`}
+                      testID={`chat-more-${post.id}`}
                     >
                       <View style={styles.action}>
-                        <Text variant="label" tone="muted" importantForAccessibility="no">
-                          {MENU.react}
-                        </Text>
+                        <Icon name="more" tone="muted" />
                       </View>
                     </Tappable>
                   ) : null}
-                  {time ? (
-                    <Text variant="caption" tone="muted" testID={`chat-time-${post.id}`}>
-                      {time}
-                    </Text>
-                  ) : null}
+                  {startsGroup ? null : timeText}
                   {post.edited && !post.removed ? (
                     <Text variant="caption" tone="muted" testID={`chat-edited-${post.id}`}>
                       {ROOM.edited}

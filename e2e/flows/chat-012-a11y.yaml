@@ -4,7 +4,7 @@ tags: [a11y, chat]
 ---
 # Covers: Principle XI: the Chat screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE): the list with a mention and a grey count, the room (a reply with a quote, an
 #   edited post, a removed post, a mention, a reaction chip), the composer at 940 characters ("60 left"), the long-press menu and room info. Screenshots are kept in the run's debug output for the manual contrast and clipping look.
-#   019: the header's bell mutes and unmutes in one tap; Reply under a post starts a reply; at the largest text on the iPhone SE (text capped at 2x) each
+#   019: Reply under a post starts a reply; at the largest text on the iPhone SE (text capped at 2x) each
 #   walked post fits in the list: scrolling down until its Reply button shows, its sender's name is still on screen (US2 AS-2, release blocker 28).
 #   The recorded VoiceOver pass stays release blocker 28(b).
 # RUNNER: seed: league HCYFL, org Chargers; Ida (harness) first admin; "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (EMAIL; head coach) and Kendra Price (harness; assistant) of Navy; Rob Brooks (harness)
@@ -29,22 +29,6 @@ tags: [a11y, chat]
       id: chat-posts
     timeout: 15000
 - takeScreenshot: a11y-chat-room
-# 019: the bell mutes and unmutes the room in one tap (its spoken name carries the state)
-- tapOn:
-    id: chat-room-mute
-- extendedWaitUntil:
-    visible:
-      id: chat-room-mute
-      text: "Notifications muted"
-    timeout: 10000
-- tapOn:
-    id: chat-room-mute
-- extendedWaitUntil:
-    visible:
-      id: chat-room-mute
-      text: "Notifications on"
-    timeout: 10000
-# the menu on another adult's post
 - scrollUntilVisible:
     direction: UP
     timeout: 60000

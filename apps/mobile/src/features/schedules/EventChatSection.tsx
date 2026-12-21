@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { chatApi } from "@/features/chat/chatApi";
+import { replyInRoomBelow, useOverRoom } from "@/features/chat/roomBelow";
 import { Button, Card, Heading, Text } from "@/ui";
 import { EVENT_CHAT, EVENT_POSTS_SHOWN, seeAllLabel } from "./eventPosts";
 import { roomHref } from "./eventSheetRules";
@@ -31,6 +32,7 @@ export function EventChatSection({
   teamName: string;
 }) {
   const router = useRouter();
+  const overRoom = useOverRoom();
   const query = useQuery({
     queryKey: ["event-posts", scope.teamId, event.id],
     queryFn: () => chatApi.eventPosts(scope.teamId, event.id, EVENT_POSTS_SHOWN),
@@ -42,6 +44,11 @@ export function EventChatSection({
   if (scope.kind === "admin" || !data) return null;
 
   const open = (tagged: boolean) => {
+    // The room is right under this page (035): go back to it, never a second copy.
+    if (overRoom) {
+      replyInRoomBelow(scope.teamId, tagged ? event : null);
+      return;
+    }
     const href =
       scope.kind === "guardian"
         ? roomHref(scope.stack, scope.teamId, tagged ? event : undefined)

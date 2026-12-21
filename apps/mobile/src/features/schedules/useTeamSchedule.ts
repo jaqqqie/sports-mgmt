@@ -38,13 +38,19 @@ export function formKey(scope: Scope) {
  * A team's schedule (`GET …/schedule`). `past` adds the ended events (`Show past`); the previous answer stays up while the longer one
  * loads. A 404 is read by the caller: the card hides, a full page says access is gone.
  */
-export function useTeamSchedule(scope: Scope, past: boolean, enabled = true) {
+export function useTeamSchedule(
+  scope: Scope,
+  past: boolean,
+  enabled = true,
+  every: number | false = false,
+) {
   return useQuery({
     queryKey: scheduleKey(scope, past),
     queryFn: () => scheduleApi.team(scope, past),
     enabled,
     retry: retryTransient,
     placeholderData: keepPreviousData,
+    refetchInterval: every,
   });
 }
 

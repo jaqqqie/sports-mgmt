@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { announce } from "@/a11y/announce";
 import { setGoneNotice } from "@/features/admin/goneNotice";
+import { setChatNotice } from "@/features/chat/lostAccess";
 import { postTeamsNotice } from "@/features/coach/teamsNotice";
 import { COACH_TEAM } from "@/features/coach/wording";
 import { postSeasonNotice } from "@/features/seasons/seasonNotice";
@@ -14,6 +15,7 @@ const GUARDIAN_ROOT = {
   kids: "/(tabs)/kids",
   home: "/(tabs)/home",
   schedule: "/(tabs)/schedule",
+  chat: "/(tabs)/chat",
 } as const;
 
 /** Names from the last good load (the 404 itself carries none). */
@@ -43,7 +45,8 @@ export function lostAccess(scope: Scope, names: Names, how: "root" | "back"): vo
     }
     case "guardian": {
       const message = LOST.guardian(names.child ?? "This child", names.team ?? "this team");
-      setGoneNotice(message);
+      if (scope.stack === "chat") setChatNotice(message);
+      else setGoneNotice(message);
       announce(message);
       router.dismissTo(GUARDIAN_ROOT[scope.stack ?? "kids"]);
       return;
@@ -64,8 +67,13 @@ export function lostAccess(scope: Scope, names: Names, how: "root" | "back"): vo
  * schedule is shown: `dismissTo` pops back to it when it is in the stack, and takes the event's place when the page was opened from
  * a notice (spec navigation table).
  */
-export function eventRemoved(scope: Scope): void {
+export function eventRemoved(scope: Scope, overRoom = false): void {
   announce(EVENT.removed);
+  // Opened over a chat room: back to it, not to a schedule nobody opened (035). The Chat stack has no schedule page at all.
+  if (overRoom || (scope.kind === "guardian" && scope.stack === "chat")) {
+    router.back();
+    return;
+  }
   router.dismissTo(where.schedule(scope) as never);
 }
 

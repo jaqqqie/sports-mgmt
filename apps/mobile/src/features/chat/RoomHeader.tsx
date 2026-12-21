@@ -1,101 +1,106 @@
-import type { ChatRoomHeader } from "@sm/contracts";
-import { View } from "react-native";
+import { listAnd } from "@sm/domain";
+import { useWindowDimensions, View } from "react-native";
 import { IconButton, makeStyles, Tappable, Text } from "@/ui";
 import type { ChatPeopleData } from "./chatApi";
+import { RoomMark } from "./RoomMark";
+import type { TeamKid } from "./useTeamKids";
 import { ROOM } from "./wording";
+
+const MARK = 36;
+/** Above this text size the mark goes, so the team's name keeps its room (the subtitle still names the child). */
+const MARK_MAX_FONT_SCALE = 1.5;
 
 const useStyles = makeStyles((t) => ({
   row: {
     flexDirection: "row" as const,
     alignItems: "center" as const,
     gap: t.space.sm,
-    paddingHorizontal: t.space.lg,
-    paddingVertical: t.space.xs,
-    backgroundColor: t.color.surface,
-    borderBottomWidth: t.size.hairline,
-    borderBottomColor: t.color.border,
+    paddingHorizontal: t.space.md,
+    paddingBottom: t.space.sm,
   },
   names: { flex: 1 },
-  titleLine: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm },
-  title: { flexShrink: 1 },
 }));
 
-/** "Team chat · 14 people": the room's coaches, admins who posted and family adults (today's people read); "Team chat" until it answers. */
-export const subtitleOf = (people: ChatPeopleData | undefined): string =>
-  people
-    ? ROOM.people(people.coaches.length + people.admins.length + people.families.length)
-    : ROOM.teamChat;
-
-/** The header before the room has answered: the team's name, when the app already has it from the list. */
-export function RoomHeaderLoading({ name }: { name: string }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.row}>
-      <View style={styles.names}>
-        <Text variant="heading" numberOfLines={1} testID="chat-room-loading-title">
-          {name}
-        </Text>
-        <Text variant="caption" tone="muted">
-          {ROOM.teamChat}
-        </Text>
-      </View>
-    </View>
-  );
+/** "Leo's team · 14 people" for a parent, "Team chat · 14 people" for the others; the people part once they are read. */
+export function subtitleOf(
+  people: ChatPeopleData | undefined,
+  kids: readonly Pick<TeamKid, "name">[] = [],
+): string {
+  const whose = kids.length > 0 ? ROOM.teamOf(listAnd(kids.map((k) => k.name))) : ROOM.teamChat;
+  return people
+    ? ROOM.people(whose, people.coaches.length + people.admins.length + people.families.length)
+    : whose;
 }
 
 /**
- * The room's header (019 US1 AS-1, AS-2): the team name (opens Room info, as before 019), "Team chat · N people" under it, and a bell that
- * mutes or unmutes the room in one tap when the adult may mute it. The bell's spoken name carries its state (IconButton has no state prop).
+ * The room's own header (035, G-3): Back, the children's marks (or the group icon), the team and its subtitle, and info. There from the
+ * first moment, whatever has been read: `name` is the list's until the room answers (034), null when the app doesn't have it yet;
+ * `onInfo` is null until the room has answered. The name opens Room info too, and takes focus when that closes.
  */
 export function RoomHeader({
-  header,
+  name,
+  loading,
   people,
-  muted,
+  kids,
   titleRef,
+  onBack,
   onInfo,
-  onMute,
 }: {
-  header: ChatRoomHeader;
+  name: string | null;
+  loading: boolean;
   people: ChatPeopleData | undefined;
-  muted: boolean;
+  kids: readonly TeamKid[];
   titleRef: (node: unknown) => void;
+  onBack: () => void;
   onInfo: () => void;
-  onMute: (next: boolean) => void;
 }) {
   const styles = useStyles();
+  const { fontScale } = useWindowDimensions();
   return (
     <View style={styles.row}>
-      <View style={styles.names}>
-        <View style={styles.titleLine}>
-          <View style={styles.title}>
-            <Tappable
-              ref={titleRef}
-              label={header.team.name}
-              hint={ROOM.roomInfo}
-              onPress={onInfo}
-              testID="chat-room-title"
-            >
-              <Text variant="heading" numberOfLines={1}>
-                {header.team.name}
-              </Text>
-            </Tappable>
-          </View>
-          <Text variant="heading" tone="muted" importantForAccessibility="no" accessible={false}>
-            {"›"}
-          </Text>
-        </View>
-        <Text variant="caption" tone="muted" testID="chat-room-subtitle">
-          {subtitleOf(people)}
-        </Text>
-      </View>
-      {header.can.mute ? (
-        <IconButton
-          icon={muted ? "bell-off" : "bell"}
-          label={muted ? ROOM.notificationsMuted : ROOM.notificationsOn}
-          onPress={() => onMute(!muted)}
-          testID="chat-room-mute"
-        />
+      <IconButton
+        icon="back"
+        look="surface"
+        label={ROOM.back}
+        onPress={onBack}
+        testID="chat-room-back"
+      />
+      {name !== null && fontScale <= MARK_MAX_FONT_SCALE ? (
+        <RoomMark kids={kids} size={MARK} />
       ) : null}
+      <View style={styles.names}>
+        {name === null ? null : loading ? (
+          <Text variant="heading" numberOfLines={1} testID="chat-room-loading-title">
+            {name}
+          </Text>
+        ) : (
+          <Tappable
+            ref={titleRef}
+            label={name}
+            hint={ROOM.roomInfo}
+            onPress={onInfo}
+            testID="chat-room-title"
+          >
+            <Text variant="heading" numberOfLines={1}>
+              {name}
+            </Text>
+          </Tappable>
+        )}
+        {name === null ? null : (
+          <Text variant="caption" tone="muted" testID="chat-room-subtitle">
+            {subtitleOf(people, kids)}
+          </Text>
+        )}
+      </View>
+      {loading ? null : (
+        <IconButton
+          icon="info"
+          look="surface"
+          label={ROOM.roomInfo}
+          onPress={onInfo}
+          testID="chat-room-info"
+        />
+      )}
     </View>
   );
 }

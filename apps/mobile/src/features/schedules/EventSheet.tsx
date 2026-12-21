@@ -7,6 +7,7 @@ import { useFocusWhenReady } from "@/a11y/focus";
 import { api, isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
+import { overRoomHref, replyInRoomBelow, useOverRoom } from "@/features/chat/roomBelow";
 import { useChatRooms } from "@/features/chat/useChatRooms";
 import { isNotFound, LoadError, retryTransient } from "@/features/common/errors";
 import { nextUpDay } from "@/features/home/homeEvents";
@@ -95,6 +96,7 @@ export function EventSheet({ scope, eventId }: { scope: GuardianScope; eventId: 
     ...lostRef.current,
     ...Object.fromEntries(Object.entries(names).filter(([, v]) => v !== undefined)),
   };
+  const overRoom = useOverRoom();
   const goneNow = useCallback(() => {
     if (leaving.current) return;
     leaving.current = true;
@@ -106,9 +108,9 @@ export function EventSheet({ scope, eventId }: { scope: GuardianScope; eventId: 
   useEffect(() => {
     if (isApiError(query.error, "gone") && !leaving.current) {
       leaving.current = true;
-      eventRemoved(scope);
+      eventRemoved(scope, overRoom);
     }
-  }, [query.error, scope]);
+  }, [query.error, scope, overRoom]);
 
   const slots = useMemo(
     () => new Map((kids.data?.children ?? []).map((k) => [k.id, k.colorSlot])),
@@ -120,6 +122,7 @@ export function EventSheet({ scope, eventId }: { scope: GuardianScope; eventId: 
     : undefined;
   const shown = sheetChildren(familyEventOf(events, eventId), scopeChild, slots);
   const next = e ? nextAfterCancelled(events, e, scope.teamId) : undefined;
+  // Opened from the room's Next strip (035): the room is right under this sheet, so replying goes back to it.
   const reply = canReplyInChat(rooms.data, scope.teamId);
   const when = e ? `${dayLabelLong(e.date)} · ${timeRange(e.startTime, e.endTime)}` : "";
 
@@ -195,15 +198,11 @@ export function EventSheet({ scope, eventId }: { scope: GuardianScope; eventId: 
             <Button
               label={EVENT_SHEET.reply}
               testID="event-reply"
-              onPress={() =>
-                router.push(
-                  roomHref(scope.stack, scope.teamId, {
-                    id: e.id,
-                    kind: e.kind,
-                    date: e.date,
-                  }) as never,
-                )
-              }
+              onPress={() => {
+                const about = { id: e.id, kind: e.kind, date: e.date };
+                if (overRoom) replyInRoomBelow(scope.teamId, about);
+                else router.push(roomHref(scope.stack, scope.teamId, about) as never);
+              }}
             />
           ) : null}
           {next ? (
@@ -214,7 +213,8 @@ export function EventSheet({ scope, eventId }: { scope: GuardianScope; eventId: 
               testID="event-next"
               onPress={() => {
                 if (origin) markOpenedFrom(scope.teamId, origin);
-                router.replace(where.event(scope, next.id) as never);
+                const to = where.event(scope, next.id);
+                router.replace((overRoom ? overRoomHref(to) : to) as never);
               }}
             />
           ) : null}
