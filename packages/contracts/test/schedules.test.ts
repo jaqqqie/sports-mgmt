@@ -432,7 +432,7 @@ describe("consent wording versions [FR-016, R13, P62]", () => {
   it.each([
     "push.staff_notices.v3",
     "push.staff_notices.invite.v3",
-    "push.staff_notices.invite_org.v1",
+    "push.staff_notices.invite_org.v2",
   ])("the API accepts %s", (version) => {
     expect(RecordConsentRequest.safeParse(staff(version)).success).toBe(true);
   });
@@ -441,6 +441,7 @@ describe("consent wording versions [FR-016, R13, P62]", () => {
     "push.staff_notices.invite.v1",
     "push.staff_notices.v2",
     "push.staff_notices.invite.v2",
+    "push.staff_notices.invite_org.v1",
   ])("the API no longer accepts %s", (version) => {
     expect(RecordConsentRequest.safeParse(staff("push.staff_notices.v3")).success).toBe(true); // control
     expect(RecordConsentRequest.safeParse(staff(version)).success).toBe(false);
@@ -586,9 +587,9 @@ describe("errors SM047-SM050 [FR-005, FR-012, contracts 'Errors']", () => {
     expect(API_ERROR_CODES).toContain(code);
     expect(HTTP_STATUS_BY_ERROR_CODE[code]).toBe(409);
   });
-  it("the list ends at SM057 with no gap", () => {
-    expect(SM_CODES.at(-1)).toBe("SM057");
-    expect(SM_CODES).toHaveLength(57);
+  it("the list ends at SM059 with no gap", () => {
+    expect(SM_CODES.at(-1)).toBe("SM059");
+    expect(SM_CODES).toHaveLength(59);
   });
   it("ApiErrorSchema.error.eventCount is a count of at least 1", () => {
     const e = (eventCount: number) => ({

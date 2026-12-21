@@ -1,9 +1,10 @@
 appId: com.example.sportsmgmt.e2e
 ---
+# 025: edited without a simulator run; see release blocker 39
 # Sub-flow (006). Needs env LINK (a coach invite link, sportsmgmt://a#t=<token>) and ROLE_LINE (a text regex for the acceptance
 # screen's role line, e.g. "Coach: head coach of 3rd.4th White \\(Fall 2027\\)"). Starts signed in as the invitee; opens the
 # link, checks the role line and "No second sign-in step is needed.", accepts, answers the one-time team-alerts ask (D19) with
-# "Not now" when it shows, and ends on the waiting state.
+# "Not now" when it shows, and ends in Manage (025: no waiting state).
 - runFlow:
     file: operator-invite.yaml
     env:
@@ -22,7 +23,7 @@ appId: com.example.sportsmgmt.e2e
     id: admin-accept-button
 - extendedWaitUntil:
     visible:
-      id: "invite-notifications-heading|admin-accept-waiting"
+      id: "invite-notifications-heading|tab-manage"
     timeout: 20000
 - runFlow:
     when:
@@ -33,5 +34,5 @@ appId: com.example.sportsmgmt.e2e
           id: invite-notifications-not-now
 - extendedWaitUntil:
     visible:
-      id: admin-accept-waiting
+      id: tab-manage
     timeout: 15000

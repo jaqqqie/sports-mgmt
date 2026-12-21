@@ -169,15 +169,18 @@ export const PLANS_002: Record<string, Plan> = {
     seed: async (c) => void (await halSoloAndPlainIda(c)),
     checks: [
       async (c) => {
-        const state = await c.h.acceptAdminInvite(c.s.ida, adminToken(c));
-        assert(state === "awaiting_confirmation", "Ida waits for confirmation");
-        assert((await membershipStatuses(c, c.s.ida)).length === 0, "Ida holds no membership yet");
-      },
-      async (c) => {
+        const accepted = await c.h.acceptAdminInvite(c.s.ida, adminToken(c));
+        assert(
+          accepted.state === "admin",
+          `Ida is an admin as soon as she accepts (${accepted.state})`,
+        );
         assert(
           (await membershipStatuses(c, c.s.ida)).join() === "active",
-          "Ida is an active admin after the confirmation",
+          "Ida is an active admin right after accepting (025)",
         );
+      },
+      async (c) => {
+        assert((await membershipStatuses(c, c.s.ida)).join() === "active", "Ida stays an admin");
         assert((await c.h.factorsOf(c.s.ida)).length === 0, "Ida has no second step yet");
       },
     ],
@@ -212,7 +215,14 @@ export const PLANS_002: Record<string, Plan> = {
       c.s.ida = await c.h.firstAdmin(c.s.orgId, c.h.email("ida"), IDA, { rpId: c.linksHost });
       fresh(c);
       c.s.carla = await c.h.adult(c.env.EMAIL as string, CARLA);
-      const inv = await inviteByIda(c, "Carla Mendes", c.env.EMAIL as string);
+      // 025: only the invited address can close the invite, so the "someone else" variants invite Dan, not Carla
+      const dan = c.h.email("dan");
+      const byDan = c.variant === "declined" || c.variant === "accepted";
+      const inv = await inviteByIda(
+        c,
+        byDan ? "Dan Ortiz" : "Carla Mendes",
+        byDan ? dan : (c.env.EMAIL as string),
+      );
       c.s.adminInvite = inv;
       c.env.INVITE_URL = adminLink(inv.token);
       switch (c.variant) {
@@ -223,7 +233,7 @@ export const PLANS_002: Record<string, Plan> = {
           );
           break;
         case "declined": {
-          const d = await c.h.adult(c.h.email("dan"), { first: "Dan", last: "Ortiz" });
+          const d = await c.h.adult(dan, { first: "Dan", last: "Ortiz" });
           assert(
             (await d.post("/v1/admin-invites/decline", { token: inv.token })).status === 204,
             "decline",
@@ -231,10 +241,10 @@ export const PLANS_002: Record<string, Plan> = {
           break;
         }
         case "accepted": {
-          const d = await c.h.adult(c.h.email("dan"), { first: "Dan", last: "Ortiz" });
+          const d = await c.h.adult(dan, { first: "Dan", last: "Ortiz" });
           assert(
-            (await c.h.acceptAdminInvite(d, inv.token)) === "awaiting_confirmation",
-            "accept by someone else",
+            (await c.h.acceptAdminInvite(d, inv.token)).state === "admin",
+            "accepted by the invitee",
           );
           break;
         }
@@ -335,8 +345,11 @@ export const PLANS_002: Record<string, Plan> = {
     seed: async (c) => void (await halSoloAndPlainIda(c)),
     checks: [
       async (c) => {
-        const state = await c.h.acceptAdminInvite(c.s.ida, adminToken(c));
-        assert(state === "awaiting_confirmation", "Ida waits for confirmation");
+        const accepted = await c.h.acceptAdminInvite(c.s.ida, adminToken(c));
+        assert(
+          accepted.state === "admin",
+          `Ida is an admin as soon as she accepts (${accepted.state})`,
+        );
       },
     ],
   },

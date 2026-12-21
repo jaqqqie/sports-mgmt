@@ -29,7 +29,7 @@ const TABLE: [string, unknown][] = [
   [`${M}/features/admin/MfaCheck.tsx`, A("admin-mfa")],
   [`${M}/app/(tabs)/kids/[childId]/teams/[teamId]/schedule.tsx`, A("schedules")],
   [`${M}/app/(tabs)/kids/sign-up/index.tsx`, A("registration")],
-  [`${M}/app/(tabs)/kids/[childId]/confirm/index.tsx`, A("guardian-invites")],
+  [`${M}/app/(tabs)/kids/[childId]/invite.tsx`, A("guardian-invites")],
   [`${M}/app/(tabs)/kids/index.tsx`, A("kids")],
   [`${M}/app/(tabs)/kids/[childId]/invite.tsx`, A("guardian-invites")],
   [`${M}/app/(tabs)/kids/[childId]/hand-off.tsx`, A("guardians")],
@@ -120,7 +120,16 @@ const TABLE: [string, unknown][] = [
   ["packages/contracts/src/api/fees.ts", A("fees")],
   ["packages/domain/src/fees.ts", A("fees")],
   // a new migration nobody claimed yet is unmapped on purpose
-  ["supabase/migrations/20270101000079_79_x.sql", undefined],
+  [
+    "supabase/migrations/20270101000079_79_x.sql",
+    A("guardian-invites", "admin", "staff", "notices", "home"),
+  ],
+  [
+    "supabase/migrations/20270101000080_80_x.sql",
+    A("guardian-invites", "admin", "staff", "notices", "home"),
+  ],
+  ["supabase/migrations/20270101000081_81_x.sql", "shared"],
+  ["supabase/migrations/20270101000082_82_x.sql", undefined],
 ];
 
 for (const [path, want] of TABLE) {

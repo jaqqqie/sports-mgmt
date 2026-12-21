@@ -32,8 +32,8 @@ afterAll(async () => {
 
 const T34N = "3rd–4th Navy";
 
-describe("[review S2, 002 FR-016] nobody confirms their own acceptance", () => {
-  it("an admin who accepted a coach invite cannot confirm or reject it; another admin can", async () => {
+describe("[review S2, 025] an admin who accepts a coach invite joins the team at once", () => {
+  it("the old confirm and reject routes are gone, and the team has the admin as its one member", async () => {
     const sw = await staffWorld(w, "rf-self");
     const o = sw.org.orgId;
     const marcus = await w.signIn("rf-self-m");
@@ -41,12 +41,9 @@ describe("[review S2, 002 FR-016] nobody confirms their own acceptance", () => {
     const inv = await inviteCoach(sw.admin, o, sw.team[T34N] as string, marcus, {
       position: "assistant",
     });
-    expect(await acceptAs(marcus, inv.token)).toBe("awaiting_confirmation");
+    expect(await acceptAs(marcus, inv.token)).toBe("staff");
     expectError(await marcus.post(`/v1/admin/invites/${inv.inviteId}/confirm`), 404, "not_found");
-    expectError(await marcus.post(`/v1/admin/invites/${inv.inviteId}/reject`), 404, "not_found");
-    expect(await teamStaffOf(sw.admin, o, sw.seasonId, sw.team[T34N] as string)).toHaveLength(1); // still just the awaiting invite
-    const conf = await sw.admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`);
-    expect(conf.status, JSON.stringify(conf.body)).toBe(200);
+    expectError(await sw.admin.post(`/v1/admin/invites/${inv.inviteId}/reject`), 404, "not_found");
     const members = (await teamStaffOf(sw.admin, o, sw.seasonId, sw.team[T34N] as string)).filter(
       (e) => e.kind === "member",
     );

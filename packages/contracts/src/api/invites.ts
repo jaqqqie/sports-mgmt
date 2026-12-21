@@ -1,11 +1,7 @@
 import { z } from "zod";
-import { ChildDetail } from "./children.js";
-import { IsoDateTime, Name, PhoneE164, Relationship, Uuid } from "./common.js";
+import { IsoDateTime, Name, Relationship, Uuid } from "./common.js";
 
-export const InviteContact = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("email"), value: z.email() }),
-  z.object({ kind: z.literal("phone"), value: PhoneE164 }),
-]);
+export const InviteContact = z.object({ kind: z.literal("email"), value: z.email() });
 export type InviteContact = z.infer<typeof InviteContact>;
 
 export const CreateInviteRequest = z.object({
@@ -56,24 +52,15 @@ export const LookupResponse = z.discriminatedUnion("state", [
   z.object({ state: z.literal("invalid") }),
   z.object({ state: z.literal("already_guardian") }),
   z.object({ state: z.literal("own_invite") }),
+  /** 025: made for a phone number; can't be accepted (FR-006). */
+  z.object({ state: z.literal("no_email") }),
+  /** 025: signed in with another address; `maskedEmail` is the database's mask. */
+  z.object({ state: z.literal("wrong_address"), maskedEmail: z.string().min(1) }),
 ]);
 export type LookupResponse = z.infer<typeof LookupResponse>;
 
-export const AcceptResponse = z.object({
-  state: z.enum(["awaiting_confirmation", "already_guardian"]),
-});
+export const AcceptResponse = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("guardian"), childId: Uuid }),
+  z.object({ state: z.literal("already_guardian") }),
+]);
 export type AcceptResponse = z.infer<typeof AcceptResponse>;
-
-export const AcceptanceResponse = z.object({
-  inviteId: Uuid,
-  inviteeName: z.string(),
-  relationship: Relationship,
-  intendedContact: z.object({ kind: z.enum(["email", "phone"]), value: z.string() }),
-  accepter: z.object({ firstName: z.string(), lastName: z.string(), email: z.string() }),
-  acceptedAt: IsoDateTime,
-  expiresAt: IsoDateTime,
-});
-export type AcceptanceResponse = z.infer<typeof AcceptanceResponse>;
-
-export const ConfirmResponse = z.object({ child: ChildDetail });
-export type ConfirmResponse = z.infer<typeof ConfirmResponse>;

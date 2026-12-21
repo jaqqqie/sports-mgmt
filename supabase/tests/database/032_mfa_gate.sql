@@ -1,7 +1,7 @@
 -- 032_mfa_gate.sql  (T010, tests-first; SC-005, FR-006, FR-007, FR-010, FR-017, US1-3, US2-8, US3-3, US3-4)
 -- No admin action and no admin read succeeds without a passed MFA check, in 100% of the attempts, including direct
 -- calls to the database functions the API wraps. TABLE-DRIVEN: for each "state of the caller", every admin command
--- of data-model 002 §6.2 (9 commands) and every org relation (8 reads) is tried, each in its own rolled-back
+-- of data-model 002 §6.2 (6 commands since 025) and every org relation (8 reads) is tried, each in its own rolled-back
 -- sub-transaction so one command's effect never colours the next.
 --
 --   command refused when not fresh:  SM016 mfa_required (the caller is an active admin but this session's check is not fresh)
@@ -14,14 +14,14 @@
 -- factor, boundary (7 days - 1 s is fresh; 7 days + 1 s is not), jon (no factor), a revoked session (US3-4), plus the
 -- non-admins olga and kim (removed, with a factor and a fresh check still in place). Control rows prove the gate opens.
 begin;
-select plan(357);
+select plan(297);
 
 select tests.seed_world_or_diag();
 
 -- ---------------------------------------------------------------------------------------------------------
 -- Test machinery (lives only in this transaction)
 -- ---------------------------------------------------------------------------------------------------------
--- The nine admin commands, aimed at one organization: a pending invite, an awaiting acceptance, a membership to act on.
+-- The six admin commands, aimed at one organization: a pending invite, (unused since 025: no acceptance waits), a membership to act on.
 create function tests.gate_cmds(p_org text, p_pending text, p_awaiting text, p_target text)
 returns table (name text, sql text)
 language sql as $fn$
@@ -29,9 +29,6 @@ language sql as $fn$
     ('create_admin_invite',     format('select app.create_admin_invite(tests.org_id(%L), null::uuid, ''gate'', ''email'', ''gate@invite.example.test'', tests.admin_token(''gate''))', p_org)),
     ('reshare_admin_invite',    format('select app.reshare_admin_invite(tests.admin_invite_id(%L), tests.admin_token(''gate2''))', p_pending)),
     ('revoke_admin_invite',     format('select app.revoke_admin_invite(tests.admin_invite_id(%L))', p_pending)),
-    ('get_admin_acceptance',    format('select * from app.get_admin_acceptance(tests.admin_invite_id(%L))', p_awaiting)),
-    ('confirm_admin_acceptance',format('select app.confirm_admin_acceptance(tests.admin_invite_id(%L))', p_awaiting)),
-    ('reject_admin_acceptance', format('select app.reject_admin_acceptance(tests.admin_invite_id(%L))', p_awaiting)),
     ('remove_admin',            format('select app.remove_admin(tests.membership_id(%L, %L))', p_target, p_org)),
     ('leave_org',               format('select app.leave_org(tests.org_id(%L))', p_org)),
     ('reset_admin_mfa',         format('select * from app.reset_admin_mfa(tests.membership_id(%L, %L))', p_target, p_org))
@@ -90,11 +87,9 @@ begin
     when 'session_gone' then
       perform tests.revoke_session('hal');
     when 'mustangs' then
-      -- an open invite and an awaiting acceptance in Mustangs, for jon's attempts
+      -- two open invites in Mustangs, for jon's attempts
       perform tests.make_admin_invite('Mustangs', 'dana', 'gate_p');
       perform tests.make_admin_invite('Mustangs', 'dana', 'gate_a');
-      perform tests.authenticate_as_adult('olga');
-      perform app.accept_admin_invite(tests.admin_token('gate_a'));
     else
       raise exception 'unknown scenario %', p_scenario;
   end case;
@@ -140,11 +135,11 @@ end $fn$;
 -- ---------------------------------------------------------------------------------------------------------
 -- 0. The list above is the whole list (SC-005 says "every admin action")
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.q($$select count(*) from tests.gate_cmds('Chargers', 'lee', 'mia', 'ida')$$) || '/' || tests.q($$select count(*) from tests.gate_reads('hal')$$), '9/9',
-  '[SC-005] the table below drives 9 admin commands and 9 org reads');
+select is(tests.q($$select count(*) from tests.gate_cmds('Chargers', 'lee', 'mia', 'ida')$$) || '/' || tests.q($$select count(*) from tests.gate_reads('hal')$$), '6/9',
+  '[SC-005] the table below drives 6 admin commands and 9 org reads');
 select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = 'app'::regnamespace and p.prosrc like '%app.require_permission(%'
                          and p.proname not in ('require_permission','org_activity','create_admin_invite','reshare_admin_invite','revoke_admin_invite',
-                                               'get_admin_acceptance','confirm_admin_acceptance','reject_admin_acceptance','remove_admin','leave_org','reset_admin_mfa',
+                                               'remove_admin','leave_org','reset_admin_mfa',
                                                'create_season','update_season','archive_season','restore_season','delete_season',
                                                'add_division','update_division','remove_division',
                                                'add_team','update_team','archive_team','restore_team','delete_team',
@@ -155,11 +150,10 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                                                'send_chat_post','remove_chat_post','close_chat_report',
                                                'set_season_fee','record_org_stripe_account','mark_fee_paid','undo_fee_mark')$$),
   '<none>', '[SC-005, FR-006] no other app function demands the MFA gate (013: the four fee commands are gated in 105; the five registration commands are gated in 080 section 5, the two roster commands in section 6 below, the four schedule commands in section 7: add_team_events and schedule_event_open, which change, cancel and delete call; 012: send_chat_post, remove_chat_post and close_chat_report are gated in 096): the table covers every function that does (a new admin command must be added here)');
-select is(tests.qrows($$select n from unnest(array['create_admin_invite','reshare_admin_invite','revoke_admin_invite','get_admin_acceptance',
-                           'confirm_admin_acceptance','reject_admin_acceptance','remove_admin','leave_org','reset_admin_mfa']) n
+select is(tests.qrows($$select n from unnest(array['create_admin_invite','reshare_admin_invite','revoke_admin_invite','remove_admin','leave_org','reset_admin_mfa']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = n
                                              and p.prosrc like '%app.require_permission(%')$$), '<none>',
-  '[SC-005, FR-006, data-model 002 §5.1, 006 §7.2] each of the nine commands starts with app.require_permission (staff.manage, or admin_mfa.manage for reset_admin_mfa)');
+  '[SC-005, FR-006, data-model 002 §5.1, 006 §7.2] each of the six commands starts with app.require_permission (staff.manage, or admin_mfa.manage for reset_admin_mfa)');
 select is(tests.qrows($$select c.relname from pg_policy pol join pg_class c on c.oid = pol.polrelid
                          where c.relname in ('league','organization','membership','admin_invite','admin_invite_contact','mfa_factor','entry','adult')
                            and c.relnamespace in ('app'::regnamespace, 'audit'::regnamespace)
@@ -266,7 +260,7 @@ select is(r.code, 'SM001', format('[FR-017, US2-8, SC-005] kim (removed, factor 
   from tests.gate_run('control', 'kim', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'cmd' order by r.name;
 select is(r.code, '0', format('[FR-017, SC-005] kim reads zero rows of org data: %s', r.name))
   from tests.gate_run('control', 'kim', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'read' order by r.name;
-select is(r.code, 'SM001', format('[FR-016, SC-005] mia (accepted, awaiting confirmation): %s is refused with SM001', r.name))
+select is(r.code, 'SM001', format('[FR-016, SC-005] mia (holds a pending invite): %s is refused with SM001', r.name))
   from tests.gate_run('control', 'mia', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'cmd' order by r.name;
 select is(r.code, 'SM001', format('[SC-005, FR-023] dana (an admin, fresh, of ANOTHER organization): %s on Chargers is refused with SM001', r.name))
   from tests.gate_run('control', 'dana', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'cmd' order by r.name;
@@ -284,11 +278,11 @@ select is(r.code, 'none', format('[FR-006, SC-005] control: hal (passkey, fresh)
   from tests.gate_run('control', 'hal', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'cmd' order by r.name;
 -- hand computation (data-model 002 §9, 006 §11): hal's fresh orgs {Chargers}: organization 1, league 1; membership of others: ida x2, kim, luis,
 -- kendra, ray, rex = 7; admin_invite = admin_invite_v = admin_invite_contact = 10 (5 of 002 + luis, kendra, ray, rex, Ashley);
--- audit entries with an org = 27 + 15 (staff seed) = 42; mfa_factor of others: ida = 1 (kim is no longer a co-admin, coaches hold none);
+-- audit entries with an org = 27 + 15 (staff seed) - 7 (025: no accepted entries) = 35; mfa_factor of others: ida = 1 (kim is no longer a co-admin, coaches hold none);
 -- adult of others: ida, luis, kendra, ray = 4 (rex is removed)
 select is(r.code, case r.name when 'organization' then '1' when 'league' then '1' when 'membership_of_others' then '7'
                               when 'admin_invite' then '10' when 'admin_invite_v' then '10' when 'admin_invite_contact' then '10'
-                              when 'audit_org_entries' then '42' when 'mfa_factor_of_others' then '1' when 'adult_of_others' then '4' end,
+                              when 'audit_org_entries' then '35' when 'mfa_factor_of_others' then '1' when 'adult_of_others' then '4' end,
           format('[FR-006, SC-005] control: hal reads his organization''s rows: %s', r.name))
   from tests.gate_run('control', 'hal', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'read' order by r.name;
 select is(r.code, 'none', format('[FR-007, SC-005] control: ida (authenticator app, amr method ''totp''): %s succeeds', r.name))
@@ -297,7 +291,7 @@ select is(r.code, 'none', format('[FR-007, SC-005] boundary: a check 7 days - 1 
   from tests.gate_run('boundary_fresh', 'hal', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'cmd' order by r.name;
 select is(r.code, case r.name when 'organization' then '1' when 'league' then '1' when 'membership_of_others' then '7'
                               when 'admin_invite' then '10' when 'admin_invite_v' then '10' when 'admin_invite_contact' then '10'
-                              when 'audit_org_entries' then '42' when 'mfa_factor_of_others' then '1' when 'adult_of_others' then '4' end,
+                              when 'audit_org_entries' then '35' when 'mfa_factor_of_others' then '1' when 'adult_of_others' then '4' end,
           format('[FR-007, SC-005] boundary: a check 7 days - 1 s old reads the organization''s rows: %s', r.name))
   from tests.gate_run('boundary_fresh', 'hal', 'Chargers', 'lee', 'mia', 'ida') r where r.kind = 'read' order by r.name;
 

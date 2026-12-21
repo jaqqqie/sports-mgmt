@@ -26,7 +26,6 @@ export const AdminInviteLookupResponse = z.discriminatedUnion("state", [
     inviter: AdminInviter,
     orgName: z.string(),
     leagueName: z.string().nullable(),
-    needsConfirmation: z.boolean(),
     /** 006: `isAdmin` drives the "heads-up" prompt (D19). */
     role: z.object({
       key: z.string(),
@@ -61,18 +60,30 @@ export const AdminInviteLookupResponse = z.discriminatedUnion("state", [
     state: z.literal("already_league_admin"),
     role: z.object({ label: z.string() }).optional(),
   }),
+  /** 025, org and league invites alike. */
+  z.object({ state: z.literal("no_email") }),
+  z.object({ state: z.literal("wrong_address"), maskedEmail: z.string().min(1) }),
 ]);
 export type AdminInviteLookupResponse = z.infer<typeof AdminInviteLookupResponse>;
 
-export const AdminInviteAcceptResponse = z.object({
-  state: z.enum([
-    "admin",
-    "awaiting_confirmation",
-    "already_admin",
-    "already_on_team",
-    "already_league_admin",
-  ]),
-});
+export const AdminInviteAcceptResponse = z.discriminatedUnion("state", [
+  /** An admin role (org or league): the app opens Manage, whose gate sets up the second step. */
+  z.object({ state: z.literal("admin") }),
+  /** Any other role. `teamId` is set only when the person can open that team now. */
+  z.object({
+    state: z.literal("staff"),
+    teamId: Uuid.nullable(),
+    position: TeamPosition.nullable(),
+    positionLabel: z.string().nullable(),
+    /** The invite was for head; the head place was taken, so they joined as assistant (FR-010). */
+    headTaken: z.boolean(),
+    /** A team role whose team or season was archived: on staff with no team (FR-010). */
+    noTeam: z.boolean(),
+  }),
+  z.object({ state: z.literal("already_admin") }),
+  z.object({ state: z.literal("already_on_team") }),
+  z.object({ state: z.literal("already_league_admin") }),
+]);
 export type AdminInviteAcceptResponse = z.infer<typeof AdminInviteAcceptResponse>;
 
 // --- Admin side ---
@@ -345,33 +356,6 @@ export const AdminReshareResponse = z.object({
   expiresAt: IsoDateTime,
 });
 export type AdminReshareResponse = z.infer<typeof AdminReshareResponse>;
-
-export const AdminAcceptance = z.object({
-  inviteId: Uuid,
-  organization: z.object({ id: Uuid, name: z.string() }),
-  inviteeName: z.string(),
-  intendedContact: z.object({ kind: z.enum(["email", "phone"]), value: z.string() }),
-  accepter: z.object({ firstName: z.string(), lastName: z.string(), email: z.string() }),
-  acceptedAt: IsoDateTime,
-  expiresAt: IsoDateTime,
-  role: z.object({ key: z.string(), label: z.string() }),
-  team: z
-    .object({ id: Uuid, name: z.string(), seasonName: z.string(), usable: z.boolean() })
-    .nullable(),
-  position: z
-    .object({
-      key: TeamPosition,
-      label: z.string(),
-      available: z.boolean(),
-      currentHeadName: z.string().nullable(),
-    })
-    .nullable(),
-});
-export type AdminAcceptance = z.infer<typeof AdminAcceptance>;
-
-/** FR-014 override: confirm as an assistant when the head slot filled meanwhile. An empty body is allowed. */
-export const AdminConfirmRequest = z.object({ position: z.literal("assistant").optional() });
-export type AdminConfirmRequest = z.infer<typeof AdminConfirmRequest>;
 
 export const AdminDetail = AdminRow.extend({
   can: z.object({ remove: z.boolean(), resetSecondStep: z.boolean(), leave: z.boolean() }),

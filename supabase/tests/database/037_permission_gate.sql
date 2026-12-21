@@ -25,9 +25,6 @@ create function tests.g37_cmds() returns table (name text, perm text, sql text) 
     ('create_admin_invite', 'staff.manage', $c$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('g37:inv'), 'Gate Person', 'email', 'gate37@invite.example.test', tests.admin_token('g37'), 'coach', tests.team_id('Chargers', 'Fall 2027', 'K–2nd Navy'), 'assistant')$c$),
     ('reshare_admin_invite', 'staff.manage', $c$select app.reshare_admin_invite(tests.admin_invite_id('Ashley Moore'), tests.admin_token('g37re'))$c$),
     ('revoke_admin_invite', 'staff.manage', $c$select app.revoke_admin_invite(tests.admin_invite_id('Ashley Moore'))$c$),
-    ('get_admin_acceptance', 'staff.manage', $c$select * from app.get_admin_acceptance(tests.admin_invite_id('mia'))$c$),
-    ('confirm_admin_acceptance', 'staff.manage', $c$select app.confirm_admin_acceptance(tests.admin_invite_id('mia'))$c$),
-    ('reject_admin_acceptance', 'staff.manage', $c$select app.reject_admin_acceptance(tests.admin_invite_id('mia'))$c$),
     ('remove_admin', 'staff.manage', $c$select app.remove_admin(tests.membership_id('ida', 'Chargers'))$c$),
     ('leave_org', 'staff.manage', $c$select app.leave_org(tests.org_id('Chargers'))$c$),
     ('reset_admin_mfa', 'admin_mfa.manage', $c$select app.reset_admin_mfa(tests.membership_id('ida', 'Chargers'))$c$),
@@ -126,7 +123,7 @@ $f$;
 -- ---------------------------------------------------------------------------------------------------------
 -- A. Commands (FR-007, FR-008): every command of §7.2 and §7.3 against O1, one caller state at a time
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.q($$select count(*) from tests.g37_cmds()$$), '26', 'machinery: 26 commands (every §7.2 command with an org argument and every §7.3 org command)');
+select is(tests.q($$select count(*) from tests.g37_cmds()$$), '23', 'machinery: 23 commands (every §7.2 command with an org argument and every §7.3 org command)');
 select is(tests.g37_run('hal', 'pass'), 'ok', '[FR-007, control] hal (admin, fresh check): no command is refused by the gate');
 select is(tests.g37_run('hal_stale', 'SM016'), 'ok', '[FR-008, 002 FR-006] hal with a 7-day-old check: every command needs MFA and gets SM016');
 select is(tests.g37_run('hal_nocheck', 'SM016'), 'ok', '[FR-008] hal on a session with no check: SM016 everywhere');
@@ -173,7 +170,6 @@ select is(tests.q_as('luis', $$select count(*) from app.my_team_people(tests.tea
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.qrows($$select v.fn || ':' || v.perm from (values
     ('create_admin_invite', 'staff.manage'), ('reshare_admin_invite', 'staff.manage'), ('revoke_admin_invite', 'staff.manage'),
-    ('get_admin_acceptance', 'staff.manage'), ('confirm_admin_acceptance', 'staff.manage'), ('reject_admin_acceptance', 'staff.manage'),
     ('remove_admin', 'staff.manage'), ('leave_org', 'staff.manage'), ('reset_admin_mfa', 'admin_mfa.manage'),
     ('create_season', 'season_setup.manage'), ('update_season', 'season_setup.manage'), ('archive_season', 'season_setup.manage'),
     ('restore_season', 'season_setup.manage'), ('delete_season', 'season_setup.manage'), ('add_division', 'season_setup.manage'),
@@ -208,7 +204,7 @@ select is(tests.q($$select has_function_privilege('authenticated', 'app.role_is_
 -- ---------------------------------------------------------------------------------------------------------
 -- F. 007: office staff (registrar priya, treasurer tom) in the matrix; the role-literal scan widens (R12)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.q($$select count(*) from tests.g37_cmds()$$), '26', 'machinery: still the same 26 commands (072 runs 007''s own list, with remove_person_from_staff, for every office persona)');
+select is(tests.q($$select count(*) from tests.g37_cmds()$$), '23', 'machinery: still the same 23 commands (072 runs 007''s own list, with remove_person_from_staff, for every office persona)');
 select is(tests.q($$select string_agg(role_key || ':' || permission_key::text, ',' order by role_key) from app.role_permission where role_key in ('registrar', 'treasurer')$$), 'registrar:season_setup.read,treasurer:season_setup.read',
   '[FR-001, FR-002] the registrar and treasurer roles hold exactly one permission each: season_setup.read');
 select is(tests.q($$select app.role_is_admin('registrar')::text || '/' || app.role_is_admin('treasurer')::text || '/' || app.role_is_admin('org_admin')::text || '/' || app.role_is_admin('coach')::text$$), 'false/false/true/false',

@@ -1,9 +1,11 @@
 /** /v1/invites* handlers plus invite creation under a child. Tokens are unique, 43 chars, fake. */
 import type { ChildDetail, CreateInviteRequest } from "@sm/contracts";
 import type { FakeWorld } from "../_helpers";
-import { recomputeChild, replaceChild } from "./children";
+import { replaceChild } from "./children";
 import { created, fail, noContent, ok, type RouteTable } from "./engine";
 
+/** The child a `valid` accept answers when the world has none (025). */
+const NO_CHILD = "c1000000-0000-4000-8000-000000000001";
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 function findInvite(world: FakeWorld, inviteId: string | undefined) {
@@ -75,57 +77,24 @@ export function installInvites(t: RouteTable): void {
   t.route("POST", "/v1/invites/accept", ({ world, body }) => {
     const token = (body as { token?: string } | undefined)?.token ?? "";
     const state = world.lookups[token]?.state ?? "invalid";
-    if (state === "valid") return ok({ state: "awaiting_confirmation" });
+    if (state === "valid") {
+      return ok({
+        state: "guardian",
+        childId: world.acceptChildId ?? world.children[0]?.id ?? NO_CHILD,
+      });
+    }
     if (state === "already_guardian") return ok({ state: "already_guardian" });
     if (state === "own_invite") return fail(409, "cannot_accept_own_invite");
+    if (state === "wrong_address") return fail(403, "invite_wrong_address");
+    if (state === "no_email") return fail(410, "invite_no_email");
     return fail(410, "invite_invalid");
   });
 
   t.route("POST", "/v1/invites/decline", ({ world, body }) => {
     const token = (body as { token?: string } | undefined)?.token ?? "";
-    return world.lookups[token]?.state === "valid" ? noContent() : fail(410, "invite_invalid");
-  });
-
-  t.route("GET", "/v1/invites/:inviteId/acceptance", ({ world, params }) => {
-    const a = world.acceptances[params.inviteId as string];
-    return a ? ok(a) : fail(410, "invite_invalid");
-  });
-
-  t.route("POST", "/v1/invites/:inviteId/confirm", ({ world, params }) => {
-    const found = findInvite(world, params.inviteId);
-    const acceptance = world.acceptances[params.inviteId as string];
-    if (!found || !acceptance) return fail(410, "invite_invalid");
-    if (found.child.myRole !== "managing") return fail(403, "not_managing");
-    const { [params.inviteId as string]: _gone, ...rest } = world.acceptances;
-    world.acceptances = rest;
-    const next = replaceChild(world, {
-      ...found.child,
-      openInvites: found.child.openInvites.filter((i) => i.inviteId !== params.inviteId),
-      guardians: [
-        ...found.child.guardians,
-        {
-          guardianshipId: `95555555-0000-4000-8000-${String(found.child.guardians.length).padStart(12, "0")}`,
-          adultId: `00000000-0000-4000-8000-${String(found.child.guardians.length).padStart(12, "5")}`,
-          firstName: acceptance.accepter.firstName,
-          lastName: acceptance.accepter.lastName,
-          relationship: acceptance.relationship,
-          role: "guardian",
-          isMe: false,
-        },
-      ],
-    });
-    return ok({ child: recomputeChild(next) });
-  });
-
-  t.route("POST", "/v1/invites/:inviteId/reject", ({ world, params }) => {
-    const found = findInvite(world, params.inviteId);
-    if (!found || !world.acceptances[params.inviteId as string]) return fail(410, "invite_invalid");
-    const { [params.inviteId as string]: _gone, ...rest } = world.acceptances;
-    world.acceptances = rest;
-    replaceChild(world, {
-      ...found.child,
-      openInvites: found.child.openInvites.filter((i) => i.inviteId !== params.inviteId),
-    });
-    return noContent();
+    const state = world.lookups[token]?.state;
+    if (state === "wrong_address") return fail(403, "invite_wrong_address");
+    if (state === "no_email") return fail(410, "invite_no_email");
+    return state === "valid" ? noContent() : fail(410, "invite_invalid");
   });
 }

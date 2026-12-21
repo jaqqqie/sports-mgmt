@@ -1,12 +1,18 @@
 import {
   AdminInviteAcceptRequest,
+  type AdminInviteAcceptResponse,
   AdminInviteDeclineRequest,
   AdminInviteLookupRequest,
 } from "@sm/contracts";
 import { Hono } from "hono";
 import type { AppEnv } from "../context.js";
 import { asCaller } from "../db/as-user.js";
-import { acceptAdminInvite, declineAdminInvite, lookupAdminInvite } from "../db/queries/admin.js";
+import {
+  acceptAdminInvite,
+  canOpenTeam,
+  declineAdminInvite,
+  lookupAdminInvite,
+} from "../db/queries/admin.js";
 import { hashToken } from "../db/queries/invites.js";
 import {
   acceptLeagueInvite,
@@ -42,13 +48,23 @@ export function adminInviteRoutes(deps: AppDeps): Hono<AppEnv> {
   app.post("/admin-invites/accept", limit, async (c) => {
     const { token } = await parseJson(c, AdminInviteAcceptRequest);
     const hash = hashToken(token);
-    const state = await asCaller(deps.sql, c, async (tx) =>
-      (await inviteTarget(tx, hash)) === "league"
-        ? acceptLeagueInvite(tx, hash)
-        : acceptAdminInvite(tx, hash),
-    );
+    const out = await asCaller(deps.sql, c, async (tx): Promise<AdminInviteAcceptResponse> => {
+      if ((await inviteTarget(tx, hash)) === "league") {
+        return { state: await acceptLeagueInvite(tx, hash) };
+      }
+      const accepted = await acceptAdminInvite(tx, hash);
+      // The place exists, but this person's role may not open the team page now (contracts/api.md section 3).
+      if (
+        accepted.state === "staff" &&
+        accepted.teamId &&
+        !(await canOpenTeam(tx, accepted.teamId))
+      ) {
+        return { ...accepted, teamId: null };
+      }
+      return accepted;
+    });
     deps.kickDispatcher();
-    return c.json({ state });
+    return c.json(out);
   });
 
   app.post("/admin-invites/decline", limit, async (c) => {

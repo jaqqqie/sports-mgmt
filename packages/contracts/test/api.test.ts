@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  AcceptanceResponse,
   AcceptResponse,
   ActivityResponse,
   ADMIN_PUSH_CONSENT_WORDING_VERSION,
-  AdminAcceptance,
-  AdminConfirmRequest,
   AdminDetail,
   AdminInviteAcceptResponse,
   AdminInviteCreateRequest,
@@ -192,7 +189,7 @@ describe("activity [FR-027]", () => {
 });
 
 describe("invites [FR-015] [FR-017]", () => {
-  it("create request: email or phone contact", () => {
+  it("create request: email only (025)", () => {
     const base = { inviteeName: "Bob", relationship: "father" };
     expect(
       CreateInviteRequest.safeParse({ ...base, contact: { kind: "email", value: "b@x.co" } })
@@ -201,9 +198,6 @@ describe("invites [FR-015] [FR-017]", () => {
     expect(
       CreateInviteRequest.safeParse({ ...base, contact: { kind: "phone", value: "+14155550123" } })
         .success,
-    ).toBe(true);
-    expect(
-      CreateInviteRequest.safeParse({ ...base, contact: { kind: "phone", value: "555" } }).success,
     ).toBe(false);
     expect(
       CreateInviteRequest.safeParse({ ...base, contact: { kind: "email", value: "nope" } }).success,
@@ -232,24 +226,28 @@ describe("invites [FR-015] [FR-017]", () => {
       relationship: "father",
     };
     expect(LookupResponse.parse(v)).toEqual(v);
-    for (const state of ["invalid", "already_guardian", "own_invite"]) {
+    for (const state of ["invalid", "already_guardian", "own_invite", "no_email"]) {
       expect(LookupResponse.parse({ state })).toEqual({ state });
     }
+    const wrong = { state: "wrong_address", maskedEmail: "g•••@example.com" };
+    expect(LookupResponse.parse(wrong)).toEqual(wrong);
+    expect(LookupResponse.safeParse({ state: "wrong_address" }).success).toBe(false);
+    expect(LookupResponse.safeParse({ state: "wrong_address", maskedEmail: "" }).success).toBe(
+      false,
+    );
     expect(LookupResponse.safeParse({ state: "other" }).success).toBe(false);
   });
-  it("accept and acceptance", () => {
-    expect(AcceptResponse.parse({ state: "awaiting_confirmation" })).toBeTruthy();
+  it("accept (025): guardian with the child, or already_guardian", () => {
+    expect(AcceptResponse.parse({ state: "guardian", childId: u(4) })).toEqual({
+      state: "guardian",
+      childId: u(4),
+    });
+    expect(AcceptResponse.parse({ state: "already_guardian" })).toEqual({
+      state: "already_guardian",
+    });
+    expect(AcceptResponse.safeParse({ state: "guardian" }).success).toBe(false);
+    expect(AcceptResponse.safeParse({ state: "awaiting_confirmation" }).success).toBe(false);
     expect(AcceptResponse.safeParse({ state: "valid" }).success).toBe(false);
-    const a = {
-      inviteId: u(4),
-      inviteeName: "Bob",
-      relationship: "father",
-      intendedContact: { kind: "email", value: "b@x.co" },
-      accepter: { firstName: "B", lastName: "R", email: "b@x.co" },
-      acceptedAt: at,
-      expiresAt: at,
-    };
-    expect(AcceptanceResponse.parse(a)).toEqual(a);
   });
   it("hand-off body", () => {
     expect(HandOffRequest.safeParse({ toGuardianshipId: u(2) }).success).toBe(true);
@@ -277,7 +275,14 @@ describe("notices [FR-024] [FR-025]", () => {
     expect(
       NoticeItem.safeParse({ ...n, target: { type: "confirm_acceptance", inviteId: u(4) } })
         .success,
-    ).toBe(true);
+    ).toBe(false);
+    expect(
+      NoticeItem.safeParse({
+        ...n,
+        target: { type: "confirm_admin_acceptance", organizationId: u(5), inviteId: u(6) },
+      }).success,
+    ).toBe(false);
+    expect(NoticeItem.safeParse({ ...n, params: { headTaken: true } }).success).toBe(true);
   });
   it("002: kinds, admin audience, new params and targets", () => {
     expect(NOTICE_KINDS).toHaveLength(55);
@@ -319,7 +324,7 @@ describe("notices [FR-024] [FR-025]", () => {
       ...a,
       kind: "admin_acceptance_awaiting_confirmation",
       adminInviteId: u(6),
-      target: { type: "confirm_admin_acceptance", organizationId: u(5), inviteId: u(6) },
+      target: { type: "admin_org", organizationId: u(5) },
     };
     expect(NoticeItem.parse(c)).toEqual(c);
     expect(NoticeItem.safeParse({ ...a, params: { method: "sms" } }).success).toBe(false);
@@ -414,7 +419,7 @@ describe("push registrations and health", () => {
   it("006: staff_notices consent accepts the v3 and invite_org wording versions, yes or no", () => {
     expect(STAFF_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.v3");
     expect(STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite.v3");
-    expect(STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite_org.v1");
+    expect(STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite_org.v2");
     const base = {
       installationId: u(1),
       channel: "push",
@@ -578,7 +583,7 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
   const invite = {
     inviteId: u(12),
     inviteeName: "Ida",
-    status: "awaiting_confirmation",
+    status: "pending",
     expiresAt: at,
     inviterName: "Sports app team",
   };
@@ -604,7 +609,6 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
       inviter: { kind: "operator" },
       orgName: "Chargers",
       leagueName: "HCYFL",
-      needsConfirmation: false,
       role: {
         key: "org_admin",
         label: "Admin",
@@ -616,9 +620,9 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
       team: null,
     };
     expect(AdminInviteLookupResponse.parse(v)).toEqual(v);
-    const w = { ...v, inviter: { kind: "adult", firstName: "Hal" }, needsConfirmation: true };
+    const w = { ...v, inviter: { kind: "adult", firstName: "Hal" } };
     expect(AdminInviteLookupResponse.parse(w)).toEqual(w);
-    for (const state of ["invalid", "already_admin", "own_invite", "already_on_team"]) {
+    for (const state of ["invalid", "already_admin", "own_invite", "already_on_team", "no_email"]) {
       expect(AdminInviteLookupResponse.parse({ state })).toEqual({ state });
     }
     const held = {
@@ -630,6 +634,9 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
       AdminInviteLookupResponse.safeParse({ state: "already_admin", role: { key: "registrar" } })
         .success,
     ).toBe(false);
+    const wrong = { state: "wrong_address", maskedEmail: "g•••@example.com" };
+    expect(AdminInviteLookupResponse.parse(wrong)).toEqual(wrong);
+    expect(AdminInviteLookupResponse.safeParse({ state: "wrong_address" }).success).toBe(false);
     expect(AdminInviteLookupResponse.safeParse({ state: "other" }).success).toBe(false);
   });
   it("invite lookup 'valid' carries the role and team (006)", () => {
@@ -639,7 +646,6 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
       inviter: { kind: "adult", firstName: "Dana" },
       orgName: "Chargers",
       leagueName: "HCYFL",
-      needsConfirmation: true,
       role: {
         key: "coach",
         label: "Coach",
@@ -667,9 +673,24 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
     expect(AdminInviteLookupResponse.safeParse({ ...v, role: undefined }).success).toBe(false);
   });
   it("accept states", () => {
-    for (const state of ["admin", "awaiting_confirmation", "already_admin", "already_on_team"]) {
+    for (const state of ["admin", "already_admin", "already_on_team", "already_league_admin"]) {
       expect(AdminInviteAcceptResponse.parse({ state })).toEqual({ state });
     }
+    const staff = {
+      state: "staff",
+      teamId: u(43),
+      position: "assistant",
+      positionLabel: "Assistant coach",
+      headTaken: true,
+      noTeam: false,
+    };
+    expect(AdminInviteAcceptResponse.parse(staff)).toEqual(staff);
+    const bare = { ...staff, teamId: null, position: null, positionLabel: null, headTaken: false };
+    expect(AdminInviteAcceptResponse.parse(bare)).toEqual(bare);
+    expect(AdminInviteAcceptResponse.safeParse({ state: "staff" }).success).toBe(false);
+    expect(AdminInviteAcceptResponse.safeParse({ state: "awaiting_confirmation" }).success).toBe(
+      false,
+    );
     expect(AdminInviteAcceptResponse.safeParse({ state: "valid" }).success).toBe(false);
   });
   it("orgs and org detail", () => {
@@ -794,33 +815,10 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
     expect(AdminInviteCreateRequest.safeParse({ ...staffReq, position: "captain" }).success).toBe(
       false,
     );
-    expect(AdminConfirmRequest.parse({})).toEqual({});
-    expect(AdminConfirmRequest.parse({ position: "assistant" })).toEqual({ position: "assistant" });
-    expect(AdminConfirmRequest.safeParse({ position: "head" }).success).toBe(false);
     const s = { inviteUrl: r.inviteUrl, shareMessage: "m", expiresAt: at };
     expect(AdminReshareResponse.parse(s)).toEqual(s);
   });
-  it("acceptance and detail", () => {
-    const a = {
-      inviteId: u(12),
-      organization: { id: u(20), name: "Chargers" },
-      inviteeName: "Ida",
-      intendedContact: { kind: "email", value: "i@x.co" },
-      accepter: { firstName: "I", lastName: "K", email: "i@x.co" },
-      acceptedAt: at,
-      expiresAt: at,
-      role: { key: "coach", label: "Coach" },
-      team: { id: u(43), name: "3rd–4th White", seasonName: "Fall 2027", usable: true },
-      position: { key: "head", label: "Head coach", available: false, currentHeadName: "Luis" },
-    };
-    expect(AdminAcceptance.parse(a)).toEqual(a);
-    const orgRole = {
-      ...a,
-      role: { key: "org_admin", label: "Admin" },
-      team: null,
-      position: null,
-    };
-    expect(AdminAcceptance.parse(orgRole)).toEqual(orgRole);
+  it("detail", () => {
     const d = { ...member, can: { remove: false, resetSecondStep: false, leave: true } };
     expect(AdminDetail.parse(d)).toEqual(d);
   });

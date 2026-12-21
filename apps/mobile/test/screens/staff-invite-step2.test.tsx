@@ -1,14 +1,14 @@
 /**
  * T012 [US1] Invite staff, step 2 for a team role (`@/app/(tabs)/admin/[orgId]/staff/invite/[roleKey]`, params
  * `{ orgId, roleKey, seasonId, origin: "staff" | "team", teamId? }`).
- * US1-2 (name, phone or email, a team grouped by division with each team's coaches or "No coach", As: Head coach or
+ * US1-2 (name, email address, a team grouped by division with each team's coaches or "No coach", As: Head coach or
  * Assistant, Create invite link), US1-3 (from a team page the team is preset and step 1 is skipped), US1-4 (Head coach
  * can't be chosen where one is held or invited; the form says who: "Luis Ortega is head coach"), US1-5 (share sheet
  * opens with the link, then `dismissTo` the opener), FR-011 (a full team: "Full (6 coaches)"), FR-013, FR-022 (client
  * id; a replay reshares; retry sends the same id; position_taken shows the reason and loses nothing), SC-005 (a role
  * without positions hides As), navigation contract (focus the name field with the keyboard; Cancel asks "Discard this
  * invite?"; a tab tap leaves without asking), FR-023, SC-008.
- * Ids (plan Appendix A): staff-invite-name (focus), admin-invite-kind-email / -phone / -contact (002's),
+ * Ids (plan Appendix A): staff-invite-name (focus), admin-invite-contact (email only, 025),
  * staff-invite-season-option, staff-invite-team-choice, staff-invite-team-option, staff-invite-position-head,
  * staff-invite-position-assistant, staff-invite-position-reason, staff-invite-submit, staff-invite-error,
  * discard-dialog / -confirm / -cancel.
@@ -170,8 +170,7 @@ async function chooseTeam(r: RenderedApp, name: string) {
 const head = (r: RenderedApp) => r.byTestId("staff-invite-position-head");
 async function fillPerson(r: RenderedApp, name = "Ashley Moore") {
   await fill(r, "staff-invite-name", name);
-  await press(r, "admin-invite-kind-phone");
-  await fill(r, "admin-invite-contact", "(210) 555-0142");
+  await fill(r, "admin-invite-contact", "ashley.moore@example.test");
 }
 const invitesPath = `/v1/admin/orgs/${ORG1}/invites`;
 
@@ -287,7 +286,7 @@ describe("[US1-5] creating the invite", () => {
     expect(body.id).toMatch(UUID);
     expect(body).toMatchObject({
       inviteeName: "Ashley Moore",
-      contact: { kind: "phone", value: "+12105550142" },
+      contact: { kind: "email", value: "ashley.moore@example.test" },
       roleKey: "coach",
       teamId: TID(7),
       position: "head",
@@ -419,7 +418,7 @@ describe("[nav] Cancel and Back", () => {
 
     const again = await reopen();
     expect(again.byTestId("staff-invite-name").props.value).toBe("Ashley Moore");
-    expect(again.byTestId("admin-invite-contact").props.value).toBe("(210) 555-0142");
+    expect(again.byTestId("admin-invite-contact").props.value).toBe("ashley.moore@example.test");
     const chosen = teamOptions(again).filter((n) => n.props.accessibilityState?.checked === true);
     expect(chosen.map((n) => rowText(n as never)).join("")).toContain("K–2nd Navy");
     expect(
@@ -506,8 +505,7 @@ describe("[006 fix 3] the draft across step 1 (switching role resets what belong
     roleKey: "coach",
     inviteId: "11111111-1111-4111-8111-111111111111",
     name: "Ashley Moore",
-    kind: "phone" as const,
-    contact: "(210) 555-0142",
+    contact: "ashley.moore@example.test",
     seasonId: SID.fall27,
     teamId: TID(7),
     position: "assistant" as const,

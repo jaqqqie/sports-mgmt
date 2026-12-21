@@ -76,7 +76,7 @@ interface Joined {
   membershipId: string;
   inviteId: string;
 }
-/** Invite, accept, confirm, with the coach's phone registered first when asked (so the confirmation push is seen). */
+/** Invite and accept (in at once, 025), with the coach's phone registered first when asked. `keepPush` leaves the join's own push in the sender for the case to read. */
 async function join(
   sw: SW,
   team: string,
@@ -84,6 +84,7 @@ async function join(
   first: string,
   last: string,
   phone: false | { wording: string; granted?: boolean } = false,
+  keepPush = false,
 ): Promise<Joined> {
   const coach = await w.signIn(`sn-${first.toLowerCase()}`, {
     profile: {
@@ -99,11 +100,13 @@ async function join(
       phone.wording as typeof STAFF_PUSH_CONSENT_WORDING_VERSION,
     );
   const inv = await inviteCoach(sw.admin, sw.org.orgId, team, coach, { position });
-  await acceptAs(coach, inv.token);
   await w.runDispatcher();
   w.push.clear();
-  const conf = await sw.admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`);
-  expect(conf.status, JSON.stringify(conf.body)).toBe(200);
+  expect(await acceptAs(coach, inv.token)).toBe("staff");
+  if (!keepPush) {
+    await w.runDispatcher();
+    w.push.clear();
+  }
   const entry = (await teamStaffOf(sw.admin, sw.org.orgId, sw.seasonId, team)).find(
     (e) => e.kind === "member" && e.adultId === coach.userId,
   ) as { assignmentId: string };
@@ -133,15 +136,15 @@ interface Case {
 const WORD = STAFF_PUSH_CONSENT_WORDING_VERSION;
 const CASES: Case[] = [
   {
-    name: "confirmed (staff_confirmed, with a team)",
+    name: "accepted (staff_confirmed, with a team)",
     kind: "staff_confirmed",
     run: async (sw) => {
       const team = sw.team[T34W] as string;
-      const j = await join(sw, team, "head", "Ashley", "Moore", { wording: WORD });
+      const j = await join(sw, team, "head", "Ashley", "Moore", { wording: WORD }, true);
       return {
         coach: j.coach,
         params: {
-          actorName: adminName(sw),
+          actorName: `${j.coach.firstName} ${j.coach.lastName}`, // the person who accepted (025)
           orgName: sw.org.orgName,
           roleLabel: "Coach",
           teamName: T34W,
@@ -270,28 +273,6 @@ const CASES: Case[] = [
       return {
         coach: ray.coach,
         params: { actorName: adminName(sw), orgName: sw.org.orgName, roleLabel: "Coach" },
-        target: { type: "none" },
-      };
-    },
-  },
-  {
-    name: "invite rejected (staff_invite_rejected; asked with the invite wording, D19)",
-    kind: "staff_invite_rejected",
-    run: async (sw) => {
-      const coach = await w.signIn("sn-reject", {
-        profile: { firstName: "Ashley", lastName: "Moore", phone: "+15125550199" },
-      });
-      await registerStaffPhone(coach, true, STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION);
-      const inv = await inviteCoach(sw.admin, sw.org.orgId, sw.team[T34W] as string, coach, {
-        position: "head",
-      });
-      await acceptAs(coach, inv.token);
-      await w.runDispatcher();
-      w.push.clear();
-      expect((await sw.admin.post(`/v1/admin/invites/${inv.inviteId}/reject`)).status).toBe(204);
-      return {
-        coach,
-        params: { orgName: sw.org.orgName, roleLabel: "Coach" },
         target: { type: "none" },
       };
     },

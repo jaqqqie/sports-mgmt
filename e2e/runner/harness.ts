@@ -256,7 +256,7 @@ export class Harness {
     return m[1] as string;
   }
 
-  /** The invitee `guardian` accepts, then the managing guardian confirms: `guardian` is now a guardian. */
+  /** The managing guardian invites `guardian`'s own address and `guardian` accepts: `guardian` is a guardian at once (025). */
   async addGuardian(
     managing: Persona,
     childId: string,
@@ -270,8 +270,6 @@ export class Harness {
     });
     const a = await guardian.post("/v1/invites/accept", { token: this.tokenOf(inv.url) });
     if (a.status !== 200) throw new Error(`accept answered ${a.status}`);
-    const c = await managing.post(`/v1/invites/${inv.inviteId}/confirm`);
-    if (c.status !== 200) throw new Error(`confirm answered ${c.status}`);
   }
 
   async sql<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
@@ -375,10 +373,11 @@ export class Harness {
     return m[1] as string;
   }
 
-  async acceptAdminInvite(p: Persona, token: string): Promise<string> {
-    const r = await p.post<{ state: string }>("/v1/admin-invites/accept", { token });
+  /** The persona accepts (its sign-in address must be the invited one, 025). Returns the whole answer body. */
+  async acceptAdminInvite(p: Persona, token: string): Promise<AdminAcceptBody> {
+    const r = await p.post<AdminAcceptBody>("/v1/admin-invites/accept", { token });
     if (r.status !== 200) throw new Error(`admin accept answered ${r.status}`);
-    return r.body.state;
+    return r.body;
   }
 
   /**
@@ -413,14 +412,15 @@ export class Harness {
   ): Promise<Persona> {
     const p = await this.adult(email, name);
     const inv = await this.operatorInvite(orgId, `${name.first} ${name.last}`, email);
-    const state = await this.acceptAdminInvite(p, inv.token);
-    if (state !== "admin") throw new Error(`first-admin accept answered state ${state}`);
+    const accepted = await this.acceptAdminInvite(p, inv.token);
+    if (accepted.state !== "admin")
+      throw new Error(`first-admin accept answered state ${accepted.state}`);
     if (opts.mfa !== false) await this.enrollPasskey(p, opts.rpId);
     return p;
   }
 
   /**
-   * `invitee` becomes a co-admin of `orgId`: `by` (an MFA-checked admin) invites, `invitee` accepts, `by` confirms.
+   * `invitee` becomes a co-admin of `orgId`: `by` (an MFA-checked admin) invites, `invitee` accepts (an admin at once, 025).
    * `invitee` has no factor afterwards (its phone sets one up).
    */
   async addCoAdmin(orgId: string, by: Persona, invitee: Persona): Promise<void> {
@@ -432,10 +432,8 @@ export class Harness {
       },
     );
     if (c.status !== 201) throw new Error(`admin invite answered ${c.status}`);
-    const state = await this.acceptAdminInvite(invitee, this.adminTokenOf(c.body.inviteUrl));
-    if (state !== "awaiting_confirmation") throw new Error(`co-admin accept answered ${state}`);
-    const k = await by.post(`/v1/admin/invites/${c.body.invite.inviteId}/confirm`);
-    if (k.status !== 200) throw new Error(`admin confirm answered ${k.status}`);
+    const accepted = await this.acceptAdminInvite(invitee, this.adminTokenOf(c.body.inviteUrl));
+    if (accepted.state !== "admin") throw new Error(`co-admin accept answered ${accepted.state}`);
   }
 
   async membershipId(orgId: string, p: Persona): Promise<string> {
@@ -477,8 +475,8 @@ export class Harness {
 
   /**
    * Plants `adult` (an active coach of the org) as head of `teamId`, switching the table's user triggers off: the commands
-   * never let a head be added while an invite holds the slot (006 §6.5), so FR-014's "head taken at confirm" only arises in a
-   * race. pgTAP 069 plants it the same way (`tests.plant69`).
+   * never let a head be added while an invite holds the slot (006 §6.5), so FR-014's "head taken" only arises in a
+   * race. In 025 a head taken before the accept makes the accepter an assistant (`headTaken`); plant it before the accept. pgTAP 069 plants it the same way (`tests.plant69`).
    */
   async plantHead(orgId: string, teamId: string, adult: Persona, actorId: string): Promise<void> {
     await this.owner.begin(async (tx) => {
@@ -926,20 +924,7 @@ export class Harness {
     };
   }
 
-  /** The invitee accepts a staff invite (by its link) and `by` confirms it (`position` "assistant" is FR-014's override). */
-  async confirmStaffInvite(
-    by: Persona,
-    invite: { inviteId: string },
-    position?: "assistant",
-  ): Promise<void> {
-    const k = await by.post(
-      `/v1/admin/invites/${invite.inviteId}/confirm`,
-      position ? { position } : undefined,
-    );
-    if (k.status !== 200) throw new Error(`staff confirm answered ${k.status}`);
-  }
-
-  /** `invitee` becomes a coach: `by` invites (to `teamId` in `position`, when given), `invitee` accepts, `by` confirms. */
+  /** `invitee` becomes a coach: `by` invites (to `teamId` in `position`, when given), `invitee` accepts (025: no confirm step). */
   async addCoach(
     orgId: string,
     by: Persona,
@@ -951,9 +936,8 @@ export class Harness {
       email: invitee.email,
       ...f,
     });
-    const state = await this.acceptAdminInvite(invitee, inv.token);
-    if (state !== "awaiting_confirmation") throw new Error(`coach accept answered ${state}`);
-    await this.confirmStaffInvite(by, inv);
+    const accepted = await this.acceptAdminInvite(invitee, inv.token);
+    if (accepted.state !== "staff") throw new Error(`coach accept answered ${accepted.state}`);
   }
 
   /** The season as the admin API shows it, with each team's staff (null without `staff.read`). */
@@ -1082,6 +1066,16 @@ export class Harness {
 
 /** The one team-scoped role 006 ships (data-model §3: `ops.define_role('coach', …)`); the app never names it, the harness does. */
 export const COACH_ROLE = "coach";
+
+/** The answer of `POST /v1/admin-invites/accept` (025): `staff` carries where the person landed. */
+export interface AdminAcceptBody {
+  state: string;
+  teamId?: string | null;
+  position?: StaffPosition | null;
+  positionLabel?: string | null;
+  headTaken?: boolean;
+  noTeam?: boolean;
+}
 export type StaffPosition = "head" | "assistant";
 export type StaffEntryView =
   | {

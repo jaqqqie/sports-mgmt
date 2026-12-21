@@ -298,7 +298,7 @@ export async function inviteCoAdmin(
   };
 }
 
-/** Invite, accept (as `invitee`), confirm (as `inviter`). `invitee` becomes an active admin without MFA. */
+/** Invite, accept (as `invitee`; the accept makes them an admin at once, 025). `invitee` is an active admin without MFA. */
 export async function addCoAdmin(
   inviter: Actor,
   orgId: string,
@@ -307,14 +307,10 @@ export async function addCoAdmin(
   const inv = await inviteCoAdmin(inviter, orgId, invitee);
   const acc = await invitee.post("/v1/admin-invites/accept", { token: inv.token });
   expect(acc.status, JSON.stringify(acc.body)).toBe(200);
-  expect(AdminInviteAcceptResponse.parse(acc.body).state).toBe("awaiting_confirmation");
-  const conf = parsed(
-    await inviter.post(`/v1/admin/invites/${inv.inviteId}/confirm`),
-    200,
-    OrgDetail,
-  );
-  const row = conf.admins.find((a) => a.adultId === invitee.userId);
-  expect(row, "the confirmed admin is on the list").toBeDefined();
+  expect(AdminInviteAcceptResponse.parse(acc.body).state).toBe("admin");
+  const detail = parsed(await inviter.get(`/v1/admin/orgs/${orgId}`), 200, OrgDetail);
+  const row = detail.admins.find((a) => a.adultId === invitee.userId);
+  expect(row, "the accepted admin is on the list").toBeDefined();
   return { inviteId: inv.inviteId, membershipId: (row as { membershipId: string }).membershipId };
 }
 
@@ -758,7 +754,7 @@ export async function inviteCoach(
   };
 }
 
-/** The invitee opens the link and accepts; asserts 200 and returns the state (`awaiting_confirmation` for a staff role). */
+/** The invitee opens the link and accepts; asserts 200 and returns the state (`admin` or `staff`, 025). */
 export async function acceptAs(invitee: Actor, token: string): Promise<string> {
   const res = await invitee.post("/v1/admin-invites/accept", { token });
   expect(res.status, JSON.stringify(res.body)).toBe(200);
@@ -793,15 +789,15 @@ export async function assignStaff(
 export interface CoachUser {
   coach: Actor;
   inviteId: string;
-  /** the team assignment the confirmation made */
+  /** the team assignment the accept made */
   assignmentId: string;
   /** the coach membership, as the Staff page lists it */
   membershipId: string;
 }
 
 /**
- * A new signed-in adult who is made a coach of `teamId` the way production does: the admin invites, the adult accepts,
- * the admin confirms. `tag` makes the sign-in label unique. Returns the ids the later steps need.
+ * A new signed-in adult who is made a coach of `teamId` the way production does: the admin invites, the adult accepts
+ * (in at once, 025). `tag` makes the sign-in label unique. Returns the ids the later steps need.
  */
 export async function coachUser(
   w: World,
@@ -826,13 +822,11 @@ export async function coachUser(
   );
   const roleKey = opts.roleKey ?? "coach";
   const inv = await inviteCoach(admin, sw.org.orgId, teamId, coach, { position, roleKey });
-  expect(await acceptAs(coach, inv.token)).toBe("awaiting_confirmation");
-  const conf = await admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`);
-  expect(conf.status, JSON.stringify(conf.body)).toBe(200);
+  expect(await acceptAs(coach, inv.token)).toBe("staff");
   const entry = (await teamStaffOf(admin, sw.org.orgId, sw.seasonId, teamId)).find(
     (e) => e.kind === "member" && e.adultId === coach.userId,
   );
-  expect(entry, "the confirmed coach is on the team").toBeDefined();
+  expect(entry, "the new coach is on the team").toBeDefined();
   const page = await staffPageOf(admin, sw.org.orgId, sw.seasonId);
   const person = page.people.find((p) => p.adultId === coach.userId);
   const membership = person?.memberships.find((m) => m.roleKey === roleKey);

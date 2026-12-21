@@ -87,4 +87,29 @@ describe("supabase/config.jsonc [FR-002, FR-005]", () => {
       ]);
     });
   });
+
+  describe("025: an invite is only safe while a signed-in email was proven by a code", () => {
+    const why =
+      "an invite is tied to the signed-in email, which is only safe while a code proved it";
+    const enabledOf = (group: Json) =>
+      Object.entries(group).filter(([, v]) => typeof v === "object" && v !== null);
+    it("anonymous sign-ins and manual linking are off", () => {
+      expect(auth.enable_anonymous_sign_ins, why).toBe(false);
+      expect(auth.enable_manual_linking, why).toBe(false);
+    });
+    it("the phone provider is off", () => {
+      expect((auth.sms as Json).enabled, why).toBe(false);
+    });
+    it("no external, web3 or third-party provider is on", () => {
+      for (const key of ["external", "web3", "third_party"]) {
+        const group = auth[key] as Json;
+        for (const [name, v] of enabledOf(group)) {
+          expect((v as Json).enabled, `${key}.${name}: ${why}`).toBe(false);
+        }
+      }
+    });
+    it("a new address must confirm with a code", () => {
+      expect((auth.email as Json).enable_confirmations, why).toBe(true);
+    });
+  });
 });

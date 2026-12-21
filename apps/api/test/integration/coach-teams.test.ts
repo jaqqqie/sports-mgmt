@@ -144,8 +144,7 @@ describe("[US3-1] GET /v1/teams groups by org, then season, with the position an
     const inv = await inviteCoach(b.admin, b.org.orgId, b.team[T34G] as string, ray, {
       position: "head",
     });
-    await acceptAs(ray, inv.token);
-    expect((await b.admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`)).status).toBe(200);
+    expect(await acceptAs(ray, inv.token)).toBe("staff");
     const out = await teams(ray);
     expect(out.orgs.map((o) => o.org.name)).toEqual([a.sw.org.orgName, b.org.orgName].sort());
     expect(b.org.leagueId).not.toBe(a.sw.org.leagueId);
@@ -155,15 +154,17 @@ describe("[US3-1] GET /v1/teams groups by org, then season, with the position an
     expectError(await a.kendra.coach.get(`/v1/teams/${b.team[T34G]}`), 404, "not_found");
   });
 
-  it("an adult with no team, and an invitee who has not been confirmed, get an empty list", async () => {
+  it("an adult with no team, and an invitee who has not accepted yet, get an empty list; accepting puts the team on the list at once (025)", async () => {
     const { sw } = await world("ct-empty");
     const olga = await w.signIn("ct-olga");
     expect((await olga.get("/v1/teams")).body).toEqual({ orgs: [] });
     const pending = await w.signIn("ct-pending");
     const inv = await inviteCoach(sw.admin, sw.org.orgId, sw.team[T34G] as string, pending);
-    await acceptAs(pending, inv.token);
     expect((await pending.get("/v1/teams")).body).toEqual({ orgs: [] });
     expectError(await pending.get(`/v1/teams/${sw.team[T34G]}`), 404, "not_found");
+    await acceptAs(pending, inv.token);
+    expect(((await pending.get("/v1/teams")).body as { orgs: unknown[] }).orgs).toHaveLength(1);
+    expect((await pending.get(`/v1/teams/${sw.team[T34G]}`)).status).toBe(200);
   });
 });
 

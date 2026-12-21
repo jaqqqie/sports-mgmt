@@ -34,26 +34,28 @@ select is(tests.audit_delta($$select app.reshare_invite(tests.invite_id('hank'),
   '[US2-8] reshare_invite: one entry');
 select is(tests.audit_delta($$select app.revoke_invite(tests.invite_id('hank'))$$), '1/0/invite.revoked', '[US2-7] revoke_invite: one entry');
 
-select tests.err($$select tests.make_invite('C1x', 'alice', 'ivy')$$);
+select tests.err($$select tests.make_invite('C1x', 'alice', 'ivy', 'other', 'email', 'olga@pgtap.example.test')$$);
 select tests.authenticate_as_adult('olga');
-select is(tests.audit_delta($$select app.accept_invite(tests.token_hash('ivy'))$$), '1/0/invite.accepted', '[US2-3] accept_invite: one entry');
+select is(tests.audit_delta($$select app.accept_invite(tests.token_hash('ivy'))$$), '1/0/invite.confirmed', '[US2-3, 025] accept_invite: one entry, and the accepter is a guardian at once');
 select tests.authenticate_as_adult('alice');
-select is(tests.audit_delta($$select app.reject_acceptance(tests.invite_id('ivy'))$$), '1/0/invite.rejected', '[US2-4] reject_acceptance: one entry');
+select tests.err($$select tests.make_invite('C1x', 'alice', 'mo')$$);
+select tests.authenticate_as_adult('olga');
+select is(tests.audit_delta($$select app.accept_invite(tests.token_hash('mo'))$$), 'ERROR:SM058',
+  '[025, FR-004] accepting with another address raises SM058 and writes no entry');
 
-select tests.err($$select tests.make_invite('C1x', 'alice', 'jo')$$);
+select tests.err($$select tests.make_invite('C1x', 'alice', 'jo', 'other', 'email', 'olga@pgtap.example.test')$$);
 select tests.authenticate_as_adult('olga');
 select is(tests.audit_delta($$select app.decline_invite(tests.token_hash('jo'))$$), '1/0/invite.declined', '[US2-5] decline_invite: one entry');
 
-select tests.err($$select tests.make_invite('C1x', 'alice', 'kim')$$);
+select tests.err($$select tests.make_invite('C1x', 'alice', 'kim', 'other', 'email', 'bob@pgtap.example.test')$$);
 select tests.authenticate_as_adult('bob');
 select is(tests.audit_delta($$select app.accept_invite(tests.token_hash('kim'))$$), '1/0/invite.closed_already_guardian',
   '[Edge: already a guardian] an invite accepted by an existing guardian closes with one entry');
 
-select tests.err($$select tests.make_invite('C1x', 'alice', 'lee')$$);
-select tests.authenticate_as_adult('olga');
-select tests.err($$select app.accept_invite(tests.token_hash('lee'))$$);
+select tests.err($$select tests.make_invite('C1x', 'alice', 'lee', 'other', 'email', 'zed@pgtap.example.test')$$);
+select tests.authenticate_as_adult('zed');
+select is(tests.audit_delta($$select app.accept_invite(tests.token_hash('lee'))$$), '1/0/invite.confirmed', '[US2-3, 025] accept_invite by another adult: one entry');
 select tests.authenticate_as_adult('alice');
-select is(tests.audit_delta($$select app.confirm_acceptance(tests.invite_id('lee'))$$), '1/0/invite.confirmed', '[US2-3] confirm_acceptance: one entry');
 select is(tests.audit_delta($$select app.hand_off_managing(tests.child_id('C1x'), tests.gship_id('C1x','olga'))$$), '1/0/guardian.managing_handed_off',
   '[US3-3] hand_off_managing: one entry');
 select tests.authenticate_as_adult('olga');

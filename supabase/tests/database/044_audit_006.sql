@@ -7,7 +7,7 @@
 -- The world is tests.seed_world_or_diag() including tests.seed_staff() (data-model 006 §11): Chargers Fall 2027 with luis head and kendra assistant on 3rd–4th Navy,
 -- ray head on 3rd–4th Gold, ida assistant on K–2nd Navy, Ashley Moore's pending invite on Gold. olga (001 outsider) is the new coach.
 begin;
-select plan(69);
+select plan(67);
 
 select tests.seed_world_or_diag();
 
@@ -36,7 +36,7 @@ $f$;
 -- A. Invite events carry role, team and position (FR-013, FR-020)
 -- ---------------------------------------------------------------------------------------------------------
 select tests.mark();
-select is(tests.audit_delta_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('a44:i1'), 'aud1', 'email', 'aud1@invite.example.test', tests.admin_token('aud1'), 'coach', %s, 'head')$$, tests.k2())),
+select is(tests.audit_delta_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('a44:i1'), 'aud1', 'email', 'olga@pgtap.example.test', tests.admin_token('aud1'), 'coach', %s, 'head')$$, tests.k2())),
   '1/1/admin_invite.created', '[FR-020, SC-006] (test fix: the contact stays in entry_sensitive, as in 041) a coach invite writes one admin_invite.created entry');
 select is(tests.ae44j('admin_invite.created', $$jsonb_build_object('n', e.after ->> 'inviteeName', 's', e.after ->> 'status', 'k', e.after ->> 'inviterKind', 'r', e.after #>> '{role,key}', 'rl', e.after #>> '{role,label}',
                                                                   't', e.after #>> '{team,name}', 'sn', e.after ->> 'seasonName', 'p', e.after #>> '{position,key}', 'pl', e.after #>> '{position,label}')$$),
@@ -48,21 +48,20 @@ select is(tests.ae44('admin_invite.created', $$(e.team_id = tests.team_id('Charg
 select is(tests.ae44('admin_invite.created', $$(e.after #>> '{team,id}') = tests.team_id('Chargers', 'Fall 2027', 'K–2nd Navy')::text$$), 'true', '[§8] the team snapshot holds {id, name}');
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_admin_notices()$$), 'ida:admin_invite_sent:admin',
   '[FR-021, 002 FR-019] the other admin is told about the invite (the actor is not); nobody else');
-select is(tests.audit_delta_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('a44:i1'), 'aud1', 'email', 'aud1@invite.example.test', tests.admin_token('aud1'), 'coach', %s, 'head')$$, tests.k2())),
+select is(tests.audit_delta_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('a44:i1'), 'aud1', 'email', 'olga@pgtap.example.test', tests.admin_token('aud1'), 'coach', %s, 'head')$$, tests.k2())),
   '0/0/-', '[FR-022, ADR 0014] a replay of the same invite id writes nothing');
 select is(tests.audit_delta_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('a44:i2'), 'aud2', 'email', 'aud2@invite.example.test', tests.admin_token('aud2'), 'coach', %s, 'head')$$, tests.k2())),
   'ERROR:SM035', '[§6.5, SC-006] a refused invite (the head slot is held by the open invite) writes nothing');
 
 select tests.mark();
-select is(tests.audit_delta_as('olga', $$select app.accept_admin_invite(tests.admin_token('aud1'))$$), '1/0/admin_invite.accepted', '[FR-020] accepting writes one admin_invite.accepted entry');
-select is(tests.ae44('admin_invite.accepted', $$(e.after #>> '{role,key}') || '/' || (e.after #>> '{team,name}') || '/' || (e.after #>> '{position,key}') || '/' || (e.after ->> 'status')$$),
-  'coach/K–2nd Navy/head/awaiting_confirmation', '[§8] the accepted entry carries role, team and position');
-select is(tests.qrows($$select count(*)::text from tests.new_notices() where recipient = 'olga'$$), '0',
-  '[§3.8] a coach invitee gets no admin_* subject notice at accept (the staff_* notices are 071''s)');
+select is(tests.audit_delta_as('olga', $$select app.accept_admin_invite(tests.admin_token('aud1'))$$), '1/0/admin_invite.confirmed',
+  '[FR-020, SC-006, 025] accepting writes ONE entry, admin_invite.confirmed (membership and assignment included)');
+select is(tests.ae44('admin_invite.confirmed', $$(e.after #>> '{role,key}') || '/' || (e.after #>> '{team,name}') || '/' || (e.after #>> '{position,key}') || '/' || (e.after ->> 'status')$$),
+  'coach/K–2nd Navy/head/confirmed', '[§8] the entry carries role, team and position');
+select is(tests.qrows($$select count(*)::text from tests.new_notices() where recipient = 'olga' and kind::text like 'admin\_%'$$), '0',
+  '[§3.8] a coach invitee gets no admin_* subject notice (the staff_* notices are 071''s)');
 select is(tests.q($$select (count(*) > 0)::text from tests.new_notices() where recipient in ('hal', 'ida')$$), 'true', '[FR-021, 002 FR-019] admins are notified of the acceptance as in 002');
 
-select tests.mark();
-select is(tests.audit_delta_as('hal', $$select app.confirm_admin_acceptance(tests.admin_invite_id('aud1'))$$), '1/0/admin_invite.confirmed', '[FR-020, SC-006] confirming writes ONE entry (membership and assignment included)');
 select is(tests.ae44j('admin_invite.confirmed', $$jsonb_build_object('st', e.after ->> 'status', 'r', e.after #>> '{role,key}', 't', e.after #>> '{team,name}', 'p', e.after #>> '{position,key}',
                                                                       'arch', e.after -> 'teamArchived', 'reused', e.after -> 'membershipReused', 'req', e.after ? 'requestedPosition',
                                                                       'aid', (e.after ->> 'assignmentId')::uuid = tests.assignment_id('olga', 'Chargers', 'Fall 2027', 'K–2nd Navy'))$$),
@@ -148,7 +147,7 @@ select is(tests.audit_delta_as('hal', format($$select app.remove_staff(tests.org
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.audit_delta_as('hal', format($$select app.revoke_admin_invite(tests.admin_invite_id('Ashley Moore'))$$)), '1/0/admin_invite.revoked', '[FR-020, US1-8] revoking Ashley''s invite writes one entry');
 select is(tests.ae44('admin_invite.revoked', $$(e.after #>> '{role,key}') || '/' || (e.after #>> '{team,name}') || '/' || (e.after #>> '{position,key}')$$), 'coach/3rd–4th Gold/assistant', '[§8] and carries role, team and position');
-select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('a44:dup'), 'dup', 'email', 'dup@invite.example.test', tests.admin_token('dup'), 'coach', %s, 'assistant')$$, tests.k2())),
+select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('a44:dup'), 'dup', 'email', 'olga@pgtap.example.test', tests.admin_token('dup'), 'coach', %s, 'assistant')$$, tests.k2())),
   'none', 'machinery: hal invites olga (already on K–2nd Navy) to the same team');
 select is(tests.audit_delta_as('olga', $$select app.accept_admin_invite(tests.admin_token('dup'))$$), '1/0/admin_invite.closed_already_on_team', '[FR-020, §8] accepting when already on the team closes the invite with one entry');
 select is(tests.ae44j('admin_invite.closed_already_on_team', $$jsonb_build_object('bs', e.before ->> 'status', 'as', e.after ->> 'status', 'cr', e.after ->> 'closeReason', 'r', e.after #>> '{role,key}', 't', e.after #>> '{team,name}')$$),
@@ -162,11 +161,10 @@ select is(tests.ae44('admin_invite.created', $$(e.after #>> '{role,key}') || '/'
   'org_admin/-/-/-/true', '[§8] role org_admin; team, position and seasonName null for an org role; no team_id');
 
 -- archived team at confirm: teamArchived, no assignment
-select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('a44:arch'), 'aud_arch', 'email', 'audarch@invite.example.test', tests.admin_token('aud_arch'), 'coach', %s, 'assistant')$$, tests.gold())), 'none',
+select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('a44:arch'), 'aud_arch', 'email', 'fay@pgtap.example.test', tests.admin_token('aud_arch'), 'coach', %s, 'assistant')$$, tests.gold())), 'none',
   'machinery: a pending invite for Gold');
-select is(tests.err_as('fay', $$select app.accept_admin_invite(tests.admin_token('aud_arch'))$$), 'none', 'machinery: fay accepts');
 select is(tests.err_as('hal', $$select app.archive_team(tests.org_id('Chargers'), tests.team_id('Chargers', 'Fall 2027', '3rd–4th Gold'), tests.team_version('Chargers', 'Fall 2027', '3rd–4th Gold'))$$), 'none', 'machinery: Gold is archived meanwhile');
-select is(tests.audit_delta_as('hal', $$select app.confirm_admin_acceptance(tests.admin_invite_id('aud_arch'))$$), '1/0/admin_invite.confirmed', '[FR-014, FR-020] confirming into an archived team writes one entry');
+select is(tests.audit_delta_as('fay', $$select app.accept_admin_invite(tests.admin_token('aud_arch'))$$), '1/0/admin_invite.confirmed', '[FR-014, FR-020, 025] accepting into an archived team writes one entry');
 select is(tests.ae44j('admin_invite.confirmed', $$jsonb_build_object('arch', e.after -> 'teamArchived', 'aid', e.after -> 'assignmentId', 'reused', e.after -> 'membershipReused', 'team', e.after -> 'team')$$),
   jsonb_build_object('arch', true, 'aid', null, 'reused', false, 'team', null), '[§8] teamArchived true, no assignment, team null: the person joins with no team');
 

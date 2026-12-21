@@ -37,9 +37,8 @@ export const TODO = {
   /** "Fall 2027: 9 sign-ups with no team". */
   signUps: (season: string, n: number): string =>
     `${season}: ${plural(n, "sign-up", "sign-ups")} with no team`,
-  confirm: (name: string): string => `Confirm ${name}`,
   staffInvites: (n: number): string =>
-    `${plural(n, "staff invite", "staff invites")} waiting for an answer`,
+    `${plural(n, "staff invite", "staff invites")} not answered yet`,
 } as const;
 
 export const ORG_CARD = {

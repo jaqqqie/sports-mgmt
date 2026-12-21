@@ -25,13 +25,11 @@ begin
     date '2027-08-03', date '2027-11-14', date '2027-09-01', null::uuid);
   perform app.add_division(tests.org_id('Lions 024'), tests.uid('s024:season'), tests.uid('s024:div'), 'D1', 'grade'::app.division_basis, 0, 2, null);
   perform app.add_team(tests.org_id('Lions 024'), tests.uid('s024:div'), tests.uid('s024:team'), 'Alpha');
-  -- carl: invited as head coach, accepts, confirmed: a real coach membership (and a real assignment) to hang the FK checks on
-  perform app.create_admin_invite(tests.org_id('Lions 024'), tests.uid('s024:inv'), 'carl', 'email'::app.contact_kind, 'carl@invite.example.test',
+  -- carl: invited as head coach, accepts (joins at once, 025): a real coach membership (and a real assignment) to hang the FK checks on
+  perform app.create_admin_invite(tests.org_id('Lions 024'), tests.uid('s024:inv'), 'carl', 'email'::app.contact_kind, 'carl@pgtap.example.test',
     tests.admin_token('carl'), 'coach', tests.uid('s024:team'), 'head'::app.team_position);
   perform tests.authenticate_as_adult('carl');
   perform app.accept_admin_invite(tests.admin_token('carl'));
-  perform tests.authenticate_as_adult('ann');
-  perform app.confirm_admin_acceptance(tests.uid('s024:inv'));
   perform tests.become_owner();
 end $f$;
 
@@ -75,7 +73,7 @@ begin
   alter table audit.entry enable trigger entry_forbid_mutation;
 end $f$;
 
-select is(tests.err($$select tests.w024()$$), 'none', 'fixture: org Lions 024, admin ann, coach carl (invite, accept, confirm) on Alpha');
+select is(tests.err($$select tests.w024()$$), 'none', 'fixture: org Lions 024, admin ann, coach carl (invite, accept) on Alpha');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- A. The seed and the fixed permission list (FR-001, FR-002)

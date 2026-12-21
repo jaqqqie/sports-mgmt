@@ -56,7 +56,8 @@ select is(tests.q($$select status::text from app.guardianship where id = tests.g
 -- ---------------------------------------------------------------------------------------------------------
 -- D. At most 8 guardians plus open invites (data-model §5.4). C2 starts with Alice only = 1 unit.
 -- ---------------------------------------------------------------------------------------------------------
-select tests.err(format($$select tests.make_invite('C2','alice','l%s')$$, n)) from generate_series(1, 7) n;    -- 1 + 7 = 8
+select tests.err(format($$select tests.make_invite('C2','alice','l%s','other','email',%L)$$, n,
+                         case when n = 2 then 'olga@pgtap.example.test' end)) from generate_series(1, 7) n;    -- 1 + 7 = 8
 select is(tests.q($$select count(*) from app.guardian_invite where child_id = tests.child_id('C2') and status = 'pending'$$), '7',
   '[FR-023] seven open invites fit next to the one guardian (8 units)');
 select tests.authenticate_as_adult('alice');
@@ -68,29 +69,29 @@ select tests.authenticate_as_adult('alice');
 select is(tests.err($$select app.create_invite(tests.child_id('C2'), 'l8', 'other', 'email', 'l8@invite.example.test', tests.token_hash('l8'))$$), 'none',
   '[FR-023, §3.6] an expired invite does not count: the invite fits again');
 select tests.become_owner();
--- now 1 guardian + invites l2..l7 + l8 = 8 units; Olga accepts l2, Alice confirms: net zero
+-- now 1 guardian + invites l2..l7 + l8 = 8 units; Olga accepts l2 and joins at once (025): net zero
 select tests.authenticate_as_adult('olga');
-select is(tests.err($$select app.accept_invite(tests.token_hash('l2'))$$), 'none', '[FR-023] accepting at the limit is allowed (awaiting counts as one unit)');
-select tests.authenticate_as_adult('alice');
-select is(tests.err($$select app.confirm_acceptance(tests.invite_id('l2'))$$), 'none',
-  '[FR-023] confirming at the limit is net zero (one unit moves from invite to guardian): no SM003');
+select is(tests.err($$select app.accept_invite(tests.token_hash('l2'))$$), 'none',
+  '[FR-023] accepting at the limit is net zero (one unit moves from invite to guardian at once): no SM003');
 select tests.become_owner();
+select is(tests.q($$select count(*) from app.guardianship where child_id = tests.child_id('C2') and adult_id = tests.uid('olga') and status = 'active'$$), '1',
+  '[FR-023, 025] Olga is a guardian of C2 the moment she accepts');
 select is(tests.q($$select (select count(*) from app.guardianship where child_id = tests.child_id('C2') and status = 'active')
                            + (select count(*) from app.guardian_invite_v where child_id = tests.child_id('C2')
                                 and effective_status in ('pending','awaiting_confirmation'))$$), '8',
-  '[FR-023] units after the confirmation: 2 guardians + l3..l8 (6 invites) = 8; the expired l1 and confirmed l2 are not open');
+  '[FR-023] units after the accept: 2 guardians + l3..l8 (6 invites) = 8; the expired l1 and confirmed l2 are not open');
 select is(tests.err($$insert into app.guardianship (child_id, adult_id, relationship) values (tests.child_id('C2'), tests.uid('evan'), 'other')$$), 'SM003',
   '[FR-023] a direct guardianship insert above the limit is refused too (trigger on guardianship)');
 
 -- ---------------------------------------------------------------------------------------------------------
--- E. Invite state machine (data-model §5.5). Evan: pending (C3); Fay: awaiting (C3); Bob: confirmed (C1).
+-- E. Invite state machine (data-model §5.5). Evan: pending (C3); Fay: pending (C3, 025: nothing waits); Bob: confirmed (C1).
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.err($$update app.guardian_invite set status = 'pending' where id = tests.invite_id('bob')$$), 'SM007',
   '[US2-6] confirmed is terminal: confirmed -> pending raises SM007');
 select is(tests.err($$update app.guardian_invite set status = 'confirmed' where id = tests.invite_id('evan')$$), 'SM007',
   '[FR-018] pending -> confirmed is not a transition (acceptance comes first): SM007');
-select is(tests.err($$update app.guardian_invite set status = 'pending' where id = tests.invite_id('fay')$$), 'SM007',
-  '[§5.5] awaiting_confirmation -> pending is not a transition: SM007');
+select is(tests.err($$update app.guardian_invite set status = 'awaiting_confirmation' where id = tests.invite_id('fay')$$), 'SM007',
+  '[§5.5, 025] pending -> awaiting_confirmation is no longer a transition: SM007');
 select is(tests.err($$update app.guardian_invite set status = 'expired' where id = tests.invite_id('evan')$$), 'SM007',
   '[§3.6] expiry is lazy: nothing writes status expired');
 select is(tests.err($$update app.guardian_invite set status = 'revoked', closed_by_adult_id = tests.uid('dana'), closed_at = now()

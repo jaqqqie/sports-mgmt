@@ -4,14 +4,27 @@
  * title `activity-title`), spec "Leaving controls" (notice about a child you can still see opens that
  * child's profile in the Kids tab; about a child you can't: opens only the notice).
  * Row routing follows the service's `target` (contracts/api.md): child -> `/kids/<childId>`,
- * confirm_acceptance -> `/kids/<childId>/confirm/<inviteId>`, none -> `/activity/<noticeId>`.
+ * an old acceptance notice -> the child (025), none -> `/activity/<noticeId>`.
  * Opening a notice from the row marks it read (POST /v1/notices/{id}/read). Rows: notice-row-<id>.
  */
 import { describe, expect, it } from "@jest/globals";
+import type { NoticeItem } from "@sm/contracts";
 import Activity from "@/app/(tabs)/home/activity/index";
 import { allText, itIsAccessible, newApi, press } from "../_support";
-import { aliceMe, awaitingConfirmationNotice, ID, notice, removedNotice } from "../fixtures";
+import { aliceMe, ID, notice, removedNotice } from "../fixtures";
 import { renderApp } from "../render";
+
+/** An old "accepted, waiting" notice (history rows stay): its target is now the child (contracts §7), not a confirm screen. */
+const awaitingConfirmationNotice = (over: Partial<NoticeItem> = {}): NoticeItem =>
+  notice({
+    id: ID.notice2,
+    kind: "acceptance_awaiting_confirmation",
+    audience: "managing",
+    inviteId: ID.invite1,
+    params: { actorName: "Carlos Mendez", childFirstName: "Sam", relationship: "grandparent" },
+    target: { type: "child", childId: ID.c1 },
+    ...over,
+  });
 
 const items = [
   notice({ id: ID.notice1, createdAt: "2026-11-29T08:00:00.000Z" }),
@@ -68,10 +81,10 @@ describe("notice target routing", () => {
     expect(call?.withAnchor).toBe(true);
   });
 
-  it("an acceptance waiting for you opens the confirm screen", async () => {
+  it("an old 'accepted, waiting' notice opens the child, not a confirm screen", async () => {
     const r = await open();
     await press(r, `notice-row-${ID.notice2}`);
-    expect(r.router.lastHref()).toMatch(new RegExp(`/kids/${ID.c1}/confirm/${ID.invite1}$`));
+    expect(r.router.lastHref()).toMatch(new RegExp(`/kids/${ID.c1}$`));
   });
 
   it("a notice about a child you can no longer see opens only the notice", async () => {

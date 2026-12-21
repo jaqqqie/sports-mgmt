@@ -31,8 +31,8 @@ describe("[contracts Errors] SM051..SM053", () => {
     },
   );
 
-  it("the next code (SM058) is still not one of ours", () => {
-    expect(isSmCode("SM058")).toBe(false);
+  it("the next code (SM060) is still not one of ours", () => {
+    expect(isSmCode("SM060")).toBe(false);
   });
 });
 

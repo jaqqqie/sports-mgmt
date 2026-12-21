@@ -194,10 +194,10 @@ export const RULES: Rule[] = [
   ),
   ...rules(
     "shared",
-    "database config and seeds; migrations 01, 02, 06-10 (10 is the core commands, used across areas), 13, 14, 18-20 (base schema, audit, authz, RLS, invariants) and 38, 39, 41, 46, 54 (roles, permissions and authz used by every staff-facing area)",
+    "database config and seeds; migrations 01, 02, 06-10 (10 is the core commands, used across areas), 13, 14, 18-20 (base schema, audit, authz, RLS, invariants) and 38, 39, 41, 46, 54 (roles, permissions and authz used by every staff-facing area), and 81 (a trigger on the sign-in service's user table: every sign-in passes it)",
     "supabase/{config.jsonc,seed.sql,seed-roles.sql}",
     `${MIG}/*_{01,02,06,07,08,09,10,13,14,18,19,20}_*.sql`,
-    `${MIG}/*_{38,39,41,46,54}_*.sql`,
+    `${MIG}/*_{38,39,41,46,54,81}_*.sql`,
   ),
 
   // ---- 4. navigation: the per-tab layouts (before the 004-012 and 001-002 area rules) ----
@@ -380,12 +380,18 @@ export const RULES: Rule[] = [
   ),
   ...rules(area("admin-mfa"), "MFA elsewhere (007)", `${MIG}/*_55_*.sql`),
 
+  // invites accepted at once (025)
+  ...rules(
+    area("guardian-invites", "admin", "staff", "notices", "home"),
+    "invite accepting without approval (025)",
+    `${MIG}/*_{79,80}_*.sql`,
+  ),
+
   // ---- 6. 001-002 areas ----
   // guardian-invites and guardians: their screens sit in the kids tree, so they come before kids
   ...rules(
     area("guardian-invites"),
     "inviting and accepting guardians",
-    `${T}/kids/*/confirm/**`,
     `${T}/kids/*/invite.tsx`,
     `${M}/app/invite/**`,
     `${M}/features/invites/**`,

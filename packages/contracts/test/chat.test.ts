@@ -367,9 +367,9 @@ describe("the four chat notice kinds and the chat_report target", () => {
 
 describe("SM051..SM053 [contracts 'Errors']", () => {
   it("are the last three codes, all 409", () => {
-    expect(SM_CODES.slice(-7, -4)).toEqual(["SM051", "SM052", "SM053"]);
+    expect(SM_CODES.slice(-9, -6)).toEqual(["SM051", "SM052", "SM053"]);
     expect(isSmCode("SM053")).toBe(true);
-    expect(isSmCode("SM058")).toBe(false);
+    expect(isSmCode("SM060")).toBe(false);
     expect(SM_MAPPING.SM051).toEqual({
       name: "chat_post_removed",
       code: "chat_post_removed",
@@ -404,7 +404,7 @@ describe("consent constants and requests [FR-017, contracts 'Changed schemas', r
     expect(ADMIN_PUSH_CONSENT_WORDING_VERSION).toBe("push.admin_notices.v2");
     expect(STAFF_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.v3");
     expect(STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite.v3");
-    expect(STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite_org.v1");
+    expect(STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION).toBe("push.staff_notices.invite_org.v2");
   });
   it("SCHEDULE_PUSH_WORDINGS lists the four versions (v3 widens v2)", () => {
     expect([...SCHEDULE_PUSH_WORDINGS]).toEqual([
@@ -463,12 +463,12 @@ describe("consent constants and requests [FR-017, contracts 'Changed schemas', r
       }).success,
     ).toBe(false);
   });
-  it("staff takes v3, invite.v3 or invite_org.v1 and refuses v1, v2 and invite.v2", () => {
+  it("staff takes v3, invite.v3 or invite_org.v2 and refuses v1, v2, invite.v2 and invite_org.v1", () => {
     const s = { installationId: inst, channel: "push", purpose: "staff_notices", granted: true };
     for (const v of [
       "push.staff_notices.v3",
       "push.staff_notices.invite.v3",
-      "push.staff_notices.invite_org.v1",
+      "push.staff_notices.invite_org.v2",
     ]) {
       expect(RecordConsentRequest.safeParse({ ...s, consentWordingVersion: v }).success).toBe(true);
     }
@@ -477,6 +477,7 @@ describe("consent constants and requests [FR-017, contracts 'Changed schemas', r
       "push.staff_notices.v2",
       "push.staff_notices.invite.v1",
       "push.staff_notices.invite.v2",
+      "push.staff_notices.invite_org.v1",
     ]) {
       expect(RecordConsentRequest.safeParse({ ...s, consentWordingVersion: v }).success).toBe(
         false,

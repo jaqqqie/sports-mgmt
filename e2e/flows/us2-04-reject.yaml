@@ -1,7 +1,8 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US2-4] reject an acceptance: no access, invite closed"
+name: "[US2-4] the invitation is shown and nothing is granted until Carla accepts (reject step removed in 025)"
 tags: [guardian-invites]
 ---
+# 025: edited without a simulator run; see release blocker 39
 # RUNNER: same seed as us2-03 (Alice = EMAIL2, pending invite, INVITE_URL, EMAIL = fresh accepter).
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -18,55 +19,5 @@ tags: [guardian-invites]
     visible:
       id: accept-submit
     timeout: 15000
-- tapOn:
-    id: accept-submit
-- tapOn:
-    id: accept-close
-- runFlow:
-    file: _lib/sign-out.yaml
-# RUNNER: session link for $EMAIL2 -> SESSION_LINK
-- runFlow:
-    file: _lib/switch-user.yaml
-    env:
-      LINK: ${SESSION_LINK}
-- extendedWaitUntil:
-    visible:
-      id: home-title
-    timeout: 15000
-- tapOn:
-    id: tab-home
-- tapOn:
-    id: home-bell
-- extendedWaitUntil:
-    visible:
-      id: "notice-row-.*"
-    timeout: 15000
-- tapOn:
-    id: "notice-row-.*"
-- extendedWaitUntil:
-    visible:
-      id: confirm-sentence
-    timeout: 10000
-- tapOn:
-    id: confirm-reject
-# the screen leaves to the child's profile (where the pending invite was listed), not to Kids: the app's own
-# decision (test/screens/confirm-acceptance.test.tsx); the invite is gone from the list and the activity (More options ›
-# Activity since 018) says so
-- extendedWaitUntil:
-    visible:
-      id: child-heading
-    timeout: 10000
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: child-more
-- tapOn:
-    id: child-more
-- tapOn:
-    id: child-more-activity
-- extendedWaitUntil:
-    visible:
-      id: child-activity-title
-    timeout: 10000
-- assertVisible: ".*Carla Mendes.*"
-# RUNNER: via the API: invite status is rejected; Carla's GET of the child is 404; her notice says it was not confirmed.
+# 025: there is no reject step any more; the flow stops at the invitation and checks nothing was granted.
+# RUNNER: via the API: the invite is still pending; Carla's GET of the child is 404.

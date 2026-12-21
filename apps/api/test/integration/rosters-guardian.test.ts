@@ -261,12 +261,7 @@ async function holder(
   });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   const out = res.body as { inviteUrl: string; invite: { inviteId: string } };
-  expect(await acceptAs(who, out.inviteUrl.split("#t=")[1] as string)).toBe(
-    "awaiting_confirmation",
-  );
-  expect((await rw.admin.post(`/v1/admin/invites/${out.invite.inviteId}/confirm`)).status).toBe(
-    200,
-  );
+  expect(await acceptAs(who, out.inviteUrl.split("#t=")[1] as string)).toBe("staff");
   return who;
 }
 

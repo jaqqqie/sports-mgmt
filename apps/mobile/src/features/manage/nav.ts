@@ -39,11 +39,6 @@ export const to = {
           pathname: `${SEASON}/registrations`,
           params: { orgId: row.orgId, seasonId: row.seasonId },
         };
-      case "confirm":
-        return {
-          pathname: `${ORG}/confirm/[inviteId]`,
-          params: { orgId: row.orgId, inviteId: row.inviteId },
-        };
       case "staffInvites":
         return to.staff(row.orgId);
     }

@@ -40,16 +40,16 @@ The managing guardian opens the child's profile, taps "Invite a guardian", enter
 
 **Why this priority**: this is the founders' sharpest pain with their current platform.
 
-**Independent Test**: guardian A invites guardian B for child C. B accepts on a second device and A confirms. B sees and edits C's record; A sees B's edit; both see each other in C's guardian list.
+**Independent Test**: guardian A invites guardian B for child C. B accepts on a second device, with the email address A invited, and has access at once. (Changed by 025 (2026-12-20): no confirm step.) B sees and edits C's record; A sees B's edit; both see each other in C's guardian list.
 
 **Acceptance Scenarios**:
 
 1. **Given** a managing guardian on their child's profile, **When** they create an invite, **Then** the phone's share sheet opens with a message containing the invite link, and the child's guardian list shows the invitee as "Invited, pending".
 2. **Given** an invite link, **When** the recipient opens it on a phone without being signed in, **Then** they sign in (or sign up) and land on the accept screen for that invite.
-3. **Given** the accept screen, **When** the invitee accepts, **Then** the invite shows "Waiting for confirmation" to the invitee, and the managing guardian is notified and shown the name and sign-in email of the person who accepted. Only when the managing guardian confirms does the invitee become a guardian, with the same access as every other guardian (view and edit the record, see the guardian list and the child's activity).
-4. **Given** an acceptance waiting for confirmation, **When** the managing guardian rejects it ("That's not who I invited"), **Then** the person gets no access, is told the invite wasn't confirmed, and the invite is closed.
+3. **Given** the accept screen, **When** the invitee accepts, **Then** the invitee becomes a guardian at once, with the same access as every other guardian (view and edit the record, see the guardian list and the child's activity), and the managing guardian is notified. This works only when the invitee is signed in with the email address the invite is for; anyone else is told the invite is for another address and gets no access. *(Changed by 025 (2026-12-20): this replaces "Waiting for confirmation" and the managing guardian's confirm.)*
+4. *(Removed by 025, 2026-12-20: no acceptance waits, so there is nothing to reject. Undo a mistaken invite by removing the guardian, user story 3.)*
 5. **Given** the accept screen, **When** the invitee declines, **Then** the invite is closed, the managing guardian is notified, and the invitee gets no access.
-6. **Given** an invite that was accepted, declined, revoked or is more than 7 days old, **When** anyone opens its link, **Then** they see that the invite is no longer valid and get no access. An acceptance not confirmed within 7 days of being made also expires.
+6. **Given** an invite that was accepted, declined, revoked or is more than 7 days old, **When** anyone opens its link, **Then** they see that the invite is no longer valid and get no access. *(Changed by 025 (2026-12-20): the sentence about an acceptance expiring after 7 days is removed: no acceptance waits.)*
 7. **Given** a pending invite, **When** the managing guardian revokes it, **Then** its link stops working immediately and the other guardians are notified.
 8. **Given** a pending invite whose message was lost or never sent, **When** the managing guardian taps "Share again", **Then** a new link is made, the old link stops working, the 7 days start again, and the share sheet opens.
 9. **Given** two guardians of the same child, **When** either edits the child's basic details, **Then** the other sees the change the next time the profile loads, and the change appears in the child's activity with who made it and when.
@@ -90,7 +90,6 @@ Tabs: **Kids**, **Activity**, **Account**. Lock and sign-in screens cover the ta
 | Child profile | Top; focus on child's name heading | Restores its prior scroll position | Top; Back goes to Kids |
 | Invite a guardian | Focus on name field | Returns to child profile at the guardian section | n/a (not linkable) |
 | Accept invite | Top; focus on the invitation sentence | n/a | After sign-in if needed; Back/close goes to Kids |
-| Confirm acceptance | Focus on the sentence naming who accepted (name and email); Confirm and Reject buttons below | Returns to wherever it was opened from (Activity or child profile) at its prior scroll | From a push notice: lock first if set, then this screen; Back goes to the child profile |
 | Edit child | Focus on first field | Discard confirmation if anything was typed; returns to child profile at its prior scroll | n/a (not linkable) |
 | Child activity (See all) | Newest first, top; focus on title | Returns to child profile at the activity section | n/a |
 | Notice detail | Focus on the notice sentence | Returns to Activity at its prior scroll | From a push notice: lock first if set, then this screen; Back goes to Activity |
@@ -114,7 +113,7 @@ Leaving controls, from every page reachable inside a tab:
 
 ### Edge Cases
 
-- **Same child created twice:** both parents created the child separately before inviting. The app doesn't merge records in this slice. After a new guardian's acceptance is confirmed, if they already had a child with the same first name, last name and date of birth, they get a notice that they may have a duplicate (never before confirmation, so nothing about the child leaks early). Merging is a follow-up.
+- **Same child created twice:** both parents created the child separately before inviting. The app doesn't merge records in this slice. After a new guardian accepts (025: was "is confirmed"), if they already had a child with the same first name, last name and date of birth, they get a notice that they may have a duplicate (never before they accept, so nothing about the child leaks early). Merging is a follow-up.
 - **Invitee is already a guardian of that child:** the accept screen says so, and the invite is closed without changes.
 - **The inviter is removed or hands off before the invite is accepted:** pending invites stay valid; acceptance still adds a guardian; the current managing guardian is notified.
 - **Many invites:** at most 8 guardians plus pending invites per child; beyond that the invite button explains the limit.
@@ -162,12 +161,12 @@ Leaving controls, from every page reachable inside a tab:
 **Guardians**
 - **FR-013**: The adult who creates a child record MUST become its managing guardian. Each child MUST have exactly one managing guardian at all times.
 - **FR-014**: Only the managing guardian MUST be able to invite guardians, revoke pending invites, remove guardians and hand off the managing role. Other guardians can't remove each other.
-- **FR-015**: An invite MUST record the invitee's name, relationship (mother, father, parent, step-parent, grandparent, legal guardian, other) and the phone number or email it is meant for. The invite link MUST be sent from the inviter's phone via the share sheet. The platform MUST NOT send texts in this slice.
+- **FR-015**: An invite MUST record the invitee's name, relationship (mother, father, parent, step-parent, grandparent, legal guardian, other) and the email address it is meant for. *(Changed by 025 (2026-12-20): the phone number option is removed; the address is also the one the invitee must sign in with to accept.)* The invite link MUST be sent from the inviter's phone via the share sheet. The platform MUST NOT send texts in this slice.
 - **FR-016**: Invite links MUST be unguessable, single-use and expire after 7 days. Revoked, used or expired links MUST give no access and reveal nothing about the child beyond "this invite is no longer valid".
 - **FR-017**: Before accepting, the invitee MUST see the inviter's name, the child's first name and the relationship, and nothing more about the child.
-- **FR-018**: Accepting an invite MUST NOT grant access by itself. The current managing guardian MUST confirm the acceptance, after seeing the accepting person's name and sign-in email; until then the accepter has no access to the child. The managing guardian can instead reject it. An unconfirmed acceptance expires 7 days after it was made. If the managing role was handed off meanwhile, the new managing guardian confirms.
+- **FR-018**: Accepting an invite MUST grant the invitee guardian access at once, with the same access as every other guardian, and MUST notify the other guardians. Only a person signed in with the email address the invite is for MAY open, accept or decline it; the database checks this and any other person gets no access. *(Changed by 025 (2026-12-20): replaces: accepting did not grant access; the managing guardian confirmed or rejected, and an unconfirmed acceptance expired after 7 days. Undo is removal, FR-019.)*
 - **FR-019**: Every active guardian of a child MUST have the same access to that child's record: view and edit it, see the guardian list, see the child's activity. No guardian's access goes through another guardian's account (Principle V).
-- **FR-020**: Guardians of the same child MUST see each other's name, relationship and role (managing or not), but not each other's phone number or email in this slice. The one exception is FR-018: the managing guardian sees the accepting person's sign-in email while confirming.
+- **FR-020**: Guardians of the same child MUST see each other's name, relationship and role (managing or not), but not each other's phone number or email in this slice. *(Changed by 025 (2026-12-20): the one exception is removed: no one sees another adult's sign-in email.)*
 - **FR-021**: Removing a guardian, or a guardian leaving, MUST end their access to the child at once, including on phones where they are already signed in.
 - **FR-022**: The managing guardian MUST be able to hand off the managing role to another active guardian, effective at once. They can't leave while other guardians remain until they hand it off.
 - **FR-023**: A child MUST have at most 8 guardians and pending invites combined.
@@ -206,7 +205,7 @@ Purpose and sensitivity per field are listed so the data model can carry them (P
 ### Measurable Outcomes
 
 - **SC-001**: A new user can sign in, complete their profile and add a child in under 3 minutes on a phone.
-- **SC-002**: A managing guardian can create and send an invite in under 1 minute; the invitee can accept it (including signing up) in under 2 minutes; and the managing guardian can confirm from the push notice in under 30 seconds.
+- **SC-002**: A managing guardian can create and send an invite in under 1 minute; the invitee can accept it (including signing up) in under 2 minutes; and has access at once. *(Changed by 025 (2026-12-20): removed: "the managing guardian can confirm from the push notice in under 30 seconds".)*
 - **SC-003**: After a removal, the removed guardian sees none of the child's data on any of their phones the next time any screen loads.
 - **SC-004**: Isolation tests across at least two households (including a split household where one adult is a guardian of one child but not the sibling) show zero reads or writes outside a guardian's own children.
 - **SC-005**: Every event listed in FR-024 produces exactly one audit entry and a notice to every intended recipient, in 100% of the acceptance runs.
@@ -263,3 +262,4 @@ Changes to the approved spec (2026-11-28) or plan (2026-11-29) made later. Each 
 | 2026-11-30 | One discard dialog ("Discard changes?"), one offline message ("You're offline. Check your connection."), rate-limit text "Too many tries. Wait a few minutes." | Review: duplicated helpers showed different wording | any time |
 | 2026-11-30 | Declining the age check deletes the account first and records the audit entry only after | Review: a failed delete left an entry saying the account was gone | any time |
 | 2026-11-30 | T070 (manual VoiceOver/TalkBack pass) deferred to before the first release; see Out of Scope / Follow-ups | User decision: validate later | any time (do the pass) |
+| 2026-12-20 | 025: accepting an invite grants access at once; invites are for an email address and only that address can accept (FR-015, FR-018, FR-020, US2, SC-002 amended; the Confirm acceptance screen and its row removed) | Owner decision (TestFlight feedback): the confirm step confused testers and blocked invitees; the address check replaces the human look | ADR 0025 supersedes the confirm parts |

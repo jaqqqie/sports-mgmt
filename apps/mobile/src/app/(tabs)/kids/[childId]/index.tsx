@@ -170,15 +170,10 @@ function Profile({ child }: { child: ChildDetail }) {
                 params: { childId: id, guardianshipId: g.guardianshipId },
               }),
             openInvite: (invite) =>
-              invite.status === "awaiting_confirmation"
-                ? router.push({
-                    pathname: "/(tabs)/kids/[childId]/confirm/[inviteId]",
-                    params: { childId: id, inviteId: invite.inviteId },
-                  })
-                : router.push({
-                    pathname: "/(tabs)/kids/[childId]/invite",
-                    params: { childId: id, inviteId: invite.inviteId },
-                  }),
+              router.push({
+                pathname: "/(tabs)/kids/[childId]/invite",
+                params: { childId: id, inviteId: invite.inviteId },
+              }),
           }}
         />
         {child.can.invite || atLimit ? (

@@ -4,8 +4,8 @@
  *    (006's answered flag alone no longer ends the asking); the text is the v2 `TEAMS_PROMPT.body` (contracts "Wording" row "Teams-tab ask").
  *  - Answering records `push.staff_notices.v2` and stores the version on BOTH answers; an adult whose stored version is `push.staff_notices.v2` or
  *    `push.staff_notices.invite.v2` is not asked. The not-asked cases seed ONLY `staffPushPromptVersion`, never `staffPushPromptAnswered`.
- *  - The ask after Accept (`StaffNotificationsPrompt variant="invite"`) records `push.staff_notices.invite.v2` and stores it on both answers ("Invite ask" row).
- *    The org-wide `invite_org` ask stores `push.staff_notices.invite_org.v1` (not a schedule wording), so the Teams tab still asks afterwards.
+ *  - 025: the ask after a team role's Accept is the Teams ask (`variant="teams"`, `push.staff_notices.v3`).
+ *    The org-wide `invite_org` ask stores `push.staff_notices.invite_org.v2` (not a schedule wording), so the Teams tab still asks afterwards.
  *  - The Account switch (`@/app/(tabs)/home/account/index`) records v2 and shows the new hint (contracts "Account" row).
  * Ids: 006's teams-notifications-* and invite-notifications-*, account-staff-notifications-switch.
  */
@@ -45,8 +45,6 @@ const consentBody = (r: { api: ReturnType<typeof newApi> }) =>
 
 const V2_BODY =
   "We'll tell you on this phone when an admin adds you to a team, changes your position or removes you, when your team's schedule changes, and when there's a new message in your team's chat. Alerts never include names or team names. You can turn them off in Account.";
-const INVITE_V2_BODY =
-  "We'll tell you on this phone when an admin confirms you, adds you to a team, changes your position or removes you, when your team's schedule changes, and when there's a new message in your team's chat. Alerts never include names or team names. You can turn them off in Account.";
 const HINT_V2 =
   "Alerts when an admin adds you to a team, changes your position or removes you, when your team's schedule changes, and when there's a new message in your team's chat. They never include names.";
 
@@ -160,8 +158,8 @@ describe("[US4-AS5, FR-016] answering the re-ask", () => {
   });
 });
 
-describe("[plan gate Q2] the invite ask", () => {
-  const openInvite = (device = createFakeDevice(), variant: "invite" | "invite_org" = "invite") => {
+describe("[plan gate Q2, 025] the ask after Accept", () => {
+  const openAsk = (device = createFakeDevice(), variant: "teams" | "invite_org" = "teams") => {
     const onDone = jest.fn();
     return renderApp(<StaffNotificationsPrompt variant={variant} onDone={onDone} />, {
       api: newApi(),
@@ -169,46 +167,42 @@ describe("[plan gate Q2] the invite ask", () => {
     }).then((r) => ({ r, onDone, device }));
   };
 
-  it("says the invite v3 text", async () => {
-    const { r } = await openInvite();
-    expect(allText(r)).toContain(INVITE_V2_BODY);
-  });
-
-  it("'Turn on alerts' records push.staff_notices.invite.v3 and stores it; 'Not now' records a no under it and stores it too", async () => {
-    const yes = await openInvite();
-    await press(yes.r, "invite-notifications-allow");
+  it("a team role's Accept shows the Teams v3 text and records push.staff_notices.v3 on both answers", async () => {
+    const yes = await openAsk();
+    expect(allText(yes.r)).toContain(V2_BODY);
+    await press(yes.r, "teams-notifications-allow");
     expect(consentBody(yes.r)).toMatchObject({
       purpose: "staff_notices",
       granted: true,
-      consentWordingVersion: INVITE_V3,
+      consentWordingVersion: V3,
     });
-    expect(yes.device.secureStore.get(versionKey())).toBe(INVITE_V3);
+    expect(yes.device.secureStore.get(versionKey())).toBe(V3);
     expect(yes.onDone).toHaveBeenCalledTimes(1);
-    const no = await openInvite();
-    await press(no.r, "invite-notifications-not-now");
-    expect(consentBody(no.r)).toMatchObject({ granted: false, consentWordingVersion: INVITE_V3 });
-    expect(no.device.secureStore.get(versionKey())).toBe(INVITE_V3);
+    const no = await openAsk();
+    await press(no.r, "teams-notifications-not-now");
+    expect(consentBody(no.r)).toMatchObject({ granted: false, consentWordingVersion: V3 });
+    expect(no.device.secureStore.get(versionKey())).toBe(V3);
   });
 
-  it("after the invite ask the Teams tab does not ask again (invite.v3 is a schedule wording)", async () => {
-    const { device, r } = await openInvite();
-    await press(r, "invite-notifications-allow");
+  it("after the Accept ask the Teams tab does not ask again (v3 is a schedule wording)", async () => {
+    const { device, r } = await openAsk();
+    await press(r, "teams-notifications-allow");
     const teams = await openGate(device);
     expect(teams.queryByTestId("teams-notifications-prompt")).toBeNull();
   });
 
-  it("the org-wide ask (invite_org) stores push.staff_notices.invite_org.v1 on both answers; the Teams tab still asks afterwards", async () => {
-    const yes = await openInvite(createFakeDevice(), "invite_org");
+  it("the org-wide ask (invite_org) stores push.staff_notices.invite_org.v2 on both answers; the Teams tab still asks afterwards", async () => {
+    const yes = await openAsk(createFakeDevice(), "invite_org");
     await press(yes.r, "invite-notifications-allow");
     expect(consentBody(yes.r)).toMatchObject({
-      consentWordingVersion: "push.staff_notices.invite_org.v1",
+      consentWordingVersion: "push.staff_notices.invite_org.v2",
     });
-    expect(yes.device.secureStore.get(versionKey())).toBe("push.staff_notices.invite_org.v1");
+    expect(yes.device.secureStore.get(versionKey())).toBe("push.staff_notices.invite_org.v2");
     const afterYes = await openGate(yes.device);
     expect(afterYes.queryByTestId("teams-notifications-prompt")).not.toBeNull();
-    const no = await openInvite(createFakeDevice(), "invite_org");
+    const no = await openAsk(createFakeDevice(), "invite_org");
     await press(no.r, "invite-notifications-not-now");
-    expect(no.device.secureStore.get(versionKey())).toBe("push.staff_notices.invite_org.v1");
+    expect(no.device.secureStore.get(versionKey())).toBe("push.staff_notices.invite_org.v2");
     const afterNo = await openGate(no.device);
     expect(afterNo.queryByTestId("teams-notifications-prompt")).not.toBeNull();
   });

@@ -79,8 +79,8 @@ export const PLANS_008B: Record<string, Plan> = {
       c.s.hal = dana;
       c.env.EMAIL = dana.email;
       const inv = await c.h.leagueAdminInvite(hcyfl, "Dana Whitfield", dana.email);
-      const state = await c.h.acceptAdminInvite(dana, c.h.adminTokenOf(inv.url));
-      assert(state === "admin", `Dana's league invite answered ${state}`);
+      const accepted = await c.h.acceptAdminInvite(dana, c.h.adminTokenOf(inv.url));
+      assert(accepted.state === "admin", `Dana's league invite answered ${accepted.state}`);
     },
     checks: [
       async (c) => {

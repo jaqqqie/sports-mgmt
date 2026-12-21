@@ -67,25 +67,25 @@ export const PLANS_001: Record<string, Plan> = {
   "us2-02-link-signed-out": {
     seed: async (c) => {
       await alice(c, "EMAIL2");
-      await pendingInvite(c);
       fresh(c);
+      await pendingInvite(c, c.env.EMAIL as string);
     },
   },
   "us2-03-accept-confirm": {
     seed: async (c) => {
       await alice(c, "EMAIL2");
-      await pendingInvite(c);
       await accepter(c);
+      await pendingInvite(c, c.env.EMAIL as string);
     },
     checks: [
       async (c) => {
         const r = await c.s.carla.get(`/v1/children/${c.s.child.id}`);
-        assert(r.status === 404, `Carla has no access before confirmation (got ${r.status})`);
+        assert(r.status === 404, `Carla has no access before she accepts (got ${r.status})`);
       },
       async (c) => {
         const p = c.s.carla;
         const r = await p.get<{ can: Record<string, boolean> }>(`/v1/children/${c.s.child.id}`);
-        assert(r.status === 200, "Carla has access after confirmation");
+        assert(r.status === 200, "Carla has access as soon as she accepts (025)");
         assert(
           !r.body.can.invite && !r.body.can.removeGuardians && !r.body.can.handOff,
           "Carla is not managing",
@@ -96,17 +96,17 @@ export const PLANS_001: Record<string, Plan> = {
   "us2-04-reject": {
     seed: async (c) => {
       await alice(c, "EMAIL2");
-      await pendingInvite(c);
       await accepter(c);
+      await pendingInvite(c, c.env.EMAIL as string);
     },
     checks: [
       async (c) => {
-        assert((await inviteStatus(c))?.status === "rejected", "invite is rejected");
-        const p = c.s.carla;
-        assert((await p.get(`/v1/children/${c.s.child.id}`)).status === 404, "Carla has no access");
+        // 025: there is no reject step; this flow awaits its phone repair (release blocker 39). Until then the
+        // plan only checks the state before Carla acts: the invite is open and she has no access.
+        assert((await inviteStatus(c))?.status === "pending", "invite is still open");
         assert(
-          (await noticeKinds(p)).includes("acceptance_rejected"),
-          "Carla's notice says it was not confirmed",
+          (await c.s.carla.get(`/v1/children/${c.s.child.id}`)).status === 404,
+          "Carla has no access",
         );
       },
     ],
@@ -114,8 +114,8 @@ export const PLANS_001: Record<string, Plan> = {
   "us2-05-decline": {
     seed: async (c) => {
       await alice(c, "EMAIL2");
-      await pendingInvite(c);
       await accepter(c);
+      await pendingInvite(c, c.env.EMAIL as string);
     },
     checks: [
       async (c) => {
@@ -135,7 +135,9 @@ export const PLANS_001: Record<string, Plan> = {
     variants: ["revoked", "declined", "confirmed", "expired"],
     seed: async (c) => {
       await alice(c, "EMAIL2");
-      await pendingInvite(c);
+      // the closing person is Dan, who signs in with the invited address; the phone's Carla opens the dead link
+      const dan = c.h.email("dan");
+      await pendingInvite(c, dan);
       const token = c.h.tokenOf(c.s.invite.url);
       switch (c.variant) {
         case "revoked":
@@ -145,17 +147,13 @@ export const PLANS_001: Record<string, Plan> = {
           );
           break;
         case "declined": {
-          const d = await c.h.adult(c.h.email("dan"), { first: "Dan", last: "Ortiz" });
+          const d = await c.h.adult(dan, { first: "Dan", last: "Ortiz" });
           assert((await d.post("/v1/invites/decline", { token })).status === 204, "decline");
           break;
         }
         case "confirmed": {
-          const d = await c.h.adult(c.h.email("dan"), { first: "Dan", last: "Ortiz" });
+          const d = await c.h.adult(dan, { first: "Dan", last: "Ortiz" });
           assert((await d.post("/v1/invites/accept", { token })).status === 200, "accept");
-          assert(
-            (await c.s.alice.post(`/v1/invites/${c.s.invite.inviteId}/confirm`)).status === 200,
-            "confirm",
-          );
           break;
         }
         case "expired":
@@ -280,7 +278,7 @@ export const PLANS_001: Record<string, Plan> = {
     seed: async (c) => {
       await alice(c, "ALICE_EMAIL");
       await bob(c, "EMAIL");
-      await pendingInvite(c);
+      await pendingInvite(c, c.env.EMAIL as string);
     },
     checks: [
       async (c) => {

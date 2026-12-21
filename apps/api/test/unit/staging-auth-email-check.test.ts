@@ -50,6 +50,14 @@ const hostedOk = (): Record<string, unknown> => ({
   mailer_subjects_magic_link: repo.magicLink.subject,
   mailer_templates_confirmation_content: repo.confirmation.body,
   mailer_templates_magic_link_content: repo.magicLink.body,
+  // 025: only email sign-in is on
+  external_email_enabled: true,
+  external_anonymous_users_enabled: false,
+  external_phone_enabled: false,
+  external_google_enabled: false,
+  external_apple_enabled: false,
+  saml_enabled: false,
+  security_manual_linking_enabled: false,
 });
 const line = (r: Result, setting: string) => r.lines.find((l) => l.setting === setting);
 
@@ -134,7 +142,54 @@ describe("check-auth-email comparison [US2, FR-006]", () => {
     expect(r.missing).toEqual(["mailer_templates_confirmation_content"]);
     const empty = mod.compareAuthEmail(repo, {});
     expect(empty.status).toBe("unreadable");
-    expect(empty.missing).toHaveLength(7);
+    expect(empty.missing).toHaveLength(12);
+  });
+
+  it("025: only email sign-in on is a match, and the check lists each setting", () => {
+    const r = mod.compareAuthEmail(repo, hostedOk());
+    expect(r.status).toBe("match");
+    for (const s of ["external_email_enabled", "external_google_enabled", "saml_enabled"]) {
+      expect(line(r, s)?.ok, s).toBe(true);
+    }
+  });
+
+  it("025: any other provider on is different and named", () => {
+    const r = mod.compareAuthEmail(repo, { ...hostedOk(), external_github_enabled: true });
+    expect(r.status).toBe("different");
+    expect(line(r, "external_github_enabled")?.ok).toBe(false);
+    expect(line(r, "external_github_enabled")?.expected).toMatch(/github/);
+    expect(r.lines.filter((l) => !l.ok)).toHaveLength(1);
+  });
+
+  it("025: phone, anonymous, SAML, manual linking or email turned the wrong way is different", () => {
+    for (const [name, value] of [
+      ["external_phone_enabled", true],
+      ["external_anonymous_users_enabled", true],
+      ["saml_enabled", true],
+      ["security_manual_linking_enabled", true],
+      ["external_email_enabled", false],
+    ] as const) {
+      const r = mod.compareAuthEmail(repo, { ...hostedOk(), [name]: value });
+      expect(r.status, name).toBe("different");
+      expect(line(r, name)?.ok, name).toBe(false);
+    }
+  });
+
+  it("025: a missing or wrong-typed provider setting is unreadable, never a match", () => {
+    for (const name of [
+      "saml_enabled",
+      "external_email_enabled",
+      "security_manual_linking_enabled",
+    ]) {
+      const hosted = hostedOk();
+      delete hosted[name];
+      const r = mod.compareAuthEmail(repo, hosted);
+      expect(r.status, name).toBe("unreadable");
+      expect(r.missing).toEqual([name]);
+    }
+    const r = mod.compareAuthEmail(repo, { ...hostedOk(), external_google_enabled: "false" });
+    expect(r.status).toBe("unreadable");
+    expect(r.missing).toEqual(["external_google_enabled"]);
   });
 
   it("a hosted body with CRLF line endings and outer whitespace counts as equal", () => {

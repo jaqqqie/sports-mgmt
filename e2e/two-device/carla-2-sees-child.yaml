@@ -1,12 +1,7 @@
 appId: com.example.sportsmgmt.e2e
-name: "[two-device] iPhone SE, Carla: the child is there, and the notice says so"
+name: "[two-device] iPhone SE, Carla: the child is there from the moment she accepts"
 ---
-- tapOn:
-    id: accept-close
-- extendedWaitUntil:
-    visible:
-      id: kids-title
-    timeout: 10000
+# 025: edited without a simulator run; see release blocker 39
 - extendedWaitUntil:
     visible: "Sam Rivera.*"
     timeout: 20000

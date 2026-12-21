@@ -1,7 +1,7 @@
 /**
  * T041 [US2] Notices for the 15 admin kinds: every kind reads as one plain sentence with no "undefined" (FR-019,
- * plan "Pinned lists": `noticeSentence` is exhaustive); targets `admin_org` and `confirm_admin_acceptance`
- * open the org page / the confirm screen (the MFA gate applies there); a notice about an org the caller no
+ * plan "Pinned lists": `noticeSentence` is exhaustive); target `admin_org`
+ * opens the org page (the MFA gate applies there; 025: old confirm notices now get this target too); a notice about an org the caller no
  * longer administers (target none) opens nothing beyond the notice. Back from an org page opened from
  * Activity returns to Activity.
  * 006: with a `roleLabel` other than Admin the admin-side kinds name the role and team (contracts "Admin-side notices");
@@ -58,12 +58,12 @@ describe("[US1] admin-side notices about a team role", () => {
     ["admin_invite_declined", "Ashley Moore declined the coach invite for Boerne Youth Chargers."],
     [
       "admin_acceptance_awaiting_confirmation",
-      "Dana Whitfield accepted the coach invite for Boerne Youth Chargers. Confirm that it’s the person who was invited.",
+      "Dana Whitfield accepted the coach invite for Boerne Youth Chargers.",
     ],
     ["admin_acceptance_confirmed", "Ashley Moore is now head coach of 3rd–4th White (Fall 2027)."],
     [
       "admin_acceptance_rejected",
-      "Ashley Moore’s coach invite for Boerne Youth Chargers wasn’t confirmed.",
+      "Ashley Moore’s coach invite for Boerne Youth Chargers was closed.",
     ],
   ] as const)("%s", (kind, sentence) => {
     expect(say(kind)).toBe(sentence);
@@ -161,36 +161,17 @@ describe("[FR-027] notice detail for admin notices", () => {
     expect(r.router.lastHref()).toBe(`/(tabs)/admin/${AID.org1}`);
   });
 
-  it("confirm_admin_acceptance: offers 'Review and confirm', which opens the confirm screen", async () => {
+  it("an old 'accepted, waiting' notice opens the org page, not a confirm screen", async () => {
     const r = await sentenceOf(
       adminNotice({
         kind: "admin_acceptance_awaiting_confirmation",
         adminInviteId: AID.invite1,
-        target: {
-          type: "confirm_admin_acceptance",
-          organizationId: AID.org1,
-          inviteId: AID.invite1,
-        },
+        target: { type: "admin_org", organizationId: AID.org1 },
       }),
     );
-    await press(r, "notice-open-confirm");
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/${AID.org1}/confirm/${AID.invite1}`);
-  });
-
-  it("from a push, a confirm notice goes straight to the confirm screen with the org page under it", async () => {
-    const n = adminNotice({
-      kind: "admin_acceptance_awaiting_confirmation",
-      adminInviteId: AID.invite1,
-      target: { type: "confirm_admin_acceptance", organizationId: AID.org1, inviteId: AID.invite1 },
-    });
-    const r = await renderApp(<NoticeDetail />, {
-      api: newApi({ me: aliceMe, notices: [n] }),
-      params: { noticeId: n.id, from: "push" },
-    });
-    expect(r.router.hrefs()).toEqual([
-      `/(tabs)/admin/${AID.org1}`,
-      `/(tabs)/admin/${AID.org1}/confirm/${AID.invite1}`,
-    ]);
+    expect(r.queryByTestId("notice-open-confirm")).toBeNull();
+    await press(r, "notice-open-org");
+    expect(r.router.lastHref()).toBe(`/(tabs)/admin/${AID.org1}`);
   });
 
   it("target none (no longer an admin): nothing to open beyond the notice", async () => {

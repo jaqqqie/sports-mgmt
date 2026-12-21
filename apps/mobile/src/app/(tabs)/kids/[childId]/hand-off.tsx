@@ -58,7 +58,7 @@ export default function HandOff() {
             {`Make ${name} the managing guardian?`}
           </Heading>
           <Text testID="handoff-sentence">
-            {`${name} becomes the managing guardian of ${child.data.firstName} right away: they can invite, remove and confirm guardians. You stay a guardian with the same access, without those controls. Everyone is told.`}
+            {`${name} becomes the managing guardian of ${child.data.firstName} right away: they can invite and remove guardians. You stay a guardian with the same access, without those controls. Everyone is told.`}
           </Text>
           <View style={styles.actions}>
             <Button

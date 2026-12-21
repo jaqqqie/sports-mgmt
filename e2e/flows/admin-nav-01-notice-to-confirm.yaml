@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[nav] after a restart: unlock, Activity notice, MFA check, then the confirmation; Back returns to Activity"
 tags: [navigation, admin, notices]
 ---
+# 025: edited without a simulator run; see release blocker 39
 # Covers: navigation contract "Confirm admin acceptance": from a notice the order is lock, MFA check, then the
 #   confirmation screen; Back returns to where it was opened from (Activity). The push-banner tap cannot be automated
 #   (001 research S2); the notice row opens the same destination.
@@ -32,7 +33,7 @@ tags: [navigation, admin, notices]
 - tapOn:
     id: admin-invite-copy-link
 # RUNNER: xcrun simctl pbpaste -> ADMIN_INVITE_URL.
-# RUNNER: via the API, as Ida: accept the copied admin link -> state awaiting_confirmation.
+# RUNNER: via the API, as Ida: accept the copied admin link -> state admin (025: an admin at once, no confirm step).
 - runFlow:
     file: _lib/sign-out.yaml
 # RUNNER: session link for $EMAIL (lock on) -> SESSION_LINK
@@ -74,7 +75,7 @@ tags: [navigation, admin, notices]
       TOTP_URL: ${TOTP_URL}
 - extendedWaitUntil:
     visible:
-      id: admin-confirm-sentence
+      id: org-name-heading
     timeout: 15000
 - tapOn: "Back to Activity"
 - extendedWaitUntil:

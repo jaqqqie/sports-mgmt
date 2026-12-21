@@ -9,7 +9,7 @@
 -- Order of refusals (§7.3): SM001/SM016 -> replay -> locate (SM023) -> null version (SM009) / stale (SM022) -> season/team archived (SM026/SM030)
 --   -> role (SM009 unknown or wrong scope; SM036 retired) -> field validation (SM009) -> SM037 / SM035 / SM034 / SM033 / SM017 -> write.
 begin;
-select plan(173);
+select plan(157);
 
 create function tests.w069() returns void language plpgsql as $f$
 declare v_l uuid; w text; t text;
@@ -74,9 +74,10 @@ end $f$;
 create function tests.t69(p text) returns text language sql immutable as $f$ select format('tests.uid(%L)', 's69:team:' || p) $f$;
 create function tests.iid(p text) returns text language sql immutable as $f$ select case when p is null then 'null::uuid' else format('tests.uid(%L)', 's69:inv:' || p) end $f$;
 -- create_admin_invite: p_id short id (or null), label = invitee name and token label
-create function tests.ci(p_id text, p_label text, p_role text, p_team text, p_pos text, p_org text default 'Lions 069') returns text language sql as $f$
+-- 025: the invite is for p_email, else the persona the label starts with (p1_c -> p1@pgtap.example.test), so that persona can accept it
+create function tests.ci(p_id text, p_label text, p_role text, p_team text, p_pos text, p_org text default 'Lions 069', p_email text default null) returns text language sql as $f$
   select format('select * from app.create_admin_invite(tests.org_id(%L), %s, %L, ''email'', %L, tests.admin_token(%L), %L, %s, %s)',
-                p_org, tests.iid(p_id), p_label, p_label || '@invite.example.test', p_label, p_role,
+                p_org, tests.iid(p_id), p_label, coalesce(p_email, regexp_replace(p_label, '_.*$', '') || '@pgtap.example.test'), p_label, p_role,
                 case when p_team is null then 'null::uuid' when p_team = 'tg' then tests.t69('tg') else tests.t69(p_team) end,
                 case when p_pos is null then 'null::app.team_position' else quote_literal(p_pos) || '::app.team_position' end)
 $f$;
@@ -104,7 +105,7 @@ create function tests.tver(p_team_name text) returns text language sql as $f$ se
 -- the replayed flag of a create/assign result, as the persona
 create function tests.rep(p_persona text, p_sql text) returns text language sql as $f$ select tests.q_as(p_persona, format('select r.replayed::text from (%s) r', p_sql)) $f$;
 create function tests.lk(p_label text) returns text language sql as $f$
-  select format($q$select state || '/' || coalesce(role_key, '-') || '/' || coalesce(role_label, '-') || '/' || coalesce(role_needs_mfa::text, '-') || '/' || coalesce(team_name, '-') || '/' || coalesce(season_name, '-') || '/' || coalesce(position_label, '-') || '/' || coalesce(needs_confirmation::text, '-')
+  select format($q$select state || '/' || coalesce(role_key, '-') || '/' || coalesce(role_label, '-') || '/' || coalesce(role_needs_mfa::text, '-') || '/' || coalesce(team_name, '-') || '/' || coalesce(season_name, '-') || '/' || coalesce(position_label, '-')
                   from app.lookup_admin_invite(tests.admin_token(%L))$q$, p_label)
 $f$;
 create function tests.invid(p_label text) returns text language sql as $f$ select format('tests.admin_invite_id(%L)', p_label) $f$;
@@ -157,76 +158,66 @@ select is(tests.err_as('ana', $$select count(*) from generate_series(1, 6) g,
     lateral app.create_admin_invite(tests.org_id('Lions 069'), tests.uid('s69:bf' || g), 'bf' || g, 'email', 'bf' || g || '@invite.example.test', tests.admin_token('bf' || g), 'coach', tests.uid('s69:team:b'), 'assistant')$$),
   'none', 'machinery: six open assistant invites on Beta');
 select is(tests.err_as('ana', tests.ci('bf7', 'bf7', 'coach', 'b', 'assistant')), 'SM034', '[FR-011, §7.3] the 7th coach invite on a team: SM034 team_staff_limit');
-select is(tests.err_as('ana', tests.ci('mgrb', 'mgrb', 'mgr69', 'b', null)), 'none', '[SI-4] a different role on a full team is fine (the limit is per role)');
-select is(tests.audit_delta_as('ana', tests.ci('ic', 'p2', 'org_admin', null, null)), '1/1/admin_invite.created', '[FR-013] an org-scoped invite still works with the new signature (org_admin, no team)');
+select is(tests.err_as('ana', tests.ci('mgrb', 'mgrb', 'mgr69', 'b', null, 'Lions 069', 'p7@pgtap.example.test')), 'none', '[SI-4] a different role on a full team is fine (the limit is per role)');
+select is(tests.audit_delta_as('ana', tests.ci('ic', 'p2', 'org_admin', null, null, 'Lions 069', 'zoe@pgtap.example.test')), '1/1/admin_invite.created', '[FR-013] an org-scoped invite still works with the new signature (org_admin, no team)');
 select is(tests.q($$select role || '/' || coalesce(team_id::text, '-') || '/' || coalesce(position::text, '-') from app.admin_invite where invitee_name = 'p2'$$), 'org_admin/-/-', '[§3.5] and stores no team or position');
 select is(tests.q($$select role || '/' || (team_id = tests.uid('s69:team:a'))::text || '/' || position::text || '/' || status::text from app.admin_invite where id = tests.uid('s69:inv:ia')$$), 'coach/true/head/pending', '[FR-013] the coach invite stores role, team and position');
 
 -- =========================================================================================================
 -- B. lookup, accept, get_admin_acceptance, confirm (§7.3)
 -- =========================================================================================================
-select is(tests.q_as('p1', tests.lk('p1')), 'valid/coach/Coach/false/Alpha/Fall 069/Head coach/true', '[US1-6, FR-013] the acceptance screen: role, team, season, position, and no second step needed');
-select is(tests.q_as('p1', $$select app.accept_admin_invite(tests.admin_token('p1'))$$), 'awaiting_confirmation', '[002 FR-016] accepting waits for an admin');
-select is(tests.q_as('ana', $$select role_key || '/' || role_label || '/' || team_name || '/' || season_name || '/' || team_usable || '/' || position || '/' || position_available || '/' || coalesce(current_head_name, '-')
-                               from app.get_admin_acceptance(tests.admin_invite_id('p1'))$$), 'coach/Coach/Alpha/Fall 069/true/head/true/-',
-  '[FR-014, §7.3] the confirmation screen: role, team, usable, position free, nobody holds the head slot');
-select is(tests.err_as('p1', $$select app.confirm_admin_acceptance(tests.admin_invite_id('p1'))$$), 'SM001', '[FR-007] the accepter cannot confirm herself (no staff.manage): SM001');
-select is(tests.err_as('ben', $$select app.confirm_admin_acceptance(tests.admin_invite_id('p1'))$$), 'SM001', '[Principle I] an admin of another org: SM001');
-select is(tests.audit_delta_as('ana', $$select app.confirm_admin_acceptance(tests.admin_invite_id('p1'))$$), '1/0/admin_invite.confirmed', '[FR-014] Ana confirms');
-select is(tests.q($$select a.position::text || '/' || a.status::text || '/' || a.role_key || '/' || (a.source_invite_id = tests.uid('s69:inv:ia'))::text || '/' || (a.created_by_adult_id = tests.uid('ana'))::text || '/' || (a.membership_id = m.id)::text
+select is(tests.q_as('p1', tests.lk('p1')), 'valid/coach/Coach/false/Alpha/Fall 069/Head coach', '[US1-6, FR-013] the acceptance screen: role, team, season, position, and no second step needed');
+select is(tests.q_as('p1', $$select state || '/' || (team_id = tests.uid('s69:team:a'))::text || '/' || position::text || '/' || position_label || '/' || head_taken::text || '/' || no_team::text
+                              from app.accept_admin_invite(tests.admin_token('p1'))$$), 'staff/true/head/Head coach/false/false',
+  '[002 FR-016, 025] accepting joins at once: the team, the place given, no head taken, a team that exists');
+select is(tests.q($$select count(*) || '/' || min(action) from audit.entry where invite_id = tests.uid('s69:inv:ia') and action in ('admin_invite.accepted', 'admin_invite.confirmed')$$), '1/admin_invite.confirmed',
+  '[FR-014, SC-004, 025] the acceptance writes one entry, admin_invite.confirmed');
+select is(tests.q($$select a.position::text || '/' || a.status::text || '/' || a.role_key || '/' || (a.source_invite_id = tests.uid('s69:inv:ia'))::text || '/' || (a.created_by_adult_id = tests.uid('p1'))::text || '/' || (a.membership_id = m.id)::text
                       from app.team_assignment a join app.membership m on m.adult_id = a.adult_id and m.organization_id = a.organization_id and m.role = a.role_key
                      where a.adult_id = tests.uid('p1')$$), 'head/active/coach/true/true/true', '[FR-014] in one change: a coach membership and an active head assignment from the invite');
 -- reuse of the coach membership (a second team)
 select is(tests.err_as('ana', tests.ci('ic2', 'p1_c', 'coach', 'c', 'assistant')), 'none', 'machinery: p1 is invited to Gamma as assistant');
-select is(tests.q_as('p1', $$select app.accept_admin_invite(tests.admin_token('p1_c'))$$), 'awaiting_confirmation', 'machinery: p1 accepts');
-select is(tests.q_as('ana', $$select (app.confirm_admin_acceptance(tests.admin_invite_id('p1_c')) = (select id from app.membership where adult_id = tests.uid('p1') and role = 'coach' and status = 'active'))::text$$), 'true',
-  '[FR-014, spec Edge Cases] an existing coach''s second invite reuses the coach membership (it returns its id)');
+select is(tests.q_as('p1', $$select state from app.accept_admin_invite(tests.admin_token('p1_c'))$$), 'staff', 'machinery: p1 accepts and joins Gamma at once');
 select is(tests.q($$select count(*) from app.membership where adult_id = tests.uid('p1') and role = 'coach'$$) || '/' || tests.q($$select count(*) from app.team_assignment where adult_id = tests.uid('p1') and status = 'active'$$), '1/2',
-  '[FR-010, FR-014] one coach membership, two team assignments');
+  '[FR-010, FR-014, spec Edge Cases] an existing coach''s second invite reuses the coach membership: one coach membership, two team assignments');
 select is(tests.ae69('admin_invite.confirmed', $$(e.after -> 'membershipReused')::text || '/' || (e.after ->> 'assignmentId' is not null)$$), 'true/true', '[§8] the entry says membershipReused');
 -- already on the team: lookup, accept
 select is(tests.err_as('ana', tests.ci('ic3', 'p1_a', 'coach', 'c', 'assistant')), 'none', 'machinery: an invite for p1 to Gamma again');
-select is(tests.q_as('p1', tests.lk('p1_a')), 'already_on_team/coach/Coach/false/-/-/-/-', '[§7.3, 007] lookup: state already_on_team carries the invite''s role (key, label, needs MFA), nothing else');
-select is(tests.q_as('p1', $$select app.accept_admin_invite(tests.admin_token('p1_a'))$$), 'already_on_team', '[Edge Cases, §7.3] accepting while already on the team closes the invite: already_on_team');
+select is(tests.q_as('p1', tests.lk('p1_a')), 'already_on_team/coach/Coach/false/-/-/-', '[§7.3, 007] lookup: state already_on_team carries the invite''s role (key, label, needs MFA), nothing else');
+select is(tests.q_as('p1', $$select state from app.accept_admin_invite(tests.admin_token('p1_a'))$$), 'already_on_team', '[Edge Cases, §7.3] accepting while already on the team closes the invite: already_on_team');
 select is(tests.q($$select status::text || '/' || close_reason from app.admin_invite where invitee_name = 'p1_a'$$), 'revoked/already_on_team', '[§3.5] closed with the new reason');
--- SM037 at confirm
+-- joined at once: p2 on Gamma
 select is(tests.err_as('ana', tests.ci('ic4', 'p2_c', 'coach', 'c', 'assistant')), 'none', 'machinery: an invite for p2 to Gamma');
-select is(tests.q_as('p2', $$select app.accept_admin_invite(tests.admin_token('p2_c'))$$), 'awaiting_confirmation', 'machinery: p2 accepts');
-select is(tests.err_as('ana', tests.as69('as_p2c', 'c', 'p2', 'coach', 'assistant')), 'SM023', '[§7.3] assign_staff: p2 has no active membership yet, so there is nobody to pick (SM023)');
-select is(tests.err_as('ana', $$select app.confirm_admin_acceptance(tests.admin_invite_id('p2_c'))$$), 'none', '[FR-014] the confirmation creates p2''s membership and assignment');
--- head taken at confirm (planted: the commands never let it happen, §6.5)
+select is(tests.q_as('p2', $$select state from app.accept_admin_invite(tests.admin_token('p2_c'))$$), 'staff', 'machinery: p2 accepts');
+select is(tests.err_as('ana', tests.as69('as_p2c', 'c', 'p2', 'coach', 'assistant')), 'SM037', '[§7.3, 025] assign_staff: p2 is already on Gamma through the invite (SM037)');
+select is(tests.q($$select count(*) from app.team_assignment where adult_id = tests.uid('p2') and team_id = tests.uid('s69:team:c') and status = 'active'$$), '1', '[FR-014] the acceptance created p2''s membership and assignment');
+-- head taken at accept (planted after the invite was made: the commands never let it happen, §6.5)
 select is(tests.err_as('ana', tests.ci('ic5', 'p3_d', 'coach', 'd', 'head')), 'none', 'machinery: an invite for p3 as head of Delta');
-select is(tests.q_as('p3', $$select app.accept_admin_invite(tests.admin_token('p3_d'))$$), 'awaiting_confirmation', 'machinery: p3 accepts');
 select is(tests.err($$select tests.plant69('p4', 'd', 'head')$$), 'none', 'machinery: a head (p4) is planted on Delta directly, bypassing the triggers');
-select is(tests.q_as('ana', $$select team_usable || '/' || position_available || '/' || current_head_name from app.get_admin_acceptance(tests.admin_invite_id('p3_d'))$$), 'true/false/Pat Num4',
-  '[FR-014, §7.3] the screen says the head slot is taken and by whom');
-select is(tests.err_as('ana', $$select app.confirm_admin_acceptance(tests.admin_invite_id('p3_d'))$$), 'SM035', '[FR-014, §7.3] confirming as head when the slot is taken: SM035');
-select is(tests.err_as('ana', $$select app.confirm_admin_acceptance(tests.admin_invite_id('p3_d'), 'head')$$), 'SM035', '[§7.3] ... also when head is asked for again');
-select is(tests.err_as('ana', $$select app.confirm_admin_acceptance(tests.admin_invite_id('p3_d'), 'assistant')$$), 'none', '[FR-014, US] ... and the override "assistant" is accepted');
+select is(tests.q_as('p3', $$select state || '/' || position::text || '/' || position_label || '/' || head_taken::text || '/' || no_team::text from app.accept_admin_invite(tests.admin_token('p3_d'))$$),
+  'staff/assistant/Assistant/true/false', '[FR-014, 025, FR-010] the head slot is taken: p3 joins as assistant and is told so (head_taken)');
 select is(tests.q($$select position::text from app.team_assignment where adult_id = tests.uid('p3') and status = 'active'$$), 'assistant', '[FR-014] p3 joins as assistant');
 select is(tests.ae69('admin_invite.confirmed', $$(e.after #>> '{position,key}') || '/' || (e.after ? 'requestedPosition')$$), 'assistant/true', '[§8] the entry records the position given and that another was requested');
--- archived team at confirm
+select is(tests.q($$select (params ->> 'headTaken') || '/' || (select (params ->> 'headTaken') from app.notice where kind = 'admin_acceptance_confirmed' and params ->> 'subjectName' = 'Pat Num3' order by created_at desc limit 1)
+                      from app.notice where kind = 'staff_confirmed' and recipient_adult_id = tests.uid('p3')$$), 'true/true', '[025] the accepter''s notice and the admins'' notice both say the head place was taken');
+-- archived team before the accept
 select is(tests.err_as('ana', tests.ci('ic6', 'p5_e', 'coach', 'e', 'assistant')), 'none', 'machinery: an invite for p5 to Epsilon');
-select is(tests.q_as('p5', $$select app.accept_admin_invite(tests.admin_token('p5_e'))$$), 'awaiting_confirmation', 'machinery: p5 accepts');
 select is(tests.err_as('ana', $$select app.archive_team(tests.org_id('Lions 069'), tests.uid('s69:team:e'), 1)$$), 'none', 'machinery: Epsilon is archived meanwhile (allowed with a pending invite)');
-select is(tests.q_as('ana', $$select team_usable::text from app.get_admin_acceptance(tests.admin_invite_id('p5_e'))$$), 'false', '[FR-014, §7.3] the screen says the team is no longer usable');
-select is(tests.err_as('ana', $$select app.confirm_admin_acceptance(tests.admin_invite_id('p5_e'))$$), 'none', '[FR-014, spec Edge Cases] confirming adds the person with no team');
+select is(tests.q_as('p5', $$select state || '/' || coalesce(team_id::text, '-') || '/' || head_taken::text || '/' || no_team::text from app.accept_admin_invite(tests.admin_token('p5_e'))$$), 'staff/-/false/true',
+  '[FR-014, spec Edge Cases, 025] accepting adds the person to staff with no team (no_team)');
 select is(tests.q($$select (select count(*) from app.membership where adult_id = tests.uid('p5') and role = 'coach' and status = 'active') || '/' || (select count(*) from app.team_assignment where adult_id = tests.uid('p5'))$$), '1/0',
   '[FR-014] a coach membership and no assignment');
 select is(tests.ae69('admin_invite.confirmed', $$(e.after -> 'teamArchived')::text || '/' || coalesce(e.after ->> 'assignmentId', 'none')$$), 'true/none', '[§8] teamArchived true, no assignment id');
--- retired role at lookup, accept, confirm, reject, revoke
-select is(tests.err_as('ana', tests.ci('ic7', 'm2', 'mgr69', 'f', null)), 'none', 'machinery: a mgr69 invite m2 on Fifth');
-select is(tests.q_as('p6', $$select app.accept_admin_invite(tests.admin_token('m2'))$$), 'awaiting_confirmation', 'machinery: p6 accepts m2');
-select is(tests.err($$select ops.retire_role('mgr69')$$), 'none', 'machinery: the operator retires mgr69 (m1 = mgrb is still pending, m2 awaits confirmation)');
-select is(tests.q_as('p7', tests.lk('mgrb')), 'invalid/-/-/-/-/-/-/-', '[FR-006, §7.3] a pending invite of a retired role looks up as invalid');
+-- retired role at lookup, accept, revoke
+select is(tests.err_as('ana', tests.ci('ic7', 'm2', 'mgr69', 'f', null, 'Lions 069', 'p6@pgtap.example.test')), 'none', 'machinery: a mgr69 invite m2 on Fifth');
+select is(tests.err($$select ops.retire_role('mgr69')$$), 'none', 'machinery: the operator retires mgr69 (m1 = mgrb and m2 are still pending)');
+select is(tests.q_as('p7', tests.lk('mgrb')), 'invalid/-/-/-/-/-/-', '[FR-006, §7.3] a pending invite of a retired role looks up as invalid');
 select is(tests.err_as('p7', $$select app.accept_admin_invite(tests.admin_token('mgrb'))$$), 'SM007', '[FR-006, §7.3] and cannot be accepted (SM007)');
-select is(tests.err_as('ana', $$select app.confirm_admin_acceptance(tests.admin_invite_id('m2'))$$), 'SM036', '[FR-006, §6.6] confirming an awaiting acceptance of a retired role: SM036');
-select is(tests.err_as('ana', $$select app.reject_admin_acceptance(tests.admin_invite_id('m2'))$$), 'none', '[§6.6] rejecting it is allowed');
+select is(tests.err_as('p6', $$select app.accept_admin_invite(tests.admin_token('m2'))$$), 'SM007', '[FR-006, 025] the same for m2: SM007');
 select is(tests.err_as('ana', $$select app.revoke_admin_invite(tests.admin_invite_id('mgrb'))$$), 'none', '[FR-006] a pending invite of a retired role can be revoked');
 select is(tests.err_as('ana', tests.ci('ic8', 'm3', 'mgr69', 'f', null)), 'SM036', '[FR-006] and a new one cannot be made');
 -- an admin invite is exactly 002's
-select is(tests.q_as('zoe', $$select app.accept_admin_invite(tests.admin_token('p2'))$$), 'awaiting_confirmation', 'machinery: zoe accepts the admin invite made for "p2"');
-select is(tests.err_as('ana', $$select app.confirm_admin_acceptance(tests.admin_invite_id('p2'))$$), 'none', '[FR-014, 002] confirming an admin invite is 002''s insert');
+select is(tests.q_as('zoe', $$select state from app.accept_admin_invite(tests.admin_token('p2'))$$), 'admin', 'machinery: zoe accepts the admin invite made for "p2": an admin at once');
 select is(tests.q($$select role || '/' || status::text from app.membership where adult_id = tests.uid('zoe') and organization_id = tests.org_id('Lions 069')$$), 'org_admin/active', '[002 FR-016] zoe is an admin');
 select is(tests.q($$select count(*) from app.team_assignment where adult_id = tests.uid('zoe')$$), '0', '[FR-014] with no team assignment');
 
@@ -350,16 +341,12 @@ select is(tests.q($$select count(*) from app.team_assignment where team_id = tes
 select is(tests.ae69('team.deleted', $$(e.before ->> 'endedStaffCount')$$), '2', '[§8] team.deleted before gains endedStaffCount (p1 stepped down, p2 removed)');
 select is(tests.q($$select count(*) from app.admin_invite where invitee_name in ('p1_c', 'p2_c') and team_id is null$$), '2', '[research R12] closed invites to the deleted team keep their row with team_id null');
 
--- ---- review S2: nobody confirms or rejects their own acceptance, also with staff.manage (002 FR-016) -------------------------------
+-- ---- review S2 (025): an admin who accepts a coach invite joins the team at once --------------------------------------------------
 select is(tests.rep('ana', tests.ci('is2', 'cal_self', 'coach', 'k', 'assistant')), 'false', 'machinery S2: ana invites cal (an admin) to coach Kappa');
-select is(tests.q_as('cal', $$select app.accept_admin_invite(tests.admin_token('cal_self'))$$), 'awaiting_confirmation', 'machinery S2: cal accepts a coach invite');
-select is(tests.err_as('cal', 'select app.confirm_admin_acceptance(tests.admin_invite_id(''cal_self''))'), 'SM001', '[review S2, 002 FR-016] an admin who accepted a coach invite cannot confirm it: SM001');
-select is(tests.err_as('cal', 'select app.reject_admin_acceptance(tests.admin_invite_id(''cal_self''))'), 'SM001', '[review S2] ... nor reject it');
-select is(tests.err($$update app.admin_invite set status = 'confirmed', decided_by_adult_id = tests.uid('cal') where id = tests.admin_invite_id('cal_self')$$), 'SM001',
-  '[review S2] the transition trigger refuses it too (a direct write)');
-select is(tests.q('select status::text from app.admin_invite where id = tests.admin_invite_id(''cal_self'')'), 'awaiting_confirmation', '[review S2] still awaiting confirmation');
-select is(tests.err_as('ana', 'select app.confirm_admin_acceptance(tests.admin_invite_id(''cal_self''))'), 'none', '[review S2] another admin confirms it');
-select is(tests.q('select count(*) from app.team_assignment where adult_id = tests.uid(''cal'') and status = ''active'' and team_id = ' || tests.t69('k')), '1', '[review S2] and cal is then on Kappa');
+select is(tests.q_as('cal', $$select state from app.accept_admin_invite(tests.admin_token('cal_self'))$$), 'staff', '[review S2, 025] cal accepts a coach invite and joins at once');
+select is(tests.q('select count(*) from app.team_assignment where adult_id = tests.uid(''cal'') and status = ''active'' and team_id = ' || tests.t69('k')), '1', '[review S2] and cal is on Kappa');
+select is(tests.err($$update app.admin_invite set status = 'awaiting_confirmation', accepted_by_adult_id = tests.uid('zoe') where id = tests.admin_invite_id('cal_self')$$), 'SM007',
+  '[025] no write can move an invite into awaiting_confirmation any more (SM007)');
 
 -- ---- review P5d / P6 -----------------------------------------------------------------------------------------------------------------
 select is(tests.q('select app.default_invite_role()'), 'org_admin', '[review P5d] the implicit invite role is resolved from role data: the invitable, live, org-scoped role holding staff.manage');

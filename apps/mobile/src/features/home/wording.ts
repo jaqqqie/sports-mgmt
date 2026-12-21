@@ -89,10 +89,6 @@ export const rowTitle = (e: FamilyEvent): string => `${e.team.name} · ${eventLi
 /** Needs you (specs/016-needs-you contracts/api.md "Wording"). `children` is `listAnd` of the names, in the server's order. */
 export const NEEDS = {
   heading: "Needs you",
-  confirm: (child: string, accepter: string): string =>
-    `${child} · ${accepter} accepted the guardian invite`,
-  review: "Review",
-  reviewSpoken: (child: string, accepter: string): string => `Review ${accepter} for ${child}`,
   signUp: (children: string, season: string, closeDate: string | null): string =>
     closeDate === null
       ? `${children} · ${season} sign-up is open`

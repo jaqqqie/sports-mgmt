@@ -10,7 +10,6 @@ export const queryKeys = {
   registrationLink: (code: string) => ["registration-link", code] as const,
   notices: ["notices"] as const,
   notice: (noticeId: string) => ["notices", noticeId] as const,
-  acceptance: (inviteId: string) => ["invites", inviteId, "acceptance"] as const,
   // 002: MFA status (read by the Admin gate), the caller's orgs, one org and what hangs off it.
   mfa: ["mfa"] as const,
   // The list key is not a prefix of any per-org key (and vice versa): touching one never touches the other.
@@ -37,7 +36,6 @@ export const queryKeys = {
     ["admin", "orgs", orgId, "seasons", seasonId, "division", divisionId, "roster"] as const,
   archivedSeasons: (orgId: string) => ["admin", "orgs", orgId, "seasons", "archived"] as const,
   copySources: (orgId: string) => ["admin", "orgs", orgId, "seasons", "copy-sources"] as const,
-  adminAcceptance: (inviteId: string) => ["admin", "invites", inviteId, "acceptance"] as const,
   // 006: role definitions, then staff and people under the org key (002's `removeQueries({ queryKey: org(orgId) })` drops
   // them too), and the coach's own teams.
   roles: ["roles"] as const,

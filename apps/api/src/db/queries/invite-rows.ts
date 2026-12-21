@@ -6,7 +6,7 @@ const OPERATOR_NAME = "Sports app team";
 interface InviteRowDb {
   id: string;
   invitee_name: string;
-  status: "pending" | "awaiting_confirmation";
+  status: "pending";
   expires_at: Date;
   inviter_name: string | null;
   inviter_kind: "adult" | "operator";
@@ -47,7 +47,7 @@ export function toAdminInviteRow(r: StaffInviteRow): AdminInviteRow {
 }
 
 /**
- * Open invites of the org (pending or awaiting confirmation, by effective status). `admin` picks the invites of
+ * Open invites of the org (pending, by effective status). `admin` picks the invites of
  * admin roles (the Admins card, fact F4), `staff` the other roles (the Staff page). Created order.
  */
 export async function openInviteRows(
@@ -58,7 +58,7 @@ export async function openInviteRows(
   const wantAdmin = pool === "admin";
   const rows = await tx<InviteRowDb[]>`
     select i.id, i.invitee_name, i.effective_status as status, i.inviter_kind,
-           case when i.effective_status = 'awaiting_confirmation' then i.acceptance_expires_at else i.expires_at end as expires_at,
+           i.expires_at,
            coalesce((select a.first_name || ' ' || a.last_name from app.adult a where a.id = i.invited_by_adult_id),
                     (select e.actor_display_name from audit.entry e
                       where e.invite_id = i.id and e.action = 'admin_invite.created' limit 1)) as inviter_name,
@@ -68,7 +68,7 @@ export async function openInviteRows(
       join app.role r on r.key = i.role
       left join app.team t on t.id = i.team_id
      where i.organization_id = ${orgId}::uuid
-       and i.effective_status in ('pending', 'awaiting_confirmation')
+       and i.effective_status = 'pending'
        and app.role_is_admin(i.role) = ${wantAdmin}::boolean
      order by i.created_at, i.id`;
   return rows.map(toInviteRow);

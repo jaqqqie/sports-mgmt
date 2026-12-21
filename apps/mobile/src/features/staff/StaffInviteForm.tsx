@@ -15,7 +15,7 @@ import { useStringParam } from "@/features/common/params";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
 import { useSeason, useSeasonFailure } from "@/features/seasons/useSeasonQueries";
 import { Button, Heading, RadioGroup, RadioOption, Screen, Text, TextField } from "@/ui";
-import { CONTACT_KIND_CHOICES, type ContactKind, parseContact } from "./inviteContact";
+import { parseContact } from "./inviteContact";
 import { clearInviteDraft, getInviteDraft, saveInviteDraft } from "./inviteDraft";
 import { shareInviteMessage } from "./shareInvite";
 import { postStaffNotice } from "./staffNotice";
@@ -103,7 +103,6 @@ function Form({ orgId, role }: { orgId: string; role: RoleDefinition }) {
   const [teamId, setTeamId] = useState(draft?.teamId || presetTeamId);
   const [position, setPosition] = useState<Position | null>(draft?.position ?? null);
   const [name, setName] = useState(draft?.name ?? "");
-  const [kind, setKind] = useState<ContactKind>(draft?.kind ?? "email");
   const [contact, setContact] = useState(draft?.contact ?? "");
   const [errors, setErrors] = useState<{
     name?: string | undefined;
@@ -123,14 +122,13 @@ function Form({ orgId, role }: { orgId: string; role: RoleDefinition }) {
         roleKey: role.key,
         inviteId,
         name,
-        kind,
         contact,
         seasonId,
         teamId,
         position,
       });
     }
-  }, [preset, orgId, role.key, inviteId, name, kind, contact, seasonId, teamId, position]);
+  }, [preset, orgId, role.key, inviteId, name, contact, seasonId, teamId, position]);
 
   // With step 1 under this screen Back keeps the draft and asks nothing; with the picker or a team page under it
   // (a preset team) there is no step 1 to keep it for, so leaving asks. Cancel always asks when something was typed.
@@ -212,7 +210,7 @@ function Form({ orgId, role }: { orgId: string; role: RoleDefinition }) {
   const submit = () => {
     const found: typeof errors = {};
     if (name.trim() === "") found.name = INVITE_STEP2.needName;
-    const parsed = parseContact(kind, contact);
+    const parsed = parseContact(contact);
     if (!parsed.ok) found.contact = parsed.message;
     if (!chosenTeam) found.team = INVITE_STEP2.needTeam;
     if (positions && chosenPosition === null) found.position = INVITE_STEP2.needPosition;
@@ -256,23 +254,9 @@ function Form({ orgId, role }: { orgId: string; role: RoleDefinition }) {
         textContentType="none"
         returnKeyType="next"
       />
-      <RadioGroup label={INVITE_STEP2.contactFor}>
-        {CONTACT_KIND_CHOICES.map((c) => (
-          <RadioOption
-            key={c.value}
-            testID={c.testID}
-            label={c.label}
-            selected={c.value === kind}
-            onPress={() => {
-              setKind(c.value);
-              setErrors((e) => ({ ...e, contact: undefined }));
-            }}
-          />
-        ))}
-      </RadioGroup>
       <TextField
         testID="admin-invite-contact"
-        label={INVITE_STEP2.contactLabel(kind)}
+        label={INVITE_STEP2.contactLabel}
         hint={INVITE_STEP2.contactHint}
         value={contact}
         onChangeText={(t) => {
@@ -280,11 +264,11 @@ function Form({ orgId, role }: { orgId: string; role: RoleDefinition }) {
           setErrors((e) => ({ ...e, contact: undefined }));
         }}
         error={errors.contact}
-        keyboardType={kind === "email" ? "email-address" : "phone-pad"}
+        keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
-        autoComplete="off"
-        textContentType="none"
+        autoComplete="email"
+        textContentType="emailAddress"
         returnKeyType="done"
       />
 

@@ -40,6 +40,30 @@ describe("SQLSTATE -> HTTP [data-model §6]", () => {
     });
   });
 
+  it("[025] SM058 is a 403 invite_wrong_address and SM059 a 410 invite_no_email, with fixed text and no fields", () => {
+    expect(mapDbError({ code: "SM058", message: "secret 9bc" })).toEqual({
+      status: 403,
+      error: {
+        code: "invite_wrong_address",
+        message: "This invite is for a different email address.",
+      },
+    });
+    expect(mapDbError({ code: "SM059", message: "secret 9bc" })).toEqual({
+      status: 410,
+      error: {
+        code: "invite_no_email",
+        message: "This invite was made for a phone number. Ask for a new invite.",
+      },
+    });
+  });
+
+  it("[025 FR-005] SM009 with detail 'contact' is a 422 validation_failed with fields.contact = email_only", () => {
+    expect(mapDbError({ code: "SM009", detail: "contact", message: "x" })).toMatchObject({
+      status: 422,
+      error: { code: "validation_failed", fields: { contact: "email_only" } },
+    });
+  });
+
   it("[004 FR-006] SM024 sets fields.name = taken; the other 004 codes carry no fields", () => {
     expect(mapDbError({ code: "SM024" })).toMatchObject({
       status: 409,

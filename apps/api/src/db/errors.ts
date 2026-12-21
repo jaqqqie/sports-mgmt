@@ -28,6 +28,8 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   not_eligible_target: "That guardian cannot be chosen for this action.",
   profile_exists: "A profile already exists.",
   invite_invalid: "This invite is no longer valid.",
+  invite_wrong_address: "This invite is for a different email address.",
+  invite_no_email: "This invite was made for a phone number. Ask for a new invite.",
   validation_failed: "Some fields are not valid.",
   invalid_dob: "The date of birth is not valid.",
   rate_limited: "Too many requests. Try again later.",
@@ -141,6 +143,10 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
   // No invitable, live, org-scoped role holds staff.manage: an invite with no roleKey has nothing to default to.
   if (code === "SM009" && err.detail === "no_default_role") {
     return problem("validation_failed", m.status, { roleKey: "unavailable" });
+  }
+  // 025: an invite contact that is not an email (the API's zod check normally answers first).
+  if (code === "SM009" && err.detail === "contact") {
+    return problem("validation_failed", m.status, { contact: "email_only" });
   }
   if (code === "SM009" && err.detail === "needsDivision") {
     return problem("validation_failed", m.status, { divisionId: "required" });

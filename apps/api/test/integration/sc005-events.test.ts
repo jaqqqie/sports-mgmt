@@ -4,8 +4,7 @@
  * and exactly one fake push per notice for each recipient phone. Table-driven over data-model §3.13.
  * Tests-first: `./setup.js` and the routes do not exist yet.
  *
- * Reading of §3.13 used here (flagged in the stage-4 report): `invite_accepted` goes to the active guardians other than the
- * managing guardian (who gets `acceptance_awaiting_confirmation`) and other than the actor.
+ * 025: an accepted invite is one step (`invite.confirmed`): the accepter and every other active guardian get `acceptance_confirmed`.
  */
 import {
   CreateInviteResponse,
@@ -126,15 +125,15 @@ const EVENTS: Event[] = [
     notices: ["b:invite_revoked:guardian"],
   },
   {
-    name: "invite accepted (acceptance waiting for confirmation)",
+    name: "invite accepted (in at once, 025)",
     prepare: (s) => makeInvite(s),
     run: async (s, p) =>
       void (await s.c.post("/v1/invites/accept", { token: (p as { token: string }).token })),
-    audit: "invite.accepted",
+    audit: "invite.confirmed",
     notices: [
-      "a:acceptance_awaiting_confirmation:managing",
-      "c:acceptance_awaiting_confirmation:subject",
-      "b:invite_accepted:guardian",
+      "c:acceptance_confirmed:subject",
+      "a:acceptance_confirmed:guardian",
+      "b:acceptance_confirmed:guardian",
     ],
   },
   {
@@ -144,30 +143,6 @@ const EVENTS: Event[] = [
       void (await s.c.post("/v1/invites/decline", { token: (p as { token: string }).token })),
     audit: "invite.declined",
     notices: ["a:invite_declined:guardian", "b:invite_declined:guardian"],
-  },
-  {
-    name: "acceptance confirmed",
-    prepare: async (s) => {
-      const i = await makeInvite(s);
-      await s.c.post("/v1/invites/accept", { token: i.token });
-      return i;
-    },
-    run: async (s, p) =>
-      void (await s.a.post(`/v1/invites/${(p as { inviteId: string }).inviteId}/confirm`)),
-    audit: "invite.confirmed",
-    notices: ["c:acceptance_confirmed:subject", "b:acceptance_confirmed:guardian"],
-  },
-  {
-    name: "acceptance rejected",
-    prepare: async (s) => {
-      const i = await makeInvite(s);
-      await s.c.post("/v1/invites/accept", { token: i.token });
-      return i;
-    },
-    run: async (s, p) =>
-      void (await s.a.post(`/v1/invites/${(p as { inviteId: string }).inviteId}/reject`)),
-    audit: "invite.rejected",
-    notices: ["c:acceptance_rejected:subject", "b:acceptance_rejected:guardian"],
   },
   {
     name: "guardian removed",

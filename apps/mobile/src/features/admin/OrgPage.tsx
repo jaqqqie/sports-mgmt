@@ -144,13 +144,7 @@ export function OrgPage({
                       pathname: "/(tabs)/admin/[orgId]/admins/[membershipId]",
                       params: { orgId, membershipId: a.membershipId },
                     }),
-                  openInvite: (i) =>
-                    i.status === "awaiting_confirmation"
-                      ? router.push({
-                          pathname: "/(tabs)/admin/[orgId]/confirm/[inviteId]",
-                          params: { orgId, inviteId: i.inviteId },
-                        })
-                      : setSheetInviteId(i.inviteId),
+                  openInvite: (i) => setSheetInviteId(i.inviteId),
                   invite: inviteAdmin,
                 }}
               />

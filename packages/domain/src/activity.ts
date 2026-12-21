@@ -150,15 +150,13 @@ export function activityLines(item: ActivityItemInput, ctx: ActivityContext = {}
         subject ? `${who} cancelled the invite for ${subject}` : `${who} cancelled an invite`,
       ];
     case "invite.accepted":
-      return [`${who} accepted an invite and is waiting for confirmation`];
+      return [`${who} accepted an invite`];
     case "invite.declined":
       return [`${who} declined an invite`];
     case "invite.closed_already_guardian":
       return [`${who} opened an invite and was already a guardian`];
     case "invite.confirmed":
-      return [
-        subject ? `${who} confirmed ${subject} as a guardian` : `${who} confirmed a new guardian`,
-      ];
+      return [subject ? `${subject} joined as a guardian` : "A new guardian joined"];
     case "invite.rejected":
       return [subject ? `${who} declined to add ${subject}` : `${who} declined to add a guardian`];
     case "guardian.removed":

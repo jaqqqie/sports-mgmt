@@ -4,10 +4,8 @@
  * Every scenario makes its own actors and child (unique e-mails); expiry is made by moving columns with `w.sql`.
  */
 import {
-  AcceptanceResponse,
   AcceptResponse,
   ChildDetail,
-  ConfirmResponse,
   CreateInviteResponse,
   LookupResponse,
   NoticesResponse,
@@ -76,16 +74,26 @@ describe("POST /v1/children/{id}/invites [US2-1, FR-015, FR-016]", () => {
     expect(leak[0]?.n).toBe(0);
   });
 
-  it("[FR-015] a phone contact is accepted; the platform sends no text (no outbound call to the fake sender)", async () => {
+  it("[025 FR-005] a phone contact is refused (422 validation_failed, nothing stored); the share message tells the person which address to use", async () => {
     const alice = await w.signIn("iv-a2");
+    const gran = await w.signIn("iv-a2g");
     const child = await w.createChild(alice);
     w.push.clear();
-    const res = await alice.post(`/v1/children/${child.id}/invites`, {
-      inviteeName: "Phone Pal",
-      relationship: "father",
-      contact: { kind: "phone", value: "+14155550177" },
-    });
-    parsed(res, 201, CreateInviteResponse);
+    expectError(
+      await alice.post(`/v1/children/${child.id}/invites`, {
+        inviteeName: "Phone Pal",
+        relationship: "father",
+        contact: { kind: "phone", value: "+14155550177" },
+      }),
+      422,
+      "validation_failed",
+    );
+    const detail = parsed(await alice.get(`/v1/children/${child.id}`), 200, ChildDetail);
+    expect(detail.openInvites).toEqual([]);
+    const out = await invite(alice, child.id, gran);
+    expect(out.shareMessage).toBe(
+      `${alice.firstName} invited you to be a guardian on Sports. Open this link on your phone and sign in with the email address the invite is for: ${out.inviteUrl}`,
+    );
   });
 
   it("[FR-014, US3-7] a non-managing guardian gets 403 not_managing; a stranger 404; bad input 422", async () => {
@@ -222,10 +230,9 @@ describe("lookup [FR-016, FR-017, US2-2]", () => {
   it("[Edge: already a guardian] an existing guardian sees already_guardian and nothing else", async () => {
     const alice = await w.signIn("iv-a9");
     const bob = await w.signIn("iv-b9");
-    const other = await w.signIn("iv-o9");
     const child = await w.createChild(alice);
     await w.addGuardian(child.id, alice, bob, "father");
-    const { token } = await invite(alice, child.id, other);
+    const { token } = await invite(alice, child.id, bob);
     const res = await bob.post("/v1/invites/lookup", { token });
     expect(res.body).toEqual({ state: "already_guardian" });
   });
@@ -240,8 +247,8 @@ describe("lookup [FR-016, FR-017, US2-2]", () => {
   });
 });
 
-describe("accept, acceptance, confirm [US2-3, FR-018, FR-020]", () => {
-  it("accepting grants no access; the managing guardian is notified, sees the accepter's name and email, and confirms", async () => {
+describe("accept [025: in at once, only for the invited address]", () => {
+  it("accepting grants access at once: child, guardians list, notices to the accepter and every other guardian, one audit entry", async () => {
     const alice = await w.signIn("iv-a10");
     const bob = await w.signIn("iv-b10");
     const gran = await w.signIn("iv-g10");
@@ -249,70 +256,82 @@ describe("accept, acceptance, confirm [US2-3, FR-018, FR-020]", () => {
     await w.addGuardian(child.id, alice, bob, "father");
     const { token, invite: inv } = await invite(alice, child.id, gran, "grandparent");
 
-    const acc = parsed(await gran.post("/v1/invites/accept", { token }), 200, AcceptResponse);
-    expect(acc.state).toBe("awaiting_confirmation");
-    expectError(await gran.get(`/v1/children/${child.id}`), 404, "not_found"); // no access by itself
-    expect(((await gran.get("/v1/children")).body as { children: unknown[] }).children).toEqual([]);
+    const res = await gran.post("/v1/invites/accept", { token });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toEqual({ state: "guardian", childId: child.id });
+    parsed(res, 200, AcceptResponse);
 
-    const aliceNotice = (await notices(alice)).find(
-      (n) => n.kind === "acceptance_awaiting_confirmation",
-    );
-    expect(aliceNotice).toMatchObject({
-      audience: "managing",
-      inviteId: inv.inviteId,
-      target: { type: "confirm_acceptance", inviteId: inv.inviteId },
-    });
-    expect(
-      (await notices(gran)).find((n) => n.kind === "acceptance_awaiting_confirmation"),
-    ).toMatchObject({ audience: "subject" });
-    expect((await notices(bob)).find((n) => n.kind === "invite_accepted")?.audience).toBe(
-      "guardian",
-    );
-
-    const acceptance = parsed(
-      await alice.get(`/v1/invites/${inv.inviteId}/acceptance`),
-      200,
-      AcceptanceResponse,
-    );
-    expect(acceptance.accepter).toEqual({
-      firstName: gran.firstName,
-      lastName: gran.lastName,
-      email: gran.email,
-    });
-    expect(acceptance.inviteeName).toBe("Gran Pat");
-    expect(acceptance.intendedContact).toEqual({ kind: "email", value: gran.email });
-    expect(Math.abs(Date.parse(acceptance.expiresAt) - (Date.now() + 7 * 86_400_000))).toBeLessThan(
-      120_000,
-    );
-
-    expectError(await bob.get(`/v1/invites/${inv.inviteId}/acceptance`), 403, "not_managing"); // FR-020: only the managing guardian sees the email
-    expectError(await gran.get(`/v1/invites/${inv.inviteId}/acceptance`), 404, "not_found");
-    expectError(await bob.post(`/v1/invites/${inv.inviteId}/confirm`), 403, "not_managing");
-    expectError(await gran.post(`/v1/invites/${inv.inviteId}/confirm`), 404, "not_found");
-
-    const confirmed = parsed(
-      await alice.post(`/v1/invites/${inv.inviteId}/confirm`),
-      200,
-      ConfirmResponse,
-    );
-    const g = confirmed.child.guardians.find((x) => x.adultId === gran.userId);
+    const detail = parsed(await gran.get(`/v1/children/${child.id}`), 200, ChildDetail);
+    expect(detail.myRole).toBe("guardian");
+    expect(detail.can).toMatchObject({ invite: false, removeGuardians: false, handOff: false }); // US2-10
+    const g = detail.guardians.find((x) => x.adultId === gran.userId);
     expect(g).toMatchObject({
       role: "guardian",
       relationship: "grandparent",
       firstName: gran.firstName,
     });
-    const detail = parsed(await gran.get(`/v1/children/${child.id}`), 200, ChildDetail);
-    expect(detail.myRole).toBe("guardian");
-    expect(detail.can).toMatchObject({ invite: false, removeGuardians: false, handOff: false }); // US2-10
+    expect(detail.openInvites).toEqual([]);
     const text = JSON.stringify(detail);
     for (const secret of [alice.email, bob.email, gran.email, alice.phone, bob.phone, gran.phone])
       expect(text).not.toContain(secret); // FR-020
+
+    // the accepter, the managing guardian and the other guardian are each told once, as `acceptance_confirmed`
     expect((await notices(gran)).find((n) => n.kind === "acceptance_confirmed")?.audience).toBe(
       "subject",
     );
-    expect((await notices(bob)).find((n) => n.kind === "acceptance_confirmed")?.audience).toBe(
-      "guardian",
+    for (const who of [alice, bob]) {
+      // Bob's own join left one `acceptance_confirmed` for Alice; this accept adds one more for each of them
+      const n = (await notices(who)).filter(
+        (x) => x.kind === "acceptance_confirmed" && x.params.relationship === "grandparent",
+      );
+      expect(n.map((x) => x.audience)).toEqual(["guardian"]);
+      expect(n[0]?.target).toEqual({ type: "child", childId: child.id });
+    }
+    // nothing asks anyone to confirm any more
+    for (const who of [alice, bob, gran])
+      expect((await notices(who)).map((x) => x.kind)).not.toContain(
+        "acceptance_awaiting_confirmation",
+      );
+    const audit = await w.sql<{ n: number }>(
+      "select count(*)::int as n from audit.entry where invite_id = $1 and action = 'invite.confirmed'",
+      [inv.inviteId],
     );
+    expect(audit[0]?.n).toBe(1);
+  });
+
+  it("[removed] the acceptance, confirm and reject routes answer 404 not_found", async () => {
+    const alice = await w.signIn("iv-a10r");
+    const id = "00000000-0000-4000-8000-000000000000";
+    expectError(await alice.get(`/v1/invites/${id}/acceptance`), 404, "not_found");
+    expectError(await alice.post(`/v1/invites/${id}/confirm`), 404, "not_found");
+    expectError(await alice.post(`/v1/invites/${id}/reject`), 404, "not_found");
+  });
+
+  it("[025 FR-004] a different address: lookup says wrong_address with the masked address and no names; accept and decline are 403 invite_wrong_address and leave the invite usable", async () => {
+    const alice = await w.signIn("iv-a10w");
+    const gran = await w.signIn("iv-g10w");
+    const other = await w.signIn("iv-o10w");
+    const child = await w.createChild(alice, { firstName: "Hiddenkid" });
+    const { token, invite: inv } = await invite(alice, child.id, gran);
+    const res = await other.post("/v1/invites/lookup", { token });
+    const out = parsed(res, 200, LookupResponse);
+    expect(out.state).toBe("wrong_address");
+    const mask = `${gran.email.slice(0, 1)}\u2022\u2022\u2022@${gran.email.split("@")[1]}`;
+    expect(out).toEqual({ state: "wrong_address", maskedEmail: mask });
+    const text = JSON.stringify(res.body);
+    for (const hidden of ["Hiddenkid", alice.firstName, inv.inviteId, gran.email])
+      expect(text).not.toContain(hidden);
+    expectError(await other.post("/v1/invites/accept", { token }), 403, "invite_wrong_address");
+    expectError(await other.post("/v1/invites/decline", { token }), 403, "invite_wrong_address");
+    // nothing was used up
+    expectError(await other.get(`/v1/children/${child.id}`), 404, "not_found");
+    expect(
+      parsed(await gran.post("/v1/invites/lookup", { token }), 200, LookupResponse).state,
+    ).toBe("valid");
+    expect(parsed(await gran.post("/v1/invites/accept", { token }), 200, AcceptResponse)).toEqual({
+      state: "guardian",
+      childId: child.id,
+    });
   });
 
   it("[US2-6] the used link is invalid for everyone afterwards; accepting twice is 410 invite_invalid", async () => {
@@ -328,10 +347,9 @@ describe("accept, acceptance, confirm [US2-3, FR-018, FR-020]", () => {
   it("[Edge: already a guardian] accepting as an existing guardian closes the invite without changes", async () => {
     const alice = await w.signIn("iv-a12");
     const bob = await w.signIn("iv-b12");
-    const other = await w.signIn("iv-o12");
     const child = await w.createChild(alice);
     await w.addGuardian(child.id, alice, bob, "father");
-    const { token } = await invite(alice, child.id, other);
+    const { token } = await invite(alice, child.id, bob);
     const res = await bob.post("/v1/invites/accept", { token });
     expect(parsed(res, 200, AcceptResponse).state).toBe("already_guardian");
     expectError(await bob.post("/v1/invites/accept", { token }), 410, "invite_invalid");
@@ -361,31 +379,13 @@ describe("accept, acceptance, confirm [US2-3, FR-018, FR-020]", () => {
       state: "own_invite",
     });
     expectError(await alice.post("/v1/invites/accept", { token }), 409, "cannot_accept_own_invite");
-    // the invite stayed valid: the current managing guardian (Bob) is the one notified and confirms (Edge: inviter handed off)
+    // the invite stayed valid: the invited person joins, and the current managing guardian (Bob) is told (Edge: inviter handed off)
     expect(
       parsed(await other.post("/v1/invites/accept", { token }), 200, AcceptResponse).state,
-    ).toBe("awaiting_confirmation");
-    expect(
-      (await notices(bob)).find((n) => n.kind === "acceptance_awaiting_confirmation")?.audience,
-    ).toBe("managing");
-  });
-
-  it("[US2-6, FR-018] an acceptance not confirmed within 7 days is expired: confirm and reject are 410", async () => {
-    const alice = await w.signIn("iv-a14");
-    const gran = await w.signIn("iv-g14");
-    const child = await w.createChild(alice);
-    const { token, invite: inv } = await invite(alice, child.id, gran);
-    await gran.post("/v1/invites/accept", { token });
-    await w.sql(
-      "update app.guardian_invite set acceptance_expires_at = now() - interval '1 second' where id = $1",
-      [inv.inviteId],
+    ).toBe("guardian");
+    expect((await notices(bob)).find((n) => n.kind === "acceptance_confirmed")?.audience).toBe(
+      "guardian",
     );
-    expectError(await alice.post(`/v1/invites/${inv.inviteId}/confirm`), 410, "invite_invalid");
-    expectError(await alice.post(`/v1/invites/${inv.inviteId}/reject`), 410, "invite_invalid");
-    expectError(await gran.get(`/v1/children/${child.id}`), 404, "not_found");
-    expect(
-      parsed(await alice.get(`/v1/children/${child.id}`), 200, ChildDetail).openInvites,
-    ).toHaveLength(0);
   });
 
   it("[US2-6] a pending invite older than 7 days is invalid on lookup and 410 on accept", async () => {
@@ -399,28 +399,6 @@ describe("accept, acceptance, confirm [US2-3, FR-018, FR-020]", () => {
     );
     expect((await gran.post("/v1/invites/lookup", { token })).body).toEqual({ state: "invalid" });
     expectError(await gran.post("/v1/invites/accept", { token }), 410, "invite_invalid");
-  });
-});
-
-describe("reject [US2-4]", () => {
-  it("rejects: the person gets no access and is told; a second accept is 410; non-managing gets 403", async () => {
-    const alice = await w.signIn("iv-a16");
-    const bob = await w.signIn("iv-b16");
-    const gran = await w.signIn("iv-g16");
-    const child = await w.createChild(alice);
-    await w.addGuardian(child.id, alice, bob, "father");
-    const { token, invite: inv } = await invite(alice, child.id, gran);
-    await gran.post("/v1/invites/accept", { token });
-    expectError(await bob.post(`/v1/invites/${inv.inviteId}/reject`), 403, "not_managing");
-    expect((await alice.post(`/v1/invites/${inv.inviteId}/reject`)).status).toBe(204);
-    expectError(await gran.get(`/v1/children/${child.id}`), 404, "not_found");
-    expectError(await gran.post("/v1/invites/accept", { token }), 410, "invite_invalid");
-    expect((await notices(gran)).find((n) => n.kind === "acceptance_rejected")?.audience).toBe(
-      "subject",
-    );
-    expect((await notices(bob)).find((n) => n.kind === "acceptance_rejected")?.audience).toBe(
-      "guardian",
-    );
   });
 });
 

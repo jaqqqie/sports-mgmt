@@ -50,7 +50,7 @@ Example staff (006's, plus office staff):
 
 ### User Story 1 - Invite a registrar or treasurer (Priority: P1)
 
-Dana opens Staff, taps **Invite staff**, chooses Registrar, enters Jordan Ellis and a phone number, and shares the link by text. Jordan opens it, sees what a registrar does and that it needs a second sign-in step, and accepts. Dana confirms. Jordan opens Admin, sets up the second sign-in step, and sees the club's seasons read-only.
+Dana opens Staff, taps **Invite staff**, chooses Registrar, enters Jordan Ellis and an email address, and shares the link by text. Jordan opens it signed in with that address, sees what a registrar does and that it needs a second sign-in step, and accepts. Jordan is a registrar at once. Jordan opens Admin, *(%swas: a phone number, and Dana confirmed.)*  sets up the second sign-in step, and sees the club's seasons read-only.
 
 **Why this priority**: clubs need their registrar on the app before registration opens. Setting up the treasurer and their second sign-in step early means payments can start on day one.
 
@@ -70,19 +70,19 @@ Then check:
 1. **Given** the Staff page, **When** the admin taps **Invite staff**, **Then** step 1 lists Admin, Registrar, Treasurer and Coach, in the roles' order. Each shows the label and description from its role definition:
    - Registrar: "Sees seasons, divisions and teams. Registrations and eligibility documents come later. Needs the Face ID step."
    - Treasurer: "Sees seasons, divisions and teams. Payments and reports come later. Needs the Face ID step."
-2. **Given** step 1 with Registrar or Treasurer chosen, **When** the admin taps **Next**, **Then** step 2 asks for the name and a phone number or email, with no team or position, and offers **Create invite link**. It is 002's invite form, titled "Invite a registrar" (or "Invite a treasurer").
+2. **Given** step 1 with Registrar or Treasurer chosen, **When** the admin taps **Next**, **Then** step 2 asks for the name and an email address *(%sthe phone number option is removed)*, with no team or position, and offers **Create invite link**. It is 002's invite form, titled "Invite a registrar" (or "Invite a treasurer").
 3. **Given** a valid step 2, **When** the admin taps **Create invite link**, **Then**:
    - the share sheet opens with "Dana invited you to be a registrar on [App name]. Open this link on your phone: …";
    - the Staff page shows Jordan Ellis under Registrars as "Invite pending".
 4. **Given** the invite link, **When** the invitee opens it while signed in, **Then** they see:
    - who invited them, and the org with its league;
    - the role's label and description;
-   - "This role needs a second sign-in step. After an admin confirms you, you'll set it up on this phone.";
+   - "This role needs a second sign-in step. After you accept, you'll set it up on this phone. *(Changed by 025 (2026-12-20): was: "After an admin confirms you".)*";
    - Accept and Decline.
-5. **Given** an acceptance awaiting confirmation, **When** an admin confirms it, **Then**:
+5. **Given** a registrar or treasurer invite, **When** the invitee accepts it with the invited email address, **Then** *(Changed by 025 (2026-12-20): was: an acceptance awaiting an admin's confirmation)*:
    - the person gets an active registrar membership;
    - the activity reads "Jordan Ellis joined as registrar";
-   - Jordan gets the notice "Dana Whitfield confirmed you as registrar of Boerne Youth Chargers. You'll set up your second sign-in step next time you open Admin."
+   - Jordan gets the notice "You’re now registrar of Boerne Youth Chargers. You'll set up your second sign-in step next time you open Admin." (Changed by 025, 2026-12-20: it read "Dana Whitfield confirmed you as registrar…".)
    - Jordan's phone shows the Admin tab on its next load.
 6. **Given** a newly confirmed registrar or treasurer opens Admin, **Then** 002's MFA gate asks them to set up and pass the second sign-in step before any Admin screen. It doesn't ask them about admin updates (FR-009).
 7. **Given** the invite lifecycle (revoke, Share again, decline, reject, expiry after 7 days, already holding the role), **Then** it behaves as 006's staff invites do. Admin notices and activity lines use the role's label: "Dana Whitfield invited Jordan Ellis to be registrar", "Dana Whitfield cancelled the registrar invite for Jordan Ellis". An existing registrar who accepts a registrar invite closes it as "already a registrar".
@@ -158,7 +158,7 @@ Priya stops being registrar but keeps coaching. Dana opens Priya's staff page, w
 
 **Independent Test**: Use Priya as registrar and assistant on K–2nd Navy.
 1. Remove as registrar: the Coach card and the K–2nd Navy assignment remain, and the Admin tab goes on her next load.
-2. Make her registrar again (invite and confirm), then Remove from staff: both roles end and K–2nd Navy shows no coach.
+2. Make her registrar again (invite and accept), then Remove from staff: both roles end and K–2nd Navy shows no coach.
 3. Check one activity line and one audit entry per step.
 
 **Acceptance Scenarios**:
@@ -271,10 +271,10 @@ Changes from the boards:
 - **FR-006**: Admins MUST invite registrars and treasurers through 006's two-step invite: step 1 lists every invitable, non-retired role, and step 2 for an org-wide role is 002's form. Everything else is 002's and 006's, unchanged:
   - link rules and share text;
   - revoke, Share again, decline, reject and expiry;
-  - acceptance and confirmation;
+  - acceptance (025: no separate confirmation);
   - audit and limits. Office staff count toward 006's 100 staff-plus-invites limit, not the 10-admin limit.
 - **FR-007**: The acceptance screen for an org-wide non-admin role MUST show the role's label and description, and say that a second sign-in step is needed when the role needs MFA.
-- **FR-008**: Confirmation MUST give the person an active membership in the role. The notice to them MUST name the role and, when it needs MFA, say they'll set up the second sign-in step next time they open Admin.
+- **FR-008**: Accepting (025; was "Confirmation") MUST give the person an active membership in the role. The notice to them MUST name the role and, when it needs MFA, say they'll set up the second sign-in step next time they open Admin.
 
 **The Admin gate**
 - **FR-009**: The Admin gate's one-time admin-updates prompt (002 FR-020) MUST appear only to people who receive admin updates, meaning they hold an admin role (one that can manage staff, ADR 0015). A registrar or treasurer passes the second sign-in step and goes straight to Admin.
@@ -294,7 +294,7 @@ Changes from the boards:
   - "Dana Whitfield removed Priya Natarajan as coach (was coach of K–2nd Navy)"
   - "Dana Whitfield removed Priya Natarajan from staff (was registrar, and coach of K–2nd Navy)"
   - "Dana Whitfield removed Tom Becker from staff (was treasurer)"
-- **FR-016**: The person concerned MUST get an in-app notice, and a push under their "staff notices" consent (006 FR-025), when they are confirmed in an org-wide role and when a role or all their staff roles are removed. Push text carries no names, org or role (001 FR-024). The alerts prompt after Accept MUST describe only what applies to the invited role: an org-wide role is told about confirmation and removal, not teams.
+- **FR-016**: The person concerned MUST get an in-app notice, and a push under their "staff notices" consent (006 FR-025), when they join an org-wide role (025; was "are confirmed") and when a role or all their staff roles are removed. Push text carries no names, org or role (001 FR-024). The alerts prompt after Accept MUST describe only what applies to the invited role: an org-wide role is told about confirmation and removal, not teams.
 
 **Quality**
 - **FR-017**: Every new or changed screen MUST meet the 001 bar: phone-sized, WCAG 2.1 AA, Dynamic Type, VoiceOver and TalkBack labels, both themes, 44-point targets, and theme tokens only (Principles XI and XIII). Focus and scroll follow the navigation and focus contract above.
@@ -313,7 +313,7 @@ Nothing new is stored. Purpose and sensitivity are as in 006.
 ### Measurable Outcomes
 
 - **SC-001**: An admin can invite a registrar in under 30 seconds on a phone, from the Staff page to the share sheet.
-- **SC-002**: A confirmed registrar reaches the Fall 2027 season page in three taps after passing the second sign-in step (Admin, the org, the season).
+- **SC-002**: A registrar who accepted (025; was "A confirmed registrar") reaches the Fall 2027 season page in three taps after passing the second sign-in step (Admin, the org, the season).
 - **SC-003**: Isolation tests show zero reads by a registrar or treasurer of anything outside FR-004, and zero successful writes. They run over at least three orgs in two leagues, call the service and the database directly, and cover every existing org-data read and write. Admins' and coaches' tests from 002 to 006 pass unchanged.
 - **SC-004**: The two roles are added with zero changes to access rules, service permission checks or app code that names a role. A test that scans for role names proves it.
 - **SC-005**: Every removal and invite event produces exactly one audit entry and, where FR-015 says so, one activity line, in 100% of acceptance runs.
@@ -373,3 +373,4 @@ Made in the review-fix round. Each can be undone until the PR merges.
 | Conflict on removal (US4-6, FR-014) | The removal dialogs show who changed the person's roles or teams and when (004's line), and "who" comes only from staff changes, never from MFA events | Principal-engineer and security reviews: the app dropped the API's "who and when", and the API could name an MFA event's actor |
 | Remove as notice (US4-3) | The page shows "Removed Priya Natarajan as registrar." as visible status text as well as announcing it | Converge and principal-engineer review: it was announced only |
 | Other admins' invite notices (FR-016) | Notices to the other admins about a registrar or treasurer invite name the role ("accepted the registrar invite"), not "admin" | Security review |
+| Invite acceptance (025, 2026-12-20) | Accepting grants the role at once; invites are for an email address and only that address can accept; US1, FR-006, FR-008, FR-016, SC-002 amended. The notice Jordan gets now says "joined", not "confirmed you" | Owner decision (TestFlight feedback), ADR 0025 | 

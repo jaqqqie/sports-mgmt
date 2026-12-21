@@ -1,9 +1,10 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US2-3] accept, wait for confirmation, then the managing guardian confirms"
+name: "[US2-3] accept: the invitee joins at once and sees the child (025: no confirm step)"
 tags: [guardian-invites]
 ---
+# 025: edited without a simulator run; see release blocker 39
 # RUNNER: seed Alice (EMAIL2, managing) with child Sam; harness creates a pending invite for "Carlos Mendez"
-# (grandparent, intended contact carlos.invited@example.test); INVITE_URL = custom-scheme link. EMAIL = a seeded adult with a profile (the
+# (grandparent, invited at the accepter's own address, EMAIL: 025); INVITE_URL = custom-scheme link. EMAIL = a seeded adult with a profile (the
 # accepter, Carla Mendes). Actors take turns on one simulator.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -20,56 +21,13 @@ tags: [guardian-invites]
     visible:
       id: accept-sentence
     timeout: 15000
+# RUNNER: via the API, as Carla: GET the child must be 404 (no access before she accepts).
 - tapOn:
     id: accept-submit
-# US2-3: the invitee only sees that they are waiting
-- extendedWaitUntil:
-    visible:
-      id: accept-waiting
-    timeout: 10000
-- assertVisible: ".*managing guardian to confirm.*"
-- tapOn:
-    id: accept-close
-- extendedWaitUntil:
-    visible:
-      id: kids-title
-    timeout: 10000
-- assertNotVisible: "Sam.*"
-# RUNNER: via the API, as Carla: GET the child must be 404 (no access before confirmation).
-- runFlow:
-    file: _lib/sign-out.yaml
-# RUNNER: session link for $EMAIL2 -> SESSION_LINK
-- runFlow:
-    file: _lib/switch-user.yaml
-    env:
-      LINK: ${SESSION_LINK}
-- extendedWaitUntil:
-    visible:
-      id: home-title
-    timeout: 15000
-# the managing guardian is notified and opens the confirmation from Activity
-- tapOn:
-    id: tab-home
-- tapOn:
-    id: home-bell
-- extendedWaitUntil:
-    visible:
-      id: "notice-row-.*"
-    timeout: 15000
-- tapOn:
-    id: "notice-row-.*"
-- extendedWaitUntil:
-    visible:
-      id: confirm-sentence
-    timeout: 10000
-- assertVisible: ".*Carla Mendes.*"
-- assertVisible: ".*${EMAIL}.*"
-- tapOn:
-    id: confirm-accept
+# 025: accepting joins at once; the app opens the child's profile
 - extendedWaitUntil:
     visible:
       id: child-heading
     timeout: 10000
-# the confirmed guardian is now in the child's guardian list
-- assertVisible: ".*Carla Mendes.*"
+- assertVisible: ".*Sam.*"
 # RUNNER: via the API, as Carla: GET the child is now 200 and she has the same can.* as other non-managing guardians.

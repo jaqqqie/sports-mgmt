@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[Q2, D19, US3] a coach invitee is asked about team alerts on accepting, Teams doesn't ask again, and the coach's Activity shows what admins did; Open goes to the coach team page"
 tags: [coach, notices]
 ---
+# 025: edited without a simulator run; see release blocker 39
 # Covers: [Q2, D19] a coach invitee who accepts sees "Want a heads-up when an admin confirms you?" and answers "Not now"; the Teams tab then doesn't ask again; the harness confirms her, adds her to 5th Navy as head coach
 #   and makes her head coach of 3rd–4th Navy (swapping Luis Ortega to assistant); her Activity shows "Ida Admin added you as head coach of 5th Navy (Fall 2027)." and "You're now head coach of 3rd–4th Navy (Fall 2027).";
 #   Open on the first goes to the coach team page. Push delivery is not asserted here: the body and consent rules are proven by `staff-notices.test.ts` with the fake sender. UNVERIFIED until a run: whether the e2e
@@ -37,16 +38,15 @@ tags: [coach, notices]
     timeout: 20000
 - assertVisible:
     id: invite-notifications-heading
-    text: "Want a heads-up when an admin confirms you\\?"
 - assertVisible:
     id: invite-notifications-allow
 - tapOn:
     id: invite-notifications-not-now
 - extendedWaitUntil:
     visible:
-      id: admin-accept-waiting
+      id: tab-manage
     timeout: 15000
-# RUNNER: via the API, as Ida: confirm Ashley; add her to 5th Navy as head coach; make her head coach of 3rd-4th Navy (Luis becomes the assistant).
+# RUNNER: via the API, as Ida: (025: Ashley is on the team as soon as she accepts) add her to 5th Navy as head coach; make her head coach of 3rd-4th Navy (Luis becomes the assistant).
 # relaunch (the session stays) so the next load of /v1/me gives her the Teams tab
 - launchApp:
     stopApp: true

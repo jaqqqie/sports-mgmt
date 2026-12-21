@@ -94,7 +94,11 @@ describe("activity rendering [FR-027]", () => {
       "Jane Doe made Bob Roe the managing guardian",
     );
     expect(activityText({ actor: jane, action: "invite.confirmed", subject })).toBe(
-      "Jane Doe confirmed Bob Roe as a guardian",
+      "Bob Roe joined as a guardian",
+    );
+    expect(activityText({ actor: jane, action: "invite.confirmed" })).toBe("A new guardian joined");
+    expect(activityText({ actor: jane, action: "invite.accepted" })).toBe(
+      "Jane Doe accepted an invite",
     );
     expect(activityText({ actor: jane, action: "child.created" }, ctx)).toBe("Jane Doe added Sam");
   });

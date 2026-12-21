@@ -106,8 +106,8 @@ select is(tests.q_as('ned', $$select app.accept_league_invite(tests.league_admin
 -- ---------------------------------------------------------------------------------------------------------
 -- E. already a league admin (FR-006, US3-AS4)
 -- ---------------------------------------------------------------------------------------------------------
-select tests.err($$select tests.op_league_invite('HCYFL', 'carla2', 'Carla Mendez')$$);
-select tests.err($$select tests.op_league_invite('HCYFL', 'carla3', 'Carla Mendez')$$);
+select tests.err($$select tests.op_league_invite('HCYFL', 'carla2', 'Carla Mendez', 'email', 'carla@pgtap.example.test')$$);
+select tests.err($$select tests.op_league_invite('HCYFL', 'carla3', 'Carla Mendez', 'email', 'carla@pgtap.example.test')$$);
 select is(tests.q_as('carla', $$select concat_ws('/', state, role_label, (invite_id is null)::text) from app.lookup_league_invite(tests.league_admin_token('carla2'))$$),
   'already_admin/League admin/true', '[FR-006] the lookup for someone who already holds the role: already_admin with the role label, no invite id');
 select is(tests.q_as('carla', $$select app.accept_league_invite(tests.league_admin_token('carla3'))$$), 'already_admin', '[FR-006] accept returns "already_admin"');
@@ -196,7 +196,7 @@ select is(tests.q($$select count(*) from app.league_invite where invitee_name in
 -- HCYFL counts now: carla, dana, glenn (active memberships) = 3. Not counted: mina (revoked), carla2 (closed), dee (declined), old (pending but EXPIRED).
 -- Seven more open invites make 10; the 11th is refused.
 -- ---------------------------------------------------------------------------------------------------------
-select is((select string_agg(tests.err($$select tests.op_league_invite('HCYFL', 'f$$ || g || $$', 'Fill $$ || g || $$')$$), ',' order by g) from generate_series(1, 7) g), 'none,none,none,none,none,none,none',
+select is((select string_agg(tests.err($$select tests.op_league_invite('HCYFL', 'f$$ || g || $$', 'Fill $$ || g || $$'$$ || case when g = 1 then $$, 'email', 'ned@pgtap.example.test'$$ else '' end || $$)$$), ',' order by g) from generate_series(1, 7) g), 'none,none,none,none,none,none,none',
   '[FR-002] seven more open invites (3 + 7 = 10) are accepted: revoked, declined, closed and expired invites do not count');
 select tests.mark();
 select is(tests.err_as('sm_operator', $$select ops.create_league_admin_invite(tests.league_id('HCYFL'), 'Fill 8', 'email', 'f8@invite.example.test', tests.league_admin_token('f8'))$$), 'SM017',
