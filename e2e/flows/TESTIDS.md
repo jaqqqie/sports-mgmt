@@ -230,7 +230,7 @@ The 015 flows (`home-015-*`, `manage-015-*`) are journeys; their single-screen c
 
 Schedule (added to 015's): `schedule-mode-list`, `schedule-mode-month` (the switch; `selected` spoken), `schedule-chip-all`, `schedule-chip-<childId>` (Home's filter; shown with two or more children),
 Month: `schedule-month`, `schedule-month-title`, `schedule-month-prev`, `schedule-month-next`, `schedule-month-weekdays` (hidden from the screen reader), `schedule-month-day-<yyyy-mm-dd>`,
-`schedule-month-dot-<yyyy-mm-dd>` (hidden), `schedule-month-day-heading`, `schedule-month-row-<eventId>`, `schedule-month-empty`.
+`schedule-month-marks-<yyyy-mm-dd>` (hidden; the day's marks), `schedule-month-game-<yyyy-mm-dd>` (hidden; the game mark), `schedule-month-day-heading`, `schedule-month-row-<eventId>`, `schedule-month-empty`.
 Add to phone calendar (US2): `schedule-add-calendar` (the button), `schedule-add-calendar-dialog` / `-confirm` / `-cancel` (the question), `schedule-add-calendar-result`, `schedule-add-calendar-failed`, `schedule-add-calendar-denied`, `schedule-add-calendar-settings`. No flow taps it (the system permission sheet is outside the app).
 The 017 flow (`home-017-01-month-day-event`) is a journey; the single-screen checks are in `apps/mobile/test/screens/schedule-month.test.tsx`.
 

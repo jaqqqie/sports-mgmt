@@ -171,13 +171,13 @@ describe("[A4] See more in Month", () => {
     expect(r.byTestId("schedule-mode-month").props.accessibilityState).toMatchObject({
       selected: true,
     });
-    expect(textOf(r.byTestId("schedule-month-title"))).toBe("October 2027");
+    expect(textOf(r.byTestId("schedule-month-title"))).toBe("October");
   });
 
   it("tapping the Month switch still opens today's month", async () => {
     const r = await open(famApi({ events: famEvents017() }));
     await press(r, "schedule-mode-month");
-    expect(textOf(r.byTestId("schedule-month-title"))).toBe("September 2027");
+    expect(textOf(r.byTestId("schedule-month-title"))).toBe("September");
   });
 });
 
@@ -195,7 +195,7 @@ describe("[US2 AS-5] nothing to show", () => {
     expect(r.queryByTestId("schedule-empty")).not.toBeNull();
     expect(rowIds(r)).toEqual([]);
     await press(r, "schedule-see-more");
-    expect(textOf(r.byTestId("schedule-month-title"))).toBe("October 2027");
+    expect(textOf(r.byTestId("schedule-month-title"))).toBe("October");
   });
 
   it("no children: the same 'No children yet' box as Home, with Add a child opening Add child over Family", async () => {

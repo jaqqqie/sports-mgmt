@@ -32,6 +32,8 @@ export const ICONS = {
   // A circle with a slash (cancelled) and a triangle with a bar (changed): status words always carry one.
   cancelled: [{ kind: "circle", cx: 12, cy: 12, r: 8.5 }, path("M6 6l12 12")],
   changed: [path("M12 4l9 16H3z"), path("M12 10v4M12 17h.01")],
+  // A ball (a game): a circle with two seams.
+  game: [{ kind: "circle", cx: 12, cy: 12, r: 8.5 }, path("M12 3.5v17M3.5 12h17")],
   family: [
     { kind: "circle", cx: 9, cy: 8, r: 3 },
     { kind: "circle", cx: 17, cy: 10, r: 2.5 },

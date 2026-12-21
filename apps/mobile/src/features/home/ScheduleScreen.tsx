@@ -16,6 +16,7 @@ import {
   EmptyState,
   FilterButton,
   Heading,
+  IconButton,
   makeStyles,
   Banner as NoticeBanner,
   Placeholder,
@@ -25,11 +26,10 @@ import {
   useTheme,
 } from "@/ui";
 import { AddToCalendar } from "./AddToCalendar";
-import { FamilyEventRow } from "./FamilyEventRow";
 import type { FamilyEvent } from "./familyApi";
 import { HomeFilter } from "./HomeFilter";
-import { type DayMark, MonthView } from "./MonthView";
-import { addMonths, lastDay, monthOf, monthTitle } from "./month";
+import { MonthView } from "./MonthView";
+import { addMonths, type DayContents, dayContents, lastDay, monthHeading, monthOf } from "./month";
 import { NoChildren } from "./NoChildren";
 import { eventTarget } from "./openEvent";
 import { calendarSupported } from "./phoneCalendar";
@@ -43,20 +43,26 @@ import { HOME, isoOfDate, SCHEDULE_VIEW } from "./wording";
 type DaySection = { date: string; data: FamilyEvent[] };
 const NO_SECTIONS: DaySection[] = [];
 
-/** Each day of `month` from `today` on with events: how many, and whether all are cancelled. */
-function marksOf(
+/** Each day of `month` from `today` on with events: what the grid shows for it (marks, game, all cancelled). */
+function contentsOf(
   events: readonly FamilyEvent[],
   month: string,
   today: string,
-): Map<string, DayMark> {
-  const marks = new Map<string, DayMark>();
+  slots: ReadonlyMap<string, number>,
+  childId: string | null,
+): Map<string, DayContents> {
+  const byDay = new Map<string, FamilyEvent[]>();
   for (const e of events) {
-    // Days before the phone's today are not buttons: an event still dated on one (another zone's evening) gets no dot.
+    // Days before the phone's today are not buttons: an event still dated on one (another zone's evening) shows nothing.
     if (monthOf(e.date) !== month || e.date < today) continue;
-    const m = marks.get(e.date) ?? { n: 0, allCancelled: true };
-    marks.set(e.date, { n: m.n + 1, allCancelled: m.allCancelled && e.cancelled !== null });
+    byDay.set(e.date, [...(byDay.get(e.date) ?? []), e]);
   }
-  return marks;
+  const out = new Map<string, DayContents>();
+  for (const [date, list] of byDay) {
+    const c = dayContents(list, slots, childId);
+    if (c) out.set(date, c);
+  }
+  return out;
 }
 
 /** A page of the server is 50 events: render that many cells at once, so a first page needs no second pass (a list cell is a day heading or a row). */
@@ -76,6 +82,9 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.space.lg,
   },
   head: { gap: t.space.lg, paddingBottom: t.space.md },
+  titleRow: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm },
+  title: { flex: 1 },
+  day: { gap: t.space.sm },
   modes: { flexDirection: "row" as const, gap: t.space.sm },
   cell: { paddingBottom: t.space.sm },
   foot: { gap: t.space.md },
@@ -163,10 +172,13 @@ export function ScheduleScreen() {
   const loaded = query.data !== undefined;
 
   // Month: the shown month's marks, and the chosen day (null = the first day from today with an event, once loaded).
-  const marks = useMemo(() => marksOf(mine, view.month, today), [mine, view.month, today]);
+  const contents = useMemo(
+    () => contentsOf(mine, view.month, today, slots, childId),
+    [mine, view.month, today, slots, childId],
+  );
   const firstDay = useMemo(
-    () => [...marks.keys()].filter((d) => d >= today).sort()[0] ?? null,
-    [marks, today],
+    () => [...contents.keys()].filter((d) => d >= today).sort()[0] ?? null,
+    [contents, today],
   );
   const chosenDay = view.day ?? (incomplete ? null : firstDay);
   const dayRows = useMemo(
@@ -174,17 +186,13 @@ export function ScheduleScreen() {
     [mine, chosenDay],
   );
   const thisMonth = monthOf(today);
+  const thisYear = Number(today.slice(0, 4));
   const lastMonth = addMonths(thisMonth, MONTHS_AHEAD);
   const goMonth = (n: number) => {
     const next = addMonths(view.month, n);
     view.setMonth(next);
-    announce(monthTitle(next));
+    announce(monthHeading(next, thisYear));
   };
-
-  const sections = useMemo<DaySection[]>(() => {
-    if (!month) return NO_SECTIONS;
-    return chosenDay !== null && dayRows.length > 0 ? [{ date: chosenDay, data: dayRows }] : [];
-  }, [month, chosenDay, dayRows]);
 
   const kidsLoading = kidsQuery.isPending && !kidsQuery.isError;
   const noKids = kids !== undefined && kids.length === 0;
@@ -247,15 +255,43 @@ export function ScheduleScreen() {
   );
   const monthFooter = (
     <>
+      {month && chosenDay !== null && dayRows.length > 0 ? (
+        <View style={styles.day}>
+          <Heading level="heading" testID="schedule-month-day-heading">
+            {dayLabel(chosenDay)}
+          </Heading>
+          <View style={styles.block}>
+            {dayRows.map((e, i) => (
+              <WeekRow
+                key={e.id}
+                event={e}
+                last={i === dayRows.length - 1}
+                slots={slots}
+                rowRef={refFor(rowId(e))}
+                testID={rowId(e)}
+                onPress={() => {
+                  opened(rowId(e));
+                  router.push(eventTarget(e, "schedule", childId) as never);
+                }}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {month && chosenDay !== null && contents.size > 0 && dayRows.length === 0 && !incomplete ? (
+        <Heading level="heading" testID="schedule-month-day-heading">
+          {dayLabel(chosenDay)}
+        </Heading>
+      ) : null}
       {(!loaded && !query.isError) || (filling && !isFetchNextPageError) ? (
         <Placeholder rows={3} />
       ) : null}
-      {loaded && !incomplete && (chosenDay === null || marks.size === 0) ? (
+      {loaded && !incomplete && (chosenDay === null || contents.size === 0) ? (
         <View testID="schedule-month-empty">
           <Text tone="muted">{SCHEDULE_VIEW.nothingThisMonth}</Text>
         </View>
       ) : null}
-      {loaded && !incomplete && chosenDay !== null && marks.size > 0 && dayRows.length === 0 ? (
+      {loaded && !incomplete && chosenDay !== null && contents.size > 0 && dayRows.length === 0 ? (
         <View testID="schedule-month-empty">
           <Text tone="muted">{SCHEDULE_VIEW.nothingThisDay}</Text>
         </View>
@@ -281,15 +317,41 @@ export function ScheduleScreen() {
           styles.content,
           { paddingBottom: t.space.lg + insets.contentBottom },
         ]}
-        sections={sections}
+        sections={NO_SECTIONS}
         keyExtractor={(e) => e.id}
         stickySectionHeadersEnabled={false}
         initialNumToRender={FIRST_RENDER}
         ListHeaderComponent={
           <View style={styles.head}>
-            <Heading ref={titleRef} level="display" testID="schedule-title">
-              {HOME.scheduleHeading}
-            </Heading>
+            <View style={styles.titleRow}>
+              <View style={styles.title}>
+                <Heading
+                  ref={titleRef}
+                  level="display"
+                  testID={month ? "schedule-month-title" : "schedule-title"}
+                >
+                  {month ? monthHeading(view.month, thisYear) : HOME.scheduleHeading}
+                </Heading>
+              </View>
+              {month ? (
+                <>
+                  <IconButton
+                    icon="back"
+                    label={SCHEDULE_VIEW.previousMonth}
+                    onPress={() => goMonth(-1)}
+                    disabled={view.month <= thisMonth}
+                    testID="schedule-month-prev"
+                  />
+                  <IconButton
+                    icon="chevron"
+                    label={SCHEDULE_VIEW.nextMonth}
+                    onPress={() => goMonth(1)}
+                    disabled={view.month >= lastMonth}
+                    testID="schedule-month-next"
+                  />
+                </>
+              ) : null}
+            </View>
             {goneNotice ? <NoticeBanner kind="info" message={goneNotice} /> : null}
             {/* A failed first read or refresh: above the list, so cached rows stay under it (014); a failed next page shows at the end. */}
             {query.isError && !isFetchNextPageError ? (
@@ -328,38 +390,14 @@ export function ScheduleScreen() {
                 month={view.month}
                 today={today}
                 day={chosenDay}
-                marks={marks}
-                canPrev={view.month > thisMonth}
-                canNext={view.month < lastMonth}
-                onPrev={() => goMonth(-1)}
-                onNext={() => goMonth(1)}
+                contents={contents}
                 onDay={view.setDay}
               />
-            ) : null}
-            {month &&
-            chosenDay !== null &&
-            (dayRows.length > 0 || (!incomplete && marks.size > 0)) ? (
-              <Heading level="heading" testID="schedule-month-day-heading">
-                {dayLabel(chosenDay)}
-              </Heading>
             ) : null}
           </View>
         }
         renderSectionHeader={() => null}
-        renderItem={({ item }) => (
-          <View style={styles.cell}>
-            <FamilyEventRow
-              ref={refFor(rowId(item))}
-              event={item}
-              showDay={false}
-              onPress={() => {
-                opened(rowId(item));
-                router.push(eventTarget(item, "schedule", childId) as never);
-              }}
-              testID={rowId(item)}
-            />
-          </View>
-        )}
+        renderItem={() => null}
         ListFooterComponent={footer}
       />
     </Screen>

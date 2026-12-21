@@ -42,12 +42,13 @@ const monthRows = (r: R) =>
   testIdsIn(r.view.container)
     .filter((i) => i.startsWith("schedule-month-row-"))
     .map((i) => i.slice("schedule-month-row-".length));
+/** The days that show marks (children, game or cancelled icon): the grid's days with something on. */
 const dots = (r: R) =>
   testIdsIn(r.view.container)
-    .filter((i) => i.startsWith("schedule-month-dot-"))
-    .map((i) => i.slice("schedule-month-dot-".length));
+    .filter((i) => i.startsWith("schedule-month-marks-"))
+    .map((i) => i.slice("schedule-month-marks-".length));
 const day = (iso: string) => `schedule-month-day-${iso}`;
-/** Elements hidden from the screen reader (dots, weekday letters) are found only with `includeHiddenElements`. */
+/** Elements hidden from the screen reader (marks, weekday letters) are found only with `includeHiddenElements`. */
 const hiddenById = (r: R, id: string) => r.view.getByTestId(id, { includeHiddenElements: true });
 const toMonth = async (r: R) => {
   await press(r, "schedule-mode-month");
@@ -103,12 +104,12 @@ describe("[US1 AS-1] [FR-001] [FR-002] the switch and the chips", () => {
 });
 
 describe("[US1 AS-3] [FR-003] the month of today", () => {
-  it("'September 2027', the weekday letters, a cell per day; Month is selected and keeps focus", async () => {
+  it("'September', the weekday letters (Monday first), a cell per day; Month is selected and keeps focus", async () => {
     const r = await open();
     await toMonth(r);
     expect(stateOf(r.byTestId("schedule-mode-month")).selected).toBe(true);
-    expect(textOf(r.byTestId("schedule-month-title"))).toBe("September 2027");
-    expect(allText(r)).toContain("SMTWTFS");
+    expect(textOf(r.byTestId("schedule-month-title"))).toBe("September");
+    expect(allText(r)).toContain("MTWTFSS");
     for (let d = 1; d <= 30; d++)
       expect(r.queryByTestId(day(`2027-09-${String(d).padStart(2, "0")}`))).not.toBeNull();
     expect(r.queryByTestId(day("2027-09-31"))).toBeNull();
@@ -116,7 +117,7 @@ describe("[US1 AS-3] [FR-003] the month of today", () => {
     expect(r.focus.testID()).toBe("schedule-title");
   });
 
-  it("a dot on each day with an event, none on the others; the ended event leaves no extra dot", async () => {
+  it("marks on each day with an event, none on the others; the ended event leaves no extra dot", async () => {
     const r = await open();
     await toMonth(r);
     expect(dots(r)).toEqual([
@@ -142,9 +143,13 @@ describe("[US1 AS-3] [FR-003] the month of today", () => {
     await toMonth(r);
     expect(r.byTestId(day("2027-09-10")).props.accessibilityRole).not.toBe("button");
     expect(r.byTestId(day("2027-09-11")).props.accessibilityRole).toBe("button");
-    expect(labelOf(r.byTestId(day("2027-09-11")))).toBe("Saturday, September 11, today, 2 events");
-    expect(labelOf(r.byTestId(day("2027-09-13")))).toBe("Monday, September 13, no events");
-    expect(labelOf(r.byTestId(day("2027-09-16")))).toBe("Thursday, September 16, 1 event");
+    expect(labelOf(r.byTestId(day("2027-09-11")))).toBe(
+      "Saturday, September 11, today, game for Ava and Ben",
+    );
+    expect(labelOf(r.byTestId(day("2027-09-13")))).toBe("Monday, September 13");
+    expect(labelOf(r.byTestId(day("2027-09-16")))).toBe(
+      "Thursday, September 16, practice for Ava and Ben",
+    );
   });
 
   it("[FR-009] today's cell is outlined by a border, a chosen day is filled", async () => {
@@ -170,7 +175,7 @@ describe("[US1 AS-4] [FR-004] a day", () => {
     expect(stateOf(r.byTestId(day("2027-09-11"))).selected).toBe(false);
     expect(textOf(r.byTestId("schedule-month-day-heading"))).toBe("Thu, Sep 16");
     expect(monthRows(r)).toEqual([FAM_EV.f6]);
-    expect(textOf(r.byTestId(`schedule-month-row-${FAM_EV.f6}`))).toContain("Ava and Ben");
+    expect(labelOf(r.byTestId(`schedule-month-row-${FAM_EV.f6}`))).toContain("Ava and Ben");
   });
 
   it("a day without events: 'Nothing on this day'", async () => {
@@ -187,8 +192,8 @@ describe("[US1 AS-5] changing month", () => {
     const r = await open();
     await toMonth(r);
     await next(r);
-    expect(textOf(r.byTestId("schedule-month-title"))).toBe("October 2027");
-    expect(r.announcements).toContain("October 2027");
+    expect(textOf(r.byTestId("schedule-month-title"))).toBe("October");
+    expect(r.announcements).toContain("October");
     expect(stateOf(r.byTestId(day("2027-10-02"))).selected).toBe(true);
     expect(monthRows(r)).toEqual([FAM_EV017.m1]);
   });
@@ -205,7 +210,7 @@ describe("[US1 AS-5] changing month", () => {
     });
     await press(r, "schedule-month-prev");
     await r.settle();
-    expect(textOf(r.byTestId("schedule-month-title"))).toBe("September 2027");
+    expect(textOf(r.byTestId("schedule-month-title"))).toBe("September");
   });
 
   it("› stops 12 months on", async () => {
@@ -222,7 +227,7 @@ describe("[US1 AS-5] changing month", () => {
     const r = await open();
     await toMonth(r);
     await next(r, 3); // December 2027
-    expect(textOf(r.byTestId("schedule-month-title"))).toBe("December 2027");
+    expect(textOf(r.byTestId("schedule-month-title"))).toBe("December");
     expect(textOf(r.byTestId("schedule-month-empty"))).toContain("Nothing scheduled this month");
     expect(r.queryByTestId("schedule-month-day-heading")).toBeNull();
     expect(dots(r)).toEqual([]);
@@ -230,28 +235,28 @@ describe("[US1 AS-5] changing month", () => {
 });
 
 describe("[US1 AS-10] cancelled", () => {
-  it("a day whose every event is cancelled shows a hollow dot and says 'all cancelled'; the row shows Cancelled", async () => {
+  it("a day whose every event is cancelled has the cancelled look and says 'all cancelled'; the row shows Cancelled", async () => {
     const r = await open();
     await toMonth(r);
     await next(r);
-    const hollow = styleOf(hiddenById(r, "schedule-month-dot-2027-10-09"));
-    const filled = styleOf(hiddenById(r, "schedule-month-dot-2027-10-02"));
-    expect(Number(hollow.borderWidth ?? 0)).toBeGreaterThan(0);
-    expect(hollow.backgroundColor).toBeUndefined();
-    expect(filled.backgroundColor).toBeDefined();
-    expect(labelOf(r.byTestId(day("2027-10-09")))).toBe(
-      "Saturday, October 9, 1 event, all cancelled",
-    );
+    const face = (iso: string) => styleOf(r.byTestId(day(iso)).children[0] as never);
+    expect(face("2027-10-09").backgroundColor).toBeDefined();
+    expect(face("2027-10-16").backgroundColor).toBeUndefined();
+    expect(labelOf(r.byTestId(day("2027-10-09")))).toBe("Saturday, October 9, all cancelled");
     await press(r, day("2027-10-09"));
     expect(textOf(r.byTestId(`schedule-month-row-${FAM_EV017.m2}`))).toContain("Cancelled");
   });
 
-  it("a day with a cancelled and a live event keeps a filled dot", async () => {
+  it("a day with only a cancelled event is cancelled; a day with live events is not, and shows the game mark", async () => {
     const r = await open();
     await toMonth(r);
-    // 9/14 holds only the cancelled f4: hollow. 9/11 holds two live events: filled.
-    expect(styleOf(hiddenById(r, "schedule-month-dot-2027-09-14")).backgroundColor).toBeUndefined();
-    expect(styleOf(hiddenById(r, "schedule-month-dot-2027-09-11")).backgroundColor).toBeDefined();
+    // 9/14 holds only the cancelled f4. 9/11 holds a game for Ava and Ben.
+    const face = (iso: string) => styleOf(r.byTestId(day(iso)).children[0] as never);
+    expect(labelOf(r.byTestId(day("2027-09-14")))).toContain("all cancelled");
+    expect(face("2027-09-14").backgroundColor).toBeDefined();
+    expect(labelOf(r.byTestId(day("2027-09-11")))).not.toContain("cancelled");
+    expect(hiddenById(r, "schedule-month-game-2027-09-11")).toBeTruthy();
+    expect(r.queryByTestId("schedule-month-game-2027-09-14")).toBeNull();
   });
 });
 
@@ -328,7 +333,7 @@ describe("[US1 AS-7] Back keeps Month", () => {
     await r.nav.refocus();
     await r.settle();
     expect(r.focus.testID()).toBe(`schedule-month-row-${FAM_EV017.m1}`);
-    expect(textOf(r.byTestId("schedule-month-title"))).toBe("October 2027");
+    expect(textOf(r.byTestId("schedule-month-title"))).toBe("October");
     expect(stateOf(r.byTestId(day("2027-10-02"))).selected).toBe(true);
     expect(stateOf(r.byTestId("schedule-mode-month")).selected).toBe(true);
   });
@@ -357,7 +362,7 @@ describe("[US1 AS-6] [FR-005] [SC-003] paging for a month", () => {
     await toMonth(r);
     await next(r, 3);
     await r.settle();
-    expect(textOf(r.byTestId("schedule-month-title"))).toBe("December 2027");
+    expect(textOf(r.byTestId("schedule-month-title"))).toBe("December");
     expect(familyReads(api).length).toBeLessThanOrEqual(3);
     expect(dots(r)).toEqual(["2027-12-01", "2027-12-02", "2027-12-03", "2027-12-04"]);
     expect(r.queryByTestId("placeholder")).toBeNull();
