@@ -6,7 +6,7 @@ What runs where:
 
 | Piece | Where | Set up in |
 |---|---|---|
-| Database and sign-in | Supabase project `sideline360-staging` (East US) | steps 2 to 4 |
+| Database and sign-in | Supabase project `sideline360-staging` (us-west-2, Oregon) | steps 2 to 4 |
 | The API | Render web service, built from the `Dockerfile`, blueprint `render.yaml` | step 5 |
 | Card payments | Stripe sandbox (test mode) | step 6 |
 | Demo data | the seed command | step 7 |
@@ -20,7 +20,7 @@ Steps 0 to 7 are done and the first half of step 8. **No build has been made or 
 
 Done:
 
-- The staging API is live at `https://sideline360-staging-api.onrender.com`. `/healthz` answered `{"ok":true,"db":"ok"}` on 2026-12-19. Render is in Ohio and the Supabase project is in us-west-2; the owner accepted the mismatch for staging.
+- The staging API is live at `https://sideline360-staging-api.onrender.com`. `/healthz` answered `{"ok":true,"db":"ok"}` on 2026-12-19. That service is in Ohio and the Supabase project is in us-west-2, which makes every request slow (measured in 034), so it is being replaced by one in Oregon: "Moving the API to Oregon" below.
 - The database is loaded, the Supabase dashboard settings and the Stripe sandbox webhooks are set, and the demo data is seeded with the owner as a real admin.
 - The EAS project exists: `@jaqqqies-team/sports-mgmt`, project id `41616880-8329-4b4e-8650-3ce7c070c9cf`. The six public build values of step 8 are set on its `preview` environment.
 
@@ -121,7 +121,7 @@ Another read-only look: `pnpm exec supabase config diff`. It does not compare th
 **[you]**
 
 1. Sign up at render.com with GitHub. Authorize the repository.
-2. New, **Blueprint**, pick this repository. Render reads `render.yaml`: one web service, Docker, plan Starter (about $7 a month, always on; the free plan sleeps, which breaks chat and background sweeps), region Ohio. Until `staging-beta` is merged, pick the branch `staging-beta` in the Blueprint screen and edit `branch:` in `render.yaml` to match (it is `main`). After the merge it stays `main` and **every merge to `main` redeploys**.
+2. New, **Blueprint**, pick this repository. Render reads `render.yaml`: one web service, Docker, plan Starter (about $7 a month, always on; the free plan sleeps, which breaks chat and background sweeps), region Oregon, the same as the Supabase project (neither Render nor Supabase can change a region later). Until `staging-beta` is merged, pick the branch `staging-beta` in the Blueprint screen and edit `branch:` in `render.yaml` to match (it is `main`). After the merge it stays `main` and **every merge to `main` redeploys**.
 3. Render asks for the values left empty in the blueprint. `deploy/staging/api.env.example` is the list with a comment on each. Paste:
    - `DATABASE_URL` and `DATABASE_LISTEN_URL`: the session pooler string with the user `api_service.<ref>` and `API_SERVICE_PASSWORD`, port 5432 (the same string twice);
    - `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`;
@@ -131,6 +131,17 @@ Another read-only look: `pnpm exec supabase config diff`. It does not compare th
 4. Open `https://<name>.onrender.com/healthz`. It answers `{"ok":true,"db":"ok"}`. Open `https://<name>.onrender.com/.well-known/apple-app-site-association`: it shows your team id and `com.sideline360.app.beta`.
 
 The Blueprint sets `NODE_ENV=production` and `DEPLOY_ENV=staging`. That is the closest to real: every production rule stays on (https links, no HS256 secret, Stripe required, `LINKS_FORM=https`) except two, which `DEPLOY_ENV=staging` changes: fake push is allowed and no Expo token is needed (no push on this Apple account), and **Stripe test keys are required** instead of live keys (so staging cannot move real money). See `apps/api/src/config.ts` and `apps/api/test/unit/config-staging.test.ts`.
+
+### Moving the API to Oregon
+
+Render can't change a service's region, so `render.yaml` names a new service, `sideline360-staging-api-west`. The database stays where it is; no data moves. All steps are **[you]** unless marked.
+
+1. Merge the change to `render.yaml`. The Blueprint sync creates the new service (about $7 a month). It does not delete the old one, which keeps running for installed builds but may no longer be redeployed.
+2. On the new service, fill in the environment values. Copy them from the Ohio service, except `LINKS_HOST` and `STRIPE_RETURN_BASE_URL`, which take the new address (step 5.3 above).
+3. Open `https://<new address>/healthz` and `https://<new address>/.well-known/apple-app-site-association`, as in step 5.4.
+4. In the Stripe sandbox, change the address of both webhook endpoints (step 6). If you make new endpoints instead, put their signing secrets in the new service.
+5. **[agent ok]** On EAS, `preview` environment, update `EXPO_PUBLIC_API_BASE_URL` and `EXPO_PUBLIC_LINKS_HOST` (step 8), then make and submit a new TestFlight build: the address is built into the app.
+6. When both testers have the new build and it works, delete the Ohio service in the Render dashboard. Then update "Where it stands" with the new address and remove this section.
 
 ## 6. Stripe webhooks
 
