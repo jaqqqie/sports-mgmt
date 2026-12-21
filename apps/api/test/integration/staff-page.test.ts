@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { World } from "./_harness.js";
 import { K2N, officeWorld, REGISTRAR_DESCRIPTION, TREASURER_DESCRIPTION } from "./_office.js";
 import {
-  addCoAdminWithMfa,
+  addCoAdmin,
   assignStaff,
   coachUser,
   createSeason,
@@ -213,7 +213,7 @@ describe("[US4-1, US4-2] the spec's example world", () => {
     const marcus = await w.signIn("sp-marcus", {
       profile: { firstName: "Marcus", lastName: "Reyes", phone: "+15125550163" },
     });
-    await addCoAdminWithMfa(sw.admin, o, marcus);
+    await addCoAdmin(sw.admin, o, marcus);
     await assignStaff(sw.admin, o, sw.seasonId, t("6th Navy"), marcus.userId, "head");
     const ashleyUser = await w.signIn("sp-ashley");
     const invite = await inviteCoach(sw.admin, o, t(T34W), ashleyUser, {
@@ -284,7 +284,6 @@ describe("[US4-1, US4-2] the spec's example world", () => {
       "staff.read",
       "staff.manage",
       "activity.read",
-      "admin_mfa.manage",
       "own_teams.read",
       "registrations.read",
       "registrations.manage",
@@ -415,7 +414,6 @@ describe("[US3, FR-010, FR-006] office staff on the Staff page", () => {
       label: "Registrar",
       pluralLabel: "Registrars",
       description: REGISTRAR_DESCRIPTION,
-      needsMfa: true,
       scope: "org",
       invitable: true,
       isAdmin: false,
@@ -427,7 +425,6 @@ describe("[US3, FR-010, FR-006] office staff on the Staff page", () => {
       label: "Treasurer",
       pluralLabel: "Treasurers",
       description: TREASURER_DESCRIPTION,
-      needsMfa: true,
       scope: "org",
       invitable: true,
       isAdmin: false,

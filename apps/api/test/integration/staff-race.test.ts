@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import type { TeamStaffEntry } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { World } from "./_harness.js";
-import { addCoAdminWithMfa, coachUser, staffWorld, teamStaffOf, teamStaffUrl } from "./_util.js";
+import { addCoAdmin, coachUser, staffWorld, teamStaffOf, teamStaffUrl } from "./_util.js";
 import { createWorld } from "./setup.js";
 
 let w: World;
@@ -33,7 +33,7 @@ describe("[SC-007] 20 rounds, two admins, one head slot", () => {
     const o = sw.org.orgId;
     const dana = sw.admin;
     const marcus = await w.signIn("race-marcus");
-    await addCoAdminWithMfa(dana, o, marcus);
+    await addCoAdmin(dana, o, marcus);
     const t1 = sw.team["3rd–4th Navy"] as string;
     const t2 = sw.team["3rd–4th Gold"] as string;
     const h = await coachUser(w, dana, sw, t1, "head", "race-h");

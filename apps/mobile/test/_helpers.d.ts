@@ -29,7 +29,6 @@ import type { ReactElement } from "react";
 import type { TestInstance } from "test-renderer";
 import type { AdminWorld } from "./fake-api/admin";
 import type { FamilyWorld } from "./fake-api/family-events";
-import type { MfaWorld } from "./fake-api/mfa";
 
 export type Scheme = "light" | "dark";
 /** phone = 390 pt wide (iPhone 15); ipad = 820 pt wide (centred one column, `layout.maxContentWidth`). */
@@ -77,8 +76,6 @@ export interface FakeWorld {
   acceptChildId?: string;
   /** 002: orgs the caller administers, org activity and admin-invite lookups (`fake-api/admin.ts`). */
   admin?: AdminWorld;
-  /** 002: the caller's MFA state (`fake-api/mfa.ts`). */
-  mfa?: MfaWorld;
   /** 006: role definitions (`GET /v1/roles`; retired ones included). Absent: none. (`fake-api/staff.ts`) */
   roles?: RoleDefinition[];
   /** 006: the caller's own teams and each team's coach view (`GET /v1/teams`, `GET /v1/teams/{id}`; `fake-api/coach.ts`). */

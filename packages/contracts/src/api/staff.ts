@@ -14,6 +14,7 @@ export const PERMISSION_KEYS = [
   "staff.read",
   "staff.manage",
   "activity.read",
+  // 026: retired with the second sign-in step; the database enum keeps the label, no role holds it.
   "admin_mfa.manage",
   "own_teams.read",
   "league.read",
@@ -50,7 +51,6 @@ export const RoleDefinition = z.object({
   label: z.string(),
   pluralLabel: z.string(),
   description: z.string(),
-  needsMfa: z.boolean(),
   scope: RoleScope,
   invitable: z.boolean(),
   /** Holds `staff.manage` (research R4). */
@@ -165,8 +165,6 @@ export const StaffMember = z.object({
       membershipId: Uuid,
       roleKey: z.string(),
       since: IsoDateTime,
-      /** 007: null unless the role needs MFA and the caller holds admin_mfa.manage in the org. */
-      secondStep: z.enum(["set_up", "not_set_up"]).nullable(),
     }),
   ),
   /** Non-archived seasons where they have an active assignment. */
@@ -176,8 +174,6 @@ export const StaffMember = z.object({
     removeFromStaff: z.boolean(),
     /** 007: staff.manage && at least two non-admin memberships: each role card shows Remove as <role>. */
     removeRole: z.boolean(),
-    /** 007: admin_mfa.manage && not me && some membership's secondStep === "set_up". */
-    resetSecondStep: z.boolean(),
   }),
 });
 export type StaffMember = z.infer<typeof StaffMember>;

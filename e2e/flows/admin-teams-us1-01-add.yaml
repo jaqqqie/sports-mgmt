@@ -5,8 +5,8 @@ tags: [teams]
 # Covers: [US1-1..3] the season page shows each division's team count and the total line; a division row opens the division page (heading, range and
 #   weight, season and "as of", the Teams card with "No teams yet"); Add a team adds "3rd–4th Silver" and "3rd–4th Navy" and the page lists them in name
 #   order; the season page counts them; the Activity card records each add. SC-001 (add a team) and SC-003 (counts on the season page) are timed in the recorded pass.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Fall 2027 (harness) has the four HCYFL divisions and no teams.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

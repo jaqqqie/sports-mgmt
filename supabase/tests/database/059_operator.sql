@@ -4,7 +4,7 @@
 -- `sm_operator to postgres with set true`), so the tests switch to the role with SET ROLE: tests.act_as('sm_operator').
 -- World: Chargers {hal, ida} + lee pending + mia awaiting, Mustangs {dana, jon}, Rams {ida}; kim removed from Chargers.
 begin;
-select plan(123);
+select plan(114);
 
 select tests.seed_world_or_diag();
 
@@ -22,7 +22,6 @@ select is(tests.err_as(p.persona, c.sql), '42501', format('[FR-003] %s cannot ex
     ('revoke_admin_invite', 'select ops.revoke_admin_invite(gen_random_uuid())'),
     ('remove_admin',        'select ops.remove_admin(gen_random_uuid())'),
     ('restore_admin',       'select ops.restore_admin(gen_random_uuid())'),
-    ('reset_mfa',           'select * from ops.reset_mfa(gen_random_uuid())'),
     ('find_adult',          'select * from ops.find_adult(''x@y.z'')'),
     ('list_orgs',           'select * from ops.list_orgs()'),
     ('org_overview',        'select * from ops.org_overview(gen_random_uuid())')
@@ -31,7 +30,7 @@ select is(tests.err_as(p.persona, c.sql), '42501', format('[FR-003] %s cannot ex
 select is(tests.err_as('sm_operator', $$select app.create_admin_invite(tests.org_id('Rams'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), '42501',
   '[FR-003, data-model 002 §1] the operator role cannot call app.* commands (no usage on app)');
 select is(tests.err_as('sm_operator', $$select count(*) from app.organization$$) || '/' || tests.err_as('sm_operator', $$select count(*) from audit.entry$$)
-          || '/' || tests.err_as('sm_operator', $$select authz.mfa_fresh()$$), '42501/42501/42501',
+          || '/' || tests.err_as('sm_operator', $$select authz.my_admin_area_org_ids()$$), '42501/42501/42501',
   '[FR-003, Principle I] ... nor read a table or an authz function: the operator reaches data only through ops.*');
 select is(tests.err_as('sm_operator', $$delete from app.membership$$) || '/' || tests.err_as('sm_operator', $$update audit.entry set action = 'x'$$), '42501/42501',
   '[Principle IV] ... nor write a table or touch the audit trail directly');
@@ -53,11 +52,10 @@ select is(tests.qrows_as('sm_operator', $$select (adult_id = tests.uid('hal'))::
 select is(tests.qrows_as('sm_operator', $$select first_name from ops.find_adult('  HAL@PGTAP.EXAMPLE.TEST ')$$), 'Hal', '[FR-004] ... case-insensitively (the email is lower-cased)');
 select is(tests.qrows_as('sm_operator', $$select first_name from ops.find_adult('hal@')$$), '<none>', '[FR-004] ... but only an exact match: a part of an address finds nobody');
 select is(tests.qrows_as('sm_operator', $$select first_name from ops.find_adult('nobody@pgtap.example.test')$$), '<none>', '[FR-004] an unknown email finds nobody');
-select is(tests.q($$select pg_get_function_result('ops.org_overview(uuid)'::regprocedure)$$), 'TABLE(kind text, id uuid, name text, status text, since timestamp with time zone, mfa text)',
-  '[FR-004] org_overview: kind, id, name, status, since and the second-step state');
-select is(tests.qrows_as('sm_operator', $$select name || ':' || status || ':' || coalesce(mfa, '-') from ops.org_overview(tests.org_id('Chargers'))
-                                          where kind ilike '%admin%' and kind not ilike '%invite%' and status = 'active'$$) ~ 'Hal Hill:active:[^,]*passkey.*Ida Ito:active:[^,]*totp', true,
-  '[FR-004] the overview lists the active admins with their second step (hal: passkey, ida: authenticator app)');
+select is(tests.q($$select pg_get_function_result('ops.org_overview(uuid)'::regprocedure)$$), 'TABLE(kind text, id uuid, name text, status text, since timestamp with time zone)',
+  '[FR-004] org_overview: kind, id, name, status and since');
+select is(tests.qrows_as('sm_operator', $$select name from ops.org_overview(tests.org_id('Chargers')) where kind ilike '%admin%' and kind not ilike '%invite%' and status = 'active'$$),
+  tests.srt('Hal Hill', 'Ida Ito'), '[FR-004] the overview lists the active admins by name');
 select is(tests.qrows_as('sm_operator', $$select name || ':' || status from ops.org_overview(tests.org_id('Chargers')) where kind ilike '%invite%'$$),
   tests.srt('lee:pending', 'mia:pending'), '[FR-004] ... and the open invites by the invitee''s name and status');
 
@@ -146,7 +144,7 @@ select is(tests.q($$select count(*) from app.membership where adult_id = tests.u
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_admin_notices()$$),
   tests.srt('kim:admin_restored:subject', 'hal:admin_restored:admin', 'ida:admin_restored:admin'), '[FR-004, FR-019] kim and the admins are told');
 select is(tests.qrows_as('kim', $$select name from app.organization$$), 'Chargers',
-  '[FR-004] kim, who kept her passkey and a fresh check, reads Chargers again at once');
+  '[FR-004] kim reads Chargers again at once');
 select is(tests.err_as('sm_operator', $$select ops.restore_admin(tests.membership_id('kim', 'Chargers'))$$) in ('SM001', 'SM007', 'SM009', 'SM015'), true,
   '[FR-004] restoring a membership that is active: refused');
 select is(tests.err_as('sm_operator', $$select ops.restore_admin(tests.membership_id('kim', 'Chargers', 'removed'))$$) in ('SM001', 'SM007', 'SM009', 'SM015'), true,
@@ -154,18 +152,6 @@ select is(tests.err_as('sm_operator', $$select ops.restore_admin(tests.membershi
 select is(tests.err_as('sm_operator', $$select ops.restore_admin(gen_random_uuid())$$), 'SM001', '[FR-004] a membership that does not exist: SM001');
 select is(tests.err_as('ida', $$select app.leave_org(tests.org_id('Chargers'))$$), 'none', 'fixture step: ida leaves Chargers (three admins: hal, ida, kim)');
 select is(tests.err_as('sm_operator', $$select ops.restore_admin(tests.membership_id('ida', 'Chargers', 'left'))$$), 'none', '[FR-004] a departed (left) admin is restored too');
-
-select tests.mark();
-select is(tests.qrows_as('sm_operator', $$select (x = tests.uid('ida:factor'))::text from ops.reset_mfa(tests.uid('ida')) x$$), 'true',
-  '[FR-004, FR-010] ops.reset_mfa returns the gotrue factor id for the CLI to delete');
-select is(tests.q($$select status::text || '/' || removed_reason::text || '/' || removed_by_kind::text || '/' || (removed_by_adult_id is null)::text from app.mfa_factor where adult_id = tests.uid('ida')$$),
-  'removed/operator_reset/operator/true', '[FR-004] the factor is removed by the operator');
-select is(tests.q_as('ida', $$select authz.mfa_fresh()$$), 'false', '[FR-010] at once: ida is no longer fresh');
-select is(tests.qrows($$select recipient || ':' || kind || ':' || audience || ':' || (params ->> 'method') from tests.new_admin_notices()$$),
-  tests.srt('ida:admin_mfa_reset:subject:operator', 'hal:admin_mfa_reset:admin:operator', 'kim:admin_mfa_reset:admin:operator'),
-  '[FR-004, FR-019] ida and every other admin of her organizations (hal and kim in Chargers; no one else in Rams) are told, method operator');
-select is(tests.err_as('sm_operator', $$select count(*) from ops.reset_mfa(gen_random_uuid())$$) in ('SM001', 'none'), true,
-  '[FR-004] an adult that does not exist: refused or an empty result, never a stray factor deleted');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 6. Everything the operator did is audited as the operator (details in 041)

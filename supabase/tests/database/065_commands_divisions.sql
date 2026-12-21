@@ -4,7 +4,7 @@
 -- Also asserts what the spec ALLOWS is accepted: overlapping divisions (3rd-4th and 4th-5th in one season; Edge Cases).
 -- The world is built HERE: league "League 065" with Eagles 065 {pia, rex} and Owls 065 {quin}, plus zed (no role); names outside
 -- the data-model §9 seed, so this file passes before and after tests.seed_seasons() exists.
--- The order of refusals (§6.2): SM001/SM016 -> SM023 -> SM022 (update/remove) -> SM026 -> SM009 -> SM025 (add: 30 first) -> SM024 -> write.
+-- The order of refusals (§6.2): SM001 -> SM023 -> SM022 (update/remove) -> SM026 -> SM009 -> SM025 (add: 30 first) -> SM024 -> write.
 begin;
 select plan(133);
 
@@ -28,14 +28,8 @@ begin
   perform ops.create_org(v_l, 'Eagles 065');
   perform ops.create_org(v_l, 'Owls 065');
   perform tests.add_first_admin('Eagles 065', 'pia');
-  perform tests.enroll_mfa('pia');
-  perform tests.pass_mfa('pia');
   perform tests.add_admin('Eagles 065', 'pia', 'rex');
-  perform tests.enroll_mfa('rex');
-  perform tests.pass_mfa('rex');
   perform tests.add_first_admin('Owls 065', 'quin');
-  perform tests.enroll_mfa('quin');
-  perform tests.pass_mfa('quin');
   perform tests.become_owner();
 end $f$;
 
@@ -87,7 +81,7 @@ create function tests.row_of(p_div text) returns text language sql as $f$
                            from app.division where id = %s$q$, tests.u_(p_div)))
 $f$;
 
-select is(tests.err($$select tests.w065()$$), 'none', 'fixture: Eagles 065 {pia, rex} and Owls 065 {quin} in one league, zed with no role; every admin has a fresh MFA check');
+select is(tests.err($$select tests.w065()$$), 'none', 'fixture: Eagles 065 {pia, rex} and Owls 065 {quin} in one league, zed with no role');
 select tests.become_owner();
 select is(tests.err_as('pia', tests.cs('sa', 'Div Season A')), 'none', 'fixture: season Div Season A (Eagles)');
 select is(tests.err_as('pia', tests.cs('sb', 'Div Season B')), 'none', 'fixture: season Div Season B (Eagles)');

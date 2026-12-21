@@ -11,7 +11,7 @@ written first by a separate agent, a security review and the full check. Everyth
 fast lane (`/leanflow:quick`).
 
 - **Who can read or change whose data:** row-level security policies, the `authz` functions, roles
-  and permissions, guardianship, invites, sign-in and MFA (I, V).
+  and permissions, guardianship, invites, sign-in (I, V).
 - **Children's personal and sensitive data:** new personal fields, documents, retention, anything
   shown to coaches or volunteers (II, III, XII).
 - **Money:** fees, charges, refunds, Stripe (VIII).
@@ -156,8 +156,6 @@ fast lane (`/leanflow:quick`).
 - **Secrets:** API keys, service-role keys and provider credentials MUST come from the
   environment or a secret store. They MUST NOT be committed or shipped in the mobile app bundle,
   and MUST NOT appear in logs or errors. The mobile app holds only public keys.
-- **Admin authentication:** org admin and treasurer roles MUST use multi-factor authentication
-  that works entirely on a phone, including recovery after a lost phone.
 - **Offline sideline work:** features used at fields (rosters, play counts, weigh-ins, emergency
   contacts) MUST keep working without a connection and sync without losing or duplicating events.
 - **Law follows the user:** Texas law (including the app-store age-signal rules under SB 2420 and
@@ -198,4 +196,4 @@ fast lane (`/leanflow:quick`).
 - Legal questions (COPPA operator status, money transmission, fee pass-through, retention
   periods) are settled by counsel. Where counsel's answer changes a principle, it is amended.
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-12-20
+**Version**: 2.1.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-12-20 (2.1.0: the admin multi-factor constraint removed, owner-approved; specs/026-no-second-sign-in, ADR 0026)

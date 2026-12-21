@@ -9,15 +9,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect } from "vitest";
 import type { Actor, World } from "./_harness.js";
-import {
-  createLeague,
-  createOrg,
-  enrollMfa,
-  type MfaSetup,
-  newInviteToken,
-  type Org,
-  tokenHashHex,
-} from "./_util.js";
+import { createLeague, createOrg, newInviteToken, type Org, tokenHashHex } from "./_util.js";
 import { readStackEnv } from "./setup.js";
 
 const letters = (n: number) =>
@@ -40,7 +32,7 @@ export async function operatorLeagueInvite(
   return { inviteId: (rows[0] as { id: string }).id, token };
 }
 
-/** Operator invite, then accepted by `actor` through the API (state `admin`). No second step yet. */
+/** Operator invite, then accepted by `actor` through the API (state `admin`). */
 export async function makeLeagueAdmin(
   w: World,
   actor: Actor,
@@ -57,15 +49,14 @@ export async function makeLeagueAdmin(
   return inv.inviteId;
 }
 
-/** A league admin who also sets up the second sign-in step (passkey by default). */
+/** A league admin (accepted league invite; nothing else to set up, 026). */
 export async function setUpLeagueAdmin(
   w: World,
   actor: Actor,
   leagueId: string,
   name?: string,
-): Promise<MfaSetup> {
+): Promise<void> {
   await makeLeagueAdmin(w, actor, leagueId, name);
-  return enrollMfa(actor);
 }
 
 export interface LeagueWorld {

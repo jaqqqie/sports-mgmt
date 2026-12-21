@@ -11,7 +11,6 @@ import {
   LeagueActivityResponse,
   LeagueDetail,
   LeaguesResponse,
-  MfaStatus,
   RolesResponse,
 } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -29,17 +28,13 @@ import {
   UUID_RE,
 } from "./_league-util.js";
 import {
-  ageMfaCheck,
   createLeague,
   createOrg,
-  enrollMfa,
   expectError,
-  mustPassMfaCheck,
   newInviteToken,
   parsed,
   setUpFirstAdmin,
   tokenHashHex,
-  wrongMfaAnswer,
 } from "./_util.js";
 import { createWorld } from "./setup.js";
 
@@ -66,23 +61,22 @@ const lookup = async (a: Actor, token: string) =>
   parsed(await a.post("/v1/admin-invites/lookup", { token }), 200, AdminInviteLookupResponse);
 const me = async (a: Actor) =>
   (await a.get("/v1/me")).body as { admin: { orgCount: number; leagueCount: number } };
-const mfaStatus = async (a: Actor) => parsed(await a.get("/v1/mfa"), 200, MfaStatus);
 const rand = () => Math.random().toString(36).slice(2, 8);
 const newPerson = (tag: string) => w.signIn(`${tag}-${rand()}`);
 
-/** A world plus a league admin of HCYFL with the second step set up, named like the spec's Carla. */
+/** A world plus a league admin of HCYFL, named like the spec's Carla. */
 async function hcWithAdmin(tag: string) {
   const lw = await leagueWorld(w);
   const carla = await newPerson(`${tag}-carla`);
-  const mfa = await setUpLeagueAdmin(w, carla, lw.hc.id);
-  return { lw, carla, mfa };
+  await setUpLeagueAdmin(w, carla, lw.hc.id);
+  return { lw, carla };
 }
 
 // ===================================================================================================================
 // US1
 // ===================================================================================================================
 describe("[US1, SC-001] from `league:invite-admin` to the league page", () => {
-  it("one CLI command, one link, then on the phone only Accept and the second-step setup; no other step", async () => {
+  it("one CLI command, one link, then on the phone only Accept; no other step", async () => {
     const lw = await leagueWorld(w);
     const carla = await newPerson("sc1-carla");
 
@@ -108,12 +102,8 @@ describe("[US1, SC-001] from `league:invite-admin` to the league page", () => {
       state: "admin",
     });
     writes.push("accept");
-    // Accepted: the Admin tab shows (leagueCount), and the gate asks for the second step before anything is read.
+    // Accepted: the Admin tab shows (leagueCount) and the league opens at once.
     expect(await me(carla)).toMatchObject({ admin: { orgCount: 0, leagueCount: 1 } });
-    expectError(await carla.get("/v1/admin/leagues"), 403, "mfa_required");
-    expect((await mfaStatus(carla)).adminLeagueCount).toBe(1);
-    await enrollMfa(carla);
-    writes.push("second step");
 
     // The league page: the leagues list names exactly one league, and its detail opens at once.
     const list = await leagues(carla);
@@ -121,8 +111,8 @@ describe("[US1, SC-001] from `league:invite-admin` to the league page", () => {
     const page = await detail(carla, (list.leagues[0] as { id: string }).id);
     expect(page.id).toBe(lw.hc.id);
     expect(page.name).toBe(lw.hc.name);
-    // Spec SC-001: invite command, one link, then sign-in, Accept, second-step setup; nothing else.
-    expect(writes).toEqual(["accept", "second step"]);
+    // Spec SC-001: invite command, one link, then sign-in and Accept; nothing else.
+    expect(writes).toEqual(["accept"]);
   });
 
   it("CLI output is exactly four lines: invite id, expiry, link, the one-time notice; the contact is not printed", async () => {
@@ -216,7 +206,7 @@ describe("[US1, SC-001] from `league:invite-admin` to the league page", () => {
     expect(r.out + r.err).not.toContain("+14155550142");
   });
 
-  it("[US1-AS2, FR-005] the link looks up as valid_league: the operator invited, the league, the role and its second step", async () => {
+  it("[US1-AS2, FR-005] the link looks up as valid_league: the operator invited, the league and the role", async () => {
     const lw = await leagueWorld(w);
     const carla = await newPerson("lookup-carla");
     const { inviteId, token } = await operatorLeagueInvite(w, lw.hc.id, {
@@ -229,7 +219,7 @@ describe("[US1, SC-001] from `league:invite-admin` to the league page", () => {
       inviteId,
       inviter: { kind: "operator" },
       leagueName: lw.hc.name,
-      role: { label: "League admin", needsMfa: true },
+      role: { label: "League admin" },
     });
     expect((looked as { role: { description: string } }).role.description).not.toBe("");
     // lookup decides nothing: the person is still no admin
@@ -237,7 +227,7 @@ describe("[US1, SC-001] from `league:invite-admin` to the league page", () => {
   });
 
   it("[US1-AS3, SC-003] accepting makes her a league admin at once with one audit entry and one activity line", async () => {
-    const { lw, carla } = await hcWithAdmin("acc-ref"); // a reader who already holds MFA
+    const { lw, carla } = await hcWithAdmin("acc-ref"); // a reader who is already an admin
     const joiner = await newPerson("acc-joiner");
     const { token } = await operatorLeagueInvite(w, lw.hc.id, {
       email: joiner.email,
@@ -302,11 +292,10 @@ describe("[US1, SC-001] from `league:invite-admin` to the league page", () => {
     });
     expect(page.openInvites[0]?.createdAt).toMatch(ISO);
     expect(page.openInvites[0]?.expiresAt).toMatch(ISO);
-    // The five newest lines: league.created and four org.created plus three Carla events exist, so it is cut at five.
+    // The five newest lines: league.created and four org.created plus two Carla events exist, so it is cut at five.
     expect(page.activity).toHaveLength(5);
-    expect(page.activity.slice(0, 4).map((i) => i.action)).toEqual([
+    expect(page.activity.slice(0, 3).map((i) => i.action)).toEqual([
       "league_invite.created", // Glenn's invite, just made
-      "admin.mfa_enrolled",
       "league_invite.accepted",
       "league_invite.created", // Carla's
     ]);
@@ -356,31 +345,21 @@ describe("[US1, SC-001] from `league:invite-admin` to the league page", () => {
 // Endpoints: shapes, ordering, 404 before 403
 // ===================================================================================================================
 describe("GET /v1/admin/leagues [contracts/api.md]", () => {
-  it("is {leagues: []} for someone who holds no league-area permission, even without a fresh check", async () => {
+  it("is {leagues: []} for someone who holds no league-area permission", async () => {
     const nobody = await newPerson("nobody");
     expect((await nobody.get("/v1/admin/leagues")).body).toEqual({ leagues: [] });
     const orgAdmin = await newPerson("orgadmin");
     const org = await createOrg(w);
     await setUpFirstAdmin(w, orgAdmin, org.orgId);
-    await ageMfaCheck(w, orgAdmin, "8 days");
     expect((await orgAdmin.get("/v1/admin/leagues")).body).toEqual({ leagues: [] });
-  });
-
-  it("is 403 mfa_required when I hold a league role but the check isn't fresh, and reveals nothing", async () => {
-    const { lw, carla } = await hcWithAdmin("stale-list");
-    await ageMfaCheck(w, carla, "8 days");
-    const res = await carla.get("/v1/admin/leagues");
-    expectError(res, 403, "mfa_required");
-    expect(JSON.stringify(res.body)).not.toContain(lw.hc.name);
   });
 });
 
-describe("GET /v1/admin/leagues/{id} and /activity: 404 hidden before 403 mfa_required", () => {
-  it("held but not fresh: 403 mfa_required on both; not held (other league, an org id, a standalone id, an unknown id): 404 not_found", async () => {
+describe("GET /v1/admin/leagues/{id} and /activity: held opens, not held is 404", () => {
+  it("held: 200 on both; not held (other league, an org id, a standalone id, an unknown id): 404 not_found", async () => {
     const { lw, carla } = await hcWithAdmin("order");
-    await ageMfaCheck(w, carla, "8 days");
     for (const suffix of ["", "/activity"]) {
-      expectError(await carla.get(`/v1/admin/leagues/${lw.hc.id}${suffix}`), 403, "mfa_required");
+      expect((await carla.get(`/v1/admin/leagues/${lw.hc.id}${suffix}`)).status).toBe(200);
       for (const notMine of [
         lw.ct.id,
         lw.chargers.orgId, // an org id, not a league
@@ -411,21 +390,21 @@ describe("GET /v1/admin/leagues/{id}/activity [FR-012, data-model §4]", () => {
     const all = await activity(carla, lw.hc.id, { limit: 50 });
     expect(all.nextCursor).toBeNull();
     const actions = all.items.map((i) => i.action);
-    // newest first: revoked, Glenn's created, Carla's mfa, accepted, Carla's created, then the setup (4 orgs, the league)
+    // newest first: revoked, Glenn's created, accepted, Carla's created, then the setup (4 orgs, the league)
     expect(actions.slice(0, 5)).toEqual([
       "league_invite.revoked",
       "league_invite.created",
-      "admin.mfa_enrolled",
       "league_invite.accepted",
       "league_invite.created",
+      "org.created",
     ]);
     expect(actions.filter((a) => a === "org.created")).toHaveLength(4);
     expect(actions.filter((a) => a === "league.created")).toHaveLength(1);
-    expect(actions).toHaveLength(10);
+    expect(actions).toHaveLength(9);
     const times = all.items.map((i) => Date.parse(i.at));
     expect([...times].sort((a, b) => b - a)).toEqual(times);
 
-    const [revoked, created, enrolled, accepted] = all.items;
+    const [revoked, created, accepted] = all.items;
     expect(revoked).toMatchObject({
       actor: OPERATOR,
       subject: { name: "Glenn Hartley" },
@@ -435,11 +414,6 @@ describe("GET /v1/admin/leagues/{id}/activity [FR-012, data-model §4]", () => {
       method: null,
     });
     expect(created).toMatchObject({ actor: OPERATOR, subject: { name: "Glenn Hartley" } });
-    expect(enrolled).toMatchObject({
-      actor: { kind: "adult", name: fullName(carla), isMe: true },
-      method: "passkey",
-      role: null,
-    });
     expect(accepted).toMatchObject({
       actor: { kind: "adult", name: fullName(carla), isMe: true },
       subject: { name: fullName(carla) },
@@ -617,59 +591,23 @@ describe("league invite lookup, accept and decline states [FR-005, FR-006, US1-A
 });
 
 // ===================================================================================================================
-// me, MFA, roles
+// me and roles
 // ===================================================================================================================
-describe("me.admin.leagueCount and the second step for a league-only admin [FR-007, FR-008]", () => {
-  it("leagueCount counts leagues where I hold a league-area permission, without the second step; orgCount is unchanged", async () => {
+describe("me.admin.leagueCount for a league-only admin [FR-007]", () => {
+  it("leagueCount counts leagues where I hold a league-area permission; orgCount is unchanged", async () => {
     const lw = await leagueWorld(w);
     const dana = await newPerson("dana");
     await setUpFirstAdmin(w, dana, lw.chargers.orgId);
     expect(await me(dana)).toMatchObject({ admin: { orgCount: 1, leagueCount: 0 } });
     await makeLeagueAdmin(w, dana, lw.hc.id);
     expect(await me(dana)).toMatchObject({ admin: { orgCount: 1, leagueCount: 1 } });
-    await ageMfaCheck(w, dana, "8 days"); // not fresh: the tab still shows
-    expect(await me(dana)).toMatchObject({ admin: { orgCount: 1, leagueCount: 1 } });
   });
 
-  it("a league-only admin can enrol: MfaStatus carries adminLeagueCount 1 and adminOrgCount 0, and enrolment succeeds", async () => {
-    const lw = await leagueWorld(w);
-    const carla = await newPerson("enrol-carla");
-    await makeLeagueAdmin(w, carla, lw.hc.id);
-    const before = await mfaStatus(carla);
-    expect(before).toMatchObject({ adminOrgCount: 0, adminLeagueCount: 1, factor: null });
-    await enrollMfa(carla); // asserts 200 on enroll and verify
-    const after = await mfaStatus(carla);
-    expect(after).toMatchObject({ adminLeagueCount: 1, check: { fresh: true } });
-    expect(after.factor).not.toBeNull();
-  });
-
-  it("someone who is no admin of anything is still refused (not_admin) and has adminLeagueCount 0", async () => {
-    const nobody = await newPerson("not-admin");
-    expect(await mfaStatus(nobody)).toMatchObject({ adminOrgCount: 0, adminLeagueCount: 0 });
-    expectError(await nobody.post("/v1/mfa/enroll", { kind: "passkey" }), 403, "not_admin");
-  });
-
-  it("an org-only admin has adminLeagueCount 0; one factor serves a dual-role admin (both counts 1)", async () => {
-    const lw = await leagueWorld(w);
-    const dana = await newPerson("dual-mfa");
-    const mfa = await setUpFirstAdmin(w, dana, lw.chargers.orgId);
-    expect(await mfaStatus(dana)).toMatchObject({ adminOrgCount: 1, adminLeagueCount: 0 });
-    await makeLeagueAdmin(w, dana, lw.hc.id);
-    const status = await mfaStatus(dana);
-    expect(status).toMatchObject({ adminOrgCount: 1, adminLeagueCount: 1 });
-    expect(status.factor?.kind).toBe(mfa.kind); // no second factor was asked for (FR-008)
-    expect((await detail(dana, lw.hc.id)).id).toBe(lw.hc.id); // the same check opens the league
-  });
-
-  it("[US2-AS3] a dual-role person passes one second step, then reads the league and her org in the same session", async () => {
+  it("[US2-AS3] a dual-role person reads the league and her org in the same session, with nothing else to do", async () => {
     const lw = await leagueWorld(w);
     const dana = await newPerson("dual-one-check");
-    const mfa = await setUpFirstAdmin(w, dana, lw.chargers.orgId);
+    await setUpFirstAdmin(w, dana, lw.chargers.orgId);
     await makeLeagueAdmin(w, dana, lw.hc.id);
-    await ageMfaCheck(w, dana, "8 days"); // the check is stale for both
-    expectError(await dana.get(`/v1/admin/leagues/${lw.hc.id}`), 403, "mfa_required");
-    expectError(await dana.get(`/v1/admin/orgs/${lw.chargers.orgId}`), 403, "mfa_required");
-    await mustPassMfaCheck(dana, mfa); // one answer
     expect((await dana.get(`/v1/admin/leagues/${lw.hc.id}`)).status).toBe(200);
     expect((await dana.get(`/v1/admin/orgs/${lw.chargers.orgId}`)).status).toBe(200);
   });
@@ -691,52 +629,6 @@ describe("GET /v1/roles omits league roles [contracts/api.md, R5]", () => {
         expect(r.invitable && (r.scope as string) === "league").toBe(false);
       }
     }
-  });
-});
-
-// ===================================================================================================================
-// FR-013, FR-012: second-step events of a league-only admin show in the league's activity
-// ===================================================================================================================
-describe("second-step lockout and operator reset of a league admin [FR-012, FR-013, edge cases]", () => {
-  it("five wrong tries lock her out and the league's activity says so; the operator's reset is a line too", async () => {
-    const lw = await leagueWorld(w);
-    const carla = await newPerson("lock-carla");
-    const glenn = await newPerson("lock-glenn");
-    await setUpLeagueAdmin(w, carla, lw.hc.id);
-    await setUpLeagueAdmin(w, glenn, lw.hc.id); // the reader, with his own fresh check
-    for (let i = 0; i < 5; i++) await wrongMfaAnswer(carla);
-    let items = (await activity(glenn, lw.hc.id, { limit: 50 })).items;
-    expect(items[0]).toMatchObject({
-      action: "admin.mfa_locked_out",
-      actor: { kind: "adult", name: fullName(carla), isMe: false },
-    });
-    expect(await leagueAuditCount(w, lw.hc.id, "admin.mfa_locked_out")).toBe(1);
-
-    const reset = await cli(["mfa:reset", "--adult", carla.userId, "--identity-checked"]);
-    expect(reset.code, reset.err).toBe(0);
-    items = (await activity(glenn, lw.hc.id, { limit: 50 })).items;
-    expect(items[0]).toMatchObject({
-      action: "admin.mfa_reset",
-      actor: OPERATOR,
-      subject: { name: fullName(carla) },
-      method: "operator",
-    });
-    expect(await leagueAuditCount(w, lw.hc.id, "admin.mfa_reset")).toBe(1);
-    // the reset removed her factor and did not remove her role
-    // (the reset signs every phone of hers out, as for an org admin: she signs in again first)
-    expect((await mfaStatus(await w.secondSession(carla))).adminLeagueCount).toBe(1);
-    expect((await detail(glenn, lw.hc.id)).admins.map((a) => a.firstName).sort()).toEqual(
-      [carla.firstName, glenn.firstName].sort(),
-    );
-  });
-
-  it("the set-up of the second step is a league activity line only for the person's leagues", async () => {
-    const { lw, carla } = await hcWithAdmin("enrol-line");
-    const other = await hcWithAdmin("enrol-other"); // another league world
-    const mine = (await activity(carla, lw.hc.id, { limit: 50 })).items;
-    expect(mine.filter((i) => i.action === "admin.mfa_enrolled")).toHaveLength(1);
-    const theirs = (await activity(other.carla, other.lw.hc.id, { limit: 50 })).items;
-    expect(theirs.filter((i) => i.action === "admin.mfa_enrolled")).toHaveLength(1);
   });
 });
 
@@ -845,12 +737,12 @@ describe("league:invite-admin refusals [US3-AS2, US3-AS3, FR-002]", () => {
 });
 
 describe("league:show [US3-AS1, FR-004]", () => {
-  it("prints the league, each admin (name, since, second step), each open invite and each member; no contact", async () => {
+  it("prints the league, each admin (name, since), each open invite and each member; no contact", async () => {
     const lw = await leagueWorld(w);
     const carla = await newPerson("show-carla");
     const luis = await newPerson("show-luis");
-    const mfaCarla = await setUpLeagueAdmin(w, carla, lw.hc.id);
-    await makeLeagueAdmin(w, luis, lw.hc.id); // no second step yet
+    await setUpLeagueAdmin(w, carla, lw.hc.id);
+    await makeLeagueAdmin(w, luis, lw.hc.id);
     const glennEmail = `glenn-${rand()}@example.test`;
     const glenn = await operatorLeagueInvite(w, lw.hc.id, {
       email: glennEmail,
@@ -866,16 +758,14 @@ describe("league:show [US3-AS1, FR-004]", () => {
     expect(r.code, r.err).toBe(0);
     expect(r.lines[0]).toBe(`league ${lw.hc.id}  ${lw.hc.name}`);
     const rest = r.lines.slice(1);
-    const adminLine = (a: Actor, factor: string) =>
-      new RegExp(
-        `^admin  ${UUID_RE.source}  ${fullName(a)}  since \\d{4}-\\d{2}-\\d{2}T[^ ]+  second step: ${factor}$`,
-      );
+    const adminLine = (a: Actor) =>
+      new RegExp(`^admin  ${UUID_RE.source}  ${fullName(a)}  since \\d{4}-\\d{2}-\\d{2}T[^ ]+$`);
     const admins = rest.filter((l) => l.startsWith("admin  "));
     expect(admins).toHaveLength(2);
     const carlaLine = admins.find((l) => l.includes(fullName(carla)));
     const luisLine = admins.find((l) => l.includes(fullName(luis)));
-    expect(carlaLine).toMatch(adminLine(carla, mfaCarla.kind));
-    expect(luisLine).toMatch(adminLine(luis, "none"));
+    expect(carlaLine).toMatch(adminLine(carla));
+    expect(luisLine).toMatch(adminLine(luis));
     const invitesOut = rest.filter((l) => l.startsWith("invite  "));
     expect(invitesOut).toHaveLength(1);
     expect(invitesOut[0]).toMatch(

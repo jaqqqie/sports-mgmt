@@ -11,7 +11,6 @@ import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { AlertText, LoadError, retryTransient } from "@/features/common/errors";
 import { useOriginBack } from "@/features/notices/useOriginBack";
 import { Button, Card, ConfirmDialog, Heading, makeStyles, Screen, Text } from "@/ui";
-import { ChatMfaNeeded } from "./ChatMfaNeeded";
 import { chatApi } from "./chatApi";
 import { chatErrorMessage } from "./errors";
 import { REMOVE, REPORT_PAGE, ROOM } from "./wording";
@@ -43,7 +42,6 @@ export function ReportPage({ orgId, reportId }: { orgId: string; reportId: strin
     enabled: orgId !== "" && reportId !== "",
     retry: retryTransient,
   });
-  const mfaNeeded = isApiError(q.error, "mfa_required");
   const gone = isApiError(q.error) && (q.error.status === 404 || q.error.status === 410);
   const headingRef = useRef<ComponentRef<typeof Heading>>(null);
   const openHolder = useRef<unknown>(null);
@@ -101,10 +99,7 @@ export function ReportPage({ orgId, reportId }: { orgId: string; reportId: strin
       <Heading ref={headingRef} testID="report-page-heading">
         {REPORT_PAGE.heading}
       </Heading>
-      {q.isError && !gone && !mfaNeeded ? (
-        <LoadError error={q.error} onRetry={() => void q.refetch()} />
-      ) : null}
-      {mfaNeeded ? <ChatMfaNeeded /> : null}
+      {q.isError && !gone ? <LoadError error={q.error} onRetry={() => void q.refetch()} /> : null}
       {gone ? (
         <Text tone="muted" testID="report-page-notice">
           {REPORT_PAGE.notAvailable}

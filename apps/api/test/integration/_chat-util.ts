@@ -17,7 +17,7 @@ import type { Actor, ApiResponse, World } from "./_harness.js";
 import { fullName } from "./_league-util.js";
 import { coachOf, D34, enrol, GOLD, NAVY, putOn, WHITE } from "./_roster-util.js";
 import { adminScope, type ScheduleWorld, scheduleWorld } from "./_schedule-util.js";
-import { addCoAdminWithMfa, addTeam, assignStaff, parsed, teamIdOf } from "./_util.js";
+import { addCoAdmin, addTeam, assignStaff, parsed, teamIdOf } from "./_util.js";
 
 export { type IsolationWorld, isolationWorld, MUST_TEAM, WIM_TEAM } from "./_schedule-util.js";
 export { D34, fullName, GOLD, NAVY, WHITE };
@@ -28,7 +28,7 @@ export const SIXTH = "6th Navy";
 export interface ChatWorld extends ScheduleWorld {
   hal: Actor;
   marcus: Actor;
-  /** an org admin (MFA-checked) who is also head coach of `SIXTH`, not a member of Navy */
+  /** an org admin who is also head coach of `SIXTH`, not a member of Navy */
   ida: Actor;
   luis: Actor;
   kendra: Actor;
@@ -68,9 +68,9 @@ export async function chatWorld(w: World, tag: string): Promise<ChatWorld> {
   const person = (label: string, firstName: string, lastName: string, phone: string) =>
     w.signIn(`${tag}-${label}`, { profile: { firstName, lastName, phone } });
   const marcus = await person("marcus", "Marcus", "Reyes", "+15125550177");
-  await addCoAdminWithMfa(sw.admin, sw.org.orgId, marcus);
+  await addCoAdmin(sw.admin, sw.org.orgId, marcus);
   const ida = await person("ida", "Ida", "Lund", "+15125550178");
-  await addCoAdminWithMfa(sw.admin, sw.org.orgId, ida);
+  await addCoAdmin(sw.admin, sw.org.orgId, ida);
   await assignStaff(
     sw.admin,
     sw.org.orgId,
@@ -251,7 +251,7 @@ export function markersIn(body: unknown): string[] {
 }
 
 /**
- * A refusal that proves something: `res` is the answer under test (404 `not_found` by default; 410 `gone`, 403 `mfa_required`), `control` the
+ * A refusal that proves something: `res` is the answer under test (404 `not_found` by default; 410 `gone`), `control` the
  * answer of someone allowed on the same endpoint and the same data. The control must be a success that shows at least one post, person or
  * room, so an unbuilt route (which already answers 404) cannot satisfy a negative case alone, and nothing the control shows may be in the
  * refusal.
@@ -259,7 +259,7 @@ export function markersIn(body: unknown): string[] {
 export function expectHidden(
   res: ApiResponse,
   control: ApiResponse,
-  status: 404 | 410 | 403 = 404,
+  status: 404 | 410 = 404,
 ): void {
   expect([200, 201], `positive control: ${JSON.stringify(control.body)}`).toContain(control.status);
   const seen = markersIn(control.body);
@@ -268,7 +268,7 @@ export function expectHidden(
     "the positive control shows at least one post, person or text",
   ).toBeGreaterThanOrEqual(1);
   expect(res.status, JSON.stringify(res.body)).toBe(status);
-  const code = status === 404 ? "not_found" : status === 410 ? "gone" : "mfa_required";
+  const code = status === 404 ? "not_found" : "gone";
   expect(errorOf(res).code).toBe(code);
   const text = JSON.stringify(res.body);
   for (const m of seen) expect(text).not.toContain(m);
@@ -309,8 +309,8 @@ export async function pushConsent(
 }
 export const staffV3 = (a: Actor, granted = true) =>
   pushConsent(a, "staff_notices", "push.staff_notices.v3", granted);
-export const adminV2 = (a: Actor, granted = true) =>
-  pushConsent(a, "admin_notices", "push.admin_notices.v2", granted);
+export const adminV3 = (a: Actor, granted = true) =>
+  pushConsent(a, "admin_notices", "push.admin_notices.v3", granted);
 
 /**
  * A consent row on an OLD wording version, inserted through SQL: `app.record_consent_for` still accepts it, the API's `RecordConsentRequest`

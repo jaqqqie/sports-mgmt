@@ -42,3 +42,4 @@ repeat can be recognised. The full old text is in git history
 - 2026-12-13 · 023 · Only one of six failing flows was caused by the feature; the rest failed without it too.
 - 2026-12-14 · 013 · A provider spike waited on keys that never came; the feature was built against the fake.
 - 2026-12-20 · 025 · A password-takeover path was missed by hand testing and found by the security review.
+- 2026-12-20 (026): `integ-wiring.test.ts` stubbed vitest output with `\x1b` through `/bin/sh printf %b`; dash (Linux) doesn't expand `\x`, so the quick check was red on Linux only. Octal `\033` works in both shells.

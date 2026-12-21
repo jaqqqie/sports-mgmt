@@ -16,7 +16,7 @@ const payment = (orgId: string, seasonId: string, registrationId: string) =>
   `${season(orgId, seasonId)}/payments/${enc(registrationId)}`;
 
 /**
- * The 013 admin endpoints (contracts/api.md §1.2). A 404 means the fees permission is gone, a 403 `mfa_required` the gate,
+ * The 013 admin endpoints (contracts/api.md §1.2). A 404 means the fees permission is gone,
  * a 410 the season is gone. Money is integer cents.
  */
 export const feesApi = {

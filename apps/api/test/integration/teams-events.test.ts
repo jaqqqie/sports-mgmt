@@ -6,7 +6,7 @@
  * Table-driven over the five events (rename, move and both as separate rows) plus the copy. Tests-first: the team routes
  * and migrations 30-34 do not exist yet.
  *
- * Scene (per event, so counts are isolated): an org with two MFA-checked admins, the actor `a` and the reader `b`, both with
+ * Scene (per event, so counts are isolated): an org with two admins, the actor `a` and the reader `b`, both with
  * a push-registered phone and the admin-notices consent, so a stray notice or push would show. The activity is read as `b`
  * (the actor's full name appears; as `a` it reads "You"). The expected sentences are spelled out from the contract table
  * and also rendered by `orgActivitySentence` from the item the API returned, so item shape and wording cannot drift apart.
@@ -15,7 +15,7 @@ import { orgActivitySentence } from "@sm/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
-  addCoAdminWithMfa,
+  addCoAdmin,
   addDivision,
   addHcyflDivisions,
   addTeam,
@@ -49,7 +49,7 @@ interface Scene {
 async function scene(tag: string): Promise<Scene> {
   const { org, admin: a } = await newAdminOrg(w, `ev5-a-${tag}`);
   const b = await w.signIn(`ev5-b-${tag}`);
-  await addCoAdminWithMfa(a, org.orgId, b);
+  await addCoAdmin(a, org.orgId, b);
   await registerAdminPhone(a);
   await registerAdminPhone(b);
   return { orgId: org.orgId, a, b };

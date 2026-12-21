@@ -4,7 +4,7 @@ tags: [admin]
 ---
 # Covers: edge case "Invitee is already an admin of that org": the accept screen says so and the invite closes without
 #   changes.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, MFA) is its first admin; Hal (EMAIL, Hal Admin) is a co-admin
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its first admin; Hal (EMAIL, Hal Admin) is a co-admin
 # already; Ida then made a second invite to Hal's address. INVITE_URL = that invite's link in the custom scheme.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

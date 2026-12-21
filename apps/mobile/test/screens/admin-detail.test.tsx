@@ -11,7 +11,7 @@ import { queryKeys } from "@/api/keys";
 import Detail from "@/app/(tabs)/admin/[orgId]/admins/[membershipId]";
 import { getGoneNotice, setGoneNotice } from "@/features/admin/goneNotice";
 import { allText, itIsAccessible, newApi, press } from "../_support";
-import { AID, adminWorld, aliceRow, chargers, halRow } from "../admin-fixtures";
+import { AID, adminWorld, aliceRow, chargers } from "../admin-fixtures";
 import { renderApp } from "../render";
 
 const api = (org = chargers()) => newApi(adminWorld([org]));
@@ -25,51 +25,16 @@ const openMe = (a = api(), extra: Record<string, unknown> = {}) =>
   });
 
 describe("[FR-027] another admin", () => {
-  it("focuses the admin's name heading and shows the second-step state", async () => {
+  it("focuses the admin's name heading", async () => {
     const r = await openHal();
     expect(r.focus.testID()).toBe("admin-detail-name");
     expect(JSON.stringify(r.byTestId("admin-detail-name").children)).toContain("Hal Okafor");
-    expect(JSON.stringify(r.byTestId("admin-detail-second-step").children)).toMatch(/set up/i);
   });
 
-  it("offers Reset and Remove, and no Leave", async () => {
+  it("offers Remove, and no Leave", async () => {
     const r = await openHal();
-    expect(r.queryByTestId("admin-detail-reset")).not.toBeNull();
     expect(r.queryByTestId("admin-detail-remove")).not.toBeNull();
     expect(r.queryByTestId("admin-detail-leave")).toBeNull();
-  });
-
-  it("no Reset when the admin has not set up the second step", async () => {
-    const org = chargers({
-      admins: [aliceRow, { ...halRow, secondStep: "not_set_up" }],
-    });
-    const r = await openHal(api(org));
-    expect(JSON.stringify(r.byTestId("admin-detail-second-step").children)).toMatch(/not set up/i);
-    expect(r.queryByTestId("admin-detail-reset")).toBeNull();
-  });
-});
-
-describe("[US3-3] reset the second step", () => {
-  it("asks first, explains what happens, then resets and returns to the org page", async () => {
-    const a = api();
-    const r = await openHal(a);
-    await press(r, "admin-detail-reset");
-    expect(a.callsTo("POST", /reset-mfa$/)).toEqual([]);
-    expect(allText(r)).toMatch(/Hal/);
-    await press(r, "admin-detail-reset-confirm");
-    expect(
-      a.callsTo("POST", `/v1/admin/orgs/${AID.org1}/admins/${AID.mHal}/reset-mfa`).length,
-    ).toBe(1);
-    expect(r.router.wentBack()).toBe(true);
-  });
-
-  it("cancel does nothing", async () => {
-    const a = api();
-    const r = await openHal(a);
-    await press(r, "admin-detail-reset");
-    await press(r, "admin-detail-reset-cancel");
-    expect(a.callsTo("POST", /reset-mfa$/)).toEqual([]);
-    expect(r.queryByTestId("admin-detail-reset-dialog")).toBeNull();
   });
 });
 

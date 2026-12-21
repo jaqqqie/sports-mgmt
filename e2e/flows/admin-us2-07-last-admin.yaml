@@ -4,7 +4,7 @@ tags: [admin]
 ---
 # Covers: [US2-7] an org with one admin: Leave is refused ("An organization needs at least one admin. Ask the Sports app
 #   team for help.") and nothing changes.
-# RUNNER: seed: league HCYFL, org Chargers; Hal (EMAIL, Hal Admin) is its only admin, no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Hal (EMAIL, Hal Admin) is its only admin.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
     file: _lib/start-signed-in.yaml
@@ -17,7 +17,7 @@ tags: [admin]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

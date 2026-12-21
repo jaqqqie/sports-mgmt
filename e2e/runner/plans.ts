@@ -48,7 +48,7 @@ export interface State {
   bob: Persona;
   child: { id: string };
   invite: { inviteId: string; url: string };
-  // 002 (org admin with MFA)
+  // 002 (org admin)
   orgId: string;
   hal: Persona;
   ida: Persona;

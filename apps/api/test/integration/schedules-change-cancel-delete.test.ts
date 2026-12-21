@@ -44,7 +44,7 @@ import {
   teamSchedule,
   WHITE,
 } from "./_schedule-util.js";
-import { addCoAdminWithMfa, assignStaff, shiftIso } from "./_util.js";
+import { addCoAdmin, assignStaff, shiftIso } from "./_util.js";
 import { createWorld } from "./setup.js";
 
 let w: World;
@@ -75,7 +75,7 @@ beforeAll(async () => {
   admin2 = await w.signIn("scd-admin2", {
     profile: { firstName: "Marcus", lastName: "Reyes", phone: "+15125550178" },
   });
-  await addCoAdminWithMfa(sw.admin, sw.org.orgId, admin2);
+  await addCoAdmin(sw.admin, sw.org.orgId, admin2);
 }, 240_000);
 
 describe("[US3-2, FR-006] change", () => {

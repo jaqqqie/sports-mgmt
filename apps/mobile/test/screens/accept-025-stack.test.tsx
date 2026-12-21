@@ -96,7 +96,7 @@ const coAdmin = {
 } as const;
 const coach = {
   ...coAdmin,
-  role: { key: "coach", label: "Coach", needsMfa: false, isAdmin: false },
+  role: { key: "coach", label: "Coach", isAdmin: false },
   team: { name: "3rd–4th White", seasonName: "Fall 2027", positionLabel: "Head coach" },
 } as const;
 const staff = (over: Partial<Extract<AdminInviteAcceptResponse, { state: "staff" }>> = {}) =>
@@ -192,7 +192,7 @@ describe("[contracts §9.3] org and league accept land in Manage", () => {
       inviteId: AID.invite2,
       inviter: { kind: "operator" },
       leagueName: "HCYFL",
-      role: { label: "League admin", description: "Runs the league", needsMfa: true },
+      role: { label: "League admin", description: "Runs the league" },
     };
     const r = await renderApp(<AcceptAdminInvite />, {
       api: leagueApi({ me: carlaMe(0, 0) }, { lookups: { [LEAGUE_TOKEN]: league as never } }),

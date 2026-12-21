@@ -31,7 +31,7 @@ import { teamStaff } from "./staff.js";
 
 /**
  * Seasons and divisions (004, contracts/api.md). Reads are plain SELECTs under RLS (a season is visible only to the
- * org's MFA-fresh admins); writes go through the `app.*` commands, which repeat the gate and every rule.
+ * org's admins); writes go through the `app.*` commands, which repeat the gate and every rule.
  * Dates travel as `YYYY-MM-DD` text (cast in SQL) so no time zone ever touches them (ADR 0013).
  */
 

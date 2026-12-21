@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
   ADMIN_WORDING,
-  addCoAdminWithMfa,
+  addCoAdmin,
   createOrg,
   expectError,
   GUARDIAN_WORDING,
@@ -48,7 +48,7 @@ async function pair(tag: string) {
   const other = await w.signIn(`cons-o-${tag}`);
   const target = await w.signIn(`cons-t-${tag}`);
   await setUpFirstAdmin(w, other, org.orgId);
-  await addCoAdminWithMfa(other, org.orgId, target);
+  await addCoAdmin(other, org.orgId, target);
   const child = await w.createChild(target, { firstName: "Consentkid" });
   const guardian2 = await w.signIn(`cons-g-${tag}`);
   await w.addGuardian(child.id, target, guardian2, "father");

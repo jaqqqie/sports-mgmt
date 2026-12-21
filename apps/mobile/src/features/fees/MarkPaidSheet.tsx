@@ -14,7 +14,7 @@ type Method = "cash" | "cheque";
 /**
  * Mark as paid (A4; US1 AS17): Cash or Cheque (nothing chosen yet, so a cheque is never recorded as cash by default) and an optional
  * note (trimmed; empty is sent as null). Focus starts on the heading. `409 fee_already_paid` / `fee_already_marked` / `season_archived`
- * and `410 gone` mean the page is stale: `onStale` closes the sheet and refetches. Anything else (403 mfa_required, 404) is `onFailure`.
+ * and `410 gone` mean the page is stale: `onStale` closes the sheet and refetches. Anything else (404) is `onFailure`.
  */
 export function MarkPaidSheet({
   orgId,

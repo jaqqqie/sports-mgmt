@@ -29,7 +29,6 @@ export function role(
   return {
     pluralLabel: `${over.label}s`,
     description: "",
-    needsMfa: false,
     scope: "team",
     invitable: true,
     isAdmin: false,

@@ -8,13 +8,7 @@
 import { posix } from "node:path";
 
 /** Importers the API, its integration tests and the database tooling install from. */
-export const SERVER_IMPORTERS = [
-  ".",
-  "apps/api",
-  "packages/contracts",
-  "packages/domain",
-  "packages/test-authenticator",
-];
+export const SERVER_IMPORTERS = [".", "apps/api", "packages/contracts", "packages/domain"];
 
 interface Doc {
   /** Top-level sections other than importers/packages/snapshots, as text. */

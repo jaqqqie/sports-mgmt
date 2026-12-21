@@ -144,11 +144,7 @@ export async function createWorld(
     DATABASE_URL: apiDbUrl.toString(),
     SUPABASE_URL: stack.apiUrl,
     SUPABASE_SECRET_KEY: stack.secretKey,
-    // 002 (contracts/api.md "Configuration"): the API talks to gotrue MFA with the caller's bearer + this key.
     SUPABASE_PUBLISHABLE_KEY: stack.publishableKey,
-    WEBAUTHN_RP_ID: "links.example.invalid",
-    WEBAUTHN_RP_ORIGINS: "https://links.example.invalid",
-    MFA_TOTP_ISSUER: "Sports app",
     LINKS_HOST: "links.example.invalid",
     APP_SCHEME: "sportsmgmt",
     APP_DISPLAY_NAME: "Sports",
@@ -181,23 +177,9 @@ export async function createWorld(
     secretKey: config.supabaseSecretKey,
   });
   const deletedAuthUserIds: string[] = [];
-  const deletedFactorIds: string[] = [];
   let failNextDelete = false;
-  let failNextFactorDelete = false;
-  // 002 (plan: `admin/auth-admin.ts` gains listFactors and deleteFactor(userId, factorId)).
-  const realFactors = realAdmin as typeof realAdmin & {
-    deleteFactor(userId: string, factorId: string): Promise<void>;
-  };
   const authAdmin = {
     ...realAdmin,
-    async deleteFactor(userId: string, factorId: string): Promise<void> {
-      if (failNextFactorDelete) {
-        failNextFactorDelete = false;
-        throw new Error("injected auth admin factor failure");
-      }
-      await realFactors.deleteFactor(userId, factorId);
-      deletedFactorIds.push(factorId);
-    },
     async deleteUser(userId: string): Promise<void> {
       if (failNextDelete) {
         failNextDelete = false;
@@ -441,10 +423,6 @@ export async function createWorld(
     deletedAuthUserIds,
     failNextAuthDelete: () => {
       failNextDelete = true;
-    },
-    deletedFactorIds,
-    failNextFactorDelete: () => {
-      failNextFactorDelete = true;
     },
 
     async close() {

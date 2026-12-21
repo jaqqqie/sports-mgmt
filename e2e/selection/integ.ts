@@ -34,10 +34,9 @@ const ROOT_BUILD = new Set([
   "scripts/verify",
 ]);
 /**
- * Files that can change how every integration test runs or signs in, or what picks the tests (D2): the test
- * authenticator the suite signs in with, the workspace layout, and this selection code itself. Run everything.
+ * Files that can change how every integration test runs or signs in, or what picks the tests (D2): the workspace layout, and this selection code itself. Run everything.
  */
-const RUN_ALL = /^(packages\/test-authenticator\/|pnpm-workspace\.yaml$|e2e\/selection\/)/;
+const RUN_ALL = /^(pnpm-workspace\.yaml$|e2e\/selection\/)/;
 /** Files that can change what the server or database does. */
 function reachesServer(p: string): boolean {
   if (p.startsWith("apps/api/test/unit/") || p.startsWith("supabase/tests/")) return false;

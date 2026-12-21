@@ -5,7 +5,7 @@ tags: [fees, registration]
 # Covers: [US1-AS12] Leo's row reads Paid, "Paid $150 on <date>"; [US1-AS13] after the runner refunds 5000 cents through the fake (a signed charge.refunded through the real webhook path) the row still reads Paid and says
 #   "Refunded $50 of $150"; after the rest is refunded it reads Refunded and "Boerne Youth Chargers refunded $150 on <date>", with no Pay button. The page is closed and opened again each time (rows refetch on focus).
 #   Dashboard refunds from a real charge are the stage-6 live smoke test.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; "Fall 2027" with a $150 fee and the org connected to the fake Stripe. Priya Ortega (EMAIL, phone) registered Leo (LEO_REG) and
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) first admin; "Fall 2027" with a $150 fee and the org connected to the fake Stripe. Priya Ortega (EMAIL, phone) registered Leo (LEO_REG) and
 #   paid by card (a succeeded card payment of 15000 cents, no refund). Sam Ortega and Sofia are harness side only.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

@@ -6,8 +6,8 @@ tags: [seasons]
 #   no divisions; four grade divisions and one age division are added and listed in grade order with their wording; the org page then
 #   lists the season with "5 divisions" and the Activity card records the changes. SC-002 (two taps from the org page to a season) is
 #   timed in the recorded pass.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # The season's dates are relative to the org's today (start about 20 days on, end 90 days later); the runner puts their calendar-day labels in START_LABEL and END_LABEL.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -21,7 +21,7 @@ tags: [seasons]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

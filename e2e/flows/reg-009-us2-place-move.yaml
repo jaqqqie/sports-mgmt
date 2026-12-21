@@ -6,7 +6,7 @@ tags: [registration]
 #   first, then every division in order; "Leo Ortega · Grade 3" in 3rd–4th; [US2-AS3] Mia's registration: birth date and age on the as-of date, "Grade 7 (from the guardian)",
 #   "The guardian asked Boerne Youth Chargers to choose.", "No division takes Grade 7.", both guardians' phone and email; [US2-AS4] Place in 6th: Mia moves to 6th;
 #   [US2-AS5] Move to division: Leo to 5th, then "Leo Ortega · Grade 3 · Outside range" in 5th.
-# RUNNER: seed: org Chargers (league HCYFL); Ida (harness, second step set up) first admin; Hal (EMAIL, Hal Admin) co-admin with no second step. "Fall 2027" (start in 60 days, four grade divisions) with
+# RUNNER: seed: org Chargers (league HCYFL); Ida (harness) first admin; Hal (EMAIL, Hal Admin) co-admin. "Fall 2027" (start in 60 days, four grade divisions) with
 # registration opened by Ida; Priya (harness) registered Leo (3rd, 3rd–4th), Sofia (5th, 5th) and Rosa Castillo (harness) registered Mia (grade 7, no division). D5, D6 = the 5th and 6th divisions' ids.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

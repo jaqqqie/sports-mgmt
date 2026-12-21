@@ -2,9 +2,9 @@ appId: com.example.sportsmgmt.e2e
 name: "[US1-8, US1-9] an admin who is also a guardian uses Kids, Activity and Account without a check; a non-admin has no Admin tab"
 tags: [admin]
 ---
-# Covers: [US1-8] Kids, Activity, Account (and a child) work for an admin without any MFA screen; [US1-9] an adult who
+# Covers: [US1-8] Kids, Activity, Account (and a child) work for an admin without any extra screen; [US1-9] an adult who
 #   is not an admin of any organization has no Admin tab.
-# RUNNER: seed: league HCYFL, org Chargers; Hal (EMAIL, Hal Admin) is its first admin with no second step, and is
+# RUNNER: seed: league HCYFL, org Chargers; Hal (EMAIL, Hal Admin) is its first admin, and is
 # a guardian of child Sam Rivera. Olga (EMAIL2, Olga Plain) is an adult with a profile and no role.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -45,10 +45,6 @@ tags: [admin]
     visible:
       id: account-name
     timeout: 10000
-- assertNotVisible:
-    id: mfa-setup-heading
-- assertNotVisible:
-    id: mfa-check-heading
 - runFlow:
     file: _lib/sign-out.yaml
 # RUNNER: session link for $EMAIL2 -> SESSION_LINK

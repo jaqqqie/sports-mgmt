@@ -9,7 +9,7 @@
 --   Rams (O3):     Fall 2027 Cheer (Mini)                                                                               = 1 season, 1 division
 --   hal (O1) 3/4; ida (O1 + O3) 4/5; dana (O2) 1/1; everyone else 0/0.
 begin;
-select plan(106);
+select plan(103);
 
 select tests.seed_world_or_diag();
 
@@ -66,7 +66,7 @@ select is(tests.q_as('dana', $$select count(*) from app.division$$) || '/' || te
   '[SC-003, Principle V] dana, who is also a guardian (child C3), reads one division (8U) and none of Chargers'': being a guardian adds nothing');
 select is(tests.q_as(p.who, $$select (select count(*) from app.season) || '/' || (select count(*) from app.division)$$), '0/0',
   format('[SC-003, FR-011, Principle V] %s reads no season and no division', p.who))
-  from unnest(array['hal_stale', 'hal_nocheck', 'jon', 'kim', 'lee', 'mia', 'olga', 'alice', 'bob', 'gus', 'evan', 'fay', 'nina', 'alice_revoked']) as p(who);
+  from unnest(array['kim', 'lee', 'mia', 'olga', 'alice', 'bob', 'gus', 'evan', 'fay', 'nina', 'alice_revoked']) as p(who);
 
 -- the roles that are not signed-in adults (the existence guard keeps a missing table from passing as "denied")
 select is(tests.q($$select count(*) from pg_class where relnamespace = 'app'::regnamespace and relname = $$ || quote_literal(t.tbl)) || '/' || tests.err_as(t.who, 'select count(*) from app.' || t.tbl), '1/42501',
@@ -152,8 +152,8 @@ select is(tests.q_as('ida', $$select count(*) from audit.entry where season_id =
   '[SC-003, 006 §11] ida reads the 5 entries of Rams'' season (season.created, division.added, team.added, and ray''s two staff entries: invite, joined) and none of Mustangs''');
 select is(tests.q_as('dana', $$select count(*) from audit.entry where season_id in (tests.season_id('Chargers', 'Fall 2026'), tests.season_id('Chargers', 'Fall 2027'), tests.season_id('Chargers', 'Spring 2027 Flag'))$$), '0',
   '[SC-003, Principle V] dana, an admin of Mustangs and a guardian, reads no audit entry of Chargers'' seasons');
-select is(tests.q_as('hal_stale', $$select count(*) from audit.entry where season_id is not null$$) || '/' || tests.q_as('alice', $$select count(*) from audit.entry where season_id is not null$$), '0/0',
-  '[SC-003, FR-011] without a fresh check, or as a guardian, no season entry is readable');
+select is(tests.q_as('kim', $$select count(*) from audit.entry where season_id is not null$$) || '/' || tests.q_as('alice', $$select count(*) from audit.entry where season_id is not null$$), '0/0',
+  '[SC-003, FR-011] as a removed admin, or as a guardian, no season entry is readable');
 
 select * from finish();
 rollback;

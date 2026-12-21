@@ -21,7 +21,6 @@ import { installFeesAdmin } from "./fees-admin";
 import { installFeesGuardian } from "./fees-guardian";
 import { installInvites } from "./invites";
 import { installLeagues } from "./leagues";
-import { emptyMfaWorld, installMfa } from "./mfa";
 import { installNeedsYou } from "./needs-you";
 import { installNotices } from "./notices";
 import { installPush } from "./push";
@@ -42,7 +41,6 @@ const AREAS: Array<(t: RouteTable) => void> = [
   installFeesGuardian,
   installInvites,
   installLeagues,
-  installMfa,
   installNeedsYou,
   installNotices,
   installPush,
@@ -76,7 +74,6 @@ export function createFakeApi(): FakeApiImpl {
     notices: [] as NoticeItem[],
     lookups: {},
     admin: emptyAdminWorld(),
-    mfa: emptyMfaWorld(),
   };
   const calls: FakeCall[] = [];
   const failures: Array<{

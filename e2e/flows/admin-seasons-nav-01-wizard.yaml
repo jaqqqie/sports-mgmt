@@ -5,8 +5,8 @@ tags: [seasons, navigation]
 # Covers: navigation contract: step 2's Back returns to step 1 with the entries kept; Cancel on step 1 with something typed asks "Discard
 #   this season?" (Keep editing stays, Discard returns to the org page at the Seasons card, nothing saved); tapping the Admin tab
 #   with an unsaved form leaves without the dialog and lands on the Admin root.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # No seasons yet (so step 2 offers Start empty only). START_LABEL/END_LABEL: days for the new season.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -20,7 +20,7 @@ tags: [seasons, navigation]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

@@ -1,17 +1,14 @@
 /**
  * 020 [US1 AS-3] To do on the Manage root (`ToDo`, rows from `todoRows`): built only from today's reads (`OrgDetail`, `StaffPage`,
- * `SeasonDetail` of current and upcoming seasons), read only while the check is fresh. Rows: "<Season>: <N> sign-ups with no team"
+ * `SeasonDetail` of current and upcoming seasons). Rows: "<Season>: <N> sign-ups with no team"
  * (Registrations page), "<N> staff invites
  * not answered yet" (Staff page); heading "To do · <rows>"; absent when there is nothing; permissions (Edge "Permissions"); the
  * org name as the second line when several orgs; a failed read shows the error box with Try again (Edge "Failed reads").
  */
 import { describe, expect, it } from "@jest/globals";
 import type { OrgDetail, SeasonDetail, SeasonRegistration, StaffInviteRow } from "@sm/contracts";
-import { useQuery } from "@tanstack/react-query";
 import { waitFor } from "@testing-library/react-native";
-import { queryKeys } from "@/api/keys";
 import Manage from "@/app/(tabs)/admin/index";
-import { mfaApi } from "@/mfa/client";
 import { allText, newApi, press, textOf } from "../_support";
 import {
   ADMIN_PERMISSIONS,
@@ -21,19 +18,9 @@ import {
   colts,
   pendingInvite,
 } from "../admin-fixtures";
-import { mfaStatus } from "../fake-api/mfa";
 import { renderApp } from "../render";
 import { DID, division, ORG1, ORG2, SEASONS, SID, season, TODAY } from "../seasons-support";
 import { staffPerson } from "../staff-support";
-
-const fresh = {
-  mfa: {
-    status: mfaStatus({ factor: "passkey", fresh: true }),
-    validCode: "123456",
-    rejectPasskey: false,
-    failures: 0,
-  },
-};
 
 const registration = (needsDivisionCount: number): SeasonRegistration => ({
   state: "open",
@@ -112,23 +99,12 @@ function world(
         },
       },
     } as never),
-    ...fresh,
   };
 }
 
-function Gate() {
-  useQuery({ queryKey: queryKeys.mfa, queryFn: mfaApi.status });
-  return null;
-}
 const open = async (w = world()) => {
   const api = newApi(w as never);
-  const r = await renderApp(
-    <>
-      <Gate />
-      <Manage />
-    </>,
-    { api },
-  );
+  const r = await renderApp(<Manage />, { api });
   await waitFor(() => expect(r.queryByTestId("manage-orgs")).not.toBeNull());
   await r.settle();
   return r;
@@ -223,13 +199,7 @@ describe("[US1 AS-3] To do", () => {
       { status: 500, code: "internal" },
       2,
     );
-    const r = await renderApp(
-      <>
-        <Gate />
-        <Manage />
-      </>,
-      { api },
-    );
+    const r = await renderApp(<Manage />, { api });
     await waitFor(() => expect(r.queryByTestId("banner-retry")).not.toBeNull());
     expect(r.queryByTestId("manage-todo")).not.toBeNull();
     await press(r, "banner-retry");

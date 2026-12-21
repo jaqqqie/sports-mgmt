@@ -1,6 +1,6 @@
 -- 105_commands_fees.sql  (013 T012, tests-first; FR-004, FR-005, FR-007, FR-009, FR-012, FR-014, FR-018, AS-5, AS-6, AS-11, AS-16, AS-17, AS-21, AS-23, Principle IV; data-model 013 §3.2, §7 row 105; "Changed after approval" 3, 7, 9 (M11); M1, M2, M5, M11)
 -- Each command's refusals in data-model §3.2's order, what it writes and audits, and that a refusal writes nothing:
---   permission (SM001 not held / SM016 held without a fresh check) -> season or registration in the org (SM001 / SM023) -> ended registration (SM023) -> archived season (SM026)
+--   permission (SM001 not held) -> season or registration in the org (SM001 / SM023) -> ended registration (SM023) -> archived season (SM026)
 --   -> amount range (SM009, detail amountCents) -> version (SM022) -> state (SM054 paid, SM055 no fee, SM056 cards unavailable).
 --   set_season_fee: insert, update, no-op, clear, version rules.   record_org_stripe_account: first connect, live statuses kept, a closed account replaced (M11), one account one org.
 --   begin_card_payment: guardian only, new / replay, refusals, writes nothing (AS-23: a second guardian's own attempt).   record_card_payment: M1's refusals.
@@ -9,7 +9,7 @@
 -- World: tests.seed_all_013() (the 012 world + the fee world; R8 = C4's Chargers registration exists from the 010 world on and is unpaid; R2 is on team Navy, paid by card).
 -- SM057 (fee_already_marked) is not reachable through mark_fee_paid: a standing mark makes the state Paid, so SM054 answers first (data-model §3.2's order); the unique index is proved in 103.
 begin;
-select plan(219);
+select plan(211);
 
 select tests.seed_all_013();
 
@@ -69,10 +69,10 @@ select is(tests.fee_state(tests.fee_reg('R2')) || '/' || tests.fee_state(tests.f
   'premise: R2 paid by card, R3 and R8 unpaid, R5 paid by a mark');
 
 -- ---------------------------------------------------------------------------------------------------------
--- 1. Permission: every fee command refuses everyone but a fresh admin of the org, and writes nothing (SC-004, FR-014, AS-19, AS-21)
+-- 1. Permission: every fee command refuses everyone but an admin of the org, and writes nothing (SC-004, FR-014, AS-19, AS-21)
 -- ---------------------------------------------------------------------------------------------------------
--- SM001 = the permission is not held (existence not revealed); SM016 = held, but no fresh second-step check
-select is(tests.ref105(p.who, c.sql), p.expect, '[FR-014, AS-19, AS-21] ' || c.label || ' as ' || p.who || ' refused: ' || p.expect)  /* n=52 */
+-- SM001 = the permission is not held (existence not revealed)
+select is(tests.ref105(p.who, c.sql), p.expect, '[FR-014, AS-19, AS-21] ' || c.label || ' as ' || p.who || ' refused: ' || p.expect)  /* n=44 */
   from (values
     ('set_season_fee',            tests.fee_sql_set('Chargers', '1', '12000')),
     ('record_org_stripe_account', tests.fee_sql_connect('Chargers', 'acct_zzz1')),
@@ -81,14 +81,14 @@ select is(tests.ref105(p.who, c.sql), p.expect, '[FR-014, AS-19, AS-21] ' || c.l
   ) c(label, sql)
   cross join (values
     ('luis', 'SM001/0'), ('kendra', 'SM001/0'), ('priya', 'SM001/0'), ('olga', 'SM001/0'), ('alice', 'SM001/0'), ('bob', 'SM001/0'), ('dana', 'SM001/0'),
-    ('pia', 'SM001/0'), ('carla', 'SM001/0'), ('kim', 'SM001/0'), ('gus', 'SM001/0'), ('hal_stale', 'SM016/0'), ('hal_nocheck', 'SM016/0')
+    ('pia', 'SM001/0'), ('carla', 'SM001/0'), ('kim', 'SM001/0'), ('gus', 'SM001/0')
   ) p(who, expect);
-select is(tests.rb('select tests.pass_mfa(''tom'')', $c$tests.ref105('tom', tests.fee_sql_set('Chargers', '1', '12000'))$c$), 'SM001/0',
-  '[FR-014, Assumptions] the treasurer, even after a fresh check, holds no fee permission: set_season_fee SM001');
-select is(tests.rb('select tests.pass_mfa(''tom'')', $c$tests.ref105('tom', tests.fee_sql_mark('Chargers', tests.fee_reg('R3')))$c$), 'SM001/0', '[FR-014] ... and mark_fee_paid SM001');
-select is(tests.ref105('jon', tests.fee_sql_set('Mustangs', '1', '5000')), 'SM016/0', '[FR-014, AS-21] jon, an admin of Mustangs with no second factor, holds the permission but has no fresh check: SM016');
+select is(tests.rb('', $c$tests.ref105('tom', tests.fee_sql_set('Chargers', '1', '12000'))$c$), 'SM001/0',
+  '[FR-014, Assumptions] the treasurer holds no fee permission: set_season_fee SM001');
+select is(tests.rb('', $c$tests.ref105('tom', tests.fee_sql_mark('Chargers', tests.fee_reg('R3')))$c$), 'SM001/0', '[FR-014] ... and mark_fee_paid SM001');
+select is(tests.rb('', $c$tests.ref105('jon', tests.fee_sql_set('Mustangs', '1', '5000'))$c$), 'none/1', '[FR-014, 026] jon, an admin of Mustangs on a plain session, changes its fee: one audit entry (rolled back)');
 select is(tests.ref105('hal', tests.fee_sql_set('Mustangs', '1', '5000')) || '/' || tests.ref105('ida', tests.fee_sql_set('Mustangs', '1', '5000')), 'SM001/0/SM001/0',
-  '[SC-004] a fresh admin of a neighbouring org (hal, ida: Chargers) cannot change Mustangs'' fee: SM001');
+  '[SC-004] an admin of a neighbouring org (hal, ida: Chargers) cannot change Mustangs'' fee: SM001');
 select is(tests.fee_row('Chargers') || '/' || tests.fee_row('Chargers', 'version') || '/' || tests.fee_row('Mustangs') || '/' || tests.acctrow105(), '15000/1/9000/acct_testchargers/active/true/false/true',
   '[SC-004] every refusal above wrote nothing: the fees and the account are as seeded (synced at the seed, connected by hal)');
 

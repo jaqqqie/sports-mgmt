@@ -26,7 +26,7 @@ import {
 } from "./_office.js";
 import {
   acceptAs,
-  addCoAdminWithMfa,
+  addCoAdmin,
   expectError,
   orgActivityItems,
   orgDetail,
@@ -113,7 +113,7 @@ describe("[US1-3, FR-006] Invite a registrar: share text and the Staff page", ()
 });
 
 describe("[US1-4, FR-007] lookup: the role's description and scope", () => {
-  it("a registrar invite shows label, description (data), needsMfa, isAdmin false and scope org, with no team", async () => {
+  it("a registrar invite shows label, description (data), isAdmin false and scope org, with no team", async () => {
     const sw = await staffWorld(w, "oi-look");
     const jordan = await w.signIn("oi-look-jordan");
     const inv = await inviteOffice(sw.admin, sw.org.orgId, "registrar", jordan);
@@ -128,7 +128,6 @@ describe("[US1-4, FR-007] lookup: the role's description and scope", () => {
         key: "registrar",
         label: "Registrar",
         description: REGISTRAR_DESCRIPTION,
-        needsMfa: true,
         isAdmin: false,
         scope: "org",
       },
@@ -139,7 +138,6 @@ describe("[US1-4, FR-007] lookup: the role's description and scope", () => {
       key: "treasurer",
       label: "Treasurer",
       description: TREASURER_DESCRIPTION,
-      needsMfa: true,
       isAdmin: false,
       scope: "org",
     });
@@ -166,10 +164,10 @@ describe("[US1-4, FR-007] lookup: the role's description and scope", () => {
 });
 
 describe("[US1-5, FR-008, FR-016] accept: the person is told as staff, the admins as before", () => {
-  it("Jordan accepts: staff_confirmed (subject), no admin_acceptance_confirmed; params name the role and the second step; no team target", async () => {
+  it("Jordan accepts: staff_confirmed (subject), no admin_acceptance_confirmed; params name the role; no team target", async () => {
     const sw = await staffWorld(w, "oi-conf");
     const marcus = await w.signIn("oi-conf-marcus");
-    await addCoAdminWithMfa(sw.admin, sw.org.orgId, marcus);
+    await addCoAdmin(sw.admin, sw.org.orgId, marcus);
     const jordan = await w.signIn("oi-conf-jordan", {
       profile: { firstName: "Jordan", lastName: "Ellis", phone: "+15125550242" },
     });
@@ -182,7 +180,6 @@ describe("[US1-5, FR-008, FR-016] accept: the person is told as staff, the admin
       actorName: "Jordan Ellis", // the person who accepted (025)
       orgName: sw.org.orgName,
       roleLabel: "Registrar",
-      needsMfa: true,
     });
     expect(item?.params).not.toHaveProperty("teamName");
     expect(item?.target).toEqual({ type: "none" });
@@ -196,7 +193,7 @@ describe("[US1-5, FR-008, FR-016] accept: the person is told as staff, the admin
   it("an admin's own confirmation notice is unchanged (admin_acceptance_confirmed, subject)", async () => {
     const sw = await staffWorld(w, "oi-adm");
     const marcus = await w.signIn("oi-adm-marcus");
-    await addCoAdminWithMfa(sw.admin, sw.org.orgId, marcus);
+    await addCoAdmin(sw.admin, sw.org.orgId, marcus);
     const kinds = await kindsOf(marcus);
     expect(kinds).toContain("admin_acceptance_confirmed:subject");
     expect(kinds.filter((k) => k.startsWith("staff_"))).toEqual([]);
@@ -310,7 +307,7 @@ describe("[FR-009, R7] GET /v1/me: who receives admin updates, and the staff-not
       teams: { count: 0, memberOrgCount: 0 },
     });
     const marcus = await w.signIn("oi-me2-marcus");
-    await addCoAdminWithMfa(sw.admin, sw.org.orgId, marcus);
+    await addCoAdmin(sw.admin, sw.org.orgId, marcus);
     await addOfficeRole(sw, marcus, "registrar");
     expect(await me(marcus)).toEqual({
       admin: { orgCount: 1, leagueCount: 0, receivesUpdates: true },

@@ -1,8 +1,8 @@
 appId: com.example.sportsmgmt.e2e
 ---
 # Sub-flow (006). Needs env SEASON (a text regex, e.g. "Fall 2027.*"), DIVISION (e.g. "3rd.4th.*") and TEAM (the team row's
-# name, e.g. "3rd.4th White"; since 010 the row adds ", N players", matched here). Starts on the org page of an admin who has passed the second step (the caller did the Admin
-# tab and `mfa-passkey-setup.yaml`, or `open-staff.yaml`, first); opens the season, the division and the team row, which opens
+# name, e.g. "3rd.4th White"; since 010 the row adds ", N players", matched here). Starts on the org page of an admin (the caller did the Manage
+# tab and `admin-prompt.yaml`, or `open-staff.yaml`, first); opens the season, the division and the team row, which opens
 # the team page (006: Edit team is under it), and ends on the team page.
 - scrollUntilVisible:
     centerElement: true

@@ -1,6 +1,5 @@
 /**
- * [T106] `chatRooms` is the second guard: a row that needs the fresh check (`needs_check`) never carries a last post, a preview, a sender or a count,
- * whatever the database returned. A fake `tx` answers the one query.
+ * `chatRooms` maps the database rows to the response. A fake `tx` answers the one query.
  */
 import { describe, expect, it } from "vitest";
 import type { Tx } from "../../src/db/pool.js";
@@ -13,7 +12,6 @@ const row = (over: Record<string, unknown>) => ({
   org_name: "Org",
   archived: false,
   muted: false,
-  needs_check: false,
   today: "2027-09-06",
   unread: 4,
   mention: true,
@@ -27,15 +25,7 @@ const row = (over: Record<string, unknown>) => ({
 });
 const tx = (rows: unknown[]) => (() => Promise.resolve(rows)) as unknown as Tx;
 
-describe("chatRooms second guard", () => {
-  it("needs_check: no last post, preview, sender, unread or mention even if the row has them", async () => {
-    const out = await chatRooms(tx([row({ needs_check: true })]));
-    const r = out.active[0];
-    expect(r).toMatchObject({ needsCheck: true, unread: 0, mention: false, lastPost: null });
-    expect(JSON.stringify(out)).not.toContain("Secret");
-    expect(JSON.stringify(out)).not.toContain("Ortega");
-  });
-
+describe("chatRooms", () => {
   it("a normal row keeps its last post and counts", async () => {
     const out = await chatRooms(tx([row({})]));
     expect(out.active[0]).toMatchObject({ unread: 4, mention: true });

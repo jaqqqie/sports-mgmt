@@ -28,9 +28,6 @@ describe("[P38] the Metro alias", () => {
   });
 
   it("the existing aliases are unchanged", () => {
-    expect(resolveE2eAlias("@/mfa/passkey/impl", "e2e")).toEqual(
-      expect.stringMatching(/passkey\/software$/),
-    );
     expect(resolveE2eAlias("@/e2e/session-link", "prod")).toEqual(
       expect.stringMatching(/e2e\/session-link$/),
     );

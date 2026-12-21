@@ -5,7 +5,7 @@
 -- internal (not granted): it is called as the owner with an explicit p_at, at fixed instants (section 1).
 -- Order of refusals (data-model §3.2-§3.4):
 --   window commands: SM001/SM016 (permission) -> SM023 (season not in org) -> SM026 (archived) -> SM022 (version) -> command rules
---   registration commands: SM001/SM016 -> SM023 (no such registration in the org) -> SM009 (null version) -> SM022 -> SM023 (not active) -> command rules
+--   registration commands: SM001 -> SM023 (no such registration in the org) -> SM009 (null version) -> SM022 -> SM023 (not active) -> command rules
 --   register_child: SM008 -> SM009 (null/invalid input) -> SM001 (code) -> replay -> SM040 (state) -> SM001 (not my child) -> SM041 -> SM023 divisionId
 -- World: seed_world + seed_office + seed_leagues + seed_registrations (helpers-009.sql); rows as listed there.
 begin;

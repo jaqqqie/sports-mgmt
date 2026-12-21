@@ -3,9 +3,9 @@
 -- (analysis F1: a stale save that matches the current team is a conflict; an archived season refuses even an unchanged save), all-or-nothing Add players,
 -- the 500-row cap, "Needs a division", archived season and team, the SM046 refusals of update_team / archive_team / delete_team (with the count), and the
 -- three 009 commands that now end a spot in their own change (withdraw, remove, a division move; FR-017's single entry and notice are counted in 087).
--- Order of refusals (§3.2), set_registration_team: SM001/SM016 -> SM023 (no such registration in the org) -> SM009 (null version) -> SM022 (detail = id)
+-- Order of refusals (§3.2), set_registration_team: SM001 -> SM023 (no such registration in the org) -> SM009 (null version) -> SM022 (detail = id)
 --   -> SM023 (not active) -> SM026 (archived) -> [unchanged: return the version, write nothing] -> SM009 needsDivision -> SM023 teamId -> SM030 -> write.
--- add_registrations_to_team: SM001/SM016 -> SM009 (the list) -> SM023 teamId -> SM026 -> SM030 -> SM023 (a listed row is missing) -> per row in id order:
+-- add_registrations_to_team: SM001 -> SM009 (the list) -> SM023 teamId -> SM026 -> SM030 -> SM023 (a listed row is missing) -> per row in id order:
 --   SM022 (detail = its id) -> SM023 (not active) -> unchanged -> SM009 needsDivision -> SM023 teamId (another division) -> write.
 -- World: seed_all_010 plus five more children K1..K5 of alice in Chargers 3rd–4th (no team). Rows: C1 Navy, C4 Gold, K1..K5 no team, C3 (5th) no team,
 -- C2 no division, C1w withdrawn (see helpers-010.sql; tests.rid labels).

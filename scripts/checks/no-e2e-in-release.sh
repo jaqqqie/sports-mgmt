@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # No test-only code in a shipped bundle (spec 003 FR-001, plan D3). Exports the iOS bundle with no
 # APP_VARIANT (what dev/personal/prod builds use) and fails if it holds the e2e session-link handler or
-# the software passkey authenticator. Hermes bytecode keeps string literals, so grep finds them (spike S3).
+# the fake payment sheet. Hermes bytecode keeps string literals, so grep finds them (spike S3).
 # Exit codes: 0 clean, 1 test-only code found, 2 could not check (export or grep failed, no bundle, or the
 # positive control failed: an APP_VARIANT=e2e export must contain every marker).
-# Not markers: `e2eSoftPasskey` / `e2ePasskeyMode` are SecureStore keys present in every bundle.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-markers=(E2E_SESSION_LINK_v1 SOFT_AUTHENTICATOR_v1 webauthn.create SoftAuthenticator E2E_FAKE_PAYMENT_SHEET_v1)
+markers=(E2E_SESSION_LINK_v1 E2E_FAKE_PAYMENT_SHEET_v1)
 
 out=$(mktemp -d "${TMPDIR:-/tmp}/no-e2e-in-release.XXXXXX")
 pos=$(mktemp -d "${TMPDIR:-/tmp}/no-e2e-in-release.XXXXXX")

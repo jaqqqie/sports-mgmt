@@ -4,7 +4,7 @@ tags: [admin]
 ---
 # Covers: edge case "Many admins": at most 10 admins plus pending invites per org; beyond that the invite button
 #   explains the limit instead.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, MFA set up) and Hal (EMAIL, Hal Admin, no second step yet) are
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) and Hal (EMAIL, Hal Admin) are
 # admins and Ida has 8 pending invites (10 in use).
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -18,7 +18,7 @@ tags: [admin]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

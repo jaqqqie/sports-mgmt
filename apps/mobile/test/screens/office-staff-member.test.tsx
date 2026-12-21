@@ -1,16 +1,13 @@
 /**
  * T037 [US4-1..US4-6, FR-011..FR-014, FR-017, Q1] The staff member page (`@/app/(tabs)/admin/[orgId]/staff/[adultId]`) with several roles:
  *  - one card per non-admin membership, in the roles' order (`staff-member-role-card`, heading `staff-member-role-heading` = the role's label);
- *    an org-wide role's card shows the role's description (`staff-member-role-description`) and, for a role that needs MFA, "Second sign-in step set up" /
- *    "Second sign-in step not set up yet" (`staff-member-second-step`), only when the service sent `secondStep` (admins who manage MFA);
+ *    an org-wide role's card shows the role's description (`staff-member-role-description`);
  *    a team role's card shows its teams by season as in 006 (`staff-member-season`, `staff-member-team-row`);
  *  - **Remove as <role>** per card (`staff-member-remove-as`), only with `can.removeRole`; confirm `staff-member-remove-as-dialog` / `-confirm` / `-cancel`;
  *    204 stays on the page, announces "Removed Priya Natarajan as registrar." and focuses the first remaining card's heading; 409 refetches and reopens
  *    with what is current; 410 "Priya Natarajan is no longer a registrar.";
  *  - **Remove from staff** (`staff-member-remove`, dialog `staff-member-remove-dialog`/`-confirm`/`-cancel`, as 006) calls the new endpoint with both id
  *    lists, then `dismissTo` the opener the way 006 does (Staff page, or the team page it came from), 409 reopens, 410 "Priya Natarajan is no longer on staff.";
- *  - reset second step (Q1): `staff-member-reset` on a card whose step is set up, only with `can.resetSecondStep`, 002's dialog (`staff-member-reset-dialog` /
- *    `-confirm` / `-cancel`), POST …/admins/{membershipId}/reset-mfa, the page stays and refetches;
  *  - FR-017: both themes at the largest text size.
  * The fake API fields these tests assume are listed in `test/office-support.ts` (T009).
  */
@@ -48,8 +45,6 @@ const removeAsPath = (membershipId: string) =>
   `/v1/admin/orgs/${ORG1}/memberships/${membershipId}/remove-from-staff`;
 const fromStaffPath = (adultId: string) =>
   `/v1/admin/orgs/${ORG1}/people/${adultId}/remove-from-staff`;
-const resetPath = (membershipId: string) =>
-  `/v1/admin/orgs/${ORG1}/admins/${membershipId}/reset-mfa`;
 
 const MANAGE = [
   "season_setup.read",
@@ -114,22 +109,15 @@ describe("[US4-1, FR-011] the role cards", () => {
     expect(roleCards(r).map((c) => c.label)).toEqual(["Registrar", "Coach"]);
   });
 
-  it("an org-wide role's card shows its description from the role definition and whether the second step is set up", async () => {
+  it("an org-wide role's card shows its description from the role definition", async () => {
     const r = await open();
     const reg = card(r, "Registrar");
     expect(reg.text).toContain(
-      "Sees seasons, divisions and teams. Registrations and eligibility documents come later. Needs the Face ID step.",
+      "Sees seasons, divisions and teams. Registrations and eligibility documents come later.",
     );
-    expect(textOf(descendants(reg.node, "staff-member-second-step")[0] as never)).toBe(
-      "Second sign-in step not set up yet",
-    );
-    const t = await open(TOM);
-    expect(
-      textOf(descendants(card(t, "Treasurer").node, "staff-member-second-step")[0] as never),
-    ).toBe("Second sign-in step set up");
   });
 
-  it("a team role's card lists the teams by season with the position, as in 006, and has no second-step line", async () => {
+  it("a team role's card lists the teams by season with the position, as in 006", async () => {
     const r = await open();
     const coach = card(r, "Coach");
     expect(textOf(descendants(coach.node, "staff-member-season")[0] as never)).toContain(
@@ -138,7 +126,6 @@ describe("[US4-1, FR-011] the role cards", () => {
     const rows = descendants(coach.node, "staff-member-team-row").map((n) => textOf(n as never));
     expect(rows.join(" ")).toContain("K–2nd Navy");
     expect(rows.join(" ")).toContain("Assistant");
-    expect(has(coach, "staff-member-second-step")).toBe(false);
     // the registrar card has no teams
     expect(has(card(r, "Registrar"), "staff-member-team-row")).toBe(false);
   });
@@ -163,21 +150,13 @@ describe("[US4-1, FR-011] the role cards", () => {
       adultId: ADMIN_ONLY,
       firstName: "Hal",
       lastName: "Okafor",
-      memberships: [{ membershipId: M_MARCUS_ADMIN, roleKey: "org_admin", secondStep: "set_up" }],
+      memberships: [{ membershipId: M_MARCUS_ADMIN, roleKey: "org_admin" }],
     };
     const r = await open(ADMIN_ONLY, newApi(world(undefined, [priya(), hal as never])));
     expect(textOf(r.byTestId("staff-member-name"))).toBe("Hal Okafor");
     expect(roleCards(r)).toEqual([]);
     expect(r.queryByTestId("staff-member-remove")).toBeNull();
     expect(r.queryByTestId("staff-member-remove-as")).toBeNull();
-  });
-
-  it("[FR-011] without admin_mfa.manage the second-step lines and the reset are not shown", async () => {
-    const r = await open(PRIYA, newApi(world(MANAGE)));
-    expect(r.queryByTestId("staff-member-second-step")).toBeNull();
-    expect(r.queryByTestId("staff-member-reset")).toBeNull();
-    expect(allText(r)).not.toMatch(/second sign-in step/i);
-    expect(roleCards(r).map((c) => c.label)).toEqual(["Registrar", "Coach"]);
   });
 });
 
@@ -225,9 +204,9 @@ describe("[US4-3] the Remove as confirmation", () => {
     const threeRoles = {
       ...priya(),
       memberships: [
-        { membershipId: M_PRIYA_REG, roleKey: "registrar", secondStep: "not_set_up" },
-        { membershipId: M_TOM, roleKey: "treasurer", secondStep: "not_set_up" },
-        { membershipId: M_PRIYA_COACH, roleKey: "coach", secondStep: null },
+        { membershipId: M_PRIYA_REG, roleKey: "registrar" },
+        { membershipId: M_TOM, roleKey: "treasurer" },
+        { membershipId: M_PRIYA_COACH, roleKey: "coach" },
       ],
     };
     const r = await open(PRIYA, newApi(world(undefined, [threeRoles as never])));
@@ -333,8 +312,8 @@ describe("[US4-4, FR-013] Remove from staff over every role", () => {
     const both = {
       ...priya({ assignments: [] }),
       memberships: [
-        { membershipId: M_PRIYA_REG, roleKey: "registrar", secondStep: "set_up" },
-        { membershipId: M_TOM, roleKey: "treasurer", secondStep: "set_up" },
+        { membershipId: M_PRIYA_REG, roleKey: "registrar" },
+        { membershipId: M_TOM, roleKey: "treasurer" },
       ],
     };
     const a = await open(PRIYA, newApi(world(undefined, [both as never])));
@@ -343,9 +322,9 @@ describe("[US4-4, FR-013] Remove from staff over every role", () => {
     const withTeam = {
       ...priya(),
       memberships: [
-        { membershipId: M_PRIYA_REG, roleKey: "registrar", secondStep: "set_up" },
-        { membershipId: M_TOM, roleKey: "treasurer", secondStep: "set_up" },
-        { membershipId: M_PRIYA_COACH, roleKey: "coach", secondStep: null },
+        { membershipId: M_PRIYA_REG, roleKey: "registrar" },
+        { membershipId: M_TOM, roleKey: "treasurer" },
+        { membershipId: M_PRIYA_COACH, roleKey: "coach" },
       ],
     };
     const b = await open(PRIYA, newApi(world(undefined, [withTeam as never])));
@@ -548,53 +527,6 @@ describe("[T060] a refused removal says who changed it", () => {
   });
 });
 
-describe("[Q1] reset the second sign-in step from the role card", () => {
-  it("shows Reset on a card whose step is set up (Tom), not where it isn't (Priya's registrar card)", async () => {
-    const t = await open(TOM);
-    expect(has(card(t, "Treasurer"), "staff-member-reset")).toBe(true);
-    const p = await open(PRIYA);
-    expect(has(card(p, "Registrar"), "staff-member-reset")).toBe(false);
-  });
-
-  it("asks with 002's dialog, sends nothing on Cancel, and on Reset calls reset-mfa on that membership and stays on the page", async () => {
-    const r = await open(TOM);
-    await pressIn(r, card(r, "Treasurer"), "staff-member-reset");
-    expect(r.queryByTestId("staff-member-reset-dialog")).not.toBeNull();
-    expect(allText(r)).toContain("Reset Tom’s second sign-in step?");
-    expect(allText(r)).toContain("Tom’s Face ID or authenticator is removed.");
-    await press(r, "staff-member-reset-cancel");
-    expect(r.api.callsTo("POST", /reset-mfa$/)).toEqual([]);
-    expect(r.focus.testID()).toBe("staff-member-reset");
-    await pressIn(r, card(r, "Treasurer"), "staff-member-reset");
-    await press(r, "staff-member-reset-confirm");
-    expect(r.api.callsTo("POST", resetPath(M_TOM))).toHaveLength(1);
-    expect(r.router.calls.filter((c) => c.method === "dismissTo" || c.method === "back")).toEqual(
-      [],
-    );
-    expect(
-      textOf(descendants(card(r, "Treasurer").node, "staff-member-second-step")[0] as never),
-    ).toBe("Second sign-in step not set up yet");
-    expect(has(card(r, "Treasurer"), "staff-member-reset")).toBe(false);
-  });
-
-  it("[FR-004] not offered to someone who cannot manage MFA, nor for yourself", async () => {
-    const noMfa = await open(TOM, newApi(world(MANAGE)));
-    expect(noMfa.queryByTestId("staff-member-reset")).toBeNull();
-    const me = { ...tom(), isMe: true };
-    const self = await open(TOM, newApi(world(undefined, [me as never])));
-    expect(self.queryByTestId("staff-member-reset")).toBeNull();
-  });
-
-  it("a failed reset shows the error and keeps the dialog's page", async () => {
-    const api = newApi(world());
-    const r = await open(TOM, api);
-    api.fail("POST", resetPath(M_TOM), { status: 500, code: "internal" });
-    await pressIn(r, card(r, "Treasurer"), "staff-member-reset");
-    await press(r, "staff-member-reset-confirm");
-    expect(r.queryByTestId("staff-member-error")).not.toBeNull();
-  });
-});
-
 describe("[SC-004] a person of another org is gone", () => {
   it("shows no cards and goes back to the Staff page", async () => {
     const r = await open("00000000-0000-4000-8000-0000000000b9");
@@ -618,15 +550,6 @@ itIsAccessibleLargest(
   async (v) => {
     const r = await open(PRIYA, newApi(world()), v);
     await pressIn(r, card(r, "Registrar"), "staff-member-remove-as");
-    return r;
-  },
-);
-itIsAccessibleLargest(
-  "[FR-017] [SC-006]",
-  "staff member page with the Reset dialog open",
-  async (v) => {
-    const r = await open(TOM, newApi(world()), v);
-    await pressIn(r, card(r, "Treasurer"), "staff-member-reset");
     return r;
   },
 );
@@ -673,13 +596,5 @@ describe("[T062-G3] leaving by another tab with a confirmation open (stack-sim)"
     expect(r.queryByTestId("staff-member-remove-dialog")).toBeNull();
     expect(stack).toEqual([STAFF_HREF, MEMBER_HREF]);
     expect(r.api.callsTo("POST", /remove-from-staff/)).toHaveLength(0);
-  });
-
-  it("the Reset dialog closes too", async () => {
-    const r = await open(TOM);
-    await pressIn(r, card(r, "Treasurer"), "staff-member-reset");
-    await leaveAndReturn(r);
-    expect(r.queryByTestId("staff-member-reset-dialog")).toBeNull();
-    expect(r.api.callsTo("POST", /reset-mfa$/)).toEqual([]);
   });
 });

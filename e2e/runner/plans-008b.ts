@@ -32,7 +32,7 @@ async function world(c: Parameters<Plan["seed"]>[0]): Promise<string> {
 }
 
 export const PLANS_008B: Record<string, Plan> = {
-  // SC-001, counted on the phone: one operator command, one link; on the phone sign-in, Accept, second-step setup, nothing else.
+  // SC-001, counted on the phone: one operator command, one link; on the phone sign-in, Accept, nothing else.
   "admin-008b-us1-league-admin": {
     seed: async (c) => {
       const hcyfl = await world(c);
@@ -70,12 +70,10 @@ export const PLANS_008B: Record<string, Plan> = {
   "admin-008b-us2-dual-role": {
     seed: async (c) => {
       const hcyfl = await world(c);
-      const dana = await c.h.firstAdmin(
-        c.s.orgId,
-        c.h.email("dana"),
-        { first: "Dana", last: "Whitfield" },
-        { mfa: false, rpId: c.linksHost },
-      );
+      const dana = await c.h.firstAdmin(c.s.orgId, c.h.email("dana"), {
+        first: "Dana",
+        last: "Whitfield",
+      });
       c.s.hal = dana;
       c.env.EMAIL = dana.email;
       const inv = await c.h.leagueAdminInvite(hcyfl, "Dana Whitfield", dana.email);

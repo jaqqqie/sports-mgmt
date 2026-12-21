@@ -11,7 +11,7 @@ import { SeasonDetail } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { World } from "./_harness.js";
 import {
-  addCoAdminWithMfa,
+  addCoAdmin,
   addDivision,
   addTeam,
   createSeason,
@@ -97,7 +97,7 @@ describe("[US3-1, FR-007, SC-006] removing a division that has teams is refused 
   it("[SC-006] the refusal holds with a current version (a stale app view that still thinks the division is empty): teams added by another admin do not bump the division's version", async () => {
     const o = await newAdminOrg(w, "t3-stale-view");
     const marcus = await w.signIn("t3-stale-view-marcus");
-    await addCoAdminWithMfa(o.admin, o.org.orgId, marcus);
+    await addCoAdmin(o.admin, o.org.orgId, marcus);
     const season = await createSeason(o.admin, o.org.orgId, { name: "Fall 2027" });
     const page = await addDivision(o.admin, o.org.orgId, season.id, { name: "6th" });
     const d = page.divisions[0];

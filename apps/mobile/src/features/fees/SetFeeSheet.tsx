@@ -41,7 +41,7 @@ export function SetFeeSheet({
   /** The card is stale in a way that has no message of its own (the season was archived): refetch it. */
   onStale: () => void;
   onCancel: () => void;
-  /** 403 mfa_required, 404, 410: the admin pages' own handling. */
+  /** 404, 410: the admin pages' own handling. */
   onFailure: (error: unknown) => void;
 }) {
   const [text, setText] = useState(startText(fees.fee?.amountCents ?? null));

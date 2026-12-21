@@ -7,7 +7,7 @@ tags: [fees, registration]
 #   the e2e fake sheet ("Test payment"); Pay there delivers the signed webhook; the step says "Paid. Thank you." (Paid appears only after the server heard from Stripe) and Done returns to Leo's page; [US1-AS12]
 #   Leo's row shows Registered, Paid and "Paid $150 on <date>" with no Pay button. [SC-001] the taps from the link: Leo (1), grade (1), Register (1), Pay $150 (1), Pay (1), Done (1).
 #   The real Payment Sheet, 3-D Secure and Apple Pay are the stage-6 live smoke test.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; "Fall 2027" starts in 60 days (four grade divisions), registration open, the org connected to the fake Stripe, fee $150.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) first admin; "Fall 2027" starts in 60 days (four grade divisions), registration open, the org connected to the fake Stripe, fee $150.
 #   Priya Ortega (EMAIL, phone) has Leo (9 on the as-of date) and Sofia; Sam Ortega (EMAIL2, harness) is a guardian of both. REG_LINK = the link, LEO_ID = Leo's id.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

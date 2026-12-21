@@ -6,7 +6,7 @@
 -- World: tests.seed_fees_world() (009 world + fee world). The seed's fee.* entries (7): amount_changed x2 (Chargers by hal, Mustangs by dana), stripe_connected x1 (hal),
 -- marked_paid x1 (hal: R5, cash, "Cheque 1042"), card_paid x2 (R1, R2: system), card_refunded x1 (R1, 15000: system). Names: C1 Alpha, C2 Alpha, C3 Beta; R2 and R1 are in 3rd-4th, R5 in 5th, R3 has no division.
 begin;
-select plan(69);
+select plan(67);
 
 select tests.seed_fees_world();
 
@@ -19,11 +19,10 @@ create function tests.ent106(p_action text, p_expr text, p_where text default 't
 -- the sorted key names of a jsonb column of the newest entry of an action
 create function tests.keys106(p_action text, p_col text, p_where text default 'true') returns text language sql as $f$
   select tests.q(format($q$select coalesce(string_agg(k, ',' order by k), 'null') from (select * from audit.entry where action = %L and %s order by id desc limit 1) e left join lateral jsonb_object_keys(e.%I) k on true$q$, p_action, p_where, p_col)) $f$;
--- setup text: a role holding exactly p_perms, given to olga in Chargers with a fresh second-step check (as 087's aud087)
+-- setup text: a role holding exactly p_perms, given to olga in Chargers (as 087's aud087)
 create function tests.aud106(p_perms text) returns text language sql as $f$
-  select format($q$select ops.define_role('aud106', 'Auditor 106', 'Auditors 106', 'Reads the activity log.', true, 'org'::app.role_scope, true, null, null, 60::smallint, %L::app.permission_key[]);
-                   select tests.add_staff('Chargers', 'hal', 'olga', 'aud106', null, null, 'aud106');
-                   select tests.enroll_mfa('olga'); select tests.pass_mfa('olga')$q$, p_perms) $f$;
+  select format($q$select ops.define_role('aud106', 'Auditor 106', 'Auditors 106', 'Reads the activity log.', 'org'::app.role_scope, true, null, null, 60::smallint, %L::app.permission_key[]);
+                   select tests.add_staff('Chargers', 'hal', 'olga', 'aud106', null, null, 'aud106')$q$, p_perms) $f$;
 -- a command as p_who inside a rolled-back setup
 create function tests.do106(p_who text, p_sql text) returns void language plpgsql as $f$
 begin
@@ -114,12 +113,10 @@ select is(tests.q($$select count(*) from pg_policies where schemaname = 'audit' 
   '[§2.4, P13] audit_entry_select is migration 63''s text plus one condition: fee.% entries need fees.read in the org; it is still the only policy on audit.entry (see patches.md §6 for how the DB lane confirms the printed form)');
 select is(tests.n106('true') || '/' || tests.q_as(v.who, $$select count(*) from audit.entry where action like 'fee.%'$$), '7/' || v.expect, '[FR-012, SC-004, "Changed after approval" 6] ' || v.who || ' reads ' || v.expect || ' fee.* entries: ' || v.why)  /* n=18 */
   from (values
-    ('hal',         '6', 'a fresh admin of Chargers: the six Chargers entries (not Mustangs'' fee)'),
+    ('hal',         '6', 'an admin of Chargers: the six Chargers entries (not Mustangs'' fee)'),
     ('ida',         '6', 'a co-admin of Chargers'),
     ('dana',        '1', 'the admin of Mustangs: Mustangs'' one entry (she is also a guardian of C3: no fee entry is a child''s)'),
-    ('hal_stale',   '0', 'a stale second-step check'),
-    ('hal_nocheck', '0', 'no check'),
-    ('jon',         '0', 'an admin of Mustangs with no factor'),
+    ('jon',         '1', 'the other admin of Mustangs: the same one entry'),
     ('luis',        '0', 'head coach'),
     ('kendra',      '0', 'assistant coach'),
     ('priya',       '0', 'registrar'),
@@ -157,7 +154,7 @@ select isnt(tests.err($$delete from audit.entry where action like 'fee.%'$$), 'n
 select is(tests.q($$select count(*) filter (where has_function_privilege(r.rolname, p.oid, 'EXECUTE')) || '/' || count(*) from pg_proc p cross join (values ('anon'), ('authenticated'), ('service_role'), ('api_service')) r(rolname)
                      where p.pronamespace = 'app'::regnamespace and p.proname = 'write_fee_audit'$$), '0/4', '[§2.4] app.write_fee_audit exists and no app role can execute it');
 select is(tests.err_as('hal', $$select app.write_fee_audit('fee.amount_changed', 'adult', tests.uid('hal'), tests.org_id('Chargers'), tests.season_id('Chargers', 'Reg Fall'), null, null, '{}'::jsonb)$$), '42501',
-  '[§2.4, Principle IV] a fresh admin cannot write an entry himself: only the commands and the service functions do');
+  '[§2.4, Principle IV] an admin cannot write an entry himself: only the commands and the service functions do');
 select is(tests.ck106(v.action), v.expect, '[§2.4] the action CHECK on audit.entry: ' || v.action || ' is ' || case v.expect when 'none' then 'accepted' else 'refused (23514)' end)  /* n=9 */
   from (values ('fee.amount_changed', 'none'), ('fee.stripe_connected', 'none'), ('fee.marked_paid', 'none'), ('fee.mark_undone', 'none'), ('fee.card_paid', 'none'), ('fee.card_refunded', 'none'),
                ('fee.bogus', '23514'), ('fee.', '23514'), ('fee.card_charged', '23514')) v(action, expect);

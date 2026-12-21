@@ -6,7 +6,7 @@ tags: [fees]
 #   hosted onboarding in the in-app browser (the e2e fake's page), which returns to the season page; the card then reads "Connected"; [US1-AS5] an amount below $1.00 ("0.50") shows the
 #   rule and saves nothing; [US1-AS4] "150" saves: the card shows "$150", "0 of 1 paid" and Who has paid, and the sheet says families pay exactly this amount. The optional tap on iOS's
 #   "Continue" prompt is risk R9 (the auth session may ask before it opens). Focus after the return is a component-test check (fees-card tests).
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; Dana (EMAIL, Dana Admin) co-admin with no second step yet. "Fall 2027" starts in 60 days with four grade divisions,
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) first admin; Dana (EMAIL, Dana Admin) co-admin. "Fall 2027" starts in 60 days with four grade divisions,
 #   registration open. Priya Ortega (harness) registered Leo in 3rd–4th, so the card counts 1 registration. Stripe is NOT connected and no fee is set.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

@@ -1,19 +1,17 @@
 /**
- * 015 T005 [US3] [FR-010] Manage: one stack, a check per page (research R2, ADR 0021). Written FIRST: it decides T015.
+ * 015 T005 [US3] [FR-010] Manage: one stack, a gate per page (research R2, ADR 0021). Written FIRST: it decides T015.
  *
  * Case 1 is the R2 probe: does expo-router's `Stack` forward the navigator's `screenLayout` at run time, so each screen is wrapped by
  * the function's result with its own route? (Answer recorded in the report of stage 4: yes, it does; the route's `name` is the file's
  * path inside the layout, `index`, `other`, `teams/[teamId]/index`.) The rest run the REAL `(tabs)/admin/_layout` and the real route
  * files in a real router (`ExpoRoot` over a mock route context; `renderApp` supplies the providers and the fake API):
- *  - My teams opens with no two-step check, with or without an admin role (FR-010, US3 AS-5, AS-7);
- *  - `admin/orgs` and every `admin/[orgId]/**` page sit behind AdminGate, a pushed page with Back to My teams (US3 AS-7);
- *  - once passed, a second gated page opens at once, with no second check (the `mfa` query is shared);
- *  - an admin with no team gets today's Admin root behind the check at the root (US3 AS-6);
+ *  - My teams opens at once, with or without an admin role (FR-010, US3 AS-5, AS-7);
+ *  - an admin with no team gets today's Admin root at the root (US3 AS-6);
  *  - `admin/teams/<id>` is the coach page, never the `[orgId]` page: a static segment beats a dynamic one (R1);
- *  - a link to an admin page opens behind the check with the Manage root under it (spec "Loaded fresh": as today's Admin tab).
+ *  - a link to an admin page opens it with the Manage root under it.
  * The two real gates stay as they are (their own tests: admin-gate.test.tsx, teams-notifications-prompt.test.tsx).
  */
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { SCHEDULE_PUSH_WORDINGS } from "@sm/contracts";
 import { act } from "@testing-library/react-native";
 import { ExpoRoot, type Href, router, Stack } from "expo-router";
@@ -22,9 +20,7 @@ import type { ReactNode } from "react";
 import { Text } from "react-native";
 import { ADULT_KEYS } from "@/auth/secure-storage";
 import { press } from "../_support";
-import { AID, adminMe, adminWorld, chargers, colts, pressRow } from "../admin-fixtures";
-import { emptyMfaWorld, mfaStatus } from "../fake-api/mfa";
-import { fakePasskey } from "../fake-api/mocks/passkey-impl";
+import { AID, adminMe, adminWorld, chargers, colts } from "../admin-fixtures";
 import { aliceMe } from "../fixtures";
 import { createFakeDevice, renderApp } from "../render";
 import { coachApi015, coachMe015, ID } from "../schedules-support";
@@ -32,8 +28,6 @@ import { coachApi015, coachMe015, ID } from "../schedules-support";
 // The jest router double's `Stack` renders its children bare, so it can't show whether `screenLayout` is forwarded: this file uses the
 // real router (the test below the probe builds the Manage stack from the real files).
 jest.unmock("expo-router");
-jest.mock("@/mfa/passkey/impl", () => require("../fake-api/mocks/passkey-impl"));
-beforeEach(() => fakePasskey.reset());
 
 const ADULT = "00000000-0000-4000-8000-0000000000a1";
 const key = (name: string) => `${name}.${ADULT}`;
@@ -94,26 +88,20 @@ type World = {
   orgs: 0 | 1;
   /** Teams the adult coaches: 0 or 1. */
   teams: 0 | 1;
-  /** The adult's second step: none yet, a passkey needing the check, or a passkey checked within 7 days. */
-  mfa: "none" | "needs-check" | "checked";
   url?: string;
   /** Two orgs, so the Admin root is the sectioned list; one org alone makes that org's page the root (today's Admin tab). */
   many?: boolean;
   /** The one-time asks left unanswered (the default: both answered, so only the check can stand in the way). */
   adminAsk?: boolean;
   staffAsk?: boolean;
-  /** The passkey prompt starts by itself when the check shows, as on a phone (the double's default is off). */
-  autoStart?: boolean;
 };
 async function openManage({
   orgs,
   teams,
-  mfa,
   url = "/admin",
   many = false,
   adminAsk = false,
   staffAsk = false,
-  autoStart = false,
 }: World) {
   const base = orgs ? adminMe(1) : aliceMe;
   const me = teams ? coachMe015(base, orgs) : base;
@@ -124,132 +112,67 @@ async function openManage({
     const { me: _adminMe, ...adminSide } = w; // keep the coach-admin `me` built above
     api.seed(adminSide);
   }
-  api.seed({
-    mfa: {
-      ...emptyMfaWorld(),
-      status:
-        mfa === "none" ? mfaStatus() : mfaStatus({ factor: "passkey", fresh: mfa === "checked" }),
-    },
-  });
   const device = createFakeDevice();
-  // Both one-time asks answered, so only the check itself can stand between the adult and a page.
+  // Both one-time asks answered by default, so nothing stands between the adult and a page.
   if (!adminAsk) device.secureStore.set(key(ADULT_KEYS.adminPushPromptAnswered), "true");
   if (!staffAsk) {
     device.secureStore.set(key(ADULT_KEYS.staffPushPromptAnswered), "true");
     device.secureStore.set(key(ADULT_KEYS.staffPushPromptVersion), SCHEDULE_PUSH_WORDINGS[0]);
   }
-  fakePasskey.autoStart = autoStart;
   const r = await renderApp(<ExpoRoot context={manageContext()} location={url} />, {
     api,
     device,
   });
   return { r, api };
 }
-const mfaCalls = (api: { calls: readonly { path: string }[] }) =>
-  api.calls.filter((c) => c.path.startsWith("/v1/mfa"));
 const go = async (to: "back" | string) => {
   await act(async () => (to === "back" ? router.back() : router.push(to as Href)));
 };
 
-describe("[FR-010] My teams never meets the check", () => {
+describe("[FR-010] My teams opens at once", () => {
   it.each([
-    ["a coach with no admin role", { orgs: 0, teams: 1, mfa: "none" }],
-    ["a coach who is an admin, with no second step set up", { orgs: 1, teams: 1, mfa: "none" }],
-    ["a coach who is an admin, whose check has expired", { orgs: 1, teams: 1, mfa: "needs-check" }],
-  ] as const)("%s: Manage opens on My teams and asks nothing", async (_n, world) => {
-    const { r, api } = await openManage(world);
+    ["a coach with no admin role", { orgs: 0, teams: 1 }],
+    ["a coach who is an admin", { orgs: 1, teams: 1 }],
+  ] as const)("%s: Manage opens on My teams", async (_n, world) => {
+    const { r } = await openManage(world);
     expect(r.queryByTestId("manage-my-teams")).not.toBeNull();
     expect(r.queryByTestId("my-teams-heading")).not.toBeNull();
-    expect(r.queryByTestId("mfa-setup-heading")).toBeNull();
-    expect(r.queryByTestId("mfa-check-heading")).toBeNull();
-    expect(mfaCalls(api)).toEqual([]);
   });
 
-  it("a team opens from My teams (a pushed page) with no check, and its Back returns to My teams", async () => {
-    const { r, api } = await openManage({ orgs: 1, teams: 1, mfa: "needs-check" });
+  it("a team opens from My teams (a pushed page), and its Back returns to My teams", async () => {
+    const { r } = await openManage({ orgs: 1, teams: 1 });
     await press(r, "my-teams-row");
     expect(r.queryByTestId("coach-team-heading")).not.toBeNull();
-    expect(mfaCalls(api)).toEqual([]);
     await go("back");
     expect(r.queryByTestId("my-teams-heading")).not.toBeNull();
   });
 
   it("[R1] /admin/teams/<id> is the coach page, never the [orgId] page (a static segment beats a dynamic one)", async () => {
-    const { r, api } = await openManage({
-      orgs: 1,
-      teams: 1,
-      mfa: "needs-check",
-      url: `/admin/teams/${ID.navy}`,
-    });
+    const { r, api } = await openManage({ orgs: 1, teams: 1, url: `/admin/teams/${ID.navy}` });
     expect(r.queryByTestId("coach-team-heading")).not.toBeNull();
     expect(r.queryByTestId("org-name-heading")).toBeNull();
-    expect(api.callsTo("GET", /^\/v1\/admin\/orgs/)).toEqual([]);
-    expect(mfaCalls(api)).toEqual([]);
+    expect(api.callsTo("GET", /^\/v1\/admin\/orgs\/[^/]+$/)).toEqual([]);
   });
 });
 
-describe("[US3 AS-7] a coach who is an admin: the admin row opens behind the check", () => {
-  it("shows the row 'Organizations and leagues' under My teams; a coach with no admin role has none", async () => {
-    const both = await openManage({ orgs: 1, teams: 1, mfa: "none" });
-    expect(both.r.queryByTestId("manage-admin-row")).not.toBeNull();
-    expect(JSON.stringify(both.r.byTestId("manage-admin-row").children)).toContain(
-      "Organizations and leagues",
-    );
-    const coach = await openManage({ orgs: 0, teams: 1, mfa: "none" });
-    expect(coach.r.queryByTestId("manage-admin-row")).toBeNull();
-  });
-
-  it("the row opens a pushed page, gated: no second step yet shows setup; Back returns to My teams", async () => {
-    const { r } = await openManage({ orgs: 1, teams: 1, mfa: "none" });
-    await press(r, "manage-admin-row");
-    expect(r.queryByTestId("mfa-setup-heading")).not.toBeNull();
-    expect(r.queryByTestId("admin-orgs-title")).toBeNull();
-    await go("back");
-    expect(r.queryByTestId("my-teams-heading")).not.toBeNull();
-  });
-
-  it("an expired check shows the check; passing it shows the list of orgs, and a second gated page then opens at once", async () => {
-    const { r, api } = await openManage({ orgs: 1, teams: 1, mfa: "needs-check", many: true });
-    await press(r, "manage-admin-row");
-    expect(r.queryByTestId("mfa-check-heading")).not.toBeNull();
-    await press(r, "mfa-check-passkey");
-    expect(r.queryByTestId("mfa-check-heading")).toBeNull();
-    expect(r.queryByTestId("admin-orgs-title")).not.toBeNull();
-    await pressRow(r, "admin-org-row", /Chargers/);
-    expect(r.queryByTestId("org-name-heading")).not.toBeNull();
-    expect(r.queryByTestId("mfa-check-heading")).toBeNull();
-    expect(api.callsTo("POST", "/v1/mfa/verify")).toHaveLength(1);
-  });
-
-  it("with the check already passed, the row opens the list of orgs at once", async () => {
-    const { r } = await openManage({ orgs: 1, teams: 1, mfa: "checked", many: true });
-    await press(r, "manage-admin-row");
-    expect(r.queryByTestId("admin-orgs-title")).not.toBeNull();
-    expect(r.queryByTestId("mfa-check-heading")).toBeNull();
-  });
-
-  it("a link to an admin page opens behind the check, and Back goes to the Manage root", async () => {
-    const { r } = await openManage({
-      orgs: 1,
-      teams: 1,
-      mfa: "needs-check",
-      url: `/admin/${AID.org1}`,
-    });
-    expect(r.queryByTestId("mfa-check-heading")).not.toBeNull();
-    expect(r.queryByTestId("org-name-heading")).toBeNull();
-    await press(r, "mfa-check-passkey");
+describe("[US3 AS-7] a link to an admin page", () => {
+  it("opens the page directly with the Manage root under it, and Back goes to the Manage root", async () => {
+    const { r } = await openManage({ orgs: 1, teams: 1, url: `/admin/${AID.org1}` });
     expect(r.queryByTestId("org-name-heading")).not.toBeNull();
     await go("back");
     expect(r.queryByTestId("manage-my-teams")).not.toBeNull();
   });
+
+  it("a coach who is an admin sees My teams and the org sections at once, with no row to open", async () => {
+    const { r } = await openManage({ orgs: 1, teams: 1 });
+    expect(r.queryByTestId("manage-my-teams")).not.toBeNull();
+    expect(r.queryByTestId("manage-admin-row")).toBeNull();
+  });
 });
 
-describe("[US3 AS-6] [020 FR-001] an admin with no team: the Manage root behind the check", () => {
-  it("the root itself is gated: the check first, then the Manage root with the org's card; no My teams", async () => {
-    const { r } = await openManage({ orgs: 1, teams: 0, mfa: "needs-check" });
-    expect(r.queryByTestId("mfa-check-heading")).not.toBeNull();
-    expect(r.queryByTestId("manage-my-teams")).toBeNull();
-    await press(r, "mfa-check-passkey");
+describe("[US3 AS-6] [020 FR-001] an admin with no team: the Manage root", () => {
+  it("opens at once with the org's card; no My teams; the org page is one tap away", async () => {
+    const { r } = await openManage({ orgs: 1, teams: 0 });
     await r.settle();
     // 020: one org no longer lands on the org page; the org page is one tap away (Seasons & teams)
     expect(r.queryByTestId("manage-title")).not.toBeNull();
@@ -258,55 +181,14 @@ describe("[US3 AS-6] [020 FR-001] an admin with no team: the Manage root behind 
     expect(r.queryByTestId("manage-my-teams")).toBeNull();
     await press(r, `manage-org-seasons-${AID.org1}`);
     expect(r.queryByTestId("org-name-heading")).not.toBeNull();
-    expect(r.queryByTestId("mfa-check-heading")).toBeNull();
-  });
-
-  it("no second step yet: setup at the root", async () => {
-    const { r } = await openManage({ orgs: 1, teams: 0, mfa: "none" });
-    expect(r.queryByTestId("mfa-setup-heading")).not.toBeNull();
   });
 });
 
 describe("[R2] one gate at a time: a link to a deep page keeps the root mounted, and only the page in front asks", () => {
-  it("admin only, a link to /admin/<orgId>: ONE check starts and ONE verify is sent; Back shows the root without a second check", async () => {
-    const { r, api } = await openManage({
-      orgs: 1,
-      teams: 0,
-      mfa: "needs-check",
-      many: true,
-      url: `/admin/${AID.org1}`,
-      autoStart: true,
-    });
-    await r.settle();
-    // the passkey prompt ran once (two gates would have run it twice), and the page it was for is open
-    expect(fakePasskey.gets).toHaveLength(1);
-    expect(api.callsTo("POST", "/v1/mfa/verify")).toHaveLength(1);
-    expect(r.queryByTestId("org-name-heading")).not.toBeNull();
-    await go("back");
-    await r.settle();
-    expect(r.queryByTestId("manage-orgs")).not.toBeNull();
-    expect(r.queryByTestId("mfa-check-heading")).toBeNull();
-    expect(fakePasskey.gets).toHaveLength(1);
-    expect(api.callsTo("POST", "/v1/mfa/verify")).toHaveLength(1);
-  });
-
-  it("the root under a link does not show its own check: only the page's heading is on screen", async () => {
-    const { r } = await openManage({
-      orgs: 1,
-      teams: 0,
-      mfa: "needs-check",
-      many: true,
-      url: `/admin/${AID.org1}`,
-    });
-    expect(r.view.queryAllByTestId("mfa-check-heading")).toHaveLength(1);
-    expect(r.queryByTestId("org-name-heading")).toBeNull();
-  });
-
   it("the admin notifications ask, answered on the page, does not come back when Back shows the root", async () => {
     const { r } = await openManage({
       orgs: 1,
       teams: 0,
-      mfa: "checked",
       many: true,
       url: `/admin/${AID.org1}`,
       adminAsk: true,
@@ -324,7 +206,6 @@ describe("[R2] one gate at a time: a link to a deep page keeps the root mounted,
     const { r } = await openManage({
       orgs: 0,
       teams: 1,
-      mfa: "none",
       url: `/admin/teams/${ID.navy}`,
       staffAsk: true,
     });

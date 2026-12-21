@@ -197,7 +197,7 @@ test("integ step: a real (non-dry) `none` runs nothing and says so", () => {
 
 test("integ step: the count guard fails when vitest ran fewer files than were chosen, and passes on a match", () => {
   const ansi = (n: number) =>
-    ` \\x1b[2m Test Files \\x1b[22m \\x1b[1m\\x1b[32m${n} passed\\x1b[39m\\x1b[22m\\x1b[90m (${n})\\x1b[39m\\n`;
+    ` \\033[2m Test Files \\033[22m \\033[1m\\033[32m${n} passed\\033[39m\\033[22m\\033[90m (${n})\\033[39m\\n`;
   const cases: { out: string; ok: boolean; name: string }[] = [
     { out: " Test Files  2 passed (2)\\n", ok: false, name: "plain, 2 of 3" },
     { out: ansi(2), ok: false, name: "ANSI, 2 of 3" },

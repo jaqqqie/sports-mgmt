@@ -28,8 +28,6 @@ services:
         value: sportsmgmt
       - key: APP_DISPLAY_NAME
         value: Sideline360 Beta
-      - key: MFA_TOTP_ISSUER
-        value: Sideline360 Beta
       - key: IOS_BUNDLE_ID
         value: com.sideline360.app.beta
       - key: ANDROID_PACKAGE # iOS-only beta: a placeholder the config requires
@@ -56,10 +54,6 @@ services:
       - key: APPLE_TEAM_ID
         sync: false
       - key: LINKS_HOST
-        sync: false
-      - key: WEBAUTHN_RP_ID
-        sync: false
-      - key: WEBAUTHN_RP_ORIGINS
         sync: false
       - key: STRIPE_RETURN_BASE_URL
         sync: false

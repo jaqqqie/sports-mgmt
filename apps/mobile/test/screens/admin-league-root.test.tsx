@@ -6,7 +6,6 @@
  * admin-league-row (one per league; its text holds the name and the second line), admin-org-row, admin-org-list.
  */
 import { describe, expect, it } from "@jest/globals";
-import { queryKeys } from "@/api/keys";
 import AdminRoot from "@/app/(tabs)/admin/orgs";
 import { allText, itIsAccessible, press, textOf } from "../_support";
 import { AID, chargers, colts } from "../admin-fixtures";
@@ -177,17 +176,6 @@ describe("[R6] [FR-009] the root renders only after both lists have settled", ()
 });
 
 describe("states", () => {
-  it("a 403 mfa_required on the league list invalidates the MFA status (the gate returns)", async () => {
-    const a = dual();
-    a.fail("GET", "/v1/admin/leagues", { status: 403, code: "mfa_required" }, Infinity);
-    const r = await open(a);
-    expect(a.callsTo("GET", "/v1/admin/leagues")).toHaveLength(1);
-    r.queryClient.setQueryData(queryKeys.mfa, { adminOrgCount: 1, adminLeagueCount: 1 });
-    await r.queryClient.refetchQueries({ queryKey: queryKeys.adminLeagues });
-    await r.settle();
-    expect(r.queryClient.getQueryState(queryKeys.mfa)?.isInvalidated).toBe(true);
-  });
-
   it("offline: banner with Retry, then the list", async () => {
     const a = twoLeaguesTwoOrgs();
     a.setOffline(true);

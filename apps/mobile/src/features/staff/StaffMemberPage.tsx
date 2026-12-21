@@ -6,10 +6,7 @@ import { View } from "react-native";
 import { announce } from "@/a11y/announce";
 import { focusNode, useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { type ApiConflict, isApiError } from "@/api/client";
-import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
-import { adminApi } from "@/features/admin/adminApi";
-import { ResetSecondStepDialog } from "@/features/admin/ResetSecondStepDialog";
 import { useAdminFailure } from "@/features/admin/useAdminQueries";
 import { ActionError, LoadError } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
@@ -38,7 +35,6 @@ const STAFF_PATH = "/(tabs)/admin/[orgId]/staff";
 type RoleCardData = {
   membershipId: string;
   role: RoleDefinition;
-  secondStep: StaffMember["memberships"][number]["secondStep"];
   assignments: StaffAssignment[];
 };
 
@@ -52,7 +48,6 @@ function roleCardsOf(person: StaffMember, roles: readonly RoleDefinition[]): Rol
       out.push({
         membershipId: m.membershipId,
         role,
-        secondStep: m.secondStep,
         assignments: person.seasons.flatMap((s) =>
           s.assignments.filter((a) => a.roleKey === role.key),
         ),
@@ -62,22 +57,21 @@ function roleCardsOf(person: StaffMember, roles: readonly RoleDefinition[]): Rol
   return out;
 }
 
-type Ask = { kind: "removeAs" | "reset"; membershipId: string } | { kind: "removeAll" } | null;
+type Ask = { kind: "removeAs"; membershipId: string } | { kind: "removeAll" } | null;
 
 /**
  * The staff member page (006 US2-5/6, 007 US4): the name heading (focus), the roles line, one card per non-admin role (an
- * org-wide role shows its description and, to an admin who manages MFA, whether the second sign-in step is set up, with
- * Reset; a team role shows its teams by season), **Remove as <role>** on each card when the person holds two or more, and
+ * org-wide role shows its description; a team role shows its teams by season), **Remove as <role>** on each card when the person holds two or more, and
  * **Remove from staff** over every role at once.
  * Both removals ask first, naming what ends (SI-20), and send what they named (`expectedAssignmentIds`, and for Remove from
  * staff `expectedMembershipIds`): a `409 edit_conflict` refetches the person and the dialog reopens with what is current; a
  * `410` says the role or the person is gone. Remove as stays on the page, announces it and focuses the first remaining card's
  * heading. Remove from staff goes back to the opener really in the stack (the Staff page `dismissTo`, or the team page).
- * Reset (Q1) stays on the page and refetches. Role and position words come from the role definitions.
+ * Role and position words come from the role definitions.
  */
 export function StaffMemberPage({ orgId, adultId }: { orgId: string; adultId: string }) {
   const router = useRouter();
-  const queryClient = useQueryClient();
+  const _queryClient = useQueryClient();
   const query = usePerson(orgId, adultId);
   const { query: rolesQuery, roles, roleOf } = useRoles();
   const cache = useStaffCache(orgId);
@@ -141,7 +135,6 @@ export function StaffMemberPage({ orgId, adultId }: { orgId: string; adultId: st
     [origin, fromTeamId, orgId, router],
   );
   const fullName = person ? `${person.firstName} ${person.lastName}` : "";
-  const firstName = person?.firstName ?? "";
 
   // The person has left staff (or never was on this org's): say so once and go back.
   const gone = isApiError(query.error, "gone");
@@ -225,19 +218,6 @@ export function StaffMemberPage({ orgId, adultId }: { orgId: string; adultId: st
     },
   });
 
-  const reset = useMutation({
-    mutationFn: (card: RoleCardData) => adminApi.resetSecondStep(orgId, card.membershipId),
-    onSuccess: async () => {
-      setAsk(null);
-      await cache.staleStaff();
-      void queryClient.invalidateQueries({ queryKey: queryKeys.orgActivity(orgId) });
-    },
-    onError: (error) => {
-      setAsk(null);
-      onFailure(error);
-    },
-  });
-
   const rowRef = (id: string): Holder => {
     let h = rowRefs.current.get(id);
     if (!h) {
@@ -262,22 +242,19 @@ export function StaffMemberPage({ orgId, adultId }: { orgId: string; adultId: st
     });
   };
 
-  const failed = [removeAll, removeAs, reset].find(
+  const failed = [removeAll, removeAs].find(
     (m) => m.error && !isApiError(m.error, "edit_conflict") && !isApiError(m.error, "gone"),
   );
   const retryFailed = () => {
     if (failed === removeAll) setAsk({ kind: "removeAll" });
     else if (failed === removeAs && removeAs.variables)
       setAsk({ kind: "removeAs", membershipId: removeAs.variables.membershipId });
-    else if (failed === reset && reset.variables)
-      setAsk({ kind: "reset", membershipId: reset.variables.membershipId });
   };
   const clearErrors = () => {
     setChanged(null);
     setStatus(null);
     removeAll.reset();
     removeAs.reset();
-    reset.reset();
   };
   const seasonsOf = (card: RoleCardData) =>
     (person?.seasons ?? [])
@@ -320,11 +297,6 @@ export function StaffMemberPage({ orgId, adultId }: { orgId: string; adultId: st
                   {card.role.description}
                 </Text>
               ) : null}
-              {card.secondStep !== null ? (
-                <Text testID="staff-member-second-step">
-                  {card.secondStep === "set_up" ? MEMBER.secondStepSet : MEMBER.secondStepNotSet}
-                </Text>
-              ) : null}
               {seasonsOf(card).map(({ season, assignments }) => (
                 <View key={season.id}>
                   <Text variant="label" tone="muted" testID="staff-member-season">
@@ -346,18 +318,6 @@ export function StaffMemberPage({ orgId, adultId }: { orgId: string; adultId: st
                   })}
                 </View>
               ))}
-              {person.can.resetSecondStep && card.secondStep === "set_up" ? (
-                <Button
-                  ref={buttonRef(`reset-${card.membershipId}`)}
-                  variant="secondary"
-                  label={MEMBER.reset}
-                  testID="staff-member-reset"
-                  onPress={() => {
-                    clearErrors();
-                    setAsk({ kind: "reset", membershipId: card.membershipId });
-                  }}
-                />
-              ) : null}
               {person.can.removeRole ? (
                 <Button
                   ref={buttonRef(`remove-as-${card.membershipId}`)}
@@ -430,15 +390,6 @@ export function StaffMemberPage({ orgId, adultId }: { orgId: string; adultId: st
               setAsk(null);
               setChanged(null);
             }}
-          />
-          <ResetSecondStepDialog
-            visible={ask?.kind === "reset" && asked !== undefined}
-            first={firstName}
-            testIDPrefix="staff-member-reset"
-            onConfirm={() => {
-              if (asked && !reset.isPending) reset.mutate(asked);
-            }}
-            onCancel={() => cancelTo(`reset-${asked?.membershipId}`)}
           />
         </>
       ) : null}

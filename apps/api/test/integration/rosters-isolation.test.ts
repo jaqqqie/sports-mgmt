@@ -39,7 +39,6 @@ import {
   createLeague,
   createSeason,
   divisionIdOf,
-  enrollMfa,
   expectError,
   newStandaloneAdminOrg,
   orgToday,
@@ -147,15 +146,12 @@ async function world() {
     profile: { firstName: "Priya", lastName: "Natarajan", phone: "+15125550231" },
   });
   await addOfficeRole(hal, priya, "registrar");
-  await enrollMfa(priya);
   const tom = await w.signIn("ri-tom", {
     profile: { firstName: "Tom", lastName: "Becker", phone: "+15125550232" },
   });
   await addOfficeRole(hal, tom, "treasurer");
-  await enrollMfa(tom);
   const carla = await w.signIn("ri-carla");
   await makeLeagueAdmin(w, carla, hal.org.leagueId);
-  await enrollMfa(carla);
   const olga = await w.signIn("ri-olga");
   return {
     hal,

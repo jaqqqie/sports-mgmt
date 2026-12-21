@@ -1,7 +1,7 @@
 -- 074_standalone_org.sql  (T005, tests-first; specs/008-league-layer FR-001, FR-002, FR-007, FR-008, FR-012, SC-004, US1-AS1/2/6/7, Principle I)
 -- The persona matrix extension: tests.seed_world() (3 orgs in 2 leagues: Chargers and Mustangs in HCYFL, Rams in Hill Country) PLUS a standalone org,
 -- built inside this file so 030's pinned counts do not move (plan R8, analyze I1):
---   Wimberley Youth Football   no league.  ana (Ana Salazar) first admin, passkey, fresh check.  Fall 2027 with divisions 8U and 10U, team "8U Navy".
+--   Wimberley Youth Football   no league.  ana (Ana Salazar) first admin.  Fall 2027 with divisions 8U and 10U, team "8U Navy".
 --   wes (Wes Tanner) head coach of 8U Navy (invite, accept: joins at once, 025); a second coach invite "Walt Pending" is left pending.
 -- Hand counts (all from this file's own setup):
 --   admin invites of Wimberley 3 = the first-admin invite 'wimb_first' + 'wes' + 'Walt Pending'; memberships 2 = ana (org_admin) + wes (coach);
@@ -16,7 +16,7 @@ create function tests.leaks(p_sql text) returns text language plpgsql as $f$
 declare v text := ''; p text; r text;
 begin
   -- every adult persona of the world (030's list minus the non-adult roles); p_sql returns ONE count of Wimberley rows
-  foreach p in array array['alice', 'bob', 'gus', 'dana', 'evan', 'fay', 'olga', 'nina', 'hal', 'hal_stale', 'hal_nocheck', 'ida', 'jon', 'kim', 'lee', 'mia',
+  foreach p in array array['alice', 'bob', 'gus', 'dana', 'evan', 'fay', 'olga', 'nina', 'hal', 'ida', 'jon', 'kim', 'lee', 'mia',
                            'luis', 'kendra', 'ray', 'cody', 'rex'] loop
     r := tests.q_as(p, p_sql);
     if r <> '0' then v := v || p || '=' || r || ' '; end if;
@@ -48,11 +48,9 @@ select is(tests.q_as('ana', $$select state || '/' || org_name || '/' || (league_
   'valid/Wimberley Youth Football/true/org_admin',
   '[FR-007, US1-AS2] the first-admin invite of a standalone org is valid and carries no league name (not an invalid invite, not an empty string)');
 
--- accept, second step, season, divisions, team, coach
+-- accept, season, divisions, team, coach
 select is(tests.q_as('ana', $$select state from app.accept_admin_invite(tests.admin_token('wimb_first'))$$), 'admin',
   '[US1-AS2] ana accepts: an admin of Wimberley at once (operator invites need no confirmation)');
-select tests.err($$select tests.enroll_mfa('ana')$$);
-select tests.err($$select tests.pass_mfa('ana')$$);
 select tests.authenticate_as_adult('ana');
 select is(tests.err($$select app.create_season(tests.org_id('Wimberley Youth Football'), tests.uid('season:Wimberley:Fall 2027'), 'Fall 2027', 'tackle_football', date '2027-08-03', date '2027-11-14', date '2027-09-01', null)$$), 'none',
   '[US1-AS5] ana creates Fall 2027 in an org with no league');
@@ -96,8 +94,8 @@ select is(tests.leaks($$select count(*) from app.season where organization_id = 
   'none/none/none/none', '[FR-012] ... its seasons, divisions, teams and assignments');
 select is(tests.leaks($$select count(*) from audit.entry where organization_ids && array[tests.org_id('Wimberley Youth Football')]$$), 'none', '[FR-012, Principle I] ... its audit entries (org.created, invites, season, team ...)');
 select is(tests.leaks($$select count(*) from app.notice where organization_id = tests.org_id('Wimberley Youth Football')$$), 'none', '[FR-012] ... its notices');
-select is(tests.leaks($$select count(*) from app.adult where id in (tests.uid('ana'), tests.uid('wes'))$$) || '/' || tests.leaks($$select count(*) from app.mfa_factor where adult_id = tests.uid('ana')$$),
-  'none/none', '[FR-012, Principle II] ... nor Ana''s or Wes''s name, nor Ana''s second-step factor');
+select is(tests.leaks($$select count(*) from app.adult where id in (tests.uid('ana'), tests.uid('wes'))$$),
+  'none', '[FR-012, Principle II] ... nor Ana''s or Wes''s name');
 
 -- ... and Wimberley's admin reads none of theirs
 select is(tests.q_as('ana', $$select count(*) from app.organization where id in (tests.org_id('Chargers'), tests.org_id('Mustangs'), tests.org_id('Rams'))$$)

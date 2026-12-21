@@ -10,7 +10,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { act } from "@testing-library/react-native";
 import Payments from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/payments/index";
-import { allText, itIsAccessibleLargest, press, textOf } from "../_support";
+import { itIsAccessibleLargest, press, textOf } from "../_support";
 import { exampleSeason, feesAdminApi, PAY, payRow } from "../fake-api/fees-admin";
 import { renderApp } from "../render";
 
@@ -210,18 +210,6 @@ describe("[R18, 014] its own read", () => {
     await r.settle();
     expect(r.router.lastHref()).toBe("/(tabs)/home");
     expect(r.announcements.join(" ")).toMatch(/no longer/i);
-  });
-
-  it("a 403 mfa_required invalidates the MFA status so the check reappears", async () => {
-    const api = feesAdminApi();
-    api.fail("GET", /\/payments$/, { status: 403, code: "mfa_required" }, Number.POSITIVE_INFINITY);
-    const r = await renderApp(<Payments />, {
-      api,
-      params: { orgId: PAY.org, seasonId: PAY.season },
-    });
-    await r.settle();
-    expect(r.queryClient.getQueryState(["mfa"])?.isInvalidated ?? true).toBe(true);
-    expect(allText(r)).not.toContain("Leo Ortega");
   });
 });
 

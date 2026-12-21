@@ -1,7 +1,7 @@
 /**
  * Runner plans for the 013 flows (registration fees, fake Stripe). Seeds and checks go through the public API as harness
- * personas (Ida: an MFA-checked admin; Priya, Sam, Rosa: guardians) and the owner connection for read-only assertions.
- * Dana (a co-admin with no second step yet, the spec's "Dana") is on the phone in the admin flows; Priya is on the phone
+ * personas (Ida: an admin; Priya, Sam, Rosa: guardians) and the owner connection for read-only assertions.
+ * Dana (a co-admin, the spec's "Dana") is on the phone in the admin flows; Priya is on the phone
  * in the guardian flows. The Stripe side is the API's fake gateway (STRIPE_MODE=fake, run.ts sets it, T104+): the
  * onboarding url is followed once by the harness without redirects, a card payment is `POST /stripe/fake/pay`, a refund is
  * `POST /stripe/fake/refund`. Every season is dated from the org's today, so the flows do not rot (any hour of the day).
@@ -24,11 +24,11 @@ const DANA = { first: "Dana", last: "Admin" };
 const IDA = { first: "Ida", last: "Admin" };
 const FALL = "Fall 2027";
 
-/** League HCYFL, org Chargers; Ida (harness, MFA set up) first admin; Dana a co-admin with no second step (address in `danaKey` when given). Returns the org's today. */
+/** League HCYFL, org Chargers; Ida (harness) first admin; Dana a co-admin (address in `danaKey` when given). Returns the org's today. */
 async function chargersLike(c: Ctx, danaKey: string | null): Promise<string> {
   const league = await c.h.createLeague("HCYFL");
   c.s.orgId = await c.h.createOrg(league, "Boerne Youth Chargers");
-  const ida = await c.h.firstAdmin(c.s.orgId, c.h.email("ida"), IDA, { rpId: c.linksHost });
+  const ida = await c.h.firstAdmin(c.s.orgId, c.h.email("ida"), IDA);
   const dana = await c.h.adult(c.h.email("dana"), DANA);
   await c.h.addCoAdmin(c.s.orgId, ida, dana);
   if (danaKey) c.env[danaKey] = dana.email;

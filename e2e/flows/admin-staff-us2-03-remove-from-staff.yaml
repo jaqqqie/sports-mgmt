@@ -5,7 +5,7 @@ tags: [staff]
 # Covers: [US2-5] the staff page shows the name, "Coach", the teams of Fall 2027 with head or assistant and Remove from staff; [US2-6] the confirmation reads "Remove Ray Dawson from staff?" / "Ray Dawson comes off
 #   3rd–4th Gold and 5th Navy."; confirming returns to the Staff page ("Removed Ray Dawson from staff.") and one Activity line says "removed Ray Dawson from staff (was coach of 3rd–4th Gold and 5th Navy)"; Ray, signed in
 #   on this phone before and after, has the Teams tab with two teams first and no Teams tab after. Independent test US2 steps 3 and the closing check.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin. Fall 2027 (harness) has the four HCYFL
 # divisions and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Ray Dawson (EMAIL2, a coach) is head coach of 3rd-4th Gold and 5th Navy.
 # RUNNER: session link for $EMAIL2 -> SESSION_LINK
 - runFlow:

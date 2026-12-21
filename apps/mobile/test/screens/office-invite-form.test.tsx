@@ -33,7 +33,6 @@ describe("[US1-2] the form's title comes from the role's label", () => {
       label: "Usher",
       pluralLabel: "Ushers",
       scope: "org",
-      needsMfa: true,
       sortOrder: 16,
       permissions: ["season_setup.read"],
     });

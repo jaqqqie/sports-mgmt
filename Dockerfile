@@ -11,7 +11,6 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/domain/package.json packages/domain/
-COPY packages/test-authenticator/package.json packages/test-authenticator/
 RUN pnpm install --frozen-lockfile --filter "@sm/api..."
 COPY tsconfig.base.json ./
 COPY packages packages
@@ -26,7 +25,6 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/domain/package.json packages/domain/
-COPY packages/test-authenticator/package.json packages/test-authenticator/
 RUN pnpm install --frozen-lockfile --prod --filter "@sm/api..." && pnpm store prune
 COPY --from=build /repo/apps/api/dist apps/api/dist
 USER node

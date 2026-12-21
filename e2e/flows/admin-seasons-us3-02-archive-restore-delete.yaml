@@ -6,8 +6,8 @@ tags: [seasons]
 #   it and its page is read-only with Restore season; Restore brings it back; a season with divisions offers no Delete; an empty
 #   season is deleted after asking and the app returns to the org page. Variant one-org: the Manage root shows one org and
 #   the org page opens from it. Variant two-orgs: Hal also administers the Mustangs, the Manage root lists both and the org page is under it.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Seasons (harness): Fall 2027 (current, 4 divisions), Fall 2026 (ended, empty), Spring 2027 Flag (ended, empty). ORGS is "one" or "two".
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -21,7 +21,7 @@ tags: [seasons]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 # 020: one org lands on the Manage root with one org (open-org-page opens its page); two orgs land on the Manage root (`manage-root`): pick the Chargers
 - runFlow:
     file: _lib/open-org-page.yaml

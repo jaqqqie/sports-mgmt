@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { OrgActivityActor } from "./admin.js";
 import { CursorQuery, IsoDateTime, Uuid } from "./common.js";
-import { MfaMethod } from "./mfa.js";
+import { MfaMethod } from "./mfa-history.js";
 import { PermissionKey } from "./staff.js";
 
 // 008b league admin (specs/008b-league-admin/contracts/api.md).

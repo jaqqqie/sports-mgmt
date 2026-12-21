@@ -4,15 +4,15 @@
 -- app.league_activity. World: tests.seed_world() + tests.seed_leagues() (00002_league_helpers.sql):
 --   HCYFL {Chargers (hal), Mustangs (dana, jon)}   Hill Country {Rams (ida)}   Wimberley (no league; pia)
 --   league admins: HCYFL carla (league-only), dana (also admin of Mustangs); Hill Country otto (league-only), pia (also admin of Wimberley)
---   open league invite: glenn (HCYFL), an account, no role.   carla_stale = carla's session whose check is 7 days + 1 minute old.
+--   open league invite: glenn (HCYFL), an account, no role.
 -- Hand counts (data-model §2.4 policies; seed above):
---   league_membership_select = rows of the leagues where I hold league_admins.read under a FRESH check, plus my own rows.
---     HCYFL rows: carla, dana (2).  Hill Country rows: otto, pia (2).  carla/dana/otto/pia fresh -> 2.  carla_stale: own row only -> 1.  glenn: no row -> 0.
+--   league_membership_select = rows of the leagues where I hold league_admins.read, plus my own rows.
+--     HCYFL rows: carla, dana (2).  Hill Country rows: otto, pia (2).  carla/dana/otto/pia -> 2.  glenn: no row -> 0.
 --   league_invite_select = invites (every status) of those same leagues.  HCYFL: carla (confirmed), dana_l1 (confirmed), glenn (pending) = 3.
---     Hill Country: otto, pia = 2.  carla_stale and glenn: 0 (no fresh check / no league role).
+--     Hill Country: otto, pia = 2.  glenn: 0 (no league role).
 --   league_invite_contact: no policy and no grant for any role: hidden.  Writes: 42501 for everyone.
 begin;
-select plan(225);
+select plan(212);
 
 select tests.seed_world_or_diag();
 
@@ -20,7 +20,7 @@ select tests.seed_world_or_diag();
 create function tests.fp76(p text) returns text language plpgsql as $f$
 declare v text := ''; t text;
 begin
-  foreach t in array array['app.adult', 'app.organization', 'app.membership', 'app.admin_invite', 'app.admin_invite_contact', 'app.mfa_factor', 'app.season', 'app.division',
+  foreach t in array array['app.adult', 'app.organization', 'app.membership', 'app.admin_invite', 'app.admin_invite_contact', 'app.season', 'app.division',
                            'app.team', 'app.team_assignment', 'app.notice', 'audit.entry', 'app.child', 'app.guardianship', 'app.league'] loop
     v := v || t || '=' || tests.q_as(p, format('select count(*) from %s', t)) || ' ';
   end loop;
@@ -38,14 +38,14 @@ select is(tests.q($$select count(*) from app.league_membership where status = 'a
 -- 1. The matrix rows for the three new relations (FR-018, SC-002)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.matrix_check(s.persona, t.tbl, 'SELECT', t.expect), t.expect, format('[FR-018, SC-002] matrix: %s SELECT %s = %s', s.persona, t.tbl, t.expect))
-  from (values ('carla', '2', '3'), ('carla_stale', '1', '0'), ('otto', '2', '2'), ('pia', '2', '2'), ('glenn', '0', '0'), ('dana', '2', '3'),
+  from (values ('carla', '2', '3'), ('otto', '2', '2'), ('pia', '2', '2'), ('glenn', '0', '0'), ('dana', '2', '3'),
                ('hal', '0', '0'), ('alice', '0', '0'), ('olga', '0', '0'), ('nina', '0', '0'),
                ('anon', 'hidden', 'hidden'), ('service_role', 'hidden', 'hidden'), ('sm_operator', 'hidden', 'hidden'), ('api_service', 'hidden', 'hidden')) s(persona, mem, inv)
   cross join lateral (values ('app.league_membership', s.mem), ('app.league_invite', s.inv), ('app.league_invite_contact', 'hidden')) t(tbl, expect)
  order by s.persona, t.tbl;
 
 select is(tests.matrix_check(p, t, o, '42501'), '42501', format('[FR-018, SC-002] matrix: %s %s %s = 42501 (writes only through the command functions)', p, o, t))
-  from unnest(array['carla', 'carla_stale', 'otto', 'pia', 'glenn', 'dana', 'hal', 'alice', 'olga', 'nina', 'anon', 'service_role', 'sm_operator', 'api_service']) p
+  from unnest(array['carla', 'otto', 'pia', 'glenn', 'dana', 'hal', 'alice', 'olga', 'nina', 'anon', 'service_role', 'sm_operator', 'api_service']) p
   cross join unnest(array['app.league_membership', 'app.league_invite', 'app.league_invite_contact']) t
   cross join unnest(array['INSERT', 'UPDATE', 'DELETE']) o
  order by p, t, o;
@@ -53,13 +53,11 @@ select is(tests.matrix_check(p, t, o, '42501'), '42501', format('[FR-018, SC-002
 -- ---------------------------------------------------------------------------------------------------------
 -- 2. Carla and Otto: league-only admins read their own league and nothing of any org (FR-015, US1-AS4, US1-AS5)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.fp76('carla'), 'app.adult=1 app.organization=0 app.membership=0 app.admin_invite=0 app.admin_invite_contact=0 app.mfa_factor=1 app.season=0 app.division=0 app.team=0 app.team_assignment=0 app.notice=0 audit.entry=0 app.child=0 app.guardianship=0 app.league=1',
-  '[FR-015, US1-AS4] carla (league-only, fresh) reads: herself and her own factor, her league''s name, and no org row, no season, division, team, staff, invite, contact, notice, audit entry, child or other person');
-select is(tests.fp76('otto'), 'app.adult=1 app.organization=0 app.membership=0 app.admin_invite=0 app.admin_invite_contact=0 app.mfa_factor=1 app.season=0 app.division=0 app.team=0 app.team_assignment=0 app.notice=0 audit.entry=0 app.child=0 app.guardianship=0 app.league=1',
+select is(tests.fp76('carla'), 'app.adult=1 app.organization=0 app.membership=0 app.admin_invite=0 app.admin_invite_contact=0 app.season=0 app.division=0 app.team=0 app.team_assignment=0 app.notice=0 audit.entry=0 app.child=0 app.guardianship=0 app.league=1',
+  '[FR-015, US1-AS4] carla (league-only) reads: herself, her league''s name, and no org row, no season, division, team, staff, invite, contact, notice, audit entry, child or other person');
+select is(tests.fp76('otto'), 'app.adult=1 app.organization=0 app.membership=0 app.admin_invite=0 app.admin_invite_contact=0 app.season=0 app.division=0 app.team=0 app.team_assignment=0 app.notice=0 audit.entry=0 app.child=0 app.guardianship=0 app.league=1',
   '[FR-015] otto (league-only, Hill Country): the same, for his league');
-select is(tests.fp76('carla_stale'), 'app.adult=1 app.organization=0 app.membership=0 app.admin_invite=0 app.admin_invite_contact=0 app.mfa_factor=1 app.season=0 app.division=0 app.team=0 app.team_assignment=0 app.notice=0 audit.entry=0 app.child=0 app.guardianship=0 app.league=0',
-  '[FR-007, FR-017] carla on a session whose check is 7 days + 1 minute old reads not even the league name');
-select is(tests.fp76('glenn'), 'app.adult=1 app.organization=0 app.membership=0 app.admin_invite=0 app.admin_invite_contact=0 app.mfa_factor=0 app.season=0 app.division=0 app.team=0 app.team_assignment=0 app.notice=0 audit.entry=0 app.child=0 app.guardianship=0 app.league=0',
+select is(tests.fp76('glenn'), 'app.adult=1 app.organization=0 app.membership=0 app.admin_invite=0 app.admin_invite_contact=0 app.season=0 app.division=0 app.team=0 app.team_assignment=0 app.notice=0 audit.entry=0 app.child=0 app.guardianship=0 app.league=0',
   '[FR-015] glenn, who holds an open league invite and no role, reads nothing');
 
 select is(tests.qrows_as('carla', $$select name from app.league$$) || '/' || tests.qrows_as('otto', $$select name from app.league$$), 'HCYFL/Hill Country',
@@ -102,7 +100,7 @@ select is(tests.q_as('dana', $$select count(*) from app.season where organizatio
   '0/0/0/0/0/0/0/0', '[FR-015, US2-AS4] dana, a league admin of HCYFL, reads no season, division, team, assignment, membership, invite, audit entry or admin of the Chargers (a member org of her league)');
 select is(tests.q_as('dana', $$select count(*) from app.league_member_orgs(tests.league_id('Hill Country'))$$) || '/' || tests.q_as('dana', $$select count(*) from app.league_admins(tests.league_id('Hill Country'))$$), '0/0',
   '[FR-015] dana reads nothing of Hill Country through the league functions');
-select is(tests.qrows_as('dana', $$select o.name from app.organization o where o.id in (select authz.my_admin_area_org_ids_mfa())$$) || '/' || tests.qrows_as('dana', $$select authz.my_org_ids_with('staff.read')$$),
+select is(tests.qrows_as('dana', $$select o.name from app.organization o where o.id in (select authz.my_admin_area_org_ids())$$) || '/' || tests.qrows_as('dana', $$select authz.my_org_ids_with('staff.read')$$),
   'Mustangs/' || tests.org_id('Mustangs')::text, '[FR-016] her league role added nothing to her org permissions: her admin-area orgs and staff.read are Mustangs only');
 
 -- ---------------------------------------------------------------------------------------------------------
@@ -171,14 +169,22 @@ select is(tests.qrows_as('dana', $$select name from app.league$$) || '/' || test
   '[FR-016, US2-AS6] dana, whose org moved: reads the names of both leagues (HCYFL by her league role, Hill Country as an org admin of a member), the member list of neither Hill Country, and her HCYFL role is unaffected');
 
 -- ---------------------------------------------------------------------------------------------------------
--- 8. I1: pia's factor is reset by a Wimberley co-admin (the entry names Wimberley, Wanda, and pia's league). A Hill Country league admin
+-- 8. I1: an old reset entry (the entry names Wimberley, Wanda, and pia's league). A Hill Country league admin
 --    reads none of that through audit.entry or app.league_activity (FR-015, Principle I)
 -- ---------------------------------------------------------------------------------------------------------
-select tests.err($$select tests.reset_pia_by_wanda()$$);
+-- 026: the reset command is gone, but its old entries stay in the audit trail and league_activity still shows them: write one the way the
+-- command did (actor wanda, subject pia, Wimberley's id, pia's league) and run the same checks over it
+select tests.become_owner();
+select tests.err($$select tests.make_user('wanda')$$);
+select tests.err($$select tests.profile('wanda', 'Wanda', 'Webb', '+14155550155')$$);
+select tests.become_owner();
+select tests.err($$insert into audit.entry (actor_kind, actor_adult_id, actor_display_name, action, subject_adult_id, organization_ids, league_ids, after)
+                    values ('adult', tests.uid('wanda'), 'Wanda Webb', 'admin.mfa_reset', tests.uid('pia'), array[tests.org_id('Wimberley')],
+                            array[tests.league_id('Hill Country')], '{"method": "co_admin"}'::jsonb)$$);
 select is(tests.q($$select count(*) from audit.entry where action = 'admin.mfa_reset' and subject_adult_id = tests.uid('pia') and actor_adult_id = tests.uid('wanda')$$), '1',
-  'fixture step: wanda reset pia''s second sign-in step (one entry, actor wanda, subject pia)');
-select is(tests.q_as('otto', $$select count(*) from audit.entry$$) || '/' || tests.q_as('carla', $$select count(*) from audit.entry$$) || '/' || tests.q_as('carla_stale', $$select count(*) from audit.entry$$) || '/' || tests.q_as('glenn', $$select count(*) from audit.entry$$),
-  '0/0/0/0', '[FR-015, I1] audit.entry read as any league-only persona returns nothing (the policy has no league branch)');
+  'fixture step: an old reset entry exists (actor wanda, subject pia)');
+select is(tests.q_as('otto', $$select count(*) from audit.entry$$) || '/' || tests.q_as('carla', $$select count(*) from audit.entry$$) || '/' || tests.q_as('glenn', $$select count(*) from audit.entry$$),
+  '0/0/0', '[FR-015, I1] audit.entry read as any league-only persona returns nothing (the policy has no league branch)');
 select is(tests.q($$select count(*) from pg_policies where schemaname = 'audit' and tablename = 'entry' and (coalesce(qual, '') ilike '%league%' or coalesce(with_check, '') ilike '%league%')$$), '0',
   '[FR-015, I1] no policy on audit.entry mentions a league');
 select is(tests.q_as('otto', $$select count(*) filter (where action = 'admin.mfa_reset') from app.league_activity(tests.league_id('Hill Country'))$$), '1',
@@ -190,9 +196,9 @@ select is(tests.q_as('otto', $$select count(*) from app.league_activity(tests.le
                                 where k in ('organization_ids', 'actor_adult_id', 'subject_adult_id', 'invite_id', 'before', 'after', 'league_ids', 'membership_id')$$), '0',
   '[FR-015, I1, data-model §3.4] the function never returns the id columns or a raw payload');
 select is(tests.q_as('otto', $$select count(*) from app.league_activity(tests.league_id('HCYFL'))$$) || '/' || tests.q_as('carla', $$select count(*) from app.league_activity(tests.league_id('Hill Country'))$$) || '/'
-          || tests.q_as('hal', $$select count(*) from app.league_activity(tests.league_id('HCYFL'))$$) || '/' || tests.q_as('carla_stale', $$select count(*) from app.league_activity(tests.league_id('HCYFL'))$$) || '/'
+          || tests.q_as('hal', $$select count(*) from app.league_activity(tests.league_id('HCYFL'))$$) || '/'
           || tests.q_as('glenn', $$select count(*) from app.league_activity(tests.league_id('HCYFL'))$$) || '/' || tests.q_as('otto', $$select count(*) from app.league_activity(gen_random_uuid())$$),
-  '0/0/0/0/0/0', '[FR-015, I1] league_activity for a league the caller does not hold (or holds on a stale check, or only an invite to) is zero rows');
+  '0/0/0/0/0', '[FR-015, I1] league_activity for a league the caller does not hold (or only an invite to) is zero rows');
 select is(tests.q_as('carla', $$select (count(*) > 0)::text from app.league_activity(tests.league_id('HCYFL'))$$), 'true', 'control: carla reads HCYFL''s activity (the zero rows above are about access, not an empty league)');
 
 select * from finish();

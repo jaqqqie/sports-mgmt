@@ -3,7 +3,7 @@ name: "[US1-AS1..AS3, FR-001..FR-003] an org with no league: invite without a br
 tags: [league]
 ---
 # Covers: [FR-001] the accept screen names the org with no "(league)" bracket; [FR-002] the org page shows the org's name and no
-#   league line; the admin goes on as for any org: first-admin second step, then a new season.
+#   league line; the admin goes on as for any org: then a new season.
 # RUNNER: seed (operator functions): org "Wimberley Youth Football" with NO league, first-admin invite for "Hal Admin" (EMAIL is a
 # fresh address, not yet a user). INVITE_URL = the invite link in the custom scheme (sportsmgmt://a#t=<token>). The new season's dates
 # are relative to today (start 20+ days on, end 90 days later); the runner puts their calendar-day labels in START_LABEL and END_LABEL.
@@ -47,12 +47,8 @@ tags: [league]
 - assertNotVisible: ".*Wimberley Youth Football \\(.*"
 - tapOn:
     id: admin-accept-button
-- extendedWaitUntil:
-    visible:
-      id: mfa-setup-heading
-    timeout: 20000
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 # the org page: the name, and no league line
 - extendedWaitUntil:
     visible:

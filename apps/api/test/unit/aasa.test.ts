@@ -1,6 +1,5 @@
 /**
- * [FR-009, contracts/links.md "Passkey relying party"; contracts/api.md "Link host"] The link host serves the passkey
- * association too: AASA gains `webcredentials` and the `/a` component, assetlinks gains `get_login_creds`, and `/a`
+ * [contracts/links.md; contracts/api.md "Link host"] AASA carries the `/a` component and assetlinks `get_login_creds`, and `/a`
  * behaves exactly like `/i` (static page deferred, tokens live in the fragment). Existing 001 entries stay.
  */
 import { describe, expect, it } from "vitest";
@@ -18,7 +17,6 @@ const APP_ID = "ABCDE12345.com.example.sportsmgmt";
 describe("buildAasa [contracts/links.md]", () => {
   const aasa = buildAasa(cfg) as {
     applinks: { details: { appIDs: string[]; components: Record<string, string>[] }[] };
-    webcredentials: { apps: string[] };
   };
 
   it("keeps the 001 applinks entry and adds the /a component for admin invites and /r for registration links", () => {
@@ -32,8 +30,8 @@ describe("buildAasa [contracts/links.md]", () => {
     ]);
   });
 
-  it("adds webcredentials for the same app id (passkeys, FR-009)", () => {
-    expect(aasa.webcredentials).toEqual({ apps: [APP_ID] });
+  it("no longer carries webcredentials (the second sign-in step is gone, 026)", () => {
+    expect(aasa).not.toHaveProperty("webcredentials");
   });
 });
 
@@ -70,8 +68,6 @@ describe("the link host routes", () => {
     SUPABASE_URL: "http://127.0.0.1:54321",
     SUPABASE_SECRET_KEY: "sb_secret_x",
     SUPABASE_PUBLISHABLE_KEY: "sb_publishable_x",
-    WEBAUTHN_RP_ID: "links.example.invalid",
-    WEBAUTHN_RP_ORIGINS: "https://links.example.invalid",
     LINKS_HOST: "links.example.invalid",
     APP_SCHEME: "sportsmgmt",
     APP_DISPLAY_NAME: "Sports",

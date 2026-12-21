@@ -9,7 +9,7 @@
 import { PUSH_BODY, STAFF_PUSH_BODIES } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  adminV2,
+  adminV3,
   type ChatWorld,
   chatWorld,
   consentAsks,
@@ -28,7 +28,7 @@ import {
 import type { Actor, World } from "./_harness.js";
 import { coachOf, D34, enrol, NAVY, putOn } from "./_roster-util.js";
 import { addOk, adminScope, changeOk, practiceBody } from "./_schedule-util.js";
-import { addCoAdminWithMfa, assignStaff, shiftIso } from "./_util.js";
+import { addCoAdmin, assignStaff, shiftIso } from "./_util.js";
 import { createWorld } from "./setup.js";
 
 let w: World;
@@ -67,7 +67,7 @@ describe("[FR-017, research R7] consent-asks: which questions, in which order, u
     const mix = await w.signIn("cco-mix", {
       profile: { firstName: "Mina", lastName: "Cross", phone: "+15125550171" },
     });
-    await addCoAdminWithMfa(cw.admin, cw.org.orgId, mix);
+    await addCoAdmin(cw.admin, cw.org.orgId, mix);
     await w.addGuardian(cw.tess.childId, cw.tanya, mix);
     await assignStaff(
       cw.admin,
@@ -84,7 +84,7 @@ describe("[FR-017, research R7] consent-asks: which questions, in which order, u
     await guardianV2(mix); // a guardian's yes comes with the registration; /v1/consent takes only their no
     expect(await asks(mix)).toEqual(["staff_notices", "admin_notices"]);
     await pushConsent(mix, "staff_notices", "push.staff_notices.v3");
-    await pushConsent(mix, "admin_notices", "push.admin_notices.v2");
+    await pushConsent(mix, "admin_notices", "push.admin_notices.v3");
     expect(await asks(mix)).toEqual([]);
   });
 
@@ -102,7 +102,7 @@ describe("[FR-017, research R7] consent-asks: which questions, in which order, u
     expect(await asks(cw.tanya)).toEqual([]);
     await staffV3(cw.kendra);
     expect(await asks(cw.kendra)).toEqual([]);
-    await adminV2(cw.marcus);
+    await adminV3(cw.marcus);
     expect(await asks(cw.marcus)).toEqual([]);
   });
 
@@ -217,7 +217,7 @@ describe("[FR-017, Principle VII] what each answer does to chat pushes, decided 
     }
   });
 
-  it("an admin who posted, on admin v1: skipped_no_consent; after admin v2: sent", async () => {
+  it("an admin who posted, on admin v1: skipped_no_consent; after admin v3 (026): sent; an old v2 yes also still sends", async () => {
     // hal posted in Navy as an admin; his phone is on the old wording
     await sendOk(cw.hal, cw.navy, "hal has posted");
     await oldConsent(w, cw.hal, "admin_notices", "push.admin_notices.v1");
@@ -227,13 +227,20 @@ describe("[FR-017, Principle VII] what each answer does to chat pushes, decided 
     });
     expect(statusFor(await outboxForPost(w, a), cw.hal)).toEqual(["skipped_no_consent"]);
     expect(got(cw.hal)).toEqual([]);
-    await adminV2(cw.hal);
+    await adminV3(cw.hal);
     let b = "";
     await dispatched(w, async () => {
-      b = (await sendOk(cw.luis, cw.navy, "after hal said yes to v2")).postId;
+      b = (await sendOk(cw.luis, cw.navy, "after hal said yes to v3")).postId;
     });
     expect(statusFor(await outboxForPost(w, b), cw.hal)).toEqual(["sent"]);
     expect(got(cw.hal)).toHaveLength(1);
+    // 026: a phone still on the v2 wording (recorded before v3 existed) keeps getting chat pushes: v3 named less, not more.
+    await oldConsent(w, cw.hal, "admin_notices", "push.admin_notices.v2");
+    let c = "";
+    await dispatched(w, async () => {
+      c = (await sendOk(cw.luis, cw.navy, "hal is back on v2")).postId;
+    });
+    expect(statusFor(await outboxForPost(w, c), cw.hal)).toEqual(["sent"]);
   });
 });
 

@@ -1,6 +1,6 @@
 /**
- * Runner plans for the 010 flows (rosters). Same cast as 009 (plans-009.ts): Ida (harness, MFA-checked admin) seeds and acts through the admin
- * API, Hal (EMAIL, a co-admin without a second step) is on the phone as the admin; the coach flow puts Luis Ortega on the phone instead.
+ * Runner plans for the 010 flows (rosters). Same cast as 009 (plans-009.ts): Ida (harness, admin) seeds and acts through the admin
+ * API, Hal (EMAIL, a co-admin) is on the phone as the admin; the coach flow puts Luis Ortega on the phone instead.
  * Priya Ortega (harness) is the guardian of every child. Seasons are dated from the org's today, so the flows do not rot.
  * Written and validated statically; NOT run (simulator runs are paused; release blocker 26).
  * Arithmetic: every seed that puts a child on a team through the API writes one `registration.team_put_on` entry and one `registration_team_put_on`

@@ -5,7 +5,7 @@ tags: [staff]
 # Covers: [US2-3] tapping a coach row opens a sheet titled "Kendra Price, 3rd–4th Navy" with Make head coach, Remove from this team and "See all of Kendra's teams" (her staff page); [US2-4] making Kendra head asks
 #   "Luis Ortega is head coach. Make Kendra Price head coach and Luis an assistant?" and swaps both with one Activity line; Remove from this team asks "Remove Luis Ortega from 3rd–4th Navy?" /
 #   "Luis Ortega stays on staff." and removes only the assignment ("Removed Luis Ortega from this team.").
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin. Fall 2027 (harness) has the four HCYFL
 # divisions and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Luis Ortega is head coach and Kendra Price assistant of 3rd-4th Navy.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -19,7 +19,7 @@ tags: [staff]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

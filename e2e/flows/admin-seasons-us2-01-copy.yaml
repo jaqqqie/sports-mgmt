@@ -5,8 +5,8 @@ tags: [seasons]
 # Covers: [US2-1..4] step 2 preselects Copy Fall 2027's divisions and previews them ("You'll get"); the new season has the same four
 #   divisions (the source has no team, so no team-names checkbox); one org activity entry names the source season; changing a division in Fall 2028
 #   (row -> division page -> Edit division, 005) leaves Fall 2027's alone. SC-001 (copy a season) is timed in the recorded pass.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Fall 2027 (harness) has the four HCYFL divisions (K-2nd 75 lb, 3rd-4th 100, 5th 120, 6th 130). START_LABEL/END_LABEL: days for Fall 2028.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -20,7 +20,7 @@ tags: [seasons]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

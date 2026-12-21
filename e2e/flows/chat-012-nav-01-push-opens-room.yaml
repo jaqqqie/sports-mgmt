@@ -5,7 +5,7 @@ tags: [chat, navigation, notices]
 # Covers: [US1-AS8] tapping a chat push ({ v: 1, chatPostId } under "body", e2e/payloads/push-chat.apns) opens the room at that post, with the stack [Chat root, room]; Back returns to the Chat root, not to Kids.
 #   The notification permission comes from the Chat tab's guardian ask: "Allow" there brings iOS's own dialog. The simulator cannot register for Expo push (no projectId), so the ask may end in its error line; the flow
 #   then answers "Not now". The banner tap is the one step UNCONFIRMED until the first run (001 research S2: Maestro cannot always drive a banner; the fallback is the jest test of pushTargetFromResponse, T029).
-# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (harness; head coach) of Navy posted three messages: "Welcome to the
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin; "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (harness; head coach) of Navy posted three messages: "Welcome to the
 #   Navy chat", "Thursday's practice moves to Field 4" (POST_ID) and "Snacks are covered this week". Rob Brooks (EMAIL; harness-created) is the guardian of Ella Brooks, and Carlos Garza (harness) of Mateo Garza, both on Navy.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

@@ -10,16 +10,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import { K2N, type OfficeWorld, officeUser, officeWorld } from "./_office.js";
-import {
-  ageMfaCheck,
-  enrollMfa,
-  expectError,
-  orgDetail,
-  passMfaCheck,
-  seasonDetail,
-  staffPageOf,
-  teamIdOf,
-} from "./_util.js";
+import { expectError, orgDetail, seasonDetail, staffPageOf, teamIdOf } from "./_util.js";
 import { createWorld } from "./setup.js";
 
 let w: World;
@@ -180,16 +171,6 @@ const writes = (o: string, sw: OfficeWorld, adminMembershipId: string): Call[] =
       method: "post",
       path: `/v1/admin/orgs/${o}/admins/${adminMembershipId}/remove`,
     },
-    {
-      name: "reset an admin's second step",
-      method: "post",
-      path: `/v1/admin/orgs/${o}/admins/${adminMembershipId}/reset-mfa`,
-    },
-    {
-      name: "reset a treasurer's second step",
-      method: "post",
-      path: `/v1/admin/orgs/${o}/admins/${sw.tom.membershipId}/reset-mfa`,
-    },
     { name: "leave the org", method: "post", path: `/v1/admin/orgs/${o}/leave` },
     {
       name: "Remove as",
@@ -216,40 +197,25 @@ const run = (a: Actor, c: Call) =>
       ? a.patch(c.path, c.body)
       : a.post(c.path, c.body);
 
-describe("[US2-5, FR-004] before the second-step check: season setup is 403 mfa_required, everything else is 404", () => {
-  it("Priya (no second step set up at all) and Tom on a session with no check", async () => {
+describe("[US2-5, FR-004, 026] on a plain session: season setup reads work at once", () => {
+  it("Priya and Tom on a second session read season setup and the org page, with no check to pass", async () => {
     const sw = await officeWorld(w, "oa-gate");
     const o = sw.org.orgId;
-    const tomPhone = await w.secondSession(sw.tom.actor); // a new session: signed in, no check
+    const tomPhone = await w.secondSession(sw.tom.actor);
     for (const [, actor] of [
       ["priya", sw.priya.actor],
       ["tom, second session", tomPhone],
     ] as const) {
       for (const c of seasonReads(o, sw.seasonId, sw)) {
         const res = await run(actor, c);
-        expectError(res, 403, "mfa_required");
+        expect(res.status, `${c.name}: ${JSON.stringify(res.body)}`).toBe(200);
       }
-      expectError(await actor.get(`/v1/admin/orgs/${o}`), 403, "mfa_required");
+      expect((await actor.get(`/v1/admin/orgs/${o}`)).status).toBe(200);
     }
-    // and after the check, 200
-    expect((await passMfaCheck(tomPhone, sw.tom.mfa)).status).toBe(200);
-    expect((await tomPhone.get(`/v1/admin/orgs/${o}/seasons/${sw.seasonId}`)).status).toBe(200);
-  });
-
-  it("a check older than 7 days is no check", async () => {
-    const sw = await officeWorld(w, "oa-stale");
-    const o = sw.org.orgId;
-    expect((await sw.tom.actor.get(`/v1/admin/orgs/${o}/seasons/${sw.seasonId}`)).status).toBe(200);
-    await ageMfaCheck(w, sw.tom.actor, "8 days");
-    expectError(
-      await sw.tom.actor.get(`/v1/admin/orgs/${o}/seasons/${sw.seasonId}`),
-      403,
-      "mfa_required",
-    );
   });
 });
 
-describe("[US2-1, US2-2, FR-004] after the check: season setup and nothing else", () => {
+describe("[US2-1, US2-2, FR-004] season setup and nothing else", () => {
   it("Tom (treasurer): every season-setup read is 200; the org page has only season data", async () => {
     const sw = await officeWorld(w, "oa-tom");
     const o = sw.org.orgId;
@@ -329,7 +295,6 @@ describe("[US2-1, US2-2, FR-004] after the check: season setup and nothing else"
       firstName: "Rita",
       lastName: "Soto",
     });
-    await enrollMfa(rita.actor);
     for (const c of seasonReads(o, sw.seasonId, sw)) {
       const res = await run(rita.actor, c);
       expect(res.status, `${c.name}: ${JSON.stringify(res.body)}`).toBe(200);
@@ -367,7 +332,6 @@ describe("[US2-1, US2-2, FR-004] after the check: season setup and nothing else"
   it("[US2-3] Priya (registrar and coach): the Admin side is the registrar's, the Teams side is 006's, and the two add up to nothing more", async () => {
     const sw = await officeWorld(w, "oa-priya");
     const o = sw.org.orgId;
-    await enrollMfa(sw.priya.actor);
     expect((await sw.priya.actor.get(`/v1/admin/orgs/${o}/seasons/${sw.seasonId}`)).status).toBe(
       200,
     );
@@ -403,7 +367,6 @@ describe("[SC-003, Principle I] tenant isolation: an office role of one org is n
       firstName: "Rita",
       lastName: "Soto",
     });
-    await enrollMfa(rita.actor);
     expect(a.org.leagueId).not.toBe(b.org.leagueId);
     const bAdminMembership = (await orgDetail(b.admin, b.org.orgId)).admins[0]
       ?.membershipId as string;

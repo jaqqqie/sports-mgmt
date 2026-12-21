@@ -5,7 +5,7 @@ tags: [chat]
 # Covers: [US1-AS9] the title opens room info: season, Coaches, "Families: 3" (a count, no names) and the Mute switch; [US1-AS10] Mute on: the Chat root row shows the muted mark; [US3-AS2] a muted coach still gets the push for a post
 #   that mentions him and none for one that does not (checked via the API: the outbox rows the fake sender took), and the row shows the grey count and the "@"; [US3-AS1] "@" in the composer opens the picker (coaches first), choosing
 #   Kendra Price inserts her mention and Send posts it highlighted; the mentioned coach gets one push (checked via the API).
-# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (EMAIL; head coach) and Kendra Price (harness; assistant) of Navy, each
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin; "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (EMAIL; head coach) and Kendra Price (harness; assistant) of Navy, each
 #   with a registered phone and staff chat consent; Rob Brooks (harness; guardian push on) is the guardian of Ella Brooks and Carlos Garza (harness) of Mateo Garza, both on Navy. NAVY_ID is Navy's team id, KENDRA_ID and LUIS_ID the coaches' adult ids.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

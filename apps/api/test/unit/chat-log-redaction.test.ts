@@ -132,8 +132,6 @@ const config = () =>
     SUPABASE_URL: "http://127.0.0.1:54321",
     SUPABASE_SECRET_KEY: "sb_secret_x",
     SUPABASE_PUBLISHABLE_KEY: "sb_publishable_x",
-    WEBAUTHN_RP_ID: "links.example.invalid",
-    WEBAUTHN_RP_ORIGINS: "https://links.example.invalid",
     LINKS_HOST: "links.example.invalid",
     APP_SCHEME: "sportsmgmt",
     APP_DISPLAY_NAME: "Sports",

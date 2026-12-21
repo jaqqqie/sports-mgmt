@@ -4,7 +4,7 @@ tags: [admin]
 ---
 # Covers: [US2-3] "Share again" makes a new link (share sheet opens) and the old link stops working; "Revoke" removes the
 #   row and the link stops working. The old link is checked with the invitee lookup as Ida (a person with no role).
-# RUNNER: seed: league HCYFL, org Chargers; Hal (EMAIL, Hal Admin) is its first admin, no second step. Ida (EMAIL2) is an
+# RUNNER: seed: league HCYFL, org Chargers; Hal (EMAIL, Hal Admin) is its first admin. Ida (EMAIL2) is an
 # adult with a profile and no role.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -18,7 +18,7 @@ tags: [admin]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

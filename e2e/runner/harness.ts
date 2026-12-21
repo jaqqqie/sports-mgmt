@@ -4,8 +4,6 @@
  * then call the API over HTTP like the phone does. Nothing here prints a key, a token or an address.
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { createServer, type Server } from "node:http";
-import { createSoftAuthenticator, type SoftAuthenticator, totpCode } from "@sm/test-authenticator";
 import { createClient } from "@supabase/supabase-js";
 import postgres from "postgres";
 
@@ -42,9 +40,6 @@ export class Persona {
     public token: string,
     private readonly apiBase: string,
   ) {}
-
-  /** The persona's own software passkey, once `Harness.enrollPasskey` has run (a phone has its own). */
-  authenticator?: SoftAuthenticator;
 
   get sessionId(): string {
     return sessionIdOf(this.token);
@@ -137,16 +132,6 @@ export class Harness {
     }
   }
 
-  /**
-   * A new harness session for `p`, replacing its token. Needed after the phone set up `p`'s first second-step factor:
-   * gotrue then ends the adult's other sessions, the harness's included (a 401 on the next check). The new session has
-   * not passed the second step, so admin routes of a role that needs it answer 403 `mfa_required`; non-admin routes
-   * (`/v1/me`) and the "permission not held" 404 answer as usual.
-   */
-  async reSignIn(p: Persona): Promise<void> {
-    p.token = (await this.newSession(p.email)).accessToken;
-  }
-
   /** One random password per persona, set on first use; never logged, never leaves this process. */
   private readonly passwords = new Map<string, string>();
 
@@ -155,10 +140,6 @@ export class Harness {
    * refresh token, which the app's session link redeems; callers must not log it.
    */
   async phoneSession(p: Persona): Promise<{ refreshToken: string }> {
-    if (p.authenticator)
-      throw new Error(
-        `phoneSession: ${p.email} is MFA-enrolled; a session link would end its aal2 session (setting the password deletes all sessions and the phone signs in at aal1)`,
-      );
     let password = this.passwords.get(p.userId);
     if (!password) {
       password = `${rand(24)}Aa1!`;
@@ -166,7 +147,7 @@ export class Harness {
       if (u.error) throw new Error("setting the persona password failed");
       this.passwords.set(p.userId, password);
       // Setting the password deletes all of the persona's sessions (a 401 on the next API check), so sign it
-      // back in for the harness's own token, apart from the phone's. This is aal1: fine for personas without MFA.
+      // back in for the harness's own token, apart from the phone's.
       const own = await createClient(
         this.stack.apiUrl,
         this.stack.publishableKey,
@@ -305,7 +286,7 @@ export class Harness {
     return rows.length > 0;
   }
 
-  // ---------- 002: leagues, organizations, admins, MFA (the operator's side, done here) ----------
+  // ---------- 002: leagues, organizations, admins (the operator's side, done here) ----------
 
   /** `ops.create_league` as the owner: the operator CLI's command, without the CLI. */
   async createLeague(name: string): Promise<string> {
@@ -380,48 +361,22 @@ export class Harness {
     return r.body;
   }
 
-  /**
-   * Set up a passkey for `p` through the API with a software authenticator (what the e2e phone does in its own
-   * process), so `p` has a factor and a fresh check on its (upgraded) session.
-   */
-  async enrollPasskey(p: Persona, rpId: string): Promise<void> {
-    const auth = createSoftAuthenticator({ rpId, origin: `https://${rpId}` });
-    const e = await p.post<{
-      factorId: string;
-      challengeId: string;
-      creationOptions: Parameters<SoftAuthenticator["create"]>[0];
-    }>("/v1/mfa/enroll", { kind: "passkey" });
-    if (e.status !== 200) throw new Error(`mfa enroll answered ${e.status}`);
-    const credential = await auth.create(e.body.creationOptions);
-    const v = await p.post<{ session: { accessToken: string } }>("/v1/mfa/verify", {
-      factorId: e.body.factorId,
-      challengeId: e.body.challengeId,
-      passkey: { type: "create", credential },
-    });
-    if (v.status !== 200) throw new Error(`mfa verify (enrol) answered ${v.status}`);
-    p.token = v.body.session.accessToken;
-    p.authenticator = auth;
-  }
-
-  /** A new adult, made the first admin of `orgId` by the operator's invite, with a passkey and a fresh check. */
+  /** A new adult, made the first admin of `orgId` by the operator's invite. */
   async firstAdmin(
     orgId: string,
     email: string,
     name: { first: string; last: string },
-    opts: { mfa?: boolean; rpId: string },
   ): Promise<Persona> {
     const p = await this.adult(email, name);
     const inv = await this.operatorInvite(orgId, `${name.first} ${name.last}`, email);
     const accepted = await this.acceptAdminInvite(p, inv.token);
     if (accepted.state !== "admin")
       throw new Error(`first-admin accept answered state ${accepted.state}`);
-    if (opts.mfa !== false) await this.enrollPasskey(p, opts.rpId);
     return p;
   }
 
   /**
-   * `invitee` becomes a co-admin of `orgId`: `by` (an MFA-checked admin) invites, `invitee` accepts (an admin at once, 025).
-   * `invitee` has no factor afterwards (its phone sets one up).
+   * `invitee` becomes a co-admin of `orgId`: `by` (an admin) invites, `invitee` accepts (an admin at once, 025).
    */
   async addCoAdmin(orgId: string, by: Persona, invitee: Persona): Promise<void> {
     const c = await by.post<{ invite: { inviteId: string }; inviteUrl: string }>(
@@ -451,14 +406,6 @@ export class Harness {
       [orgId],
     );
     return (r[0] as { n: number }).n;
-  }
-
-  /** The adult's mfa_factor rows, oldest first. */
-  async factorsOf(p: Persona) {
-    return this.sql<{ kind: string; status: string; removed_reason: string | null }>(
-      "select kind::text, status::text, removed_reason::text from app.mfa_factor where adult_id = $1 order by created_at",
-      [p.userId],
-    );
   }
 
   /** Move an open admin invite's expiry back (switch the table's user triggers off for this one statement). */
@@ -503,9 +450,9 @@ export class Harness {
     return r[0]?.id;
   }
 
-  // ---------- 004: seasons and divisions (through the admin API as an MFA-checked admin, as the app does) ----------
+  // ---------- 004: seasons and divisions (through the admin API as an admin, as the app does) ----------
 
-  /** The org's today (`seasons.today` of the org page: `app.org_today`, ADR 0013), as `YYYY-MM-DD`. `p` is an MFA-checked admin. */
+  /** The org's today (`seasons.today` of the org page: `app.org_today`, ADR 0013), as `YYYY-MM-DD`. `p` is an admin. */
   async orgToday(p: Persona, orgId: string): Promise<string> {
     const r = await p.get<{ seasons: { today: string } }>(`/v1/admin/orgs/${orgId}`);
     if (r.status !== 200) throw new Error(`org page answered ${r.status}`);
@@ -695,7 +642,7 @@ export class Harness {
     const wording = {
       guardian_notices: "push.guardian_notices.v2",
       staff_notices: "push.staff_notices.v3",
-      admin_notices: "push.admin_notices.v2",
+      admin_notices: "push.admin_notices.v3",
     }[purpose];
     // A guardian's "yes" rides on the registration (`/v1/consent` takes only a guardian's "no"); staff and admins answer through `/v1/consent`.
     const put = await p.call("PUT", `/v1/push-registrations/${installationId}`, {
@@ -897,7 +844,7 @@ export class Harness {
       throw new Error(`division remove answered ${u.status}`);
   }
 
-  // ---------- 006: staff and coaches (through the admin API as an MFA-checked admin, as the app does) ----------
+  // ---------- 006: staff and coaches (through the admin API as an admin, as the app does) ----------
 
   /** A staff invite made by `p` (`POST …/invites` with a role, and for a team role the team and position). */
   async inviteStaff(
@@ -1104,53 +1051,4 @@ export interface StaffPageView {
     assignments: { teamName: string; position: StaffPosition | null }[];
   }[];
   invites: { inviteeName: string; team: { name: string } | null; position: StaffPosition | null }[];
-}
-
-/**
- * The TOTP helper the flows call (research R10): `GET /totp/<udid>` answers `{"code":"123456"}` for the setup key the
- * phone copied ("Copy setup key" -> the simulator's pasteboard), remembered per simulator after the first read so the
- * later check works after the pasteboard holds something else. A code is never handed out in the last 4 s of its 30 s
- * step (the answer waits for the next step). `GET /totp/<udid>/forget` clears the remembered key. Nothing is logged.
- */
-export function startTotpHelper(
-  port: number,
-  pasteboard: (udid: string) => string,
-): {
-  server: Server;
-  secretFor: (udid: string) => string | undefined;
-  forget: (udid: string) => void;
-} {
-  const secrets = new Map<string, string>();
-  const BASE32 = /^[A-Z2-7]{16,64}$/;
-  const server = createServer((req, res) => {
-    const m = /^\/totp\/([0-9A-Fa-f-]{36})(\/forget)?$/.exec(req.url ?? "");
-    if (!m) {
-      res.writeHead(404).end();
-      return;
-    }
-    const udid = m[1] as string;
-    if (m[2]) {
-      secrets.delete(udid);
-      res.writeHead(204).end();
-      return;
-    }
-    const seen = pasteboard(udid)
-      .replace(/[\s-]+/g, "")
-      .toUpperCase();
-    if (BASE32.test(seen)) secrets.set(udid, seen);
-    const secret = secrets.get(udid);
-    if (!secret) {
-      res.writeHead(404, { "content-type": "application/json" }).end('{"error":"no setup key"}');
-      return;
-    }
-    const toNext = 30000 - (Date.now() % 30000);
-    const wait = toNext < 4000 ? toNext + 100 : 0;
-    setTimeout(() => {
-      res
-        .writeHead(200, { "content-type": "application/json" })
-        .end(JSON.stringify({ code: totpCode(secret) }));
-    }, wait);
-  });
-  server.listen(port, "127.0.0.1");
-  return { server, secretFor: (u) => secrets.get(u), forget: (u) => void secrets.delete(u) };
 }

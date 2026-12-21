@@ -35,17 +35,16 @@ type ChatRoomsResponse = z.infer<typeof ChatRoomsResponseSchema>;
 
 export type ChatAccess = "member" | "moderator";
 
-/** contracts "Endpoints", the gate: null -> 404, `needs_check` -> 403 `mfa_required`, else the access. */
+/** contracts "Endpoints", the gate: null -> 404, else the access. */
 export async function requireChatRoom(tx: Tx, teamId: string): Promise<ChatAccess> {
   const rows = await tx<{ access: string | null }[]>`
     select app.chat_room_access(${teamId}::uuid) as access`;
   const a = rows[0]?.access ?? null;
   if (a === null) throw ApiProblem.of("not_found");
-  if (a === "needs_check") throw ApiProblem.of("mfa_required");
   return a === "moderator" ? "moderator" : "member";
 }
 
-/** The post's team, or null when the caller can't see it (`needs_check` included: this read only names the team). */
+/** The post's team, or null when the caller can't see it. */
 export async function chatPostRoom(tx: Tx, postId: string): Promise<string | null> {
   const rows = await tx<{ team_id: string | null }[]>`
     select app.chat_post_room(${postId}::uuid)::text as team_id`;
@@ -304,7 +303,6 @@ export async function chatRooms(tx: Tx): Promise<ChatRoomsResponse> {
       org_name: string;
       archived: boolean;
       muted: boolean;
-      needs_check: boolean;
       today: string;
       unread: number;
       mention: boolean;
@@ -316,7 +314,7 @@ export async function chatRooms(tx: Tx): Promise<ChatRoomsResponse> {
       last_preview: string | null;
     }[]
   >`
-    select team_id, team_name, season_name, org_name, archived, muted, needs_check, today::text as today,
+    select team_id, team_name, season_name, org_name, archived, muted, today::text as today,
            unread::int as unread, mention, last_at, last_local_date::text as last_local_date,
            last_local_time::text as last_local_time, last_sender_name, last_removed, last_preview
       from app.my_chat_rooms(now())`;
@@ -327,17 +325,11 @@ export async function chatRooms(tx: Tx): Promise<ChatRoomsResponse> {
     orgName: r.org_name,
     archived: r.archived,
     muted: r.muted,
-    needsCheck: r.needs_check,
     today: r.today,
-    // The database already nulls these for `needs_check` (T106); this is the second guard, so a room that needs the
-    // fresh check never shows a preview, a sender or a count.
-    unread: r.needs_check ? 0 : r.unread,
-    mention: r.needs_check ? false : r.mention,
+    unread: r.unread,
+    mention: r.mention,
     lastPost:
-      r.needs_check ||
-      r.last_at === null ||
-      r.last_local_date === null ||
-      r.last_local_time === null
+      r.last_at === null || r.last_local_date === null || r.last_local_time === null
         ? null
         : {
             senderName: r.last_sender_name ?? "",

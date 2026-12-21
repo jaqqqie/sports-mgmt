@@ -6,9 +6,9 @@
 -- and cody SM001 from every read and 0 rows, 0 writes from assistants, other teams' coaches, a head coach on a game, 0 History rows for any coach or guardian.
 -- Who may read what (hand-derived from the world, helpers-011.sql header): Navy {hal, ida, luis, kendra, alice, bob}; Gold {hal, ida, ray, alice (C4)}; Wim {pia, alice, bob (C1)}; Reg8U {dana (admin and
 -- guardian of C3)}. Who may manage (admin path: hal, ida; head coach: luis on Navy, ray on Gold). History: admins only. Anything not listed is refused (SM001) or returns zero rows.
--- hal_stale, hal_nocheck, jon (no factor), kim (removed), lee, mia are admins without a fresh check or without a role: nothing.
+-- Mustangs' second admin jon reads and writes exactly what dana does as an admin (026: plain sessions); kim (removed), lee and mia hold no role: nothing.
 begin;
-select plan(112);
+select plan(108);
 
 select tests.seed_all_011();
 
@@ -16,7 +16,7 @@ select tests.seed_all_011();
 -- machinery (lives only in this transaction)
 -- ---------------------------------------------------------------------------------------------------------
 create function tests.people090() returns text[] language sql immutable as $f$
-  select array['alice', 'bob', 'gus', 'dana', 'evan', 'fay', 'olga', 'nina', 'alice_revoked', 'hal', 'hal_stale', 'hal_nocheck', 'ida', 'jon', 'kim', 'lee', 'mia',
+  select array['alice', 'bob', 'gus', 'dana', 'evan', 'fay', 'olga', 'nina', 'alice_revoked', 'hal', 'ida', 'jon', 'kim', 'lee', 'mia',
                'luis', 'kendra', 'ray', 'cody', 'rex', 'pia', 'priya', 'tom', 'carla'] $f$;
 -- the SQL of one read for one of the four teams (p_org = the org's name; the season is the org's 'Reg Fall')
 create function tests.sql090(p_read text, p_team text, p_org text) returns text language sql as $f$
@@ -87,7 +87,7 @@ select is(tests.q($$select string_agg(o.name || ':' || n, ',' order by o.name) f
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.matrix_check(v.p, 'app.team_event', 'SELECT', v.e), v.e, format('[SC-005, FR-011] %s reads %s team_event rows', v.p, v.e))
   from (values ('hal', '6'), ('ida', '6'), ('dana', '1'), ('pia', '1'),
-               ('hal_stale', '0'), ('hal_nocheck', '0'), ('jon', '0'), ('kim', '0'), ('lee', '0'), ('mia', '0'),
+               ('jon', '1'), ('kim', '0'), ('lee', '0'), ('mia', '0'),
                ('alice', '0'), ('bob', '0'), ('gus', '0'), ('evan', '0'), ('fay', '0'), ('olga', '0'), ('nina', '0'), ('alice_revoked', '0'),
                ('luis', '0'), ('kendra', '0'), ('ray', '0'), ('cody', '0'), ('rex', '0'), ('priya', '0'), ('tom', '0'), ('carla', '0'),
                ('anon', '42501'), ('service_role', '42501'), ('sm_operator', '42501'), ('api_service', '42501')) v(p, e)
@@ -110,7 +110,7 @@ select is(tests.q_as('pia', $$select count(*) from app.team_event where organiza
 select is(tests.who090(tests.sql090('team_schedule', 'Navy', 'Chargers')) || '|' || tests.who090(tests.sql090('team_schedule_counts', 'Navy', 'Chargers')) || '|' || tests.who090(tests.sql090('team_schedule_header', 'Navy', 'Chargers'))
           || '|' || tests.who090(tests.sql090('team_event_detail', 'Navy', 'Chargers')) || '|' || tests.who090(tests.sql090('team_event_last_change', 'Navy', 'Chargers')),
   repeat(tests.srt('hal', 'ida', 'luis', 'kendra', 'alice', 'bob') || '|', 4) || tests.srt('hal', 'ida', 'luis', 'kendra', 'alice', 'bob'),
-  '[FR-008, FR-009, FR-010, SC-005] Navy''s schedule, counts, header, event and last-change are answered to exactly: the two admins with a fresh check, its two coaches, and the guardians of a player on it');
+  '[FR-008, FR-009, FR-010, SC-005] Navy''s schedule, counts, header, event and last-change are answered to exactly: the two admins, its two coaches, and the guardians of a player on it');
 select is(tests.who090(tests.sql090('team_schedule', 'Gold', 'Chargers')) || '|' || tests.who090(tests.sql090('team_schedule_counts', 'Gold', 'Chargers')) || '|' || tests.who090(tests.sql090('team_schedule_header', 'Gold', 'Chargers'))
           || '|' || tests.who090(tests.sql090('team_event_detail', 'Gold', 'Chargers')) || '|' || tests.who090(tests.sql090('team_event_last_change', 'Gold', 'Chargers')),
   repeat(tests.srt('hal', 'ida', 'ray', 'alice') || '|', 4) || tests.srt('hal', 'ida', 'ray', 'alice'),
@@ -121,7 +121,7 @@ select is(tests.who090(tests.sql090('team_schedule', 'Wim', 'Wimberley')) || '|'
   '[FR-011, SC-005] Wimberley''s standalone team: its admin pia and C1''s guardians (alice and bob), who read it as guardians of a child on it; no Chargers admin, no Chargers coach');
 select is(tests.who090(tests.sql090('team_schedule', 'Reg8U', 'Mustangs')) || '|' || tests.who090(tests.sql090('team_schedule_counts', 'Reg8U', 'Mustangs')) || '|' || tests.who090(tests.sql090('team_schedule_header', 'Reg8U', 'Mustangs'))
           || '|' || tests.who090(tests.sql090('team_event_detail', 'Reg8U', 'Mustangs')) || '|' || tests.who090(tests.sql090('team_event_last_change', 'Reg8U', 'Mustangs')),
-  repeat('dana|', 4) || 'dana', '[FR-011, SC-005] Mustangs'' team: only dana (its admin, and the guardian of C3); jon, the other Mustangs admin, has no second step yet and reads nothing; the league''s admins and the Chargers'' admin neither');
+  repeat(tests.srt('dana', 'jon') || '|', 4) || tests.srt('dana', 'jon'), '[FR-011, SC-005] Mustangs'' team: dana (its admin, and the guardian of C3) and jon (the other Mustangs admin); the league''s admins and the Chargers'' admin neither');
 select is(tests.who090(tests.sql090('team_event_audience', 'Navy', 'Chargers')) || '|' || tests.who090(tests.sql090('schedule_locations', 'Navy', 'Chargers')) || '|' || tests.who090(tests.sql090('preview_practices', 'Navy', 'Chargers')),
   repeat(tests.srt('hal', 'ida', 'luis') || '|', 2) || tests.srt('hal', 'ida', 'luis'),
   '[FR-008, US4-AS4, SC-005] the audience, the location suggestions and the repeat preview on Navy: the admins and luis (head coach); NOT kendra (assistant) and not a guardian');
@@ -130,13 +130,13 @@ select is(tests.who090(tests.sql090('team_event_audience', 'Gold', 'Chargers')) 
   '[FR-008, US4-AS7] on Gold: the admins (ida as an admin) and ray; ida''s assistant place gives her nothing more');
 select is(tests.who090(tests.sql090('team_event_audience', 'Wim', 'Wimberley')) || '|' || tests.who090(tests.sql090('schedule_locations', 'Wim', 'Wimberley')) || '|' || tests.who090(tests.sql090('preview_practices', 'Wim', 'Wimberley'))
           || '|' || tests.who090(tests.sql090('team_event_audience', 'Reg8U', 'Mustangs')) || '|' || tests.who090(tests.sql090('schedule_locations', 'Reg8U', 'Mustangs')) || '|' || tests.who090(tests.sql090('preview_practices', 'Reg8U', 'Mustangs')),
-  'pia|pia|pia|dana|dana|dana', '[FR-011] the other two orgs: their admin only');
+  'pia|pia|pia|' || repeat(tests.srt('dana', 'jon') || '|', 2) || tests.srt('dana', 'jon'), '[FR-011] the other two orgs: their admins only');
 select is(tests.who090(tests.sql090('team_event_history', 'Navy', 'Chargers')) || '|' || tests.who090(tests.sql090('team_event_history', 'Gold', 'Chargers')) || '|' || tests.who090(tests.sql090('team_event_history', 'Wim', 'Wimberley'))
-          || '|' || tests.who090(tests.sql090('team_event_history', 'Reg8U', 'Mustangs')), tests.srt('hal', 'ida') || '|' || tests.srt('hal', 'ida') || '|pia|dana',
-  '[FR-009, FR-010, SC-005] the History: admins only (schedules.read, fresh check, their own org); not a coach, not a guardian, not an admin of another org: 0 History rows for any coach or guardian');
+          || '|' || tests.who090(tests.sql090('team_event_history', 'Reg8U', 'Mustangs')), tests.srt('hal', 'ida') || '|' || tests.srt('hal', 'ida') || '|pia|' || tests.srt('dana', 'jon'),
+  '[FR-009, FR-010, SC-005] the History: admins only (schedules.read, their own org); not a coach, not a guardian, not an admin of another org: 0 History rows for any coach or guardian');
 select is(tests.who090(tests.sql090('season_schedule', 'Navy', 'Chargers')) || '|' || tests.who090(tests.sql090('season_schedule_counts', 'Navy', 'Chargers')) || '|' || tests.who090(tests.sql090('season_schedule', 'Wim', 'Wimberley'))
           || '|' || tests.who090(tests.sql090('season_schedule_counts', 'Wim', 'Wimberley')) || '|' || tests.who090(tests.sql090('season_schedule', 'Reg8U', 'Mustangs')) || '|' || tests.who090(tests.sql090('season_schedule_counts', 'Reg8U', 'Mustangs')),
-  tests.srt('hal', 'ida') || '|' || tests.srt('hal', 'ida') || '|pia|pia|dana|dana', '[US2, FR-008, FR-011] the season schedule and its numbers: the org''s admins only (not a coach, a registrar, a treasurer, a league admin)');
+  tests.srt('hal', 'ida') || '|' || tests.srt('hal', 'ida') || '|pia|pia|' || tests.srt('dana', 'jon') || '|' || tests.srt('dana', 'jon'), '[US2, FR-008, FR-011] the season schedule and its numbers: the org''s admins only (not a coach, a registrar, a treasurer, a league admin)');
 select is(tests.who090($$select * from app.my_child_schedules(tests.child_id('C1'))$$) || '|' || tests.who090($$select * from app.my_child_schedules(tests.child_id('C3'))$$) || '|' || tests.who090($$select * from app.my_child_schedules(tests.child_id('C4'))$$)
           || '|' || tests.who090($$select * from app.my_child_schedules(tests.child_id('C2'))$$), tests.srt('alice', 'bob') || '|dana|alice|<none>',
   '[FR-009, US5-AS5, SC-005] a child''s Next box: only the child''s active guardians (C1: alice and bob; C3: dana; C4: alice only); C2 has no team, so nobody has a row; never an error');
@@ -153,8 +153,8 @@ select is(tests.wwho090(tests.sql_add('Chargers', 'Navy', 'org', tests.uid('t090
 select is(tests.wwho090(tests.sql_add('Chargers', 'Gold', 'coach', tests.uid('t090:a5'), tests.body090())) || '|' || tests.wwho090(tests.sql_add('Chargers', 'Gold', 'org', tests.uid('t090:a6'), tests.body090())),
   'ray|' || tests.srt('hal', 'ida'), '[FR-008, FR-011] Gold: its head coach ray (coach path) and the admins; luis, head of Navy, can not (0 writes from the coach of another team)');
 select is(tests.wwho090(tests.sql_add('Wimberley', 'Wim', 'org', tests.uid('t090:a7'), tests.body090())) || '|' || tests.wwho090(tests.sql_add('Wimberley', 'Wim', 'coach', tests.uid('t090:a8'), tests.body090()))
-          || '|' || tests.wwho090(tests.sql_add('Mustangs', 'Reg8U', 'org', tests.uid('t090:a9'), tests.body090())), 'pia|<none>|dana',
-  '[FR-011, SC-005] the other orgs: each org''s own admin writes to its own team and nobody else does (no Chargers admin, no league admin); nobody has a coach path there');
+          || '|' || tests.wwho090(tests.sql_add('Mustangs', 'Reg8U', 'org', tests.uid('t090:a9'), tests.body090())), 'pia|<none>|' || tests.srt('dana', 'jon'),
+  '[FR-011, SC-005] the other orgs: each org''s own admins write to its own team and nobody else does (no Chargers admin, no league admin); nobody has a coach path there');
 select is(tests.www090('Chargers', $$tests.event_id('Navy', 1)::text$$, 'org'), tests.srt('hal', 'ida') || '|' || tests.srt('hal', 'ida') || '|' || tests.srt('hal', 'ida'),
   '[FR-008, SC-005] change, cancel and delete of a Navy practice on the admin path: the two admins only');
 select is(tests.www090('Chargers', $$tests.event_id('Navy', 1)::text$$, 'coach'), 'luis|luis|luis',

@@ -19,12 +19,11 @@ import {
   setUpLeagueAdmin,
 } from "./_league-util.js";
 import {
-  addCoAdminWithMfa,
+  addCoAdmin,
   addDivision,
   addTeam,
   createSeason,
   expectError,
-  membershipIdOf,
   parsed,
   seasonBody,
   setOrgLeague,
@@ -67,7 +66,7 @@ beforeAll(async () => {
   luis = await person("iso-luis");
 
   await setUpFirstAdmin(w, marcus, lw.chargers.orgId);
-  await addCoAdminWithMfa(marcus, lw.chargers.orgId, dana);
+  await addCoAdmin(marcus, lw.chargers.orgId, dana);
   await setUpFirstAdmin(w, comfortAdmin, lw.comfort.orgId);
   await setUpFirstAdmin(w, roundRockAdmin, lw.roundRock.orgId);
   await setUpFirstAdmin(w, ana, lw.wimberley.orgId);
@@ -213,7 +212,7 @@ describe("[FR-015, SC-002] a league-only admin reads only their league's name, m
     );
   });
 
-  it("the admin entries of member orgs (their invites, MFA set-up, season and team events) are not league activity", async () => {
+  it("the admin entries of member orgs (their invites, season and team events) are not league activity", async () => {
     const items = (await activityRes(carla, lw.hc.id)).items;
     const allowed = new Set([
       "league.created",
@@ -229,9 +228,8 @@ describe("[FR-015, SC-002] a league-only admin reads only their league's name, m
       "admin.mfa_locked_out",
     ]);
     for (const i of items) expect(allowed.has(i.action as string), i.action).toBe(true);
-    // Marcus and Dana set up second steps in a member org: those lines are not here (only league admins' are)
-    const enrolled = items.filter((i) => i.action === "admin.mfa_enrolled");
-    expect(enrolled.map((i) => (i.actor as { name?: string }).name)).toEqual([fullName(carla)]);
+    // no second-step line exists any more (026: old ones only show for the people who had them)
+    expect(items.some((i) => (i.action as string).startsWith("admin.mfa"))).toBe(false);
     expect(items.some((i) => (i.action as string).startsWith("season"))).toBe(false);
     expect(items.some((i) => (i.action as string).startsWith("team"))).toBe(false);
   });
@@ -405,15 +403,15 @@ describe("[FR-016, US2] a league admin who is also an org admin: nothing crosses
     expectError(await marcus.get(`/v1/admin/leagues/${lw.hc.id}`), 404, "not_found");
   });
 
-  it("[I1, research R4a] an org co-admin's reset of a dual-role person's factor shows in the other league as `elsewhere`, with no name or org", async () => {
+  it("[I1, research R4a] an old reset entry by an org co-admin about a dual-role person shows in the other league as `elsewhere`, with no name or org", async () => {
     const pia = await w.signIn("iso-pia");
-    await addCoAdminWithMfa(ana, lw.wimberley.orgId, pia);
+    await addCoAdmin(ana, lw.wimberley.orgId, pia);
     await makeLeagueAdmin(w, pia, lw.ct.id);
-    const membershipId = await membershipIdOf(ana, lw.wimberley.orgId, pia);
-    const res = await ana.post(
-      `/v1/admin/orgs/${lw.wimberley.orgId}/admins/${membershipId}/reset-mfa`,
+    // 026: no command writes the entry any more; it is written the way the old command did, for the history
+    await w.sql(
+      "insert into audit.entry (actor_kind, actor_adult_id, actor_display_name, action, subject_adult_id, organization_ids, league_ids, after) values ('adult', $1::uuid, $2, 'admin.mfa_reset', $3::uuid, array[$4::uuid], array[$5::uuid], '{\"method\": \"co_admin\"}'::jsonb)",
+      [ana.userId, fullName(ana), pia.userId, lw.wimberley.orgId, lw.ct.id],
     );
-    expect(res.status, JSON.stringify(res.body)).toBe(204);
 
     const items = (await activityRes(luis, lw.ct.id)).items;
     const reset = items.find((i) => i.action === "admin.mfa_reset");

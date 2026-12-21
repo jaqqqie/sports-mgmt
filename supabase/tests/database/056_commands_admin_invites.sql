@@ -1,11 +1,11 @@
 -- 056_commands_admin_invites.sql  (T010, tests-first; FR-013..FR-016, FR-018, US1-1, US1-2, US2-1..US2-4, US2-8)
 -- Every admin-invite command as the personas that matter: SM codes, state changes, who is told (data-model 002 §3.4,
--- §5.3, §6.2). MFA gating of the admin-side commands is table-driven in 032; here the admin personas are fresh.
+-- §5.3, §6.2). The admin personas work on plain sessions (026).
 -- The world: Chargers {hal, ida} with lee and mia (pending invites; 025: accepting joins at once); Mustangs; Rams.
 -- Ambiguity flagged in the report: when the accepter is both the inviter and an active admin, this file expects the
 -- "own invite" outcome (lookup state 'own_invite', accept SM010) rather than 'already_admin'.
 begin;
-select plan(109);
+select plan(105);
 
 select tests.seed_world_or_diag();
 
@@ -15,7 +15,7 @@ select tests.seed_world_or_diag();
 select tests.authenticate_as_adult('hal');
 select tests.mark();
 select is(tests.err($$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'hank', 'email', '  Olga@PgTap.Example.TEST ', tests.admin_token('hank'))$$), 'none',
-  '[US2-1, FR-013] a fresh admin creates a co-admin invite');
+  '[US2-1, FR-013] an admin creates a co-admin invite');
 select is(tests.q($$select status::text || '/' || inviter_kind::text || '/' || (invited_by_adult_id = tests.uid('hal'))::text || '/'
                            || (expires_at = created_at + interval '7 days')::text || '/' || role::text
                       from app.admin_invite where id = tests.admin_invite_id('hank')$$), 'pending/adult/true/true/org_admin',
@@ -53,14 +53,12 @@ select is(tests.err_as('olga', $$select app.create_admin_invite(tests.org_id('Ch
   '[US2-8] an outsider gets SM001, which does not reveal that Chargers exists');
 select is(tests.err_as('kim', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
   '[FR-017] a removed admin gets SM001');
-select is(tests.err_as('hal_nocheck', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM016',
-  '[FR-006] an admin without a check on this session gets SM016');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 2. lookup_admin_invite (FR-014, FR-015, US1-1, US2-4)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select pg_get_function_result('app.lookup_admin_invite(bytea)'::regprocedure)$$),
-  'TABLE(state text, invite_id uuid, inviter_kind app.admin_inviter_kind, inviter_first_name text, org_name text, league_name text, role_key text, role_label text, role_needs_mfa boolean, role_is_admin boolean, team_name text, season_name text, position_label text, masked_email text)',
+  'TABLE(state text, invite_id uuid, inviter_kind app.admin_inviter_kind, inviter_first_name text, org_name text, league_name text, role_key text, role_label text, role_is_admin boolean, team_name text, season_name text, position_label text, masked_email text)',
   '[FR-015, 006 §7.3, 025] lookup returns who invited, the org name, the league name, the invited role with its team and position labels and a masked address: nothing else');
 select tests.err($$select ops.create_org(tests.league_id('HCYFL'), 'Fresh')$$);
 select tests.err($$select tests.op_invite('Fresh', 'fa', 'email', 'evan@pgtap.example.test')$$);
@@ -115,8 +113,8 @@ select is(tests.err_as('api_service', $$select * from app.lookup_admin_invite(te
 select tests.mark();
 select tests.authenticate_as_adult('olga');
 select is(tests.q($$select state from app.accept_admin_invite(tests.admin_token('hank'))$$), 'admin', '[US2-2, 025] accepting a co-admin invite makes olga an admin at once');
-select is(tests.q($$select count(*) from app.organization$$) || '/' || tests.q($$select count(*) from authz.my_admin_area_org_ids()$$), '0/1',
-  '[US1-3, 025] she holds the role but reads no organization until the second step is set up');
+select is(tests.q($$select count(*) from app.organization$$) || '/' || tests.q($$select count(*) from authz.my_admin_area_org_ids()$$), '1/1',
+  '[US1-3, 025, 026] she holds the role and reads her organization at once');
 select tests.become_owner();
 select is(tests.q($$select status::text || '/' || (accepted_by_adult_id = tests.uid('olga'))::text || '/' || (decided_at = accepted_at)::text || '/'
                            || (acceptance_expires_at is null and decided_by_adult_id is null)::text
@@ -158,9 +156,8 @@ select is(tests.q($$select status::text || '/' || (accepted_by_adult_id = tests.
                       from app.admin_invite where id = tests.admin_invite_id('fa')$$), 'confirmed/true/true', '[US1-2] the invite is confirmed with no deciding adult (no in-app confirmation)');
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_admin_notices()$$), 'evan:admin_joined:subject',
   '[FR-019] evan is told; Fresh has no other admin');
-select is(tests.q_as('evan', $$select count(*) from app.organization$$) || '/' || tests.q_as('evan', $$select count(*) from authz.my_admin_area_org_ids()$$)
-          || '/' || tests.q_as('evan', $$select admin_org_count from app.my_mfa_status()$$), '0/1/1',
-  '[US1-3] evan holds the role but reads no organization until MFA is set up (the Admin tab shows the setup)');
+select is(tests.q_as('evan', $$select count(*) from app.organization$$) || '/' || tests.q_as('evan', $$select count(*) from authz.my_admin_area_org_ids()$$), '1/1',
+  '[US1-3, 026] evan holds the role and reads his organization at once');
 select is(tests.err_as('evan', $$select app.accept_admin_invite(tests.admin_token('fa'))$$), 'SM007', '[US1-2] an operator invite is single-use');
 
 select is(tests.err_as('nina', $$select app.accept_admin_invite(tests.admin_token('lee'))$$) in ('SM008', 'SM001'), true, '[API: profile gate] accepting needs a profile (18+)');
@@ -197,7 +194,6 @@ select is(tests.qrows($$select recipient from tests.new_admin_notices()$$), '<no
 select is(tests.q_as('fay', $$select state from app.lookup_admin_invite(tests.admin_token('rs1'))$$), 'invalid', '[US2-3, FR-014] the old link stops working at once');
 select is(tests.q_as('fay', $$select state from app.lookup_admin_invite(tests.admin_token('rs1-new'))$$), 'valid', '[US2-3] the new link works');
 select is(tests.err_as('fay', $$select app.reshare_admin_invite(tests.admin_invite_id('rs1'), tests.admin_token('zzz'))$$), 'SM001', '[US2-8] an outsider cannot reshare');
-select is(tests.err_as('hal_stale', $$select app.reshare_admin_invite(tests.admin_invite_id('rs1'), tests.admin_token('zzz'))$$), 'SM016', '[FR-006] a stale check cannot reshare');
 select is(tests.err_as('ida', $$select app.reshare_admin_invite(tests.admin_invite_id('hank'), tests.admin_token('zzz'))$$), 'SM007',
   '[US2-4] an invite that was accepted cannot be shared again (SM007)');
 select is(tests.err_as('ida', $$select app.reshare_admin_invite(tests.admin_invite_id('ex0'), tests.admin_token('zzz'))$$), 'SM007',
@@ -216,7 +212,6 @@ select is(tests.err_as('fay', $$select app.accept_admin_invite(tests.admin_token
 select is(tests.err_as('hal', $$select app.revoke_admin_invite(tests.admin_invite_id('rs1'))$$), 'SM007', '[US2-4] revoking twice raises SM007');
 select is(tests.err_as('hal', $$select app.revoke_admin_invite(tests.admin_invite_id('hank'))$$), 'SM007',
   '[US2-4] an accepted invite cannot be revoked: SM007');
-select is(tests.err_as('hal_nocheck', $$select app.revoke_admin_invite(tests.admin_invite_id('lee'))$$), 'SM016', '[FR-006] no check, no revoke');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 7. Sign-in emails (FR-024, Principle II)
@@ -234,15 +229,14 @@ select is(tests.err_as('hal', $$select app.accept_admin_invite(tests.admin_token
 select is(tests.q($$select status::text || '/' || (accepted_by_adult_id is null)::text from app.admin_invite where id = tests.admin_invite_id('mia')$$), 'pending/true',
   '[025, FR-004] the invite is still pending and unused after the refusals');
 select is(tests.qrows($$select recipient from tests.new_admin_notices()$$), '<none>', '[025, FR-004] a refused accept or decline notifies nobody');
-select is(tests.err_as('hal_nocheck', $$select app.revoke_admin_invite(tests.admin_invite_id('lee'))$$), 'SM016', '[FR-006] no check, no revoke (the gate still applies to the inviting side)');
 select tests.authenticate_as_adult('mia');
 select is(tests.q($$select state from app.accept_admin_invite(tests.admin_token('mia'))$$), 'admin', '[US2-2, 025] mia, the invited address, accepts and is an admin at once');
 select tests.become_owner();
 select is(tests.q($$select m.role::text || '/' || m.status::text || '/' || (m.source_invite_id = tests.admin_invite_id('mia'))::text || '/' || (m.ended_at is null)::text
                       from app.membership m where m.id = tests.membership_id('mia', 'Chargers')$$), 'org_admin/active/true/true',
   '[US2-2, FR-005] mia holds an active membership');
-select is(tests.q_as('mia', $$select count(*) from app.organization$$) || '/' || tests.q_as('mia', $$select count(*) from authz.my_admin_area_org_ids()$$), '0/1',
-  '[US2-2, US1-3] mia holds the role now, but reads nothing until she sets up the second step');
+select is(tests.q_as('mia', $$select count(*) from app.organization$$) || '/' || tests.q_as('mia', $$select count(*) from authz.my_admin_area_org_ids()$$), '1/1',
+  '[US2-2, US1-3, 026] mia holds the role now and reads her organization at once');
 select is(tests.err_as('mia', $$select app.accept_admin_invite(tests.admin_token('mia'))$$), 'SM007', '[FR-016] accepting twice raises SM007');
 
 -- ---------------------------------------------------------------------------------------------------------
@@ -266,7 +260,7 @@ select is(tests.err_as('nina', c.sql) in ('SM008', 'SM001'), true, format('[API:
   ) c(name, sql)
  order by c.name;
 select is(tests.err_as('hal', $$update app.admin_invite set status = 'revoked' where id = tests.admin_invite_id('lee')$$), '42501',
-  '[data-model 002 §1] even a fresh admin cannot write invites directly: only the commands do');
+  '[data-model 002 §1] even an admin cannot write invites directly: only the commands do');
 select is(tests.q($$select status::text from app.admin_invite where id = tests.admin_invite_id('lee')$$), 'pending', '[data-model 002 §1] ... and the invite is unchanged');
 
 select * from finish();

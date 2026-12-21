@@ -2,8 +2,7 @@
 -- The seed_registrations personas x both tables x 4 operations (own expectation rows, tests.matrix_check), then x the six reads, then the named
 -- checks of data-model §8: hal and ida read every Chargers registration and no other org's; dana (Mustangs admin AND a guardian of C3)
 -- reads Mustangs' and, as a guardian, C3's rows only; pia reads Wimberley's only; alice and bob read their children's rows; luis, kendra, priya, tom,
--- carla read nothing and get zero rows from every read; olga gets the link's public fields only and zero children; a hal session without a fresh
--- check reads 0 (MFA); a removed guardian (gus) reads nothing.
+-- carla read nothing and get zero rows from every read; olga gets the link's public fields only and zero children; a removed guardian (gus) reads nothing.
 -- Table rows a persona reads, ANY status (the policies filter by org or child, not by status; the reads filter to active), from helpers-009.sql:
 --   season_registration: Chargers R1 C1 withdrawn, R2 C1 active, R3 C2 active, R4 C3 removed, R5 C3 active; Wimberley R6 C1 active; Mustangs R7 C3 active.
 --     hal 5 (R1-R5)   ida 5   dana 3 (R7 as Mustangs admin; R4, R5, R7 as C3's guardian: the union is R4, R5, R7)   pia 1 (R6)
@@ -11,7 +10,7 @@
 --   registration_window: hal 1 (Chargers)  ida 1  dana 1 (Mustangs)  pia 1 (Wimberley)  everyone else 0 (guardians read no window).
 -- Active rows (what the reads return): Chargers R2, R3, R5 = 3; Mustangs R7 = 1; Wimberley R6 = 1.
 begin;
-select plan(247);
+select plan(232);
 
 select tests.seed_all_009();
 
@@ -27,15 +26,15 @@ select is(tests.matrix_check(s.persona, t.tbl, 'SELECT', t.expect), t.expect, fo
   from (values
     ('hal', '5', '1'), ('ida', '5', '1'), ('dana', '3', '1'), ('pia', '1', '1'), ('alice', '4', '0'), ('bob', '3', '0'),
     ('gus', '0', '0'), ('olga', '0', '0'), ('nina', '0', '0'), ('evan', '0', '0'), ('fay', '0', '0'), ('alice_revoked', '0', '0'),
-    ('hal_stale', '0', '0'), ('hal_nocheck', '0', '0'), ('jon', '0', '0'), ('kim', '0', '0'), ('lee', '0', '0'), ('mia', '0', '0'),
+    ('jon', '1', '1'), ('kim', '0', '0'), ('lee', '0', '0'), ('mia', '0', '0'),
     ('luis', '0', '0'), ('kendra', '0', '0'), ('ray', '0', '0'), ('cody', '0', '0'), ('rex', '0', '0'),
-    ('priya', '0', '0'), ('tom', '0', '0'), ('carla', '0', '0'), ('carla_stale', '0', '0'), ('otto', '0', '0'), ('glenn', '0', '0'),
+    ('priya', '0', '0'), ('tom', '0', '0'), ('carla', '0', '0'), ('otto', '0', '0'), ('glenn', '0', '0'),
     ('anon', '42501', '42501'), ('service_role', '42501', '42501'), ('sm_operator', '42501', '42501'), ('api_service', '42501', '42501')) s(persona, regs, win)
   cross join lateral (values ('app.season_registration', s.regs), ('app.registration_window', s.win)) t(tbl, expect)
  order by s.persona, t.tbl;
 
 select is(tests.matrix_check(p, t, o, '42501'), '42501', format('[FR-021, SC-004] matrix: %s %s %s = 42501 (writes only through the command functions)', p, o, t))
-  from unnest(array['hal', 'ida', 'dana', 'pia', 'alice', 'bob', 'gus', 'olga', 'luis', 'kendra', 'priya', 'tom', 'carla', 'hal_nocheck', 'anon', 'service_role', 'sm_operator', 'api_service']) p
+  from unnest(array['hal', 'ida', 'dana', 'pia', 'alice', 'bob', 'gus', 'olga', 'luis', 'kendra', 'priya', 'tom', 'carla', 'anon', 'service_role', 'sm_operator', 'api_service']) p
   cross join unnest(array['app.season_registration', 'app.registration_window']) t
   cross join unnest(array['INSERT', 'UPDATE', 'DELETE']) o
  order by p, t, o;
@@ -73,11 +72,9 @@ select is(tests.rb($$select tests.authenticate_as_adult('alice'); select app.rem
 select is(tests.rb($$select tests.authenticate_as_adult('alice'); select app.remove_guardian(tests.gship_id('C1', 'bob'))$$,
                    $c$tests.q('select count(*) from app.season_registration where child_id = tests.child_id(''C1'')')$c$), '3',
   '[Edge: a guardian who loses access] ... and the registrations themselves stay (R1, R2, R6)');
-select is(tests.q_as('hal_nocheck', $$select count(*) from app.season_registration$$) || '/' || tests.q_as('hal_stale', $$select count(*) from app.season_registration$$)
-          || '/' || tests.q_as('hal_nocheck', $$select count(*) from app.registration_window$$) || '/' || tests.q_as('hal_stale', $$select count(*) from app.registration_window$$), '0/0/0/0',
-  '[Additional constraints: admin MFA] a hal session with no check, or a check 7 days old, reads 0 rows of both tables');
-select is(tests.q_as('jon', $$select count(*) from app.season_registration$$) || '/' || tests.q_as('kim', $$select count(*) from app.season_registration$$), '0/0',
-  '[FR-021] jon (a Mustangs admin with no factor yet) and kim (a removed Chargers admin) read nothing');
+select is(tests.q_as('jon', $$select count(*) from app.season_registration where organization_id = tests.org_id('Mustangs')$$) || '/' || tests.q_as('jon', $$select count(*) from app.season_registration where organization_id <> tests.org_id('Mustangs')$$)
+          || '/' || tests.q_as('kim', $$select count(*) from app.season_registration$$), '1/0/0',
+  '[FR-021, 026] jon (a Mustangs co-admin on a plain session) reads Mustangs'' registration and none of another org''s; kim (a removed Chargers admin) reads nothing');
 select is(tests.q_as('carla', $$select count(*) from app.season_registration$$) || '/' || tests.q_as('carla', $$select count(*) from app.registration_window$$), '0/0',
   '[FR-021] carla, a league admin of HCYFL (which holds Chargers and Mustangs), reads no registration and no window');
 select is(tests.q_as('dana', $$select count(*) from app.registration_window where organization_id = tests.org_id('Mustangs')$$), '1',
@@ -87,7 +84,7 @@ select is(tests.q_as('luis', $$select count(*) from app.season_registration$$) |
   '[FR-021, FR-010] the Chargers coaches read no registration and no window');
 select is(tests.q_as('priya', $$select count(*) from app.season_registration$$) || '/' || tests.q_as('tom', $$select count(*) from app.season_registration$$)
           || '/' || tests.q_as('priya', $$select count(*) from app.registration_window$$) || '/' || tests.q_as('tom', $$select count(*) from app.registration_window$$), '0/0/0/0',
-  '[FR-010, Assumptions] the registrar (priya) and the treasurer (tom) of the Chargers read nothing: they hold season_setup.read only (and tom has a fresh check)');
+  '[FR-010, Assumptions] the registrar (priya) and the treasurer (tom) of the Chargers read nothing: they hold season_setup.read only ');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 3. The org-side reads (data-model §3.5): zero rows unless registrations.read, active rows of that org only
@@ -127,8 +124,6 @@ select is(tests.rd080('priya', 'Chargers', 'rows') || '/' || tests.rd080('tom', 
   '[FR-010] the registrar and the treasurer get zero rows from every org read, in every org they serve');
 select is(tests.rd080('carla', 'Chargers', 'rows') || '/' || tests.rd080('carla', 'Mustangs', 'rows') || '/' || tests.rd080('carla', 'Chargers', 'R2'), '0/0/0',
   '[FR-021] the league admin gets zero rows for the Chargers and the Mustangs (both members of her league)');
-select is(tests.rd080('hal_nocheck', 'Chargers', 'rows') || '/' || tests.rd080('hal_stale', 'Chargers', 'rows') || '/' || tests.rd080('hal_nocheck', 'Chargers', 'R2g') || '/' || tests.rd080('hal_stale', 'Chargers', 'R2'), '0/0/0/0',
-  '[MFA] a hal session without a fresh check gets zero rows from the reads, as it reads 0 table rows');
 select is(tests.rd080('gus', 'Chargers', 'rows') || '/' || tests.rd080('olga', 'Chargers', 'rows') || '/' || tests.rd080('nina', 'Chargers', 'rows'), '0/0/0', '[FR-021] gus, olga and nina (no profile) get zero rows');
 select is(tests.err_as('anon', $$select * from app.season_registration_rows(tests.org_id('Chargers'), tests.season_id('Chargers', 'Reg Fall'))$$) || '/'
           || tests.err_as('anon', $$select * from app.registration_link(tests.reg_code('Chargers', 'Reg Fall'))$$) || '/'
@@ -215,8 +210,6 @@ select is(tests.cmd080('hal', 'place-R7-as-Mustangs-org') || '/' || tests.cmd080
 select is(tests.cmd080('hal', 'close-Rams-season-as-Chargers'), 'SM023', '[FR-021] hal with his own org id and another org''s season id: SM023 (not in the org), revealing nothing of the other org');
 select is(tests.rb('', 'tests.err_as(''hal'', $$select app.remove_registration(tests.org_id(''Chargers''), tests.registration_id(''C3'', ''Mustangs'', ''Reg Fall''), 1)$$)'), 'SM023',
   '[FR-021] hal with his org id and a Mustangs registration id: SM023, nothing is removed');
-select is(tests.cmd080('hal_nocheck', 'close-Chargers') || '/' || tests.cmd080('hal_stale', 'place-R2') || '/' || tests.cmd080('hal_nocheck', 'remove-R2') || '/' || tests.cmd080('hal_stale', 'open-Chargers'),
-  'SM016/SM016/SM016/SM016', '[Additional constraints: admin MFA] a hal session with no check, or a stale one: every admin command is SM016');
 select is(tests.cmd080('hal', 'withdraw-R2') || '/' || tests.cmd080('olga', 'withdraw-R2') || '/' || tests.cmd080('gus', 'withdraw-R2') || '/' || tests.cmd080('dana', 'withdraw-R2'), 'SM001/SM001/SM001/SM001',
   '[FR-009, FR-021] withdrawing C1''s registration: hal (the org''s admin, not a guardian), olga, gus (removed) and dana (another family) all get SM001');
 select is(tests.cmd080('hal', 'register-C1-Chargers') || '/' || tests.cmd080('olga', 'register-C1-Chargers') || '/' || tests.cmd080('gus', 'register-C1-Chargers') || '/' || tests.cmd080('bob', 'register-C2-Wimberley'), 'SM001/SM001/SM001/SM001',
@@ -240,16 +233,14 @@ select is(tests.q($$select count(*) from app.season_registration where status = 
 -- ---------------------------------------------------------------------------------------------------------
 -- Role as data (039): a role defined later, with season_setup.read + registrations.read, reads Chargers' registrations with no policy or function change
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.rb($$select tests.enroll_mfa('priya'); select tests.pass_mfa('priya');
-                     select ops.define_role('reg_reader', 'Reg reader', 'Reg readers', 'Reads registrations.', true, 'org', true, null, null, 40::smallint,
+select is(tests.rb($$select ops.define_role('reg_reader', 'Reg reader', 'Reg readers', 'Reads registrations.', 'org', true, null, null, 40::smallint,
                                             array['season_setup.read', 'registrations.read']::app.permission_key[]);
                      insert into app.membership (organization_id, adult_id, role) values (tests.org_id('Chargers'), tests.uid('priya'), 'reg_reader')$$,
                    $c$tests.q_as('priya', 'select (select count(*) from app.season_registration)::text || ''/'' || (select count(*) from app.registration_window)::text
                                             || ''/'' || (select count(*) from app.season_registration_rows(tests.org_id(''Chargers''), tests.season_id(''Chargers'', ''Reg Fall'')))::text
                                             || ''/'' || (select count(*) from app.registration_guardians_for_org(tests.org_id(''Chargers''), tests.registration_id(''C1'', ''Chargers'', ''Reg Fall'')))::text')$c$),
   '5/1/3/2', '[039, SC-005] a new role holding season_setup.read + registrations.read reads Chargers'' 5 registration rows, its window, the list of 3 and the 2 guardians of C1: no policy or function was changed');
-select is(tests.rb($$select tests.enroll_mfa('priya'); select tests.pass_mfa('priya');
-                     select ops.define_role('reg_reader', 'Reg reader', 'Reg readers', 'Reads registrations.', true, 'org', true, null, null, 40::smallint,
+select is(tests.rb($$select ops.define_role('reg_reader', 'Reg reader', 'Reg readers', 'Reads registrations.', 'org', true, null, null, 40::smallint,
                                             array['season_setup.read', 'registrations.read']::app.permission_key[]);
                      insert into app.membership (organization_id, adult_id, role) values (tests.org_id('Chargers'), tests.uid('priya'), 'reg_reader')$$,
                    $c$tests.err_as('priya', 'select app.close_registration(tests.org_id(''Chargers''), tests.season_id(''Chargers'', ''Reg Fall''), 1)')$c$),
@@ -258,8 +249,7 @@ select is(tests.rb($$select tests.enroll_mfa('priya'); select tests.pass_mfa('pr
 -- ---------------------------------------------------------------------------------------------------------
 -- Review fix: audit_entry_select hides registration* entries from activity.read holders without registrations.read (migration 63)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.rb($$select tests.enroll_mfa('priya'); select tests.pass_mfa('priya');
-                     select ops.define_role('act_reader', 'Activity reader', 'Activity readers', 'Reads activity only.', true, 'org', true, null, null, 40::smallint,
+select is(tests.rb($$select ops.define_role('act_reader', 'Activity reader', 'Activity readers', 'Reads activity only.', 'org', true, null, null, 40::smallint,
                                             array['activity.read']::app.permission_key[]);
                      insert into app.membership (organization_id, adult_id, role) values (tests.org_id('Chargers'), tests.uid('priya'), 'act_reader')$$,
                    $c$tests.q_as('priya', 'select (select count(*) from audit.entry where action like ''registration%'')::text || ''/'' || (select (count(*) > 0)::text from audit.entry where action not like ''registration%'')')$c$),

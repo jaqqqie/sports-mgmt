@@ -4,7 +4,7 @@ tags: [a11y, staff]
 ---
 # Covers: [SC-008] / Principle XI: the staff and coach screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE). Five tabs on the SE at the largest
 #   size is unmeasured (plan risk R4): the tab bar is in the Teams screenshots. Screenshots are kept in the run's debug output for the manual contrast / clipping look. The recorded VoiceOver pass stays a release blocker.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL divisions and the
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin. Fall 2027 (harness) has the four HCYFL divisions and the
 # teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Luis Ortega (EMAIL2, a coach) is head coach and Kendra Price assistant of 3rd-4th Navy; Ray Dawson is head coach of 3rd-4th Gold;
 # Ashley Moore has a pending invite to be head coach of 3rd-4th White.
 # RUNNER: session link for $EMAIL -> SESSION_LINK

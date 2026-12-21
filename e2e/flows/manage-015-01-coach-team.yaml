@@ -1,8 +1,8 @@
 appId: com.example.sportsmgmt.e2e
-name: "[015 US3-AS5, FR-010] a coach's Manage tab opens My teams with no check; a team opens its page, and its schedule shows beside the team"
+name: "[015 US3-AS5, FR-010] a coach's Manage tab opens My teams; a team opens its page, and its schedule shows beside the team"
 tags: [coach, schedules, navigation]
 ---
-# Covers: [US3-AS5] a coach with no admin role sees Manage (not Teams, not Admin) and Manage opens "My teams" with their one team; no two-step check is asked; [FR-010] the team's page opens (read-only coach page) with its Schedule card ("3 to come · 1 game", Add practice);
+# Covers: [US3-AS5] a coach with no admin role sees Manage (not Teams, not Admin) and Manage opens "My teams" with their one team; [FR-010] the team's page opens (read-only coach page) with its Schedule card ("3 to come · 1 game", Add practice);
 #   Back returns to My teams. The coach pages' own content stays coach-us3-01-teams-tab / sched-011-us4-head-coach; the tab bar's rules are tab-bar-015.test.tsx and manage-root.test.tsx.
 # RUNNER: seed: as sched-011-us4-head-coach: Luis Ortega (EMAIL, a coach) is head coach and Kendra Price (harness) assistant of 3rd–4th Navy; Navy has practices P1 (day+2) and P2 (day+3) and a game G1 (day+4); Priya Ortega is the guardian of Ava Nguyen, on Navy.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -38,10 +38,6 @@ tags: [coach, schedules, navigation]
     id: manage-my-teams
 - assertNotVisible:
     id: manage-admin-row
-- assertNotVisible:
-    id: mfa-setup-heading
-- assertNotVisible:
-    id: mfa-check-heading
 - tapOn:
     id: my-teams-row
     text: "3rd.4th Navy.*"

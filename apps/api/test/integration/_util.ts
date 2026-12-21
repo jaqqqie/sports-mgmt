@@ -6,10 +6,6 @@ import {
   AdminInviteCreateResponse,
   ApiErrorSchema,
   type DivisionCreateRequest,
-  MfaChallengeResponse,
-  MfaEnrollResponse,
-  type MfaKind,
-  MfaVerifyResponse,
   NoticesResponse,
   OrgActivityResponse,
   OrgDetail,
@@ -22,7 +18,6 @@ import {
   type TeamPosition,
   type TeamStaffEntry,
 } from "@sm/contracts";
-import { SoftAuthenticator, totpCode } from "@sm/test-authenticator";
 import { expect } from "vitest";
 import type { z } from "zod";
 import type { Actor, ApiResponse, World } from "./_harness.js";
@@ -73,14 +68,11 @@ export function yearsAgo(years: number, plusDays = 0): string {
 }
 
 // ===================================================================================================================
-// 002: admin personas, MFA through the public API with the software authenticator, and fixture helpers.
+// 002: admin personas and fixture helpers.
 // Personas are built the way production builds them: the operator functions (`ops.*`, called as the owner, who is a
 // member of `sm_operator` locally) create league, org and the first-admin invite; everything else goes through HTTP.
 // ===================================================================================================================
 
-export { SoftAuthenticator, totpCode };
-export const RP_ID = "links.example.invalid";
-export const RP_ORIGIN = "https://links.example.invalid";
 export const ADMIN_WORDING = ADMIN_PUSH_CONSENT_WORDING_VERSION;
 export const GUARDIAN_WORDING = PUSH_CONSENT_WORDING_VERSION;
 const DAY_MS = 86_400_000;
@@ -90,8 +82,6 @@ export { DAY_MS };
 const letters = (n: number) =>
   Array.from(randomBytes(n), (b) => String.fromCharCode(97 + (b % 26))).join("");
 
-export const newAuthenticator = (): SoftAuthenticator =>
-  new SoftAuthenticator({ rpId: RP_ID, origin: RP_ORIGIN });
 /** 43 base64url characters, like the CLI's and the API's invite tokens. */
 export const newInviteToken = (): string => randomBytes(32).toString("base64url");
 export const tokenHashHex = (token: string): string =>
@@ -149,7 +139,7 @@ export async function operatorInvite(
   return { inviteId: (rows[0] as { id: string }).id, token };
 }
 
-/** The org's first admin: operator invite, then accepted by `actor` through the API (state `admin`). No MFA yet. */
+/** The org's first admin: operator invite, then accepted by `actor` through the API (state `admin`). */
 export async function makeFirstAdmin(w: World, actor: Actor, orgId: string): Promise<string> {
   const inv = await operatorInvite(w, orgId, { email: actor.email });
   const res = await actor.post("/v1/admin-invites/accept", { token: inv.token });
@@ -158,121 +148,12 @@ export async function makeFirstAdmin(w: World, actor: Actor, orgId: string): Pro
   return inv.inviteId;
 }
 
-export interface MfaSetup {
-  kind: MfaKind;
-  factorId: string;
-  /** The soft authenticator holding the passkey (passkey kind). */
-  authenticator: SoftAuthenticator;
-  /** Base32 TOTP secret (totp kind). */
-  totpSecret?: string | undefined;
-  /** The aal2 session gotrue handed back at enrolment. */
-  session: { accessToken: string; refreshToken: string; expiresAt: number };
-}
-
-/** POST /v1/mfa/enroll then /verify as `actor`, on `actor`'s session. Returns what a phone would keep. */
-export async function enrollMfa(
-  actor: Actor,
-  kind: MfaKind = "passkey",
-  authenticator: SoftAuthenticator = newAuthenticator(),
-): Promise<MfaSetup> {
-  const enrolled = parsed(await actor.post("/v1/mfa/enroll", { kind }), 200, MfaEnrollResponse);
-  let verifyBody: Record<string, unknown>;
-  let totpSecret: string | undefined;
-  if (enrolled.kind === "passkey") {
-    const credential = await authenticator.create(
-      enrolled.creationOptions as Parameters<SoftAuthenticator["create"]>[0],
-    );
-    verifyBody = {
-      factorId: enrolled.factorId,
-      challengeId: enrolled.challengeId,
-      passkey: { type: "create", credential },
-    };
-  } else {
-    totpSecret = enrolled.totp.secret;
-    verifyBody = {
-      factorId: enrolled.factorId,
-      challengeId: enrolled.challengeId,
-      code: totpCode(enrolled.totp.secret),
-    };
-  }
-  const verified = parsed(await actor.post("/v1/mfa/verify", verifyBody), 200, MfaVerifyResponse);
-  return {
-    kind,
-    factorId: enrolled.factorId,
-    authenticator,
-    totpSecret,
-    session: verified.session,
-  };
-}
-
-/** The MFA check on `actor`'s session: challenge, answer with the factor, verify. Returns the verify response. */
-export async function passMfaCheck(
-  actor: Actor,
-  factor: Pick<MfaSetup, "kind" | "authenticator" | "totpSecret">,
-  opts: { atMs?: number } = {},
-): Promise<ApiResponse> {
-  const ch = parsed(await actor.post("/v1/mfa/challenge"), 200, MfaChallengeResponse);
-  if (ch.kind === "passkey") {
-    const credential = await factor.authenticator.get(
-      ch.requestOptions as Parameters<SoftAuthenticator["get"]>[0],
-    );
-    return actor.post("/v1/mfa/verify", {
-      factorId: ch.factorId,
-      challengeId: ch.challengeId,
-      passkey: { type: "request", credential },
-    });
-  }
-  return actor.post("/v1/mfa/verify", {
-    factorId: ch.factorId,
-    challengeId: ch.challengeId,
-    code: totpCode(factor.totpSecret as string, opts.atMs),
-  });
-}
-
-/** Like `passMfaCheck` but asserts success. */
-export async function mustPassMfaCheck(
-  actor: Actor,
-  factor: Pick<MfaSetup, "kind" | "authenticator" | "totpSecret">,
-): Promise<void> {
-  const res = await passMfaCheck(actor, factor);
-  expect(res.status, JSON.stringify(res.body)).toBe(200);
-}
-
-/** A challenge for the actor's active factor answered wrongly (a foreign passkey, or code 000000): one counted failure. */
-export async function wrongMfaAnswer(actor: Actor): Promise<ApiResponse> {
-  const ch = parsed(await actor.post("/v1/mfa/challenge"), 200, MfaChallengeResponse);
-  if (ch.kind === "passkey") {
-    // A well-formed assertion from a different key over the right challenge: gotrue must refuse it.
-    const impostor = newAuthenticator();
-    await impostor.create({ challenge: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" });
-    const credential = await impostor.get({
-      challenge: ch.requestOptions.challenge,
-    });
-    return actor.post("/v1/mfa/verify", {
-      factorId: ch.factorId,
-      challengeId: ch.challengeId,
-      passkey: { type: "request", credential },
-    });
-  }
-  return actor.post("/v1/mfa/verify", {
-    factorId: ch.factorId,
-    challengeId: ch.challengeId,
-    code: "000000",
-  });
-}
-
-/** Operator-made first admin of `orgId` who then sets up MFA (passkey by default). */
-export async function setUpFirstAdmin(
-  w: World,
-  actor: Actor,
-  orgId: string,
-  kind: MfaKind = "passkey",
-): Promise<MfaSetup> {
+/** Operator-made first admin of `orgId`: the invite is accepted through the API and that is all (026: no second step). */
+export async function setUpFirstAdmin(w: World, actor: Actor, orgId: string): Promise<void> {
   await makeFirstAdmin(w, actor, orgId);
-  return enrollMfa(actor, kind);
 }
 
-/** `inviter` (MFA-checked admin) invites `invitee` as co-admin. Returns ids, the raw token and the response. */
+/** `inviter` (an admin) invites `invitee` as co-admin. Returns ids, the raw token and the response. */
 export async function inviteCoAdmin(
   inviter: Actor,
   orgId: string,
@@ -298,7 +179,7 @@ export async function inviteCoAdmin(
   };
 }
 
-/** Invite, accept (as `invitee`; the accept makes them an admin at once, 025). `invitee` is an active admin without MFA. */
+/** Invite, accept (as `invitee`; the accept makes them an admin at once, 025). */
 export async function addCoAdmin(
   inviter: Actor,
   orgId: string,
@@ -314,58 +195,16 @@ export async function addCoAdmin(
   return { inviteId: inv.inviteId, membershipId: (row as { membershipId: string }).membershipId };
 }
 
-/** Co-admin who also sets up MFA (passkey by default); `inviter` must be MFA-checked. */
-export async function addCoAdminWithMfa(
-  inviter: Actor,
-  orgId: string,
-  invitee: Actor,
-  kind: MfaKind = "passkey",
-): Promise<{ inviteId: string; membershipId: string; mfa: MfaSetup }> {
-  const added = await addCoAdmin(inviter, orgId, invitee);
-  return { ...added, mfa: await enrollMfa(invitee, kind) };
-}
-
 export async function orgDetail(actor: Actor, orgId: string) {
   return parsed(await actor.get(`/v1/admin/orgs/${orgId}`), 200, OrgDetail);
 }
 
-/** The membership id of `who` in the org, read as `reader` (an MFA-checked admin of it). */
+/** The membership id of `who` in the org, read as `reader` (an admin of it). */
 export async function membershipIdOf(reader: Actor, orgId: string, who: Actor): Promise<string> {
   const d = await orgDetail(reader, orgId);
   const row = d.admins.find((a) => a.adultId === who.userId);
   expect(row, "admin is on the list").toBeDefined();
   return (row as { membershipId: string }).membershipId;
-}
-
-/**
- * Moves the actor's MFA check back in time as the owner (research S1/S3: the 7-day clauses read
- * `app.mfa_check.passed_at` and `auth.mfa_amr_claims.updated_at`, and the amr row must not predate the gotrue
- * factor, so the factor's `created_at` moves back by 60 days too). `age` is a Postgres interval string.
- */
-export async function ageMfaCheck(w: World, actor: Actor, age: string): Promise<void> {
-  await w.sql(
-    "update auth.mfa_factors set created_at = created_at - interval '60 days' where user_id = $1",
-    [actor.userId],
-  );
-  await w.sql("update app.mfa_check set passed_at = now() - $2::interval where session_id = $1", [
-    actor.sessionId,
-    age,
-  ]);
-  await w.sql(
-    "update auth.mfa_amr_claims set updated_at = now() - $2::interval where session_id = $1 and authentication_method in ('mfa/webauthn', 'totp')",
-    [actor.sessionId, age],
-  );
-}
-
-export async function gotrueFactorCount(w: World, userId: string): Promise<number> {
-  return (
-    (
-      await w.sql<{ n: number }>(
-        "select count(*)::int as n from auth.mfa_factors where user_id = $1",
-        [userId],
-      )
-    )[0] as { n: number }
-  ).n;
 }
 
 /** Audit entries that organization `orgId`'s admins may read (data-model §3.10), optionally of one action. */
@@ -416,14 +255,6 @@ export async function registerGuardianPhone(actor: Actor): Promise<void> {
   expect(put.status, JSON.stringify(put.body)).toBe(204);
 }
 
-/** TOTP codes are valid for the current 30 s step and one either side: avoid computing one at a step edge. */
-export async function awaitMidStep(): Promise<void> {
-  const into = Date.now() % 30_000;
-  if (into < 2_000 || into > 27_000) {
-    await new Promise((r) => setTimeout(r, (into > 27_000 ? 30_000 - into : 0) + 2_100));
-  }
-}
-
 /** The live refresh token of one session, read as the owner (a test-only peek: a phone keeps it in secure storage). */
 export async function refreshTokenOf(w: World, sessionId: string): Promise<string> {
   const rows = await w.sql<{ token: string }>(
@@ -446,20 +277,20 @@ export async function refreshStatus(refreshToken: string): Promise<number> {
 }
 
 // ===================================================================================================================
-// 004: seasons and divisions over HTTP, as an MFA-checked admin (contracts/api.md). Every helper asserts the success
+// 004: seasons and divisions over HTTP, as an admin (contracts/api.md). Every helper asserts the success
 // status, so a test that is about a refusal calls `actor.post(...)` itself.
 // ===================================================================================================================
 
-/** A fresh org with one MFA-checked first admin (`tag` makes the sign-in label unique). */
+/** A fresh org with one first admin (`tag` makes the sign-in label unique). */
 export async function newAdminOrg(
   w: World,
   tag: string,
   opts: { orgName?: string } = {},
-): Promise<{ org: Org; admin: Actor; mfa: MfaSetup }> {
+): Promise<{ org: Org; admin: Actor }> {
   const org = await createOrg(w, opts.orgName === undefined ? {} : { orgName: opts.orgName });
   const admin = await w.signIn(`${tag}-${letters(4)}`);
-  const mfa = await setUpFirstAdmin(w, admin, org.orgId);
-  return { org, admin, mfa };
+  await setUpFirstAdmin(w, admin, org.orgId);
+  return { org, admin };
 }
 
 /** `iso` plus `days` calendar days, as `YYYY-MM-DD` (UTC arithmetic on a date-only value: no zone involved). */
@@ -646,7 +477,6 @@ export const STAFF_TEAMS = [
 export interface StaffWorld {
   org: Org;
   admin: Actor;
-  mfa: MfaSetup;
   seasonId: string;
   seasonName: string;
   /** team name -> team id, every team of the spec's example world */
@@ -656,7 +486,7 @@ export interface StaffWorld {
 }
 
 /**
- * A fresh org with one MFA-checked admin and the spec's Fall 2027 season: divisions K-2nd, 3rd-4th, 5th, 6th and the
+ * A fresh org with one admin and the spec's Fall 2027 season: divisions K-2nd, 3rd-4th, 5th, 6th and the
  * eight teams of STAFF_TEAMS, no staff. Fall 2027 is upcoming for the org's today (2026-12 and later until 2027-08-03).
  */
 export async function staffWorld(
@@ -664,7 +494,7 @@ export async function staffWorld(
   tag: string,
   over: Partial<SeasonCreateRequest> = {},
 ): Promise<StaffWorld> {
-  const { org, admin, mfa } = await newAdminOrg(w, tag);
+  const { org, admin } = await newAdminOrg(w, tag);
   const season = await createSeason(admin, org.orgId, { name: "Fall 2027", ...over });
   let page = season;
   // The spec writes the divisions with an en dash ("3rd\u20134th"); HCYFL_DIVISIONS uses a hyphen.
@@ -683,7 +513,6 @@ export async function staffWorld(
   return {
     org,
     admin,
-    mfa,
     seasonId: season.id,
     seasonName: season.name,
     team,
@@ -857,7 +686,7 @@ export function conflictBody(body: unknown) {
 /**
  * `ops.define_role` as the owner (the operator's function, data-model 7.4). The role key is unique per call unless
  * given, because role definitions are platform-wide and the database is not reset between runs. Defaults: a
- * team-scoped, invitable role without positions holding `own_teams.read`, no MFA.
+ * team-scoped, invitable role without positions holding `own_teams.read`.
  */
 export async function defineTestRole(
   w: World,
@@ -866,7 +695,6 @@ export async function defineTestRole(
     label?: string;
     pluralLabel?: string;
     description?: string;
-    needsMfa?: boolean;
     scope?: "org" | "team";
     invitable?: boolean;
     head?: string | null;
@@ -877,13 +705,12 @@ export async function defineTestRole(
 ): Promise<string> {
   const roleKey = over.key ?? `tr_${letters(8)}`;
   await w.sql(
-    "select ops.define_role($1, $2, $3, $4, $5, $6::app.role_scope, $7, $8, $9, $10::smallint, $11::app.permission_key[])",
+    "select ops.define_role($1, $2, $3, $4, $5::app.role_scope, $6, $7, $8, $9::smallint, $10::app.permission_key[])",
     [
       roleKey,
       over.label ?? "Team manager",
       over.pluralLabel ?? "Team managers",
       over.description ?? "Sees the teams they manage.",
-      over.needsMfa ?? false,
       over.scope ?? "team",
       over.invitable ?? true,
       over.head ?? null,
@@ -917,19 +744,19 @@ export async function createStandaloneOrg(
   return { leagueId: null, leagueName: null, orgId: (rows[0] as { id: string }).id, orgName };
 }
 
-/** A standalone org with one MFA-checked first admin (the 008 sibling of `newAdminOrg`). */
+/** A standalone org with one first admin (the 008 sibling of `newAdminOrg`). */
 export async function newStandaloneAdminOrg(
   w: World,
   tag: string,
   opts: { orgName?: string } = {},
-): Promise<{ org: StandaloneOrg; admin: Actor; mfa: MfaSetup }> {
+): Promise<{ org: StandaloneOrg; admin: Actor }> {
   const org = await createStandaloneOrg(
     w,
     opts.orgName === undefined ? {} : { orgName: opts.orgName },
   );
   const admin = await w.signIn(`${tag}-${letters(4)}`);
-  const mfa = await setUpFirstAdmin(w, admin, org.orgId);
-  return { org, admin, mfa };
+  await setUpFirstAdmin(w, admin, org.orgId);
+  return { org, admin };
 }
 
 /** `ops.set_org_league` as the operator: `from` is the league the org is in now (null for none), `to` the league it goes to. */

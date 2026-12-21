@@ -69,7 +69,7 @@ async function lostAccess(queryClient: ReturnType<typeof useQueryClient>, orgId:
   router.dismissTo({ pathname: "/(tabs)/admin/[orgId]", params: { orgId } });
 }
 
-/** What a failed registrations request means: `410` the season is gone, `404` the access is gone, `403 mfa_required` the gate (002). */
+/** What a failed registrations request means: `410` the season is gone, `404` the access is gone. */
 export function useRegistrationsFailure(orgId: string, seasonId: string) {
   const queryClient = useQueryClient();
   const adminFailure = useAdminFailure();

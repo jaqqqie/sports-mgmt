@@ -234,7 +234,7 @@ export interface FeesScene extends FeeOrg {
 }
 
 /**
- * A fresh org (one MFA-checked admin), Fall 2027 with registration open and the four grade divisions, Priya with Leo and Sofia, Sam as Leo's
+ * A fresh org (one admin), Fall 2027 with registration open and the four grade divisions, Priya with Leo and Sofia, Sam as Leo's
  * second guardian. Nobody is registered yet, no fee is set, Stripe isn't connected.
  */
 export async function feesScene(w: World, tag: string): Promise<FeesScene> {

@@ -1,11 +1,9 @@
 appId: com.example.sportsmgmt.e2e
-name: "[015 US3-AS7, FR-010] an admin who also coaches sees My teams first with no check; the row 'Organizations and leagues' meets the two-step step; Back returns to My teams"
-tags: [coach, admin-mfa, navigation]
+name: "[015 US3-AS7, FR-010] an admin who also coaches sees My teams and the org section at once; the org page opens from it; Back returns to My teams"
+tags: [coach, navigation]
 ---
-# Covers: [US3-AS7] Marcus Reyes (an admin of Chargers who is head coach of 6th Navy) taps Manage and sees My teams first and, under it, the row "Organizations and leagues"; [FR-010] no second-step screen shows for My teams; tapping the row meets the
-#   two-step screen first (setup: Marcus has no second step yet, as Hal in the other flows), then the org page; Back returns to My teams, whose team row opens the coach page without a second check.
-#   The check after an expired day, and a second admin page opening at once, are manage-gate.test.tsx.
-# RUNNER: seed: as admin-staff-us4-01-staff-page, with Marcus on the phone: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; Marcus Reyes (EMAIL) a co-admin without a second step and head coach of 6th Navy.
+# Covers: [US3-AS7] Marcus Reyes (an admin of Chargers who is head coach of 6th Navy) taps Manage and sees My teams first and, under it, the Chargers section with its Seasons & teams row; [FR-010] tapping that row opens the org page (after the one-time admin updates prompt, when it shows); Back returns to My teams, whose team row opens the coach page.
+# RUNNER: seed: as admin-staff-us4-01-staff-page, with Marcus on the phone: league HCYFL, org Chargers; Ida (harness) first admin; Marcus Reyes (EMAIL) a co-admin and head coach of 6th Navy.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
     file: _lib/start-signed-in.yaml
@@ -35,22 +33,17 @@ tags: [coach, admin-mfa, navigation]
 - assertVisible:
     id: my-teams-row
     text: "6th Navy.*"
-- assertNotVisible:
-    id: mfa-setup-heading
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: manage-admin-row
-- assertVisible:
-    id: manage-admin-row
-    text: ".*Organizations and leagues.*"
+      id: "manage-org-seasons-.*"
 - tapOn:
-    id: manage-admin-row
+    id: "manage-org-seasons-.*"
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
-      id: "org-name-heading|admin-orgs-title"
+      id: "org-name-heading"
     timeout: 15000
 - tapOn: "Back"
 - extendedWaitUntil:
@@ -64,5 +57,3 @@ tags: [coach, admin-mfa, navigation]
     visible:
       id: coach-team-heading
     timeout: 15000
-- assertNotVisible:
-    id: mfa-check-heading

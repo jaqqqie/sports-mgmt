@@ -6,17 +6,17 @@ A youth sports management app for leagues, organizations, teams and families: re
 
 ## What is built
 
-| Area                                                                 | Spec                                                          |
-| -------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Family profiles, children, multi-guardian access                     | `specs/001-family-profiles`                                   |
-| Org admins with a second sign-in step (passkey or authenticator app) | `specs/002-org-admin-mfa`                                     |
-| Seasons, divisions and teams                                         | `specs/004-seasons-divisions`, `specs/005-teams`              |
-| Coaches and office staff, roles and permissions as data              | `specs/006-staff-roles`, `specs/007-office-staff`             |
-| League layer and league admins                                       | `specs/008-league-layer`, `specs/008b-league-admin`           |
-| Registration and rosters                                             | `specs/009-registration`, `specs/010-rosters`                 |
-| Schedules and team chat                                              | `specs/011-schedules`, `specs/012-team-chat`                  |
-| Registration fees through Stripe Connect                             | `specs/013-registration-fees`                                 |
-| The app's look and navigation                                        | `specs/014-ui-building-blocks` to `specs/023-scoreboard-look` |
+| Area                                                      | Spec                                                          |
+| --------------------------------------------------------- | ------------------------------------------------------------- |
+| Family profiles, children, multi-guardian access          | `specs/001-family-profiles`                                   |
+| Org admins (second sign-in step removed in 026, ADR 0026) | `specs/002-org-admin-mfa`, `specs/026-no-second-sign-in`      |
+| Seasons, divisions and teams                              | `specs/004-seasons-divisions`, `specs/005-teams`              |
+| Coaches and office staff, roles and permissions as data   | `specs/006-staff-roles`, `specs/007-office-staff`             |
+| League layer and league admins                            | `specs/008-league-layer`, `specs/008b-league-admin`           |
+| Registration and rosters                                  | `specs/009-registration`, `specs/010-rosters`                 |
+| Schedules and team chat                                   | `specs/011-schedules`, `specs/012-team-chat`                  |
+| Registration fees through Stripe Connect                  | `specs/013-registration-fees`                                 |
+| The app's look and navigation                             | `specs/014-ui-building-blocks` to `specs/023-scoreboard-look` |
 
 ## Picking this project up
 
@@ -104,7 +104,7 @@ How tests are chosen from a change is in `docs/adr/0012-tiered-verification.md`.
 ## Other commands
 
 - `pnpm --filter @sm/api build` then `pnpm --filter @sm/api start`: the production bundle on :8787.
-- `pnpm --filter @sm/api operator <command>`: the operator CLI (create a league or org, invite a first admin, reset an admin's second step). Setup is in `specs/002-org-admin-mfa/quickstart.md` §4.
+- `pnpm --filter @sm/api operator <command>`: the operator CLI (create a league or org, invite a first admin). Setup is in `specs/002-org-admin-mfa/quickstart.md` §4.
 
 ## How work happens here
 

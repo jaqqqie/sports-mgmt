@@ -30,7 +30,6 @@ interface RoleRow {
   label: string;
   plural_label: string;
   description: string;
-  needs_mfa: boolean;
   scope: "org" | "team";
   invitable: boolean;
   is_admin: boolean;
@@ -44,7 +43,7 @@ interface RoleRow {
 /** `GET /v1/roles`: every role, retired included, by sort order then key. */
 export async function listRoles(tx: Tx): Promise<RoleDefinition[]> {
   const rows = await tx<RoleRow[]>`
-    select r.key as role_key, r.label, r.plural_label, r.description, r.needs_mfa, r.scope::text as scope,
+    select r.key as role_key, r.label, r.plural_label, r.description, r.scope::text as scope,
            r.invitable, app.role_is_admin(r.key) as is_admin, r.head_label, r.assistant_label,
            r.sort_order::int as sort_order, (r.retired_at is not null) as retired,
            array(select rp.permission_key::text from app.role_permission rp
@@ -57,7 +56,6 @@ export async function listRoles(tx: Tx): Promise<RoleDefinition[]> {
     label: r.label,
     pluralLabel: r.plural_label,
     description: r.description,
-    needsMfa: r.needs_mfa,
     scope: r.scope,
     invitable: r.invitable,
     isAdmin: r.is_admin,
@@ -317,9 +315,6 @@ interface PersonMembershipRow {
   role_key: string;
   started_at: Date;
   is_admin: boolean;
-  needs_mfa: boolean;
-  /** Only read when the caller holds `admin_mfa.manage` here (`mfa_factor` RLS); else null. */
-  has_factor: boolean | null;
 }
 
 async function membershipRows(
@@ -328,18 +323,10 @@ async function membershipRows(
   adultId: string | null,
 ): Promise<PersonMembershipRow[]> {
   const only = adultId ? tx`and m.adult_id = ${adultId}::uuid` : tx``;
-  // 007 (data-model §4): the second-step status is read in the caller's transaction, so `mfa_factor` RLS applies
-  // on top of this check; no definer function. Only the person page asks for it.
-  const canManageMfa = adultId
-    ? tx`authz.has_permission(${orgId}::uuid, 'admin_mfa.manage'::app.permission_key)`
-    : tx`false`;
   return tx<PersonMembershipRow[]>`
     select m.id as membership_id, m.adult_id, a.first_name, a.last_name,
            (m.adult_id = authz.current_adult_id()) as is_me, m.role as role_key, m.started_at,
-           app.role_is_admin(m.role) as is_admin, r.needs_mfa,
-           case when ${canManageMfa}
-                then exists (select 1 from app.mfa_factor f where f.adult_id = m.adult_id and f.status = 'active')
-           end as has_factor
+           app.role_is_admin(m.role) as is_admin
       from app.membership m
       join app.adult a on a.id = m.adult_id
       join app.role r on r.key = m.role
@@ -438,16 +425,12 @@ export async function staffMember(
       membershipId: m.membership_id,
       roleKey: m.role_key,
       since: m.started_at.toISOString(),
-      secondStep:
-        !m.needs_mfa || m.has_factor === null ? null : m.has_factor ? "set_up" : "not_set_up",
     })),
     seasons: seasonsOut,
     can: {
       removeFromStaff: canManage && nonAdmin >= 1,
       // 007: each role card offers Remove as <role> only while there is another role to keep.
       removeRole: canManage && nonAdmin >= 2,
-      resetSecondStep:
-        !first.is_me && memberships.some((m) => m.needs_mfa && m.has_factor === true),
     },
   };
 }
@@ -532,7 +515,7 @@ export async function removePersonFromStaff(
 
 /**
  * Who last changed this person's roles or teams in the org, and when (ADR 0014): the newest staff-change entry
- * about them there (`staff.*`, or `admin_invite.confirmed`), never MFA or invite-lifecycle entries.
+ * about them there (`staff.*`, or `admin_invite.confirmed`), never the old second-step or invite-lifecycle entries.
  * Read in a second transaction after SM022 aborted the first. Null when no entry names them.
  */
 export async function lastChangeToPerson(

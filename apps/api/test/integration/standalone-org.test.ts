@@ -18,7 +18,7 @@ import type { Actor, World } from "./_harness.js";
 import { officeUser } from "./_office.js";
 import {
   acceptAs,
-  addCoAdminWithMfa,
+  addCoAdmin,
   addDivision,
   addTeam,
   coachUser,
@@ -27,7 +27,6 @@ import {
   createSeason,
   createStandaloneOrg,
   divisionIdOf,
-  enrollMfa,
   expectError,
   inviteCoach,
   makeFirstAdmin,
@@ -186,7 +185,7 @@ describe("[US1-AS5, AS6, SC-001] a standalone org sets up a season, divisions, a
     const wanda = await w.signIn("so-wanda");
     const inv = await inviteCoach(admin, org.orgId, team, wanda, { position: "assistant" });
     expect(await acceptAs(wanda, inv.token)).toBe("staff");
-    await addCoAdminWithMfa(admin, org.orgId, await w.signIn("so-co"));
+    await addCoAdmin(admin, org.orgId, await w.signIn("so-co"));
   });
 
   it("its activity reads as for any org, with no league wording", async () => {
@@ -244,13 +243,12 @@ describe("[FR-013, SC-005] an org in a league is unchanged", () => {
 async function leagueWorld(tag: string) {
   const s = await newStandaloneAdminOrg(w, tag);
   const bea = await w.signIn(`${tag}-bea`);
-  await addCoAdminWithMfa(s.admin, s.org.orgId, bea);
+  await addCoAdmin(s.admin, s.org.orgId, bea);
   const seasonless = { org: s.org, admin: s.admin };
   const rita = await officeUser(w, seasonless, "registrar", `${tag}-rita`, {
     firstName: "Rita",
     lastName: "Reyes",
   });
-  await enrollMfa(rita.actor);
   const l1 = await createLeague(w);
   const l2 = await createLeague(w);
   return { ...s, bea, rita: rita.actor, l1, l2 };

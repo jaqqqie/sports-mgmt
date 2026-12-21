@@ -175,16 +175,15 @@ select is(tests.reg_counts(), '18/11', 'control: every block above was rolled ba
 -- 5. audit_entry_select: the new actions need registrations.read (data-model §2.7, §7)
 -- ---------------------------------------------------------------------------------------------------------
 create function tests.aud087(p_perms text, p_who text default 'olga') returns text language sql as $f$
-  select format($q$select ops.define_role('aud087', 'Auditor 087', 'Auditors 087', 'Reads the activity log.', true, 'org'::app.role_scope, true, null, null, 60::smallint, %L::app.permission_key[]);
-                   select tests.add_staff('Chargers', 'hal', %L, 'aud087', null, null, 'aud087');
-                   select tests.enroll_mfa(%L); select tests.pass_mfa(%L)$q$, p_perms, p_who, p_who, p_who) $f$;
+  select format($q$select ops.define_role('aud087', 'Auditor 087', 'Auditors 087', 'Reads the activity log.', 'org'::app.role_scope, true, null, null, 60::smallint, %L::app.permission_key[]);
+                   select tests.add_staff('Chargers', 'hal', %L, 'aud087', null, null, 'aud087')$q$, p_perms, p_who) $f$;
 select is(tests.rb(tests.aud087('{activity.read}'),
                    $c$tests.q_as('olga', 'select count(*) from audit.entry where action like ''registration.team%''') || '/' || tests.q_as('olga', 'select (count(*) > 0)::text from audit.entry where organization_ids = array[tests.org_id(''Chargers'')] and action not like ''registration%''')$c$),
   '0/true', '[FR-014, data-model §7] a role holding activity.read WITHOUT registrations.read reads none of the roster entries, while still reading the org''s other activity (the check is not vacuous)');
 select is(tests.rb(tests.aud087('{activity.read,season_setup.read,registrations.read}'), $c$tests.q_as('olga', 'select count(*) from audit.entry where action like ''registration.team%''')$c$), '3',
   '[FR-010, ADR 0015] ... and a role holding activity.read AND registrations.read reads the 3 Chargers roster entries: the gate is the permission, not a role name');
-select is(tests.rb($$select ops.define_role('aud087', 'Auditor 087', 'Auditors 087', 'Reads.', true, 'org'::app.role_scope, true, null, null, 60::smallint, array['activity.read']::app.permission_key[]);
-                     select tests.add_staff('Chargers', 'hal', 'olga', 'aud087', null, null, 'aud087'); select tests.enroll_mfa('olga'); select tests.pass_mfa('olga')$$,
+select is(tests.rb($$select ops.define_role('aud087', 'Auditor 087', 'Auditors 087', 'Reads.', 'org'::app.role_scope, true, null, null, 60::smallint, array['activity.read']::app.permission_key[]);
+                     select tests.add_staff('Chargers', 'hal', 'olga', 'aud087', null, null, 'aud087')$$,
                    $c$tests.q_as('olga', 'select count(*) from audit.entry where action like ''registration%'' and action not like ''registration\_window%''')$c$), '0',
   '[FR-014] ... no registration entry of any kind for the activity.read-only role (009''s prefix gate covers the three new actions without a policy change)');
 select is(tests.q($$select count(*) from audit.entry where action like 'registration.team%'$$), '5', 'control: after the rolled-back blocks, 5 roster entries');

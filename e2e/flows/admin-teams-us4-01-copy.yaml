@@ -5,8 +5,8 @@ tags: [teams, seasons]
 # Covers: [US4-1..4] step 2 shows "Also copy team names (8 teams)" ticked with "Names only. Archived teams aren't copied." and the preview's team counts; the new season has
 #   four divisions and the 8 teams, none archived; renaming a Fall 2028 team leaves Fall 2027's alone; one Activity line says "copied 4 divisions and 8 teams".
 #   SC-002 (copy a season with its teams) is timed in the recorded pass.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Fall 2027 (harness) has the four HCYFL divisions and 8 active teams (3rd-4th 3, 5th 2, K-2nd 2, 6th 1) and an archived K-2nd Old. START_LABEL/END_LABEL: days for Fall 2028.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

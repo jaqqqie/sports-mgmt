@@ -3,8 +3,7 @@
  * US1-2 (one row per room, most recent first as sent; team, season, "<sender>: <preview>" or "<sender>: Message removed", time label,
  * unread count, muted mark and grey count, "@" for an unread mention, an "Archived" section below the active rooms), US5-5
  * (archived rooms listed under "Archived"), contracts "Wording" (Chat list: heading `Chat`, empty sentence), "Navigation and focus
- * contract" (Chat root: focus on the "Chat" heading; Back restores the room row that was opened), R18 (a `needsCheck` row opens the
- * room like any other), US1-1 (refetch on focus), FR-031 (a11y, largest text), P116.
+ * contract" (Chat root: focus on the "Chat" heading; Back restores the room row that was opened), US1-1 (refetch on focus), FR-031 (a11y, largest text), P116.
  * Time labels (domain `chatListTime`, contracts "Wording"): same day "4:12 PM"; the day before "Yesterday"; 2-6 days before the
  * weekday ("Sat"); older "Aug 28". `today` is the room's own (`ChatRoomRow.today`, 2027-09-06, a Monday).
  * Ids (T021): chat-heading, chat-list, chat-room-row-<teamId>, chat-row-time-/-unread-/-muted-/-mention-<teamId>,
@@ -203,13 +202,6 @@ describe("[nav] focus and returning", () => {
     expect(r.router.lastHref()).toBe(`/(tabs)/chat/${GOLD}`);
     await r.nav.refocus();
     expect(r.focus.testID()).toBe(`chat-room-row-${GOLD}`);
-  });
-
-  it("[R18] a row that needs the second sign-in step is tapped like any other (the room explains)", async () => {
-    const needs = roomRow({ needsCheck: true });
-    const r = await open({ active: [needs], archived: [] });
-    await userEvent.press(row(r, CH.navy));
-    expect(r.router.lastHref()).toBe(`/(tabs)/chat/${CH.navy}`);
   });
 
   it("[US1-6] the list and the badge are read again when the tab is focused again", async () => {

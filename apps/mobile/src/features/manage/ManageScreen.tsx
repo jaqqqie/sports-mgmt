@@ -1,5 +1,5 @@
 import { useRouter, useScrollToTop } from "expo-router";
-import { type ComponentRef, type RefObject, useCallback, useMemo, useRef, useState } from "react";
+import { type ComponentRef, useCallback, useMemo, useRef, useState } from "react";
 import type { ScrollView } from "react-native";
 import { useInitialFocus, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
@@ -7,7 +7,7 @@ import { useChatRooms } from "@/features/chat/useChatRooms";
 import { useTeamsNotice } from "@/features/coach/teamsNotice";
 import { useMyTeams } from "@/features/coach/useMyTeams";
 import { StatusBarSpacer } from "@/onboarding/StatusBarSpacer";
-import { Heading, Row, Screen, Text } from "@/ui";
+import { Heading, Screen, Text } from "@/ui";
 import { MyTeamsSection } from "./MyTeamsSection";
 import type { Go } from "./nav";
 import { OrgSection } from "./OrgSection";
@@ -20,8 +20,7 @@ import { MANAGE } from "./wording";
 
 /**
  * The Manage root (020 US1): one screen for every adult who sees the tab. "Manage", then the parts that apply, in order: search and
- * To do (an admin whose check is fresh), My teams (a coach), the org section (an admin whose check is fresh), or 015's row
- * "Organizations and leagues" (an admin whose check is not fresh: it opens today's Admin root behind the check). No focal block.
+ * To do (an admin), My teams (a coach), the org section (an admin). No focal block.
  * Focus: "Manage"; on return, the control that opened the page left (the notice, else "Manage", when it is gone).
  *
  * The Screen's test id says what the e2e step `_lib/open-org-page.yaml` needs: `manage-root-loading` while the admin lists load,
@@ -32,7 +31,7 @@ export function ManageScreen() {
   const [text, setText] = useState("");
   const [searchOn, setSearchOn] = useState(false);
   const data = useManageData({ searchOn });
-  const { isCoach, isAdmin, fresh } = data;
+  const { isCoach, isAdmin } = data;
   const teams = useMyTeams({ enabled: isCoach });
   const rooms = useChatRooms({ enabled: isCoach });
   const notice = useTeamsNotice();
@@ -40,7 +39,6 @@ export function ManageScreen() {
   const titleRef = useRef<ComponentRef<typeof Heading>>(null);
   const noticeRef = useRef<ComponentRef<typeof Text>>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const adminRowRef = useRef<ComponentRef<typeof Row>>(null);
   useInitialFocus(titleRef);
   useScrollToTop(scrollRef);
   // Everything the root shows is read again when it is focused again; one stable callback over this render's reads (a new one each
@@ -71,7 +69,7 @@ export function ManageScreen() {
   };
   const inRoom = (teamId: string) => rooms.data?.active.some((r) => r.teamId === teamId) ?? false;
 
-  const admin = isAdmin && fresh;
+  const admin = isAdmin;
   const results = admin
     ? search(text, { ...data.searchSource, myTeams: isCoach ? teams.data : undefined })
     : null;
@@ -124,20 +122,6 @@ export function ManageScreen() {
                 if (data.leagues.isError) void data.leagues.refetch();
               }}
               go={go}
-            />
-          ) : null}
-          {/* An admin whose check is not fresh: one row to today's Admin root, behind the check (015 FR-010, 020 AS-5). */}
-          {isAdmin && !fresh ? (
-            <Row
-              ref={adminRowRef}
-              testID="manage-admin-row"
-              title={MANAGE.adminRow}
-              onPress={() =>
-                go(adminRowRef as RefObject<unknown>, {
-                  pathname: "/(tabs)/admin/orgs",
-                  params: {},
-                })
-              }
             />
           ) : null}
         </>

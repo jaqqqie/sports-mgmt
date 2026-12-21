@@ -379,21 +379,6 @@ describe("[Edge] lost access to a league", () => {
     }
   });
 
-  it("a 403 mfa_required invalidates the MFA status so the gate reappears", async () => {
-    const a = api();
-    const r = await page(a);
-    r.queryClient.setQueryData(queryKeys.mfa, { adminOrgCount: 0, adminLeagueCount: 1 });
-    a.fail(
-      "GET",
-      `/v1/admin/leagues/${LID.hcyfl}`,
-      { status: 403, code: "mfa_required" },
-      Infinity,
-    );
-    await r.queryClient.refetchQueries({ queryKey: queryKeys.league(LID.hcyfl) });
-    await r.settle();
-    expect(r.queryClient.getQueryState(queryKeys.mfa)?.isInvalidated).toBe(true);
-  });
-
   it("offline after the page loaded: the page stays, no lost-access notice", async () => {
     const a = api();
     const r = await page(a);

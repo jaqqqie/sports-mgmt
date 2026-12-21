@@ -29,8 +29,8 @@ const INVITE_ERRORS = {
 /**
  * Invite a co-admin (US2-1, FR-017): their name and the email address the invite is meant for (only that address can accept it, 025). Create opens the share sheet with the link; the in-app "Copy link"
  * stays beside it (the share sheet cannot be driven by the e2e flows, as in 001). Back asks to discard when typed.
- * 006: the words come from the role's definition (`label`, `isAdmin`, `needsMfa`): an admin role reads exactly as in 002;
- * another org-scoped role is "Invite a <label>" and doesn't promise a second step it doesn't need. From Invite staff,
+ * 006: the words come from the role's definition (`label`, `isAdmin`): an admin role reads exactly as in 002;
+ * another org-scoped role is "Invite a <label>". From Invite staff,
  * step 1 (`origin=staff`) Back keeps what was typed and Cancel asks; Done then returns to the Staff page.
  */
 export default function InviteCoAdmin() {
@@ -39,9 +39,7 @@ export default function InviteCoAdmin() {
   const fromStep1 = useStringParam("origin") === "staff";
   const { roleOf } = useRoles();
   const roleDef = roleKey ? roleOf(roleKey) : undefined;
-  const role = roleDef
-    ? { label: roleDef.label, isAdmin: roleDef.isAdmin, needsMfa: roleDef.needsMfa }
-    : null;
+  const role = roleDef ? { label: roleDef.label, isAdmin: roleDef.isAdmin } : null;
   const [draft] = useState(() => {
     const d = fromStep1 ? getInviteDraft(orgId) : undefined;
     return d?.roleKey === roleKey ? d : undefined;
@@ -139,7 +137,7 @@ export default function InviteCoAdmin() {
           Invite ready to share
         </Heading>
         <Text testID="admin-invite-sent">
-          {ORG_INVITE.sent(created.inviteeName, formatWhen(created.expiresAt), role)}
+          {ORG_INVITE.sent(created.inviteeName, formatWhen(created.expiresAt))}
         </Text>
         <Button
           variant="secondary"

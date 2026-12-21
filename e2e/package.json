@@ -13,7 +13,6 @@
   "dependencies": {
     "@sm/mobile": "workspace:*",
     "@sm/api": "workspace:*",
-    "@sm/test-authenticator": "workspace:*",
     "@supabase/supabase-js": "^2.119.2",
     "postgres": "^3.4.9"
   },

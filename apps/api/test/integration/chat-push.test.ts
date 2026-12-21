@@ -11,7 +11,7 @@
 import { PUSH_BODY, PushMessage } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  adminV2,
+  adminV3,
   type ChatWorld,
   changes,
   chatWorld,
@@ -48,7 +48,7 @@ beforeAll(async () => {
   cw = await chatWorld(w, "cpu");
   for (const g of [cw.tanya, cw.rob, cw.gail]) await guardianV2(g);
   for (const c of [cw.luis, cw.kendra, cw.ray]) await staffV3(c);
-  for (const a of [cw.hal, cw.marcus, cw.ida]) await adminV2(a);
+  for (const a of [cw.hal, cw.marcus, cw.ida]) await adminV3(a);
 }, 300_000);
 
 const everyone = (): Actor[] => [

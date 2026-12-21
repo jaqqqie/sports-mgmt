@@ -27,7 +27,6 @@ export const INVITE_LOOKUP_RULES: RateRule[] = [
   { limit: 50, windowMs: DAY_MS },
 ];
 export const INVITE_CREATE_RULES: RateRule[] = [{ limit: 20, windowMs: DAY_MS }];
-export const MFA_ENROLL_RULES: RateRule[] = [{ limit: 10, windowMs: 60 * MINUTE_MS }];
 
 /**
  * In-memory sliding-window limiter, per process. A request is allowed only if every rule has room,

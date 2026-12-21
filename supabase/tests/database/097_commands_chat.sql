@@ -7,7 +7,7 @@
 -- Posts of Navy by seq: P1 luis (L1, 3 reactions), P2 alice (replies to P1), P3 kendra (mentions luis; reported by bob), P4 alice (REMOVED by luis), P5 alice (edited, version 2), P6 hal (org_moderator).
 -- Errors are 'SQLSTATE:detail' (tests.err_detail_as), 'none' on success. Every object is named inside a string (red state: the chat objects do not exist yet).
 begin;
-select plan(108);
+select plan(106);
 
 select tests.seed_all_012();
 
@@ -174,7 +174,7 @@ select is(tests.rb('select 1', $$tests.q_as('luis', 'select app.edit_chat_post(t
 select is(tests.rb('select 1', $$tests.revd097('luis', 'select app.edit_chat_post(tests.chat_post(''Navy'', 1), 1, ''Moved to Field 5'', ''{}''::uuid[])', tests.chat_post('Navy', 1))$$), 'none|bumped',
   '[data-model §2.5] an edit gives the post a new rev (the changes read picks it up)');
 select is(tests.c097('hal', tests.edt097('tests.chat_post(''Navy'', 6)', '1', '''Welcome, families!''')), 'none',
-  '[step 7] an admin edits their own post with a fresh check (the sender keeps the stored place; no new moderator right is needed)');
+  '[step 7] an admin edits their own post (the sender keeps the stored place; no new moderator right is needed)');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 4. remove_chat_post, in §3.4's order
@@ -185,11 +185,10 @@ select is(tests.rb('select 1', $$tests.err_as('alice', 'select app.remove_chat_p
 select is(tests.rb('select 1', $$tests.err_as('luis', 'select app.remove_chat_post(tests.chat_post(''Navy'', 3), null)') || '|' || tests.q('select (body is null)::text || ''/'' || (removed_by_adult_id = tests.uid(''luis''))::text from app.chat_post where id = tests.chat_post(''Navy'', 3)')$$),
   'none|true/true', '[US2-5, step 4b] the head coach removes another adult''s post (own_team_chat.moderate by the head position)');
 select is(tests.rb('select 1', $$tests.err_as('hal', 'select app.remove_chat_post(tests.chat_post(''Navy'', 5), null)') || '|' || tests.q('select (removed_by_adult_id = tests.uid(''hal''))::text from app.chat_post where id = tests.chat_post(''Navy'', 5)')$$),
-  'none|true', '[US4-3, step 4c] an admin with a fresh check removes any post of a room in their org, though not a member');
+  'none|true', '[US4-3, step 4c] an admin removes any post of a room in their org, though not a member');
 select is(tests.c097('kendra', tests.rmv097('tests.chat_post(''Navy'', 5)')) || '/' || tests.c097('bob', tests.rmv097('tests.chat_post(''Navy'', 5)')) || '/' || tests.c097('alice', tests.rmv097('tests.chat_post(''Navy'', 1)'))
           || '/' || tests.c097('ray', tests.rmv097('tests.chat_post(''Navy'', 5)')), 'SM001:/SM001:/SM001:/SM001:',
   '[US2-6, step 4] the assistant coach, another guardian, a guardian on a coach''s post and another team''s head coach cannot remove: SM001');
-select is(tests.c097('hal_stale', tests.rmv097('tests.chat_post(''Navy'', 5)')), 'SM001:', '[Principle IV, step 1] an admin without a fresh check cannot read the room, so cannot remove: SM001');
 select is(tests.rb('select 1', $$tests.q('select count(*) from app.chat_reaction where post_id = tests.chat_post(''Navy'', 1)') || '/' || tests.err_as('luis', 'select app.remove_chat_post(tests.chat_post(''Navy'', 1), null)')
                       || '/' || tests.q('select count(*) from app.chat_reaction where post_id = tests.chat_post(''Navy'', 1)') || '/' || tests.q('select count(*) from app.chat_post_history where kind = ''removed''')$$), '3/none/0/2',
   '[FR-009, FR-011, step 6] 3 reactions before, 0 after; the removed text is a second history row (1 before from the world, 2 now)');
@@ -218,9 +217,7 @@ select is(tests.c097('kendra', tests.rmv097('tests.chat_post(''Navy'', 3)', 'tes
 select is(tests.rb($$select tests.chat_send('ida', 'Gold', 'Ida in Gold')$$, $$tests.err_as('ray', 'select app.remove_chat_post(tests.chat_id(''Gold'', ''ida'', ''Ida in Gold''), null)')$$), 'none',
   '[US2-5, ADR 0017] ray, head coach of Gold, removes the assistant''s post in Gold');
 select is(tests.rb($$select tests.chat_send('ray', 'Gold', 'Ray in Gold')$$, $$tests.err_as('ida', 'select app.remove_chat_post(tests.chat_id(''Gold'', ''ray'', ''Ray in Gold''), null)')$$), 'none',
-  '[US4-3, step 4c] ida is only an assistant in Gold (no position right) but an admin of the org with a fresh check: she removes the head coach''s post through the admin right, not the position');
-select is(tests.rb($$select tests.chat_send('ray', 'Gold', 'Ray in Gold')$$, $$tests.err_as('hal_stale', 'select app.remove_chat_post(tests.chat_id(''Gold'', ''ray'', ''Ray in Gold''), null)')$$), 'SM001',
-  '[Principle IV, step 1] the same admin without a fresh check cannot read the room: SM001');
+  '[US4-3, step 4c] ida is only an assistant in Gold (no position right) but an admin of the org: she removes the head coach''s post through the admin right, not the position');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 5. reactions: set semantics and rev

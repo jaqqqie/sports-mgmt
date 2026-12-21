@@ -5,9 +5,9 @@ tags: [staff]
 # 025: edited without a simulator run; see release blocker 39
 # Covers: [US1-1..7] Invite staff step 1 ("What will they do?": Admin and Coach, each with its description) and step 2 (name, email, season, team with "No coach", As); Create invite link opens the
 #   share sheet (dragged down, as 001) and the Staff page shows "Invited Ashley Moore." and the row "Ashley Moore · invite pending · 3rd–4th White"; Share again + Copy link; the invitee opens the link on
-#   the phone and sees the coach line and "No second sign-in step is needed.", accepts and waits; the admin confirms from Activity ("Ashley Moore will join as head coach of 3rd–4th White (Fall 2027).")
+#   the phone and sees the coach line, accepts and waits; the admin confirms from Activity ("Ashley Moore will join as head coach of 3rd–4th White (Fall 2027).")
 #   and the team page, the Staff page, the org page row and the Activity card show her; she has a Teams tab and no Admin tab. Independent test US1, SC-001 (timed in the recorded pass).
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL divisions
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin. Fall 2027 (harness) has the four HCYFL divisions
 # and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy; no coaches. Ashley (EMAIL2, Ashley Moore) is an adult with a profile and no role.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -112,14 +112,11 @@ tags: [staff]
     visible:
       id: home-title
     timeout: 15000
-# 025: no confirm step: Ashley joined the team when she accepted. The new session asks Hal for the second step first, then the org page
+# 025: no confirm step: Ashley joined the team when she accepted. Hal opens the org page
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-check.yaml
-    env:
-      METHOD: passkey
-      TOTP_URL: ${TOTP_URL}
+    file: _lib/open-org-page.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

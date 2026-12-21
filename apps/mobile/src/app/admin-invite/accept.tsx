@@ -294,13 +294,6 @@ function InvitationView({
         {sentence}
       </Heading>
       {invite.role.isAdmin ? null : <Text testID="admin-accept-role-line">{roleLine}</Text>}
-      <Text tone="muted" testID="admin-accept-mfa-line">
-        {invite.role.needsMfa && orgWide
-          ? ACCEPT.orgWideSecondStep
-          : invite.role.needsMfa
-            ? ACCEPT.adminSecondStep
-            : ACCEPT.noSecondStep}
-      </Text>
       <View style={styles.actions}>
         <Button
           label="Accept"
@@ -332,9 +325,9 @@ function InvitationView({
 }
 
 /**
- * A league admin invite (008b FR-005): who invited you to be what of which league, the role, the second-step line, then
+ * A league admin invite (008b FR-005): who invited you to be what of which league, the role, then
  * Accept or Decline. Accept makes the caller a league admin at once and opens the
- * Admin tab, whose gate sets up the second step; no staff-alerts ask (a league-only admin gets no notices, FR-014).
+ * Admin tab; no staff-alerts ask (a league-only admin gets no notices, FR-014).
  */
 function LeagueInvitationView({
   invite,
@@ -382,11 +375,6 @@ function LeagueInvitationView({
         {ACCEPT_LEAGUE.sentence(who, invite.role.label, invite.leagueName)}
       </Heading>
       <Text testID="admin-accept-role-line">{invite.role.label}</Text>
-      {invite.role.needsMfa ? (
-        <Text tone="muted" testID="admin-accept-mfa-line">
-          {ACCEPT_LEAGUE.secondStep}
-        </Text>
-      ) : null}
       <View style={styles.actions}>
         <Button
           label="Accept"
@@ -420,7 +408,7 @@ function LeagueInvitationView({
 /**
  * Accept admin invite (US1-1, US1-2, US2-2, US2-4, FR-014, FR-015; 025). Opened from a link at
  * `/admin-invite/accept?t=<token>`. Accepting makes the caller an admin or staff at once (025): an admin lands on the
- * Admin tab (its MFA gate then walks them through setup), staff on their team page when they can open it, with the
+ * Admin tab, staff on their team page when they can open it, with the
  * alerts ask first and the Joined view when the head place was taken or the team was archived. Only the invited email
  * address can accept (the wrong-address and no-email views). Closing and declining end on Kids. The token is read once and cleared from the route and the pending-invite store as
  * soon as the lookup has loaded.
@@ -526,11 +514,9 @@ export default function AcceptAdminInvite() {
   // "You're already a registrar of this organization": the invite's role, from the lookup (already held) or the preview.
   const heldRoleLabel =
     data?.state === "valid" || data?.state === "already_admin" ? data.role?.label : undefined;
-  // What the invite is for, from its role's definition: the words on this screen follow it (`isAdmin`, `needsMfa`, `label`).
+  // What the invite is for, from its role's definition: the words on this screen follow it (`isAdmin`, `label`).
   const role: RoleFacts | null =
-    data?.state === "valid"
-      ? { label: data.role.label, isAdmin: data.role.isAdmin, needsMfa: data.role.needsMfa }
-      : null;
+    data?.state === "valid" ? { label: data.role.label, isAdmin: data.role.isAdmin } : null;
 
   let body: ReactNode = null;
   if (token === "") body = <ClosedView kind="invalid" onClose={close} />;

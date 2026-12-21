@@ -1,6 +1,6 @@
 /**
- * Runner plans for the 007 flows (office staff: registrar and treasurer). Same cast as 006 (plans-006.ts): Ida (harness,
- * MFA-checked) seeds and acts through the admin API; Hal (EMAIL, a co-admin without a second step) is on the phone as the
+ * Runner plans for the 007 flows (office staff: registrar and treasurer). Same cast as 006 (plans-006.ts): Ida (harness)
+ * seeds and acts through the admin API; Hal (EMAIL, a co-admin) is on the phone as the
  * admin, except in the read-only flow, where the registrar is on the phone as EMAIL. The new people of the spec's examples are
  * harness adults with a profile: Priya Natarajan, Tom Becker and Jordan Ellis. Office staff are made the way the app makes
  * them: an invite with a role, the invitee accepts. The harness names the role keys because it speaks to
@@ -75,8 +75,6 @@ export const PLANS_007: Record<string, Plan> = {
           !page.invites.some((i) => i.inviteeName === "Jordan Ellis"),
           "the invite is closed once accepted",
         );
-        // Jordan set up the second step on the phone, which ended the harness's session: sign it in again.
-        await c.h.reSignIn(jordan);
         const me = await jordan.get<{
           admin: { orgCount: number; receivesUpdates: boolean };
           teams: { count: number; memberOrgCount: number };
@@ -101,9 +99,7 @@ export const PLANS_007: Record<string, Plan> = {
     checks: [
       async (c) => {
         const priya = c.s.people.priya as Persona;
-        // Priya set up the second step on the phone, which ended the harness's session; the new one has not passed
-        // it, so her permissions are read from the database rather than the (second-step-gated) org detail.
-        await c.h.reSignIn(priya);
+        // Her permissions are read from the database rather than the org detail.
         const perms = await c.h.sql<{ p: string }>(
           `select distinct rp.permission_key::text as p
              from app.membership m join app.role_permission rp on rp.role_key = m.role

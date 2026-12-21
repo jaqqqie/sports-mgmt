@@ -4,17 +4,11 @@
  * `seasonsWorld`. Contract shapes come from `contracts/api.md` §1.
  *
  * The fake API does not know the 007 fields yet (T009, Mobile lane, adds them). These tests assume, and T009 must match:
- *   - `AdminWorld.staff[orgId].people[].memberships[]` may carry `secondStep?: "set_up" | "not_set_up" | null` (default null).
- *     The fake copies it into `StaffMember.memberships[].secondStep` only when the org's `permissions` include `admin_mfa.manage`
- *     (otherwise null), per contracts §1.
- *   - `GET …/people/{adultId}` answers `can.removeRole` = holds `staff.manage` and the person has at least two non-admin memberships;
- *     `can.resetSecondStep` = holds `admin_mfa.manage` and the person is not me and some membership's `secondStep` is `"set_up"`.
+ *   - `GET …/people/{adultId}` answers `can.removeRole` = holds `staff.manage` and the person has at least two non-admin memberships;.
  *   - `POST …/people/{adultId}/remove-from-staff` (`RemovePersonFromStaffRequest`): 410 when the person has no non-admin membership;
  *     409 `edit_conflict` when `expectedMembershipIds` or `expectedAssignmentIds` differ (as sets) from the person's non-admin
  *     memberships and active assignments; otherwise 204, ends every non-admin membership and assignment (an admin membership stays,
  *     and so does the person then); the person leaves the staff list when nothing remains.
- *   - `POST …/admins/{membershipId}/reset-mfa` accepts any membership of the org whose role needs MFA and sets its `secondStep` to
- *     `"not_set_up"`; 204.
  *   - `FakeWorld.me.admin.receivesUpdates` (boolean) and `FakeWorld.me.teams.memberOrgCount` are what `GET /v1/me` answers.
  *   - `POST /v1/admin-invites/lookup` answers whatever `AdminWorld.lookups[token]` holds, including `role.description`, `role.scope`.
  */
@@ -43,9 +37,9 @@ export const MEMBERSHIP = (n: number) =>
 
 /** data-model §2, verbatim. */
 export const REGISTRAR_DESCRIPTION =
-  "Sees seasons, divisions and teams. Registrations and eligibility documents come later. Needs the Face ID step.";
+  "Sees seasons, divisions and teams. Registrations and eligibility documents come later.";
 export const TREASURER_DESCRIPTION =
-  "Sees seasons, divisions and teams. Payments and reports come later. Needs the Face ID step.";
+  "Sees seasons, divisions and teams. Payments and reports come later.";
 
 const ALL_PERMS = [
   "season_setup.read",
@@ -53,15 +47,13 @@ const ALL_PERMS = [
   "staff.read",
   "staff.manage",
   "activity.read",
-  "admin_mfa.manage",
 ] as const;
 
 export const ADMIN = role({
   key: "org_admin",
   label: "Admin",
   pluralLabel: "Admins",
-  description: "Everything: seasons, teams, people and settings. Needs the Face ID step.",
-  needsMfa: true,
+  description: "Everything: seasons, teams, people and settings.",
   scope: "org",
   invitable: true,
   isAdmin: true,
@@ -75,7 +67,6 @@ export const REGISTRAR = role({
   label: "Registrar",
   pluralLabel: "Registrars",
   description: REGISTRAR_DESCRIPTION,
-  needsMfa: true,
   scope: "org",
   invitable: true,
   isAdmin: false,
@@ -89,7 +80,6 @@ export const TREASURER = role({
   label: "Treasurer",
   pluralLabel: "Treasurers",
   description: TREASURER_DESCRIPTION,
-  needsMfa: true,
   scope: "org",
   invitable: true,
   isAdmin: false,
@@ -104,7 +94,6 @@ export const COACH = role({
   pluralLabel: "Coaches",
   description:
     "Sees only the teams they coach, each player's name, grade and age, and the team's schedule. Head coaches also set practices. Play counts come later.",
-  needsMfa: false,
   scope: "team",
   invitable: true,
   isAdmin: false,
@@ -116,11 +105,10 @@ export const COACH = role({
 /** `GET /v1/roles`: in the roles' order. */
 export const OFFICE_ROLES: RoleDefinition[] = [ADMIN, REGISTRAR, TREASURER, COACH];
 
-/** A `StaffPerson` membership with the 007 field the fake reads (see the header). */
+/** A `StaffPerson` membership. */
 export type OfficeMembership = {
   membershipId: string;
   roleKey: string;
-  secondStep?: "set_up" | "not_set_up" | null;
 };
 
 // Example people (spec "User Scenarios"): Priya Natarajan is registrar and assistant on K–2nd Navy; Tom Becker is treasurer.
@@ -163,21 +151,21 @@ export const priya = (over: Partial<StaffPerson> = {}): StaffPerson =>
       ...over,
     }),
     [
-      { membershipId: M_PRIYA_REG, roleKey: "registrar", secondStep: "not_set_up" },
-      { membershipId: M_PRIYA_COACH, roleKey: "coach", secondStep: null },
+      { membershipId: M_PRIYA_REG, roleKey: "registrar" },
+      { membershipId: M_PRIYA_COACH, roleKey: "coach" },
     ],
   );
 export const tom = (over: Partial<StaffPerson> = {}): StaffPerson =>
   withMemberships(
     staffPerson({ adultId: TOM, firstName: "Tom", lastName: "Becker", assignments: [], ...over }),
-    [{ membershipId: M_TOM, roleKey: "treasurer", secondStep: "set_up" }],
+    [{ membershipId: M_TOM, roleKey: "treasurer" }],
   );
 export const rita = (): StaffPerson =>
   withMemberships(
     staffPerson({ adultId: RITA, firstName: "Rita", lastName: "Soto", assignments: [] }),
     [
-      { membershipId: M_RITA_ADMIN, roleKey: "org_admin", secondStep: "set_up" },
-      { membershipId: M_RITA_REG, roleKey: "registrar", secondStep: "set_up" },
+      { membershipId: M_RITA_ADMIN, roleKey: "org_admin" },
+      { membershipId: M_RITA_REG, roleKey: "registrar" },
     ],
   );
 export const marcus = (): StaffPerson =>
@@ -189,9 +177,9 @@ export const marcus = (): StaffPerson =>
       assignments: [assignment(A_MARCUS, TID(6), "6th Navy", G.g6, "head")],
     }),
     [
-      { membershipId: M_MARCUS_ADMIN, roleKey: "org_admin", secondStep: "set_up" },
-      { membershipId: M_MARCUS_REG, roleKey: "registrar", secondStep: "set_up" },
-      { membershipId: M_MARCUS_COACH, roleKey: "coach", secondStep: null },
+      { membershipId: M_MARCUS_ADMIN, roleKey: "org_admin" },
+      { membershipId: M_MARCUS_REG, roleKey: "registrar" },
+      { membershipId: M_MARCUS_COACH, roleKey: "coach" },
     ],
   );
 export const luis = (): StaffPerson =>
@@ -202,7 +190,7 @@ export const luis = (): StaffPerson =>
       lastName: "Ortega",
       assignments: [assignment(A_LUIS, TID(1), "3rd–4th Navy", G.g34, "head")],
     }),
-    [{ membershipId: M_LUIS, roleKey: "coach", secondStep: null }],
+    [{ membershipId: M_LUIS, roleKey: "coach" }],
   );
 
 export const JORDAN_INVITE: StaffInviteRow = {

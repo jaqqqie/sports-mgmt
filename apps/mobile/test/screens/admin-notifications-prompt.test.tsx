@@ -45,7 +45,7 @@ describe("[FR-020] pre-prompt", () => {
       channel: "push",
       purpose: "admin_notices",
       granted: true,
-      consentWordingVersion: "push.admin_notices.v2",
+      consentWordingVersion: "push.admin_notices.v3",
     });
     expect(device.secureStore.get(answered)).toBe("true");
     expect(onDone).toHaveBeenCalledTimes(1);

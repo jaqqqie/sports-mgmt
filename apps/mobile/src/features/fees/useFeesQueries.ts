@@ -10,7 +10,7 @@ import { feesApi } from "./feesApi";
 
 /**
  * What a failed fee request means: `410` the season is gone (`handleSeasonGone`), `404` the fees permission is gone (today's admin
- * lost-access handling), `403 mfa_required` the gate again (all in `useSeasonFailure`, which is `useAdminFailure(orgId)` for the rest).
+ * lost-access handling) (all in `useSeasonFailure`, which is `useAdminFailure(orgId)` for the rest).
  */
 export function useFeesFailure(orgId: string, seasonId: string): (error: unknown) => void {
   return useSeasonFailure(orgId, seasonId);

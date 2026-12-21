@@ -35,14 +35,14 @@
 -- also queue outbox rows for dana's phone: tests that count outbox rows call tests.mark() first, as 001's do.
 --
 --   Leagues/orgs:  L1 "HCYFL" {O1 "Chargers", O2 "Mustangs"}, L2 "Hill Country" {O3 "Rams"}
---   hal    admin O1 (operator invite), passkey, sessions main (fresh), stale (check 7 d + 1 min old), nocheck (none)
---   ida    admin O3 (operator invite) and O1 (co-admin, confirmed by hal), TOTP, fresh
---   dana   (001 guardian of C3) also admin O2 (operator invite), passkey, fresh
---   jon    admin O2 (co-admin, confirmed by dana), NO factor
---   kim    admin O1 (confirmed by hal), enrolled with a fresh check, then removed by hal (factor + check remain)
+--   hal    admin O1 (operator invite)
+--   ida    admin O3 (operator invite) and O1 (co-admin, confirmed by hal)
+--   dana   (001 guardian of C3) also admin O2 (operator invite)
+--   jon    admin O2 (co-admin, confirmed by dana)
+--   kim    admin O1 (confirmed by hal), then removed by hal
 --   lee    pending co-admin invite for O1                       mia   pending co-admin invite for O1 (025: no waiting acceptances)
 --   olga   (001) outsider with no role
--- Extra personas for tests.act_as: 'hal_stale', 'hal_nocheck' (hal's other sessions), 'sm_operator' (database role).
+-- Extra persona for tests.act_as: 'sm_operator' (database role).
 
 -- Let the owner (`postgres`, which runs pg_prove) SET ROLE sm_operator (feature 002; the role comes from migration 23;
 -- supabase/seed-roles.sql grants the same locally). A no-op before that migration exists.
@@ -191,9 +191,6 @@ begin
     when 'api_service' then perform tests.authenticate_as_role('api_service');
     when 'sm_operator' then perform tests.authenticate_as_role('sm_operator');
     when 'alice_revoked' then perform tests.authenticate_as_adult('alice', 'revoked');
-    when 'hal_stale' then perform tests.authenticate_as_adult('hal', 'stale');
-    when 'hal_nocheck' then perform tests.authenticate_as_adult('hal', 'nocheck');
-    when 'carla_stale' then perform tests.authenticate_as_adult('carla', 'stale');   -- 008b
     else perform tests.authenticate_as_adult(p_persona);
   end case;
 end $$;
@@ -640,7 +637,7 @@ end $$;
 
 ------------------------------------------------------------------------------------------------------------
 -- Part 1e2: the feature 002 world (data-model §9). Signatures use text where the data model names a new enum
--- (app.mfa_kind, app.contact_kind), so this file loads before the 002 migrations exist.
+-- (app.contact_kind), so this file loads before the 002 migrations exist.
 ------------------------------------------------------------------------------------------------------------
 -- Owner-side lookups by fixture name
 create or replace function tests.league_id(p_name text) returns uuid
@@ -758,62 +755,7 @@ begin
   return tests.membership_id(p_who, p_org);
 end $$;
 
--- MFA test helpers (data-model §9). enroll_mfa: a verified gotrue factor row (every column explicit, none has a
--- default: spike S3) and then the real api_service attestation, exactly as the API would call it. The factor row
--- is dated one minute back so a check passed "now" is not older than the factor. p_kind: 'passkey' | 'totp'.
-create or replace function tests.enroll_mfa(p_who text, p_kind text default 'passkey', p_session text default 'main') returns uuid
-language plpgsql as $$
-declare v_uid uuid := tests.uid(p_who); v_fid uuid := tests.uid(p_who || ':factor'); v_sid uuid; v_fac uuid; v_prev int;
-begin
-  perform tests.become_owner();
-  -- A later factor of the same adult (after a reset) is a NEW gotrue factor with a new id: app.mfa_factor
-  -- keeps the removed row as history and auth_factor_id is unique (data-model 002 §3.6), so the id is never reused.
-  select count(*) into v_prev from app.mfa_factor f where f.adult_id = v_uid;
-  if v_prev > 0 then
-    v_fid := tests.uid(p_who || ':factor:' || v_prev);
-    -- The whole test is one transaction, so now() is frozen: the earlier removal or reset happened "two minutes ago",
-    -- before the new gotrue factor below is created (app.mfa_enrollable_factor adopts only a factor created after it).
-    update app.mfa_factor set removed_at = removed_at - interval '2 minutes' where adult_id = v_uid and status = 'removed';
-  end if;
-  v_sid := tests._ensure_session(p_who, p_session);
-  insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at)
-  values (v_fid, v_uid,
-          (case when p_kind = 'totp' then 'totp' else 'webauthn' end)::auth.factor_type, 'verified'::auth.factor_status,
-          now() - interval '1 minute', now() - interval '1 minute');
-  perform tests.authenticate_as_role('api_service');
-  begin
-    v_fac := app.mfa_record_enrollment(v_uid, v_sid, v_fid, p_kind::app.mfa_kind);
-  exception when others then
-    perform tests.become_owner();
-    raise;
-  end;
-  perform tests.become_owner();
-  return v_fac;
-end $$;
-
--- pass_mfa: this session passed the check at p_at, in both places the freshness rule reads (data-model §5.1):
--- gotrue's auth.mfa_amr_claims (id has no default) and our app.mfa_check. Needs an active factor.
-create or replace function tests.pass_mfa(p_who text, p_session text default 'main', p_at timestamptz default now()) returns void
-language plpgsql as $$
-declare v_sid uuid; v_factor uuid; v_type text;
-begin
-  perform tests.become_owner();
-  v_sid := tests._ensure_session(p_who, p_session);
-  select f.id, mf.factor_type::text into v_factor, v_type
-    from app.mfa_factor f join auth.mfa_factors mf on mf.id = f.auth_factor_id
-   where f.adult_id = tests.uid(p_who) and f.status = 'active';
-  if v_factor is null then
-    raise exception 'tests.pass_mfa: % has no active factor', p_who;
-  end if;
-  insert into auth.mfa_amr_claims (id, session_id, created_at, updated_at, authentication_method)
-  values (gen_random_uuid(), v_sid, p_at, p_at, case when v_type = 'webauthn' then 'mfa/webauthn' else 'totp' end)
-  on conflict (session_id, authentication_method) do update set updated_at = excluded.updated_at;
-  insert into app.mfa_check (session_id, adult_id, factor_id, passed_at)
-  values (v_sid, tests.uid(p_who), v_factor, p_at)
-  on conflict (session_id) do update set factor_id = excluded.factor_id, passed_at = excluded.passed_at;
-end $$;
-
--- The 002 world, on top of tests.seed_households() (see the header). Built only through ops.*, app.* and the MFA helpers.
+-- The 002 world, on top of tests.seed_households() (see the header). Built only through ops.* and app.*.
 create or replace function tests.seed_orgs() returns void
 language plpgsql as $$
 declare w text; v_l1 uuid; v_l2 uuid; v_o1 uuid; v_o2 uuid; v_o3 uuid; v_i int := 0;
@@ -823,8 +765,6 @@ begin
     perform tests.make_user(w);
     perform tests._ensure_session(w, 'main');
   end loop;
-  perform tests._ensure_session('hal', 'stale');
-  perform tests._ensure_session('hal', 'nocheck');
 
   perform tests.profile('hal', 'Hal', 'Hill',   '+14155550108');
   perform tests.profile('ida', 'Ida', 'Ito',    '+14155550109');
@@ -841,31 +781,21 @@ begin
   v_o2 := ops.create_org(v_l1, 'Mustangs');
   v_o3 := ops.create_org(v_l2, 'Rams');
 
-  -- hal: first admin of O1, passkey, fresh on main; his stale session's check is 7 days + 1 minute old
+  -- hal: first admin of O1
   perform tests.add_first_admin('Chargers', 'hal');
-  perform tests.enroll_mfa('hal');
-  perform tests.pass_mfa('hal');
-  perform tests.pass_mfa('hal', 'stale', now() - interval '7 days' - interval '1 minute');
-  -- 'nocheck': signed in, never checked
 
-  -- ida: first admin of O3 (operator), then co-admin of O1 (hal confirms), TOTP
+  -- ida: first admin of O3 (operator), then co-admin of O1 (hal confirms)
   perform tests.add_first_admin('Rams', 'ida');
   perform tests.add_admin('Chargers', 'hal', 'ida', 'ida_o1');
-  perform tests.enroll_mfa('ida', 'totp');
-  perform tests.pass_mfa('ida');
 
-  -- dana (001 guardian): first admin of O2, passkey
+  -- dana (001 guardian): first admin of O2
   perform tests.add_first_admin('Mustangs', 'dana');
-  perform tests.enroll_mfa('dana');
-  perform tests.pass_mfa('dana');
 
-  -- jon: co-admin of O2 (dana confirms), no factor yet
+  -- jon: co-admin of O2 (dana confirms)
   perform tests.add_admin('Mustangs', 'dana', 'jon');
 
-  -- kim: co-admin of O1, enrolled, then removed by hal (her factor and check stay)
+  -- kim: co-admin of O1, then removed by hal
   perform tests.add_admin('Chargers', 'hal', 'kim');
-  perform tests.enroll_mfa('kim');
-  perform tests.pass_mfa('kim');
   perform tests.authenticate_as_adult('hal');
   perform app.remove_admin(tests.membership_id('kim', 'Chargers'));
 
@@ -877,7 +807,7 @@ begin
   perform tests.mark();
 end $$;
 
--- The 004 world (data-model 004 §9), built only through the season commands as the named admins (fresh `main` sessions).
+-- The 004 world (data-model 004 §9), built only through the season commands as the named admins.
 -- Chargers: "Fall 2026" (hal, divisions K–2nd and 3rd–4th, then archived), "Fall 2027" (ida, copying Fall 2026),
 -- "Spring 2027 Flag" (hal, no divisions). Mustangs: "Fall 2027" with "8U" (dana). Rams: "Fall 2027 Cheer" with "Mini" (ida).
 -- The en dash in the division names is U+2013.
@@ -987,7 +917,7 @@ begin
   return v;
 end $$;
 
--- Staff invite made by the admin p_by (fresh `main` session). p_team null for org roles. Returns the invite id (client-chosen, deterministic).
+-- Staff invite made by the admin p_by (`main` session). p_team null for org roles. Returns the invite id (client-chosen, deterministic).
 -- The invitee_name is p_label; the raw token never appears: tests.admin_token(p_label) is what the API would store.
 create or replace function tests.make_staff_invite(p_org text, p_by text, p_label text, p_role text, p_team uuid, p_position text default null,
                                                    p_kind text default 'email', p_email text default null) returns uuid
@@ -1097,11 +1027,10 @@ begin
 end $$;
 
 -- The 007 world, on top of tests.seed_world(). Built only through the public commands, as the 006 staff are.
---   priya  Priya Natarajan  registrar of Chargers, Rams and Mustangs; also assistant (coach) of Chargers Fall 2027 K–2nd Navy. NO second-step factor.
---   tom    Tom Becker       treasurer of Chargers, Rams and Mustangs. HAS an active passkey factor; his sessions have NOT passed a check yet
---                           (tests call tests.pass_mfa('tom') where they mean "after the check").
+--   priya  Priya Natarajan  registrar of Chargers, Rams and Mustangs; also assistant (coach) of Chargers Fall 2027 K–2nd Navy.
+--   tom    Tom Becker       treasurer of Chargers, Rams and Mustangs.
 --   Jordan Ellis            a PENDING registrar invite for Chargers (phone contact; no account, label 'Jordan Ellis').
--- Admins who confirm: hal (Chargers), ida (Rams), dana (Mustangs), each with the fresh `main` check the 002 seed gives them.
+-- Admins who confirm: hal (Chargers), ida (Rams), dana (Mustangs).
 -- Invite labels (admin_invite.invitee_name, unique per invite): 'priya_reg_<Org>', 'tom_tre_<Org>', 'priya_coach'.
 create or replace function tests.seed_office() returns void
 language plpgsql as $$
@@ -1121,9 +1050,6 @@ begin
     perform tests.add_staff(o, a, 'tom',   'treasurer', null, null, 'tom_tre_' || o);
   end loop;
   perform tests.add_staff('Chargers', 'hal', 'priya', 'coach', tests.team_id('Chargers', 'Fall 2027', 'K–2nd Navy'), 'assistant', 'priya_coach');
-
-  -- Tom's second step is set up (one factor serves every org); Priya has not set hers up
-  perform tests.enroll_mfa('tom');
 
   perform tests.make_staff_invite('Chargers', 'hal', 'Jordan Ellis', 'registrar', null, null);
 
@@ -1219,31 +1145,23 @@ begin
     perform tests.make_user(w);
     perform tests._ensure_session(w, 'main');
   end loop;
-  perform tests._ensure_session('carla', 'stale');
   perform tests.profile('carla', 'Carla', 'Mendez', '+14155550151');
   perform tests.profile('otto',  'Otto',  'Ortega', '+14155550152');
   perform tests.profile('pia',   'Pia',   'Price',  '+14155550153');
   perform tests.profile('glenn', 'Glenn', 'Hartley', '+14155550154');
 
-  -- the standalone org and its first admin, who sets up the second step BEFORE holding any league role
+  -- the standalone org and its first admin
   perform tests.become_owner();
   perform ops.create_org(null, 'Wimberley');
   perform tests.add_first_admin('Wimberley', 'pia');
-  perform tests.enroll_mfa('pia');
-  perform tests.pass_mfa('pia');
 
-  -- carla: league-only admin of HCYFL (the league-only second step: mfa_record_enrollment must accept a league membership)
+  -- carla: league-only admin of HCYFL
   perform tests.add_league_admin('HCYFL', 'carla', 'carla', 'Carla Mendez');
-  perform tests.enroll_mfa('carla');
-  perform tests.pass_mfa('carla');
-  perform tests.pass_mfa('carla', 'stale', now() - interval '7 days' - interval '1 minute');
 
   -- otto: league-only admin of Hill Country
   perform tests.add_league_admin('Hill Country', 'otto', 'otto', 'Otto Ortega');
-  perform tests.enroll_mfa('otto');
-  perform tests.pass_mfa('otto');
 
-  -- pia: also a league admin of Hill Country (her factor already exists: one factor serves every scope)
+  -- pia: also a league admin of Hill Country
   perform tests.add_league_admin('Hill Country', 'pia', 'pia', 'Pia Price');
 
   -- dana: admin of Mustangs (seed_orgs), now also league admin of HCYFL
@@ -1273,23 +1191,6 @@ begin
   return '# leagues seeded (008b)';
 end $$;
 
--- The I1 scenario (spec FR-015, data-model §8 076/078): pia (Wimberley admin AND Hill Country league admin) has her factor reset by a
--- Wimberley co-admin, wanda (Wanda Webb: invited by pia, confirmed by pia, her own factor, fresh `main`).
--- Needs tests.seed_leagues() first. Leaves the owner role; pia's sessions end (the reset ends them) and she has no factor.
-create or replace function tests.reset_pia_by_wanda() returns void
-language plpgsql as $$
-begin
-  perform tests.become_owner();
-  perform tests.make_user('wanda');
-  perform tests._ensure_session('wanda', 'main');
-  perform tests.profile('wanda', 'Wanda', 'Webb', '+14155550155');
-  perform tests.add_admin('Wimberley', 'pia', 'wanda');
-  perform tests.enroll_mfa('wanda');
-  perform tests.pass_mfa('wanda');
-  perform tests.authenticate_as_adult('wanda');
-  perform app.reset_admin_mfa(tests.membership_id('pia', 'Wimberley'));
-  perform tests.become_owner();
-end $$;
 -- ===== END 008b helpers =====
 
 -- ===== BEGIN 009 helpers (T010) =====
@@ -2387,7 +2288,7 @@ end $$;
 -- It does use these existing helpers, unchanged: tests.make_user, _ensure_session, profile, authenticate_as_adult, act_as,
 -- become_owner, token_hash, admin_token, league_admin_token, org_id, league_id, uid, add_first_admin (operator invite -> accept; the
 -- accepting persona's address must equal the invited one, which your new default (p_who || '@pgtap.example.test') gives),
--- enroll_mfa, pass_mfa, mark, new_notices, new_admin_notices, q, q_as, qrows, srt, err, err_as, audit_delta_as, audit_total.
+-- mark, new_notices, new_admin_notices, q, q_as, qrows, srt, err, err_as, audit_delta_as, audit_total.
 --
 -- Addresses: every persona's sign-in address is the one tests.make_user gives it: <who>@pgtap.example.test.
 -- The world (tests.seed_invites_025) is built only through the public commands, except where a limit fixture has to be written directly.
@@ -2682,10 +2583,6 @@ begin
   perform tests.add_first_admin('Lions 025', 'ana');
   perform tests.add_first_admin('Tigers 025', 'ben');
   perform tests.add_first_admin('Limits 025', 'lim');
-  foreach w in array array['ana', 'ben', 'lim'] loop
-    perform tests.enroll_mfa(w);
-    perform tests.pass_mfa(w);
-  end loop;
   -- cal: second admin of Lions 025, invited by ana
   perform tests.admin_invite_to('Lions 025', 'ana', 'cal', 'cal@pgtap.example.test');
   perform tests.authenticate_as_adult('cal');
@@ -2693,7 +2590,7 @@ begin
 
   -- a team-scoped role that has no positions, retired later by the tests that need it
   perform tests.become_owner();
-  perform ops.define_role('ret025', 'Retired 025', 'Retired 025', 'Retired later', false, 'team'::app.role_scope, true, null, null, 43::smallint,
+  perform ops.define_role('ret025', 'Retired 025', 'Retired 025', 'Retired later', 'team'::app.role_scope, true, null, null, 43::smallint,
     array['own_teams.read']::app.permission_key[]);
 
   -- Lions 025: two seasons (two periods), teams
@@ -2818,27 +2715,26 @@ language sql immutable as $$
          (5, 'app.guardianship'), (6, 'app.guardian_invite'), (7, 'app.guardian_invite_v'),
          (8, 'app.guardian_invite_contact'), (9, 'app.notice'), (10, 'app.push_registration'),
          (11, 'app.consent_event'), (12, 'app.push_outbox'), (13, 'audit.entry'), (14, 'audit.entry_sensitive'),
-         -- feature 002 (data-model §9)
+         -- feature 002 (data-model §9); 026 removed the three second-step tables, so every later ord moved up by three
          (15, 'app.league'), (16, 'app.organization'), (17, 'app.membership'), (18, 'app.admin_invite'),
-         (19, 'app.admin_invite_v'), (20, 'app.admin_invite_contact'), (21, 'app.mfa_factor'),
-         (22, 'app.mfa_check'), (23, 'app.mfa_failure'),
+         (19, 'app.admin_invite_v'), (20, 'app.admin_invite_contact'),
          -- feature 004 (data-model §9)
-         (24, 'app.season'), (25, 'app.division'),
+         (21, 'app.season'), (22, 'app.division'),
          -- feature 005 (data-model 005 §9)
-         (26, 'app.team'),
+         (23, 'app.team'),
          -- feature 006 (data-model 006 §11)
-         (27, 'app.permission'), (28, 'app.role'), (29, 'app.role_permission'), (30, 'app.team_assignment'),
+         (24, 'app.permission'), (25, 'app.role'), (26, 'app.role_permission'), (27, 'app.team_assignment'),
          -- feature 008b (data-model 008b §8)
-         (31, 'app.league_membership'), (32, 'app.league_invite'), (33, 'app.league_invite_contact'), (34, 'app.registration_window'), (35, 'app.season_registration'),
+         (28, 'app.league_membership'), (29, 'app.league_invite'), (30, 'app.league_invite_contact'), (31, 'app.registration_window'), (32, 'app.season_registration'),
          -- feature 010 (data-model 010 §8)
-         (36, 'app.team_spot'),
+         (33, 'app.team_spot'),
          -- feature 011 (data-model 011 §8)
-         (37, 'app.team_event'), (38, 'app.role_position_permission'),
+         (34, 'app.team_event'), (35, 'app.role_position_permission'),
          -- feature 012 (data-model 012 §8)
-         (39, 'app.chat_room'), (40, 'app.chat_post'), (41, 'app.chat_post_history'), (42, 'app.chat_mention'), (43, 'app.chat_reaction'),
-         (44, 'app.chat_room_state'), (45, 'app.chat_report'), (46, 'app.chat_viewer'),
+         (36, 'app.chat_room'), (37, 'app.chat_post'), (38, 'app.chat_post_history'), (39, 'app.chat_mention'), (40, 'app.chat_reaction'),
+         (41, 'app.chat_room_state'), (42, 'app.chat_report'), (43, 'app.chat_viewer'),
          -- feature 013 (data-model 013 §2.3)
-         (47, 'app.season_fee'), (48, 'app.org_stripe_account'), (49, 'app.card_payment'), (50, 'app.fee_mark'), (51, 'app.stripe_event')
+         (44, 'app.season_fee'), (45, 'app.org_stripe_account'), (46, 'app.card_payment'), (47, 'app.fee_mark'), (48, 'app.stripe_event')
 $$;
 
 truncate tests.matrix;
@@ -2870,113 +2766,105 @@ truncate tests.matrix;
 --  audit.entry by child: C1 = child.created, invite.created, invite.accepted, invite.confirmed (bob),
 --            invite.created, invite.accepted, invite.confirmed, guardian.removed (gus) = 8; C2 = child.created = 1;
 --            C3 = child.created, invite.created x2, invite.accepted (fay) = 4.  alice 8+1 = 9; bob 8; dana 4; gus 0 (removed).
--- Feature 002 columns 15..23 = league | organization | membership | admin_invite | admin_invite_v |
--- admin_invite_contact | mfa_factor | mfa_check | mfa_failure.  The expectations below are for the
--- world of tests.seed_world() (seed_households + seed_orgs), computed by hand from data-model §4, §5.1, §9:
---  fresh admin orgs (authz.my_admin_org_ids_mfa): hal {O1}; ida {O1, O3}; dana {O2}; hal_stale, hal_nocheck, jon (no
---            factor), kim (removed), lee, mia, olga and every 001 persona: {} (no fresh check or no active role).
---  league       = distinct leagues of my fresh orgs: hal 1 (L1); ida 2 (L1, L2); dana 1 (L1, through O2).
---  organization = my fresh orgs: hal 1; ida 2; dana 1.
---  membership   = every row (any status) of my fresh orgs + my own rows (any status).
+-- Feature 002 columns 15..20 = league | organization | membership | admin_invite | admin_invite_v | admin_invite_contact (026 removed the
+-- three second-step tables; the columns after these moved up by three, so 004 is 21..22, 005 is 23 and so on). The expectations are for the
+-- world of tests.seed_world() (seed_households + seed_orgs), computed by hand from data-model §4, §9:
+--  admin orgs (authz.my_admin_area_org_ids): hal {O1}; ida {O1, O3}; dana {O2}; jon {O2}; kim (removed), lee, mia, olga and every 001
+--            persona: {} (no active admin role).
+--  league       = distinct leagues of my orgs: hal 1 (L1); ida 2 (L1, L2); dana 1 (L1, through O2); jon 1.
+--  organization = my orgs: hal 1; ida 2; dana 1; jon 1.
+--  membership   = every row (any status) of my orgs + my own rows (any status).
 --            Rows: O1 = hal, ida, kim(removed) = 3; O2 = dana, jon = 2; O3 = ida = 1.
---            hal 3; hal_stale/hal_nocheck/jon/kim own row only = 1; ida 3 + 1 = 4; dana 2; lee, mia, others 0.
---  admin_invite (= admin_invite_v = admin_invite_contact) = every invite of my fresh orgs, any status.
+--            hal 3; kim own row only = 1; ida 3 + 1 = 4; dana 2; jon 2; lee, mia, others 0.
+--  admin_invite (= admin_invite_v = admin_invite_contact) = every invite of my orgs, any status.
 --            Invites: O1 = hal(op), ida_o1, kim, lee(pending), mia(awaiting) = 5; O2 = dana(op), jon = 2; O3 = ida(op) = 1.
---            hal 5; ida 5 + 1 = 6; dana 2; everyone else 0.
---  mfa_factor   = own factor + factors of co-admins (active members of my fresh orgs) under a fresh check.
---            Factors: hal, ida, dana, kim (all active); jon none.  hal: own + co-admin ida = 2 (kim is no longer a member);
---            ida: hal + ida = 2; dana: dana + jon(none) = 1; hal_stale/hal_nocheck: own only = 1; kim: own = 1; jon 0.
---  mfa_check, mfa_failure: no policy and no grant for anyone: hidden (42501 or 0 rows).
---  app.adult    = 001 rule + co-admin names under a fresh check: hal self + ida = 2; ida self + hal = 2; dana self + jon = 2;
---            hal_stale/hal_nocheck/jon/kim/lee/mia 1 (self only).
---  audit.entry  = 001 rule + entries whose organization_ids overlap my fresh orgs (data-model §3.11; org.created counts for
---            its org, league.created for none).  O1 = org.created 1 + hal (invite, accepted_direct, mfa_enrolled) 3 +
---            ida_o1 (invite, accepted, confirmed) 3 + ida mfa_enrolled 1 (shared with O3) + kim (invite, accepted,
---            confirmed, mfa_enrolled, removed) 5 + lee invite 1 + mia (invite, accepted) 2 = 16;
---            O2 = org.created 1 + dana (invite, accepted_direct, mfa_enrolled) 3 + jon (invite, accepted, confirmed) 3 = 7;
---            O3 = org.created 1 + ida (invite, accepted_direct) 2 + the shared ida mfa_enrolled 1 = 4.
---            hal 16; ida 16 + 4 - 1 (shared entry) = 19; dana 7 + her 001 child entries (C3 = 4) = 11.
+--            hal 5; ida 5 + 1 = 6; dana 2; jon 2; everyone else 0.
+--  app.adult    = 001 rule + co-admin names: hal self + ida = 2; ida self + hal = 2; dana self + jon = 2; jon self + dana = 2;
+--            kim/lee/mia 1 (self only).
+--  audit.entry  = 001 rule + entries whose organization_ids overlap my orgs (data-model §3.11; org.created counts for
+--            its org, league.created for none).  O1 = org.created 1 + hal (invite, accepted_direct) 2 +
+--            ida_o1 (invite, accepted, confirmed) 3 + kim (invite, accepted, confirmed, removed) 4 + lee invite 1 + mia (invite, accepted) 2 = 13;
+--            O2 and O3 likewise.  The cells below add the 004, 005 and 006 entries of each org and, for dana, C3's three child entries; the
+--            matrix rows are the truth (026 removed the factor-enrolment entries each admin used to have: hal 3 + ida 1 + kim 1 in O1,
+--            dana 1 in O2).  jon reads the same O2 entries as dana, without C3's.
 --  audit.entry, feature 004 (data-model 004 §9, §3.4; the copy-create is ONE entry): O1 gains season.created x3 (Fall 2026,
 --            Spring 2027 Flag, Fall 2027) + division.added x2 + season.archived 1 = 6; O2 gains season.created + division.added = 2;
---            O3 gains season.created + division.added = 2.  hal 16 + 6 = 22; ida 19 + 6 + 2 = 27; dana 11 + 2 = 13.
--- Feature 004 columns 24..25 = season | division, from data-model 004 §4 (fresh admin orgs as above) and the §9 table:
+--            O3 gains season.created + division.added = 2.
+-- Feature 004 columns 21..22 = season | division, from data-model 004 §4 (admin orgs as above) and the §9 table:
 --            O1 has 3 seasons and 4 divisions (Fall 2026 and its 2 copies in Fall 2027), O2 1 and 1, O3 1 and 1.
---            hal 3/4; ida O1 + O3 = 4/5; dana O2 = 1/1; everyone else 0/0 (no fresh admin role); anon, service_role,
+--            hal 3/4; ida O1 + O3 = 4/5; dana and jon O2 = 1/1; everyone else 0/0 (no admin role); anon, service_role,
 --            sm_operator, api_service 42501 (no grant). INSERT/UPDATE/DELETE: 42501 for everyone (no DML grant).
 -- Feature 005 (data-model 005 §9): audit.entry gains team.added x4 + team.archived 1 in O1 (5), 1 in O2, 1 in O3:
---            hal 22 + 5 = 27; ida 27 + 5 + 1 = 33; dana 13 + 1 = 14.  Column 26 = app.team (RLS shows archived teams too):
---            O1 has 4 teams (K-2nd Navy, 3rd-4th Navy/Gold/White[archived]), O2 1, O3 1.  hal 4; ida O1 + O3 = 5; dana 1;
+--            Column 23 = app.team (RLS shows archived teams too):
+--            O1 has 4 teams (K-2nd Navy, 3rd-4th Navy/Gold/White[archived]), O2 1, O3 1.  hal 4; ida O1 + O3 = 5; dana 1; jon 1;
 --            everyone else 0; anon, service_role, sm_operator, api_service 42501. INSERT/UPDATE/DELETE: 42501 for everyone.
 -- Feature 006 (data-model 006 §11 "Hand counts"): five personas (luis, kendra, ray, cody, rex) and 30 relations.
---            Existing cells that change: app.membership hal 8, ida 10, dana 3 (coach memberships, ida's second row in O1); admin_invite
---            (= _v = _contact) hal 10, ida 12, dana 3; app.adult hal 5, ida 5, dana 3 (staff names); audit.entry hal 27+15 = 42,
---            ida 33+15+3 = 51, dana 14+4 = 18.  The coach personas: adult/adult_private 1 (self), notice luis 1, kendra 1, ray 2, cody 2,
+--            Existing cells that change: app.membership hal 8, ida 10, dana 3, jon 3 (coach memberships, ida's second row in O1); admin_invite
+--            (= _v = _contact) hal 10, ida 12, dana 3, jon 3; app.adult hal 5, ida 5, dana 3, jon 3 (staff names); audit.entry grows (later features add more; the matrix rows are the truth).  The coach personas: adult/adult_private 1 (self), notice luis 1, kendra 1, ray 2, cody 2,
 --            rex 2, membership own rows (luis 1, kendra 1, ray 2, cody 1, rex 1), everything else 0 or hidden.
---            Columns 27..30 = permission | role | role_permission | team_assignment: every persona with a session reads 10 | 5 | 13 (007 adds registrar and treasurer; 008b adds the three league permissions, league_admin and its three rows);
---            team_assignment hal 5, ida 6, dana 1, luis 1, kendra 1, ray 2, others 0; anon, service_role, sm_operator, api_service 42501.
---            3120 cells = 26 personas x 30 relations x 4 operations.
--- Feature 008b (data-model 008b §8): columns 31..33 = league_membership | league_invite | league_invite_contact. Nobody holds a league role
+--            Columns 24..27 = permission | role | role_permission | team_assignment: every persona with a session reads 10 | 5 | 13 (007 adds registrar and treasurer; 008b adds the three league permissions, league_admin and its three rows);
+--            team_assignment hal 5, ida 6, dana 1, jon 1, luis 1, kendra 1, ray 2, others 0; anon, service_role, sm_operator, api_service 42501.
+--            
+-- Feature 008b (data-model 008b §8): columns 28..30 = league_membership | league_invite | league_invite_contact. Nobody holds a league role
 --            in this world, so 0 | 0 | hidden for every persona with a session; anon, service_role, sm_operator, api_service 42501.
---            3432 cells = 26 personas x 33 relations x 4 operations.
--- Feature 009 (data-model 009 §8): columns 34..35 = registration_window | season_registration; nobody holds a window or a registration in
+--            
+-- Feature 009 (data-model 009 §8): columns 31..32 = registration_window | season_registration; nobody holds a window or a registration in
 --            seed_world(): 0 | 0 for every persona with a session, 42501 for the four roles; permission | role_permission 12 | 15.
---            3640 cells = 26 personas x 35 relations x 4 operations.
--- Feature 010 (data-model 010 §8): column 36 = app.team_spot; nobody has a spot in seed_world(): 0 for every persona with a session, 42501 for the four
+--            
+-- Feature 010 (data-model 010 §8): column 33 = app.team_spot; nobody has a spot in seed_world(): 0 for every persona with a session, 42501 for the four
 --            roles; permission | role_permission 14 | 17 (rosters.manage on the org admin role, own_team_rosters.read on the coach role).
---            3744 cells = 26 personas x 36 relations x 4 operations.
--- Feature 011 (data-model 011 §8): columns 37..38 = app.team_event | app.role_position_permission; nobody holds an event in seed_world(): team_event 0 for every persona
+--            
+-- Feature 011 (data-model 011 §8): columns 34..35 = app.team_event | app.role_position_permission; nobody holds an event in seed_world(): team_event 0 for every persona
 --            with a session (the non-vacuous proof is 090 on tests.seed_schedules), role_position_permission 1 (the coach role's one head-position row; the policy is true), 42501 for the
 --            four roles; permission | role_permission 18 | 20 (schedules.read and schedules.manage on the org admin role, own_team_schedules.read on the coach role).
--- Feature 012 (data-model 012 §8): columns 39..46 = chat_room | chat_post | chat_post_history | chat_mention | chat_reaction | chat_room_state | chat_report | chat_viewer.
+-- Feature 012 (data-model 012 §8): columns 36..43 = chat_room | chat_post | chat_post_history | chat_mention | chat_reaction | chat_room_state | chat_report | chat_viewer.
 --            seed_world() holds no chat row: 0 for the six tables with a policy for every persona with a session, 42501 (no grant) on chat_post_history and chat_viewer
 --            for every persona, 42501 for the four roles on all eight; permission | role_permission 23 | 24 (five chat keys; org admin +3, coach +1), role_position_permission 2.
--- Feature 013 (data-model 013 §2.3): columns 47..51 = season_fee | org_stripe_account | card_payment | fee_mark | stripe_event: no policy, no grant: hidden for every persona with a session, 42501 for the four roles; permission | role_permission 25 | 26 (fees.read and fees.manage on the org admin role).
---            5304 cells = 26 personas x 51 relations x 4 operations. The non-vacuous proof of the chat cells is 096 on tests.seed_chat.
+-- Feature 013 (data-model 013 §2.3): columns 44..48 = season_fee | org_stripe_account | card_payment | fee_mark | stripe_event: no policy, no grant: hidden for every persona with a session, 42501 for the four roles; permission | role_permission 24 | 25 (fees.read and fees.manage on the org admin role; 026 retired admin_mfa.manage: one permission and one grant fewer than before).
+--            4608 cells = 24 personas x 48 relations x 4 operations. The non-vacuous proof of the chat cells is 096 on tests.seed_chat.
 --  notice       = own rows only: 'own_only' for every admin; mia 0 (025: her invite is still pending); lee 0.
 insert into tests.matrix (persona, tbl, op, expect)
 select s.persona, t.tbl, 'SELECT', (s.base || s.ext)[t.ord]
   from (values
-    ('alice',        array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','7','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('bob',          array['2','1','1','1','2','2','2','0','4','1','1','hidden','6','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('gus',          array['1','1','0','0','0','0','0','0','2','1','1','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('dana',         array['3','1','1','1','1','2','2','2','own_only','1','1','hidden','15','hidden'], array['1','1','3','3','3','3','1','hidden','hidden','1','1','1','25','5','26','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('evan',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('fay',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('olga',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('nina',         array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('alice_revoked',array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('hal',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','35','hidden'], array['1','1','8','10','10','10','2','hidden','hidden','3','4','4','25','5','26','5','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('hal_stale',    array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('hal_nocheck',  array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('ida',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','43','hidden'], array['2','2','10','12','12','12','2','hidden','hidden','4','5','5','25','5','26','6','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('jon',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('kim',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','1','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('lee',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('mia',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('luis',         array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','25','5','26','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('kendra',       array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','25','5','26','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('ray',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','2','0','0','0','0','hidden','hidden','0','0','0','25','5','26','2','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('cody',         array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('rex',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','hidden','hidden','0','0','0','25','5','26','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
-    ('anon',          array_fill('42501'::text, array[14]), array_fill('42501'::text, array[32])),
-    ('service_role',  array_fill('42501'::text, array[14]), array_fill('42501'::text, array[32])),
-    ('sm_operator',   array_fill('42501'::text, array[14]), array_fill('42501'::text, array[32])),
+    ('alice',        array['2','1','2','2','3','2','2','2','own_only','1','1','hidden','7','hidden'], array['0','0','0','0','0','0','0','0','0','24','5','25','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('bob',          array['2','1','1','1','2','2','2','0','4','1','1','hidden','6','hidden'], array['0','0','0','0','0','0','0','0','0','24','5','25','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('gus',          array['1','1','0','0','0','0','0','0','2','1','1','hidden','0','hidden'], array['0','0','0','0','0','0','0','0','0','24','5','25','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('dana',         array['3','1','1','1','1','2','2','2','own_only','1','1','hidden','14','hidden'], array['1','1','3','3','3','3','1','1','1','24','5','25','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('evan',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','0','0','24','5','25','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('fay',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','0','0','24','5','25','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('olga',         array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','0','0','24','5','25','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('nina',         array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','0','0','24','5','25','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('alice_revoked',array['0','0','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','0','0','24','5','25','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('hal',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','32','hidden'], array['1','1','8','10','10','10','3','4','4','24','5','25','5','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('ida',          array['5','1','0','0','0','0','0','0','own_only','0','0','hidden','40','hidden'], array['2','2','10','12','12','12','4','5','5','24','5','25','6','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('jon',          array['3','1','0','0','0','0','0','0','own_only','0','0','hidden','11','hidden'], array['1','1','3','3','3','3','1','1','1','24','5','25','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('kim',          array['1','1','0','0','0','0','0','0','own_only','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','0','0','24','5','25','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('lee',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','0','0','24','5','25','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('mia',          array['1','1','0','0','0','0','0','0','0','0','0','hidden','0','hidden'], array['0','0','0','0','0','0','0','0','0','24','5','25','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('luis',         array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','0','0','24','5','25','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('kendra',       array['1','1','0','0','0','0','0','0','1','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','0','0','24','5','25','1','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('ray',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','2','0','0','0','0','0','0','24','5','25','2','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('cody',         array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','0','0','24','5','25','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('rex',          array['1','1','0','0','0','0','0','0','2','0','0','hidden','0','hidden'], array['0','0','1','0','0','0','0','0','0','24','5','25','0','0','0','hidden','0','0','0','0','2','0','0','42501','0','0','0','0','42501']),
+    ('anon',          array_fill('42501'::text, array[14]), array_fill('42501'::text, array[29])),
+    ('service_role',  array_fill('42501'::text, array[14]), array_fill('42501'::text, array[29])),
+    ('sm_operator',   array_fill('42501'::text, array[14]), array_fill('42501'::text, array[29])),
     ('api_service',   array['42501','42501','42501','42501','42501','42501','42501','42501','42501','allowed','allowed','allowed','42501','42501'],
-                      array_fill('42501'::text, array[32]))
+                      array_fill('42501'::text, array[29]))
   ) as s(persona, base, ext)
   cross join tests.matrix_tables() t
- where t.ord <= 46;   -- 013: the arrays above stop at 46; PART B adds 47..51 as separate rows
+ where t.ord <= 43;   -- 013: the arrays above stop at 43; PART B adds 44..48 as separate rows
 
 -- ===== BEGIN 013 matrix rows (PART B) =====
--- Data-model 013 §2.3, §7: columns 47..51 = season_fee | org_stripe_account | card_payment | fee_mark | stripe_event. All five have RLS on, NO policy and NO grant, so
+-- Data-model 013 §2.3, §7: columns 44..48 = season_fee | org_stripe_account | card_payment | fee_mark | stripe_event. All five have RLS on, NO policy and NO grant, so
 -- every persona with a session gets 42501 (matrix_check reports 'hidden') even where the fee world holds rows (104 proves the rows exist);
 -- anon, service_role, sm_operator and api_service get 42501. INSERT/UPDATE/DELETE: 42501 for everyone (the generic insert after the SELECT rows).
--- 5304 cells = 26 personas x 51 relations x 4 operations. permission | role_permission read by every persona with a session: 25 | 26.
+-- 4608 cells = 24 personas x 48 relations x 4 operations. permission | role_permission read by every persona with a session: 24 | 25.
 insert into tests.matrix (persona, tbl, op, expect)
 select p.persona, t.tbl, 'SELECT', case when p.persona in ('anon', 'service_role', 'sm_operator', 'api_service') then '42501' else 'hidden' end
   from (select distinct persona from tests.matrix) p
   cross join tests.matrix_tables() t
- where t.ord between 47 and 51;
+ where t.ord between 44 and 48;
 -- ===== END 013 matrix rows (PART B) =====
 
 -- INSERT / UPDATE / DELETE: nobody but the command functions writes (data-model §1, §5.2). Every cell is
@@ -3007,7 +2895,7 @@ begin
       execute format('select count(*) from %s', p_tbl) into v_n;
       v_raw := v_n::text;
       if p_expect = 'own_only' then
-        v_who := split_part(p_persona, '_', 1);   -- alice_revoked -> alice, hal_stale -> hal
+        v_who := split_part(p_persona, '_', 1);   -- alice_revoked -> alice
         execute format('select count(*) from %s where recipient_adult_id is distinct from $1', p_tbl)
           into v_foreign using tests.uid(v_who);
         v_raw := case when v_foreign = 0 then 'own_only' else 'foreign:' || v_foreign end;

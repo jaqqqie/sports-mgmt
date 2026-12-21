@@ -5,7 +5,7 @@
 -- Part 1 checks the fixture itself. Parts 2-6 read as personas (tests.qrows_as / q_as return to the owner) and call
 -- commands as personas; SM001 means "no access, existence not revealed".
 begin;
-select plan(77);
+select plan(69);
 
 select tests.seed_world_or_diag();
 
@@ -26,16 +26,6 @@ select is(tests.qrows($$select a.first_name || ':' || o.name || ':' || m.status:
 select is(tests.q($$select m.status::text || '/' || (m.ended_by_kind = 'adult')::text || '/' || (m.ended_by_adult_id = tests.uid('hal'))::text
                       from app.membership m where m.id = tests.membership_id('kim', 'Chargers', 'removed')$$), 'removed/true/true',
   '[FR-017] fixture: hal removed kim');
-select is(tests.qrows($$select a.first_name || ':' || f.kind::text || ':' || f.status::text from app.mfa_factor f join app.adult a on a.id = f.adult_id$$),
-  tests.srt('Hal:passkey:active', 'Ida:totp:active', 'Dana:passkey:active', 'Kim:passkey:active'),
-  '[FR-009] fixture: hal, dana and kim hold a passkey, ida an authenticator app, jon has no factor yet');
-select is(tests.q($$select count(*) from app.mfa_check where passed_at > now() - interval '1 minute'$$), '4',
-  '[FR-007] fixture: four fresh checks (hal, ida, dana, kim on their main sessions)');
-select is(tests.q($$select (c.passed_at < now() - interval '7 days')::text from app.mfa_check c where c.session_id = tests.session_id('hal', 'stale')$$), 'true',
-  '[FR-007] fixture: hal''s stale session passed its check more than 7 days ago');
-select is(tests.q($$select count(*) from app.mfa_check where session_id = tests.session_id('hal', 'nocheck')$$) || '/'
-          || tests.q($$select count(*) from auth.sessions where user_id = tests.uid('hal')$$), '0/3',
-  '[FR-007] fixture: hal has three live sessions (main, stale, nocheck) and only nocheck never passed a check');
 select is(tests.qrows($$select i.invitee_name || ':' || i.inviter_kind::text || ':' || i.status::text from app.admin_invite i
                          where i.invitee_name in ('hal','ida','dana','jon','kim','lee','mia','ida_o1')$$),
   tests.srt('hal:operator:confirmed', 'ida:operator:confirmed', 'dana:operator:confirmed', 'jon:adult:confirmed',
@@ -67,9 +57,6 @@ select is(tests.qrows_as('hal', $$select first_name from app.adult$$), tests.srt
   '[FR-024, 006 §11] hal sees the names of his co-admin ida, himself and the active staff of his org (luis, kendra, ray), not dana, jon, kim, cody, rex, nor any guardian');
 select is(tests.q_as('hal', $$select count(*) filter (where adult_id <> tests.uid('hal')) || '/' || count(*) from app.adult_private$$), '0/1',
   '[FR-024] adults'' phone numbers stay private to their owner, co-admins included');
-select is(tests.qrows_as('hal', $$select a.first_name from app.mfa_factor f join app.adult a on a.id = f.adult_id$$), tests.srt('Hal', 'Ida'),
-  '[FR-024, SI-8] hal sees whether his co-admins have a second step (ida, himself), not dana''s and not kim''s (she is no longer a co-admin)');
-select is(tests.err_as('hal', $$select auth_factor_id from app.mfa_factor$$), '42501', '[FR-025] the gotrue factor id is not selectable even for one''s own row');
 select is(tests.err_as('hal', $$select token_hash from app.admin_invite$$), '42501', '[FR-014] invite token hashes are selectable by nobody');
 select is(tests.err_as('hal', $$select token_hash from app.admin_invite_v$$), '42703', '[FR-014] ... and the invite view has no such column');
 
@@ -79,7 +66,6 @@ select is(tests.err_as('hal', $$select app.create_admin_invite(tests.org_id('Mus
 select is(tests.err_as('hal', $$select app.create_admin_invite(tests.org_id('Rams'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
   '[SC-004, FR-023] ... nor to Rams in the other league');
 select is(tests.err_as('hal', $$select app.remove_admin(tests.membership_id('jon', 'Mustangs'))$$), 'SM001', '[SC-004, FR-023] hal cannot remove jon from Mustangs');
-select is(tests.err_as('hal', $$select * from app.reset_admin_mfa(tests.membership_id('dana', 'Mustangs'))$$), 'SM001', '[SC-004, FR-010] ... nor reset dana''s second step');
 select is(tests.err_as('hal', $$select app.leave_org(tests.org_id('Mustangs'))$$), 'SM001', '[SC-004] ... nor leave an organization he does not belong to');
 select is(tests.err_as('hal', $$select app.revoke_admin_invite(tests.admin_invite_id('jon'))$$), 'SM001', '[SC-004] ... nor revoke an invite of Mustangs');
 select is(tests.err_as('hal', $$select app.reshare_admin_invite(tests.admin_invite_id('jon'), tests.admin_token('jon2'))$$), 'SM001', '[SC-004] ... nor reshare one');
@@ -101,7 +87,7 @@ select is(tests.q_as('ida', $$select count(*) from audit.entry where organizatio
 select is(tests.err_as('ida', $$select app.create_admin_invite(tests.org_id('Mustangs'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
   '[SC-004] ida cannot invite to Mustangs');
 select is(tests.err_as('ida', $$select app.create_admin_invite(tests.org_id('Rams'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'none',
-  '[FR-012] ida can invite to Rams, where she is a fresh admin (one factor covers both organizations)');
+  '[FR-012] ida can invite to Rams, where she is an admin');
 select is(tests.err_as('ida', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'y', 'email', 'y@invite.example.test', tests.admin_token('y'))$$), 'none',
   '[FR-012] ... and to Chargers');
 
@@ -118,20 +104,20 @@ select is(tests.qrows_as('dana', $$select first_name from app.adult$$), tests.sr
 select is(tests.q_as('dana', $$select count(*) from audit.entry where organization_ids && array[tests.org_id('Chargers'), tests.org_id('Rams')]$$), '0',
   '[SC-004] dana reads no audit entry of Chargers or Rams');
 select is(tests.q_as('dana', $$select count(*) from audit.entry where organization_ids && array[tests.org_id('Mustangs')]$$) || '/'
-          || tests.q_as('dana', $$select count(*) from audit.entry where child_id is not null$$), '12/3',
-  '[FR-022, SC-004] dana reads Mustangs'' 12 entries (6 + 2 season entries of the 004 seed + 1 team entry of the 005 seed + 3 of cody''s staff chain) and, as a guardian, C3''s 3 entries, each by its own rule');
+          || tests.q_as('dana', $$select count(*) from audit.entry where child_id is not null$$), '11/3',
+  '[FR-022, SC-004] dana reads Mustangs'' 11 entries (5 + 2 season entries of the 004 seed + 1 team entry of the 005 seed + 3 of cody''s staff chain) and, as a guardian, C3''s 3 entries, each by its own rule');
 select is(tests.err_as('dana', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
   '[SC-004] dana cannot invite to Chargers');
 select is(tests.err_as('dana', $$select app.remove_admin(tests.membership_id('hal', 'Chargers'))$$), 'SM001', '[SC-004] ... nor remove hal');
 select is(tests.err_as('dana', $$select app.update_child(tests.child_id('C1'), '{"firstName":"Hacked"}'::jsonb)$$), 'SM001',
   '[FR-005, SC-004] being an admin adds nothing on family data: dana cannot change C1, Alice''s child');
 select is(tests.err_as('dana', $$select app.create_admin_invite(tests.org_id('Mustangs'), null::uuid, 'zed', 'email', 'zed@invite.example.test', tests.admin_token('zed'))$$), 'none',
-  '[FR-012] dana, a fresh admin of Mustangs, invites a co-admin');
+  '[FR-012] dana, an admin of Mustangs, invites a co-admin');
 select is(tests.q_as('dana', $$select count(*) from app.notice where organization_id is not null and organization_id <> tests.org_id('Mustangs')$$), '0',
   '[SC-004] none of dana''s admin notices points at another organization');
 
 -- ---------------------------------------------------------------------------------------------------------
--- 5. An admin reads no family data (FR-005, data-model 002 §5.7), whatever their fresh orgs
+-- 5. An admin reads no family data (FR-005, data-model 002 §5.7), whatever their orgs
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q_as('hal', $$select (select count(*) from app.organization) || '/' || (select count(*) from app.child) || '/' || (select count(*) from app.child_sensitive) || '/' || (select count(*) from app.guardianship)
                            || '/' || (select count(*) from app.guardian_invite) || '/' || (select count(*) from app.guardian_invite_v)
@@ -142,7 +128,7 @@ select is(tests.q_as('ida', $$select (select count(*) from app.organization) || 
   '[FR-005] the same holds for ida, an admin of two organizations');
 select is(tests.q_as('hal', $$select count(*) from audit.entry where child_id is not null$$) || '/' || tests.q_as('hal', $$select count(*) from app.notice where child_id is not null$$)
           || '/' || tests.q_as('hal', $$select count(*) from audit.entry$$),
-  '0/0/36', '[FR-005] hal reads no audit entry or notice about any child (of his 36 audit entries, all are Chargers'' org entries: the 35 of the seed plus ida''s invite "y" made in section 3)');
+  '0/0/33', '[FR-005] hal reads no audit entry or notice about any child (of his 33 audit entries, all are Chargers'' org entries: the 32 of the seed plus ida''s invite "y" made in section 3)');
 select is(tests.err_as('hal', $$select app.update_child(tests.child_id('C1'), '{"firstName":"Hacked"}'::jsonb)$$), 'SM001', '[FR-005] hal cannot change a child');
 select is(tests.err_as('hal', $$select app.create_invite(tests.child_id('C1'), 'x', 'other', 'email', 'x@invite.example.test', tests.token_hash('x'))$$), 'SM001',
   '[FR-005] hal cannot invite a guardian for a child');
@@ -154,10 +140,10 @@ select is(tests.err_as('alice', $$select app.create_admin_invite(tests.org_id('C
   '[SC-004] ... and cannot call any admin command (existence not revealed)');
 
 -- ---------------------------------------------------------------------------------------------------------
--- 6. Everyone else: outsiders, the invited, the removed, the one without a factor
+-- 6. Everyone else: outsiders, the invited, the removed, the co-admin who never did anything else
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q_as('olga', $$select count(*) from app.organization$$) || '/' || tests.q_as('olga', $$select count(*) from app.league$$)
-          || '/' || tests.q_as('olga', $$select count(*) from app.membership$$) || '/' || tests.q_as('olga', $$select count(*) from app.mfa_factor$$), '0/0/0/0',
+          || '/' || tests.q_as('olga', $$select count(*) from app.membership$$), '0/0/0',
   '[SC-004, FR-023] an outsider with a profile reads nothing');
 select is(tests.err_as('olga', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
   '[FR-023, US2-8] an outsider cannot invite for Chargers');
@@ -170,29 +156,27 @@ select is(tests.q_as('lee', $$select count(*) from app.organization$$) || '/' ||
   '[FR-016] lee holds a pending invite but cannot read invites');
 select is(tests.q_as('kim', $$select count(*) from app.organization$$) || '/' || tests.q_as('kim', $$select count(*) from app.admin_invite$$)
           || '/' || tests.qrows_as('kim', $$select status::text from app.membership$$), '0/0/removed',
-  '[FR-017] kim, removed, still holds a passkey and a fresh check but reads nothing of Chargers; she sees her own removed membership row');
+  '[FR-017] kim, removed, reads nothing of Chargers; she sees her own removed membership row');
 select is(tests.err_as('kim', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
-  '[FR-017] kim''s admin command is refused: a removed admin has no access, whatever factor or check she still holds');
+  '[FR-017] kim''s admin command is refused: a removed admin has no access');
 select is(tests.q_as('jon', $$select count(*) from app.organization$$) || '/' || tests.q_as('jon', $$select count(*) from app.admin_invite$$)
-          || '/' || tests.qrows_as('jon', $$select o.name from app.membership m join app.organization o on o.id = m.organization_id$$), '0/0/<none>',
-  '[US1-3] jon, an admin with no second step yet, reads nothing of Mustangs; the organization name is hidden even in his own membership row');
+          || '/' || tests.qrows_as('jon', $$select o.name from app.membership m join app.organization o on o.id = m.organization_id$$), '1/4/Mustangs,Mustangs,Mustangs',
+  '[026] jon, a co-admin who only signed in with the email code, reads Mustangs (its invites and its membership rows) and nothing of the others');
 select is(tests.q_as('jon', $$select count(*) from app.membership where adult_id = tests.uid('jon') and status = 'active'$$), '1',
-  '[US1-3] ... but he sees that he holds the role (the Admin tab shows the setup)');
+  '[US1-3] ... and he sees that he holds the role');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 7. Removal takes effect on the next statement, on phones already signed in (FR-017, US2-5)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.err_as('ida', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'z', 'email', 'z@invite.example.test', tests.admin_token('z'))$$), 'none',
-  '[US2-5] before removal ida acts as a fresh admin of Chargers');
+  '[US2-5] before removal ida acts as an admin of Chargers');
 select tests.authenticate_as_adult('hal');
 select is(tests.err($$select app.remove_admin(tests.membership_id('ida', 'Chargers'))$$), 'none', '[US2-5] hal removes ida from Chargers');
 select tests.become_owner();
 select is(tests.qrows_as('ida', $$select name from app.organization$$), 'Rams',
-  '[FR-017, US2-5] at once, on the very next statement of an already signed-in, still fresh session: ida reads Rams only');
+  '[FR-017, US2-5] at once, on the very next statement of an already signed-in session: ida reads Rams only');
 select is(tests.err_as('ida', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'w', 'email', 'w@invite.example.test', tests.admin_token('w'))$$), 'SM001',
   '[FR-017, US2-5] ... and her next Chargers command is refused with SM001');
-select is(tests.q_as('hal', $$select count(*) from app.mfa_factor where adult_id = tests.uid('ida')$$), '0',
-  '[FR-017] hal no longer reads ida''s factor row (she is no longer a co-admin of his)');
 select is(tests.err_as('ida', $$select app.create_admin_invite(tests.org_id('Rams'), null::uuid, 'v', 'email', 'v@invite.example.test', tests.admin_token('v'))$$), 'none',
   '[US2-5] removal from one organization leaves her other organization alone');
 

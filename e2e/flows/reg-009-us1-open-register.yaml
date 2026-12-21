@@ -7,7 +7,7 @@ tags: [registration]
 #   Boerne Youth Chargers outside the app", her children with Register; [US1-AS4] picking 3rd selects 3rd–4th and marks it Recommended; [US1-AS5] the sharing lines name Leo and both
 #   guardians and say nothing else is shared; [US1-AS6] Register Leo lands on Leo's page, the confirmation banner focused, Back goes to the Kids list; [US1-AS7] the Seasons card.
 #   [SC-001] counted on screen: pick Leo (1 tap), pick the grade (1), Register (1): at most 4 with a division change. [SC-002] open + share from the season page is 3 taps.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is the first admin; Hal (EMAIL, Hal Admin) is a co-admin with no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is the first admin; Hal (EMAIL, Hal Admin) is a co-admin.
 # "Fall 2027" starts in 60 days (grades and ages as of start + 30) with divisions K–2nd, 3rd–4th, 5th, 6th. Priya Ortega (harness, GUARDIAN) has Leo Ortega (born so that he is 9 on
 # the as-of date) and Sam Ortega (harness) is Leo's other guardian. CLOSE_LABEL = the calendar day label of the close date (today + 30). LEO_ID = Leo's id. D34 = 3rd–4th's id.
 # RUNNER: session link for $EMAIL -> SESSION_LINK

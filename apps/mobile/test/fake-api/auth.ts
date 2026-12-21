@@ -9,7 +9,7 @@ export interface FakeAuthImpl extends FakeAuth {
   /** The `supabase.auth` surface. */
   readonly client: Record<string, unknown>;
   markAccountDeleted(): void;
-  /** 002: `setSession` calls (the aal2 tokens handed over after an MFA verify). */
+  /** 002: `setSession` calls . */
   readonly sessionsSet: ReadonlyArray<{ accessToken: string; refreshToken: string }>;
   /** 002: `"stop"` / `"start"` for each stop/startAutoRefresh call, in order. */
   readonly refreshEvents: ReadonlyArray<"stop" | "start">;

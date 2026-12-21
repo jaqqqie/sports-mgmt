@@ -9,7 +9,7 @@
 -- Navy posts by seq: P1 luis, P2 alice (replies to P1), P3 kendra (mentions luis), P4 alice (removed), P5 alice (edited, v2), P6 hal (admin). Read points: each sender's is their last post.
 -- Every object is named inside a string (red state).
 begin;
-select plan(107);
+select plan(105);
 
 select tests.seed_all_012();
 
@@ -207,8 +207,8 @@ select is(tests.rb(tests.age099() || '; ' || tests.arch_season099(), $$tests.bad
   '[analyze fix, data-model §3.5] archived rooms never count in the badge (alice: Navy and Gold are archived, only Wim counts: 1) while the archived row still shows its own count (Navy 1, archived true)');
 select is(tests.rb(tests.age099() || '; ' || tests.arch_season099(), $$tests.badge099('luis')$$), '0/false/true',
   '[analyze fix] an unread mention in an ARCHIVED muted room does not count either: luis''s badge is 0 and mention false');
-select is(tests.rb(tests.age099(), $$tests.badge099('jon') || ' ' || tests.badge099('hal_nocheck') || ' ' || tests.badge099('kim') || ' ' || tests.badge099('priya') || ' ' || tests.badge099('dana')$$), '0/false/true 0/false/true 0/false/false 0/false/true 0/false/true',
-  '[US1-1, analyze fix] show_tab: jon, an admin with no room and no fresh check, still gets the tab (he holds team_chats.read); hal on an unchecked session too; a removed admin (kim) does not; priya, a coach with an empty room, does; dana (member and admin) does');
+select is(tests.rb(tests.age099(), $$tests.badge099('jon') || ' ' || tests.badge099('kim') || ' ' || tests.badge099('priya') || ' ' || tests.badge099('dana')$$), '0/false/true 0/false/false 0/false/true 0/false/true',
+  '[US1-1, analyze fix] show_tab: jon, an admin with no room, still gets the tab (he holds team_chats.read); a removed admin (kim) does not; priya, a coach with an empty room, does; dana (member and admin) does');
 select is(tests.q_as('jon', $$select count(*) from app.my_chat_rooms(now())$$) || '/' || tests.q_as('ida', $$select count(*) from app.my_chat_rooms(now())$$), '0/2',
   '[US1-1, FR-003] an admin with no room has an empty list: jon 0 rooms (and an empty-state sentence in the app); ida 2 (Gold, K-2nd Navy) and not every room of the org');
 select is(tests.q_as('alice', $$select count(*) from app.my_chat_rooms(now()) where last_preview is not null$$) || '/' || tests.q_as('alice', $$select last_preview from app.my_chat_rooms(now()) where team_id = tests.chat_team('Navy')$$)
@@ -328,8 +328,8 @@ select is(tests.rb($$select tests.authenticate_as_adult('bob'); select app.repor
 select is(tests.rb($$select tests.authenticate_as_adult('hal'); select app.close_chat_report(tests.org_id('Chargers'), tests.uid('seed012:report'), 1); select tests.become_owner()$$,
                    $$tests.q_as('ida', 'select (closed_at is not null)::text || ''/'' || closed_by_name || ''/'' || can_close::text || ''/'' || version::text from app.chat_report_detail(tests.org_id(''Chargers''), tests.uid(''seed012:report''), now())')$$), 'true/Hal Hill/false/2',
   '[US6-5] a closed report shows who closed it and cannot be closed again');
-select is(tests.rep099('hal_stale', 'count(*)') || '/' || tests.rep099('alice', 'count(*)') || '/' || tests.rep099('luis', 'count(*)') || '/' || tests.rep099('dana', 'count(*)'), '0/0/0/0',
-  '[FR-011, FR-030] zero rows for an admin without a fresh check, for the guardian who is not the reporter, the head coach, and another org''s admin');
+select is(tests.rep099('kim', 'count(*)') || '/' || tests.rep099('alice', 'count(*)') || '/' || tests.rep099('luis', 'count(*)') || '/' || tests.rep099('dana', 'count(*)'), '0/0/0/0',
+  '[FR-011, FR-030] zero rows for a removed admin, for the guardian who is not the reporter, the head coach, and another org''s admin');
 select is(tests.rb($$select tests.chat_send('luis', 'Navy', 'x')$$, $$tests.q_as('hal', format('select count(*) from app.chat_report_detail(tests.org_id(''Chargers''), %L, now())', tests.chat_id('Navy', 'luis', 'x')))$$), '0',
   '[contracts] asking for a report that is a post id, or a report that does not exist, is zero rows (the API answers 410 for every zero-row case)');
 
@@ -353,11 +353,8 @@ select is(tests.rb(tests.add099(), $$tests.ask099('alice')$$), 'guardian_notices
 select is(tests.q_as('alice', $$select count(*) from app.my_chat_consent_asks(tests.installation('bob'))$$), '1', '[R7] the answer is per installation: asked about another phone id, the latest consent for THAT installation decides (bob''s phone is on v1)');
 
 -- ---------------------------------------------------------------------------------------------------------
--- 10. the post and the room for an admin without a fresh check (analyze fix)
+-- 10. the post and the room (analyze fix)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.q_as('hal_stale', $$select (app.chat_post_room(tests.chat_post('Navy', 1)) = tests.chat_team('Navy'))::text$$) || '/' || tests.q_as('hal_stale', $$select count(*) from app.chat_post(tests.chat_post('Navy', 1))$$)
-          || '/' || tests.q_as('hal_stale', $$select app.chat_room_access(tests.chat_team('Navy'))$$), 'true/0/needs_check',
-  '[analyze fix, data-model §3.5] chat_post_room names the team for an admin without a fresh check (the push resolver then shows "confirm it is you"), though chat_post gives him no row');
 select is(tests.q_as('alice', $$select count(*) from app.chat_post(tests.chat_post('Navy', 1))$$) || '/' || tests.q_as('gus', $$select count(*) from app.chat_post(tests.chat_post('Navy', 1))$$), '1/0',
   '[analyze fix] chat_post: one row for a member, zero for an outsider');
 select is(tests.q_as('alice', $$select count(*) from app.chat_room_people(tests.chat_team('Navy')) where place = 'family'$$) || '/' || tests.q_as('alice', $$select family_count::text from app.chat_room_header(tests.chat_team('Navy'))$$), '2/2',
@@ -369,14 +366,12 @@ select is(tests.q_as('alice', $$select string_agg(name || ':' || place::text || 
 -- 11. review fixes (migration 73): T106 needs_check rows say nothing, T117 chat_room_max_rev
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q_as('hal', $$select (last_preview is not null)::text || '/' || (last_sender_name is not null)::text || '/' || needs_check::text from app.my_chat_rooms(now()) where team_id = tests.chat_team('Navy')$$), 'true/true/false',
-  'control (T106): hal with a fresh check, whose Navy room is admin-only, sees the preview and the sender');
-select is(tests.q_as('hal_stale', $$select coalesce(last_preview, '<null>') || '/' || coalesce(last_sender_name, '<null>') || '/' || needs_check::text || '/' || unread::text || '/' || mention::text from app.my_chat_rooms(now()) where team_id = tests.chat_team('Navy')$$),
-  '<null>/<null>/true/0/false', '[T106, FR-003] an admin-only room read without a fresh check has no preview, no sender, no unread and no mention');
-select is(tests.rb(tests.age099() || '; select tests.chat_later(tests.chat_send(''luis'', ''Navy'', ''After hal''))', $$tests.row099('hal', 'Navy') || ' ' || tests.row099('hal_stale', 'Navy') || ' ' || tests.badge099('hal') || ' ' || tests.badge099('hal_stale')$$),
-  '1/false/false/false 0/false/false/false 1/false/true 0/false/true', '[T106] a new post counts for hal but not for hal_stale, in the room row and in the badge');
+  'control (T106): hal whose Navy room is admin-only, sees the preview and the sender');
+select is(tests.rb(tests.age099() || '; select tests.chat_later(tests.chat_send(''luis'', ''Navy'', ''After hal''))', $$tests.row099('hal', 'Navy') || ' ' || tests.badge099('hal')$$),
+  '1/false/false/false 1/false/true', '[T106] a new post counts for hal, in the room row and in the badge');
 select is((tests.q_as('alice', $$select app.chat_room_max_rev(tests.chat_team('Navy'))::text$$) = tests.q($$select max(rev)::text from app.chat_post where team_id = tests.chat_team('Navy')$$))::text || '/'
-          || tests.q_as('gus', $$select coalesce(app.chat_room_max_rev(tests.chat_team('Navy'))::text, '<null>')$$) || '/' || tests.q_as('hal_stale', $$select coalesce(app.chat_room_max_rev(tests.chat_team('Navy'))::text, '<null>')$$),
-  'true/<null>/<null>', '[T117] chat_room_max_rev gives a member the room''s newest rev, and null to an outsider and to an admin without a fresh check');
+          || tests.q_as('gus', $$select coalesce(app.chat_room_max_rev(tests.chat_team('Navy'))::text, '<null>')$$) ,
+  'true/<null>', '[T117] chat_room_max_rev gives a member the room''s newest rev, and null to an outsider');
 
 select * from finish();
 rollback;

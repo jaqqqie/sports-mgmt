@@ -1,6 +1,6 @@
 /**
- * Runner plans for the 006 flows (staff and coaches). Same cast as 005 (plans-005.ts): Ida (harness, MFA-checked) seeds
- * and acts through the admin API; Hal (EMAIL, a co-admin without a second step) is on the phone as the admin. The people
+ * Runner plans for the 006 flows (staff and coaches). Same cast as 005 (plans-005.ts): Ida (harness) seeds
+ * and acts through the admin API; Hal (EMAIL, a co-admin) is on the phone as the admin. The people
  * of the spec's examples are harness adults with a profile: Luis Ortega, Kendra Price, Ray Dawson, Marcus Reyes, Ashley
  * Moore. The coach on the phone is `c.s.coach` (EMAIL2, or EMAIL in the coach-only flows). Team names carry their
  * division ("3rd–4th Navy") because a name is unique within the whole season. Nothing here names the coach role in the app:
@@ -33,7 +33,7 @@ async function person(c: Ctx, who: Who): Promise<Persona> {
 }
 
 /**
- * League HCYFL, org Chargers, Ida (EMAIL2, MFA set up) and Hal (EMAIL, co-admin) as `seasonsOrg`, then Fall 2027 with
+ * League HCYFL, org Chargers, Ida (EMAIL2) and Hal (EMAIL, co-admin) as `seasonsOrg`, then Fall 2027 with
  * the spec's eight teams: K–2nd Navy and Gold, 3rd–4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. No coaches.
  */
 export async function staffWorld(c: Ctx): Promise<void> {

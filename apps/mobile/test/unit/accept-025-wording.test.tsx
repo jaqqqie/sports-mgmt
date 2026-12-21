@@ -58,7 +58,6 @@ const SHAPES: NoticeItem["params"][] = [
     actorName: "Hal Okafor",
     orgName: "Boerne Youth Chargers",
     roleLabel: "Registrar",
-    needsMfa: true,
     scope: "org",
     isAdminRole: false,
   },
@@ -66,7 +65,6 @@ const SHAPES: NoticeItem["params"][] = [
     actorName: "Hal Okafor",
     orgName: "Boerne Youth Chargers",
     roleLabel: "Registrar",
-    needsMfa: false,
     scope: "org",
     isAdminRole: false,
   },
@@ -162,7 +160,7 @@ describe("[SC-003] notices", () => {
       "Your invite to be a guardian of Sam was closed. Ask for a new invite if you still need access.",
     );
     expect(n("admin_acceptance_confirmed", "subject", { orgName: "Boerne Youth Chargers" })).toBe(
-      "You’re now an admin of Boerne Youth Chargers. You’ll set up your second sign-in step next time you open Admin.",
+      "You’re now an admin of Boerne Youth Chargers.",
     );
     expect(n("admin_acceptance_rejected", "subject", { orgName: "Boerne Youth Chargers" })).toBe(
       "Your admin invite for Boerne Youth Chargers was closed. Ask for a new invite if you still need access.",
@@ -222,10 +220,10 @@ function stringsOf(value: unknown, path = ""): { path: string; text: string }[] 
       ["Sam"],
       ["Sam", "Head coach"],
       ["Sam", "Assistant", "Fall 2027"],
-      [{ label: "Coach", isAdmin: false, needsMfa: false }],
-      [{ label: "Admin", isAdmin: true, needsMfa: true }, "Fall 2027"],
+      [{ label: "Coach", isAdmin: false }],
+      [{ label: "Admin", isAdmin: true }, "Fall 2027"],
       [3, "Coaches"],
-      ["Sam", "Fri", { label: "Registrar", isAdmin: false, needsMfa: true }],
+      ["Sam", "Fri", { label: "Registrar", isAdmin: false }],
     ];
     const out: { path: string; text: string }[] = [];
     for (const args of tries) {
@@ -366,7 +364,7 @@ describe("[SC-003, FR-007] the org and league accept screen says none of it in a
   };
   const coach = {
     ...admin,
-    role: { key: "coach", label: "Coach", needsMfa: false, isAdmin: false },
+    role: { key: "coach", label: "Coach", isAdmin: false },
     team: { name: "3rd–4th White", seasonName: "Fall 2027", positionLabel: "Head coach" },
   };
   const registrar = {
@@ -375,7 +373,6 @@ describe("[SC-003, FR-007] the org and league accept screen says none of it in a
       key: "registrar",
       label: "Registrar",
       description: "Handles sign-ups",
-      needsMfa: true,
       isAdmin: false,
       scope: "org",
     },
@@ -391,7 +388,7 @@ describe("[SC-003, FR-007] the org and league accept screen says none of it in a
       inviteId: AID.invite2,
       inviter: { kind: "operator" },
       leagueName: "HCYFL",
-      role: { label: "League admin", description: "Runs the league", needsMfa: true },
+      role: { label: "League admin", description: "Runs the league" },
     },
     wrong_address: { state: "wrong_address", maskedEmail: "d•••@example.test" },
     no_email: { state: "no_email" },
@@ -493,7 +490,6 @@ describe("[SC-003, FR-013] the staff and office invite forms", () => {
     label: "Coach",
     pluralLabel: "Coaches",
     description: "Sees only the teams they coach.",
-    needsMfa: false,
     scope: "team",
     invitable: true,
     isAdmin: false,

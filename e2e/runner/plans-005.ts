@@ -1,5 +1,5 @@
 /**
- * Runner plans for the 005 flows (teams). Same cast as 004 (plans-004.ts): Ida (harness, MFA-checked) seeds and acts
+ * Runner plans for the 005 flows (teams). Same cast as 004 (plans-004.ts): Ida (harness) seeds and acts
  * through the admin API; Hal (EMAIL) is on the phone. Team names carry their division ("3rd–4th Navy") because a name
  * is unique within the whole season.
  */

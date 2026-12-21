@@ -27,13 +27,11 @@ begin
   v_l := ops.create_league('League 025');
   perform ops.create_org(v_l, 'Lions 025');
   perform tests.add_first_admin('Lions 025', 'tia');
-  perform tests.enroll_mfa('tia');
-  perform tests.pass_mfa('tia');
   perform tests.become_owner();
   insert into app.adult (id, first_name, last_name)
     select tests.uid(p || g), 'Bare', p || g from (values ('x25_'), ('y25_')) v(p), generate_series(1, 104) g
      where (p = 'x25_') or g <= 20;
-  perform ops.define_role('mgr25', 'Manager 025', 'Managers 025', 'No positions', false, 'team'::app.role_scope, true, null, null, 40::smallint,
+  perform ops.define_role('mgr25', 'Manager 025', 'Managers 025', 'No positions', 'team'::app.role_scope, true, null, null, 40::smallint,
     array['own_teams.read']::app.permission_key[]);
   perform tests.authenticate_as_adult('tia');
   perform app.create_season(tests.org_id('Lions 025'), tests.uid('s025:season'), 'Fall 025', 'tackle_football'::app.sport,

@@ -218,15 +218,6 @@
     //   "enabled": false
     // },
 
-    // Configure WebAuthn relying party settings (required when passkey is enabled).
-    // Passkey relying party for the admin second step (002, ADR 0011). rp_id is LINKS_HOST
-    // (placeholder until decision D1); rp_origins are what iOS and the e2e software authenticator send.
-    "webauthn": {
-      "rp_display_name": "Sports app",
-      "rp_id": "links.example.invalid",
-      "rp_origins": ["https://links.example.invalid"]
-    },
-
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
       "email_sent": 2,
@@ -360,8 +351,8 @@
 
       // Control MFA via App Authenticator (TOTP)
       "totp": {
-        "enroll_enabled": true,
-        "verify_enabled": true
+        "enroll_enabled": false,
+        "verify_enabled": false
       },
 
       // Configure MFA via Phone Messaging
@@ -374,10 +365,9 @@
       },
 
       // Configure MFA via WebAuthn
-      // Admin second step (002, ADR 0011): passkey by default, TOTP as fallback.
       "web_authn": {
-        "enroll_enabled": true,
-        "verify_enabled": true
+        "enroll_enabled": false,
+        "verify_enabled": false
       },
     },
 

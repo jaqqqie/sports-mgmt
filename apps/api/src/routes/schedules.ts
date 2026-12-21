@@ -36,7 +36,7 @@ import { withEventConflict } from "./withConflict.js";
 
 /**
  * contracts/api.md (011) "Admin". The gate first (`schedules.read` for reads, `schedules.manage` for writes and the form
- * reads: not held -> 404, no fresh second step -> 403), then the ids in the path (410), then the command, which repeats
+ * reads: not held -> 404), then the ids in the path (410), then the command, which repeats
  * the gate and decides every rule under its locks (`p_as = 'org'`). The dispatcher is kicked after a write: the notices
  * are queued.
  */

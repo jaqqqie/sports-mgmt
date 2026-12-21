@@ -1,6 +1,6 @@
 /**
  * 010 (specs/010-rosters T003): helpers for the roster integration tests. Additive: `_util.ts`, `_registration-util.ts` and `_office.ts` are untouched,
- * and this file builds on `regWorld` (009's world: an org, an MFA-checked admin, Fall 2027 with relative dates and the four HCYFL grade divisions).
+ * and this file builds on `regWorld` (009's world: an org, an admin, Fall 2027 with relative dates and the four HCYFL grade divisions).
  * No new shared world per file: each file builds the small world it needs with `rosterWorld`, and only `rosters-org` builds the 38-child example.
  *
  * New fields are read from the raw JSON body where an existing contract is extended (so these tests compile and run before the contracts commit

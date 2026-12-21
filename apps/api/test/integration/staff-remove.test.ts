@@ -10,7 +10,7 @@ import { orgActivitySentence } from "@sm/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { World } from "./_harness.js";
 import {
-  addCoAdminWithMfa,
+  addCoAdmin,
   assignStaff,
   coachUser,
   expectError,
@@ -84,7 +84,7 @@ describe("[US2-5] the staff member page", () => {
     const sw = await staffWorld(w, "sr-adminpage");
     const o = sw.org.orgId;
     const marcus = await w.signIn("sr-marcus");
-    await addCoAdminWithMfa(sw.admin, o, marcus);
+    await addCoAdmin(sw.admin, o, marcus);
     const get = (id: string) => sw.admin.get(`/v1/admin/orgs/${o}/people/${id}`);
     expect(parsed(await get(marcus.userId), 200, StaffMember).can.removeFromStaff).toBe(false);
     await assignStaff(
@@ -264,7 +264,7 @@ describe("[US2-6] Remove from staff", () => {
     const sw = await staffWorld(w, "sr-marcus");
     const o = sw.org.orgId;
     const marcus = await w.signIn("sr-marcus-m");
-    await addCoAdminWithMfa(sw.admin, o, marcus);
+    await addCoAdmin(sw.admin, o, marcus);
     const page = await assignStaff(
       sw.admin,
       o,

@@ -5,7 +5,7 @@ tags: [fees, registration]
 # Covers: [US1-AS8] Pay later (and Back) leaves Sofia registered: her page shows the confirmation banner; [US1-AS10] the Unpaid row: "Season fee $150, not paid yet." and Pay $150; Pay $150 on the child page reopens the
 #   pay step headed "Pay Sofia's Fall 2027 fee"; Decline in the fake sheet returns to the pay step and nothing is recorded as paid; [US1-AS11] Sam (Sofia's other guardian, signed in on the same phone through
 #   a session link) sees the same Unpaid row and Pay $150, which opens the pay step headed "Pay Sofia's Fall 2027 fee" (Principle V: any guardian can pay).
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; "Fall 2027" starts in 60 days (four grade divisions), registration open, the org connected to the fake Stripe, fee $150.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) first admin; "Fall 2027" starts in 60 days (four grade divisions), registration open, the org connected to the fake Stripe, fee $150.
 #   Priya Ortega (EMAIL, phone) has Leo and Sofia (10 on the as-of date); Sam Ortega (EMAIL2, harness) is a guardian of both. Nobody is registered yet. REG_LINK = the link, SOFIA_ID = Sofia's id.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

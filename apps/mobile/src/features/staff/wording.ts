@@ -67,7 +67,7 @@ export const positionLabel = (
   position !== null && role?.positions ? role.positions[position] : (role?.label ?? "");
 
 /** The role words step 2 and the 002 screens need: all from a role definition. */
-export type RoleFacts = { label: string; isAdmin: boolean; needsMfa: boolean };
+export type RoleFacts = { label: string; isAdmin: boolean };
 
 /** The Staff page. */
 export const STAFF = {
@@ -209,9 +209,6 @@ export const MEMBER = {
     const off = `comes off ${joinAnd(teams)}`;
     return `${name} ${off}${stops ? ` and ${stops}` : ""}.`;
   },
-  secondStepSet: "Second sign-in step set up",
-  secondStepNotSet: "Second sign-in step not set up yet",
-  reset: "Reset second sign-in step",
 } as const;
 
 /** The OK-only dialog when deleting a team that still has staff (`plural` is the role's plural label). */
@@ -240,13 +237,6 @@ export const ACCEPT = {
     `${label}: ${place} (${season})`,
   /** An org-wide role (007): "Registrar: <description>". */
   roleLineOrg: (label: string, description: string): string => `${label}: ${description}`,
-  noSecondStep: "No second sign-in step is needed.",
-  /** An org-wide role that needs the step (007): the person sets it up on this phone right after Accept (025). */
-  orgWideSecondStep:
-    "This role needs a second sign-in step. You’ll set it up on this phone right after you accept.",
-  /** An admin role that needs the step: set up next, before anything shows. */
-  adminSecondStep:
-    "You set up a second sign-in step next, with Face ID or an authenticator app, before you see anything.",
   /** The Joined view (025 FR-010): the head place was taken, or the team was archived. `team` is the team's name from the lookup. */
   joinedAs: (team: string, assistantLabel: string): string =>
     `You’ve joined ${team} as ${withArticle(lower(assistantLabel))}`,
@@ -267,9 +257,6 @@ export const ACCEPT = {
 export const ACCEPT_LEAGUE = {
   sentence: (who: string, roleLabel: string, league: string): string =>
     `${who} invited you to be ${withArticle(lower(roleLabel))} of ${league}.`,
-  /** An operator invite has no confirmation, so this is not 007's line (spec "Changed after approval"). */
-  secondStep:
-    "This role needs a second sign-in step. You set it up next, with Face ID or an authenticator app, before you see anything.",
   alreadyTitle: "You’re already an admin of this league",
   alreadyBody: "Nothing changed. You can find it under Manage.",
 } as const;
@@ -290,13 +277,9 @@ export const INVITE_ADDRESS = {
 export const ORG_INVITE = {
   title: (role: Pick<RoleFacts, "label" | "isAdmin"> | null): string =>
     !role || role.isAdmin ? "Invite a co-admin" : INVITE_STEP2.title(role.label),
-  /** After the link is made: when it works until, who can accept, and whether a second step follows. */
-  sent: (name: string, until: string, role: RoleFacts | null): string =>
-    `${name} has been invited. The link works until ${until}. Only someone who signs in with that email address can accept it.${
-      !role || role.needsMfa
-        ? " They’ll set up a second sign-in step after they accept."
-        : ` ${ACCEPT.noSecondStep}`
-    }`,
+  /** After the link is made: when it works until, who can accept */
+  sent: (name: string, until: string): string =>
+    `${name} has been invited. The link works until ${until}. Only someone who signs in with that email address can accept it.`,
   /** The line under the form's title (025: nobody confirms). */
   intro: "Send the invite link yourself, from your own phone.",
 } as const;

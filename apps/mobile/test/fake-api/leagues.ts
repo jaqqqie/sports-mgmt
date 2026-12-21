@@ -1,7 +1,7 @@
 /**
  * /v1/admin/leagues* handlers for the fake API (contracts/api.md, 008b). The world part is `world.admin.leagues`: the
  * leagues the caller administers, as the service shows them. Absent or empty: the caller has none (`{ leagues: [] }`,
- * and 404 for any league id). The fake does not model the MFA gate: a test makes a route answer 403 `mfa_required`
+ * and 404 for any league id). A test makes a route answer 403
  * through `api.fail(...)`. Stage-4 tests that need richer league worlds use `leagues-fixtures.ts`.
  */
 import type { LeagueSummary } from "@sm/contracts";

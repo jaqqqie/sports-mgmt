@@ -49,44 +49,6 @@ describe("[FR-014] admin invite links", () => {
   });
 });
 
-describe("e2e passkey link (variant e2e only)", () => {
-  const withVariant = (variant: string) => {
-    (require("expo-constants") as { __extra: { appVariant: string } }).__extra.appVariant = variant;
-    return { redirectSystemPath };
-  };
-
-  it("any other variant sends it home and changes nothing", () => {
-    const { redirectSystemPath: route } = withVariant("production");
-    expect(route({ path: "sportsmgmt://e2e/passkey?mode=unsupported", initial: false })).toBe("/");
-    expect(device.secureStore.keys()).not.toContain("e2ePasskeyMode");
-  });
-
-  it("the e2e variant stores the mode for the software authenticator and goes home", async () => {
-    const { redirectSystemPath: route } = withVariant("e2e");
-    expect(route({ path: "sportsmgmt://e2e/passkey?mode=unsupported", initial: false })).toBe("/");
-    await new Promise((r) => setTimeout(r, 0));
-    expect(device.secureStore.get("e2ePasskeyMode")).toBe("unsupported");
-    route({ path: "sportsmgmt://e2e/passkey?mode=supported", initial: false });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(device.secureStore.get("e2ePasskeyMode")).toBe("supported");
-  });
-
-  it("'forget' deletes the stored software key (a new phone without sync)", async () => {
-    device.secureStore.set("e2eSoftPasskey", "{}");
-    const { redirectSystemPath: route } = withVariant("e2e");
-    route({ path: "sportsmgmt://e2e/passkey?mode=forget", initial: false });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(device.secureStore.get("e2eSoftPasskey")).toBeNull();
-  });
-
-  it("an unknown mode does nothing", async () => {
-    const { redirectSystemPath: route } = withVariant("e2e");
-    expect(route({ path: "sportsmgmt://e2e/passkey?mode=bogus", initial: false })).toBe("/");
-    await new Promise((r) => setTimeout(r, 0));
-    expect(device.secureStore.get("e2ePasskeyMode")).toBeNull();
-  });
-});
-
 describe("[contracts/links.md] pending invite keeps its kind", () => {
   it("a guardian token still loads through loadPendingInvite", async () => {
     await savePendingInvite(TOKEN);

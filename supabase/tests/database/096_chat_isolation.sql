@@ -6,7 +6,7 @@
 -- Rooms by letter: N = Chargers Reg Fall 3rd-4th Navy (6 posts), G = its Gold (1), W = Wimberley 3rd-4th Wim (1), R = Mustangs 8U Reg (1).
 -- Every function is named inside a string, so a missing one fails one test and not the file (red state).
 begin;
-select plan(54);
+select plan(50);
 
 select tests.seed_all_012();
 
@@ -138,15 +138,14 @@ select is(tests.q($$select (select count(*) from app.chat_room) || '/' || (selec
 -- ---------------------------------------------------------------------------------------------------------
 -- 2. the eight tables x four operations (SC-003)
 -- ---------------------------------------------------------------------------------------------------------
--- SELECT through the policies: chat_room, chat_post, chat_mention, chat_reaction by an admin's FRESH team_chats.read (data-model §2.6), chat_room_state by the adult's own row,
--- chat_report by a fresh chat_reports.manage. Columns: room/post/mention/reaction/room_state/report.
---   hal and ida (Chargers, fresh): rooms Navy+Gold = 2; posts 6 (Navy) + 1 (Gold) = 7; mention K1->luis 1; reactions on L1 = 3; report 1. Their own state rows: hal posted H1 so 1; ida never posted: 0.
---   dana (Mustangs, fresh): room Reg8U 1, post D1 1, her own state 1. pia (Wimberley, fresh): room Wim 1, post W1 1, own state 1.
---   hal_stale and hal_nocheck are hal's sessions without a fresh check: no admin policy applies (0), but the state row is the adult's own and a stale session is still a session: 1.
---   jon (Mustangs admin, no factor): 0. Members read through definer functions, never the tables: luis 0 rooms, own state 1 (he posted and muted); kendra 1; alice 1; ray 1 (Gold);
+-- SELECT through the policies: chat_room, chat_post, chat_mention, chat_reaction by an admin's team_chats.read (data-model §2.6), chat_room_state by the adult's own row,
+-- chat_report by chat_reports.manage. Columns: room/post/mention/reaction/room_state/report.
+--   hal and ida (Chargers): rooms Navy+Gold = 2; posts 6 (Navy) + 1 (Gold) = 7; mention K1->luis 1; reactions on L1 = 3; report 1. Their own state rows: hal posted H1 so 1; ida never posted: 0.
+--   dana (Mustangs): room Reg8U 1, post D1 1, her own state 1. pia (Wimberley): room Wim 1, post W1 1, own state 1.
+--   jon (Mustangs co-admin on a plain session): room 1, post 1, no state of his own 0. Members read through definer functions, never the tables: luis 0 rooms, own state 1 (he posted and muted); kendra 1; alice 1; ray 1 (Gold);
 --   bob 0 (reactions and a report write no state row).
-select is(tests.cmp096('tests.sel096', 'hal=2/7/1/3/1/1', 'ida=2/7/1/3/0/1', 'dana=1/1/0/0/1/0', 'pia=1/1/0/0/1/0', 'hal_stale=0/0/0/0/1/0', 'hal_nocheck=0/0/0/0/1/0', 'jon=0/0/0/0/0/0'),
-  '<none>', '[SC-003, Principle I] admins read the six tables of their own org only, under a fresh check; a stale or unchecked session reads none of the admin tables');
+select is(tests.cmp096('tests.sel096', 'hal=2/7/1/3/1/1', 'ida=2/7/1/3/0/1', 'dana=1/1/0/0/1/0', 'pia=1/1/0/0/1/0', 'jon=1/1/0/0/0/0'),
+  '<none>', '[SC-003, Principle I] admins read the six tables of their own org only');
 select is(tests.cmp096('tests.sel096', 'luis=0/0/0/0/1/0', 'kendra=0/0/0/0/1/0', 'alice=0/0/0/0/1/0', 'bob=0/0/0/0/0/0', 'ray=0/0/0/0/1/0'),
   '<none>', '[ADR 0015] members never read the chat tables (they read through the definer functions): zero rows, plus their own state row if they have one');
 select is(tests.cmp096('tests.sel096', 'gus=0/0/0/0/0/0', 'olga=0/0/0/0/0/0', 'rex=0/0/0/0/0/0', 'cody=0/0/0/0/0/0', 'priya=0/0/0/0/0/0', 'tom=0/0/0/0/0/0', 'carla=0/0/0/0/0/0', 'evan=0/0/0/0/0/0',
@@ -157,7 +156,7 @@ select is(tests.qrows($$select distinct tests.q_as(p, 'select count(*) from app.
   'ERROR:42501/ERROR:42501', '[FR-011, ADR 0015] chat_post_history and chat_viewer are not readable by any persona, admins included (no grant): 42501, not an empty set');
 select is(tests.qrows($$select distinct tests.q_as(p, 'select count(*) from app.chat_post_history') from unnest(array['anon', 'service_role', 'sm_operator', 'api_service']) p$$), 'ERROR:42501',
   '[FR-011] nor by anon, service_role, sm_operator or api_service');
-select is(tests.cmp096('tests.wr096', 'hal=24/0', 'ida=24/0', 'dana=24/0', 'pia=24/0', 'luis=24/0', 'alice=24/0', 'bob=24/0', 'gus=24/0', 'jon=24/0', 'hal_stale=24/0'),
+select is(tests.cmp096('tests.wr096', 'hal=24/0', 'ida=24/0', 'dana=24/0', 'pia=24/0', 'luis=24/0', 'alice=24/0', 'bob=24/0', 'gus=24/0', 'jon=24/0'),
   '<none>', '[SC-003, Principle IV] INSERT, UPDATE and DELETE on all eight tables are 42501 for every persona: 24 cells each, none allowed (writes go only through the commands)');
 select is(tests.cmp096('tests.wr096', 'anon=24/0', 'service_role=24/0', 'sm_operator=24/0', 'api_service=24/0'),
   '<none>', '[SC-003] and for anon, service_role, sm_operator and api_service (the dispatcher updates push_outbox, never a chat table)');
@@ -172,9 +171,9 @@ select is(tests.qrows($$select distinct tests.q_as(p, 'select count(*) from app.
 --   member teams Gold and K-2nd Navy are among them). dana: Mustangs' two teams as an admin (8U Reg is also hers as a guardian) = 2. pia: Wimberley's one team = 1.
 --   luis: Navy of Reg Fall and of Fall 2027 (head of both) = 2; kendra the same; ray: Gold (Reg Fall), Gold (Fall 2027), Mini Stars = 3; alice: Navy and Wim (C1), Gold (C4) = 3;
 --   bob: Navy and Wim = 2; priya: K-2nd Navy of Fall 2027 (assistant, coach role) = 1. Everyone else 0: gus (removed guardian), olga, rex and cody (ended assignments), tom, carla,
---   evan, fay, kim, lee, mia, jon (admin without a fresh check: the admin reach needs it), hal_stale, hal_nocheck, alice_revoked, nina.
-select is(tests.cmp096('tests.rd096', 'hal=8', 'ida=9', 'dana=2', 'pia=1', 'jon=0', 'hal_stale=0', 'hal_nocheck=0'), '<none>',
-  '[SC-003, FR-001] admins read every team of their own org (archived teams included) and no other org''s; without a fresh check they read none');
+--   evan, fay, kim, lee, mia, alice_revoked, nina.
+select is(tests.cmp096('tests.rd096', 'hal=8', 'ida=9', 'dana=2', 'pia=1', 'jon=2'), '<none>',
+  '[SC-003, FR-001] admins read every team of their own org (archived teams included) and no other org''s');
 select is(tests.cmp096('tests.rd096', 'luis=2', 'kendra=2', 'ray=3', 'alice=3', 'bob=2', 'priya=1'), '<none>',
   '[SC-003, FR-001] members read exactly the teams they are on: a coach''s assignments, a guardian''s children''s teams (alice: Navy and Wim for C1, Gold for C4; bob: Navy and Wim)');
 select is(tests.cmp096('tests.rd096', 'gus=0', 'olga=0', 'rex=0', 'cody=0', 'tom=0', 'carla=0', 'evan=0', 'fay=0', 'kim=0', 'lee=0', 'mia=0', 'nina=0', 'alice_revoked=0'), '<none>',
@@ -189,12 +188,12 @@ select is(tests.cmp096('tests.reads096', 'alice=' || tests.exp096('NGW'), 'bob='
   '[SC-003, FR-005, FR-001] a guardian reads the rooms of their children''s teams: alice Navy, Gold and Wim; bob Navy and Wim (not Gold: C4 is alice''s alone); neither reads Reg8U');
 select is(tests.cmp096('tests.reads096', 'hal=' || tests.exp096('NG'), 'ida=' || tests.exp096('NG')), '<none>',
   '[SC-003, US4-1] an org admin reads every room of the org (Navy 6 posts, Gold 1) and no other org''s (not Wim, not Reg8U)');
-select is(tests.cmp096('tests.reads096', 'dana=' || tests.exp096('R'), 'pia=' || tests.exp096('W')), '<none>',
+select is(tests.cmp096('tests.reads096', 'dana=' || tests.exp096('R'), 'pia=' || tests.exp096('W'), 'jon=' || tests.exp096('R')), '<none>',
   '[SC-003] the admins of the other two orgs read their own org''s room only; dana''s own child''s team is a Mustangs team: still R only, never Navy');
 select is(tests.cmp096('tests.reads096', 'gus=' || tests.exp096(''), 'olga=' || tests.exp096(''), 'rex=' || tests.exp096(''), 'cody=' || tests.exp096(''), 'priya=' || tests.exp096(''),
-                       'tom=' || tests.exp096(''), 'carla=' || tests.exp096(''), 'evan=' || tests.exp096(''), 'fay=' || tests.exp096(''), 'jon=' || tests.exp096(''),
-                       'kim=' || tests.exp096(''), 'lee=' || tests.exp096(''), 'mia=' || tests.exp096(''), 'hal_stale=' || tests.exp096(''), 'hal_nocheck=' || tests.exp096('')), '<none>',
-  '[SC-003] gus, olga, rex, cody, priya, tom, carla and every other outsider read 0 posts, 0 people and 0 changes and get no header; hal without a fresh check gets none either');
+                       'tom=' || tests.exp096(''), 'carla=' || tests.exp096(''), 'evan=' || tests.exp096(''), 'fay=' || tests.exp096(''),
+                       'kim=' || tests.exp096(''), 'lee=' || tests.exp096(''), 'mia=' || tests.exp096('')), '<none>',
+  '[SC-003] gus, olga, rex, cody, priya, tom, carla and every other outsider read 0 posts, 0 people and 0 changes and get no header');
 select is(tests.q_as('priya', $$select count(*) from app.chat_room_header(tests.chat_team('K2Navy27'))$$) || '/' || tests.q_as('priya', $$select count(*) from app.chat_posts(tests.chat_team('K2Navy27'), null::bigint, null::bigint, null::uuid, 'latest', 100, now())$$),
   '1/0', '[FR-001, FR-002] priya is a coach of K-2nd Navy (Fall 2027): she reads that room (header 1, no post yet, no chat_room row needed), which is why "0 posts" holds for her');
 select is(tests.q_as('luis', $$select (access || '/' || my_place || '/' || coalesce(my_tag, '-') || '/' || can_post::text) from app.chat_room_header(tests.chat_team('Navy27'))$$),
@@ -217,10 +216,8 @@ select is(tests.cmp096('tests.rooms096',
     'hal=3rd–4th Navy/Reg Fall', 'pia=3rd–4th Wim/Reg Fall', 'dana=8U Reg/Reg Fall',
     'alice=' || tests.srt('3rd–4th Navy/Reg Fall', '3rd–4th Wim/Reg Fall', '3rd–4th Gold/Reg Fall'), 'bob=' || tests.srt('3rd–4th Navy/Reg Fall', '3rd–4th Wim/Reg Fall'), 'priya=K–2nd Navy/Fall 2027'),
   '<none>', '[US1-2, US4-1, FR-003] the Chat tab lists the rooms a person is in, and an admin only the rooms they have posted in; nobody gets another org''s room');
-select is(tests.cmp096('tests.rooms096', 'gus=<none>', 'olga=<none>', 'rex=<none>', 'cody=<none>', 'tom=<none>', 'carla=<none>', 'evan=<none>', 'fay=<none>', 'jon=<none>', 'kim=<none>', 'hal_nocheck=3rd–4th Navy/Reg Fall'),
-  '<none>', '[SC-003, US1-1, research R18] outsiders list nothing; hal on a session without a fresh check still lists the room he posted in (needs_check, he is shown the Go to Admin sentence)');
-select is(tests.q_as('hal_nocheck', $$select needs_check::text from app.my_chat_rooms(now())$$) || '/' || tests.q_as('hal', $$select needs_check::text from app.my_chat_rooms(now())$$), 'true/false',
-  '[research R18] needs_check is true for the admin-only room without a fresh check and false with one');
+select is(tests.cmp096('tests.rooms096', 'gus=<none>', 'olga=<none>', 'rex=<none>', 'cody=<none>', 'tom=<none>', 'carla=<none>', 'evan=<none>', 'fay=<none>', 'jon=<none>', 'kim=<none>'),
+  '<none>', '[SC-003, US1-1] outsiders list nothing');
 select is(tests.q_as('luis', $$select (muted::text || '/' || mention::text) from app.my_chat_rooms(now()) where team_id = tests.chat_team('Navy')$$), 'true/false',
   '[US1-10, FR-018] luis muted Navy: the row says muted (his mention counts only once unread; none is unread in this world)');
 
@@ -235,12 +232,8 @@ select is(tests.allcmds096('gus@Navy,olga@Navy,rex@Navy,cody@Navy,priya@Navy,tom
 select is(tests.allcmds096('ray@Navy,dana@Navy,pia@Navy,jon@Navy,luis@Gold,kendra@Gold,alice@Reg8U,bob@Gold,hal@Wim,hal@Reg8U,ida@Wim,ida@Reg8U,dana@Gold,pia@Reg8U',
                            'send,edit,remove,react,read,mute,report,close', 'SM001,SM001,SM001,SM001,SM001,SM001,SM001,SM001'), '<none>',
   '[SC-003, FR-005] a member of one room, or an admin of one org, gets SM001 from every command against another room: ray on Navy, luis on Gold, bob on Gold (C4 is alice''s), alice on Reg8U, hal on Wimberley''s and Mustangs'' rooms, dana and pia on Chargers'' rooms');
-select is(tests.cmds096('jon', 'Reg8U', 'send,edit,remove,react,read,report'), 'SM016,SM001,SM001,SM001,SM001,SM001',
-  '[Principle IV, 032] jon is an admin of Mustangs with no second-step factor: sending as an admin needs a fresh check (SM016), and every other command is SM001 because he cannot read the room');
-select is(tests.cmds096('hal_stale', 'Navy', 'send,edit,remove,react,read,report,close'), 'SM016,SM001,SM001,SM001,SM001,SM001,SM016',
-  '[Principle IV, 032] hal on a stale session: send-as-admin and closing a report are SM016 (held, not fresh); editing, removing, reacting, marking read and reporting are SM001 (he cannot read the room without a fresh check)');
-select is(tests.cmds096('hal_nocheck', 'Gold', 'send,edit,remove,react,read,report,close'), 'SM016,SM001,SM001,SM001,SM001,SM001,SM016',
-  '[Principle IV, 032] and on a session that never passed a check, in a room he has not posted in');
+select is(tests.cmds096('jon', 'Reg8U', 'send,edit,remove,react,read,report'), 'none,SM001,none,none,none,none',
+  '[026] jon, a co-admin of Mustangs on a plain session: sending as an admin, reacting, marking read and reporting work; editing is SM001 (he has no post of his own there)');
 select is(tests.cmds096('nina', 'Navy', 'send,edit,remove,react,read,mute,report'), 'SM008,SM008,SM008,SM008,SM008,SM008,SM008',
   '[FR-005] a signed-in user with no profile gets SM008 (profile required) from every command, as every command starts with require_actor');
 select is(tests.allcmds096('luis@Navy,kendra@Navy,alice@Navy,bob@Navy', 'close', 'SM001'), '<none>',
@@ -256,27 +249,26 @@ select is(tests.qrows($$select distinct tests.err_as(r, 'select * from app.my_ch
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.qrows($$select distinct tests.q_as(p, 'select app.chat_typing(tests.chat_team(''Navy''))') from unnest(array['gus', 'olga', 'rex', 'cody', 'priya', 'tom', 'carla', 'evan', 'fay', 'ray', 'dana', 'pia', 'kim']) p$$), 'false',
   '[FR-014, FR-005] chat_typing returns false (and notifies nobody) for everyone who cannot post in the room');
-select is(tests.q_as('hal_stale', $$select app.chat_typing(tests.chat_team('Navy'))$$), 'false', '[Principle IV] an admin without a fresh check cannot post, so cannot type');
 select is(tests.q_as('alice', $$select app.chat_typing(tests.chat_team('Navy'))$$) || '/' || tests.q_as('hal', $$select app.chat_typing(tests.chat_team('Navy'))$$), 'true/true',
-  '[FR-014] a member and a fresh admin can type: true');
-select is(tests.qrows($$select distinct tests.q_as(p, 'select can_read::text || ''/'' || can_post::text from app.chat_watch(tests.chat_team(''Navy''), tests.uid(''v096''))') from unnest(array['gus', 'olga', 'ray', 'dana', 'pia', 'hal_stale']) p$$),
+  '[FR-014] a member and an admin can type: true');
+select is(tests.qrows($$select distinct tests.q_as(p, 'select can_read::text || ''/'' || can_post::text from app.chat_watch(tests.chat_team(''Navy''), tests.uid(''v096''))') from unnest(array['gus', 'olga', 'ray', 'dana', 'pia']) p$$),
   'false/false', '[research R5, FR-005] chat_watch for someone who cannot read the room answers (false, false) and leaves no presence row');
 select is(tests.q_as('luis', $$select can_read::text || '/' || can_post::text from app.chat_watch(tests.chat_team('Navy'), tests.uid('v096l'))$$), 'true/true', '[research R5] and (true, true) for a member of a live room');
 select is(tests.q($$select count(*) from app.chat_viewer$$), '1', 'control: exactly one presence row exists after the checks above (luis''s), written by chat_watch for a reader only');
-select is(tests.cmp096('tests.access096', 'luis=member', 'alice=member', 'hal=moderator', 'ida=moderator', 'hal_stale=needs_check', 'hal_nocheck=needs_check', 'gus=<null>', 'dana=<null>', 'pia=<null>', 'jon=<null>', 'tom=<null>', 'carla=<null>'),
-  '<none>', '[data-model §3.3] chat_room_access on Navy: member, moderator, needs_check (held, not fresh) or null; null for an admin of another org, as for a team that does not exist');
-select is(tests.cmp096('tests.postroom096', 'luis=true', 'alice=true', 'hal=true', 'hal_stale=true', 'gus=<null>', 'dana=<null>', 'pia=<null>', 'ray=<null>', 'bob=true'), '<none>',
-  '[data-model §3.5] chat_post_room names the team for anyone with access, an admin without a fresh check included (the push resolver), and nothing for anyone else');
-select is(tests.cmp096('tests.onepost096', 'luis=1', 'alice=1', 'bob=1', 'hal=1', 'ida=1', 'hal_stale=0', 'gus=0', 'dana=0', 'pia=0', 'ray=0', 'kim=0'), '<none>',
+select is(tests.cmp096('tests.access096', 'luis=member', 'alice=member', 'hal=moderator', 'ida=moderator', 'gus=<null>', 'dana=<null>', 'pia=<null>', 'jon=<null>', 'tom=<null>', 'carla=<null>'),
+  '<none>', '[data-model §3.3] chat_room_access on Navy: member, moderator or null; null for an admin of another org, as for a team that does not exist');
+select is(tests.cmp096('tests.postroom096', 'luis=true', 'alice=true', 'hal=true', 'gus=<null>', 'dana=<null>', 'pia=<null>', 'ray=<null>', 'bob=true'), '<none>',
+  '[data-model §3.5] chat_post_room names the team for anyone with access (the push resolver), and nothing for anyone else');
+select is(tests.cmp096('tests.onepost096', 'luis=1', 'alice=1', 'bob=1', 'hal=1', 'ida=1', 'gus=0', 'dana=0', 'pia=0', 'ray=0', 'kim=0'), '<none>',
   '[data-model §3.5] chat_post(post) is one row for a reader and zero rows for anyone else (Navy''s first post)');
-select is(tests.cmp096('tests.reactors096', 'luis=3', 'alice=3', 'hal=3', 'gus=0', 'dana=0', 'ray=0', 'hal_stale=0'), '<none>',
+select is(tests.cmp096('tests.reactors096', 'luis=3', 'alice=3', 'hal=3', 'gus=0', 'dana=0', 'ray=0'), '<none>',
   '[FR-012, data-model §3.5] who reacted to the first post: 3 rows (bob 2, kendra 1) for a reader, 0 for anyone else');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 8. reports: the detail read and what it returns (FR-011, FR-030)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.cmp096('tests.reportdetail096', 'hal=1', 'ida=1', 'hal_stale=0', 'hal_nocheck=0', 'luis=0', 'kendra=0', 'alice=0', 'bob=0', 'dana=0', 'pia=0', 'jon=0', 'gus=0', 'carla=0', 'tom=0', 'priya=0'), '<none>',
-  '[FR-030, US6] the reported post''s detail: one row for an admin of the org holding chat_reports.manage under a fresh check; zero rows for the sender (kendra), the reporter (bob), every coach, guardian and outsider, and another org''s admin');
+select is(tests.cmp096('tests.reportdetail096', 'hal=1', 'ida=1', 'luis=0', 'kendra=0', 'alice=0', 'bob=0', 'dana=0', 'pia=0', 'jon=0', 'gus=0', 'carla=0', 'tom=0', 'priya=0'), '<none>',
+  '[FR-030, US6] the reported post''s detail: one row for an admin of the org holding chat_reports.manage; zero rows for the sender (kendra), the reporter (bob), every coach, guardian and outsider, and another org''s admin');
 select is(tests.q_as('hal', format($$select count(*) from app.chat_report_detail(%L, tests.uid('seed012:report'), now())$$, tests.org_id('Mustangs'))) || '/'
           || tests.q_as('dana', format($$select count(*) from app.chat_report_detail(%L, tests.uid('seed012:report'), now())$$, tests.org_id('Mustangs'))), '0/0',
   '[SC-003] the same report asked through another org''s id returns zero rows for the Chargers admin, and for the Mustangs admin');

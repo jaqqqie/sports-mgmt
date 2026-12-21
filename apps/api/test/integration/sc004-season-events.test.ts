@@ -4,7 +4,7 @@
  * org's activity, worded as in contracts/api.md "Wording", and NO notice and NO push (setup edits are not pushed).
  * Table-driven over the eight actions (several wordings each). Tests-first: the routes and migrations 24-29 do not exist.
  *
- * Scene (per event, so counts are isolated): an org with two MFA-checked admins, the actor `a` and the reader `b`, both
+ * Scene (per event, so counts are isolated): an org with two admins, the actor `a` and the reader `b`, both
  * with a push-registered phone and the admin-notices consent, so a stray notice or push would show. The activity is read
  * as `b`, so the actor's name appears in full (as `a` it would read "You"). The expected sentences are spelled out below
  * from the contract table, and also rendered by `orgActivitySentence` from the item the API returned, so the item shape and
@@ -15,7 +15,7 @@ import { orgActivitySentence } from "@sm/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
-  addCoAdminWithMfa,
+  addCoAdmin,
   addDivision,
   addHcyflDivisions,
   createSeason,
@@ -46,7 +46,7 @@ interface Scene {
 async function scene(tag: string): Promise<Scene> {
   const { org, admin: a } = await newAdminOrg(w, `ev4-a-${tag}`);
   const b = await w.signIn(`ev4-b-${tag}`);
-  await addCoAdminWithMfa(a, org.orgId, b);
+  await addCoAdmin(a, org.orgId, b);
   await registerAdminPhone(a);
   await registerAdminPhone(b);
   return { orgId: org.orgId, a, b };

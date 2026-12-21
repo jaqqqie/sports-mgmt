@@ -191,37 +191,6 @@ describe("[AS-1, AS-4, FR-007] the Fees card", () => {
     ).toBe(0);
   });
 
-  it("[AS-21] without a fresh second-step check every fee route is 403 mfa_required", async () => {
-    const s = await payableScene(w, "fa-mfa");
-    const regId = s.leoReg;
-    const stale = await w.secondSession(s.admin);
-    expectError(await stale.get(feesUrl(s)), 403, "mfa_required");
-    expectError(
-      await stale.post(`${feesUrl(s)}/amount`, { expectedVersion: 1, amountCents: 10000 }),
-      403,
-      "mfa_required",
-    );
-    expectError(
-      await stale.get(`${seasonUrl(s.org.orgId, s.seasonId)}/payments`),
-      403,
-      "mfa_required",
-    );
-    expectError(await stale.get(paymentUrl(s, regId)), 403, "mfa_required");
-    expectError(
-      await stale.post(`${paymentUrl(s, regId)}/mark`, { method: "cash", note: null }),
-      403,
-      "mfa_required",
-    );
-    expectError(await stale.post(`${paymentUrl(s, regId)}/undo-mark`, {}), 403, "mfa_required");
-    expectError(
-      await stale.post(connectUrl(s.org.orgId), { seasonId: s.seasonId }),
-      403,
-      "mfa_required",
-    );
-    expectError(await stale.post(syncUrl(s.org.orgId), {}), 403, "mfa_required");
-    expect((await feesCard(s)).fee?.amountCents).toBe(15000);
-  });
-
   it("an archived season: its fee can't be changed (409 season_archived, can.setFee false), the card and payments stay readable", async () => {
     const s = await payableScene(w, "fa-arch");
     const season = await seasonDetail(s.admin, s.org.orgId, s.seasonId);

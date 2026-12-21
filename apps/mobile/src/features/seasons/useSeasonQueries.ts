@@ -26,8 +26,7 @@ export function handleSeasonGone(queryClient: QueryClient, orgId: string, season
 }
 
 /**
- * What a failed season request means beyond its own message: `410` is `handleSeasonGone`, `403 mfa_required`
- * and `404` are 002's (`useAdminFailure`). Pass it to a mutation's `onError` or an effect. A 410 that came from a
+ * What a failed season request means beyond its own message: `410` is `handleSeasonGone` and `404` is 002's (`useAdminFailure`). Pass it to a mutation's `onError` or an effect. A 410 that came from a
  * division id is the division form's to interpret first (it can't tell the two apart; the season refetch can).
  */
 export function useSeasonFailure(orgId: string, seasonId: string): (error: unknown) => void {

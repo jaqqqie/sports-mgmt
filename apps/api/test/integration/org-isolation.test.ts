@@ -1,9 +1,9 @@
 // areas: admin, staff
 /**
  * SC-004 / FR-023 / US2-8 over HTTP: three orgs in two leagues (O1 and O2 share a league), an adult who is both an admin
- * and a guardian, a removed admin who still has a fresh check, and two pending invitees. No persona reads or
- * changes anything of an org they are not an active, MFA-checked admin of, and a foreign id looks exactly like an
- * unknown id. Tests-first: routes/admin*.ts and the 002 migrations do not exist yet.
+ * and a guardian, a removed admin, and two pending invitees. No persona reads or
+ * changes anything of an org they are not an active admin of, and a foreign id looks exactly like an
+ * unknown id.
  */
 import { randomUUID } from "node:crypto";
 import { OrgsResponse } from "@sm/contracts";
@@ -11,7 +11,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
   addCoAdmin,
-  addCoAdminWithMfa,
   addDivision,
   addTeam,
   coachUser,
@@ -117,9 +116,9 @@ beforeAll(async () => {
   await setUpFirstAdmin(w, dana, o2.orgId);
   await setUpFirstAdmin(w, ida, o3.orgId); // Ida: O3 by the operator ...
   await addCoAdmin(hal, o1.orgId, ida); // ... and O1 by Hal
-  await addCoAdmin(dana, o2.orgId, jon); // Jon: awaiting MFA setup
-  const kimAdded = await addCoAdminWithMfa(hal, o1.orgId, kim);
-  await hal.post(`/v1/admin/orgs/${o1.orgId}/admins/${kimAdded.membershipId}/remove`); // Kim: removed, factor kept
+  await addCoAdmin(dana, o2.orgId, jon); // Jon: a second admin of O2
+  const kimAdded = await addCoAdmin(hal, o1.orgId, kim);
+  await hal.post(`/v1/admin/orgs/${o1.orgId}/admins/${kimAdded.membershipId}/remove`); // Kim: removed
 
   const danaChild = await w.createChild(dana, { firstName: "Danakid" });
   const olgaChild = await w.createChild(olga, { firstName: "Olgakid" });
@@ -213,11 +212,6 @@ const ROUTES: Route[] = [
     name: "remove admin",
     method: "POST",
     path: (o) => `/v1/admin/orgs/${o.orgId}/admins/${o.membershipId}/remove`,
-  },
-  {
-    name: "reset second step",
-    method: "POST",
-    path: (o) => `/v1/admin/orgs/${o.orgId}/admins/${o.membershipId}/reset-mfa`,
   },
   { name: "leave", method: "POST", path: (o) => `/v1/admin/orgs/${o.orgId}/leave` },
   {
@@ -406,14 +400,14 @@ async function hit(who: Actor, r: Route, o: OrgFixture) {
 }
 const errorOf = (b: unknown) => (b as { error: { code: string; message: string } }).error;
 
-describe("[SC-004, FR-023, US2-8] nobody touches an org they are not an active, checked admin of", () => {
+describe("[SC-004, FR-023, US2-8] nobody touches an org they are not an active admin of", () => {
   // persona -> orgs they do NOT administer
   const FOREIGN = (): [string, Actor, OrgFixture[]][] => [
     ["hal (O1)", f.hal, [f.o2, f.o3]],
     ["ida (O1 + O3, two leagues)", f.ida, [f.o2]],
     ["dana (O2, also a guardian)", f.dana, [f.o1, f.o3]],
-    ["jon (O2, no second step yet)", f.jon, [f.o1, f.o3]],
-    ["kim (removed from O1, still has a fresh check)", f.kim, [f.o1, f.o2, f.o3]],
+    ["jon (O2)", f.jon, [f.o1, f.o3]],
+    ["kim (removed from O1)", f.kim, [f.o1, f.o2, f.o3]],
     ["lee (holds a pending invite for O1)", f.lee, [f.o1, f.o2, f.o3]],
     ["mia (holds a second pending invite for O1)", f.mia, [f.o1, f.o2, f.o3]],
     ["olga (outsider)", f.olga, [f.o1, f.o2, f.o3]],
@@ -443,7 +437,7 @@ describe("[SC-004, FR-023, US2-8] nobody touches an org they are not an active, 
   it("an own org's path with another org's membership or invite id is 404 too (no cross-org id mixing)", async () => {
     // Hal administers O1 only: O2's membership id under O1's path, and O2's invite ids by themselves
     const memberRoutes = ROUTES.filter((r) => r.path(f.o1).includes("/admins/"));
-    expect(memberRoutes).toHaveLength(3);
+    expect(memberRoutes).toHaveLength(2);
     for (const r of memberRoutes)
       expectError(
         await hit(f.hal, r, { ...f.o1, membershipId: f.o2.membershipId }),
@@ -506,8 +500,8 @@ describe("[SC-004, FR-023, US2-8] nobody touches an org they are not an active, 
     expect(ida.map((o) => o.league?.name)).toEqual(["HCYFL", "Hill Country"]);
     expect(ida.some((o) => o.id === f.o2.orgId)).toBe(false); // same league as O1 gives nothing
     for (const nobody of [f.kim, f.lee, f.mia, f.olga]) expect(await list(nobody)).toEqual([]);
-    // Jon is an admin whose second step is not set up: refused, not an empty list
-    expectError(await f.jon.get("/v1/admin/orgs"), 403, "mfa_required");
+    // Jon is a second admin of O2 on a plain session: he sees O2 like Dana does
+    expect((await list(f.jon)).map((o) => o.id)).toEqual([f.o2.orgId]);
   });
 
   it("own orgs work and show only that org's people and invites (no names from other orgs)", async () => {
@@ -654,8 +648,9 @@ describe("[SC-003, FR-011] seasons and divisions never cross orgs", () => {
     }
   });
 
-  it("an admin without a fresh check (jon, O2) is refused 403 mfa_required on every season route of their own org", async () => {
-    for (const r of SEASON_ROUTES) expectError(await hit(f.jon, r, f.o2), 403, "mfa_required");
+  it("a second admin (jon, O2) reads every season page of their own org exactly as the first admin does", async () => {
+    for (const r of SEASON_ROUTES.filter((x) => x.method === "GET"))
+      expect((await hit(f.jon, r, f.o2)).status, r.name).toBe((await hit(f.dana, r, f.o2)).status);
   });
 
   it("guardians and outsiders get nothing: dana's child and olga's child give no access to any org's seasons, and the activity of O1 never names O2's seasons", async () => {
@@ -748,11 +743,10 @@ describe("[SC-004, FR-009] teams never cross orgs", () => {
     }
   });
 
-  it("an admin without a fresh check (jon, O2) is refused 403 mfa_required on every team route of their own org; guardians and outsiders get 404", async () => {
-    for (const r of TEAM_ROUTES) {
-      expectError(await hit(f.jon, r, f.o2), 403, "mfa_required");
-      expectError(await hit(f.olga, r, f.o2), 404, "not_found");
-    }
+  it("outsiders get 404 on every team route of an org; a second admin (jon, O2) reads the GET routes of their own org as the first admin does", async () => {
+    for (const r of TEAM_ROUTES) expectError(await hit(f.olga, r, f.o2), 404, "not_found");
+    for (const r of TEAM_ROUTES.filter((x) => x.method === "GET"))
+      expect((await hit(f.jon, r, f.o2)).status, r.name).toBe((await hit(f.dana, r, f.o2)).status);
   });
 
   it("the activity of an org names its own teams and never another org's", async () => {
@@ -831,10 +825,9 @@ describe("[SC-004, FR-007, FR-009, US3-5] a coach touches no org route, in any o
     expect(await rows()).toBe(before);
   }, 120_000);
 
-  it("the Admin list is empty, the second step is not theirs, and they hold no admin tab", async () => {
+  it("the Admin list is empty and they hold no admin tab", async () => {
     for (const { who } of coaches) {
       expect(parsed(await who.get("/v1/admin/orgs"), 200, OrgsResponse).orgs).toEqual([]);
-      expectError(await who.post("/v1/mfa/challenge"), 403, "not_admin");
       expect((await who.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount).toBe(
         0,
       );
@@ -851,11 +844,10 @@ describe("[SC-004, FR-007, FR-009, US3-5] a coach touches no org route, in any o
       expectError(await c2.who.get(`/v1/teams/${id}`), 404, "not_found");
   });
 
-  it("an admin without a fresh check (jon, O2) is 403 mfa_required on every staff route; an outsider (olga) gets 404", async () => {
-    for (const r of STAFF_ROUTES) {
-      expectError(await hit(f.jon, r, f.o2), 403, "mfa_required");
-      expectError(await hit(f.olga, r, f.o2), 404, "not_found");
-    }
+  it("an outsider (olga) gets 404 on every staff route; a second admin (jon, O2) reads the GET routes of their own org as the first admin does", async () => {
+    for (const r of STAFF_ROUTES) expectError(await hit(f.olga, r, f.o2), 404, "not_found");
+    for (const r of STAFF_ROUTES.filter((x) => x.method === "GET"))
+      expect((await hit(f.jon, r, f.o2)).status, r.name).toBe((await hit(f.dana, r, f.o2)).status);
   });
 
   it("the staff page of an org names only that org's people", async () => {

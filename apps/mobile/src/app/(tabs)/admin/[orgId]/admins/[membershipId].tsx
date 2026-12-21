@@ -7,12 +7,11 @@ import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { adminApi } from "@/features/admin/adminApi";
-import { ResetSecondStepDialog } from "@/features/admin/ResetSecondStepDialog";
 import { useAdminFailure, useOrg } from "@/features/admin/useAdminQueries";
 import { ActionError, LoadError, retryTransient } from "@/features/common/errors";
 import { initialsOf } from "@/features/common/format";
 import { useStringParam } from "@/features/common/params";
-import { Avatar, Button, Card, ConfirmDialog, Heading, makeStyles, Screen, Text } from "@/ui";
+import { Avatar, Button, ConfirmDialog, Heading, makeStyles, Screen, Text } from "@/ui";
 
 const useStyles = makeStyles((t) => ({
   header: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.md },
@@ -23,12 +22,11 @@ const useStyles = makeStyles((t) => ({
 const LAST_ADMIN = "An organization needs at least one admin. Ask the Sports app team for help.";
 const ERRORS = { last_admin: LAST_ADMIN } as const;
 
-type Asking = "reset" | "remove" | "leave" | null;
+type Asking = "remove" | "leave" | null;
 
 /**
- * Admin detail (US2-5, US2-6, US2-7, US3-3, SI-8): who, whether their second sign-in step is set up, and the
- * actions the service allows (`can`): reset the second step of a co-admin who lost their phone, remove a
- * co-admin, or leave yourself. Each asks first. Focus: the admin's name. Back returns to the org page.
+ * Admin detail (US2-5, US2-6, US2-7, US3-3, SI-8): who, and the
+ * actions the service allows (`can`): remove a co-admin, or leave yourself. Each asks first. Focus: the admin's name. Back returns to the org page.
  */
 export default function AdminDetail() {
   const styles = useStyles();
@@ -74,11 +72,6 @@ export default function AdminDetail() {
     onFailure(error);
   };
 
-  const reset = useMutation({
-    mutationFn: () => adminApi.resetSecondStep(orgId, membershipId),
-    onSuccess: done,
-    onError: failed,
-  });
   const remove = useMutation({
     mutationFn: () => adminApi.removeAdmin(orgId, membershipId),
     onSuccess: done,
@@ -125,27 +118,7 @@ export default function AdminDetail() {
               <Text tone="muted">{orgName}</Text>
             </View>
           </View>
-          <Card>
-            <Text testID="admin-detail-second-step">
-              {d.secondStep === "set_up"
-                ? "Second sign-in step: set up"
-                : "Second sign-in step: not set up yet"}
-            </Text>
-            <Text variant="caption" tone="muted">
-              {d.secondStep === "set_up"
-                ? "Face ID or an authenticator app, checked each time they open Admin."
-                : "They’ll set it up the next time they open Admin."}
-            </Text>
-          </Card>
           <View style={styles.actions}>
-            {d.can.resetSecondStep ? (
-              <Button
-                variant="secondary"
-                label="Reset second sign-in step"
-                testID="admin-detail-reset"
-                onPress={() => setAsking("reset")}
-              />
-            ) : null}
             {d.can.remove ? (
               <Button
                 variant="danger"
@@ -164,16 +137,9 @@ export default function AdminDetail() {
             ) : null}
           </View>
           <ActionError
-            error={reset.error ?? remove.error ?? leave.error}
+            error={remove.error ?? leave.error}
             testID="admin-detail-error"
             byCode={ERRORS}
-          />
-          <ResetSecondStepDialog
-            visible={asking === "reset"}
-            first={first}
-            testIDPrefix="admin-detail-reset"
-            onConfirm={() => reset.mutate()}
-            onCancel={() => setAsking(null)}
           />
           <ConfirmDialog
             visible={asking === "remove"}

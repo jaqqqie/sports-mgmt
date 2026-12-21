@@ -24,7 +24,6 @@ import { invitesRoutes } from "./routes/invites.js";
 import { leagueRoutes } from "./routes/leagues.js";
 import { linksRoutes } from "./routes/links.js";
 import { meRoutes } from "./routes/me.js";
-import { mfaRoutes } from "./routes/mfa.js";
 import { noticesRoutes } from "./routes/notices.js";
 import { pushRegistrationRoutes } from "./routes/push-registrations.js";
 import { registrationRoutes } from "./routes/registrations.js";
@@ -64,7 +63,6 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   v1.route("/", guardiansRoutes(deps));
   v1.route("/", noticesRoutes(deps));
   v1.route("/", pushRegistrationRoutes(deps));
-  v1.route("/", mfaRoutes(deps));
   v1.route("/", adminInviteRoutes(deps));
   v1.route("/", adminRoutes(deps));
   v1.route("/", leagueRoutes(deps));

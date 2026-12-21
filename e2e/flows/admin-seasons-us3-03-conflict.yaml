@@ -4,8 +4,8 @@ tags: [seasons]
 ---
 # Covers: [US3-6, FR-014] Hal has Edit season open; Ida saves a change to the season; Hal's save is refused with "Ida Admin changed this a
 #   moment ago. Here's what's saved now." and the form shows what is saved; the same for a division Hal has open (the 5th).
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Fall 2027 (harness) has the four HCYFL divisions.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:
@@ -19,7 +19,7 @@ tags: [seasons]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

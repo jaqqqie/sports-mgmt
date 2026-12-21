@@ -44,7 +44,7 @@ import {
 } from "./_chat-util.js";
 import type { Actor, World } from "./_harness.js";
 import { coachOf, NAVY } from "./_roster-util.js";
-import { ageMfaCheck, parsed } from "./_util.js";
+import { parsed } from "./_util.js";
 import { createWorld } from "./setup.js";
 
 let w: World;
@@ -302,40 +302,22 @@ describe("[US6, FR-030] reports across orgs and roles", () => {
   });
 });
 
-describe("[research R18, US4] an admin without a fresh second step", () => {
-  it("a new session of the Chargers admin: header, posts, send and the report page are 403 mfa_required; the post's room (the push resolver) still answers with the team; the list says needsCheck", async () => {
+describe("[026, US4] an admin on a plain second session", () => {
+  it("a new session of the Chargers admin reads the room, posts and people at once; the post's room (the push resolver) answers with the team; an outsider's resolver is still 404", async () => {
     const phone = await w.secondSession(iw.hal.admin);
     const ctl = await room();
-    expect((await header(iw.hal.admin, navy)).status).toBe(200);
-    for (const res of [
-      await header(phone, navy),
-      await posts(phone, navy, { anchor: "latest" }),
-      await people(phone, navy),
-      await changes(phone, navy, cursorOf("r", "0")),
-      await send(phone, navy, "no check yet"),
-      await remove(phone, (p.alice as { id: string }).id),
-      await reportDetail(phone, chargersOrg(), reportId),
-    ]) {
-      expectHidden(res, ctl, 403);
-    }
+    expect((await header(phone, navy)).status).toBe(200);
+    expect((await posts(phone, navy, { anchor: "latest" })).status).toBe(200);
+    expect((await people(phone, navy)).status).toBe(200);
     const resolver = await postRoom(phone, (p.alice as { id: string }).id);
     expect(resolver.status, JSON.stringify(resolver.body)).toBe(200);
     expect(resolver.body).toEqual({ teamId: navy });
-    const row = parsed(await rooms(phone), 200, ChatRoomsResponse).active.find(
-      (r) => r.teamId === navy,
-    );
-    expect(row?.needsCheck).toBe(true);
-    // the same phone as an outsider's resolver: still 404 (the control above is 200 for the member)
+    // the same call as an outsider's resolver: still 404 (the control above is 200 for the member)
     expectHidden(await postRoom(iw.pia, (p.alice as { id: string }).id), ctl);
   });
 
-  it("an admin whose check has aged out (8 days) is refused the same way (403 mfa_required), with a member's read of the same room as the control", async () => {
-    await ageMfaCheck(w, iw.pia, "8 days");
-    expectHidden(
-      await header(iw.pia, wimTeam),
-      await posts(iw.alice, wimTeam, { anchor: "latest" }),
-      403,
-    );
+  it("an admin of another org is refused a room of this one, with a member's read of the same room as the control", async () => {
+    expectHidden(await header(iw.pia, navy), await posts(iw.alice, navy, { anchor: "latest" }));
   });
 });
 

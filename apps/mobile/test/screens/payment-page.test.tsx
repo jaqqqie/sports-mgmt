@@ -263,22 +263,6 @@ describe("[R18, 014] its own read, and losing access", () => {
     expect(r.router.lastHref()).toBe("/(tabs)/home");
     expect(r.announcements.join(" ")).toMatch(/no longer/i);
   });
-
-  it("a 403 mfa_required invalidates the MFA status (AdminGate's check)", async () => {
-    const api = feesAdminApi();
-    api.fail(
-      "GET",
-      /\/payments\/[^/]+$/,
-      { status: 403, code: "mfa_required" },
-      Number.POSITIVE_INFINITY,
-    );
-    const r = await renderApp(<Payment />, {
-      api,
-      params: { orgId: PAY.org, seasonId: PAY.season, registrationId: PAY.leo },
-    });
-    await r.settle();
-    expect(r.queryClient.getQueryState(["mfa"])?.isInvalidated ?? true).toBe(true);
-  });
 });
 
 describe("[XI] accessibility", () => {

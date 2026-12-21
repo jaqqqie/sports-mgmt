@@ -25,7 +25,7 @@ import { parseJson } from "../middleware/errors.js";
 import { INVITE_LOOKUP_RULES, rateLimit } from "../middleware/rate-limit.js";
 
 /**
- * contracts/api.md "Admin invite, invitee side". No admin role or MFA is needed: the invitee is not an admin
+ * contracts/api.md "Admin invite, invitee side". No admin role is needed: the invitee is not an admin
  * yet. Token handling is exactly 001's: the raw token lives in the body and in this process only long enough to
  * hash it; the database gets the SHA-256. Nothing here logs a body or a token.
  */

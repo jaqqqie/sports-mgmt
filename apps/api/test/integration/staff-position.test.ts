@@ -10,7 +10,7 @@ import { orgActivitySentence } from "@sm/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { World } from "./_harness.js";
 import {
-  addCoAdminWithMfa,
+  addCoAdmin,
   coachUser,
   conflictBody,
   expectError,
@@ -139,7 +139,7 @@ describe("[FR-022] stale data is refused with who changed it and when (409 edit_
     const { sw, team, luis, kendra, url } = await navy("sp-stale");
     const o = sw.org.orgId;
     const marcus = await w.signIn("sp-marcus");
-    await addCoAdminWithMfa(sw.admin, o, marcus);
+    await addCoAdmin(sw.admin, o, marcus);
     // Marcus demotes Luis first (Luis is now version 2); Dana still holds Luis at version 1
     expect(
       (

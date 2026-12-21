@@ -4,8 +4,8 @@ tags: [teams]
 ---
 # Covers: [US3-1..3] Remove division on 3rd–4th (3 teams) shows "3rd–4th still has 3 teams" with only OK and changes nothing; Edit division changes the range, saves and returns
 #   to the division page showing it; the 6th (no teams) asks "Remove 6th from Fall 2027?", is removed and the app returns to the season page without a second copy of it.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Fall 2027 (harness) has the four HCYFL divisions; 3rd-4th has the teams 3rd-4th Navy, 3rd-4th Gold and 3rd-4th White, the 5th has 5th Navy and 5th Gold, K-2nd and 6th have none.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

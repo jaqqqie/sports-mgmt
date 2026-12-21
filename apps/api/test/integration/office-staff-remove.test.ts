@@ -2,8 +2,7 @@
 /**
  * [US4, FR-011..FR-016, SC-005, Q1, R4, R5, R6] Remove as <role> (POST …/memberships/:membershipId/remove-from-staff, now one role) and Remove from
  * staff (POST …/people/:adultId/remove-from-staff, every non-admin role and assignment in one change), the staff member page's role cards data
- * (memberships[].secondStep, can.removeRole, can.resetSecondStep), 204/409/410, one audit entry and one notice per change, reset of a treasurer's
- * second step, and the race: concurrent removals on one person leave one entry each and never deadlock (pattern: staff-race.test.ts).
+ * (can.removeFromStaff, can.removeRole), 204/409/410, one audit entry and one notice per change, and the race: concurrent removals on one person leave one entry each and never deadlock (pattern: staff-race.test.ts).
  * Tests-first (stage 4): migrations 50-54 and the 007 contract fields do not exist yet. New fields are read from raw bodies (see _office.ts).
  * Contract: specs/007-office-staff/contracts/api.md §1, §2, §3; data-model §3.1, §3.2, §4, §5.
  */
@@ -22,21 +21,17 @@ import {
   K2N,
   memberOf,
   type OfficeWorld,
-  officeUser,
   officeWorld,
 } from "./_office.js";
 import {
-  addCoAdminWithMfa,
+  addCoAdmin,
   assignStaff,
   conflictBody,
   defineTestRole,
-  enrollMfa,
   expectError,
-  gotrueFactorCount,
   orgActivityItems,
   orgAuditCount,
   parsed,
-  passMfaCheck,
   staffPageOf,
   staffWorld,
 } from "./_util.js";
@@ -77,56 +72,39 @@ async function priyaIds(sw: OfficeWorld) {
 }
 
 describe("[FR-011, Q1] the staff member page: role cards data", () => {
-  it("memberships carry secondStep (null for a coach; set_up or not_set_up for registrar and treasurer) and the can flags", async () => {
+  it("memberships carry their role keys and the can flags", async () => {
     const sw = await officeWorld(w, "or-page");
     const o = sw.org.orgId;
     const priya = await memberOf(sw.admin, o, sw.priya.actor.userId);
-    expect(priya.memberships.map((m) => [m.roleKey, m.secondStep]).sort()).toEqual([
-      ["coach", null],
-      ["registrar", "not_set_up"],
-    ]);
-    // [US4-1] two non-admin roles: Remove as on each card; no second step to reset yet
-    expect(priya.can).toEqual({ removeFromStaff: true, removeRole: true, resetSecondStep: false });
+    expect(priya.memberships.map((m) => m.roleKey).sort()).toEqual(["coach", "registrar"]);
+    // [US4-1] two non-admin roles: Remove as on each card
+    expect(priya.can).toEqual({ removeFromStaff: true, removeRole: true });
     const tom = await memberOf(sw.admin, o, sw.tom.actor.userId);
-    expect(tom.memberships.map((m) => [m.roleKey, m.secondStep])).toEqual([
-      ["treasurer", "set_up"],
-    ]);
-    expect(tom.can).toEqual({ removeFromStaff: true, removeRole: false, resetSecondStep: true });
-    // Priya sets up her second step: the card says so and reset becomes available
-    await enrollMfa(sw.priya.actor);
-    const after = await memberOf(sw.admin, o, sw.priya.actor.userId);
-    expect(after.memberships.find((m) => m.roleKey === "registrar")?.secondStep).toBe("set_up");
-    expect(after.can.resetSecondStep).toBe(true);
-    // the admin's own page: never "reset" for yourself
+    expect(tom.memberships.map((m) => m.roleKey)).toEqual(["treasurer"]);
+    expect(tom.can).toEqual({ removeFromStaff: true, removeRole: false });
+    // the admin's own page: nothing to remove
     const me = await memberOf(sw.admin, o, sw.admin.userId);
-    expect(me.can).toEqual({ removeFromStaff: false, removeRole: false, resetSecondStep: false });
+    expect(me.can).toEqual({ removeFromStaff: false, removeRole: false });
     // no contact values, ever
     for (const m of [priya, tom])
       expect(JSON.stringify(m)).not.toMatch(/@invite\.example|@.*example\.test|\+1512555/);
   });
 
-  it("a caller who can read staff but not manage MFA gets secondStep null and no reset; one who cannot manage staff gets no remove flags", async () => {
+  it("a caller who can read staff but not manage it gets no remove flags", async () => {
     const sw = await officeWorld(w, "or-nomfa");
     const o = sw.org.orgId;
     const roleKey = await defineTestRole(w, {
       label: "Staff reader",
       pluralLabel: "Staff readers",
       scope: "org",
-      needsMfa: true,
       permissions: ["season_setup.read", "staff.read"],
     });
     const reader = await w.signIn("or-nomfa-reader", {
       profile: { firstName: "Rae", lastName: "Reader", phone: "+15125550251" },
     });
     await addOfficeRole(sw, reader, roleKey);
-    await enrollMfa(reader);
     const tomSeenByReader = await memberOf(reader, o, sw.tom.actor.userId);
-    expect(tomSeenByReader.memberships.map((m) => m.secondStep)).toEqual([null]);
-    expect(tomSeenByReader.can).toEqual({
-      removeFromStaff: false,
-      removeRole: false,
-      resetSecondStep: false,
-    });
+    expect(tomSeenByReader.can).toEqual({ removeFromStaff: false, removeRole: false });
   });
 });
 
@@ -134,9 +112,7 @@ describe("[US4-3, FR-012, R4] Remove as <role>", () => {
   it("an org-wide role while a coach role remains: 204, one staff.role_removed entry, the coach role and team stay, access to Admin ends at once", async () => {
     const sw = await officeWorld(w, "or-as1");
     const o = sw.org.orgId;
-    const priyaMfa = await enrollMfa(sw.priya.actor);
     const phone2 = await w.secondSession(sw.priya.actor);
-    expect((await passMfaCheck(phone2, priyaMfa)).status).toBe(200);
     expect((await phone2.get(`/v1/admin/orgs/${o}`)).status).toBe(200);
     const before = await orgAuditCount(w, o);
     const res = await sw.admin.post(asRoleUrl(o, sw.priya.registrarMembershipId), {
@@ -252,7 +228,7 @@ describe("[US4-3, FR-012, R4] Remove as <role>", () => {
     const marcus = await w.signIn("or-as4-marcus", {
       profile: { firstName: "Marcus", lastName: "Reyes", phone: "+15125550252" },
     });
-    await addCoAdminWithMfa(sw.admin, o, marcus);
+    await addCoAdmin(sw.admin, o, marcus);
     // Marcus puts Priya on a second team meanwhile: Dana's confirmation named one team
     await assignStaff(
       marcus,
@@ -319,9 +295,7 @@ describe("[US4-4, FR-013, R5] Remove from staff", () => {
   it("ends every non-admin role and the team in one change: 204, ONE entry, ONE activity line, ONE notice; access ends on every session", async () => {
     const sw = await officeWorld(w, "or-fs1");
     const o = sw.org.orgId;
-    const priyaMfa = await enrollMfa(sw.priya.actor);
     const phone2 = await w.secondSession(sw.priya.actor);
-    expect((await passMfaCheck(phone2, priyaMfa)).status).toBe(200);
     const ids = await priyaIds(sw);
     expect(ids.membershipIds).toHaveLength(2);
     const before = await orgAuditCount(w, o);
@@ -380,7 +354,7 @@ describe("[US4-4, FR-013, R5] Remove from staff", () => {
     const marcus = await w.signIn("or-fs2-marcus", {
       profile: { firstName: "Marcus", lastName: "Reyes", phone: "+15125550253" },
     });
-    await addCoAdminWithMfa(sw.admin, o, marcus);
+    await addCoAdmin(sw.admin, o, marcus);
     await addOfficeRole(sw, marcus, "registrar");
     await addCoachRole(sw, marcus, sw.team["6th Navy"] as string, "head");
     const m = await memberOf(sw.admin, o, marcus.userId);
@@ -419,7 +393,7 @@ describe("[US4-4, FR-013, R5] Remove from staff", () => {
     const marcus = await w.signIn("or-fs3-marcus", {
       profile: { firstName: "Marcus", lastName: "Reyes", phone: "+15125550254" },
     });
-    await addCoAdminWithMfa(sw.admin, o, marcus);
+    await addCoAdmin(sw.admin, o, marcus);
     const seen = await priyaIds(sw);
     // changed roles: Marcus makes Priya a treasurer too
     await addOfficeRole({ org: sw.org, admin: marcus }, sw.priya.actor, "treasurer");
@@ -504,7 +478,7 @@ describe("[US4-4, FR-013, R5] Remove from staff", () => {
     );
   });
 
-  it("[FR-004, 002] only an admin with a fresh check; another org's admin and an office role are 404, a stale check 403", async () => {
+  it("[FR-004, 002] only an admin; another org's admin and an office role are 404", async () => {
     const sw = await officeWorld(w, "or-fs5");
     const o = sw.org.orgId;
     const other = await officeWorld(w, "or-fs5-o");
@@ -528,49 +502,7 @@ describe("[US4-4, FR-013, R5] Remove from staff", () => {
       404,
       "not_found",
     );
-    const w2 = await w.secondSession(sw.admin);
-    expectError(await w2.post(fromStaffUrl(o, sw.priya.actor.userId), body), 403, "mfa_required");
     expect((await memberOf(sw.admin, o, sw.priya.actor.userId)).memberships).toHaveLength(2);
-  });
-});
-
-describe("[Q1] reset a treasurer's second step from the staff member page", () => {
-  it("POST …/admins/:membershipId/reset-mfa on Tom's treasurer membership: 204, the factor is gone, the card says not set up, the page no longer offers reset", async () => {
-    const sw = await officeWorld(w, "or-reset");
-    const o = sw.org.orgId;
-    expect(await gotrueFactorCount(w, sw.tom.actor.userId)).toBe(1);
-    const res = await sw.admin.post(`/v1/admin/orgs/${o}/admins/${sw.tom.membershipId}/reset-mfa`);
-    expect(res.status, JSON.stringify(res.body)).toBe(204);
-    expect(await gotrueFactorCount(w, sw.tom.actor.userId)).toBe(0);
-    const m = await memberOf(sw.admin, o, sw.tom.actor.userId);
-    expect(m.memberships[0]?.secondStep).toBe("not_set_up");
-    expect(m.can.resetSecondStep).toBe(false);
-    // his old check no longer opens season setup
-    // 002 signs him out on every phone: the old session is 401, a new session has no check (403)
-    expectError(
-      await sw.tom.actor.get(`/v1/admin/orgs/${o}/seasons/${sw.seasonId}`),
-      401,
-      "unauthenticated",
-    );
-    const tomAgain = await w.secondSession(sw.tom.actor);
-    expectError(
-      await tomAgain.get(`/v1/admin/orgs/${o}/seasons/${sw.seasonId}`),
-      403,
-      "mfa_required",
-    );
-    // an office role cannot reset anyone's
-    const rita = await officeUser(w, sw, "registrar", "or-reset-r", {
-      firstName: "Rita",
-      lastName: "Soto",
-    });
-    await enrollMfa(rita.actor);
-    expectError(
-      await rita.actor.post(
-        `/v1/admin/orgs/${o}/admins/${sw.priya.registrarMembershipId}/reset-mfa`,
-      ),
-      404,
-      "not_found",
-    );
   });
 });
 
@@ -581,7 +513,7 @@ describe("[SC-005, R2] concurrent removals: one entry each, no deadlock", () => 
     const marcus = await w.signIn("or-race-marcus", {
       profile: { firstName: "Marcus", lastName: "Reyes", phone: "+15125550255" },
     });
-    await addCoAdminWithMfa(sw.admin, o, marcus);
+    await addCoAdmin(sw.admin, o, marcus);
     // 4 rounds, inviting admin alternates: invite creation is capped at 20 per actor per day
     for (let round = 0; round < 4; round++) {
       const inv = { org: sw.org, admin: round % 2 === 0 ? sw.admin : marcus };
@@ -623,7 +555,7 @@ describe("[SC-005, R2] concurrent removals: one entry each, no deadlock", () => 
     const marcus = await w.signIn("or-race2-marcus", {
       profile: { firstName: "Marcus", lastName: "Reyes", phone: "+15125550256" },
     });
-    await addCoAdminWithMfa(sw.admin, o, marcus);
+    await addCoAdmin(sw.admin, o, marcus);
     // 4 rounds, inviting admin alternates: invite creation is capped at 20 per actor per day
     for (let round = 0; round < 4; round++) {
       const inv = { org: sw.org, admin: round % 2 === 0 ? sw.admin : marcus };
@@ -673,7 +605,7 @@ describe("[SC-005, R2] concurrent removals: one entry each, no deadlock", () => 
     const marcus = await w.signIn("or-race3-marcus", {
       profile: { firstName: "Marcus", lastName: "Reyes", phone: "+15125550257" },
     });
-    await addCoAdminWithMfa(sw.admin, o, marcus);
+    await addCoAdmin(sw.admin, o, marcus);
     const [a, b] = await Promise.all([
       sw.admin.post(asRoleUrl(o, sw.tom.membershipId), { expectedAssignmentIds: [] }),
       marcus.post(asRoleUrl(o, sw.tom.membershipId), { expectedAssignmentIds: [] }),
@@ -734,15 +666,15 @@ describe("[T057, FR-014] an assignment in an archived season is not in the page'
 });
 
 describe("[T060, FR-014] who changed it comes only from staff changes", () => {
-  it("an MFA event after the page loaded does not become changedBy: it names the admin who changed the roles", async () => {
+  it("an old second-step entry newer than the page does not become changedBy: it names the admin who changed the roles", async () => {
     const sw = await officeWorld(w, "or-who");
     const o = sw.org.orgId;
     const marcus = await w.signIn("or-who-marcus", {
       profile: { firstName: "Marcus", lastName: "Reyes", phone: "+15125550258" },
     });
-    await addCoAdminWithMfa(sw.admin, o, marcus);
+    await addCoAdmin(sw.admin, o, marcus);
     const seen = await priyaIds(sw);
-    // Marcus changes Priya's teams; later she sets up her second step and Dana resets it (newer entries about Priya)
+    // Marcus changes Priya's teams; later an old-style second-step entry about her is the newest (026: no command writes one now)
     await assignStaff(
       marcus,
       o,
@@ -751,14 +683,10 @@ describe("[T060, FR-014] who changed it comes only from staff changes", () => {
       sw.priya.actor.userId,
       "assistant",
     );
-    await enrollMfa(sw.priya.actor);
-    expect(
-      (
-        await sw.admin.post(
-          `/v1/admin/orgs/${o}/admins/${sw.priya.registrarMembershipId}/reset-mfa`,
-        )
-      ).status,
-    ).toBe(204);
+    await w.sql(
+      "insert into audit.entry (actor_kind, actor_adult_id, actor_display_name, action, subject_adult_id, organization_ids, after) values ('adult', $1::uuid, 'Dana Admin', 'admin.mfa_reset', $2::uuid, array[$3::uuid], '{\"method\": \"co_admin\"}'::jsonb)",
+      [sw.admin.userId, sw.priya.actor.userId, o],
+    );
     const stale = await sw.admin.post(fromStaffUrl(o, sw.priya.actor.userId), {
       expectedMembershipIds: seen.membershipIds,
       expectedAssignmentIds: seen.assignmentIds,
@@ -777,17 +705,23 @@ describe("[T060, FR-014] who changed it comes only from staff changes", () => {
   });
 });
 
-describe("[T059, FR-016] a second step reset from another club is masked in this club's activity", () => {
-  it("Dana of Mustangs resets Tom: Chargers shows 'An admin of another organization', Mustangs shows her name", async () => {
+describe("[T059, FR-016] an old second-step reset from another club is masked in this club's activity", () => {
+  it("an entry by Dana of Mustangs about Tom: Chargers shows 'An admin of another organization', Mustangs shows her name", async () => {
     const chargers = await officeWorld(w, "or-xorg-a");
     const mustangs = await staffWorld(w, "or-xorg-b");
-    expect(await gotrueFactorCount(w, chargers.tom.actor.userId)).toBe(1);
-    // Tom is treasurer of both clubs: one factor serves both (002's model)
-    const tomThere = await addOfficeRole(mustangs, chargers.tom.actor, "treasurer");
-    const res = await mustangs.admin.post(
-      `/v1/admin/orgs/${mustangs.org.orgId}/admins/${tomThere.membershipId}/reset-mfa`,
+    // Tom is treasurer of both clubs
+    await addOfficeRole(mustangs, chargers.tom.actor, "treasurer");
+    // 026: no command writes the entry any more; it is written the way the old command did, once, for the history
+    await w.sql(
+      "insert into audit.entry (actor_kind, actor_adult_id, actor_display_name, action, subject_adult_id, organization_ids, after) values ('adult', $1::uuid, $2, 'admin.mfa_reset', $3::uuid, array[$4::uuid, $5::uuid], '{\"method\": \"co_admin\"}'::jsonb)",
+      [
+        mustangs.admin.userId,
+        `${mustangs.admin.firstName} ${mustangs.admin.lastName}`,
+        chargers.tom.actor.userId,
+        chargers.org.orgId,
+        mustangs.org.orgId,
+      ],
     );
-    expect(res.status, JSON.stringify(res.body)).toBe(204);
 
     const here = (await orgActivityItems(chargers.admin, chargers.org.orgId)).find(
       (i) => i.action === "admin.mfa_reset",

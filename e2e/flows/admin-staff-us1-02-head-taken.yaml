@@ -6,7 +6,7 @@ tags: [staff]
 # Covers: [US1-3] Add a coach, Invite a new coach on a team page opens step 2 with the team already chosen and no step 1 or season choice; [US1-4] on 3rd–4th Navy (Luis Ortega is head) Head coach can't be
 #   chosen and the form says "Luis Ortega is head coach"; on 3rd–4th White Hal invites Ashley as head coach, copies the link, Ashley accepts (harness), the harness plants Ray Dawson as head of 3rd–4th White (the API refuses it while the invite holds the slot),
 #   and the confirmation says "Ray Dawson is now head coach of 3rd–4th White." with Confirm as assistant [FR-014]; the team page then lists Ashley as assistant.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin and has no second step yet. Fall 2027 (harness) has the four HCYFL
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin. Fall 2027 (harness) has the four HCYFL
 # divisions and the teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Luis Ortega is head coach of 3rd-4th Navy and Ray Dawson head coach of 3rd-4th Gold (active coaches).
 # Ashley (EMAIL2, Ashley Moore) is an adult with a profile and no role.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -21,7 +21,7 @@ tags: [staff]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

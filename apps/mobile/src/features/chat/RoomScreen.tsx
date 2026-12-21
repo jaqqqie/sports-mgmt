@@ -21,7 +21,6 @@ import { ConfirmDialog, makeStyles, SystemFontAbove, Text } from "@/ui";
 import { ROW_MAX_FONT_SCALE } from "@/ui/Row";
 import { MaxFontScaleContext } from "@/ui/Text";
 import { AdminBanner } from "./AdminBanner";
-import { ChatMfaNeeded } from "./ChatMfaNeeded";
 import { Composer, type OutgoingPost } from "./Composer";
 import { type ChatPeopleData, chatApi } from "./chatApi";
 import { chatErrorMessage, isArchivedRefusal } from "./errors";
@@ -69,8 +68,7 @@ const findPerson = (people: ChatPeopleData | undefined, adultId: string) =>
  *
  * Focus on open: the admin banner (admin stack, an admin reading a room they're not in), else the post opened at (`at`), else the first
  * unread post (under "New messages"), else the newest post; never the keyboard. Lost access (a 404 from the header, the posts or the changes)
- * announces the sentence and leaves for the stack's root, once. The second-step screen replaces the room while the header or the posts
- * answer 403 `mfa_required`; the header is read again when the screen is focused again.
+ * announces the sentence and leaves for the stack's root, once. The header is read again when the screen is focused again.
  */
 /** The text size above which the room uses the platform font (023). */
 export const CHAT_SYSTEM_FONT_ABOVE = 1.5;
@@ -89,7 +87,7 @@ export function RoomScreen({
   const qc = useQueryClient();
   const adultId = useAdultId();
   const [viewerId] = useState(() => randomUUID());
-  const { query: headerQuery, header, notFound, mfaNeeded } = useRoomHeader(teamId);
+  const { query: headerQuery, header, notFound } = useRoomHeader(teamId);
 
   const lost = useRef(false);
   const goLost = useCallback(() => {
@@ -101,11 +99,9 @@ export function RoomScreen({
     if (notFound) goLost();
   }, [notFound, goLost]);
 
-  const [postsMfa, setPostsMfa] = useState(false);
-  const needsCheck = mfaNeeded || postsMfa;
   // The header of an earlier visit is still cached on a reopen; its first-unread mark is old (posts came in while the list was showing), so
   // the posts, and the "New messages" divider that comes from the mark, wait for the header read made on this open.
-  const ready = header !== undefined && headerQuery.isFetchedAfterMount && !mfaNeeded;
+  const ready = header !== undefined && headerQuery.isFetchedAfterMount;
   const people = usePeople(teamId, ready);
 
   /* ---- read marks ---- */
@@ -168,12 +164,11 @@ export function RoomScreen({
   /* ---- posts ---- */
   const posts = useRoomPosts({
     teamId,
-    ready: ready && !postsMfa,
+    ready,
     at,
     firstUnread: header?.firstUnread ?? null,
     viewerId,
     onNotFound: goLost,
-    onMfa: () => setPostsMfa(true),
     onNewPosts: (added) => {
       setTyping((m) => {
         const next = new Map(m);
@@ -188,21 +183,15 @@ export function RoomScreen({
   const live = useChatLive({
     teamId,
     viewerId,
-    enabled: ready && !needsCheck,
+    enabled: ready,
     onChanged: posts.refreshChanges,
     onDenied: () => void refetchHeader(),
     onTyping,
   });
 
   // Read again on focus. The callback must stay the same function: `useFocusEffect` runs it again whenever its identity changes.
-  const stale = useRef({ postsMfa, retry: posts.retry });
-  stale.current = { postsMfa, retry: posts.retry };
   const refresh = useCallback(() => {
     void refetchHeader();
-    if (stale.current.postsMfa) {
-      setPostsMfa(false);
-      stale.current.retry();
-    }
   }, [refetchHeader]);
   useRefreshOnFocus(refresh);
 
@@ -345,8 +334,7 @@ export function RoomScreen({
     } else if (isApiError(e, "not_found")) {
       void refetchHeaderNow();
       void posts.refreshChanges();
-    } else if (isApiError(e, "mfa_required")) setPostsMfa(true);
-    else setRoomError(chatErrorMessage(e));
+    } else setRoomError(chatErrorMessage(e));
   };
 
   /* ---- sending ---- */
@@ -368,10 +356,6 @@ export function RoomScreen({
     } catch (e) {
       if (isApiError(e, "not_found")) {
         goLost();
-        return;
-      }
-      if (isApiError(e, "mfa_required")) {
-        setPostsMfa(true);
         return;
       }
       const transient =
@@ -508,15 +492,6 @@ export function RoomScreen({
     const p = findPerson(people.data, id);
     return p ? [p.name] : [];
   });
-
-  if (needsCheck) {
-    return (
-      <View style={styles.root} testID="chat-room">
-        <Stack.Screen options={{ title: "" }} />
-        <ChatMfaNeeded />
-      </View>
-    );
-  }
 
   const meName = adultId ? (findPerson(people.data, adultId)?.name ?? "You") : "You";
   const pendingViews: PostView[] = pending

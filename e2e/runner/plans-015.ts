@@ -4,7 +4,7 @@
  *  - `home-015-01-event-back` seeds two of Leo's events today (soon(), plans-011.ts); the other Home flows use 011's guardian seed (`sched-011-us5-guardian`: Fall 2027 starts tomorrow, Navy events at day+2 (cancelled for lightning), day+3 and day+4 (a game moved to 9:00 AM)), so
  *    no event falls today and the banner shows "Nothing on today" with the next event as its card; the bell flow uses 011's urgent-notice seed (Priya's pinned cancel notice).
  *  - `manage-015-01-coach-team` uses 011's head-coach seed (Luis on the phone, Navy practices and a game).
- *  - `manage-015-02-coach-admin-check` uses 006's staff page seed and puts Marcus on the phone as EMAIL (he is a co-admin with no second step yet, and head coach of 6th Navy).
+ *  - `manage-015-02-coach-admin-check` uses 006's staff page seed and puts Marcus on the phone as EMAIL (he is a co-admin and head coach of 6th Navy).
  * The flows carry no harness-check markers, so no plan has `checks` (validate counts them). Written and validated statically; NOT run (release blocker: phone runs).
  */
 import type { Persona } from "./harness.ts";

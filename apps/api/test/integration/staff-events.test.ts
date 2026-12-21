@@ -6,7 +6,7 @@
  * coach concerned is told, not the admins; that is staff-notices.test.ts). Role definitions are audited with the
  * operator as actor and appear in no org's activity. Tests-first: migrations 36-46 and routes/staff.ts do not exist yet.
  *
- * Scene per event: a MFA-checked org with admins `a` (the actor) and `b` (the reader; the activity is read as `b` so the
+ * Scene per event: an org with admins `a` (the actor) and `b` (the reader; the activity is read as `b` so the
  * actor's full name appears, as `a` it reads "You"), both with a push-registered phone and the admin-notices consent.
  */
 import { orgActivitySentence } from "@sm/domain";
@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
   acceptAs,
-  addCoAdminWithMfa,
+  addCoAdmin,
   assignStaff,
   coachUser,
   defineTestRole,
@@ -51,7 +51,7 @@ interface Scene {
 async function scene(tag: string): Promise<Scene> {
   const sw = await staffWorld(w, `ev6-${tag}`);
   const b = await w.signIn(`ev6-b-${tag}`);
-  await addCoAdminWithMfa(sw.admin, sw.org.orgId, b);
+  await addCoAdmin(sw.admin, sw.org.orgId, b);
   await registerAdminPhone(sw.admin);
   await registerAdminPhone(b);
   return { orgId: sw.org.orgId, seasonId: sw.seasonId, team: sw.team, a: sw.admin, b, sw };

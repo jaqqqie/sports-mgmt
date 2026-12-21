@@ -4,8 +4,8 @@ tags: [seasons]
 ---
 # Covers: [US1-7] and the edge case "two seasons at once": the card lists current seasons first, then upcoming, then ended, newest
 #   start first within each group, and each status is text.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Seeded relative to the org's today, created out of order: Winter 2026 Flag (ended), Fall Tackle (current, started 20 days ago),
 # Spring Flag (upcoming), Fall Cheer (current, started 10 days ago).
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -20,7 +20,7 @@ tags: [seasons]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
     visible:
       id: org-name-heading

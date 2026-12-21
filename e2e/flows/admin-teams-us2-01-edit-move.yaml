@@ -5,8 +5,8 @@ tags: [teams]
 # Covers: [US2-1..3] tapping a team opens the team page (006) and its Edit team opens the form with its name and the Division choice (the season's divisions, the current one selected); renaming 3rd–4th White to
 #   5th White and moving it to the 5th saves and returns to the team page, then Back to the division page it came from, which no longer lists it; the 5th lists it;
 #   the season page counts follow; one Activity line names the rename and the move.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness, second step set up) is its first admin; Hal
-# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed) and has no second step yet.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
+# (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
 # Fall 2027 (harness) has the four HCYFL divisions; 3rd-4th has the teams 3rd-4th Navy, 3rd-4th Gold and 3rd-4th White, the 5th has 5th Navy and 5th Gold, K-2nd and 6th have none.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

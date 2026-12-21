@@ -7,7 +7,7 @@ tags: [coach, notices]
 #   and makes her head coach of 3rd–4th Navy (swapping Luis Ortega to assistant); her Activity shows "Ida Admin added you as head coach of 5th Navy (Fall 2027)." and "You're now head coach of 3rd–4th Navy (Fall 2027).";
 #   Open on the first goes to the coach team page. Push delivery is not asserted here: the body and consent rules are proven by `staff-notices.test.ts` with the fake sender. UNVERIFIED until a run: whether the e2e
 #   build counts push as available (the ask only shows then) and when the Teams tab appears (the flow relaunches the app so `me` reloads).
-# RUNNER: seed: league HCYFL, org Chargers; Ida (Ida Admin, harness, second step set up) is its first admin and Hal (Hal Admin) a co-admin. Fall 2027 (harness) has the four HCYFL divisions and the teams K-2nd Navy and Gold,
+# RUNNER: seed: league HCYFL, org Chargers; Ida (Ida Admin, harness) is its first admin and Hal (Hal Admin) a co-admin. Fall 2027 (harness) has the four HCYFL divisions and the teams K-2nd Navy and Gold,
 # 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Luis Ortega is head coach of 3rd-4th Navy. Ashley (EMAIL, Ashley Moore, an adult with a profile and no role) has a pending invite from Ida to be an assistant
 # on 3rd-4th Navy; INVITE_URL is its link.
 # RUNNER: session link for $EMAIL -> SESSION_LINK

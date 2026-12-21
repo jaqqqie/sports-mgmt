@@ -7,7 +7,7 @@ tags: [fees]
 #   confirmation) returns it to Unpaid and the history says "Undone by Dana Admin"; the Paid filter lists the card-paid child. [SC-005] counted on screen: from the season page, Who has paid is ONE tap, then the
 #   cash mark is FOUR more (the row, Mark as paid, Cash, Mark paid; the sheet has no default method, Mark paid stays off until one is
 #   picked), five taps in all.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; Dana (EMAIL, Dana Admin) co-admin with no second step yet. "Fall 2027" (four grade divisions) with a $150 fee and the org connected to the
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) first admin; Dana (EMAIL, Dana Admin) co-admin. "Fall 2027" (four grade divisions) with a $150 fee and the org connected to the
 #   fake Stripe. Priya Ortega (harness) registered Leo (LEO_REG) and Sofia (SOFIA_REG), both Unpaid; Rosa Castillo (harness) registered Mia (MIA_REG) and paid by card through the fake sheet's path (3 registrations, 1 paid).
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

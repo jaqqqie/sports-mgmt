@@ -28,7 +28,7 @@ import {
   teamAudit,
   versionOf,
 } from "./_roster-util.js";
-import { addCoAdminWithMfa, expectError } from "./_util.js";
+import { addCoAdmin, expectError } from "./_util.js";
 import { createWorld } from "./setup.js";
 
 let w: World;
@@ -44,7 +44,7 @@ afterAll(async () => {
 async function twoAdmins(tag: string) {
   const rw = await rosterWorld(w, tag);
   const second = await w.signIn(`${tag}-second`);
-  await addCoAdminWithMfa(rw.admin, rw.org.orgId, second);
+  await addCoAdmin(rw.admin, rw.org.orgId, second);
   const guardian = await w.signIn(`${tag}-guardian`);
   return { rw, a: rw.admin, b: second, guardian, o: rw.org.orgId, s: rw.seasonId };
 }

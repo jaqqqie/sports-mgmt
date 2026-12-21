@@ -51,11 +51,7 @@ To try an invite yourself, invite one of these emails (or a new one) from the ap
 2. Enter one of the emails above. The sign-in code arrives in Mailpit: <http://127.0.0.1:54324>.
 3. Wait about a minute after the seed before the first sign-in: the seed's own session links put a 60 s limit on
    code requests for those addresses.
-4. **Admins (Dana, Marcus) need a second step.** The software passkey exists only in the e2e build, so the seed enrols
-   each admin's **authenticator app (TOTP)** instead, through the API, and prints the setup keys. Add a key to an
-   authenticator app (or an iOS Passwords verification code: "Set up code" then "Enter setup key"), or run
-   `seed:demo --codes` for the current 6-digit code. The app then asks for that code after the email code. The keys
-   are also saved in `.e2e/demo-totp.json` (git-ignored). Coaches and parents need only the email code.
+4. Everyone, admins included, needs only the email code (no second sign-in step since 026).
 
 ## Fees in the dev app
 

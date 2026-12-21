@@ -1,10 +1,9 @@
 /**
  * The operator commands (FR-003, FR-004, FR-017; quickstart §4). Each calls exactly one `ops.*` function
- * (plus the Auth Admin API for gotrue factor deletes) and returns the lines to print: one fact per line.
+ * and returns the lines to print: one fact per line.
  * Nothing here prints a secret; the only token that ever appears is the invite link `admin:invite` creates.
  */
 import { buildAdminInviteUrl } from "@sm/contracts";
-import type { AuthAdmin } from "../admin/auth-admin.js";
 import type { Sql } from "../db/pool.js";
 import { hashToken, newInviteToken } from "../db/queries/invites.js";
 import { type OperatorConfig, requireLinks } from "./config.js";
@@ -20,8 +19,6 @@ export class CommandError extends Error {
 export interface Deps {
   sql: Sql;
   config: OperatorConfig;
-  /** Created lazily: only `mfa:reset` needs the service key. */
-  authAdmin: () => AuthAdmin;
   now: () => Date;
 }
 
@@ -220,14 +217,10 @@ export const COMMANDS: Record<string, Command> = {
           name: string;
           status: string;
           since: Date | null;
-          mfa: string | null;
         }[]
       >`select * from ops.org_overview(${org}::uuid)`;
       if (rows.length === 0) return ["Nothing on file for that organization."];
-      return rows.map(
-        (r) =>
-          `${r.kind}  ${r.id}  ${r.name}  ${r.status}  since ${when(r.since)}  second step: ${cell(r.mfa)}`,
-      );
+      return rows.map((r) => `${r.kind}  ${r.id}  ${r.name}  ${r.status}  since ${when(r.since)}`);
     },
   },
   "admin:invite": {
@@ -313,7 +306,7 @@ export const COMMANDS: Record<string, Command> = {
       const known = leagues.find((l) => l.league_id === league);
       if (known === undefined) throw new CommandError("Not found.");
       const rows = await sql<
-        { kind: string; id: string; name: string; at: Date | null; mfa: string | null }[]
+        { kind: string; id: string; name: string; at: Date | null }[]
       >`select * from ops.league_overview(${league}::uuid)`;
       const of = (kind: string) => rows.filter((r) => r.kind === kind);
       const admins = of("admin");
@@ -323,9 +316,7 @@ export const COMMANDS: Record<string, Command> = {
         `league ${league}  ${known.league_name}`,
         ...(admins.length === 0
           ? ["No league admins."]
-          : admins.map(
-              (r) => `admin  ${r.id}  ${r.name}  since ${when(r.at)}  second step: ${cell(r.mfa)}`,
-            )),
+          : admins.map((r) => `admin  ${r.id}  ${r.name}  since ${when(r.at)}`)),
         ...(invites.length === 0
           ? ["No open invites."]
           : invites.map((r) => `invite  ${r.id}  ${r.name}  expires ${when(r.at)}`)),
@@ -360,33 +351,6 @@ export const COMMANDS: Record<string, Command> = {
         select * from ops.find_adult(${email}::text)`;
       if (rows.length === 0) throw new CommandError("No adult has that exact address.");
       return rows.map((r) => `adult ${r.adult_id}  ${r.first_name} ${r.last_name}`);
-    },
-  },
-  "mfa:reset": {
-    usage: "mfa:reset --adult <id> --identity-checked",
-    options: { adult: "string", "identity-checked": "boolean" },
-    async run(a, { sql, authAdmin }) {
-      identityChecked(a);
-      const adult = uuid(a, "adult");
-      const rows = await sql<{ id: string }[]>`select ops.reset_mfa(${adult}::uuid) as id`;
-      const factors = rows.map((r) => r.id);
-      if (factors.length === 0) throw new CommandError("That adult has no second step to reset.");
-      const lines = [`adult ${adult} second step removed`];
-      let failed = 0;
-      for (const f of factors) {
-        try {
-          await authAdmin().deleteFactor(adult, f);
-          lines.push(`factor ${f} deleted`);
-        } catch {
-          failed++;
-          lines.push(`factor ${f} could NOT be deleted from the sign-in service`);
-        }
-      }
-      if (failed > 0)
-        throw new CommandError(
-          `${lines.join("\n")}\nThe reset is recorded; delete the remaining factor(s) in the Auth dashboard, then ask the person to sign in again.`,
-        );
-      return lines;
     },
   },
   "admin:remove": {

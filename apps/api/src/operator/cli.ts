@@ -4,19 +4,17 @@
  * Environment (secrets only from here, never printed):
  *   OPERATOR_DATABASE_URL   connection string for the `sm_operator` login role (never the API's role)
  *   LINKS_HOST, APP_SCHEME, LINKS_FORM   how the first-admin invite link is built (admin:invite)
- *   SUPABASE_URL, SUPABASE_SECRET_KEY    Auth Admin API, used only by mfa:reset to delete the gotrue factor
  *
  * Commands: league:create, league:rename, org:create, org:rename, org:join-league,
  * org:leave-league, org:move-league, orgs:list, org:show, admin:invite,
- * admin:revoke-invite, league:invite-admin, league:show, league:revoke-invite, adult:find, mfa:reset, admin:remove, admin:restore. Run with no command for usage.
- * mfa:reset, admin:remove and admin:restore need --identity-checked (FR-004).
+ * admin:revoke-invite, league:invite-admin, league:show, league:revoke-invite, adult:find, admin:remove, admin:restore. Run with no command for usage.
+ * admin:remove and admin:restore need --identity-checked (FR-004).
  * Output is plain, one fact per line. Exit code 0 on success, 1 on a refusal or failure.
  */
 import { parseArgs } from "node:util";
 import postgres from "postgres";
-import { createAuthAdmin } from "../admin/auth-admin.js";
 import { type Args, COMMANDS, CommandError } from "./commands.js";
-import { loadAuthAdminConfig, loadOperatorConfig, OperatorConfigError } from "./config.js";
+import { loadOperatorConfig, OperatorConfigError } from "./config.js";
 
 /** Fixed, plain wording per SM code: never the database's own message. */
 const SM_TEXT: Record<string, string> = {
@@ -86,10 +84,6 @@ async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<number> {
       sql,
       config,
       now: () => new Date(),
-      authAdmin: () => {
-        const c = loadAuthAdminConfig(env);
-        return createAuthAdmin({ supabaseUrl: c.supabaseUrl, secretKey: c.secretKey });
-      },
     });
     for (const l of lines) console.log(l);
     return 0;

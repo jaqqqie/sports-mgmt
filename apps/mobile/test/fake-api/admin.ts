@@ -1,7 +1,7 @@
 /**
  * /v1/admin-invites* (invitee side) and /v1/admin/* (admin side) handlers for the fake API (contracts/api.md, 002).
- * The world part is `world.admin` (see `AdminWorld`); the fake does not model the MFA gate itself: a test
- * makes a route answer 403 `mfa_required` through `api.fail(...)`.
+ * The world part is `world.admin` (see `AdminWorld`); a test
+ * makes a route fail through `api.fail(...)`.
  */
 import type {
   AdminInviteAcceptResponse,
@@ -27,10 +27,7 @@ const MAX = 10;
 const FAKE_TEAM_ID = "7e000000-0000-4000-8000-000000000001";
 
 /** 006: an org's staff as the Staff page lists them (`fake-api/staff.ts`). */
-export type StaffWorldMembership = StaffPerson["memberships"][number] & {
-  /** 007: shown on the staff member page only to a caller who holds `admin_mfa.manage` (default null). */
-  secondStep?: "set_up" | "not_set_up" | null;
-};
+export type StaffWorldMembership = StaffPerson["memberships"][number] & {};
 export type StaffWorldPerson = Omit<StaffPerson, "memberships"> & {
   memberships: StaffWorldMembership[];
 };
@@ -131,7 +128,7 @@ export function installAdmin(t: RouteTable): void {
     // A "valid" lookup may omit `role` and `team` (002's shape): the invite is then an admin invite with no team.
     if (found?.state === "valid") {
       const defaults = {
-        role: { key: "org_admin", label: "Admin", needsMfa: true, isAdmin: true },
+        role: { key: "org_admin", label: "Admin", isAdmin: true },
         team: null,
       };
       const merged = Object.assign(defaults, found);
@@ -371,7 +368,6 @@ export function installAdmin(t: RouteTable): void {
       ...row,
       can: {
         remove: !row.isMe,
-        resetSecondStep: !row.isMe && row.secondStep === "set_up",
         leave: row.isMe && org.admins.length > 1,
       },
     });
@@ -384,30 +380,6 @@ export function installAdmin(t: RouteTable): void {
     if (row.isMe) return fail(409, "not_eligible_target");
     if (org.admins.length <= 1) return fail(409, "last_admin");
     replaceOrg(world, { ...org, admins: org.admins.filter((a) => a !== row) });
-    return noContent();
-  });
-
-  t.route("POST", "/v1/admin/orgs/:orgId/admins/:membershipId/reset-mfa", ({ world, params }) => {
-    const w = adminWorld(world);
-    const org = w.orgs.find((o) => o.id === params.orgId);
-    if (!org) return fail(404, "not_found");
-    const row = org.admins.find((a) => a.membershipId === params.membershipId);
-    if (row) {
-      replaceOrg(world, {
-        ...org,
-        admins: org.admins.map((a) =>
-          a === row ? { ...a, secondStep: "not_set_up" as const } : a,
-        ),
-      });
-      return noContent();
-    }
-    // 007: any membership of the org whose role needs the second step (a registrar's or treasurer's).
-    const held = w.staff?.[org.id]?.people
-      .flatMap((p) => p.memberships)
-      .find((m) => m.membershipId === params.membershipId);
-    const needsStep = world.roles?.find(({ key }) => key === held?.roleKey)?.needsMfa === true;
-    if (!held || !needsStep) return fail(404, "not_found");
-    held.secondStep = "not_set_up";
     return noContent();
   });
 

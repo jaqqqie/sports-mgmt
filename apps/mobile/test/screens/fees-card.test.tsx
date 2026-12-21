@@ -193,14 +193,6 @@ describe("[US1-AS19, AS21] who sees the card, and what it offers", () => {
     expect(r.queryByTestId("fees-amount")).not.toBeNull();
     expect(r.queryByTestId("fees-set")).toBeNull();
   });
-
-  it("[AS21] a 403 mfa_required on the fees read: the MFA status is invalidated so the gate reappears (as other admin pages)", async () => {
-    const api = feesAdminApi();
-    api.fail("GET", /\/fees$/, { status: 403, code: "mfa_required" }, Number.POSITIVE_INFINITY);
-    const r = await renderApp(<Page />, { api, params: { orgId: PAY.org, seasonId: PAY.season } });
-    await r.settle();
-    expect(r.queryClient.getQueryState(["mfa"])?.isInvalidated ?? true).toBe(true);
-  });
 });
 
 describe("[R18, 014] its own read", () => {

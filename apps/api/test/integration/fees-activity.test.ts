@@ -21,7 +21,7 @@ import {
 } from "./_fees-util.js";
 import { addOfficeRole } from "./_office.js";
 import { registerOk } from "./_registration-util.js";
-import { defineTestRole, enrollMfa, orgActivityItems, parsed } from "./_util.js";
+import { defineTestRole, orgActivityItems, parsed } from "./_util.js";
 
 let w: FeesWorld;
 beforeAll(async () => {
@@ -129,14 +129,12 @@ describe("[FR-012, R13] who sees them", () => {
       const key = await defineTestRole(w, {
         scope: "org",
         invitable: true,
-        needsMfa: true,
         label,
         pluralLabel: `${label}s`,
         permissions,
       });
       const a = await w.signIn(`${tag}-${label.toLowerCase()}`);
       await addOfficeRole(sw, a, key);
-      await enrollMfa(a);
       return a;
     };
     const auditor = await mk("Auditor", ["activity.read", "season_setup.read"]);

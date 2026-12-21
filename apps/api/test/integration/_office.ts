@@ -11,9 +11,7 @@ import { expect } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
   acceptAs,
-  enrollMfa,
   inviteCoach,
-  type MfaSetup,
   type OrgRef,
   parsed,
   type StaffWorld,
@@ -24,9 +22,9 @@ import {
 
 /** data-model §2, verbatim. */
 export const REGISTRAR_DESCRIPTION =
-  "Sees seasons, divisions and teams. Registrations and eligibility documents come later. Needs the Face ID step.";
+  "Sees seasons, divisions and teams. Registrations and eligibility documents come later.";
 export const TREASURER_DESCRIPTION =
-  "Sees seasons, divisions and teams. Payments and reports come later. Needs the Face ID step.";
+  "Sees seasons, divisions and teams. Payments and reports come later.";
 
 /** The 007 fields of a staff member page (contracts/api.md §1). */
 export interface OfficeMember {
@@ -38,10 +36,9 @@ export interface OfficeMember {
     membershipId: string;
     roleKey: string;
     since: string;
-    secondStep: "set_up" | "not_set_up" | null;
   }[];
   seasons: { season: { id: string }; assignments: { assignmentId: string; teamName: string }[] }[];
-  can: { removeFromStaff: boolean; removeRole: boolean; resetSecondStep: boolean };
+  can: { removeFromStaff: boolean; removeRole: boolean };
 }
 
 /** GET …/people/:adultId as `reader`, raw (asserts 200). The ordinary schema check still has to pass. */
@@ -133,15 +130,15 @@ export async function officeUser(
 }
 
 export interface OfficeWorld extends StaffWorld {
-  /** Priya Natarajan: registrar, and assistant on K–2nd Navy. No second step set up. */
+  /** Priya Natarajan: registrar, and assistant on K–2nd Navy. */
   priya: {
     actor: Actor;
     registrarMembershipId: string;
     coachMembershipId: string;
     assignmentId: string;
   };
-  /** Tom Becker: treasurer. Second step set up (a passkey, check passed). */
-  tom: { actor: Actor; membershipId: string; mfa: MfaSetup };
+  /** Tom Becker: treasurer. */
+  tom: { actor: Actor; membershipId: string };
   /** Jordan Ellis: a pending registrar invite (no account). */
   jordan: { inviteId: string; actor: Actor };
 }
@@ -166,7 +163,6 @@ export async function officeWorld(w: World, tag: string): Promise<OfficeWorld> {
     profile: { firstName: "Tom", lastName: "Becker", phone: "+15125550232" },
   });
   const treasurer = await addOfficeRole(sw, tomActor, "treasurer");
-  const tomMfa = await enrollMfa(tomActor);
   const jordanActor = await w.signIn(`${tag}-jordan`, {
     profile: { firstName: "Jordan", lastName: "Ellis", phone: "+15125550233" },
   });
@@ -179,7 +175,7 @@ export async function officeWorld(w: World, tag: string): Promise<OfficeWorld> {
       coachMembershipId: (coachM as { membershipId: string }).membershipId,
       assignmentId: (assignment as { assignmentId: string }).assignmentId,
     },
-    tom: { actor: tomActor, membershipId: treasurer.membershipId, mfa: tomMfa },
+    tom: { actor: tomActor, membershipId: treasurer.membershipId },
     jordan: { inviteId: jordanInvite.inviteId, actor: jordanActor },
   };
 }

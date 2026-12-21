@@ -6,7 +6,6 @@
  * 008b adds the League section and the one-page rule over leagues and orgs together (admin-league-root.test.tsx).
  */
 import { describe, expect, it } from "@jest/globals";
-import { queryKeys } from "@/api/keys";
 import AdminRoot from "@/app/(tabs)/admin/orgs";
 import { allText, itIsAccessible, newApi, press, textOf } from "../_support";
 import { AID, adminWorld, chargers, colts, pressRow } from "../admin-fixtures";
@@ -56,16 +55,6 @@ describe("states", () => {
   it("an adult with no orgs left sees a short explanation, not a blank page", async () => {
     const r = await open(newApi(adminWorld([])));
     expect(allText(r)).toMatch(/not an admin of any organization/i);
-  });
-
-  it("a 403 mfa_required invalidates the MFA status", async () => {
-    const a = one();
-    a.fail("GET", "/v1/admin/orgs", { status: 403, code: "mfa_required" }, Infinity);
-    const r = await renderApp(<AdminRoot />, { api: a });
-    r.queryClient.setQueryData(queryKeys.mfa, { adminOrgCount: 1, adminLeagueCount: 0 });
-    await r.queryClient.refetchQueries({ queryKey: queryKeys.adminOrgs });
-    await r.settle();
-    expect(r.queryClient.getQueryState(queryKeys.mfa)?.isInvalidated).toBe(true);
   });
 
   it("offline: banner with Retry", async () => {

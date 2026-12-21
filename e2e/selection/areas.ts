@@ -10,7 +10,7 @@
  *   3. shared         code every screen leans on: any change runs every flow on iPhone 15
  *   4. navigation     the per-tab `_layout.tsx` files
  *   5. 004-012 areas  nested paths first (they sit inside the admin and kids route trees)
- *   6. 001-002 areas  admin-mfa, admin, notices, guardians, guardian-invites, kids, auth
+ *   6. 001-002 areas  admin, notices, guardians, guardian-invites, kids, auth
  * Flow files (`e2e/flows/**`) are `none` here: `select.ts` selects a changed flow, and the flows that
  * `runFlow` a changed `_lib` file, by name, so they need no area.
  */
@@ -22,7 +22,6 @@ export const AREAS = [
   "guardian-invites",
   "guardians",
   "admin",
-  "admin-mfa",
   "notices",
   "navigation",
   "a11y",
@@ -59,7 +58,6 @@ export const INTEG_CORE: string[] = [
   "league-isolation",
   "coach-isolation",
   "access-after-removal",
-  "sc005-admin-gate",
   "role-as-data",
 ];
 
@@ -194,10 +192,10 @@ export const RULES: Rule[] = [
   ),
   ...rules(
     "shared",
-    "database config and seeds; migrations 01, 02, 06-10 (10 is the core commands, used across areas), 13, 14, 18-20 (base schema, audit, authz, RLS, invariants) and 38, 39, 41, 46, 54 (roles, permissions and authz used by every staff-facing area), and 81 (a trigger on the sign-in service's user table: every sign-in passes it)",
+    "database config and seeds; migrations 01, 02, 06-10 (10 is the core commands, used across areas), 13, 14, 18-20 (base schema, audit, authz, RLS, invariants) and 38, 39, 41, 46, 54 (roles, permissions and authz used by every staff-facing area), 81 (a trigger on the sign-in service's user table: every sign-in passes it) and 82 (every permission gate, with the second sign-in step removed)",
     "supabase/{config.jsonc,seed.sql,seed-roles.sql}",
     `${MIG}/*_{01,02,06,07,08,09,10,13,14,18,19,20}_*.sql`,
-    `${MIG}/*_{38,39,41,46,54,81}_*.sql`,
+    `${MIG}/*_{38,39,41,46,54,81,82}_*.sql`,
   ),
 
   // ---- 4. navigation: the per-tab layouts (before the 004-012 and 001-002 area rules) ----
@@ -378,7 +376,6 @@ export const RULES: Rule[] = [
     "packages/domain/src/leagueActivity.ts",
     `${MIG}/*_{56,57,58,59,60}_*.sql`,
   ),
-  ...rules(area("admin-mfa"), "MFA elsewhere (007)", `${MIG}/*_55_*.sql`),
 
   // invites accepted at once (025)
   ...rules(
@@ -410,19 +407,6 @@ export const RULES: Rule[] = [
     "packages/contracts/src/api/guardians.ts",
     `${MIG}/*_12_*.sql`,
   ),
-  // admin-mfa is listed before admin: its screens sit in features/admin
-  ...rules(
-    area("admin-mfa"),
-    "admin second step (passkey, authenticator app)",
-    `${M}/mfa/**`,
-    `${M}/features/admin/{MfaCheck,MfaSetup,TotpSetup,AdminGate,gateState}.*`,
-    `${API}/mfa/**`,
-    `${API}/routes/mfa.ts`,
-    `${Q}/mfa.ts`,
-    "packages/contracts/src/api/mfa.ts",
-    "packages/test-authenticator/**",
-    `${MIG}/*_{16,22}_*.sql`,
-  ),
   ...rules(
     area("admin"),
     "organisation admin",
@@ -432,9 +416,9 @@ export const RULES: Rule[] = [
     `${API}/routes/{admin,admin-invites}.ts`,
     `${Q}/admin.ts`,
     `${API}/{admin,operator}/**`,
-    "packages/contracts/src/api/admin.ts",
+    "packages/contracts/src/api/{admin,mfa-history}.ts",
     "packages/domain/src/orgActivity.ts",
-    `${MIG}/*_{15,21,23}_*.sql`,
+    `${MIG}/*_{15,16,21,22,23,55}_*.sql`, // 16, 22, 55: the second sign-in step, removed in 026
   ),
   ...rules(
     area("notices"),
@@ -446,7 +430,7 @@ export const RULES: Rule[] = [
     `${Q}/{notices,activity}.ts`,
     "packages/contracts/src/{push.ts,api/notices.ts,api/push-registrations.ts}",
     "packages/domain/src/activity.ts",
-    `${MIG}/*_{05,17}_*.sql`,
+    `${MIG}/*_{05,17,83}_*.sql`,
   ),
   ...rules(
     area("kids"),

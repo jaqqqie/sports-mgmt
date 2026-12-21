@@ -8,7 +8,6 @@
  * admin-invite-submit, admin-invite-copy-link, admin-invite-error, admin-invite-done.
  */
 import { describe, expect, it } from "@jest/globals";
-import { queryKeys } from "@/api/keys";
 import Invite from "@/app/(tabs)/admin/[orgId]/invite";
 import { getInviteDraft } from "@/features/staff/inviteDraft";
 import { allText, fill, itIsAccessible, itIsAccessibleLargest, newApi, press } from "../_support";
@@ -141,15 +140,6 @@ describe("[FR-018] errors", () => {
     expect(JSON.stringify(r.byTestId("admin-invite-error").children)).toMatch(/up to 10 admins/);
   });
 
-  it("a 403 mfa_required shows the gate again (MFA status invalidated)", async () => {
-    const a = api();
-    a.fail("POST", /invites$/, { status: 403, code: "mfa_required" });
-    const r = await open(a);
-    r.queryClient.setQueryData(queryKeys.mfa, { adminOrgCount: 1, adminLeagueCount: 0 });
-    await sendInvite(r);
-    expect(r.queryClient.getQueryState(queryKeys.mfa)?.isInvalidated).toBe(true);
-  });
-
   it("offline: banner with Retry", async () => {
     const a = api();
     const r = await open(a);
@@ -161,21 +151,13 @@ describe("[FR-018] errors", () => {
 
 itIsAccessible("[FR-026] [SC-007]", "invite a co-admin", (v) => open(api(), v));
 
-describe("[006 fix 2] the wording follows the role (label, isAdmin, needsMfa)", () => {
+describe("[006 fix 2] the wording follows the role (label, isAdmin)", () => {
   const roles = {
-    admin: role({ key: "org_admin", label: "Admin", isAdmin: true, needsMfa: true, scope: "org" }),
+    admin: role({ key: "org_admin", label: "Admin", isAdmin: true, scope: "org" }),
     plain: role({
       key: "treasurer",
       label: "Treasurer",
       isAdmin: false,
-      needsMfa: false,
-      scope: "org",
-    }),
-    mfa: role({
-      key: "registrar",
-      label: "Registrar",
-      isAdmin: false,
-      needsMfa: true,
       scope: "org",
     }),
   };
@@ -184,32 +166,23 @@ describe("[006 fix 2] the wording follows the role (label, isAdmin, needsMfa)", 
       params: { orgId: AID.org1, roleKey: r.key },
     });
 
-  it("an admin role reads exactly as in 002: 'Invite a co-admin' and the second step", async () => {
+  it("an admin role reads exactly as in 002: 'Invite a co-admin'", async () => {
     const r = await openAs(roles.admin);
     expect(harness.title).toBe("Invite a co-admin");
     expect(allText(r)).toContain("Invite a co-admin");
     await sendInvite(r);
     expect(allText(r)).toContain(
-      "Only someone who signs in with that email address can accept it. They’ll set up a second sign-in step after they accept.",
+      "Only someone who signs in with that email address can accept it.",
     );
     expect(allText(r)).not.toMatch(/confirm/i);
   });
 
-  it("another org-scoped role is 'Invite a <label>' and promises no second step it doesn't need", async () => {
+  it("another org-scoped role is 'Invite a <label>' ", async () => {
     const r = await openAs(roles.plain);
     expect(harness.title).toBe("Invite a treasurer");
     expect(allText(r)).toContain("Invite a treasurer");
     expect(allText(r)).not.toContain("co-admin");
     await sendInvite(r);
-    expect(allText(r)).toContain("No second sign-in step is needed.");
-    expect(allText(r)).not.toContain("set up a second sign-in step");
-  });
-
-  it("a non-admin role that does need one says so", async () => {
-    const r = await openAs(roles.mfa);
-    expect(harness.title).toBe("Invite a registrar");
-    await sendInvite(r);
-    expect(allText(r)).toContain("They’ll set up a second sign-in step");
   });
 });
 

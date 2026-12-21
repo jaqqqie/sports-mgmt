@@ -3,13 +3,13 @@
 -- order, replay on addId (same org returns the rows replayed and writes nothing; another org SM009), the repeat (20 dates for SC-004's pattern relative to the seed, 120 accepted, 121
 -- refused with the count in the detail), past dates, coach on a game / an assistant / another team (SM001, US4-4), a coach with a stale version on a game (SM001: the game refusal comes in
 -- step 1, before the version), version first (a stale unchanged save is SM022), an unchanged save writes nothing, and preview_practices' issue order and counts with an issue.
--- Order of refusals, change/cancel/delete (R20): event exists in the org (SM023) -> gate and locks (SM001, SM016) -> a coach on a game (SM001) -> version (SM009 null / SM022, detail = event id)
+-- Order of refusals, change/cancel/delete (R20): event exists in the org (SM023) -> gate and locks (SM001) -> a coach on a game (SM001) -> version (SM009 null / SM022, detail = event id)
 -- -> season archived (SM026) -> team archived (SM030) -> ended (SM049) -> cancelled (SM050; delete allowed) -> field validation (SM009 field:reason) -> unchanged (change only: no write).
 -- Notices and entries' payloads are 092's job; this file counts entries only where a command must write exactly one or none.
 -- World: seed_all_011 (helpers-011.sql header): Navy = P1, P2 (cancelled), game, P3, P4; Gold = its game (changed); Wim and Reg8U one practice each. White is the empty sandbox (no players, no coach,
 -- no events). M = tests.sch_monday(), the first Monday on or after Reg Fall's start (today + 60); the season runs start .. start + 90.
 begin;
-select plan(109);
+select plan(108);
 
 select tests.seed_all_011();
 
@@ -220,8 +220,6 @@ select is(tests.err_as('priya', tests.add091('Navy', 'org', 'a1', tests.body091(
           || '/' || tests.err_as('carla', tests.add091('Navy', 'org', 'a3', tests.body091('practice'))) || '/' || tests.err_as('alice', tests.add091('Navy', 'org', 'a4', tests.body091('practice')))
           || '/' || tests.err_as('olga', tests.add091('Navy', 'org', 'a5', tests.body091('practice'))), 'SM001/SM001/SM001/SM001/SM001',
   '[FR-008, FR-011] a registrar, a treasurer, a league admin, a guardian and an outsider are refused on the admin path (SM001)');
-select is(tests.err_as('hal_stale', tests.add091('White', 'org', 'm1', tests.body091('practice'))) || '/' || tests.err_as('hal_nocheck', tests.add091('White', 'org', 'm2', tests.body091('practice'))),
-  'SM016/SM016', '[FR-008, Principle I] schedules.manage needs the second step: an admin session without a fresh check is SM016');
 select is(tests.err_detail_as('dana', tests.sql_add('Mustangs', 'Navy', 'org', tests.uid('t091:o1'), tests.body091('practice'))) || '/' || tests.err_detail_as('hal', tests.sql_add('Chargers', 'Wim', 'org', tests.uid('t091:o2'), tests.body091('practice'))),
   'SM023:teamId/SM023:teamId', '[FR-011, SC-005] an admin naming a team of another org under HER OWN org id (dana: Navy under Mustangs; hal: Wim under Chargers): SM023 teamId, the team is not in that org');
 select is(tests.err_as('hal', tests.sql_add('Mustangs', 'Reg8U', 'org', tests.uid('t091:o3'), tests.body091('practice'))), 'SM001',

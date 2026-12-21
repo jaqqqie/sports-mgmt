@@ -2,29 +2,25 @@
 /**
  * SC-006: every FR-019 event produces exactly one audit entry, a notice to every intended recipient (and no one
  * else), and exactly one fake push per notice for each recipient phone, with no names or ids in the push. Table-driven
- * over data-model §3.11. Tests-first: routes and the 002 migrations do not exist yet.
+ * over data-model §3.11.
  *
- * Scene: org O with three checked admins a (first admin, operator invite), b and d (co-admins), and an outsider c with a
+ * Scene: org O with three admins a (first admin, operator invite), b and d (co-admins), and an outsider c with a
  * profile. Every phone is registered with the ADMIN consent. "label:kind:audience" is what each person's Activity list
- * gains. Recipient rule (data-model §3.11): "admins" are the active admins excluding the actor; MFA events go to the
- * admins of the subject's orgs plus the subject; a notice to the person it concerns has audience `subject`.
+ * gains. Recipient rule (data-model §3.11): "admins" are the active admins excluding the actor;
+ * a notice to the person it concerns has audience `subject`.
  */
 import { NoticesResponse, PushMessage } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
   addCoAdmin,
-  addCoAdminWithMfa,
   createOrg,
-  enrollMfa,
   inviteCoAdmin,
-  type MfaSetup,
   operatorInvite,
   orgAuditCount,
   parsed,
   registerAdminPhone,
   setUpFirstAdmin,
-  wrongMfaAnswer,
 } from "./_util.js";
 import { createWorld } from "./setup.js";
 
@@ -47,9 +43,6 @@ interface Scene {
   b: Actor;
   d: Actor;
   c: Actor;
-  aMfa: MfaSetup;
-  bMfa: MfaSetup;
-  dMfa: MfaSetup;
   bMembership: string;
 }
 
@@ -60,11 +53,10 @@ async function scene(tag: string, opts: { bare?: boolean | undefined } = {}): Pr
   );
   const s = { org, a, b, d, c } as Scene;
   if (!opts.bare) {
-    s.aMfa = await setUpFirstAdmin(w, a as Actor, org.orgId);
-    const bAdded = await addCoAdminWithMfa(a as Actor, org.orgId, b as Actor);
-    s.bMfa = bAdded.mfa;
+    await setUpFirstAdmin(w, a as Actor, org.orgId);
+    const bAdded = await addCoAdmin(a as Actor, org.orgId, b as Actor);
     s.bMembership = bAdded.membershipId;
-    s.dMfa = (await addCoAdminWithMfa(a as Actor, org.orgId, d as Actor)).mfa;
+    await addCoAdmin(a as Actor, org.orgId, d as Actor);
   }
   for (const who of [a, b, d, c] as Actor[]) await registerAdminPhone(who);
   return s;
@@ -172,38 +164,6 @@ const EVENTS: Event[] = [
     notices: ["a:admin_left:admin", "d:admin_left:admin"],
   },
   {
-    name: "second step set up (a new co-admin enrols)",
-    prepare: async (s) => void (await addCoAdmin(s.a, s.org.orgId, s.c)),
-    run: async (s) => void (await enrollMfa(s.c, "passkey")),
-    audit: "admin.mfa_enrolled",
-    notices: [
-      "a:admin_mfa_enrolled:admin",
-      "b:admin_mfa_enrolled:admin",
-      "d:admin_mfa_enrolled:admin",
-      "c:admin_mfa_enrolled:subject",
-    ],
-  },
-  {
-    name: "second step reset by a co-admin (not told to the actor)",
-    run: async (s) =>
-      void (await s.a.post(`/v1/admin/orgs/${s.org.orgId}/admins/${s.bMembership}/reset-mfa`)),
-    audit: "admin.mfa_reset",
-    notices: ["d:admin_mfa_reset:admin", "b:admin_mfa_reset:subject"],
-  },
-  {
-    name: "MFA lockout (5th wrong try)",
-    prepare: async (s) => w.secondSession(s.d),
-    run: async (_s, p) => {
-      for (let i = 0; i < 5; i++) await wrongMfaAnswer(p as Actor);
-    },
-    audit: "admin.mfa_locked_out",
-    notices: [
-      "a:admin_mfa_locked_out:admin",
-      "b:admin_mfa_locked_out:admin",
-      "d:admin_mfa_locked_out:subject",
-    ],
-  },
-  {
     name: "operator renames the org",
     run: async (s) =>
       void (await ops("select ops.rename_org($1::uuid, $2)", [
@@ -235,12 +195,6 @@ const EVENTS: Event[] = [
     run: async (s) => void (await ops("select ops.restore_admin($1::uuid)", [s.bMembership])),
     audit: "admin.restored",
     notices: ["b:admin_restored:subject", "a:admin_restored:admin", "d:admin_restored:admin"],
-  },
-  {
-    name: "operator resets a second step",
-    run: async (s) => void (await ops("select * from ops.reset_mfa($1::uuid)", [s.b.userId])),
-    audit: "admin.mfa_reset",
-    notices: ["a:admin_mfa_reset:admin", "d:admin_mfa_reset:admin", "b:admin_mfa_reset:subject"],
   },
 ];
 

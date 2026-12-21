@@ -8,7 +8,7 @@ tags: [schedules, kids]
 #   is reached in 3 taps from the app: (1) the Family tab (the app lands on Home), (2) the child, (3) See schedule; the next event is visible after 2. The view is titled "3rd–4th Navy", headed "Leo · Boerne Youth Chargers · Fall 2027", lists the cancelled practice
 #   ("Cancelled · Lightning") and the game ("Changed: was 10:00 AM"); [US5-AS3] the game opens read-only: no Edit event, Cancel event, Delete or History; Back, Back return to the schedule and to Leo's page. [US5-AS5] another team's
 #   schedule and events are closed to her: checked via the API.
-# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin. "Fall 2027" (starts tomorrow, four grade divisions, registration open) with the teams 3rd–4th Navy, Gold, White and K–2nd Navy. Priya Ortega
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin. "Fall 2027" (starts tomorrow, four grade divisions, registration open) with the teams 3rd–4th Navy, Gold, White and K–2nd Navy. Priya Ortega
 #   (EMAIL, harness-created) is the guardian of Leo Ortega (on Navy); Ben Hart (harness) of Eli Hart (on Gold). Navy: practice E1 (day+2, cancelled for lightning), practice E2 (day+3) and game E3 (day+4, started at 10:00 AM, moved to 9:00 AM, arrive by
 #   8:15 AM). Gold has a practice (GOLD_EV). LEO_REG is Leo's registration id (unused since 018: the Next box with its suffix is gone).
 # RUNNER: session link for $EMAIL -> SESSION_LINK

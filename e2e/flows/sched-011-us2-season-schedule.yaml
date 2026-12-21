@@ -5,7 +5,7 @@ tags: [schedules]
 # Covers: [US2-AS1] the season page's Schedule card: "3 events to come · 1 cancelled" and See schedule; [US2-AS2] the view "Fall 2027 schedule" lists every team's events, including the cancelled one ("Cancelled · Lightning");
 #   [US2-AS3] the division filter (All divisions, then 3rd–4th) hides K–2nd Navy's game, the team filter ("All 3 teams", then one team) hides Gold's practice, and the counts follow the filters;
 #   [US2-AS4] a row opens the event page; Back returns to the list with the division still selected.
-# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; Hal (EMAIL, Hal Admin) co-admin with no second step. "Fall 2027" (starts tomorrow, four grade divisions) with the teams
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin; Hal (EMAIL, Hal Admin) co-admin. "Fall 2027" (starts tomorrow, four grade divisions) with the teams
 #   3rd–4th Navy, Gold and White and K–2nd Navy. Practices: Navy on day+2 (cancelled for lightning) and day+4, Gold on day+3; K–2nd Navy's game on day+5. TH_DIVISION, NAVY_ID, GOLD_EV, K2_EV, NAVY_CANCELLED_EV are the ids.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
 - runFlow:

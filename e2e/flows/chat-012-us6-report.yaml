@@ -4,8 +4,8 @@ tags: [chat, notices]
 ---
 # Covers: [US6-AS1] a long-press on another's post has Report, which opens "Report this message to Boerne Youth Chargers' admins?" with a note field; [US6-AS2] sending closes the sheet and the post stays as it was (the sentence "Reported." is
 #   announced); [US6-AS3] Hal's Activity has the notice (checked via the API: the sender and the reporter get none); [US6-AS4, AS6] the report page shows the team, the reporter and note, the post, its earlier text and, once removed,
-#   its removed text; Remove message, then Close report ("Closed by Hal Admin"); Back returns to Activity; [US6-AS5] one audit entry for each. The second sign-in step is set up on the phone before Activity.
-# RUNNER: seed: league HCYFL, org Chargers; Ida (harness, second step set up) first admin; Hal (EMAIL2, Hal Admin) joined as co-admin and has no second step yet. "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (harness; head coach)
+#   its removed text; Remove message, then Close report ("Closed by Hal Admin"); Back returns to Activity; [US6-AS5] one audit entry for each. The admin updates prompt is answered on the phone before Activity.
+# RUNNER: seed: league HCYFL, org Chargers; Ida (harness) first admin; Hal (EMAIL2, Hal Admin) joined as co-admin. "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (harness; head coach)
 #   of Navy; Rob Brooks (EMAIL; harness-created) is the guardian of Ella Brooks and Carlos Garza (harness) of Mateo Garza, both on Navy. Carlos posted "Does anyone have Ella's mom's number? It's 555-0100" and edited it to "Does anyone
 #   have the Brooks family's number?" (REPORTED_POST).
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -61,7 +61,7 @@ tags: [chat, notices]
 - tapOn:
     id: tab-manage
 - runFlow:
-    file: _lib/mfa-passkey-setup.yaml
+    file: _lib/admin-prompt.yaml
 - tapOn:
     id: tab-home
 - tapOn:

@@ -24,7 +24,7 @@ import {
 } from "./_roster-util.js";
 import {
   acceptAs,
-  addCoAdminWithMfa,
+  addCoAdmin,
   assignStaff,
   defineTestRole,
   expectError,
@@ -202,7 +202,7 @@ describe("[US3-AS2, FR-010, SC-005] only the coach's own team", () => {
   it("[US3-AS3, Marcus] an admin who coaches White sees White's roster as any coach does; Navy (not his team) is 404 for him; the Admin view stays whole", async () => {
     const x = await world("rc-marcus");
     const marcus = await w.signIn("rc-marcus-m");
-    await addCoAdminWithMfa(x.rw.admin, x.o, marcus);
+    await addCoAdmin(x.rw.admin, x.o, marcus);
     await assignStaff(x.rw.admin, x.o, x.s, x.rw.team[WHITE] as string, marcus.userId, "head");
     await putOn(x.rw, x.kids.zoe.registrationId, WHITE);
     const asCoach = await teamGet(marcus, x.rw.team[WHITE] as string);

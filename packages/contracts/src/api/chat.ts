@@ -152,8 +152,6 @@ export const ChatRoomRow = z.object({
   orgName: z.string(),
   archived: z.boolean(),
   muted: z.boolean(),
-  /** An admin's posted-in room without a fresh second-step check (research R18). */
-  needsCheck: z.boolean(),
   /** The room's org's today (ADR 0013), for "Yesterday" and "Sat". */
   today: IsoDate,
   unread: z.number().int().min(0).max(CHAT_UNREAD_CAP),

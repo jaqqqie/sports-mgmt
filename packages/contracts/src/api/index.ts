@@ -9,7 +9,7 @@ export * from "./guardians.js";
 export * from "./health.js";
 export * from "./invites.js";
 export * from "./leagues.js";
-export * from "./mfa.js";
+export * from "./mfa-history.js";
 export * from "./notices.js";
 export * from "./push-registrations.js";
 export * from "./registrations.js";

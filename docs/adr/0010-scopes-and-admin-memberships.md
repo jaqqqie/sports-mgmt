@@ -80,3 +80,7 @@
 - (11) **A role's scope decides where it may be held**: a trigger refuses a league-scoped role in `membership`, `admin_invite` or `team_assignment`, and any other scope in the league tables.
 - (12) **League admins read member organizations' names only**, through `app.league_member_orgs(league)`; the org row's policy is unchanged. Anything more of an org is a grant (008f).
 - (13) **Audit**: `audit.entry` gains `league_ids uuid[]`, the leagues whose activity shows the entry (both leagues of a move; each league where an MFA subject holds a role). League activity reads only this column, through the definer read `app.league_activity(league, before_at, before_id, limit)`; `audit_entry_select` has no league branch. Older entries are not backfilled.
+
+## Amendment (2026-12-20, specs/026-no-second-sign-in)
+
+- **No MFA in authorization** (ADR 0026). `authz.mfa_fresh()`, `app.role_requires_mfa` and the `needs_mfa` columns are gone; a permission held through an active membership is usable. League rows are readable through `authz.my_admin_area_league_ids()` (the leagues of `authz.my_admin_area_org_ids()`), which replaces `my_admin_area_league_ids_mfa()`.

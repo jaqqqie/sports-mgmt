@@ -6,7 +6,7 @@ tags: [schedules]
 #   with the new time and "Changed: was <old start>" and a second History row; [US3-AS3, AS6] Cancel event: the sheet asks "Cancel <day>'s practice?", shows the audience and "Urgent: it's within 24 hours" (the practice starts within 24 hours),
 #   Lightning, "Cancel practice and tell families"; [US3-AS4] the event page says "Cancelled · Lightning", only Delete is left, and the team page's row says it too; [US3-AS5] Delete on the other practice asks "Delete this practice?", and after the
 #   confirm the row is gone. The announcements ("Saved.", "Deleted.") are spoken, not drawn: the mobile tests cover their text.
-# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness, second step set up) first admin; Hal (EMAIL, Hal Admin) co-admin with no second step. "Fall 2027" STARTS TODAY (four grade divisions, registration open) with the teams
+# RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin; Hal (EMAIL, Hal Admin) co-admin. "Fall 2027" STARTS TODAY (four grade divisions, registration open) with the teams
 #   3rd–4th Navy, Gold, White and K–2nd Navy. Luis Ortega (harness) is head coach and Priya Ortega (harness) the guardian of Ava Nguyen, on 3rd–4th Navy. Practice A (A_ID) on Navy starts within 24 hours of the seed (about two hours on, two hours long,
 #   from the org clock; OLD_START is its start's text); practice B (B_ID) is three days on. NEW_TIME24 (24-hour HH:MM), NEW_START_TEXT: A's start 30 minutes later.
 # RUNNER: session link for $EMAIL -> SESSION_LINK

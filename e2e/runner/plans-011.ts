@@ -1,6 +1,6 @@
 /**
- * Runner plans for the 011 flows (schedules). Same cast as 009 and 010 (plans-009.ts, plans-010.ts): Ida (harness, MFA-checked admin) seeds and acts through the admin API, Hal (EMAIL, a
- * co-admin without a second step) is on the phone as the admin; the coach flow puts Luis Ortega on the phone and the guardian flows put Priya Ortega on it. Every date is derived from the
+ * Runner plans for the 011 flows (schedules). Same cast as 009 and 010 (plans-009.ts, plans-010.ts): Ida (harness, admin) seeds and acts through the admin API, Hal (EMAIL, a
+ * co-admin) is on the phone as the admin; the coach flow puts Luis Ortega on the phone and the guardian flows put Priya Ortega on it. Every date is derived from the
  * org's today, so the flows do not rot. Events a flow expects to START WITHIN 24 HOURS (US3, nav-01: the Urgent line and the pinned notice) are placed by `soon()` from the org clock
  * (America/Chicago, ADR 0013) and the season starts today (T033); every other event is dated tomorrow or later, so it is never urgent by accident.
  * Written and validated statically; NOT run (simulator runs are paused; release blocker 27).

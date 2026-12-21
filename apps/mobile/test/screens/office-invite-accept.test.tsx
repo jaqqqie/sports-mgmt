@@ -1,9 +1,7 @@
 /**
  * T013 [US1-4, FR-007, FR-016, FR-017] Accept an invite to an org-wide role (`@/app/admin-invite/accept`, param `{ t: <token> }`).
  * The lookup carries `role.description` and `role.scope` (contracts §1). For a registrar or treasurer:
- *  - the sentence "Hal invited you to join Boerne Youth Chargers (HCYFL)." then the role line "Registrar: <description>" (`admin-accept-role-line`)
- *    then, when the role needs MFA, "This role needs a second sign-in step. You'll set it up on this phone right after you accept." (025)
- *    (`admin-accept-mfa-line`);
+ *  - the sentence "Hal invited you to join Boerne Youth Chargers (HCYFL)." then the role line "Registrar: <description>" (`admin-accept-role-line`);
  *  - the alerts ask right after Accept describes role changes and removal only, never teams, and records wording version
  *    `push.staff_notices.invite_org.v2` (R8, 025); a team role is asked the Teams ask (`push.staff_notices.v3`);
  *  - after the ask (or when it isn't asked) the person lands on Manage: nobody confirms anything (025).
@@ -48,7 +46,6 @@ const registrarInvite = {
     key: "registrar",
     label: "Registrar",
     description: REGISTRAR_DESCRIPTION,
-    needsMfa: true,
     isAdmin: false,
     scope: "org",
   },
@@ -59,7 +56,6 @@ const treasurerInvite = {
     key: "treasurer",
     label: "Treasurer",
     description: TREASURER_DESCRIPTION,
-    needsMfa: true,
     isAdmin: false,
     scope: "org",
   },
@@ -71,7 +67,6 @@ const noMfaInvite = {
     key: "usher",
     label: "Usher",
     description: "Helps on game days.",
-    needsMfa: false,
     isAdmin: false,
     scope: "org",
   },
@@ -82,7 +77,6 @@ const coachInvite = {
     key: "coach",
     label: "Coach",
     description: "Sees only the teams they coach.",
-    needsMfa: false,
     isAdmin: false,
     scope: "team",
   },
@@ -125,18 +119,10 @@ describe("[US1-4, FR-007] what the invitee sees before accepting", () => {
     ); // "teams" is in the role's own description
   });
 
-  it("says a second sign-in step is needed and when it is set up", async () => {
-    const r = await open(registrarInvite);
-    expect(text(r, "admin-accept-mfa-line")).toMatch(
-      /This role needs a second sign-in step\. You.ll set it up on this phone right after you accept\./,
-    );
-    expect(text(r, "admin-accept-mfa-line")).not.toMatch(/No second sign-in step is needed/);
-  });
-
-  it("a role that needs no second step says so (the line follows needsMfa, not the role's name)", async () => {
+  it("an org-wide role shows its label and description, and no second-step line", async () => {
     const r = await open(noMfaInvite);
     expect(text(r, "admin-accept-role-line")).toContain("Usher: Helps on game days.");
-    expect(text(r, "admin-accept-mfa-line")).toContain("No second sign-in step is needed.");
+    expect(r.queryByTestId("admin-accept-mfa-line")).toBeNull();
   });
 
   it("a team role is unchanged: role line with the team, no org-wide wording", async () => {
@@ -224,7 +210,6 @@ describe("[US1-7] already holds the role (lookup state already_admin)", () => {
       key: label.toLowerCase(),
       label,
       description: "x",
-      needsMfa: true,
       isAdmin,
       scope: "org",
     },

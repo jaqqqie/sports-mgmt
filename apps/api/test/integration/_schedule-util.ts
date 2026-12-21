@@ -44,13 +44,12 @@ import {
   WHITE,
 } from "./_roster-util.js";
 import {
-  addCoAdminWithMfa,
+  addCoAdmin,
   addDivision,
   addTeam,
   assignStaff,
   createSeason,
   divisionIdOf,
-  enrollMfa,
   newStandaloneAdminOrg,
   orgToday,
   parsed,
@@ -172,7 +171,7 @@ export interface Coaches {
   luis: Actor;
   kendra: Actor;
   ray: Actor;
-  /** an org admin (MFA-checked) who is also head coach of `SIXTH`: spec US4-7 (staff-notices' `marcus` pattern) */
+  /** an org admin who is also head coach of `SIXTH`: spec US4-7 (staff-notices' `marcus` pattern) */
   marcus: Actor;
   luisAssignmentId: string;
 }
@@ -208,7 +207,7 @@ export async function addCoaches(
     const marcus = await w.signIn(`${tag}-marcus`, {
       profile: { firstName: "Marcus", lastName: "Reyes", phone: "+15125550177" },
     });
-    await addCoAdminWithMfa(sw.admin, sw.org.orgId, marcus);
+    await addCoAdmin(sw.admin, sw.org.orgId, marcus);
     await assignStaff(
       sw.admin,
       sw.org.orgId,
@@ -921,15 +920,12 @@ export async function isolationWorld(w: World) {
     profile: { firstName: "Priya", lastName: "Natarajan", phone: "+15125550231" },
   });
   await addOfficeRole(hal, priya, "registrar");
-  await enrollMfa(priya);
   const tom = await w.signIn("si-tom", {
     profile: { firstName: "Tom", lastName: "Becker", phone: "+15125550232" },
   });
   await addOfficeRole(hal, tom, "treasurer");
-  await enrollMfa(tom);
   const carla = await w.signIn("si-carla");
   await makeLeagueAdmin(w, carla, hal.org.leagueId);
-  await enrollMfa(carla);
   const olga = await w.signIn("si-olga");
 
   // events: the org admins add them (the coaches and guardians only read)
