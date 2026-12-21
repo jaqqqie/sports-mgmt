@@ -73,7 +73,7 @@ describe("[US1 AS-1] [FR-001] [FR-002] the switch and the chips", () => {
       `schedule-chip-${FAM.ava}`,
       `schedule-chip-${FAM.ben}`,
     ]);
-    expect(textOf(r.byTestId(`schedule-chip-${FAM.ava}`))).toBe("Ava");
+    expect(textOf(r.byTestId(`schedule-chip-${FAM.ava}`))).toContain("Ava");
     expect(stateOf(r.byTestId("schedule-chip-all")).selected).toBe(true);
     const ids = testIdsIn(r.view.container);
     expect(ids.indexOf("schedule-title")).toBeLessThan(ids.indexOf("schedule-mode-list"));
@@ -94,11 +94,11 @@ describe("[US1 AS-1] [FR-001] [FR-002] the switch and the chips", () => {
 
   it("[Edge] two children with one display name: their chips say first and last name", async () => {
     const r = await open(famApi({ events: famEvents017(), kids: famChildren017Three() }));
-    expect(textOf(r.byTestId(`schedule-chip-${FAM.ben}`))).toBe("Ben Rivera");
-    expect(textOf(r.byTestId("schedule-chip-c3333333-0000-4000-8000-000000000003"))).toBe(
+    expect(textOf(r.byTestId(`schedule-chip-${FAM.ben}`))).toContain("Ben Rivera");
+    expect(textOf(r.byTestId("schedule-chip-c3333333-0000-4000-8000-000000000003"))).toContain(
       "Ben Okafor",
     );
-    expect(textOf(r.byTestId(`schedule-chip-${FAM.ava}`))).toBe("Ava");
+    expect(textOf(r.byTestId(`schedule-chip-${FAM.ava}`))).toContain("Ava");
   });
 });
 

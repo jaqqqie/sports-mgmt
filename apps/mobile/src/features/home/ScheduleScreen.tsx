@@ -1,7 +1,7 @@
 import { dayLabel } from "@sm/domain";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect, useRouter, useScrollToTop } from "expo-router";
-import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef } from "react";
 import { SectionList, View } from "react-native";
 import { announce } from "@/a11y/announce";
 import { useFocusWhenReady } from "@/a11y/focus";
@@ -12,6 +12,7 @@ import { setGoneNotice, useGoneNotice } from "@/features/admin/goneNotice";
 import { LoadError } from "@/features/common/errors";
 import { SCHEDULE_EMPTY_BODY } from "@/features/schedules/wording";
 import {
+  Button,
   EmptyState,
   FilterButton,
   Heading,
@@ -24,33 +25,23 @@ import {
   useTheme,
 } from "@/ui";
 import { AddToCalendar } from "./AddToCalendar";
-import { ChildChips } from "./ChildChips";
 import { FamilyEventRow } from "./FamilyEventRow";
 import type { FamilyEvent } from "./familyApi";
+import { HomeFilter } from "./HomeFilter";
 import { type DayMark, MonthView } from "./MonthView";
 import { addMonths, lastDay, monthOf, monthTitle } from "./month";
 import { NoChildren } from "./NoChildren";
 import { eventTarget } from "./openEvent";
 import { calendarSupported } from "./phoneCalendar";
+import { handOverMonth, listEnd, type Week, weeksOf } from "./scheduleWeeks";
 import { useFamilyEvents } from "./useFamilyEvents";
 import { useOpeners } from "./useOpeners";
 import { useScheduleView } from "./useScheduleView";
+import { WeekRow } from "./WeekRow";
 import { HOME, isoOfDate, SCHEDULE_VIEW } from "./wording";
 
 type DaySection = { date: string; data: FamilyEvent[] };
-
-/** Rows grouped under their own date (an event's org's date), earliest day first; within a day the server's order (start, then id). */
-function byDay(events: readonly FamilyEvent[]): DaySection[] {
-  const days = new Map<string, FamilyEvent[]>();
-  for (const e of events) {
-    const day = days.get(e.date);
-    if (day) day.push(e);
-    else days.set(e.date, [e]);
-  }
-  return [...days.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([date, data]) => ({ date, data }));
-}
+const NO_SECTIONS: DaySection[] = [];
 
 /** Each day of `month` from `today` on with events: how many, and whether all are cancelled. */
 function marksOf(
@@ -72,8 +63,6 @@ function marksOf(
 const FIRST_RENDER = 100;
 /** › stops this many months after today's (spec US1 AS-5). */
 const MONTHS_AHEAD = 12;
-/** "Read every page": List narrowed to a child with nothing loaded yet keeps reading until one of theirs shows or the pages end. */
-const ALL_PAGES = "9999-12-31";
 
 const useStyles = makeStyles((t) => ({
   // The page colour on the list itself, so pulling past either end shows it (the frame, 027).
@@ -88,9 +77,15 @@ const useStyles = makeStyles((t) => ({
   },
   head: { gap: t.space.lg, paddingBottom: t.space.md },
   modes: { flexDirection: "row" as const, gap: t.space.sm },
-  day: { paddingTop: t.space.md, paddingBottom: t.space.sm },
   cell: { paddingBottom: t.space.sm },
   foot: { gap: t.space.md },
+  weeks: { gap: t.space.lg },
+  week: { gap: t.space.sm },
+  block: {
+    backgroundColor: t.color.surface,
+    borderRadius: t.radius.lg,
+    overflow: "hidden" as const,
+  },
 }));
 
 /**
@@ -125,7 +120,7 @@ export function ScheduleScreen() {
   const goneNotice = useGoneNotice();
   useFocusEffect(useCallback(() => () => setGoneNotice(null), []));
 
-  // The children, for the chips and "No children yet" (017 plan D11): the Family list's own read.
+  // The children, for the filter and "No children yet" (017 plan D11): the Family list's own read.
   const kidsQuery = useQuery({ queryKey: queryKeys.children, queryFn: api.listChildren });
   useRefreshOnFocus(kidsQuery.refetch);
   const kids = kidsQuery.data?.children;
@@ -133,8 +128,7 @@ export function ScheduleScreen() {
   // A chosen child no longer in the list (or chips gone): All (spec Edge cases).
   const childId = chips && kids.some((k) => k.id === view.childId) ? view.childId : null;
   const { setChild } = view;
-  // "Add these to my phone's calendar" in List needs every page first (US2 AS-1).
-  const [gathering, setGathering] = useState(false);
+  const slots = useMemo(() => new Map((kids ?? []).map((k) => [k.id, k.colorSlot])), [kids]);
   useEffect(() => {
     if (kids !== undefined && view.childId !== null && childId === null) setChild(null);
   }, [kids, view.childId, childId, setChild]);
@@ -145,31 +139,26 @@ export function ScheduleScreen() {
     (e: FamilyEvent) => childId === null || e.children.some((c) => c.id === childId),
     [childId],
   );
-  // Month reads pages until the shown month is whole; List narrowed to a child reads on until one of theirs is loaded (or the end).
+  // Month reads pages until the shown month is whole; List until its 4 weeks are (no paging on scroll).
   const {
     query,
     events: all,
     filling,
     incomplete,
-  } = useFamilyEvents({
-    fillThrough: month
-      ? lastDay(view.month)
-      : (loadedEvents) =>
-          (gathering && !month) || (childId !== null && !loadedEvents.some(matches))
-            ? ALL_PAGES
-            : null,
-  });
+  } = useFamilyEvents({ fillThrough: month ? lastDay(view.month) : listEnd(today) });
   const mine = useMemo(() => all.filter(matches), [all, matches]);
-  // US2 AS-1: List's "these" is every upcoming, not cancelled event matching the chip; Month's, the shown month's from today on.
+  const weeks = useMemo<Week[]>(() => (month ? [] : weeksOf(mine, today)), [month, mine, today]);
+  // US2 AS-1: List's "these" are the not cancelled events the list shows; Month's, the shown month's from today on.
   const toAdd = useMemo(
     () =>
-      mine.filter(
-        (e) =>
-          e.cancelled === null && (!month || (monthOf(e.date) === view.month && e.date >= today)),
-      ),
-    [mine, month, view.month, today],
+      month
+        ? mine.filter(
+            (e) => e.cancelled === null && monthOf(e.date) === view.month && e.date >= today,
+          )
+        : weeks.flatMap((w) => w.events).filter((e) => e.cancelled === null),
+    [mine, month, view.month, today, weeks],
   );
-  const { refetch, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } = query;
+  const { refetch, fetchNextPage, isFetchNextPageError } = query;
   useRefreshOnFocus(refetch);
   const loaded = query.data !== undefined;
 
@@ -193,24 +182,54 @@ export function ScheduleScreen() {
   };
 
   const sections = useMemo<DaySection[]>(() => {
-    if (!month) return byDay(mine);
+    if (!month) return NO_SECTIONS;
     return chosenDay !== null && dayRows.length > 0 ? [{ date: chosenDay, data: dayRows }] : [];
-  }, [month, mine, chosenDay, dayRows]);
-
-  const onEndReached = useCallback(() => {
-    if (!month && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage();
-  }, [month, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
+  }, [month, chosenDay, dayRows]);
 
   const kidsLoading = kidsQuery.isPending && !kidsQuery.isError;
   const noKids = kids !== undefined && kids.length === 0;
   const hasKids = (kids !== undefined && kids.length > 0) || all.length > 0;
-  const none = loaded && mine.length === 0 && !incomplete;
+  const shown = weeks.length;
+  const none = loaded && shown === 0 && !incomplete;
   const noneAtAll = loaded && all.length === 0;
+
+  const rowId = (e: FamilyEvent) => (month ? `schedule-month-row-${e.id}` : `schedule-row-${e.id}`);
 
   const listFooter = (
     <>
-      {(!loaded && !query.isError) || isFetchingNextPage || (filling && !month) ? (
-        <Placeholder rows={3} />
+      {(!loaded && !query.isError) || filling ? <Placeholder rows={3} /> : null}
+      {weeks.length > 0 ? (
+        <View style={styles.weeks}>
+          {weeks.map((w) => (
+            <View key={w.monday} style={styles.week} testID={`schedule-week-${w.monday}`}>
+              <Heading level="heading">{w.heading}</Heading>
+              <View style={styles.block}>
+                {w.events.map((e, i) => (
+                  <WeekRow
+                    key={e.id}
+                    event={e}
+                    last={i === w.events.length - 1}
+                    slots={slots}
+                    rowRef={refFor(rowId(e))}
+                    testID={rowId(e)}
+                    onPress={() => {
+                      opened(rowId(e));
+                      router.push(eventTarget(e, "schedule", childId) as never);
+                    }}
+                  />
+                ))}
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {loaded && !incomplete && !noKids && !(none && kidsLoading) ? (
+        <Button
+          label={SCHEDULE_VIEW.seeMoreInMonth}
+          variant="secondary"
+          onPress={() => view.openMonth(handOverMonth(today))}
+          testID="schedule-see-more"
+        />
       ) : null}
       {none && kidsLoading ? <Placeholder rows={3} /> : null}
       {noneAtAll && !kidsLoading && kidsQuery.isError ? (
@@ -220,7 +239,7 @@ export function ScheduleScreen() {
       {none && !kidsLoading && !noKids && !(noneAtAll && kidsQuery.isError) ? (
         <EmptyState
           testID="schedule-empty"
-          title={HOME.nothingScheduled}
+          title={SCHEDULE_VIEW.nothingInWeeks}
           body={SCHEDULE_EMPTY_BODY}
         />
       ) : null}
@@ -252,8 +271,6 @@ export function ScheduleScreen() {
     </View>
   );
 
-  const rowId = (e: FamilyEvent) => (month ? `schedule-month-row-${e.id}` : `schedule-row-${e.id}`);
-
   return (
     <Screen testID="schedule" headerless fill>
       <SectionList<FamilyEvent, DaySection>
@@ -268,8 +285,6 @@ export function ScheduleScreen() {
         keyExtractor={(e) => e.id}
         stickySectionHeadersEnabled={false}
         initialNumToRender={FIRST_RENDER}
-        onEndReachedThreshold={0.5}
-        onEndReached={onEndReached}
         ListHeaderComponent={
           <View style={styles.head}>
             <Heading ref={titleRef} level="display" testID="schedule-title">
@@ -296,15 +311,17 @@ export function ScheduleScreen() {
                 />
               </View>
             ) : null}
-            {chips ? <ChildChips kids={kids} chosen={childId} onChoose={setChild} /> : null}
-            {/* US2: iOS 17+ only (ADR 0022); in Month only once the month is whole (spec US2 AS-2). */}
-            {hasKids && loaded && calendarSupported() && (!month || !incomplete) ? (
-              <AddToCalendar
-                events={toAdd}
-                complete={month ? !incomplete : !hasNextPage}
-                failed={isFetchNextPageError}
-                {...(month ? null : { onNeedAll: setGathering })}
+            {chips ? (
+              <HomeFilter
+                kids={kids}
+                chosen={childId}
+                onChoose={setChild}
+                idPrefix="schedule-chip"
               />
+            ) : null}
+            {/* US2: iOS 17+ only (ADR 0022); in Month only once the month is whole (spec US2 AS-2). */}
+            {hasKids && loaded && calendarSupported() && !incomplete ? (
+              <AddToCalendar events={toAdd} complete failed={isFetchNextPageError} />
             ) : null}
             {month ? (
               <MonthView
@@ -328,15 +345,7 @@ export function ScheduleScreen() {
             ) : null}
           </View>
         }
-        renderSectionHeader={({ section }) =>
-          month ? null : (
-            <View style={styles.day}>
-              <Heading level="heading" testID={`schedule-day-${section.date}`}>
-                {dayLabel(section.date)}
-              </Heading>
-            </View>
-          )
-        }
+        renderSectionHeader={() => null}
         renderItem={({ item }) => (
           <View style={styles.cell}>
             <FamilyEventRow

@@ -1,14 +1,8 @@
 /**
- * 015 T005 [US2] [FR-006] [FR-008] The Schedule tab's list (`@/app/(tabs)/schedule/index`, ScheduleListScreen).
- * US2 AS-1 (every upcoming event of every child, grouped under day headings "Sat, Sep 11", each heading once, earliest first, today first
- * when something today hasn't ended), AS-2 (a cancelled row: the Cancelled label, struck-through title, "Cancelled · <Reason>"; a changed
- * one: the Changed label and "Changed: was …"), AS-3 (a sibling event is ONE row naming "Ava and Ben"; it opens the first child by first
- * name), AS-4 (more events than one page: scrolling to the end loads the next with placeholder rows; none twice, none skipped, ties at one start
- * included; the end stops asking), AS-5 (nothing upcoming: "Nothing scheduled"; no children: the same "No children yet" box as Home), AS-6 (a row
- * opens the event page over Schedule; Back focuses the row, the same list instance stays mounted so the scroll stays), (015's AS-7, "no switch, filter or calendar", is replaced
- * by 017's switch and chips), edge cases (lost access at the next refresh, error with Try again, placeholder while loading),
- * and FR-013 (`expectAccessible`).
- * Ids: schedule-title, schedule-day-<yyyy-mm-dd>, schedule-row-<eventId>, schedule-empty, home-no-children.
+ * The Schedule tab's list (`@/app/(tabs)/schedule/index`, ScheduleScreen; 015 US2, rebuilt by specs/032-schedule-list).
+ * Weeks (Monday to Sunday, empty ones left out, the 4-week cut, pages read until the 4 weeks are in), rows (cancelled, changed, siblings,
+ * opening the event page, focus back), the child filter, "See more in Month", empty / loading / error / no children, accessibility.
+ * Ids: schedule-title, schedule-week-<monday>, schedule-row-<eventId>, schedule-see-more, schedule-empty, home-no-children.
  * The fake pages like the service (opaque keyset cursor on (start, id), `pageSize` caps a page): `fake-api/family-events.ts`.
  */
 import { describe, expect, it } from "@jest/globals";
@@ -16,6 +10,7 @@ import { act, userEvent, waitFor, within } from "@testing-library/react-native";
 import Schedule from "@/app/(tabs)/schedule/index";
 import { allText, freezeToday, itIsAccessibleLargest, press, textOf } from "../_support";
 import { harness } from "../fake-api/harness";
+import { EV } from "../fake-api/schedules";
 import { renderApp } from "../render";
 import {
   eventHref,
@@ -23,8 +18,10 @@ import {
   expectTapTargets,
   FAM,
   FAM_EV,
+  FAM_EV017,
   famApi,
   famEvents,
+  famEvents017,
   familyReads,
   famMany,
   findAll,
@@ -43,29 +40,12 @@ const rowIds = (r: R) =>
   testIdsIn(r.view.container)
     .filter((i) => i.startsWith("schedule-row-"))
     .map((i) => i.slice("schedule-row-".length));
-const dayIds = (r: R) => testIdsIn(r.view.container).filter((i) => i.startsWith("schedule-day-"));
-/** Scrolls the list to its end: the list's `onEndReached`, found by that prop (a jest list has no real scroll). */
-async function reachEnd(r: R): Promise<void> {
-  const node = findAll(r.view.container, (n) => typeof n.props?.onEndReached === "function")[0];
-  if (!node) throw new Error("no list with onEndReached");
-  await act(async () => {
-    (node.props.onEndReached as (i: { distanceFromEnd: number }) => void)({ distanceFromEnd: 0 });
-  });
-  await r.settle();
-}
-
-describe("[US2 AS-1] grouped by day, earliest first", () => {
-  it("every upcoming event of both children, under its day heading once, in order; the ended one is not there", async () => {
+const weekIds = (r: R) => testIdsIn(r.view.container).filter((i) => i.startsWith("schedule-week-"));
+describe("[A2] [A3] grouped by Monday-to-Sunday weeks", () => {
+  it("every event of both children in the next 4 weeks, in its week, in order; empty weeks and the ended one are not there", async () => {
     const r = await open();
-    expect(dayIds(r)).toEqual([
-      "schedule-day-2027-09-11",
-      "schedule-day-2027-09-12",
-      "schedule-day-2027-09-14",
-      "schedule-day-2027-09-15",
-      "schedule-day-2027-09-16",
-      "schedule-day-2027-09-18",
-    ]);
-    // within a day by start: f1 9:00 before f2 11:30
+    // today is Sat 9/11: this week 9/6-9/12, next 9/13-9/19; nothing the week of 9/20
+    expect(weekIds(r)).toEqual(["schedule-week-2027-09-06", "schedule-week-2027-09-13"]);
     expect(rowIds(r)).toEqual([
       FAM_EV.f1,
       FAM_EV.f2,
@@ -76,12 +56,17 @@ describe("[US2 AS-1] grouped by day, earliest first", () => {
       FAM_EV.f7,
     ]);
     expect(rowIds(r)).not.toContain(FAM_EV.f0);
+    const thisWeek = within(r.byTestId("schedule-week-2027-09-06"));
+    expect(thisWeek.queryByTestId(`schedule-row-${FAM_EV.f3}`)).not.toBeNull();
+    expect(thisWeek.queryByTestId(`schedule-row-${FAM_EV.f4}`)).toBeNull();
   });
 
-  it("a day heading reads 'Sat, Sep 11'", async () => {
-    const r = await open();
-    expect(textOf(r.byTestId("schedule-day-2027-09-11"))).toBe("Sat, Sep 11");
-    expect(textOf(r.byTestId("schedule-day-2027-09-18"))).toBe("Sat, Sep 18");
+  it("the list ends at the 4th week: later events are not shown (Oct 2 is, Oct 9 is not)", async () => {
+    const r = await open(famApi({ events: famEvents017() }));
+    expect(weekIds(r)).toContain("schedule-week-2027-09-27");
+    expect(rowIds(r)).toContain(FAM_EV017.m1);
+    expect(rowIds(r)).not.toContain(FAM_EV017.m2);
+    expect(rowIds(r)).not.toContain(FAM_EV017.m3);
   });
 
   it("the heading is 'Schedule', a header; focus lands on it", async () => {
@@ -94,15 +79,9 @@ describe("[US2 AS-1] grouped by day, earliest first", () => {
   it("each row says the day's event: title with the team, time, child and location", async () => {
     const r = await open();
     const text = textOf(r.byTestId(`schedule-row-${FAM_EV.f1}`));
-    for (const part of ["Hawks 10U", "Game vs Riverside", "9:00 AM", "Ava", "Field 3"])
-      expect(text).toContain(part);
-  });
-
-  it("when nothing is left today, the first group is the first later day", async () => {
-    const r = await open(
-      famApi({ events: famEvents().filter((e) => e.date > FAM.today || e.ended) }),
-    );
-    expect(dayIds(r)[0]).toBe("schedule-day-2027-09-12");
+    for (const part of ["Hawks 10U", "Game vs Riverside", "9:00 AM"]) expect(text).toContain(part);
+    for (const part of ["Ava", "Field 3"])
+      expect(labelOf(r.byTestId(`schedule-row-${FAM_EV.f1}`))).toContain(part);
   });
 
   it("two events at one start, from two teams, both show", async () => {
@@ -121,12 +100,13 @@ describe("[US2 AS-2] cancelled and changed", () => {
     expect(labelOf(row)).toContain("Cancelled · Lightning");
   });
 
-  it("a changed row: the Changed label and 'Changed: was 10:00 AM', spoken", async () => {
+  it("a changed row: the Changed label and the old time, spoken", async () => {
     const r = await open();
     const row = r.byTestId(`schedule-row-${FAM_EV.f5}`);
     expect(textOf(row)).toContain("Changed");
-    expect(textOf(row)).toContain("Changed: was 10:00 AM");
-    expect(labelOf(row)).toContain("Changed: was 10:00 AM");
+    expect(textOf(row)).toContain("was 10:00 AM");
+    expect(labelOf(row)).toContain("was 10:00 AM");
+    expect(labelOf(row)).toContain("Changed");
     expect(struckTexts(row)).toEqual([]);
   });
 
@@ -142,7 +122,6 @@ describe("[US2 AS-3] siblings on one team", () => {
   it("the team's event shows once, naming 'Ava and Ben'", async () => {
     const r = await open();
     expect(r.view.queryAllByTestId(`schedule-row-${FAM_EV.f6}`)).toHaveLength(1);
-    expect(textOf(r.byTestId(`schedule-row-${FAM_EV.f6}`))).toContain("Ava and Ben");
     expect(labelOf(r.byTestId(`schedule-row-${FAM_EV.f6}`))).toContain("Ava and Ben");
   });
 
@@ -160,86 +139,63 @@ describe("[US2 AS-3] siblings on one team", () => {
   });
 });
 
-describe("[US2 AS-4] more than one page", () => {
-  // 12 Hawks practices (EV 300..311) + 3 Comets practices at the same start as Hawks' i = 0, 5, 10 (EV 600, 605, 610): 15 events, ties at the start.
-  const many = () => famMany(12);
-  const expected = () =>
-    many()
-      .sort((a, b) =>
-        `${a.date}T${a.startTime}|${a.id}` < `${b.date}T${b.startTime}|${b.id}` ? -1 : 1,
-      )
-      .map((e) => e.id);
-
-  it("scrolling to the end loads the next pages: all fifteen once each, in start order, none skipped (ties at one start included)", async () => {
-    const api = famApi({ events: many(), pageSize: 4 });
+describe("[A4] pages are read until the 4 weeks are in", () => {
+  // famMany: Hawks practices on consecutive days from Oct 1 (EV 300..), with a Comets practice at the same start every 5th day. The 4th week ends Oct 3.
+  it("reads on without scrolling while a page ends inside the 4 weeks, shows each event once, and stops after", async () => {
+    const api = famApi({ events: famMany(12), pageSize: 2 });
     const r = await open(api);
-    expect(rowIds(r)).toHaveLength(4);
-    for (let i = 0; i < 6; i++) await reachEnd(r);
-    expect(rowIds(r)).toEqual(expected());
-    expect(new Set(rowIds(r)).size).toBe(15);
-  });
-
-  it("pages of ONE event, with two events at the same start straddling pages: none lost, none repeated", async () => {
-    const events = famMany(6); // 6 Hawks + 2 Comets (EV 600 at the Hawks' EV 300 start; EV 605 with EV 305)
-    const api = famApi({ events, pageSize: 1 });
-    const r = await open(api);
-    for (let i = 0; i < 10; i++) await reachEnd(r);
-    expect(rowIds(r)).toEqual(
-      [...events]
-        .sort((a, b) =>
-          `${a.date}T${a.startTime}|${a.id}` < `${b.date}T${b.startTime}|${b.id}` ? -1 : 1,
-        )
-        .map((e) => e.id),
-    );
-    expect(rowIds(r)).toHaveLength(8);
-  });
-
-  it("each next read carries the previous page's cursor and the first carries none", async () => {
-    const api = famApi({ events: many(), pageSize: 4 });
-    const r = await open(api);
-    await reachEnd(r);
+    expect(rowIds(r)).toEqual([EV(300), EV(600), EV(301), EV(302)]);
+    expect(new Set(rowIds(r)).size).toBe(4);
     const reads = familyReads(api).map((c) => c.path);
     expect(reads[0]).not.toContain("cursor=");
     expect(reads[1]).toContain("cursor=");
-  });
-
-  it("while the next page comes there are placeholder rows under the list", async () => {
-    const api = famApi({ events: many(), pageSize: 4 });
-    const r = await open(api);
-    const held = holdGets(api, /^\/v1\/family\/events$/);
-    await act(async () => {
-      const node = findAll(r.view.container, (n) => typeof n.props?.onEndReached === "function")[0];
-      const end = node?.props.onEndReached as
-        | ((i: { distanceFromEnd: number }) => void)
-        | undefined;
-      end?.({ distanceFromEnd: 0 });
-    });
-    // The query's "fetching the next page" state reaches the screen on a later tick (the query library batches it).
-    await waitFor(() => expect(r.queryByTestId("placeholder")).not.toBeNull());
-    expect(rowIds(r)).toHaveLength(4);
-    held.release();
+    expect(reads.length).toBeLessThanOrEqual(3);
+    const count = reads.length;
     await r.settle();
-    expect(r.queryByTestId("placeholder")).toBeNull();
-    expect(rowIds(r)).toHaveLength(8);
+    expect(familyReads(api)).toHaveLength(count);
   });
 
-  it("at the last page the list stops asking", async () => {
-    const api = famApi({ events: many(), pageSize: 4 });
+  it("a failed next page keeps the rows already loaded and shows the error box with Try again", async () => {
+    const api = famApi({ events: famMany(12), pageSize: 2 });
+    api.fail("GET", /cursor=/, { status: 500, code: "internal" }, 3);
     const r = await open(api);
-    for (let i = 0; i < 6; i++) await reachEnd(r);
-    const reads = familyReads(api).length;
-    await reachEnd(r);
-    await reachEnd(r);
-    expect(familyReads(api)).toHaveLength(reads);
+    await waitFor(() => expect(within(r.view.container).queryByTestId("banner")).not.toBeNull());
+    expect(rowIds(r).length).toBeGreaterThan(0);
+  });
+});
+
+describe("[A4] See more in Month", () => {
+  it("switches to Month showing the month after the list's last day (Oct 3 -> October 2027)", async () => {
+    const r = await open(famApi({ events: famEvents017() }));
+    await press(r, "schedule-see-more");
+    expect(r.byTestId("schedule-mode-month").props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+    expect(textOf(r.byTestId("schedule-month-title"))).toBe("October 2027");
+  });
+
+  it("tapping the Month switch still opens today's month", async () => {
+    const r = await open(famApi({ events: famEvents017() }));
+    await press(r, "schedule-mode-month");
+    expect(textOf(r.byTestId("schedule-month-title"))).toBe("September 2027");
   });
 });
 
 describe("[US2 AS-5] nothing to show", () => {
   it("no upcoming events, with children: 'Nothing scheduled' and the empty body", async () => {
     const r = await open(famApi({ events: [] }));
-    expect(textOf(r.byTestId("schedule-empty"))).toContain("Nothing scheduled");
+    expect(textOf(r.byTestId("schedule-empty"))).toContain("Nothing in the next 4 weeks");
     expect(allText(r)).toContain("Games and practices show up here once they're added.");
     expect(rowIds(r)).toEqual([]);
+    expect(r.queryByTestId("schedule-mode-month")).not.toBeNull();
+  });
+
+  it("events only after the 4 weeks: the empty box, and See more in Month opens the month after the list", async () => {
+    const r = await open(famApi({ events: famEvents017().filter((e) => e.date > "2027-10-03") }));
+    expect(r.queryByTestId("schedule-empty")).not.toBeNull();
+    expect(rowIds(r)).toEqual([]);
+    await press(r, "schedule-see-more");
+    expect(textOf(r.byTestId("schedule-month-title"))).toBe("October 2027");
   });
 
   it("no children: the same 'No children yet' box as Home, with Add a child opening Add child over Family", async () => {
@@ -317,16 +273,12 @@ describe("[017 US1 AS-1] [017 US1 AS-2] the List / Month switch and the child ch
     expect(r.queryByTestId(`schedule-chip-${FAM.ben}`)).not.toBeNull();
   });
 
-  it("Ben chosen: only events naming Ben, under today's day headings; the sibling row still names 'Ava and Ben'", async () => {
+  it("Ben chosen: only events naming Ben, in their weeks; the sibling row still names 'Ava and Ben'", async () => {
     const r = await open();
     await press(r, `schedule-chip-${FAM.ben}`);
     expect(rowIds(r)).toEqual([FAM_EV.f2, FAM_EV.f4, FAM_EV.f6]);
-    expect(dayIds(r)).toEqual([
-      "schedule-day-2027-09-11",
-      "schedule-day-2027-09-14",
-      "schedule-day-2027-09-16",
-    ]);
-    expect(textOf(r.byTestId(`schedule-row-${FAM_EV.f6}`))).toContain("Ava and Ben");
+    expect(weekIds(r)).toEqual(["schedule-week-2027-09-06", "schedule-week-2027-09-13"]);
+    expect(labelOf(r.byTestId(`schedule-row-${FAM_EV.f6}`))).toContain("Ava and Ben");
   });
 
   it("[017 FR-006] with Ben chosen, the sibling row opens Ben's event page, not Ava's", async () => {
@@ -343,10 +295,10 @@ describe("[017 US1 AS-1] [017 US1 AS-2] the List / Month switch and the child ch
     expect(rowIds(r)).toHaveLength(7);
   });
 
-  it("a chosen child with nothing upcoming: 'Nothing scheduled' and the empty body", async () => {
+  it("a chosen child with nothing in the 4 weeks: the empty box", async () => {
     const r = await open(famApi({ events: famEvents().filter((e) => e.team.id === FAM.hawks) }));
     await press(r, `schedule-chip-${FAM.ben}`);
-    expect(textOf(r.byTestId("schedule-empty"))).toContain("Nothing scheduled");
+    expect(r.queryByTestId("schedule-empty")).not.toBeNull();
     expect(rowIds(r)).toEqual([]);
   });
 });
@@ -361,15 +313,6 @@ describe("[Edge] failures, loading and lost access", () => {
     await r.settle();
     expect(r.queryByTestId("banner")).toBeNull();
     expect(rowIds(r)).toHaveLength(7);
-  });
-
-  it("a failed next page keeps the rows already loaded and shows the error box with Try again", async () => {
-    const api = famApi({ events: famMany(12), pageSize: 4 });
-    const r = await open(api);
-    api.fail("GET", /^\/v1\/family\/events/, { status: 500, code: "internal" }, 2);
-    await reachEnd(r);
-    expect(rowIds(r)).toHaveLength(4);
-    expect(within(r.view.container).queryByTestId("banner")).not.toBeNull();
   });
 
   it("the first read shows placeholder rows, never the empty box", async () => {
@@ -417,9 +360,9 @@ describe("[FR-013] accessibility", () => {
   itIsAccessibleLargest("[FR-013] [US2 AS-5]", "Schedule, no children", (v) =>
     open(famApi({ children: false, events: [] }), v),
   );
-  it("[FR-013] day headings are headers; rows reach 44 pt", async () => {
+  it("[FR-013] the heading is a header; rows reach 44 pt", async () => {
     const r = await open();
-    expectHeaders(r, /^schedule-day-/);
+    expectHeaders(r, "schedule-title");
     expectTapTargets(r, /^schedule-row-/);
   });
 });

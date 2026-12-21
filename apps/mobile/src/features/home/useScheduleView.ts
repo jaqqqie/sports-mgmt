@@ -18,6 +18,8 @@ export function useScheduleView(today: string): ScheduleView & {
   setMode: (m: ScheduleMode) => void;
   setChild: (id: string | null) => void;
   setMonth: (month: string) => void;
+  /** Switch to Month showing `month` (List's "See more in Month"); its day is the first with an event. */
+  openMonth: (month: string) => void;
   setDay: (day: string) => void;
 } {
   const [view, setView] = useState<ScheduleView>(() => ({
@@ -43,6 +45,10 @@ export function useScheduleView(today: string): ScheduleView & {
     [],
   );
   const setMonth = useCallback((month: string) => setView((v) => ({ ...v, month, day: null })), []);
+  const openMonth = useCallback(
+    (month: string) => setView((v) => ({ ...v, mode: "month", month, day: null })),
+    [],
+  );
   const setDay = useCallback((day: string) => setView((v) => ({ ...v, day })), []);
-  return { ...view, setMode, setChild, setMonth, setDay };
+  return { ...view, setMode, setChild, setMonth, openMonth, setDay };
 }

@@ -67,7 +67,5 @@ tags: [home, schedules, navigation]
     centerElement: true
     element:
       id: "schedule-row-${E2_ID}"
-- assertVisible:
-    id: "schedule-day-${E2_DATE}"
 - assertNotVisible:
     id: schedule-month-title
