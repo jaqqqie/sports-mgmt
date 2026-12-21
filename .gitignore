@@ -1,4 +1,4 @@
-# Secrets — never commit (also blocked from agent reads by .claude/hooks/guard.sh)
+# Secrets — never commit (also blocked from agent reads by the leanflow guard hook)
 .env
 .env.*
 !.env.example
@@ -14,7 +14,7 @@
 
 # Claude Code local state
 .claude/settings.local.json
-.claude/hooks/.state/
+.leanflow/state/
 
 # OS / editor
 .DS_Store
