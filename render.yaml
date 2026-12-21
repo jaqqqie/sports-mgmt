@@ -4,11 +4,11 @@
 # Until this branch is merged, change `branch` below to staging-beta; after the merge it stays `main` and every merge redeploys.
 services:
   - type: web
-    name: sideline360-staging-api # the host becomes https://<this name>.onrender.com; if the name is taken Render adds a suffix, so use the host Render shows
+    name: sideline360-staging-api-west # a new name: Render can't move an existing service (sideline360-staging-api, Ohio); the host becomes https://<this name>.onrender.com; if the name is taken Render adds a suffix, so use the host Render shows
     runtime: docker
     dockerfilePath: ./Dockerfile
     plan: starter # always on, about $7 a month; the free plan sleeps after 15 minutes and wakes slowly (chat and sweeps need it awake)
-    region: ohio # the closest US-east region to the Supabase project (East US)
+    region: oregon # beside the Supabase project (us-west-2): each request makes about 10 database trips, 46 ms each from Ohio (specs/034-chat-speed)
     branch: main
     autoDeploy: true
     healthCheckPath: /healthz
