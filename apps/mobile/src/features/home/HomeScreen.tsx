@@ -1,24 +1,41 @@
+import { weekdayName } from "@sm/domain";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect, useRouter, useScrollToTop } from "expo-router";
-import { type ComponentRef, useCallback, useRef } from "react";
+import { type ComponentRef, useCallback, useMemo, useRef, useState } from "react";
 import type { ScrollView } from "react-native";
+import { View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { setGoneNotice, useGoneNotice } from "@/features/admin/goneNotice";
+import { useChatRooms } from "@/features/chat/useChatRooms";
+import { LoadError } from "@/features/common/errors";
 import { markOpenedFrom } from "@/features/notices/origin";
-import { type Heading, Banner as NoticeBanner, Screen } from "@/ui";
-import { HomeBanner } from "./Banner";
-import { HomeChat } from "./HomeChat";
+import { SCHEDULE_EMPTY_BODY } from "@/features/schedules/wording";
+import {
+  Button,
+  EmptyState,
+  type Heading,
+  makeStyles,
+  Banner as NoticeBanner,
+  Placeholder,
+  Screen,
+} from "@/ui";
+import { HomeFilter } from "./HomeFilter";
 import { HomeHeader } from "./HomeHeader";
+import { chatLineFor, fillTarget, forChild, nextUpOf, thisWeekOf } from "./homeEvents";
 import { NeedsYou } from "./NeedsYou";
-import { NextUp } from "./NextUp";
+import { NextUpCard } from "./NextUpCard";
+import { NoChildren } from "./NoChildren";
 import { eventTarget } from "./openEvent";
-import { NEXT_UP_COUNT, useFamilyEvents } from "./useFamilyEvents";
+import { ThisWeek } from "./ThisWeek";
+import { useFamilyEvents } from "./useFamilyEvents";
 import { useKidsCount } from "./useKidsCount";
 import { useOpeners } from "./useOpeners";
-import { eventsToday, headingDate, isoOfDate } from "./wording";
+import { HOME, isoOfDate } from "./wording";
+
+const useStyles = makeStyles((t) => ({ part: { gap: t.space.md } }));
 
 /** Initials of the adult: first letters of the first and last name. */
 function initialsOf(p: { firstName: string; lastName: string } | null | undefined): string {
@@ -27,45 +44,57 @@ function initialsOf(p: { firstName: string; lastName: string } | null | undefine
 }
 
 /**
- * Home, the landing screen (spec US1; FR-003 to FR-005, FR-009): the header, today's banner, Needs you (016), Next up and Chat. Each part loads on its own
- * and fails on its own. Focus opens on the heading; Back from an event, an account page or a room returns focus to what opened it.
- * A second press of the Home tab scrolls to the top.
+ * Home, the landing screen (G-1): the weekday header, a child filter (two or more children), one big Next up card with the team chat's
+ * latest line, This week (the next 7 days), Full schedule and Needs you. Each part loads on its own and fails on its own. Focus opens
+ * on the heading; Back from an event or an account page returns focus to what opened it. A second press of the Home tab scrolls to the top.
  */
 export function HomeScreen() {
   const router = useRouter();
+  const styles = useStyles();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(scrollRef);
   const titleRef = useRef<ComponentRef<typeof Heading>>(null);
   useFocusWhenReady(titleRef, true);
   const { refFor, opened } = useOpeners(titleRef);
 
-  const { query, events } = useFamilyEvents({ keepFillingToday: true });
+  const kidsRead = useQuery({ queryKey: queryKeys.children, queryFn: api.listChildren });
+  const kidList = kidsRead.data?.children ?? [];
+  const slots = useMemo(
+    () => new Map((kidsRead.data?.children ?? []).map((k) => [k.id, k.colorSlot])),
+    [kidsRead.data],
+  );
+  const [chosen, setChosen] = useState<string | null>(null);
+  // A child who is gone from the list falls back to Everyone.
+  const filter = chosen !== null && slots.has(chosen) ? chosen : null;
+  const { query, events } = useFamilyEvents({ fillThrough: (all) => fillTarget(all, filter) });
   const me = useQuery({ queryKey: queryKeys.me, queryFn: api.me });
+  const rooms = useChatRooms();
   const goneNotice = useGoneNotice();
   // The "no longer ..." message stays until Home loses focus, as on Family.
   useFocusEffect(useCallback(() => () => setGoneNotice(null), []));
   const { refetch } = query;
   useRefreshOnFocus(refetch);
+  // The chat line moves while Home is out of sight: read the rooms again when it comes back.
+  useRefreshOnFocus(rooms.refetch);
 
-  const cards = events.filter((e) => e.date === e.orgToday);
-  const rest = events.filter((e) => e.date !== e.orgToday);
-  // Nothing on today: the next event is the one card, and Next up starts after it.
-  const next = cards.length === 0 ? rest[0] : undefined;
-  const nextUp = (cards.length === 0 ? rest.slice(1) : rest).slice(0, NEXT_UP_COUNT);
+  const visible = forChild(events, filter);
+  const next = nextUpOf(visible);
+  const week = thisWeekOf(visible, next);
   const loaded = query.data !== undefined;
   const kids = useKidsCount(loaded && events.length === 0);
+  const none = loaded && events.length === 0;
+  const chat = next ? chatLineFor(rooms.data?.active, next.team.id) : null;
 
   const open = (id: string, e: (typeof events)[number]) => {
     opened(id);
-    router.push(eventTarget(e, "home") as never);
+    router.push(eventTarget(e, "home", filter) as never);
   };
 
   return (
     <Screen scroll scrollRef={scrollRef} headerless>
       <HomeHeader
-        title={headingDate(isoOfDate(new Date()))}
+        title={weekdayName(isoOfDate(new Date()))}
         titleRef={titleRef}
-        summary={loaded ? eventsToday(cards.length) : null}
         initials={initialsOf(me.data?.profile)}
         avatarRef={refFor("home-avatar")}
         bellRef={refFor("home-bell")}
@@ -79,14 +108,69 @@ export function HomeScreen() {
         }}
       />
       {goneNotice ? <NoticeBanner kind="info" message={goneNotice} /> : null}
-      <HomeBanner
-        query={query}
-        cards={cards}
-        next={next}
-        kids={kids}
-        onOpen={(e) => open(`home-card-${e.id}`, e)}
-        refFor={refFor}
-      />
+      {kidList.length >= 2 ? (
+        <HomeFilter kids={kidList} chosen={filter} onChoose={setChosen} />
+      ) : null}
+      <View testID="home-next" style={styles.part}>
+        {query.isError ? (
+          <LoadError
+            error={query.error}
+            onRetry={() =>
+              void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())
+            }
+          />
+        ) : null}
+        {!loaded && !query.isError ? <Placeholder kind="card" /> : null}
+        {loaded && next ? (
+          <NextUpCard
+            ref={refFor("home-next-card")}
+            event={next}
+            chat={chat}
+            slots={slots}
+            onPress={() => open("home-next-card", next)}
+          />
+        ) : null}
+        {loaded && !next && !none ? (
+          <EmptyState
+            testID="home-next-empty"
+            title={HOME.nothingScheduled}
+            body={SCHEDULE_EMPTY_BODY}
+          />
+        ) : null}
+        {none && kids.loading ? <Placeholder kind="card" /> : null}
+        {none && !kids.loading && kids.error ? (
+          <LoadError error={kids.error} onRetry={kids.retry} />
+        ) : null}
+        {none && !kids.loading && !kids.error && kids.count === 0 ? <NoChildren /> : null}
+        {none && !kids.loading && !kids.error && kids.count > 0 ? (
+          <EmptyState
+            testID="home-next-empty"
+            title={HOME.nothingScheduled}
+            body={SCHEDULE_EMPTY_BODY}
+          />
+        ) : null}
+      </View>
+      {(!loaded && !query.isError) || (loaded && next) ? (
+        <ThisWeek
+          events={week}
+          loading={!loaded}
+          slots={slots}
+          onOpen={(e) => open(`home-week-row-${e.id}`, e)}
+          refFor={refFor}
+        />
+      ) : null}
+      {loaded && events.length > 0 ? (
+        <Button
+          label={HOME.fullSchedule}
+          variant="secondary"
+          // Switch tabs (NAVIGATE pushes a second copy when Schedule's stack is deeper than its root), then pop that stack to its root.
+          onPress={() => {
+            router.navigate("/(tabs)/schedule");
+            router.dismissAll();
+          }}
+          testID="home-full-schedule"
+        />
+      ) : null}
       <NeedsYou
         refFor={refFor}
         onAct={(item, openerId) => {
@@ -97,19 +181,6 @@ export function HomeScreen() {
             { pathname: "/(tabs)/kids/sign-up", params: { c: item.code } },
             { withAnchor: true },
           );
-        }}
-      />
-      <NextUp
-        events={nextUp}
-        loading={!loaded && !query.isError}
-        onOpen={(e) => open(`home-next-row-${e.id}`, e)}
-        refFor={refFor}
-      />
-      <HomeChat
-        refFor={refFor}
-        onOpen={(teamId) => {
-          opened(`home-chat-row-${teamId}`);
-          router.push({ pathname: "/(tabs)/home/chat/[teamId]", params: { teamId } } as never);
         }}
       />
     </Screen>

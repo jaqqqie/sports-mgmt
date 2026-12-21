@@ -1,8 +1,8 @@
 appId: com.example.sportsmgmt.e2e
-name: "[015 US1-AS6, US2-AS1, AS6, FR-014] Home's Next up and Full schedule open the Schedule tab; a row opens its event over Schedule; Back returns to the list; the Home tab is where it was left"
+name: "[015 US1-AS6, US2-AS1, AS6, FR-014] Home's This week and Full schedule open the Schedule tab; a row opens its event over Schedule; Back returns to the list; the Home tab is where it was left"
 tags: [home, schedules, navigation]
 ---
-# Covers: [US1-AS6] Next up lists the two events after the banner's card (E2 at day+3, E3 at day+4), each a row, with the "Changed" game; Full schedule switches to the Schedule tab at its root; [US2-AS1] the list groups the three events under day headings
+# Covers: [US1-AS6] Next up is E1 (day+2, cancelled) and This week lists E2 (day+3) and E3 (day+4), each a row, with the "Changed" game; Full schedule switches to the Schedule tab at its root; [US2-AS1] the list groups the three events under day headings
 #   in order (day+2 first, the cancelled one; then day+3, then day+4); [US2-AS6] a row opens the event page over Schedule and Back returns to the list; the Home tab, tapped after, shows Home as it was left (its stack is kept: the title, not an event page).
 #   The grouping, labels and loading of more pages are component tests: schedule-list.test.tsx.
 # RUNNER: seed: as sched-011-us5-guardian: Priya Ortega (EMAIL), guardian of Leo Ortega on 3rd–4th Navy; Navy: practice E1 (day+2, cancelled for lightning), practice E2 (day+3), game E3 (day+4, moved from 10:00 to 9:00 AM). Nothing is on today.
@@ -18,11 +18,11 @@ tags: [home, schedules, navigation]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: home-next
+      id: home-week
 - assertVisible:
-    id: "home-next-row-${E2_ID}"
+    id: "home-week-row-${E2_ID}"
 - assertVisible:
-    id: "home-next-row-${E3_ID}"
+    id: "home-week-row-${E3_ID}"
     text: ".*Changed.*"
 - scrollUntilVisible:
     centerElement: true

@@ -1,19 +1,14 @@
 /**
- * 015 T005 [US1] [FR-003] [FR-005] [FR-009] [FR-013] Home (`@/app/(tabs)/home/index`, HomeScreen). The banner's own cards and dots are
- * home-banner.test.tsx. Here: US1 AS-4 (nothing today: the next event; nothing at all), AS-6 (Next up: the next two that aren't today's
- * cards, Full schedule), AS-7 (Chat: up to three active rooms, last post line, unread "3", "99+", spoken "3 unread", All chats, hidden when the
- * Chat tab isn't shown), AS-8 (taps open the event page / room over Home, Back focuses what was tapped), AS-9 (no children), the header
- * (heading = the phone's date, "2 events today", the avatar "Account", the bell "Activity", no count), the edge cases "Offline or failed load"
- * (each part fails on its own, in its own place, with Try again), "Loading" (a placeholder per part; the banner's is one card), "Lost access" (an
- * event of a removed child goes at the next refresh), "Time zones" (each event under its own org's date), and FR-013 (`expectAccessible`).
- * Today is Saturday 2027-09-11 (`FAM`, schedules-support "015 family world"); the events are `famEvents()` f0..f7 there.
- * Ids (contracts "Test ids (new)"): home-title, home-avatar, home-bell, home-banner, home-card-<eventId>, home-banner-empty, home-next,
- * home-next-row-<eventId>, home-full-schedule, home-chat, home-chat-row-<teamId>, home-all-chats, home-no-children; the error box's own
- * ids `banner` / `banner-retry` and `placeholder`, as on every 014 screen. NOT in the contracts (asked for): none here.
+ * Home (`@/app/(tabs)/home/index`, HomeScreen), G-1 (029): the weekday header, the child filter, the Next up card with the team chat's
+ * line, This week, Full schedule. Which event is Next up, the 7-day cut and the chat line choice are unit tests (test/unit/home-events.test.ts);
+ * here: what the screen shows from them, taps and focus return, no children, each part failing alone, loading, lost access, the tab, FR-013.
+ * Today is Saturday 2027-09-11 (`FAM`); the events are `famEvents()` f0..f7 there (f0 ended, f1 is Next up).
+ * Ids: home-title, home-avatar, home-bell, home-next, home-next-card, home-next-chat, home-next-empty, home-week, home-week-row-<eventId>,
+ * home-week-empty, home-filter-all, home-filter-<childId>, home-full-schedule, home-no-children; the error box's own ids `banner` / `banner-retry`.
  */
 import { describe, expect, it } from "@jest/globals";
 import type { ChatRoomRow } from "@sm/contracts";
-import { act, userEvent, waitFor, within } from "@testing-library/react-native";
+import { act, userEvent, within } from "@testing-library/react-native";
 import Home from "@/app/(tabs)/home/index";
 import { allText, freezeToday, itIsAccessibleLargest, press, textOf } from "../_support";
 import { expectAccessible } from "../a11y";
@@ -27,10 +22,11 @@ import {
   FAM,
   FAM_EV,
   famApi,
+  famChildren,
   famEvent,
   famEvents,
+  familyReads,
   famMany,
-  findAll,
   holdGets,
   labelOf,
   struckTexts,
@@ -75,19 +71,12 @@ const rooms = (): ChatRoomRow[] => [
 const withChat = () => famApi({ badge: BADGE, rooms: rooms() });
 
 describe("[FR-003] [US1] the header", () => {
-  it("the heading is the phone's date, with the count of events today under it; focus lands on it", async () => {
+  it("the heading is today's weekday, with no count under it; focus lands on it", async () => {
     const r = await open();
-    expect(textOf(r.byTestId("home-title"))).toBe("Saturday, Sep 11");
+    expect(textOf(r.byTestId("home-title"))).toBe("Saturday");
     expectHeaders(r, "home-title");
-    expect(allText(r)).toContain("2 events today");
+    expect(allText(r)).not.toContain("events today");
     expect(r.focus.testID()).toBe("home-title");
-  });
-
-  it("'1 event today' and, when nothing is on today, 'Nothing on today'", async () => {
-    const one = await open(famApi({ events: only(FAM_EV.f1, FAM_EV.f3) }));
-    expect(allText(one)).toContain("1 event today");
-    const none = await open(famApi({ events: only(FAM_EV.f3) }));
-    expect(allText(none)).toContain("Nothing on today");
   });
 
   it("[FR-005] the avatar shows the adult's initials, is spoken 'Account', and opens Account", async () => {
@@ -122,83 +111,148 @@ describe("[FR-003] [US1] the header", () => {
     expect(r.focus.testID()).toBe("home-bell");
   });
 
-  it("[FR-003] the parts come in order: header, banner, Next up, Chat", async () => {
-    const r = await open(withChat());
+  it("[FR-003] the parts come in order: header, filter, Next up, This week, Full schedule", async () => {
+    const r = await open();
     const ids = testIdsIn(r.view.container);
     const at = (id: string) => ids.indexOf(id);
     expect(at("home-title")).toBeGreaterThan(-1);
-    expect(at("home-title")).toBeLessThan(at("home-banner"));
-    expect(at("home-banner")).toBeLessThan(at("home-next"));
-    expect(at("home-next")).toBeLessThan(at("home-chat"));
+    expect(at("home-title")).toBeLessThan(at("home-filter-all"));
+    expect(at("home-filter-all")).toBeLessThan(at("home-next-card"));
+    expect(at("home-next-card")).toBeLessThan(at("home-week"));
+    expect(at("home-week")).toBeLessThan(at("home-full-schedule"));
   });
 });
 
-describe("[US1 AS-4] nothing on today", () => {
-  it("every event of today has ended (the service leaves them out): 'Nothing on today' and the next event with its day", async () => {
-    // f0 ended today; f3 is the next event that hasn't ended: Sun Sep 12
-    const r = await open(famApi({ events: only(FAM_EV.f0, FAM_EV.f3, FAM_EV.f4) }));
-    const banner = r.byTestId("home-banner");
-    expect(textOf(banner)).toContain("Nothing on today");
-    expect(r.queryByTestId(`home-card-${FAM_EV.f3}`)).not.toBeNull();
-    expect(textOf(r.byTestId(`home-card-${FAM_EV.f3}`))).toContain("Sun, Sep 12");
-    expect(r.queryByTestId(`home-card-${FAM_EV.f0}`)).toBeNull();
+describe("[A2] the child filter", () => {
+  it("is not shown for one child", async () => {
+    const r = await open(famApi({ kids: famChildren().slice(0, 1) }));
+    expect(r.queryByTestId("home-filter-all")).toBeNull();
   });
 
-  it("with the next event shown as the card, Next up lists the two after it (not the card again)", async () => {
-    const r = await open(famApi({ events: only(FAM_EV.f3, FAM_EV.f4, FAM_EV.f5, FAM_EV.f6) }));
-    expect(r.queryByTestId(`home-next-row-${FAM_EV.f3}`)).toBeNull();
-    expect(r.queryByTestId(`home-next-row-${FAM_EV.f4}`)).not.toBeNull();
-    expect(r.queryByTestId(`home-next-row-${FAM_EV.f5}`)).not.toBeNull();
-    expect(r.queryByTestId(`home-next-row-${FAM_EV.f6}`)).toBeNull();
+  it("narrows Next up and This week to one child, spoken selected; Everyone brings the rest back", async () => {
+    const r = await open();
+    expect(r.byTestId("home-filter-all").props.accessibilityState.selected).toBe(true);
+    await press(r, `home-filter-${FAM.ben}`);
+    expect(r.byTestId(`home-filter-${FAM.ben}`).props.accessibilityState.selected).toBe(true);
+    expect(labelOf(r.byTestId(`home-filter-${FAM.ben}`))).toBe("Ben");
+    // Ben's first event that has not ended is f2 (Comets, today); Ava-only events are gone from the week
+    expect(labelOf(r.byTestId("home-next-card"))).toContain("Comets K–2");
+    expect(r.queryByTestId(`home-week-row-${FAM_EV.f3}`)).toBeNull();
+    expect(r.queryByTestId(`home-week-row-${FAM_EV.f6}`)).not.toBeNull();
+    await press(r, "home-filter-all");
+    expect(labelOf(r.byTestId("home-next-card"))).toContain("Hawks 10U");
+    expect(r.queryByTestId(`home-week-row-${FAM_EV.f3}`)).not.toBeNull();
   });
 
-  it("nothing scheduled at all, for an adult with children: the empty box, no Next up", async () => {
-    const r = await open(famApi({ events: [] }));
-    expect(r.queryByTestId("home-banner-empty")).not.toBeNull();
-    expect(textOf(r.byTestId("home-banner-empty"))).toContain("Nothing scheduled");
-    expect(allText(r)).toContain("Games and practices show up here once they're added.");
-    expect(r.queryByTestId("home-next")).toBeNull();
-    expect(r.queryByTestId("home-no-children")).toBeNull();
+  it("with a child chosen, an event opens that child's page", async () => {
+    const r = await open();
+    await press(r, `home-filter-${FAM.ben}`);
+    await press(r, `home-week-row-${FAM_EV.f6}`);
+    expect(r.router.lastHref()).toBe(eventHref("home", FAM.ben, FAM.rangers, FAM_EV.f6));
   });
 });
 
-describe("[US1 AS-6] Next up", () => {
-  it("lists the next two events that are not today's cards, in order, each with day, title, child, time and location", async () => {
+describe("[A3] Next up", () => {
+  it("is the first event that has not ended, with its day, time, place and the children, spoken by name", async () => {
     const r = await open();
-    const ids = testIdsIn(r.byTestId("home-next")).filter((i) => i.startsWith("home-next-row-"));
-    expect(ids).toEqual([`home-next-row-${FAM_EV.f3}`, `home-next-row-${FAM_EV.f4}`]);
-    const row = textOf(r.byTestId(`home-next-row-${FAM_EV.f3}`));
-    // f3: Hawks practice Sun 9/12 6:00-7:30 PM, Field 2, Ava
-    for (const part of ["Sun, Sep 12", "Hawks 10U", "Practice", "Ava", "6:00–7:30 PM", "Field 2"])
-      expect(row).toContain(part);
+    const card = r.byTestId("home-next-card");
+    expect(textOf(card)).toContain("Next up · Today");
+    expect(textOf(card)).toContain("9:00 AM");
+    expect(textOf(card)).toContain("Field 3");
+    expect(labelOf(card)).toContain("Ava");
+    expect(labelOf(card)).toContain("Arrive 8:30 AM");
   });
 
-  it("a cancelled event shows the Cancelled label, a struck-through title and 'Cancelled · Lightning', spoken in the label", async () => {
+  it("says Tomorrow for the next day", async () => {
+    const r = await open(famApi({ events: only(FAM_EV.f3) }));
+    expect(textOf(r.byTestId("home-next-card"))).toContain("Next up · Tomorrow");
+  });
+
+  it("a cancelled event says so in words, struck, spoken in the label", async () => {
+    const r = await open(famApi({ events: only(FAM_EV.f4) }));
+    const card = r.byTestId("home-next-card");
+    expect(textOf(card)).toContain("Cancelled");
+    expect(textOf(card)).toContain("Cancelled · Lightning");
+    expect(struckTexts(card).length).toBeGreaterThan(0);
+    expect(labelOf(card)).toContain("Cancelled · Lightning");
+  });
+
+  it("a changed event says Changed with today's 'was' line", async () => {
+    const r = await open(famApi({ events: only(FAM_EV.f5) }));
+    const card = r.byTestId("home-next-card");
+    expect(textOf(card)).toContain("Changed");
+    expect(labelOf(card)).toContain("Changed: was 10:00 AM");
+  });
+
+  it("shows the latest line of the team's chat, and no line when the team has no room", async () => {
+    const withLine = await open(
+      famApi({
+        badge: BADGE,
+        rooms: [
+          roomRow({
+            teamId: FAM.hawks,
+            teamName: "Hawks 10U",
+            lastPost: last("Tanya Brooks", "Do they need cleats"),
+          }),
+        ],
+      }),
+    );
+    expect(textOf(withLine.byTestId("home-next-chat"))).toContain(
+      "Tanya Brooks: Do they need cleats",
+    );
+    expect(labelOf(withLine.byTestId("home-next-card"))).toContain(
+      "Tanya Brooks: Do they need cleats",
+    );
+    const without = await open(famApi({ badge: BADGE, rooms: rooms() }));
+    expect(without.queryByTestId("home-next-chat")).toBeNull();
+  });
+
+  it("[AS-8] opens that child's event page over Home; Back focuses the card", async () => {
     const r = await open();
-    const row = r.byTestId(`home-next-row-${FAM_EV.f4}`);
-    expect(textOf(row)).toContain("Cancelled");
-    expect(textOf(row)).toContain("Cancelled · Lightning");
-    expect(struckTexts(row).join(" ")).toContain("Practice");
-    expect(labelOf(row)).toContain("Cancelled · Lightning");
+    await press(r, "home-next-card");
+    expect(r.router.lastHref()).toBe(eventHref("home", FAM.ava, FAM.hawks, FAM_EV.f1));
+    expect(r.router.calls.at(-1)?.method).toBe("push");
+    await r.nav.refocus();
+    expect(r.focus.testID()).toBe("home-next-card");
+  });
+});
+
+describe("[A4] This week", () => {
+  it("lists the others up to 7 days from today, in order, without Next up and the ended", async () => {
+    const r = await open();
+    const ids = testIdsIn(r.byTestId("home-week")).filter((i) => i.startsWith("home-week-row-"));
+    expect(ids).toEqual(
+      [FAM_EV.f2, FAM_EV.f3, FAM_EV.f4, FAM_EV.f5, FAM_EV.f6, FAM_EV.f7].map(
+        (id) => `home-week-row-${id}`,
+      ),
+    );
   });
 
-  it("a changed event shows the Changed label and today's 'Changed: was …' line", async () => {
-    const r = await open(famApi({ events: only(FAM_EV.f1, FAM_EV.f5) }));
-    const row = r.byTestId(`home-next-row-${FAM_EV.f5}`);
-    expect(textOf(row)).toContain("Changed");
-    expect(textOf(row)).toContain("Changed: was 10:00 AM");
-    expect(labelOf(row)).toContain("Changed: was 10:00 AM");
+  it("a row shows the date block, the time and the children; a sibling event shows once, naming both", async () => {
+    const r = await open();
+    const row = textOf(r.byTestId(`home-week-row-${FAM_EV.f3}`));
+    expect(row).toContain("SUN");
+    expect(row).toContain("12");
+    expect(row).toContain("6:00 PM");
+    expect(labelOf(r.byTestId(`home-week-row-${FAM_EV.f6}`))).toContain("Ava and Ben");
+    expect(r.view.queryAllByTestId(`home-week-row-${FAM_EV.f6}`)).toHaveLength(1);
   });
 
-  it("a sibling event shows once, naming both children", async () => {
-    const r = await open(famApi({ events: only(FAM_EV.f1, FAM_EV.f6) }));
-    expect(textOf(r.byTestId(`home-next-row-${FAM_EV.f6}`))).toContain("Ava and Ben");
-    expect(r.view.queryAllByTestId(`home-next-row-${FAM_EV.f6}`)).toHaveLength(1);
+  it("cancelled and changed rows say so in words", async () => {
+    const r = await open();
+    const cancelled = r.byTestId(`home-week-row-${FAM_EV.f4}`);
+    expect(textOf(cancelled)).toContain("Cancelled · Lightning");
+    expect(struckTexts(cancelled).length).toBeGreaterThan(0);
+    expect(textOf(r.byTestId(`home-week-row-${FAM_EV.f5}`))).toContain(
+      "Now 9:00 AM · was 10:00 AM",
+    );
   });
 
-  it("with only today's events there is no Next up", async () => {
-    const r = await open(famApi({ events: only(FAM_EV.f1, FAM_EV.f2) }));
-    expect(r.queryByTestId("home-next")).toBeNull();
+  it("with nothing else it says so; events past 7 days are not listed", async () => {
+    const far = famEvent(60, "hawks", { date: "2027-09-19" });
+    const r = await open(famApi({ events: [...only(FAM_EV.f1), far] }));
+    expect(textOf(r.byTestId("home-week-empty"))).toContain("Nothing else this week");
+    expect(r.queryByTestId(`home-week-row-${far.id}`)).toBeNull();
   });
 
   it("Full schedule opens the Schedule tab at its root", async () => {
@@ -208,91 +262,42 @@ describe("[US1 AS-6] Next up", () => {
     expect(r.router.lastHref()).toBe("/(tabs)/schedule");
   });
 
-  it("[AS-8] a row opens that child's event page over Home; Back focuses the row", async () => {
+  it("[AS-8] a row opens the event page of the first child by name over Home; Back focuses the row", async () => {
     const r = await open();
-    await press(r, `home-next-row-${FAM_EV.f3}`);
-    expect(r.router.lastHref()).toBe(eventHref("home", FAM.ava, FAM.hawks, FAM_EV.f3));
-    expect(r.router.calls.at(-1)?.method).toBe("push");
-    await r.nav.refocus();
-    expect(r.focus.testID()).toBe(`home-next-row-${FAM_EV.f3}`);
-  });
-
-  it("[AS-8] a sibling row opens the event page of the first child by first name (Ava)", async () => {
-    const r = await open(famApi({ events: only(FAM_EV.f1, FAM_EV.f6) }));
-    await press(r, `home-next-row-${FAM_EV.f6}`);
+    await press(r, `home-week-row-${FAM_EV.f6}`);
     expect(r.router.lastHref()).toBe(eventHref("home", FAM.ava, FAM.rangers, FAM_EV.f6));
+    expect(r.router.calls.at(-1)?.method).toBe("push");
+    await r.nav.refocus();
+    expect(r.focus.testID()).toBe(`home-week-row-${FAM_EV.f6}`);
   });
 });
 
-describe("[US1 AS-8] a banner card", () => {
-  it("opens that child's event page over Home, and Back focuses the card", async () => {
-    const r = await open();
-    await press(r, `home-card-${FAM_EV.f2}`);
-    expect(r.router.lastHref()).toBe(eventHref("home", FAM.ben, FAM.comets, FAM_EV.f2));
-    expect(r.router.calls.at(-1)?.method).toBe("push");
-    await r.nav.refocus();
-    expect(r.focus.testID()).toBe(`home-card-${FAM_EV.f2}`);
-  });
-});
-
-describe("[US1 AS-7] Chat", () => {
-  it("lists up to three active rooms, in the order sent, with team, last post and unread", async () => {
-    const r = await open(withChat());
-    const ids = testIdsIn(r.byTestId("home-chat")).filter((i) => i.startsWith("home-chat-row-"));
-    expect(ids).toEqual([
-      `home-chat-row-${CH.navy}`,
-      `home-chat-row-${CH.gold}`,
-      `home-chat-row-${CH.wimberley}`,
-    ]);
-    const navy = textOf(r.byTestId(`home-chat-row-${CH.navy}`));
-    expect(navy).toContain("Hawks 10U");
-    expect(navy).toContain("Coach Dana: Bring water…");
+describe("[US1 AS-4] nothing on today, or nothing at all", () => {
+  it("every event of today has ended: the next event is the card, with its day", async () => {
+    const r = await open(famApi({ events: only(FAM_EV.f0, FAM_EV.f3, FAM_EV.f4) }));
+    expect(textOf(r.byTestId("home-next-card"))).toContain("Tomorrow");
+    expect(r.queryByTestId(`home-week-row-${FAM_EV.f4}`)).not.toBeNull();
   });
 
-  it("the unread count: '3', '99+' from the server's cap, nothing for none; spoken '3 unread'", async () => {
-    const r = await open(withChat());
-    const navy = r.byTestId(`home-chat-row-${CH.navy}`);
-    expect(textOf(navy)).toMatch(/\b3\b/);
-    expect(labelOf(navy)).toContain("3 unread");
-    expect(textOf(r.byTestId(`home-chat-row-${CH.wimberley}`))).toContain("99+");
-    const gold = r.byTestId(`home-chat-row-${CH.gold}`);
-    expect(labelOf(gold)).not.toContain("unread");
-  });
-
-  it("All chats opens the Chat tab at its root", async () => {
-    const r = await open(withChat());
-    await press(r, "home-all-chats");
-    expect(r.router.calls.map((c) => c.method)).toEqual(["navigate", "dismissAll"]);
-    expect(r.router.lastHref()).toBe("/(tabs)/chat");
-  });
-
-  it("a room opens over Home (/(tabs)/home/chat/<teamId>); Back focuses its row", async () => {
-    const r = await open(withChat());
-    await press(r, `home-chat-row-${CH.gold}`);
-    expect(r.router.lastHref()).toBe(`/(tabs)/home/chat/${CH.gold}`);
-    expect(r.router.calls.at(-1)?.method).toBe("push");
-    await r.nav.refocus();
-    expect(r.focus.testID()).toBe(`home-chat-row-${CH.gold}`);
-  });
-
-  it("hidden when the Chat tab isn't shown (the badge read says no), and with no chat state at all", async () => {
-    const off = await open(
-      famApi({ badge: { showTab: false, unread: 0, mention: false }, rooms: rooms() }),
-    );
-    expect(off.queryByTestId("home-chat")).toBeNull();
-    const none = await open(famApi());
-    expect(none.queryByTestId("home-chat")).toBeNull();
+  it("nothing scheduled at all, for an adult with children: the empty box, no card, no week", async () => {
+    const r = await open(famApi({ events: [] }));
+    expect(textOf(r.byTestId("home-next-empty"))).toContain("Nothing scheduled");
+    expect(allText(r)).toContain("Games and practices show up here once they're added.");
+    expect(r.queryByTestId("home-next-card")).toBeNull();
+    expect(r.queryByTestId("home-week")).toBeNull();
+    expect(r.queryByTestId("home-no-children")).toBeNull();
   });
 });
 
 describe("[US1 AS-9] an adult with no children", () => {
-  it("the banner area is the 'No children yet' box with Add a child; no Next up", async () => {
+  it("the Next up area is the 'No children yet' box with Add a child; no week, no filter", async () => {
     const r = await open(famApi({ children: false, events: [] }));
     const box = r.byTestId("home-no-children");
     expect(textOf(box)).toContain("No children yet");
     expect(allText(r)).toContain("Add a child to see their games and practices here.");
-    expect(r.queryByTestId("home-banner-empty")).toBeNull();
-    expect(r.queryByTestId("home-next")).toBeNull();
+    expect(r.queryByTestId("home-next-empty")).toBeNull();
+    expect(r.queryByTestId("home-week")).toBeNull();
+    expect(r.queryByTestId("home-filter-all")).toBeNull();
   });
 
   it("Add a child switches to Family and opens Add child over the Family root", async () => {
@@ -302,143 +307,112 @@ describe("[US1 AS-9] an adult with no children", () => {
     expect(r.router.hrefs()).toEqual(["/(tabs)/kids", "/(tabs)/kids/add"]);
     expect(r.router.calls.map((c) => c.method)).toEqual(["navigate", "dismissAll", "push"]);
   });
-
-  it("Chat still shows when the adult is in rooms", async () => {
-    const r = await open(famApi({ children: false, events: [], badge: BADGE, rooms: rooms() }));
-    expect(r.queryByTestId("home-chat")).not.toBeNull();
-    expect(r.queryByTestId("home-no-children")).not.toBeNull();
-  });
 });
 
 describe("[Edge] one part failing does not take the others", () => {
   const rejectEvents = (api: ReturnType<typeof famApi>) =>
     api.fail("GET", "/v1/family/events", { status: 500, code: "internal" }, Infinity);
 
-  it("the events failing: an error box with Try again in the banner's place; Chat still shows", async () => {
+  it("the events failing: one error box with Try again in Next up's place; no week", async () => {
     const api = withChat();
     rejectEvents(api);
     const r = await open(api);
-    const banner = within(r.byTestId("home-banner"));
-    expect(banner.queryByTestId("banner")).not.toBeNull();
-    expect(banner.queryByTestId("banner-retry")).not.toBeNull();
-    expect(r.queryByTestId("home-chat")).not.toBeNull();
+    const part = within(r.byTestId("home-next"));
+    expect(part.queryByTestId("banner")).not.toBeNull();
+    expect(part.queryByTestId("banner-retry")).not.toBeNull();
     expect(r.view.queryAllByTestId("banner")).toHaveLength(1);
-    expect(r.queryByTestId("home-next")).toBeNull();
+    expect(r.queryByTestId("home-week")).toBeNull();
+    expect(r.queryByTestId("home-next-card")).toBeNull();
   });
 
-  it("Try again reads the events again and the cards appear", async () => {
+  it("Try again reads the events again and the card appears", async () => {
     const api = withChat();
     api.fail("GET", "/v1/family/events", { status: 500, code: "internal" }, 2);
     const r = await open(api);
-    await userEvent.press(within(r.byTestId("home-banner")).getByTestId("banner-retry"));
+    await userEvent.press(within(r.byTestId("home-next")).getByTestId("banner-retry"));
     await r.settle();
-    expect(r.queryByTestId(`home-card-${FAM_EV.f1}`)).not.toBeNull();
+    expect(r.queryByTestId("home-next-card")).not.toBeNull();
     expect(r.queryByTestId("banner")).toBeNull();
   });
 
-  it("the chat read failing: an error box in Chat's place; the banner and Next up still show", async () => {
+  it("the chat read failing leaves the card without a line; the card and week still show", async () => {
     const api = withChat();
     api.chat.fail("GET", "/v1/chat/rooms", { status: 500, code: "internal" }, Infinity);
     const r = await open(api);
-    expect(within(r.byTestId("home-chat")).queryByTestId("banner-retry")).not.toBeNull();
-    expect(r.queryByTestId(`home-card-${FAM_EV.f1}`)).not.toBeNull();
-    expect(r.queryByTestId("home-next")).not.toBeNull();
+    expect(r.queryByTestId("home-next-card")).not.toBeNull();
+    expect(r.queryByTestId("home-week")).not.toBeNull();
+    expect(r.queryByTestId("home-next-chat")).toBeNull();
   });
 });
 
 describe("[Edge] loading", () => {
-  it("the banner shows one placeholder card until its first data; Chat has its own placeholder; no empty box meanwhile", async () => {
+  it("a placeholder card and week rows until the first data; no empty box meanwhile", async () => {
     const api = withChat();
     const held = holdGets(api, /^\/v1\/family\/events$/);
-    const chatHeld = holdGets(api, /^\/v1\/chat\/rooms$/);
     const r = await open(api);
-    const banner = within(r.byTestId("home-banner"));
-    expect(banner.queryByTestId("placeholder-card")).not.toBeNull();
-    // Next up has placeholder rows of its own (convergence T033)
-    expect(r.queryByTestId("home-next-loading")).not.toBeNull();
-    expect(r.queryByTestId("home-banner-empty")).toBeNull();
+    expect(within(r.byTestId("home-next")).queryByTestId("placeholder-card")).not.toBeNull();
+    expect(r.queryByTestId("home-week")).not.toBeNull();
+    expect(r.queryByTestId("home-next-empty")).toBeNull();
     expect(r.queryByTestId("home-no-children")).toBeNull();
     held.release();
     await act(async () => {});
     await r.settle();
-    expect(r.queryByTestId(`home-card-${FAM_EV.f1}`)).not.toBeNull();
+    expect(r.queryByTestId("home-next-card")).not.toBeNull();
     expect(r.queryByTestId("placeholder-card")).toBeNull();
-    expect(r.queryByTestId("home-next-loading")).toBeNull();
-    chatHeld.release();
-    await r.settle();
-    expect(r.queryByTestId(`home-chat-row-${CH.navy}`)).not.toBeNull();
   });
 });
 
-describe("[Edge] lost access, time zones", () => {
+describe("[Edge] lost access, time zones, pages", () => {
   it("an adult removed from a child: its events go at the next refresh", async () => {
     const api = famApi();
     const r = await open(api);
-    expect(r.queryByTestId(`home-card-${FAM_EV.f1}`)).not.toBeNull();
+    expect(r.queryByTestId(`home-week-row-${FAM_EV.f3}`)).not.toBeNull();
     api.seed({ family: { events: famEvents().filter((e) => e.team.id !== FAM.hawks) } });
     await r.nav.refocus();
     await r.settle();
-    expect(r.queryByTestId(`home-card-${FAM_EV.f1}`)).toBeNull();
-    expect(r.queryByTestId(`home-card-${FAM_EV.f2}`)).not.toBeNull();
+    expect(r.queryByTestId(`home-week-row-${FAM_EV.f3}`)).toBeNull();
+    expect(labelOf(r.byTestId("home-next-card"))).toContain("Comets K–2");
   });
 
   it("each event is 'today' by its own org's date: the Rangers' org is already on Sep 12", async () => {
-    // Hawks (org A, today Sep 11): f1 today, f3 tomorrow. Rangers (org B, today Sep 12): a practice on Sep 12 is TODAY there.
     const rangersToday = famEvent(
       40,
       "rangers",
       { date: "2027-09-12", startTime: "07:00", endTime: "08:00" },
       { orgToday: "2027-09-12" },
     );
-    const r = await open(famApi({ events: [...only(FAM_EV.f1, FAM_EV.f3), rangersToday] }));
-    expect(r.queryByTestId(`home-card-${FAM_EV.f1}`)).not.toBeNull();
-    expect(r.queryByTestId(`home-card-${rangersToday.id}`)).not.toBeNull();
-    // the Hawks' Sep 12 practice is only tomorrow for them: Next up, not a card
-    expect(r.queryByTestId(`home-card-${FAM_EV.f3}`)).toBeNull();
-    expect(r.queryByTestId(`home-next-row-${FAM_EV.f3}`)).not.toBeNull();
-    expect(allText(r)).toContain("2 events today");
+    const r = await open(famApi({ events: [rangersToday] }));
+    expect(textOf(r.byTestId("home-next-card"))).toContain("Next up · Today");
   });
 
-  it("many events today keep loading pages: no cap on the cards", async () => {
-    const today = famMany(0);
-    for (let i = 0; i < 9; i++)
-      today.push(
-        famEvent(500 + i, "hawks", {
-          date: FAM.today,
-          startTime: `${String(8 + i).padStart(2, "0")}:00`,
-          endTime: `${String(9 + i).padStart(2, "0")}:00`,
-        }),
-      );
-    const api = famApi({ events: today, pageSize: 4 });
-    const r = await open(api);
-    expect(
-      findAll(r.view.container, (n) => String(n.props?.testID ?? "").startsWith("home-card-")),
-    ).toHaveLength(9);
-    expect(allText(r)).toContain("9 events today");
-  });
-});
-
-describe("[plan R5] a page that ends just after today", () => {
-  it("Home reads on until Next up has its two events (convergence T034)", async () => {
-    const events = famMany(3); // after today: Oct 1 (two), Oct 2, Oct 3
-    for (let i = 0; i < 4; i++)
-      events.push(
-        famEvent(700 + i, "hawks", {
-          date: FAM.today,
-          startTime: `${String(18 + i).padStart(2, "0")}:00`,
-          endTime: `${String(19 + i).padStart(2, "0")}:00`,
-        }),
-      );
-    // page 1 = the four today and one after today
-    const r = await open(famApi({ events, pageSize: 5 }));
-    await waitFor(() =>
-      expect(
-        findAll(r.view.container, (n) =>
-          String(n.props?.testID ?? "").startsWith("home-next-row-"),
-        ),
-      ).toHaveLength(2),
+  it("Home reads on until the loaded events reach past 7 days from today", async () => {
+    // page 1 holds today's events only; the week's last events are on page 3
+    const today = Array.from({ length: 4 }, (_, i) =>
+      famEvent(700 + i, "hawks", {
+        date: FAM.today,
+        startTime: `${String(8 + i).padStart(2, "0")}:00`,
+        endTime: `${String(9 + i).padStart(2, "0")}:00`,
+      }),
     );
-    expect(allText(r)).toContain("4 events today");
+    const later = [
+      famEvent(710, "hawks", { date: "2027-09-14" }),
+      famEvent(711, "hawks", { date: "2027-09-17" }),
+      famEvent(712, "hawks", { date: "2027-09-25" }),
+    ];
+    const r = await open(famApi({ events: [...today, ...later], pageSize: 4 }));
+    await r.settle();
+    expect(r.queryByTestId(`home-week-row-${later[1]?.id}`)).not.toBeNull();
+  });
+
+  it("a failed extra page does not loop: Try again asks for it once", async () => {
+    const api = famApi({ events: [...only(FAM_EV.f1, FAM_EV.f2), ...famMany(2)], pageSize: 2 });
+    const r = await open(api);
+    api.fail("GET", "/v1/family/events", { status: 500, code: "internal" }, Infinity);
+    await r.nav.refocus();
+    await r.settle();
+    const reads = familyReads(api).length;
+    await r.settle();
+    expect(familyReads(api).length).toBe(reads);
   });
 });
 
@@ -461,7 +435,7 @@ describe("[Leaving controls] the tab", () => {
 });
 
 describe("[FR-013] accessibility", () => {
-  itIsAccessibleLargest("[FR-013] [US1]", "Home with banner, Next up and Chat", (v) =>
+  itIsAccessibleLargest("[FR-013] [US1]", "Home with Next up, This week and the filter", (v) =>
     open(withChat(), v),
   );
   itIsAccessibleLargest("[FR-013] [US1 AS-9]", "Home, no children", (v) =>
@@ -475,14 +449,8 @@ describe("[FR-013] accessibility", () => {
     api.fail("GET", "/v1/family/events", { status: 500, code: "internal" }, Infinity);
     await expectAccessible(await open(api));
   });
-  it("[FR-013] the rows reach 44 pt", async () => {
+  it("[FR-013] the card, rows and filter reach 44 pt", async () => {
     const r = await open(withChat());
-    expectTapTargets(
-      r,
-      /^home-next-row-/,
-      /^home-chat-row-/,
-      "home-full-schedule",
-      "home-all-chats",
-    );
+    expectTapTargets(r, "home-next-card", /^home-week-row-/, /^home-filter-/, "home-full-schedule");
   });
 });

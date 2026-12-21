@@ -1,10 +1,10 @@
 appId: com.example.sportsmgmt.e2e
-name: "[015 US1 swipe, AS8, US3-AS3] the app lands on Home; the banner swipes between two cards; a card opens the event over Home; Back returns to Home"
+name: "[015 US1 swipe, AS8, US3-AS3] the app lands on Home; Next up is the first event and This week lists the second; a row opens the event over Home; Back returns to Home"
 tags: [home, schedules, navigation]
 ---
 # Covers: [US3-AS3] a signed-in guardian lands on Home (icon tabs Home, Schedule, Family and no Manage; the Chat tab shows too, as the guardian is in a chat room: which tabs show when is tab-bar-015.test.tsx);
-#   [US1] two of Leo's events today make two cards in the banner, the second peeking in; a swipe left on the banner brings the second card in; [US1-AS8] tapping a card opens that event's page over Home, and Back returns to Home with the cards still there.
-#   Single-screen checks (a card's words, dots, the "n of m" counter, the labels, the nothing-on-today banner) are jest-expo component tests: home.test.tsx, home-banner.test.tsx.
+#   [US1] two of Leo's events today: the first is the Next up card, the second a row in This week; [US1-AS8] tapping a row opens that event's page over Home, and Back returns to Home with the row still there.
+#   Single-screen checks (the card's words, the labels, the filter) are jest-expo component tests: home.test.tsx.
 # RUNNER: seed (plans-015.ts): org Boerne Youth Chargers; Fall 2027 starts today; Priya Ortega (EMAIL) is the guardian of Leo Ortega (on 3rd–4th Navy). Today, still to come when the flow runs (about 2 h ahead on the org clock; run it before about 21:30 org time):
 #   Navy practice E1 and Navy game E2, 30 minutes later.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -25,19 +25,11 @@ tags: [home, schedules, navigation]
 - assertNotVisible:
     id: tab-manage
 - assertVisible:
-    id: home-banner
+    id: home-next-card
 - assertVisible:
-    id: "home-card-${E1_ID}"
-# the second card peeks in from the right; a swipe left on the banner brings it to the front
-# a full-width swipe across the banner (it sits at about 20-40% of the screen height), as a thumb would
-- swipe:
-    start: "90%, 30%"
-    end: "10%, 30%"
-    duration: 400
-- assertVisible:
-    id: "home-card-${E2_ID}"
+    id: "home-week-row-${E2_ID}"
 - tapOn:
-    id: "home-card-${E2_ID}"
+    id: "home-week-row-${E2_ID}"
 - extendedWaitUntil:
     visible:
       id: event-title
@@ -45,7 +37,7 @@ tags: [home, schedules, navigation]
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
-      id: home-banner
+      id: home-week
     timeout: 15000
 - assertVisible:
-    id: "home-card-${E2_ID}"
+    id: "home-week-row-${E2_ID}"

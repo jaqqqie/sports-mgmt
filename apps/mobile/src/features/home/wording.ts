@@ -5,7 +5,6 @@
  */
 import {
   changedText,
-  dayLabel,
   eventLine,
   eventTitle,
   formatShortDate,
@@ -16,11 +15,11 @@ import {
 import type { FamilyEvent } from "./familyApi";
 
 export const HOME = {
-  nothingToday: "Nothing on today",
   nextUp: "Next up",
+  thisWeek: "This week",
+  nothingElse: "Nothing else this week",
+  everyone: "Everyone",
   fullSchedule: "Full schedule",
-  chat: "Chat",
-  allChats: "All chats",
   account: "Account",
   activity: "Activity",
   scheduleHeading: "Schedule",
@@ -37,38 +36,19 @@ export function isoOfDate(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** The Home heading: "Saturday, Dec 12" (weekday name, then the month and day of `dayLabel`). */
-export function headingDate(iso: string): string {
-  const short = dayLabel(iso);
-  return `${weekdayName(iso)}, ${short.slice(short.indexOf(", ") + 2)}`;
-}
-
-/** "2 events today" / "1 event today" / "Nothing on today". */
-export function eventsToday(n: number): string {
-  if (n === 0) return HOME.nothingToday;
-  return `${n} event${n === 1 ? "" : "s"} today`;
-}
-
 export const kindWord = (e: Pick<FamilyEvent, "kind">): string =>
   e.kind === "game" ? "Game" : "Practice";
 
 /** "Hawks 10U · Game vs Riverside". */
 export const cardTitle = (e: FamilyEvent): string => `${e.team.name} · ${eventTitle(e)}`;
 
-/** The banner card's team line (023 US2-1): "3rd–4th Navy" for a practice, "Hawks 10U vs Riverside" for a game; the card's
+/** The Next up card's team line (023 US2-1): "3rd–4th Navy" for a practice, "Hawks 10U vs Riverside" for a game; the card's
  * top line already says the kind. `cardTitle` stays for the spoken label's sources and the phone calendar. */
 export const cardTeamLine = (e: Pick<FamilyEvent, "kind" | "opponent" | "team">): string =>
   e.kind === "game" ? `${e.team.name} vs ${e.opponent ?? "TBD"}` : e.team.name;
 
 /** "Arrive 8:30 AM". */
 export const arriveLine = (time: string): string => `Arrive ${timeLabel(time)}`;
-
-/** "card 1 of 2" (the banner card's position, spoken). */
-export const cardPosition = (index: number, count: number): string =>
-  `card ${index + 1} of ${count}`;
-
-/** "3 of 9". */
-export const counter = (index: number, count: number): string => `${index + 1} of ${count}`;
 
 /** "Ava and Ben": the adult's children on the event's team. */
 export const childNames = (e: FamilyEvent): string => listAnd(e.children.map((c) => c.name));
@@ -131,3 +111,25 @@ export const CALENDAR = {
   nothing: "Nothing to add: every event is cancelled or over.",
   notes: (children: string): string => `${children} · from the Sports app`,
 } as const;
+
+/** A This week row's time line: "9:00 AM · arrive by 8:15 AM", or "Now 11:00 AM · was 10:00 AM" when the start moved. */
+export const weekTimeLine = (e: FamilyEvent): string => {
+  const time = timeLabel(e.startTime);
+  const was = e.changed?.was.startTime;
+  const when = was === undefined ? time : `Now ${time} · was ${timeLabel(was)}`;
+  return e.arriveTime ? `${when} · arrive by ${timeLabel(e.arriveTime)}` : when;
+};
+
+/** The "Changed: was …" sentence a This week row adds, unless the start time alone moved (its time line says that). */
+export const weekChangedLine = (e: FamilyEvent): string | null => {
+  const was = e.changed?.was;
+  if (!was) return null;
+  const onlyStart = Object.keys(was).every((k) => k === "startTime");
+  return onlyStart ? null : changedLine(e);
+};
+
+/** A This week row's date block: "THU" and "9". */
+export const dateBlock = (date: string): { weekday: string; day: string } => ({
+  weekday: weekdayName(date).slice(0, 3).toUpperCase(),
+  day: String(Number(date.slice(8, 10))),
+});
