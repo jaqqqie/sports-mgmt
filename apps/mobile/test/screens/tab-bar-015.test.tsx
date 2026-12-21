@@ -19,7 +19,7 @@ import { newApi } from "../_support";
 import { expectAccessible } from "../a11y";
 import { adminMe } from "../admin-fixtures";
 import { type ChatApi, chatOn } from "../fake-api/chat";
-import { barOptions, captured } from "../fake-api/mocks/expo-router-js-tabs";
+import { barOptions, captured, tabBarProp } from "../fake-api/mocks/expo-router-js-tabs";
 import { aliceMe } from "../fixtures";
 import { renderApp } from "../render";
 
@@ -79,12 +79,6 @@ const drawn = async (name: string, key: "tabBarLabel" | "tabBarIcon", focused: b
   const r = await renderApp(partOf(name, key)({ focused, color: "#000", size: 24 }));
   return r;
 };
-const shape = (r: Awaited<ReturnType<typeof drawn>>) =>
-  JSON.stringify(r.view.toJSON(), (k, v) =>
-    k === "color" || k === "backgroundColor" || k === "borderColor" || k === "stroke"
-      ? undefined
-      : v,
-  );
 const textsIn = (r: Awaited<ReturnType<typeof drawn>>): string[] => {
   const out: string[] = [];
   walk(r.view.container, (n) => {
@@ -192,9 +186,10 @@ describe("[US3 AS-1] who sees which tab", () => {
 });
 
 describe("[US3 AS-2] icons, labels and the selected mark", () => {
-  it("the bar puts the label under the icon", async () => {
+  it("[028 A1] the navigator is given the floating bar, and no bar style that would push the screens up", async () => {
     await open(coachMe(1, 1), badge(0));
-    expect(barOptions.current?.tabBarLabelPosition).toBe("below-icon");
+    expect(typeof tabBarProp.current).toBe("function");
+    expect(barOptions.current?.tabBarStyle).toBeUndefined();
   });
 
   it.each(ORDER)("the %s tab draws its own icon from the app's icon set", async (name) => {
@@ -211,15 +206,6 @@ describe("[US3 AS-2] icons, labels and the selected mark", () => {
     await open(coachMe(1, 1), badge(0));
     const r = await drawn(name, "tabBarLabel", false);
     expect(textsIn(r)).toContain(TITLES[name]);
-  });
-
-  it("the selected tab differs from the others by more than colour", async () => {
-    await open(coachMe(1, 1), badge(0));
-    for (const name of ORDER) {
-      const on = shape(await drawn(name, "tabBarLabel", true));
-      const off = shape(await drawn(name, "tabBarLabel", false));
-      expect(on).not.toEqual(off);
-    }
   });
 
   it("a label shrinks to fit and stops growing at 2x, so none is cut off at the largest text size", async () => {

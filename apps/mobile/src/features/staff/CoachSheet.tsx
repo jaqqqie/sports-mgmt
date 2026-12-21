@@ -7,7 +7,7 @@ import type {
 } from "@sm/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ComponentRef, useRef, useState } from "react";
-import { Modal, View } from "react-native";
+import { View } from "react-native";
 import { announce } from "@/a11y/announce";
 import { useInitialFocus } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
@@ -16,7 +16,7 @@ import { useAdminFailure } from "@/features/admin/useAdminQueries";
 import { ActionError } from "@/features/common/errors";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import { TEAM_FORM } from "@/features/teams/wording";
-import { Button, Card, ConfirmDialog, Heading, makeStyles } from "@/ui";
+import { Button, ConfirmDialog, Heading, makeStyles, Sheet } from "@/ui";
 import { staffApi } from "./staffApi";
 import { postTeamNotice } from "./teamNotice";
 import { useStaffCache } from "./useStaff";
@@ -28,14 +28,6 @@ type Conflict = Pick<EditConflict, "changedBy" | "changedAt">;
 export type SheetClosed = "written" | "gone" | "dismissed";
 
 const useStyles = makeStyles((t) => ({
-  overlay: {
-    flex: 1,
-    backgroundColor: t.color.overlay,
-    justifyContent: "flex-end" as const,
-    alignItems: "center" as const,
-    padding: t.space.lg,
-  },
-  box: { width: "100%" as const, maxWidth: t.layout.maxContentWidth },
   actions: { gap: t.space.sm, marginTop: t.space.sm },
 }));
 
@@ -60,6 +52,7 @@ function SheetBody({
   onSeeAll,
   onClose,
   seeAllFirst,
+  visible,
 }: {
   title: string;
   conflict: Conflict | null;
@@ -73,58 +66,56 @@ function SheetBody({
   onSeeAll: () => void;
   onClose: () => void;
   seeAllFirst: string;
+  /** False while a confirmation is asked on top: the sheet keeps its state, hidden. */
+  visible: boolean;
 }) {
   const styles = useStyles();
   const titleRef = useRef<ComponentRef<typeof Heading>>(null);
   useInitialFocus(titleRef);
   return (
-    <View style={styles.overlay} accessibilityViewIsModal testID="staff-sheet">
-      <View style={styles.box}>
-        <Card>
-          <Heading ref={titleRef} level="heading" testID="staff-sheet-title">
-            {title}
-          </Heading>
-          {conflict ? <ConflictBanner testID="staff-sheet-conflict" conflict={conflict} /> : null}
-          <ActionError error={failure} testID="staff-sheet-error" />
-          <View style={styles.actions}>
-            {canHead ? (
-              <Button
-                label={SHEET.makeHead(canHead)}
-                testID="staff-sheet-make-head"
-                loading={busy}
-                onPress={onHead}
-              />
-            ) : null}
-            {canAssistant ? (
-              <Button
-                label={SHEET.makeAssistant(canAssistant)}
-                testID="staff-sheet-make-assistant"
-                loading={busy}
-                onPress={onAssistant}
-              />
-            ) : null}
-            <Button
-              label={SHEET.remove}
-              variant="danger"
-              testID="staff-sheet-remove"
-              onPress={onRemove}
-            />
-            <Button
-              label={SHEET.seeAll(seeAllFirst)}
-              variant="secondary"
-              testID="staff-sheet-see-all"
-              onPress={onSeeAll}
-            />
-            <Button
-              label={SHEET.close}
-              variant="secondary"
-              testID="staff-sheet-close"
-              onPress={onClose}
-            />
-          </View>
-        </Card>
+    <Sheet testID="staff-sheet" onClose={onClose} visible={visible}>
+      <Heading ref={titleRef} level="heading" testID="staff-sheet-title">
+        {title}
+      </Heading>
+      {conflict ? <ConflictBanner testID="staff-sheet-conflict" conflict={conflict} /> : null}
+      <ActionError error={failure} testID="staff-sheet-error" />
+      <View style={styles.actions}>
+        {canHead ? (
+          <Button
+            label={SHEET.makeHead(canHead)}
+            testID="staff-sheet-make-head"
+            loading={busy}
+            onPress={onHead}
+          />
+        ) : null}
+        {canAssistant ? (
+          <Button
+            label={SHEET.makeAssistant(canAssistant)}
+            testID="staff-sheet-make-assistant"
+            loading={busy}
+            onPress={onAssistant}
+          />
+        ) : null}
+        <Button
+          label={SHEET.remove}
+          variant="danger"
+          testID="staff-sheet-remove"
+          onPress={onRemove}
+        />
+        <Button
+          label={SHEET.seeAll(seeAllFirst)}
+          variant="secondary"
+          testID="staff-sheet-see-all"
+          onPress={onSeeAll}
+        />
+        <Button
+          label={SHEET.close}
+          variant="secondary"
+          testID="staff-sheet-close"
+          onPress={onClose}
+        />
       </View>
-    </View>
+    </Sheet>
   );
 }
 
@@ -229,33 +220,27 @@ export function CoachSheet({
 
   return (
     <>
-      <Modal
-        transparent
-        animationType="fade"
+      <SheetBody
         visible={confirm === null}
-        onRequestClose={() => onClose("dismissed")}
-      >
-        <SheetBody
-          title={SHEET.title(name, team.name)}
-          conflict={conflict}
-          failure={failure}
-          canHead={positions && entry.position === "assistant" ? positions.head : null}
-          canAssistant={positions && entry.position === "head" ? positions.assistant : null}
-          busy={position.isPending}
-          onHead={makeHead}
-          onAssistant={() => {
-            begin();
-            position.mutate("assistant");
-          }}
-          onRemove={() => {
-            begin();
-            setConfirm("remove");
-          }}
-          onSeeAll={onSeeAll}
-          onClose={() => onClose("dismissed")}
-          seeAllFirst={firstNameOf(name)}
-        />
-      </Modal>
+        title={SHEET.title(name, team.name)}
+        conflict={conflict}
+        failure={failure}
+        canHead={positions && entry.position === "assistant" ? positions.head : null}
+        canAssistant={positions && entry.position === "head" ? positions.assistant : null}
+        busy={position.isPending}
+        onHead={makeHead}
+        onAssistant={() => {
+          begin();
+          position.mutate("assistant");
+        }}
+        onRemove={() => {
+          begin();
+          setConfirm("remove");
+        }}
+        onSeeAll={onSeeAll}
+        onClose={() => onClose("dismissed")}
+        seeAllFirst={firstNameOf(name)}
+      />
       {positions && head ? (
         <ConfirmDialog
           visible={confirm === "swap"}

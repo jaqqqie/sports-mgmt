@@ -3,9 +3,8 @@ import { randomUUID } from "expo-crypto";
 import { useRef, useState } from "react";
 import { useInitialFocus } from "@/a11y/focus";
 import { AlertText } from "@/features/common/errors";
-import { Button, Heading, TextField } from "@/ui";
+import { Button, Heading, Sheet, TextField } from "@/ui";
 import { chatErrorMessage } from "./errors";
-import { Sheet } from "./Sheet";
 import { REPORT } from "./wording";
 
 /**

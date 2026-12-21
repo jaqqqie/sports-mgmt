@@ -2,26 +2,15 @@ import { type EventDetail, REASON_TEXT_MAX } from "@sm/contracts";
 import { eventLine, scheduleNoticeSentence } from "@sm/domain";
 import { useMutation } from "@tanstack/react-query";
 import { type ComponentRef, useRef, useState } from "react";
-import { Modal, ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { ActionError, AlertText } from "@/features/common/errors";
-import { Button, Heading, makeStyles, RadioGroup, RadioOption, Text, TextField } from "@/ui";
+import { Button, Heading, makeStyles, RadioGroup, RadioOption, Sheet, Text, TextField } from "@/ui";
 import { type CancelEventRequest, type Scope, scheduleApi } from "./scheduleApi";
 import { CANCEL_SHEET } from "./wording";
 
 const useStyles = makeStyles((t) => ({
-  overlay: { flex: 1, backgroundColor: t.color.overlay, justifyContent: "flex-end" as const },
-  sheet: {
-    maxHeight: "90%" as const,
-    backgroundColor: t.color.surface,
-    borderTopLeftRadius: t.radius.md,
-    borderTopRightRadius: t.radius.md,
-    alignSelf: "center" as const,
-    width: "100%" as const,
-    maxWidth: t.layout.maxContentWidth,
-  },
-  content: { padding: t.space.lg, gap: t.space.md },
   notice: {
     borderRadius: t.radius.md,
     borderWidth: t.size.hairline,
@@ -106,90 +95,84 @@ export function CancelSheet({
   const previewReady = reason !== null && (reason !== "other" || typed !== "");
   const kind = e.kind;
   return (
-    <Modal transparent animationType="slide" visible onRequestClose={onKeep}>
-      <View style={styles.overlay} accessibilityViewIsModal>
-        <View style={styles.sheet} testID="cancel-sheet">
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <Heading ref={titleRef} level="heading" testID="cancel-sheet-title">
-              {CANCEL_SHEET.title(e.date, kind)}
-            </Heading>
-            <Text testID="cancel-sheet-event">{eventLine(e)}</Text>
-            <RadioGroup label={CANCEL_SHEET.reasonField}>
-              {REASONS.map((r) => (
-                <RadioOption
-                  key={r}
-                  label={CANCEL_SHEET.reasonLabels[r]}
-                  selected={reason === r}
-                  onPress={() => {
-                    setReason(r);
-                    setMissing(null);
-                  }}
-                  testID={`cancel-sheet-reason-${r}`}
-                />
-              ))}
-            </RadioGroup>
-            {missing === "reason" ? (
-              <AlertText message={CANCEL_SHEET.pickReason} testID="cancel-sheet-reason-error" />
-            ) : null}
-            {reason === "other" ? (
-              <TextField
-                label={CANCEL_SHEET.reasonField}
-                value={text}
-                onChangeText={(t) => {
-                  setText(t);
-                  setMissing(null);
-                }}
-                maxLength={REASON_TEXT_MAX}
-                error={missing === "text" ? CANCEL_SHEET.enterReason : undefined}
-                errorInLabel
-                testID="cancel-sheet-reason-text"
-              />
-            ) : null}
-            {detail.audience ? (
-              <Text testID="cancel-sheet-audience">
-                {CANCEL_SHEET.audience(detail.audience.playerCount, detail.audience.coachCount)}
-              </Text>
-            ) : null}
-            {previewReady ? (
-              <View style={styles.notice}>
-                <Text testID="cancel-sheet-notice">
-                  {scheduleNoticeSentence("schedule_event_cancelled", {
-                    orgName: detail.org.name,
-                    ...(actor ? { actorName: actor.name, actorRoleLabel: actor.roleLabel } : null),
-                    teamName: detail.team.name,
-                    eventKind: kind,
-                    eventDate: e.date,
-                    startTime: e.startTime,
-                    cancelReason: reason,
-                    ...(reason === "other" ? { cancelReasonText: typed } : null),
-                  })}
-                </Text>
-              </View>
-            ) : null}
-            {detail.withinDay ? (
-              <Text variant="label" testID="cancel-sheet-urgent">
-                {CANCEL_SHEET.urgent}
-              </Text>
-            ) : null}
-            <ActionError error={send.error} testID="cancel-sheet-error" onRetry={submit} />
-            <View style={styles.actions}>
-              <Button
-                variant="danger"
-                label={CANCEL_SHEET.confirm(kind)}
-                testID="cancel-sheet-confirm"
-                loading={send.isPending}
-                onPress={submit}
-              />
-              <Button
-                variant="secondary"
-                label={CANCEL_SHEET.keep}
-                testID="cancel-sheet-keep"
-                onPress={onKeep}
-              />
-            </View>
-          </ScrollView>
+    <Sheet testID="cancel-sheet" onClose={onKeep}>
+      <Heading ref={titleRef} level="heading" testID="cancel-sheet-title">
+        {CANCEL_SHEET.title(e.date, kind)}
+      </Heading>
+      <Text testID="cancel-sheet-event">{eventLine(e)}</Text>
+      <RadioGroup label={CANCEL_SHEET.reasonField}>
+        {REASONS.map((r) => (
+          <RadioOption
+            key={r}
+            label={CANCEL_SHEET.reasonLabels[r]}
+            selected={reason === r}
+            onPress={() => {
+              setReason(r);
+              setMissing(null);
+            }}
+            testID={`cancel-sheet-reason-${r}`}
+          />
+        ))}
+      </RadioGroup>
+      {missing === "reason" ? (
+        <AlertText message={CANCEL_SHEET.pickReason} testID="cancel-sheet-reason-error" />
+      ) : null}
+      {reason === "other" ? (
+        <TextField
+          label={CANCEL_SHEET.reasonField}
+          value={text}
+          onChangeText={(t) => {
+            setText(t);
+            setMissing(null);
+          }}
+          maxLength={REASON_TEXT_MAX}
+          error={missing === "text" ? CANCEL_SHEET.enterReason : undefined}
+          errorInLabel
+          testID="cancel-sheet-reason-text"
+        />
+      ) : null}
+      {detail.audience ? (
+        <Text testID="cancel-sheet-audience">
+          {CANCEL_SHEET.audience(detail.audience.playerCount, detail.audience.coachCount)}
+        </Text>
+      ) : null}
+      {previewReady ? (
+        <View style={styles.notice}>
+          <Text testID="cancel-sheet-notice">
+            {scheduleNoticeSentence("schedule_event_cancelled", {
+              orgName: detail.org.name,
+              ...(actor ? { actorName: actor.name, actorRoleLabel: actor.roleLabel } : null),
+              teamName: detail.team.name,
+              eventKind: kind,
+              eventDate: e.date,
+              startTime: e.startTime,
+              cancelReason: reason,
+              ...(reason === "other" ? { cancelReasonText: typed } : null),
+            })}
+          </Text>
         </View>
+      ) : null}
+      {detail.withinDay ? (
+        <Text variant="label" testID="cancel-sheet-urgent">
+          {CANCEL_SHEET.urgent}
+        </Text>
+      ) : null}
+      <ActionError error={send.error} testID="cancel-sheet-error" onRetry={submit} />
+      <View style={styles.actions}>
+        <Button
+          variant="danger"
+          label={CANCEL_SHEET.confirm(kind)}
+          testID="cancel-sheet-confirm"
+          loading={send.isPending}
+          onPress={submit}
+        />
+        <Button
+          variant="secondary"
+          label={CANCEL_SHEET.keep}
+          testID="cancel-sheet-keep"
+          onPress={onKeep}
+        />
       </View>
-    </Modal>
+    </Sheet>
   );
 }

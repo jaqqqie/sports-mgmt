@@ -1,7 +1,7 @@
 import type { ComponentRef, ReactNode, Ref } from "react";
 import { ScrollView, View } from "react-native";
 import { useFrameInsets } from "./frame";
-import { makeStyles } from "./theme";
+import { makeStyles, useTheme } from "./theme";
 
 const useStyles = makeStyles((t) => ({
   root: { flex: 1, backgroundColor: t.color.background },
@@ -33,6 +33,11 @@ export type ScreenProps = {
    * leaves this off: it already starts below the header.
    */
   headerless?: boolean;
+  /**
+   * The child is a list that runs to the screen's bottom edge and keeps its own clearance above the tab bar (`useFrameInsets().contentBottom`
+   * in its `contentContainerStyle`). Without it the frame keeps the clearance itself, at the end of the column.
+   */
+  fill?: boolean;
 };
 
 /**
@@ -48,11 +53,16 @@ export function Screen({
   testID = "screen",
   keyboardPersistTaps,
   headerless,
+  fill = false,
 }: ScreenProps) {
   const styles = useStyles();
   const insets = useFrameInsets(headerless);
+  const t = useTheme();
   const column = (
-    <View testID={`${testID}-content`} style={styles.content}>
+    <View
+      testID={`${testID}-content`}
+      style={[styles.content, { paddingBottom: fill ? 0 : t.space.lg + insets.contentBottom }]}
+    >
       {children}
     </View>
   );

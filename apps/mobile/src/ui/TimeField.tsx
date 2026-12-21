@@ -4,10 +4,11 @@ import {
 } from "@react-native-community/datetimepicker";
 import { timeLabel } from "@sm/domain";
 import { type ComponentRef, useCallback, useRef, useState } from "react";
-import { Modal, Platform, Pressable, type Text as RNText, ScrollView, View } from "react-native";
+import { Platform, Pressable, type Text as RNText, View } from "react-native";
 import { focusNode, useInitialFocus } from "@/a11y/focus";
 import { TimePickerBody } from "@/ui/timePickerBody";
 import { Button } from "./Button";
+import { Sheet } from "./Sheet";
 import { Heading, Text } from "./Text";
 import { makeStyles } from "./theme";
 import { timeToUtcDate, utcDateToTime } from "./timeFieldValue";
@@ -27,17 +28,6 @@ const useStyles = makeStyles((t) => ({
   },
   fieldError: { borderColor: t.color.danger },
   pressed: { opacity: 0.7 },
-  overlay: { flex: 1, backgroundColor: t.color.overlay, justifyContent: "flex-end" as const },
-  sheet: {
-    maxHeight: "90%" as const,
-    backgroundColor: t.color.surface,
-    borderTopLeftRadius: t.radius.md,
-    borderTopRightRadius: t.radius.md,
-    alignSelf: "center" as const,
-    width: "100%" as const,
-    maxWidth: t.layout.maxContentWidth,
-  },
-  sheetContent: { padding: t.space.lg, gap: t.space.md },
   actions: { gap: t.space.sm },
 }));
 
@@ -74,25 +64,16 @@ function TimeSheet({
   const titleRef = useRef<ComponentRef<typeof RNText>>(null);
   useInitialFocus(titleRef);
   return (
-    <View style={styles.overlay} accessibilityViewIsModal>
-      <View style={styles.sheet} testID={`${testID}-sheet`}>
-        <ScrollView contentContainerStyle={styles.sheetContent}>
-          <Heading ref={titleRef} level="heading" testID={`${testID}-sheet-title`}>
-            {label}
-          </Heading>
-          <TimePickerBody testID={testID} value={draft} onChange={setDraft} />
-          <View style={styles.actions}>
-            <Button label="Done" onPress={() => onDone(draft)} testID={`${testID}-done`} />
-            <Button
-              label="Cancel"
-              variant="secondary"
-              onPress={onCancel}
-              testID={`${testID}-cancel`}
-            />
-          </View>
-        </ScrollView>
+    <Sheet testID={`${testID}-sheet`} onClose={onCancel}>
+      <Heading ref={titleRef} level="heading" testID={`${testID}-sheet-title`}>
+        {label}
+      </Heading>
+      <TimePickerBody testID={testID} value={draft} onChange={setDraft} />
+      <View style={styles.actions}>
+        <Button label="Done" onPress={() => onDone(draft)} testID={`${testID}-done`} />
+        <Button label="Cancel" variant="secondary" onPress={onCancel} testID={`${testID}-cancel`} />
       </View>
-    </View>
+    </Sheet>
   );
 }
 
@@ -170,18 +151,16 @@ export function TimeField({
         </Text>
       ) : null}
       {open ? (
-        <Modal transparent animationType="slide" visible onRequestClose={closeSheet}>
-          <TimeSheet
-            label={label}
-            start={startAt}
-            testID={testID}
-            onDone={(hhmm) => {
-              onChange(hhmm);
-              closeSheet();
-            }}
-            onCancel={closeSheet}
-          />
-        </Modal>
+        <TimeSheet
+          label={label}
+          start={startAt}
+          testID={testID}
+          onDone={(hhmm) => {
+            onChange(hhmm);
+            closeSheet();
+          }}
+          onCancel={closeSheet}
+        />
       ) : null}
     </View>
   );

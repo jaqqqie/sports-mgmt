@@ -1,19 +1,11 @@
 import type { RosterTeam } from "@sm/contracts";
 import { type ComponentRef, useRef } from "react";
-import { Modal, ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
-import { Button, Card, Heading, makeStyles, Row } from "@/ui";
+import { Button, Heading, makeStyles, Row, Sheet } from "@/ui";
 import { ASSIGN } from "./wording";
 
 const useStyles = makeStyles((t) => ({
-  overlay: {
-    flex: 1,
-    backgroundColor: t.color.overlay,
-    justifyContent: "flex-end" as const,
-    alignItems: "center" as const,
-    padding: t.space.lg,
-  },
-  box: { width: "100%" as const, maxWidth: t.layout.maxContentWidth, maxHeight: "80%" as const },
   actions: { gap: t.space.sm },
 }));
 
@@ -34,37 +26,31 @@ function SheetBody({
   const titleRef = useRef<ComponentRef<typeof Heading>>(null);
   useInitialFocus(titleRef);
   return (
-    <View style={styles.overlay} accessibilityViewIsModal testID="assign-sheet">
-      <View style={styles.box}>
-        <Card>
-          <Heading ref={titleRef} level="heading" testID="assign-sheet-title">
-            {ASSIGN.title(name)}
-          </Heading>
-          <ScrollView>
-            <View style={styles.actions}>
-              {teams.map((t) => (
-                <Row
-                  key={t.id}
-                  testID={`assign-sheet-team-${t.id}`}
-                  chevron={false}
-                  title={ASSIGN.team(t.name, t.playerCount)}
-                  onPress={() => {
-                    // A second tap while the first save is in flight would be a second write, and a false conflict.
-                    if (!pending) onPick(t.id);
-                  }}
-                />
-              ))}
-            </View>
-          </ScrollView>
-          <Button
-            label={ASSIGN.cancel}
-            variant="secondary"
-            testID="assign-sheet-cancel"
-            onPress={onCancel}
+    <Sheet testID="assign-sheet" onClose={onCancel}>
+      <Heading ref={titleRef} level="heading" testID="assign-sheet-title">
+        {ASSIGN.title(name)}
+      </Heading>
+      <View style={styles.actions}>
+        {teams.map((t) => (
+          <Row
+            key={t.id}
+            testID={`assign-sheet-team-${t.id}`}
+            chevron={false}
+            title={ASSIGN.team(t.name, t.playerCount)}
+            onPress={() => {
+              // A second tap while the first save is in flight would be a second write, and a false conflict.
+              if (!pending) onPick(t.id);
+            }}
           />
-        </Card>
+        ))}
       </View>
-    </View>
+      <Button
+        label={ASSIGN.cancel}
+        variant="secondary"
+        testID="assign-sheet-cancel"
+        onPress={onCancel}
+      />
+    </Sheet>
   );
 }
 
@@ -91,8 +77,6 @@ export function AssignSheet({
 }) {
   if (!visible) return null;
   return (
-    <Modal transparent animationType="slide" visible onRequestClose={onCancel}>
-      <SheetBody name={name} teams={teams} pending={pending} onPick={onPick} onCancel={onCancel} />
-    </Modal>
+    <SheetBody name={name} teams={teams} pending={pending} onPick={onPick} onCancel={onCancel} />
   );
 }

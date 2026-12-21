@@ -2,7 +2,7 @@ import type { AdminInviteRow, StaffInviteRow } from "@sm/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { type ComponentRef, useRef, useState } from "react";
-import { Modal, View } from "react-native";
+import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { queryKeys } from "@/api/keys";
 import { ActionError } from "@/features/common/errors";
@@ -10,19 +10,11 @@ import { formatWhen } from "@/features/common/format";
 import { shareInviteMessage } from "@/features/staff/shareInvite";
 import { useRoles } from "@/features/staff/useRoles";
 import { useStaffCache } from "@/features/staff/useStaff";
-import { Button, Card, Heading, makeStyles, Text } from "@/ui";
+import { Button, Heading, makeStyles, Sheet, Text } from "@/ui";
 import { adminApi } from "./adminApi";
 import { useAdminFailure } from "./useAdminQueries";
 
 const useStyles = makeStyles((t) => ({
-  overlay: {
-    flex: 1,
-    backgroundColor: t.color.overlay,
-    justifyContent: "flex-end" as const,
-    alignItems: "center" as const,
-    padding: t.space.lg,
-  },
-  box: { width: "100%" as const, maxWidth: t.layout.maxContentWidth },
   actions: { gap: t.space.sm, marginTop: t.space.sm },
 }));
 
@@ -100,95 +92,91 @@ function SheetBody({
   };
 
   return (
-    <View style={styles.overlay} accessibilityViewIsModal testID="org-invite-sheet">
-      <View style={styles.box}>
-        <Card>
-          {confirming ? (
-            <>
-              <Heading level="heading">{`Revoke the invite for ${invite.inviteeName}?`}</Heading>
-              <Text ref={titleRef}>
-                The link stops working at once. You can invite them again later.
-              </Text>
-              <View style={styles.actions}>
-                <Button
-                  label="Revoke"
-                  variant="danger"
-                  testID="org-invite-revoke-confirm"
-                  loading={revoke.isPending}
-                  onPress={() => revoke.mutate()}
-                />
-                <Button
-                  label="Cancel"
-                  variant="secondary"
-                  testID="org-invite-revoke-cancel"
-                  onPress={() => setConfirming(false)}
-                />
+    <Sheet testID="org-invite-sheet" onClose={onClose}>
+      {confirming ? (
+        <>
+          <Heading level="heading">{`Revoke the invite for ${invite.inviteeName}?`}</Heading>
+          <Text ref={titleRef}>
+            The link stops working at once. You can invite them again later.
+          </Text>
+          <View style={styles.actions}>
+            <Button
+              label="Revoke"
+              variant="danger"
+              testID="org-invite-revoke-confirm"
+              loading={revoke.isPending}
+              onPress={() => revoke.mutate()}
+            />
+            <Button
+              label="Cancel"
+              variant="secondary"
+              testID="org-invite-revoke-cancel"
+              onPress={() => setConfirming(false)}
+            />
+          </View>
+        </>
+      ) : (
+        <>
+          <Heading level="heading">{`Invite for ${invite.inviteeName}`}</Heading>
+          {teamLine ? <Text testID="org-invite-team-line">{teamLine}</Text> : null}
+          <Text ref={titleRef} tone="muted">
+            {fresh
+              ? `New link ready. The old link no longer works. It works until ${formatWhen(fresh.expiresAt)}.`
+              : `${invite.inviterName ? `Invited by ${invite.inviterName}. ` : ""}The link works until ${formatWhen(invite.expiresAt)}.`}
+          </Text>
+          <View style={styles.actions}>
+            <Button
+              label="Share again"
+              testID="org-invite-share-again"
+              loading={reshare.isPending}
+              onPress={() => reshare.mutate()}
+            />
+            {fresh ? (
+              <Button
+                label="Copy link"
+                variant="secondary"
+                testID="admin-invite-copy-link"
+                onPress={() => void copy()}
+              />
+            ) : null}
+            {copied ? (
+              <View accessibilityLiveRegion="polite">
+                <Text tone="success" testID="admin-invite-copied">
+                  Link copied.
+                </Text>
               </View>
-            </>
-          ) : (
-            <>
-              <Heading level="heading">{`Invite for ${invite.inviteeName}`}</Heading>
-              {teamLine ? <Text testID="org-invite-team-line">{teamLine}</Text> : null}
-              <Text ref={titleRef} tone="muted">
-                {fresh
-                  ? `New link ready. The old link no longer works. It works until ${formatWhen(fresh.expiresAt)}.`
-                  : `${invite.inviterName ? `Invited by ${invite.inviterName}. ` : ""}The link works until ${formatWhen(invite.expiresAt)}.`}
-              </Text>
-              <View style={styles.actions}>
-                <Button
-                  label="Share again"
-                  testID="org-invite-share-again"
-                  loading={reshare.isPending}
-                  onPress={() => reshare.mutate()}
-                />
-                {fresh ? (
-                  <Button
-                    label="Copy link"
-                    variant="secondary"
-                    testID="admin-invite-copy-link"
-                    onPress={() => void copy()}
-                  />
-                ) : null}
-                {copied ? (
-                  <View accessibilityLiveRegion="polite">
-                    <Text tone="success" testID="admin-invite-copied">
-                      Link copied.
-                    </Text>
-                  </View>
-                ) : null}
-                <ActionError
-                  error={reshare.error}
-                  testID="org-invite-error"
-                  byCode={INVALID}
-                  onRetry={() => reshare.mutate()}
-                />
-                <Button
-                  label="Revoke invite"
-                  variant="danger"
-                  testID="org-invite-revoke"
-                  onPress={() => {
-                    reshare.reset();
-                    setConfirming(true);
-                  }}
-                />
-                <ActionError
-                  error={revoke.error}
-                  testID="org-invite-error"
-                  byCode={INVALID}
-                  onRetry={() => revoke.mutate()}
-                />
-                <Button
-                  label="Close"
-                  variant="secondary"
-                  testID="org-invite-sheet-close"
-                  onPress={onClose}
-                />
-              </View>
-            </>
-          )}
-        </Card>
-      </View>
-    </View>
+            ) : null}
+            <ActionError
+              error={reshare.error}
+              testID="org-invite-error"
+              byCode={INVALID}
+              onRetry={() => reshare.mutate()}
+            />
+            <Button
+              label="Revoke invite"
+              variant="danger"
+              testID="org-invite-revoke"
+              onPress={() => {
+                reshare.reset();
+                setConfirming(true);
+              }}
+            />
+            <ActionError
+              error={revoke.error}
+              testID="org-invite-error"
+              byCode={INVALID}
+              onRetry={() => revoke.mutate()}
+            />
+            <Button
+              label="Close"
+              variant="secondary"
+              testID="org-invite-sheet-close"
+              onPress={onClose}
+            />
+          </View>
+        </>
+      )}
+    </Sheet>
   );
 }
 
@@ -207,9 +195,5 @@ export function InviteRowActions({
   onClose: () => void;
 }) {
   if (!invite) return null;
-  return (
-    <Modal transparent animationType="fade" visible onRequestClose={onClose}>
-      <SheetBody key={invite.inviteId} orgId={orgId} invite={invite} onClose={onClose} />
-    </Modal>
-  );
+  return <SheetBody key={invite.inviteId} orgId={orgId} invite={invite} onClose={onClose} />;
 }
