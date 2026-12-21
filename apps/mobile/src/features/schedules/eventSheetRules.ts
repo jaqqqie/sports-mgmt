@@ -72,6 +72,7 @@ const ROOM = {
   kids: "/(tabs)/kids/chat/[teamId]",
   home: "/(tabs)/home/chat/[teamId]",
   schedule: "/(tabs)/schedule/chat/[teamId]",
+  chat: "/(tabs)/chat/[teamId]",
 } as const;
 
 /** The team's room in the stack the sheet is open in, so Back from the room returns to the sheet. */

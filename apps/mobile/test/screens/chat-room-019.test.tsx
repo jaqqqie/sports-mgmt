@@ -2,10 +2,8 @@
  * 019 (UI redo slice d): the team chat room's header, Reply/React under each post, the "N new" divider and the 2x text cap
  * (`@/app/(tabs)/chat/[teamId]`, `RoomScreen`).
  * US1 AS-1 (subtitle "Team chat · N people", N = coaches + admins who posted + family adults from the people read; "1 person";
- * "Team chat" while the people read hasn't answered or failed), AS-2 (bell `chat-room-mute`: shown only with `can.mute`, spoken
- * "Notifications on" / "Notifications muted", one tap mutes or unmutes and announces "Muted" / "Unmuted", Room info's switch agrees,
- * a failed call shows the room error and the bell keeps its state), AS-3 (Reply `chat-reply-<id>` and React `chat-react-<id>` per
- * `allowedActions`; none on a pending, removed or read-only post; Reply starts a reply and focuses the composer, React opens the menu),
+ * "Team chat" while the people read hasn't answered or failed), AS-2 as 035 left it (mute is Room info's switch, no bell), AS-3 as 035
+ * left it (Reply `chat-reply-<id>` and "⋯" `chat-more-<id>`, which opens the menu; none on a pending or removed post),
  * AS-4 (divider "3 new", own posts not counted, "99+ new", spoken "<N> new messages", "New messages" when newer posts aren't loaded),
  * AS-5 (long press, swipe and accessibility actions unchanged: covered by chat-menu.test.tsx, re-run), US2 AS-1 (every text in the
  * room at 2x, the composer's field at 3x), FR-008 (expectAccessible light/dark/phone/iPad, normal and largest text).
@@ -79,59 +77,35 @@ describe("[US1 AS-1] the header: team name, 'Team chat · N people'", () => {
   });
 });
 
-describe("[US1 AS-2] [FR-002] the bell mutes the room in one tap", () => {
-  it("shows 'Notifications on'; a tap mutes (PUT …/mute), announces 'Muted', and Room info's switch agrees; a second tap unmutes", async () => {
+describe("[035 A2] muting is in Room info; the header has no bell", () => {
+  it("the switch mutes the room and shows it", async () => {
     const api = world([post({ n: 1 })]);
     const r = await open(api);
-    expect(label(r, "chat-room-mute")).toBe("Notifications on");
-    expect(r.byTestId("chat-room-mute").props.accessibilityRole).toBe("button");
-    await press(r, "chat-room-mute");
+    await press(r, "chat-room-info");
+    await press(r, "chat-info-mute");
     expect(api.chat.mutes).toEqual([{ teamId: CH.navy, muted: true }]);
-    expect(r.announcements).toContain("Muted");
-    expect(label(r, "chat-room-mute")).toBe("Notifications muted");
-    await press(r, "chat-room-title");
     const sw = r.byTestId("chat-info-mute");
     expect(sw.props.accessibilityState?.checked ?? sw.props.value).toBeTruthy();
-    await press(r, "chat-info-close");
-    await press(r, "chat-room-mute");
-    expect(api.chat.mutes.at(-1)).toEqual({ teamId: CH.navy, muted: false });
-    expect(r.announcements).toContain("Unmuted");
-    expect(label(r, "chat-room-mute")).toBe("Notifications on");
   });
 
-  it("a muted room opens with 'Notifications muted'", async () => {
-    const r = await open(world([post({ n: 1 })], { muted: true }));
-    expect(label(r, "chat-room-mute")).toBe("Notifications muted");
-  });
-
-  it("no bell when the adult can't mute (an admin reading as moderator)", async () => {
-    const r = await open(
-      world([post({ n: 1 })], {
-        access: "moderator",
-        can: { post: true, moderate: true, mute: false },
-      }),
-    );
-    expect(has(r, "chat-room-mute")).toBe(false);
-  });
-
-  it("a failed mute shows the room's error and the bell keeps its state", async () => {
+  it("a failed mute says so beside the switch and leaves the room unmuted", async () => {
     const api = world([post({ n: 1 })]);
     api.chat.fail("PUT", /\/mute$/, { status: 500, code: "internal" });
     const r = await open(api);
-    await press(r, "chat-room-mute");
-    expect(textOf(r.byTestId("chat-room-error"))).toBe("Something went wrong. Try again.");
-    expect(label(r, "chat-room-mute")).toBe("Notifications on");
-    expect(r.announcements).not.toContain("Muted");
+    await press(r, "chat-room-info");
+    await press(r, "chat-info-mute");
+    expect(has(r, "chat-info-error")).toBe(true);
+    const sw = r.byTestId("chat-info-mute");
+    expect(sw.props.accessibilityState?.checked ?? sw.props.value).toBeFalsy();
   });
 });
 
 describe("[US1 AS-3] [FR-003] Reply and React under a post", () => {
-  it("a coach's post, read by a parent: 'Reply' and 'React', spoken 'Reply to Luis Ortega' and 'React to Luis Ortega's message'", async () => {
+  it('a coach\'s post, read by a parent: Reply and "⋯", each spoken with whose message it is for', async () => {
     const r = await open(world([post({ n: 1 })]));
     expect(textOf(r.byTestId(`chat-reply-${PID(1)}`))).toBe("Reply");
-    expect(textOf(r.byTestId(`chat-react-${PID(1)}`))).toBe("React");
     expect(label(r, `chat-reply-${PID(1)}`)).toBe("Reply to Luis Ortega");
-    expect(label(r, `chat-react-${PID(1)}`)).toBe("React to Luis Ortega's message");
+    expect(label(r, `chat-more-${PID(1)}`)).toContain("Luis Ortega's message");
   });
 
   it("Reply starts 'Replying to <name>' and moves focus to the composer", async () => {
@@ -141,9 +115,9 @@ describe("[US1 AS-3] [FR-003] Reply and React under a post", () => {
     expect(r.focus.testID()).toBe("chat-composer");
   });
 
-  it("React opens the menu with the six reactions at its top; closing it returns focus to the post", async () => {
+  it('"⋯" opens the menu with the six reactions at its top; closing it returns focus to the post', async () => {
     const r = await open(world([post({ n: 1 })]));
-    await press(r, `chat-react-${PID(1)}`);
+    await press(r, `chat-more-${PID(1)}`);
     expect(has(r, "chat-menu")).toBe(true);
     expect(r.view.queryAllByTestId(/^chat-menu-react-/)).toHaveLength(6);
     await press(r, "chat-menu-close");
@@ -153,11 +127,11 @@ describe("[US1 AS-3] [FR-003] Reply and React under a post", () => {
   it("none on a removed post", async () => {
     const r = await open(world([post({ n: 1, removed: true }), post({ n: 2 })]));
     expect(has(r, `chat-reply-${PID(1)}`)).toBe(false);
-    expect(has(r, `chat-react-${PID(1)}`)).toBe(false);
+    expect(has(r, `chat-more-${PID(1)}`)).toBe(false);
     expect(has(r, `chat-reply-${PID(2)}`)).toBe(true);
   });
 
-  it("none in a read-only (archived) room", async () => {
+  it('no Reply in a read-only (archived) room; "⋯" stays for Copy', async () => {
     const r = await open(
       world([post({ n: 1 })], {
         readOnly: true,
@@ -165,19 +139,19 @@ describe("[US1 AS-3] [FR-003] Reply and React under a post", () => {
       }),
     );
     expect(has(r, `chat-reply-${PID(1)}`)).toBe(false);
-    expect(has(r, `chat-react-${PID(1)}`)).toBe(false);
+    expect(has(r, `chat-more-${PID(1)}`)).toBe(true);
   });
 
-  it("only React when the post can't be replied to (the adult can't post); only Reply when it can't be reacted to", async () => {
+  it('only "⋯" when the adult can\'t post, whatever the menu still offers', async () => {
     const r = await open(
       world([post({ n: 1 }), post({ n: 2, can: { react: false } })], {
         can: { post: false, moderate: false, mute: true },
       }),
     );
     expect(has(r, `chat-reply-${PID(1)}`)).toBe(false);
-    expect(has(r, `chat-react-${PID(1)}`)).toBe(true);
+    expect(has(r, `chat-more-${PID(1)}`)).toBe(true);
     expect(has(r, `chat-reply-${PID(2)}`)).toBe(false);
-    expect(has(r, `chat-react-${PID(2)}`)).toBe(false);
+    expect(has(r, `chat-more-${PID(2)}`)).toBe(true);
   });
 
   it("none on a post still being sent", async () => {
@@ -193,7 +167,7 @@ describe("[US1 AS-3] [FR-003] Reply and React under a post", () => {
     expect(sending).toHaveLength(1);
     const id = String(sending[0]?.props.testID).replace("chat-status-", "");
     expect(has(r, `chat-reply-${id}`)).toBe(false);
-    expect(has(r, `chat-react-${id}`)).toBe(false);
+    expect(has(r, `chat-more-${id}`)).toBe(false);
     release();
     await r.settle();
   });

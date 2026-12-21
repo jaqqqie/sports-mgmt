@@ -12,6 +12,8 @@ const useStyles = makeStyles((t) => ({
     alignItems: "center" as const,
     justifyContent: "center" as const,
   },
+  surface: { backgroundColor: t.color.surface },
+  filled: { backgroundColor: t.color.accent },
   pressed: { opacity: 0.6 },
   disabled: { opacity: 0.5 },
 }));
@@ -22,6 +24,8 @@ export type IconButtonProps = {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  /** `surface`: a white circle (a control on the page colour); `filled`: an ink circle (the main action of a bar, such as Send). */
+  look?: "plain" | "surface" | "filled";
   testID?: string;
   ref?: Ref<ComponentRef<typeof Pressable>>;
 };
@@ -31,6 +35,7 @@ export function IconButton({
   label,
   onPress,
   disabled = false,
+  look = "plain",
   testID,
   ref,
 }: IconButtonProps) {
@@ -44,9 +49,14 @@ export function IconButton({
       disabled={disabled}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [styles.base, pressed && styles.pressed, disabled && styles.disabled]}
+      style={({ pressed }) => [
+        styles.base,
+        look !== "plain" && styles[look],
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
     >
-      <Icon name={icon} />
+      <Icon name={icon} {...(look === "filled" ? { tone: "onAccent" as const } : null)} />
     </Pressable>
   );
 }

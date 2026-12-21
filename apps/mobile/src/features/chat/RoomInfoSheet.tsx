@@ -2,6 +2,7 @@ import type { ChatRoomHeader } from "@sm/contracts";
 import { chatTagLabel } from "@sm/domain";
 import { useRef } from "react";
 import { useFocusWhenReady } from "@/a11y/focus";
+import { AlertText } from "@/features/common/errors";
 import { Button, Heading, Sheet, SwitchRow, Text } from "@/ui";
 import type { ChatPeopleData } from "./chatApi";
 import { INFO } from "./wording";
@@ -15,12 +16,15 @@ export function RoomInfoSheet({
   header,
   people,
   muted,
+  error,
   onMute,
   onClose,
 }: {
   header: ChatRoomHeader;
   people: ChatPeopleData | undefined;
   muted: boolean;
+  /** Why the last change of Mute failed. */
+  error: string | null;
   onMute: (next: boolean) => void;
   onClose: () => void;
 }) {
@@ -68,6 +72,7 @@ export function RoomInfoSheet({
           testID="chat-info-mute"
         />
       ) : null}
+      {error ? <AlertText message={error} testID="chat-info-error" /> : null}
       <Button variant="secondary" label={INFO.close} onPress={onClose} testID="chat-info-close" />
     </Sheet>
   );

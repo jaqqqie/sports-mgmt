@@ -7,6 +7,7 @@ import { announce } from "@/a11y/announce";
 import { focusNode, useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
+import { overRoomHref, useOpenedFromRoom, useOverRoom } from "@/features/chat/roomBelow";
 import { ActionError, isNotFound, LoadError, retryTransient } from "@/features/common/errors";
 import { useOriginBack } from "@/features/notices/useOriginBack";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
@@ -80,6 +81,8 @@ export function EventPage({ scope, eventId }: { scope: Scope; eventId: string })
   const names = { team: data?.team.name, org: data?.org.name };
   const lostRef = useRef(names);
   lostRef.current = { ...lostRef.current, ...stripUndefined(names) };
+  const overRoom = useOverRoom();
+  const fromRoom = useOpenedFromRoom();
   const goneNow = useCallback(
     (how: "root" | "back") => {
       if (leaving.current) return;
@@ -94,9 +97,9 @@ export function EventPage({ scope, eventId }: { scope: Scope; eventId: string })
   useEffect(() => {
     if (isApiError(query.error, "gone") && !leaving.current) {
       leaving.current = true;
-      eventRemoved(scope);
+      eventRemoved(scope, overRoom);
     }
-  }, [query.error, scope]);
+  }, [query.error, scope, overRoom]);
 
   /** What the page says for an error that is about the event itself; true when it was one. */
   const refused = useCallback(
@@ -118,7 +121,7 @@ export function EventPage({ scope, eventId }: { scope: Scope; eventId: string })
       } else if (error.code === "gone") {
         if (!leaving.current) {
           leaving.current = true;
-          eventRemoved(scope);
+          eventRemoved(scope, overRoom);
         }
         return true;
       } else if (text[error.code]) {
@@ -128,7 +131,7 @@ export function EventPage({ scope, eventId }: { scope: Scope; eventId: string })
       void query.refetch();
       return true;
     },
-    [goneNow, query, scope],
+    [goneNow, query, scope, overRoom],
   );
 
   const remove = useMutation({
@@ -139,8 +142,8 @@ export function EventPage({ scope, eventId }: { scope: Scope; eventId: string })
     },
     onSuccess: async () => {
       leaving.current = true;
-      // Opened from Activity, Back goes to Activity, which reads no one-shot: say it here, or "Deleted." would wait for the next list.
-      if (originBack.headerLeft) announce(EVENT.deleted);
+      // Opened from Activity or a chat room, Back goes to a page that reads no one-shot: say it here, or "Deleted." would wait for the next list.
+      if (originBack.headerLeft || fromRoom) announce(EVENT.deleted);
       else postDeleted();
       void refreshSchedules(queryClient, scope);
       router.back();
@@ -218,7 +221,8 @@ export function EventPage({ scope, eventId }: { scope: Scope; eventId: string })
               testID="event-edit"
               onPress={() => {
                 opener.current = editRef;
-                router.push(where.edit(scope, eventId) as never);
+                const to = where.edit(scope, eventId);
+                router.push((overRoom ? overRoomHref(to) : to) as never);
               }}
             />
           ) : null}

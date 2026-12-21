@@ -25,7 +25,7 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.space.xs,
     borderLeftWidth: t.size.hairline * 3,
     borderLeftColor: t.color.accent,
-    backgroundColor: t.color.surfaceRaised,
+    backgroundColor: t.color.background,
     borderRadius: t.radius.sm,
     justifyContent: "center" as const,
   },

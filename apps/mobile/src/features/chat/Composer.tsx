@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { focusNode } from "@/a11y/focus";
 import { AlertText } from "@/features/common/errors";
-import { Button, IconButton, MessageField, makeStyles, Text } from "@/ui";
+import { Button, Glass, IconButton, MessageField, makeStyles, Text, useTheme } from "@/ui";
 import type { ChatPeopleData } from "./chatApi";
 import { getDraft, setDraft } from "./drafts";
 import { chatErrorMessage } from "./errors";
@@ -23,9 +23,6 @@ const useStyles = makeStyles((t) => ({
     gap: t.space.sm,
     paddingHorizontal: t.space.lg,
     paddingVertical: t.space.sm,
-    backgroundColor: t.color.surface,
-    borderTopWidth: t.size.hairline,
-    borderTopColor: t.color.border,
   },
   inner: {
     width: "100%" as const,
@@ -45,7 +42,12 @@ const useStyles = makeStyles((t) => ({
   },
   barText: { flex: 1 },
   actions: { flexDirection: "row" as const, gap: t.space.sm, justifyContent: "flex-end" as const },
-  row: { flexDirection: "row" as const, alignItems: "flex-end" as const, gap: t.space.sm },
+  row: {
+    flexDirection: "row" as const,
+    alignItems: "flex-end" as const,
+    gap: t.space.sm,
+    padding: t.space.xs,
+  },
 }));
 
 /** A post as the composer hands it to the room: the room sends it, shows it pending and retries it with the same `postId`. */
@@ -105,6 +107,7 @@ export function Composer({
   eventTag?: { label: string; onRemove: () => void } | null;
 }) {
   const styles = useStyles();
+  const theme = useTheme();
   const [text, setTextState] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -292,20 +295,30 @@ export function Composer({
             {tooLong ? COMPOSER.tooLong : COMPOSER.left(CHAT_TEXT_MAX - length)}
           </Text>
         ) : null}
-        <View style={styles.row}>
-          <MessageField
-            ref={(node) => {
-              inputRef.current = node;
-            }}
-            value={text}
-            onChangeText={setText}
-            placeholder={COMPOSER.placeholder}
-            testID="chat-composer"
-          />
-          {editing ? null : (
-            <Button label={COMPOSER.send} onPress={send} disabled={!canSubmit} testID="chat-send" />
-          )}
-        </View>
+        <Glass radius={theme.radius.sheet}>
+          <View style={styles.row}>
+            <MessageField
+              bare
+              ref={(node) => {
+                inputRef.current = node;
+              }}
+              value={text}
+              onChangeText={setText}
+              placeholder={COMPOSER.placeholder}
+              testID="chat-composer"
+            />
+            {editing ? null : (
+              <IconButton
+                icon="send"
+                look="filled"
+                label={COMPOSER.send}
+                onPress={send}
+                disabled={!canSubmit}
+                testID="chat-send"
+              />
+            )}
+          </View>
+        </Glass>
       </View>
     </View>
   );

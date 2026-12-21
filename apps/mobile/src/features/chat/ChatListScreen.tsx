@@ -1,3 +1,4 @@
+import type { ChatRoomRow } from "@sm/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useScrollToTop } from "expo-router";
 import { type ComponentRef, useCallback, useRef } from "react";
@@ -12,10 +13,16 @@ import { ChatRoomRowView } from "./ChatRoomRowView";
 import { chatApi } from "./chatApi";
 import { useChatNotice } from "./lostAccess";
 import { useChatRooms } from "./useChatRooms";
+import { useTeamKids } from "./useTeamKids";
 import { CHAT } from "./wording";
 
 const useStyles = makeStyles((t) => ({
-  list: { gap: t.space.sm },
+  list: { gap: t.space.lg },
+  block: {
+    borderRadius: t.radius.card,
+    backgroundColor: t.color.surface,
+    overflow: "hidden" as const,
+  },
 }));
 
 /**
@@ -62,6 +69,22 @@ export function ChatListScreen() {
     }
     holder.current = node;
   };
+  // After the rooms, so the list never waits for it (034).
+  const { kids } = useTeamKids(data !== undefined);
+  const block = (list: ChatRoomRow[]) => (
+    <View style={styles.block}>
+      {list.map((room, i) => (
+        <ChatRoomRowView
+          key={room.teamId}
+          room={room}
+          kids={kids.get(room.teamId) ?? []}
+          last={i === list.length - 1}
+          rowRef={rowRef(room.teamId)}
+          onPress={() => open(room.teamId)}
+        />
+      ))}
+    </View>
+  );
   const failed = rooms.isError && !isApiError(rooms.error, "not_found");
 
   return (
@@ -81,27 +104,13 @@ export function ChatListScreen() {
       {rooms.isPending ? <Placeholder /> : null}
       {data ? (
         <View style={styles.list} testID="chat-list">
-          {data.active.map((room) => (
-            <ChatRoomRowView
-              key={room.teamId}
-              room={room}
-              rowRef={rowRef(room.teamId)}
-              onPress={() => open(room.teamId)}
-            />
-          ))}
+          {data.active.length > 0 ? block(data.active) : null}
           {data.archived.length > 0 ? (
             <Heading level="heading" testID="chat-archived-heading">
               {CHAT.archived}
             </Heading>
           ) : null}
-          {data.archived.map((room) => (
-            <ChatRoomRowView
-              key={room.teamId}
-              room={room}
-              rowRef={rowRef(room.teamId)}
-              onPress={() => open(room.teamId)}
-            />
-          ))}
+          {data.archived.length > 0 ? block(data.archived) : null}
         </View>
       ) : null}
     </Screen>

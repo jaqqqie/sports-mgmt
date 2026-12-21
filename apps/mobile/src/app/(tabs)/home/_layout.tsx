@@ -23,6 +23,8 @@ export default function HomeLayout() {
         name="kids/[childId]/teams/[teamId]/events/[eventId]"
         options={routeSheetOptions}
       />
+      {/* The room draws its own header (035). */}
+      <Stack.Screen name="chat/[teamId]" options={{ headerShown: false }} />
     </Stack>
   );
 }

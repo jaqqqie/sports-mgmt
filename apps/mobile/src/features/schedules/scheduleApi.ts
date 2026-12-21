@@ -48,8 +48,8 @@ export type Scope =
       stack?: GuardianStack;
     };
 
-/** The three stacks a guardian's event and team-schedule pages are reachable from: Family (`kids`), Home and Schedule. */
-export type GuardianStack = "kids" | "home" | "schedule";
+/** The stacks a guardian's event page is reachable from: Family (`kids`), Home, Schedule and Chat (035: the event only, from a room). */
+export type GuardianStack = "kids" | "home" | "schedule" | "chat";
 
 /** The team's path under the API for this scope. */
 export function teamPath(scope: Scope): string {

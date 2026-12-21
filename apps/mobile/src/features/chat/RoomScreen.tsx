@@ -8,7 +8,7 @@ import { groupPosts } from "@sm/domain";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { randomUUID } from "expo-crypto";
-import { Stack } from "expo-router";
+import { Stack, useFocusEffect, useRouter } from "expo-router";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, View } from "react-native";
 import { announce } from "@/a11y/announce";
@@ -25,6 +25,7 @@ import {
   Text,
   useFrameInsets,
   useKeyboardShown,
+  useTheme,
 } from "@/ui";
 import { ROW_MAX_FONT_SCALE } from "@/ui/Row";
 import { MaxFontScaleContext } from "@/ui/Text";
@@ -34,6 +35,8 @@ import { type ChatPeopleData, chatApi } from "./chatApi";
 import { chatErrorMessage, isArchivedRefusal, isEventGoneRefusal } from "./errors";
 import { eventTagLabel } from "./eventTag";
 import { lostRoom, type RoomContext } from "./lostAccess";
+import { NextStrip, useStripHeight } from "./NextStrip";
+import { nextTarget } from "./nextEvent";
 import { type ListRow, PostList } from "./PostList";
 import { PostMenuSheet } from "./PostMenuSheet";
 import { PostRow, type PostView } from "./PostRow";
@@ -41,11 +44,13 @@ import { allowedActions } from "./postActions";
 import { ReactorsSheet } from "./ReactorsSheet";
 import { ReadOnlyBar } from "./ReadOnlyBar";
 import { ReportSheet } from "./ReportSheet";
-import { RoomHeader, RoomHeaderLoading } from "./RoomHeader";
+import { RoomHeader } from "./RoomHeader";
 import { RoomInfoSheet } from "./RoomInfoSheet";
+import { type TaggedEvent, takeHandedEvent } from "./roomBelow";
 import { TypingLine } from "./TypingLine";
 import { useAdultId } from "./useAdultId";
 import { useChatLive } from "./useChatLive";
+import { canHaveStrip, useRoomSchedule } from "./useNextEvent";
 import { usePeople } from "./usePeople";
 import { useRoomHeader } from "./useRoomHeader";
 import { useRoomPosts } from "./useRoomPosts";
@@ -54,6 +59,14 @@ import { COMPOSER, REMOVE, ROOM } from "./wording";
 const useStyles = makeStyles((t) => ({
   root: { flex: 1, backgroundColor: t.color.background },
   loading: { flex: 1, padding: t.space.lg },
+  list: { flex: 1 },
+  strip: {
+    position: "absolute" as const,
+    top: t.space.xs,
+    left: t.space.md,
+    right: t.space.md,
+    zIndex: 1,
+  },
   stack: {
     gap: t.space.sm,
     paddingHorizontal: t.space.lg,
@@ -92,7 +105,7 @@ export function RoomScreen({
   teamId: string;
   context: RoomContext;
   /** The event the next post is about (031): opened from an event page; the tag can be removed. */
-  event?: { id: string; kind: "game" | "practice"; date: string } | undefined;
+  event?: TaggedEvent | undefined;
   /** Open around this post (a push, or Open in chat on a report). */
   at?: string | undefined;
 }) {
@@ -101,7 +114,19 @@ export function RoomScreen({
   const adultId = useAdultId();
   const [viewerId] = useState(() => randomUUID());
   const { query: headerQuery, header, notFound } = useRoomHeader(teamId);
-  const [tagged, setTagged] = useState(event ?? null);
+  const router = useRouter();
+  const [tagged, setTagged] = useState<TaggedEvent | null>(event ?? null);
+  // The last event a post was tagged with: a refused send puts it back.
+  const lastTag = useRef<TaggedEvent | null>(event ?? null);
+  // "Reply in the team chat" on an event opened from this room comes back here with the event (035 A5).
+  useFocusEffect(
+    useCallback(() => {
+      const handed = takeHandedEvent(teamId);
+      if (!handed) return;
+      lastTag.current = handed;
+      setTagged(handed);
+    }, [teamId]),
+  );
 
   const lost = useRef(false);
   const goLost = useCallback(() => {
@@ -227,6 +252,19 @@ export function RoomScreen({
       markThrough(newestInWindow.cursor);
   }, [postsStatus, newestInWindow, markThrough]);
 
+  /* ---- the Next strip and the children's marks (035): read after the messages, so they never hold them up ---- */
+  const messagesIn = ready && postsStatus !== "loading";
+  const { kids, next } = useRoomSchedule(teamId, header, messagesIn);
+  const theme = useTheme();
+  const stripHeight = useStripHeight();
+  // The list always keeps the strip's space where one can be (`canHaveStrip`), so the messages being read never move when it comes or goes.
+  const openNext = () => {
+    if (!next) return;
+    const { href, otherTab } = nextTarget(next, teamId, context);
+    if (otherTab) router.push(href as never, { withAnchor: true });
+    else router.push(href as never);
+  };
+
   /* ---- focus, highlight, scroll ---- */
   const postRefs = useRef(new Map<string, unknown>());
   const removedRefs = useRef(new Map<string, unknown>());
@@ -323,16 +361,17 @@ export function RoomScreen({
   const [removeBusy, setRemoveBusy] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [reportId, setReportId] = useState<string | null>(null);
-  // KeyboardAvoidingView measures its own frame against its parent, not the window; the native header sits above it, so without this offset
-  // the composer stays under the keyboard by the header's height.
+  // KeyboardAvoidingView measures its own frame against its parent, not the window; whatever sits above the frame
+  // must be added, or the composer stays under the keyboard by that height (the clock's space is inside the frame, so it is counted).
   const frameRef = useRef<ComponentRef<typeof View>>(null);
   // Above the floating tab bar the composer keeps the bar's clearance; while the keyboard is up it sits right on the keyboard (the bar is under it or gone).
-  const frameInsets = useFrameInsets();
+  const frameInsets = useFrameInsets(true);
   const keyboardShown = useKeyboardShown();
   const barClearance = keyboardShown ? 0 : frameInsets.contentBottom;
   const [topOffset, setTopOffset] = useState(0);
   const [infoOpen, setInfoOpen] = useState(false);
   const [mutedNow, setMutedNow] = useState<boolean | null>(null);
+  const [muteError, setMuteError] = useState<string | null>(null);
   const [roomError, setRoomError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const restoreNonce = useRef(0);
@@ -395,7 +434,8 @@ export function RoomScreen({
       // Refused for good: nothing was sent. The text goes back to the composer; a closed room turns read-only in place.
       setPending((p) => p.filter((x) => x.item.postId !== item.postId));
       const eventGone = isEventGoneRefusal(e);
-      if (!eventGone && event && item.eventId === event.id) setTagged(event);
+      if (!eventGone && item.eventId && item.eventId === lastTag.current?.id)
+        setTagged(lastTag.current);
       if (eventGone) {
         // The text stays, the tag goes: the event no longer exists.
         setRestore({ text: item.text, nonce: ++restoreNonce.current });
@@ -503,18 +543,20 @@ export function RoomScreen({
     setNotice(ROOM.reported);
     focusPost(id);
   };
-  const toggleMute = async (next: boolean, say = false) => {
+  const toggleMute = async (next: boolean) => {
+    // One call at a time: a second tap while the first is in flight would clear its pending state early.
+    if (mutedNow !== null) return;
     setMutedNow(next);
+    setMuteError(null);
     try {
       await chatApi.mute(teamId, next);
-      if (say) announce(next ? ROOM.mutedAnnounce : ROOM.unmutedAnnounce);
       qc.setQueryData<ChatRoomHeader>(queryKeys.chatRoom(teamId), (h) =>
         h ? { ...h, muted: next } : h,
       );
       void qc.invalidateQueries({ queryKey: queryKeys.chatBadge });
       void qc.invalidateQueries({ queryKey: queryKeys.chatRooms });
     } catch (e) {
-      setRoomError(chatErrorMessage(e));
+      setMuteError(chatErrorMessage(e));
     } finally {
       setMutedNow(null);
     }
@@ -601,7 +643,7 @@ export function RoomScreen({
   return (
     <View
       ref={frameRef}
-      style={styles.root}
+      style={[styles.root, { paddingTop: frameInsets.top }]}
       collapsable={false}
       testID="chat-room-frame"
       onLayout={() => frameRef.current?.measureInWindow((_x, y) => setTopOffset(y))}
@@ -613,29 +655,23 @@ export function RoomScreen({
         testID="chat-room"
       >
         {/* On iOS 26 a rightward swipe anywhere pops the screen; the post's swipe-to-reply needs it, so Back by swipe is limited to the left edge. */}
-        <Stack.Screen options={{ title: "", gestureResponseDistance: { end: 30 } }} />
+        <Stack.Screen options={{ gestureResponseDistance: { end: 30 } }} />
         {/* 019 FR-005: every text of the room stops at 2x (release blocker 28: at 3x one post was taller than the list on an iPhone SE).
             The composer's field keeps its own 3x (MessageField sets it); the sheets below are outside the cap. */}
         {/* 023: above 1.5x text the room draws in the iPhone's font; Inter's wider letters would push a post past an SE's list (user 2026-12-12). */}
         <SystemFontAbove scale={CHAT_SYSTEM_FONT_ABOVE}>
           <MaxFontScaleContext.Provider value={ROW_MAX_FONT_SCALE}>
-            {header ? (
-              <RoomHeader
-                header={header}
-                people={people.data}
-                muted={mutedNow ?? header.muted}
-                titleRef={(node) => {
-                  titleNode.current = node;
-                }}
-                onInfo={() => setInfoOpen(true)}
-                onMute={(next) => {
-                  // One call at a time: a second tap while the first is in flight would clear its pending state early.
-                  if (mutedNow === null) void toggleMute(next, true);
-                }}
-              />
-            ) : listedName ? (
-              <RoomHeaderLoading name={listedName} />
-            ) : null}
+            <RoomHeader
+              name={header?.team.name ?? listedName ?? null}
+              loading={header === undefined}
+              people={people.data}
+              kids={kids}
+              titleRef={(node) => {
+                titleNode.current = node;
+              }}
+              onBack={() => router.back()}
+              onInfo={() => setInfoOpen(true)}
+            />
             {moderator ? (
               <AdminBanner
                 bannerRef={(node) => {
@@ -660,21 +696,29 @@ export function RoomScreen({
               </View>
             ) : null}
             {header && posts.status === "ready" ? (
-              <PostList
-                rows={rows}
-                today={header.today}
-                initialId={initialScrollId}
-                scrollRequest={scroll}
-                hasOlder={posts.olderCursor !== null}
-                loadingOlder={posts.loadingOlder}
-                onOlder={() => void posts.loadOlder()}
-                hasNewer={posts.newerCursor !== null}
-                onNewer={() => void posts.loadNewer()}
-                empty={views.length === 0}
-                emptyRef={(node) => {
-                  emptyRef.current = node;
-                }}
-              />
+              <View style={styles.list}>
+                {next ? (
+                  <View style={styles.strip}>
+                    <NextStrip event={next} onPress={openNext} />
+                  </View>
+                ) : null}
+                <PostList
+                  topInset={canHaveStrip(header) ? stripHeight + theme.space.sm * 2 : 0}
+                  rows={rows}
+                  today={header.today}
+                  initialId={initialScrollId}
+                  scrollRequest={scroll}
+                  hasOlder={posts.olderCursor !== null}
+                  loadingOlder={posts.loadingOlder}
+                  onOlder={() => void posts.loadOlder()}
+                  hasNewer={posts.newerCursor !== null}
+                  onNewer={() => void posts.loadNewer()}
+                  empty={views.length === 0}
+                  emptyRef={(node) => {
+                    emptyRef.current = node;
+                  }}
+                />
+              </View>
             ) : null}
             {roomError ? (
               <View style={styles.stack}>
@@ -778,9 +822,11 @@ export function RoomScreen({
             header={header}
             people={people.data}
             muted={mutedNow ?? header.muted}
+            error={muteError}
             onMute={(next) => void toggleMute(next)}
             onClose={() => {
               setInfoOpen(false);
+              setMuteError(null);
               focusNode(titleNode.current);
             }}
           />

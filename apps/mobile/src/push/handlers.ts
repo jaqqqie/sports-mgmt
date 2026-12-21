@@ -4,7 +4,7 @@ import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { Platform } from "react-native";
-import { queryKeys } from "@/api/keys";
+import { isChildScheduleKey, queryKeys } from "@/api/keys";
 import { useSession } from "@/auth/session";
 import { syncPushRegistration } from "./registration";
 
@@ -51,7 +51,7 @@ let lastHandled: string | null = null;
  *    navigator, so it still shows first. The detail screen (`from=push`) fetches the notice and, for
  *    a chat report, replaces itself with the report page.
  *  - a tapped chat push returns the Chat stack to its root, then opens `/(tabs)/chat/open/[postId]` (the resolver replaces itself with the room);
- *  - a push received in the foreground refreshes the notices list and the chat queries;
+ *  - a push received in the foreground refreshes the notices list and the chat queries, and a notice the teams' schedules;
  *  - this phone's registration is refreshed (token, last seen).
  */
 export function useNotificationResponses(): void {
@@ -88,9 +88,16 @@ export function useNotificationResponses(): void {
       );
     };
     const tapped = Notifications.addNotificationResponseReceivedListener(open);
-    const received = Notifications.addNotificationReceivedListener(() => {
+    const received = Notifications.addNotificationReceivedListener((n) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.notices });
       void queryClient.invalidateQueries({ queryKey: queryKeys.chatAll });
+      // A notice can be about an event (cancelled, moved): the next events on screen are read again (035). A chat message is not.
+      const data = PushData.safeParse(n?.request?.content.data);
+      if (data.success && "noticeId" in data.data)
+        void queryClient.invalidateQueries({
+          predicate: ({ queryKey }) =>
+            isChildScheduleKey(queryKey) || (queryKey[0] === "teams" && queryKey[2] === "schedule"),
+        });
     });
     void Notifications.getLastNotificationResponseAsync().then(open);
     void syncPushRegistration();

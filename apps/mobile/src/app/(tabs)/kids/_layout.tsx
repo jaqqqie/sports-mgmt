@@ -16,6 +16,8 @@ export default function KidsLayout() {
       <Stack.Screen name="[childId]/hand-off" options={{ presentation: "modal" }} />
       {/* A parent's event is a sheet over the child page it was opened from (030). */}
       <Stack.Screen name="[childId]/teams/[teamId]/events/[eventId]" options={routeSheetOptions} />
+      {/* The room draws its own header (035). */}
+      <Stack.Screen name="chat/[teamId]" options={{ headerShown: false }} />
     </Stack>
   );
 }

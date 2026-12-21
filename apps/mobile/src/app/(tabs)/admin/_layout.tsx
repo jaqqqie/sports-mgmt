@@ -69,7 +69,11 @@ export default function AdminLayout() {
       <Stack.Screen name="orgs" options={{ title: "" }} />
       <Stack.Screen name="teams/[teamId]/index" options={{ title: "" }} />
       {/* A team card's Chat on the Manage root (020): today's room, its own header. */}
-      <Stack.Screen name="teams/[teamId]/chat" options={{ title: "" }} />
+      <Stack.Screen name="teams/[teamId]/chat" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/chat"
+        options={{ headerShown: false }}
+      />
       {/* Add practice and Edit event (011) cover the team page and the event page: full-screen forms whose Cancel closes them with `back()`. */}
       <Stack.Screen
         name="teams/[teamId]/add-practice"

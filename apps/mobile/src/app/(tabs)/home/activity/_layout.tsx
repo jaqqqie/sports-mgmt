@@ -11,6 +11,8 @@ export default function ActivityLayout() {
   return (
     <Stack screenOptions={useStackScreenOptions()}>
       <Stack.Screen name="index" options={back} />
+      {/* The room draws its own header (035). */}
+      <Stack.Screen name="chat-room/[teamId]" options={{ headerShown: false }} />
     </Stack>
   );
 }

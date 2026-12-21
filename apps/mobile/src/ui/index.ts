@@ -1,4 +1,4 @@
-export { Avatar, type AvatarProps } from "./Avatar";
+export { Avatar, type AvatarProps, smallAvatarSize } from "./Avatar";
 export { useReduceMotion, useReduceTransparency } from "./accessibilitySettings";
 export { Banner, type BannerProps } from "./Banner";
 export { Button, type ButtonProps, type ButtonVariant } from "./Button";

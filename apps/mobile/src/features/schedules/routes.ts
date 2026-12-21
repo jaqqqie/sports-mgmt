@@ -7,6 +7,7 @@ const GUARDIAN = {
   kids: "/(tabs)/kids/[childId]/teams/[teamId]",
   home: "/(tabs)/home/kids/[childId]/teams/[teamId]",
   schedule: "/(tabs)/schedule/kids/[childId]/teams/[teamId]",
+  chat: "/(tabs)/chat/kids/[childId]/teams/[teamId]",
 } as const;
 
 type Params = Record<string, string>;

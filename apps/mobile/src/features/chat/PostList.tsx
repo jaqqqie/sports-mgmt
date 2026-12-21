@@ -15,12 +15,22 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.space.md,
     gap: t.space.xs,
   },
-  day: { paddingVertical: t.space.sm, alignSelf: "center" as const },
+  day: {
+    alignSelf: "center" as const,
+    marginVertical: t.space.sm,
+    paddingHorizontal: t.space.md,
+    paddingVertical: t.space.xs,
+    borderRadius: t.radius.full,
+    backgroundColor: t.color.statusNeutral,
+  },
+  // Ink, not a child's blue: colour here belongs to the children (035).
   divider: {
-    borderTopWidth: t.size.hairline,
-    borderTopColor: t.color.accent,
-    paddingTop: t.space.xs,
-    marginTop: t.space.sm,
+    alignSelf: "center" as const,
+    marginVertical: t.space.sm,
+    paddingHorizontal: t.space.md,
+    paddingVertical: t.space.xs,
+    borderRadius: t.radius.full,
+    backgroundColor: t.color.accent,
   },
   empty: { paddingVertical: t.space.xl },
   below: { position: "absolute" as const, bottom: t.space.md, alignSelf: "center" as const },
@@ -59,6 +69,7 @@ export function PostList({
   onNewer,
   empty,
   emptyRef,
+  topInset = 0,
 }: {
   rows: ListRow[];
   today: string;
@@ -74,6 +85,8 @@ export function PostList({
   empty: boolean;
   /** The empty sentence's node: the focus target of a room with no posts. */
   emptyRef: (node: unknown) => void;
+  /** Kept clear at the top for what is pinned over the list (the Next strip, 035). */
+  topInset?: number;
 }) {
   const styles = useStyles();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -89,13 +102,16 @@ export function PostList({
     // The row's own y is under the divider (which is a sibling above it): scroll to the divider when there is one.
     const target = y === undefined ? undefined : (ys.current.get("divider") ?? y);
     if (target === undefined) scroll.current?.scrollToEnd({ animated: false });
-    else scroll.current?.scrollTo({ y: Math.max(0, target), animated: false });
+    else scroll.current?.scrollTo({ y: Math.max(0, target - topInset), animated: false });
   };
 
+  const inset = useRef(topInset);
+  inset.current = topInset;
   useEffect(() => {
     if (!scrollRequest) return;
     const y = ys.current.get(`post:${scrollRequest.id}`);
-    if (y !== undefined) scroll.current?.scrollTo({ y: Math.max(0, y), animated: true });
+    if (y !== undefined)
+      scroll.current?.scrollTo({ y: Math.max(0, y - inset.current), animated: true });
   }, [scrollRequest]);
 
   const layout = (key: string) => (e: LayoutChangeEvent) => {
@@ -108,7 +124,7 @@ export function PostList({
         ref={scroll}
         style={styles.scroll}
         testID="chat-posts"
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, topInset > 0 && { paddingTop: topInset }]}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={100}
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
@@ -144,8 +160,9 @@ export function PostList({
             return (
               <View key={`day:${r.date}`} style={styles.day}>
                 <Text
-                  variant="label"
-                  tone="muted"
+                  variant="caption"
+                  strong
+                  color="onStatusNeutral"
                   accessibilityRole="header"
                   testID={`chat-day-${r.date}`}
                 >
@@ -157,8 +174,9 @@ export function PostList({
             return (
               <View key="divider" style={styles.divider} onLayout={layout("divider")}>
                 <Text
-                  variant="label"
-                  tone="accent"
+                  variant="caption"
+                  strong
+                  tone="onAccent"
                   testID="chat-new-divider"
                   {...(r.count === null
                     ? null
