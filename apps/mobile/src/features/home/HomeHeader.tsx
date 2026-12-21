@@ -25,13 +25,12 @@ const useStyles = makeStyles((t) => ({
 const AVATAR_MAX_FONT_SCALE = 2;
 
 /**
- * Home's header (FR-003, FR-005): the heading (the phone's date) with the count of today's events under it, the adult's initials
+ * Home's header (FR-003, FR-005): the heading (today's weekday), the adult's initials
  * (spoken "Account") and a bell (spoken "Activity"). Neither shows an unread count.
  */
 export function HomeHeader({
   title,
   titleRef,
-  summary,
   initials,
   onAccount,
   onActivity,
@@ -40,7 +39,6 @@ export function HomeHeader({
 }: {
   title: string;
   titleRef: Ref<ComponentRef<typeof Heading>>;
-  summary: string | null;
   initials: string;
   onAccount: () => void;
   onActivity: () => void;
@@ -77,11 +75,6 @@ export function HomeHeader({
           </Tappable>
         </View>
       </View>
-      {summary ? (
-        <Text tone="muted" testID="home-summary">
-          {summary}
-        </Text>
-      ) : null}
     </View>
   );
 }

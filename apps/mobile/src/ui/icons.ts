@@ -29,6 +29,9 @@ export const ICONS = {
     path("M3 10h18M8 3v4M16 3v4"),
   ],
   chat: [path("M4 5h16v11H9l-5 4z")],
+  // A circle with a slash (cancelled) and a triangle with a bar (changed): status words always carry one.
+  cancelled: [{ kind: "circle", cx: 12, cy: 12, r: 8.5 }, path("M6 6l12 12")],
+  changed: [path("M12 4l9 16H3z"), path("M12 10v4M12 17h.01")],
   family: [
     { kind: "circle", cx: 9, cy: 8, r: 3 },
     { kind: "circle", cx: 17, cy: 10, r: 2.5 },

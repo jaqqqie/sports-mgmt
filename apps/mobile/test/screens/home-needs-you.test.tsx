@@ -15,7 +15,6 @@ import Home from "@/app/(tabs)/home/index";
 import { consumeOrigin } from "@/features/notices/origin";
 import { allText, freezeToday, itIsAccessibleLargest, press, textOf } from "../_support";
 import { expectAccessible } from "../a11y";
-import { CH, roomRow } from "../fake-api/chat";
 import { type NeedsYouFakeItem, NY, signUpItem } from "../fake-api/needs-you";
 import { renderApp } from "../render";
 import {
@@ -131,21 +130,16 @@ describe("[US1 AS-7] the server's order is kept", () => {
   });
 });
 
-describe("[FR-001] the parts come in order: header, banner, Needs you, Next up, Chat", () => {
-  it("Needs you sits between the banner and Next up", async () => {
-    const api = needsApi([signUpItem()], {
-      badge: { showTab: true, unread: 0, mention: false },
-      rooms: [roomRow({ teamId: CH.navy, teamName: "Hawks 10U", unread: 0 })],
-    });
-    const r = await open(api);
+describe("[FR-001] the parts come in order: header, Next up, This week, Needs you", () => {
+  it("Needs you sits below This week", async () => {
+    const r = await open(needsApi([signUpItem()]));
     const ids = testIdsIn(r.view.container);
     const at = (id: string) => ids.indexOf(id);
-    for (const id of ["home-title", "home-banner", "home-needs", "home-next", "home-chat"])
+    for (const id of ["home-title", "home-next", "home-week", "home-needs"])
       expect(at(id)).toBeGreaterThan(-1);
-    expect(at("home-title")).toBeLessThan(at("home-banner"));
-    expect(at("home-banner")).toBeLessThan(at("home-needs"));
-    expect(at("home-needs")).toBeLessThan(at("home-next"));
-    expect(at("home-next")).toBeLessThan(at("home-chat"));
+    expect(at("home-title")).toBeLessThan(at("home-next"));
+    expect(at("home-next")).toBeLessThan(at("home-week"));
+    expect(at("home-week")).toBeLessThan(at("home-needs"));
     expect(at("home-needs-heading")).toBeLessThan(at(SIGNUP_ROW));
   });
 });
@@ -185,7 +179,7 @@ describe("[US1 AS-6] [FR-004] nothing needs me, and the read is out or failed", 
     expect(section.queryByTestId("banner")).not.toBeNull();
     expect(section.queryByTestId("banner-retry")).not.toBeNull();
     expect(r.queryByTestId(SIGNUP_ROW)).toBeNull();
-    expect(r.queryByTestId(`home-card-${famEvents()[1]?.id}`)).not.toBeNull();
+    expect(r.queryByTestId(`home-next-card`)).not.toBeNull();
   });
 
   it("Try again reads again and the rows appear", async () => {
