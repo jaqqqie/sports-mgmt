@@ -2,7 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[015 US3-AS4, navigation contract] the bell opens Activity over Home; a notice opens its event; Back returns to Activity, and Back again to Home"
 tags: [home, notices, schedules, navigation]
 ---
-# Covers: [US3-AS4] the bell (spoken "Activity") on Home opens today's Activity list over Home and there is no Activity tab (tab-bar-015.test.tsx); the pinned urgent cancel notice opens the event page ("Cancelled · Lightning"); the header control "Back to Activity" returns to Activity,
+# Covers: [US3-AS4] the bell (spoken "Activity") on Home opens today's Activity list over Home and there is no Activity tab (tab-bar-015.test.tsx); the pinned urgent cancel notice opens the event page ("Cancelled · Lightning"); closing the sheet returns to Activity,
 #   and Back from Activity returns to Home (Home under Activity under the notice's page: the navigation contract table). The notice and push targets themselves are component tests: notice-detail*.test.tsx, notice-stack-015.test.tsx.
 # RUNNER: seed: as sched-011-nav-01-urgent-notice: Fall 2027 STARTS TODAY; Priya Ortega (EMAIL) is the guardian of Leo Ortega (Navy). A practice on Navy starts within 24 hours and Ida cancels it for lightning (urgent). URGENT_NOTICE is Priya's cancel notice id.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -32,7 +32,7 @@ tags: [home, notices, schedules, navigation]
     id: event-cancelled
     text: "Cancelled · Lightning"
 - tapOn:
-    id: back-to-activity
+    id: event-sheet-header-close
 - extendedWaitUntil:
     visible:
       id: activity-title

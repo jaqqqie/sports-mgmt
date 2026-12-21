@@ -9,7 +9,7 @@ import { CHAT } from "./wording";
  * Which stack a room is shown in: the Chat tab, the admin team page's, Activity (opened from a report), Home, Family (018: the child
  * page's Team chat), or Manage (020: a team card's Chat on the Manage root).
  */
-export type RoomContext = "chat" | "admin" | "activity" | "home" | "family" | "manage";
+export type RoomContext = "chat" | "admin" | "activity" | "home" | "schedule" | "family" | "manage";
 
 let notice: string | null = null;
 const listeners = new Set<() => void>();
@@ -38,6 +38,7 @@ export const useChatNotice = (): string | null =>
  *  - Chat: the Chat root, with the sentence on it (`dismissTo`, never a push, so the stack is `[chat]`, not `[chat, chat]`);
  *  - Activity: the Activity root;
  *  - Home (a room opened from Home's Chat section): the Home root;
+ *  - Schedule (a room opened from a parent's event sheet over the Schedule tab, 030): the Schedule root, so the room and the sheet go;
  *  - Family (a room opened from a child page's Team chat, 018): the Family list, with the sentence on it;
  *  - Manage (a room opened from a team card's Chat, 020): the Manage root, with the sentence as its notice;
  *  - Admin: back to the admin team page, which reads its own state.
@@ -49,6 +50,8 @@ export function lostRoom(context: RoomContext): void {
     router.dismissTo("/(tabs)/chat");
   } else if (context === "home") {
     router.dismissTo("/(tabs)/home");
+  } else if (context === "schedule") {
+    router.dismissTo("/(tabs)/schedule");
   } else if (context === "family") {
     setGoneNotice(CHAT.lost);
     router.dismissTo("/(tabs)/kids");

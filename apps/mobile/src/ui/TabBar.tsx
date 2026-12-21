@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tabBarBottomOffset } from "./frame";
 import { Glass } from "./Glass";
 import { useKeyboardShown } from "./keyboard";
+import { useRouteSheetOpen } from "./routeSheetOpen";
 import { makeStyles } from "./theme";
 
 const useStyles = makeStyles((t) => ({
@@ -56,7 +57,8 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   );
   // Android lifts nothing above the keyboard, so the bar would sit over a focused field: it goes while the keyboard is up.
   const keyboardShown = useKeyboardShown();
-  if (keyboardShown && Platform.OS === "android") return null;
+  const sheetOpen = useRouteSheetOpen();
+  if ((keyboardShown && Platform.OS === "android") || sheetOpen) return null;
   return (
     <View style={[styles.bar, { bottom: offset }]} pointerEvents="box-none">
       <Glass onLayout={onLayout} testID="tab-bar">

@@ -1,10 +1,10 @@
 import { useStringParam } from "@/features/common/params";
-import { EventPage } from "@/features/schedules/EventPage";
+import { EventSheet } from "@/features/schedules/EventSheet";
 
-/** The guardian's event page (011): read-only. */
+/** The guardian's event sheet (011, 030): read-only, over the child page. */
 export default function KidsEventRoute() {
   return (
-    <EventPage
+    <EventSheet
       scope={{
         kind: "guardian",
         childId: useStringParam("childId"),

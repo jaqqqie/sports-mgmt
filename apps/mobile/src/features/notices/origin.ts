@@ -16,6 +16,11 @@ export function markOpenedFromActivity(key: string): void {
   markOpenedFrom(key, "activity");
 }
 
+/** Reads the mark without clearing it (a sheet that must hand its origin to the sheet that replaces it). */
+export function peekOrigin(key: string): Origin | null {
+  return marks.get(key) ?? null;
+}
+
 export function consumeOrigin(key: string): Origin | null {
   const origin = marks.get(key) ?? null;
   marks.delete(key);

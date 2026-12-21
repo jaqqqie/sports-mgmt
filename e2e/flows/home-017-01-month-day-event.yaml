@@ -49,7 +49,8 @@ tags: [home, schedules, navigation]
     visible:
       id: event-title
     timeout: 15000
-- tapOn: "Back"
+- tapOn:
+    id: event-sheet-header-close
 - extendedWaitUntil:
     visible:
       id: "schedule-month-row-${E2_ID}"

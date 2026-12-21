@@ -1,5 +1,5 @@
 import { Stack } from "expo-router";
-import { useStackScreenOptions } from "@/ui";
+import { routeSheetOptions, useStackScreenOptions } from "@/ui";
 
 /** Link-opened routes (a notice, an event, a chat room) get the Home root underneath, so Back works. */
 export const unstable_settings = { initialRouteName: "index" };
@@ -18,6 +18,11 @@ export default function HomeLayout() {
       {/* The nested stacks' screens draw their own headers; the Back button of their first screen comes from this stack. */}
       <Stack.Screen name="account" options={{ headerShown: false }} />
       <Stack.Screen name="activity" options={{ headerShown: false }} />
+      {/* A parent's event is a sheet over the screen it was opened from (030). */}
+      <Stack.Screen
+        name="kids/[childId]/teams/[teamId]/events/[eventId]"
+        options={routeSheetOptions}
+      />
     </Stack>
   );
 }

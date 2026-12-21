@@ -5,10 +5,12 @@ import { Text } from "react-native";
 import { glassMode } from "@/ui/Glass";
 import { Sheet } from "@/ui/Sheet";
 import {
+  once,
   SHEET_CLOSE_DISTANCE,
   SHEET_CLOSE_VELOCITY,
   SHEET_FLICK_MIN_DISTANCE,
   shouldCloseOnRelease,
+  shouldTrackDrag,
 } from "@/ui/sheetDrag";
 import { renderApp } from "../render";
 
@@ -68,5 +70,20 @@ describe("[028 A4] Sheet close paths", () => {
     const r = await open(onClose);
     await fireEvent(r.byTestId("demo"), "requestClose");
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("[030] closing a route sheet cannot get stuck", () => {
+  it("a drag is not tracked once the sheet is closing, and is before", () => {
+    expect(shouldTrackDrag(20, 2, false, 6)).toBe(true);
+    expect(shouldTrackDrag(20, 2, true, 6)).toBe(false);
+  });
+
+  it("the way back runs once however many times the exit ends or is asked for", () => {
+    const back = jest.fn();
+    const done = once(back);
+    done();
+    done();
+    expect(back).toHaveBeenCalledTimes(1);
   });
 });
