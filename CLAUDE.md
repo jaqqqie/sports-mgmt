@@ -27,7 +27,7 @@ This project uses the leanflow plugin (`github.com/jaqqqie/leanflow`).
 - **Trivial changes:** done directly, no paperwork.
 - **Most changes:** `/leanflow:quick <description>` — a one-page brief the owner approves (`specs/NNN-name/brief.md`), built by one agent with its tests, the quick check, one review.
 - **Risky changes** (the areas listed in `docs/rules.md`): `/leanflow:feature <description>` — adds a plan, tests written first by a separate agent, a security review and the full check.
-- **Rules that must never break:** `docs/rules.md` (the constitution). Decisions that outlive a feature: `docs/adr/`. Must-dos before real users: `docs/release-blockers.md`.
+- **Rules that must never break:** `docs/rules.md` (the constitution). Lasting decisions: `docs/adr/`. Must-dos before real users: `docs/release-blockers.md`. What's next: `docs/roadmap.md`.
 - **Things that went wrong:** one line in `docs/lessons.md`. `/leanflow:retro` turns repeats into checks or rules, within `.leanflow/budgets`.
 - One brief per session: start a new session for each new brief. Folders in `specs/` without a `brief.md` are history from the old pipeline; don't update them.
 - Don't use other plan/execute skills (Spec Kit, claude-mem's `make-plan`/`do`/`build`) here.
