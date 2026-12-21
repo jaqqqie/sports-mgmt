@@ -1,17 +1,24 @@
-<!--
-Sync Impact Report
-- Version change: template (unversioned) → 1.0.0
-- Principles: template slots 1–5 replaced by 13 project principles (I–XIII)
-- Added sections: Core Principles I–XIII, Additional Constraints, Development Workflow, Governance
-- Removed sections: none
-- Sources: docs/research/2026-11/05-synthesis.md §3 and §7; principle V per
-  docs/research/2026-11/06-founder-decisions.md §1–2
-- Templates: plan-template.md "Constitution Check" reads this file at runtime; no template edits
-- Deferred: retention periods (III), the default rule-set layers (X) and the exact consent
-  wording (VII) are set in the features that build them, not here
--->
+# sports-mgmt project rules (the constitution)
 
-# sports-mgmt Constitution
+Rules that hold on every change, whichever lane the work is on. Principles I–XIII and the
+constraints are unchanged from v1.0.0; v2.0.0 replaced the workflow section and moved this file
+from `.specify/memory/constitution.md`.
+
+## Risky areas
+
+A change that touches any of these goes through the full lane (`/leanflow:feature`): a plan, tests
+written first by a separate agent, a security review and the full check. Everything else takes the
+fast lane (`/leanflow:quick`).
+
+- **Who can read or change whose data:** row-level security policies, the `authz` functions, roles
+  and permissions, guardianship, invites, sign-in and MFA (I, V).
+- **Children's personal and sensitive data:** new personal fields, documents, retention, anything
+  shown to coaches or volunteers (II, III, XII).
+- **Money:** fees, charges, refunds, Stripe (VIII).
+- **Messages and consent:** who gets a text, push or email, and opt-outs (VI, VII).
+- **Audit and sideline events:** anything that writes or could alter them (IV).
+- **Data leaving the system:** a new outside service, outbound call or dependency (IX).
+- **Migrations that change or drop existing data.**
 
 ## Core Principles
 
@@ -161,30 +168,34 @@ Sync Impact Report
 
 ## Development Workflow
 
-- Features go through the `/feature` pipeline: spec → plan → tasks → tests-first → implement →
-  verify → review. The user approves after the spec and after the plan. Small, obvious changes
-  MAY be made directly.
-- **Spec before code:** no application code is written for a feature until its spec is approved.
-- **Tests first:** acceptance tests are written from the spec's requirements, tagged with
-  requirement IDs, and fail for the right reason before implementation begins.
-- `scripts/verify` is the single definition of green. A change is not done while it is red.
-- The stack is chosen explicitly in the first feature's plan and recorded as an ADR in
-  `docs/adr/`. Any decision that outlives a feature (stack, hosting, auth and tenancy model,
-  payments, messaging, offline sync, a third-party data flow) gets an ADR.
-- Every feature's plan MUST include a Constitution Check against Principles I–XIII and the
-  constraints above. Violations are listed with a justification, or the plan is revised.
+- Work runs on the leanflow workflow. A trivial change is made directly. Any other change starts
+  from a one-page brief (`specs/NNN-name/brief.md`) that the owner approves before code is written.
+- **Fast lane (the default):** whoever builds the change writes its tests: logic that branches,
+  access rules, money and anything that writes data. Tests assert behaviour; they do not pin
+  wording, layout or whole lists. The change passes `scripts/verify --quick` and the slower tests
+  for what it touched, and gets one review.
+- **Full lane (risky areas above):** adds a plan in the brief, tests written first by an agent
+  that does not build the feature, a security review, and one full `scripts/verify` run.
+- `scripts/verify` is the single definition of passing. Nothing is called done while it is red,
+  and a report always says which tier ran.
+- Any decision that outlives a feature (stack, hosting, auth and tenancy model, payments,
+  messaging, offline sync, a third-party data flow) gets an ADR in `docs/adr/`.
+- A full-lane plan states how the change keeps each principle it touches. A violation is listed
+  with its reason, or the plan is revised.
 - Multi-tenant tests use at least two organizations in their fixtures.
+- **Before the first real users,** the checks relaxed for fast building are restored and run in
+  full: every phone flow, the accessibility passes (XI) and `scripts/verify --all`.
+  `docs/release-blockers.md` tracks them.
 
 ## Governance
 
-- This constitution supersedes other project guidance (CLAUDE.md, agent and skill prompts).
-  Those MUST be updated if they conflict with it.
-- Amendments go through `/speckit-constitution` with the user's approval and a Sync Impact Report.
-  Versioning: MAJOR for removing or redefining a principle, MINOR for a new principle or
-  materially expanded rule, PATCH for wording.
-- Reviews (`principal-engineer`, `security-reviewer`) check changes against the *Check* line of
-  each affected principle. `/retro` proposes amendments when a feature exposes a missing rule.
+- These rules come before other project guidance (CLAUDE.md files, agent and skill prompts).
+- Changes need the owner's approval. Versioning: MAJOR for removing or redefining a principle or
+  the workflow, MINOR for a new principle or materially expanded rule, PATCH for wording.
+- Reviews check a change against the *Check* line of each principle it touches. `/leanflow:retro`
+  proposes changes here only for a lesson that repeated or caused real damage, within this file's
+  word limit (`.leanflow/budgets`).
 - Legal questions (COPPA operator status, money transmission, fee pass-through, retention
   periods) are settled by counsel. Where counsel's answer changes a principle, it is amended.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
+**Version**: 2.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-12-20

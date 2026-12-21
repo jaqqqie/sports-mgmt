@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The mobile bundle holds only public keys (constitution: Additional Constraints -> Secrets).
+# The mobile bundle holds only public keys (docs/rules.md: Additional Constraints -> Secrets).
 # Fails when apps/mobile mentions a server-only secret name. Generated native projects, installed
 # packages and dotenv files (unreadable to agents, never committed) are not scanned.
 set -euo pipefail

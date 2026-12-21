@@ -23,7 +23,7 @@ A youth sports management app for leagues, organizations, teams and families: re
 Read these first, in this order:
 
 1. `CLAUDE.md`: the working rules, commands and guardrails (written for AI coding agents, useful to anyone).
-2. `.specify/memory/constitution.md`: the non-negotiable project rules.
+2. `docs/rules.md`: the non-negotiable project rules (the constitution).
 3. `docs/staging.md`, section "Where it stands": the hosted staging stack and the TestFlight upload, what is done, what is blocked and the exact next commands.
 4. `docs/release-blockers.md`: what is still open before real users.
 
@@ -108,8 +108,8 @@ How tests are chosen from a change is in `docs/adr/0012-tiered-verification.md`.
 
 ## How work happens here
 
-- Each feature gets a folder in `specs/` and a branch of the same name, and moves through specify, plan, tasks, tests, implementation, verify and review.
-- The project's non-negotiable rules are in `.specify/memory/constitution.md`.
+- Each change starts from a one-page brief (`specs/NNN-name/brief.md`) on a branch of the same name. Most changes take the fast lane (build, quick check, one review); changes in the risky areas listed in `docs/rules.md` take the full lane (plan, tests first, security review, full check). The workflow is the leanflow plugin.
+- The project's non-negotiable rules are in `docs/rules.md`.
 - Decisions that outlive one feature get an ADR in `docs/adr/` (see its `README.md` for the format).
 - Secrets never go into git. A pre-commit hook and `scripts/verify` both fail on a secret-shaped value or a secret file.
 - `CLAUDE.md` holds the working instructions for AI coding agents in this repo.

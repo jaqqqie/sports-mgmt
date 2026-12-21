@@ -1,0 +1,3 @@
+# Doc paths the checks read: a change to one still runs the quick check when a turn ends.
+specs/*/quickstart.md
+docs/adr/*

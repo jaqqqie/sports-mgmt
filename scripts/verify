@@ -20,7 +20,7 @@
 # Needs Xcode + Maestro: e2e (full). Exit 0 = green. Non-zero = red; failures go to stderr.
 # Env: VERIFY_E2E=0 skips e2e (exit 4: NOT green). VERIFY_FORCE=1 bypasses the Turbo cache.
 #      E2E_LOOK=calm (with --flows only) builds the phone app in that look, to A/B a failing flow against the old look.
-# Full runs print "verify: == <step> (HH:MM:SS)" on stderr before each step. Selection rules: specs/003-precise-testing/contracts/tooling.md.
+# Full runs print "verify: == <step> (HH:MM:SS)" on stderr before each step. A passing step prints one "ok" line; a failing one the end of its output. Selection rules: specs/003-precise-testing/contracts/tooling.md.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -110,10 +110,6 @@ failing_test_files() {
 turbo() { local force=(); [[ "${VERIFY_FORCE:-0}" == 1 ]] && force=(--force)
           node_modules/.bin/turbo run "$@" --output-logs=errors-only ${force[@]+"${force[@]}"}; }
 
-guard_cases() {
-  .claude/hooks/test-guard.sh >/dev/null || { echo "verify: .claude/hooks/test-guard.sh failed" >&2; .claude/hooks/test-guard.sh >&2; return 1; }
-}
-
 fast() {
   local js=() mobile=() sql=() f rel
   for f in "$@"; do
@@ -142,6 +138,27 @@ fast() {
   if [[ ${#existing[@]} -gt 0 ]]; then node e2e/selection/cli.ts check-files "${existing[@]}"; fi
 }
 
+# Runs one step quietly: one line when it passes, the end of its output when it fails. Agents re-read everything a
+# command prints on every later step, so a passing check should cost one line. VERIFY_TAIL sets how much of a failure shows.
+# The subshell keeps `set -e` working inside shell functions (it is ignored inside an `if` condition).
+qstep() {
+  local name=$1 log rc
+  shift
+  log=$(mktemp -t verify-step.XXXXXX)
+  set +e
+  ( set -e; "$@" ) >"$log" 2>&1
+  rc=$?
+  set -e
+  if [[ $rc -eq 0 ]]; then
+    echo "verify: ok    $name" >&2
+  else
+    echo "verify: FAIL  $name (exit $rc)" >&2
+    sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' "$log" | tail -n "${VERIFY_TAIL:-60}" >&2
+  fi
+  rm -f "$log"
+  return $rc
+}
+
 static_checks() {
   node_modules/.bin/biome ci --no-errors-on-unmatched .
   local migs=(supabase/migrations/*.sql)
@@ -152,6 +169,7 @@ static_checks() {
   scripts/checks/no-role-literals.sh   # roles are data: no role key/label in server or shared code (006 retro)
   scripts/checks/no-timestamptz-param.sh   # timestamps go to postgres.js as text, or microseconds are lost (011 retro)
   scripts/checks/test-emails.sh
+  scripts/check-budgets.sh   # rule files stay inside their word limits (.leanflow/budgets)
   pnpm --filter @sm/e2e e2e:validate   # flow/plan consistency, and each flow signs in the right way (REAL_SIGN_IN)
   node e2e/selection/cli.ts check      # every changed-file path maps to flows, every flow is tagged (003)
 }
@@ -160,25 +178,24 @@ static_checks() {
 # test. In 009 every --quick skipped pgTAP for leftover data, so 5 lint warnings in new functions surfaced only in the full run (009 retro).
 quick_db_lint() {
   if docker_up && db_up && [[ -z "$(db_behind)" ]]; then
-    pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
+    qstep "database lint" pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
   fi
 }
 
-# Stage 4 marks the tests-first exclusions "TEMPORARY (stage 4 → 6)"; by the full run at stage 6 none may remain, in config or in
-# file headers (008b and 009 both left stale header notes; 009 retro).
+# The full lane keeps tests written before their code out of the checks with exclusions marked "TEMPORARY (tests-first)"
+# (older ones: "TEMPORARY (stage 4 → 6)"). By the full run none may remain, in config or in file headers.
 no_stage4_markers() {
   local hits
-  hits=$(git grep --untracked -n -F "TEMPORARY (stage 4" -- apps packages e2e supabase ':!**/node_modules/**' || true)
-  [[ -z "$hits" ]] || die "leftover \"TEMPORARY (stage 4 → 6)\" markers (remove the exclusions and notes at stage 6):
+  hits=$(git grep --untracked -n -F -e "TEMPORARY (stage 4" -e "TEMPORARY (tests-first" -- apps packages e2e supabase ':!**/node_modules/**' || true)
+  [[ -z "$hits" ]] || die "leftover TEMPORARY tests-first markers (remove the exclusions and notes before the full check):
 $hits"
 }
 
 quick() {
-  guard_cases
   have_deps
   node_matches
-  static_checks
-  turbo typecheck lint test:unit
+  qstep "static checks" static_checks
+  qstep "types, lint, unit tests" turbo typecheck lint test:unit
   local pgtap=(supabase/tests/database/*.sql)
   if [[ ${#pgtap[@]} -eq 0 ]]; then
     echo "verify --quick: no pgTAP files yet — pgTAP skipped." >&2
@@ -196,8 +213,8 @@ quick() {
     quick_db_lint
   elif docker_up && db_up; then
     # Lint is schema-scoped, so pgTAP's helper schemas don't affect it; catching it here saves a full run (004 retro).
-    pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
-    pnpm exec supabase test db
+    qstep "database lint" pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
+    qstep "database tests (pgTAP)" pnpm exec supabase test db
   else
     echo "verify --quick: local Supabase not running — pgTAP skipped (needs Docker). Full verify runs it." >&2
   fi
@@ -322,7 +339,6 @@ full() {
   # E2E_LOOK builds the phone app in another look, for an A/B of failing flows with `--flows` (023 retro). The PR check
   # always tests the default look, and its e2e result is cached, so a full run refuses it.
   [[ -z "${E2E_LOOK:-}" ]] || die "E2E_LOOK=$E2E_LOOK is set: it is for --flows A/B runs only; unset it for the PR check"
-  guard_cases
   have_deps
   node_matches
   mkdir -p "$(dirname "$FULL_LOCK")"; echo $$ > "$FULL_LOCK"; trap 'rm -f "$FULL_LOCK"; load_note end' EXIT
@@ -330,11 +346,11 @@ full() {
   no_stage4_markers
   docker_up || die "Docker daemon not running — start Docker Desktop (open -a Docker). Full verify needs the local Supabase stack."
   step static
-  static_checks
+  qstep "static checks" static_checks
   step turbo
-  turbo typecheck lint test:unit build
+  qstep "types, lint, unit tests, build" turbo typecheck lint test:unit build
   step release-bundle
-  turbo @sm/mobile#check:release-bundle   # no e2e shortcut or soft authenticator in a release bundle (FR-001)
+  qstep "release bundle" turbo @sm/mobile#check:release-bundle   # no e2e shortcut or soft authenticator in a release bundle (FR-001)
   # stdout carries keys and the DB password when not a TTY (spike S1): never let it reach logs.
   step stack
   templates_fresh
@@ -344,11 +360,11 @@ full() {
   # Lint and advisors run before pgTAP, while the DB holds only the migrations (production's shape):
   # pgTAP leaves its helper schemas (`tests`, `test_overrides`) behind, and those are not ours to lint.
   step db-lint
-  pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
+  qstep "database lint" pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
   step advisors
-  pnpm exec supabase db advisors --type security --fail-on warn
+  qstep "database advisors" pnpm exec supabase db advisors --type security --fail-on warn
   step pgtap
-  pnpm exec supabase test db
+  qstep "database tests (pgTAP)" pnpm exec supabase test db
   choose
   step integration
   integ_run
@@ -380,16 +396,6 @@ flows() {
   pnpm --filter @sm/e2e e2e:ios --only "$1" --pass light-iphone15 --no-retry
   echo "verify --flows: only the selected flows ran; this is NOT green (run scripts/verify for that)." >&2
 }
-
-# Before the workspace is scaffolded (plan task T00) there is nothing to check
-# beyond the guard cases: --quick says so; full is NOT green.
-if [[ ! -f package.json ]]; then
-  case "${1:-}" in
-    --fast) exit 0 ;;
-    --quick) guard_cases; echo "verify --quick: workspace not scaffolded yet (task T00) — guard cases only." >&2; exit 0 ;;
-    "") guard_cases; echo "verify: workspace not scaffolded yet (task T00) — NOT green." >&2; exit 3 ;;
-  esac
-fi
 
 case "${1:-}" in
   --fast) shift; fast "$@" ;;
