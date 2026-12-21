@@ -167,11 +167,6 @@ describe("[US2-1] [US2-3] open invites in the guardian list", () => {
   const detail = c1AsAlice({
     openInvites: [
       openInvite({ inviteId: ID.invite1, inviteeName: "Carlos Mendez", status: "pending" }),
-      openInvite({
-        inviteId: ID.invite2,
-        inviteeName: "Dora Mendez",
-        status: "awaiting_confirmation",
-      }),
     ],
   });
   const api = () => newApi({ me: aliceMe, children: [detail], activity: { [ID.c1]: [] } });
@@ -184,13 +179,6 @@ describe("[US2-1] [US2-3] open invites in the guardian list", () => {
     // 014: the visible word is the status label "Invite pending"; the spoken label keeps "Invited, pending".
     expect(row).toMatch(/Invite pending/);
     expect(node.props.accessibilityLabel).toMatch(/Invited, pending/);
-  });
-
-  it("an accepted invite waiting for the managing guardian says so and opens the confirm screen", async () => {
-    const r = await open(api());
-    expect(JSON.stringify(r.byTestId(`invite-row-${ID.invite2}`).children)).toMatch(/confirm/i);
-    await press(r, `invite-row-${ID.invite2}`);
-    expect(r.router.lastHref()).toMatch(new RegExp(`/kids/${ID.c1}/confirm/${ID.invite2}$`));
   });
 
   it("[US2-8] a pending invite opens the invite screen in manage mode (Share again / Revoke)", async () => {

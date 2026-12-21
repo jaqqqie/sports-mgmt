@@ -22,7 +22,7 @@ describe("[SC-003] after a removal the removed guardian sees nothing of the chil
     const bob = await w.signIn("ar-bob");
     const bob2 = await w.secondSession(bob);
     const child = await w.createChild(alice, { firstName: "Removable" });
-    const { inviteId } = await w.addGuardian(child.id, alice, bob, "father");
+    await w.addGuardian(child.id, alice, bob, "father");
     const other = await w.signIn("ar-other");
     const pending = parsed(
       await alice.post(`/v1/children/${child.id}/invites`, {
@@ -63,10 +63,8 @@ describe("[SC-003] after a removal the removed guardian sees nothing of the chil
         await phone.post(`/v1/children/${id}/leave`),
         await phone.post(`/v1/children/${id}/hand-off`, { toGuardianshipId: aliceG }),
         await phone.post(`/v1/children/${id}/guardians/${aliceG}/remove`),
-        await phone.get(`/v1/invites/${pending.invite.inviteId}/acceptance`),
         await phone.post(`/v1/invites/${pending.invite.inviteId}/revoke`),
         await phone.post(`/v1/invites/${pending.invite.inviteId}/reshare`),
-        await phone.post(`/v1/invites/${inviteId}/confirm`),
       ]) {
         expect([403, 404], JSON.stringify(res.body)).toContain(res.status);
         expect(res.status, "must not reveal that the child exists").toBe(404);

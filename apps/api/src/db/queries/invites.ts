@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { AcceptanceResponse, LookupResponse, Relationship } from "@sm/contracts";
+import type { AcceptResponse, LookupResponse, Relationship } from "@sm/contracts";
 import type { Tx } from "../pool.js";
 
 /** 32 random bytes, base64url (43 characters, 256 bits). The raw token is returned once and never stored or logged. */
@@ -51,7 +51,7 @@ export async function createInvite(
     childId: string;
     inviteeName: string;
     relationship: Relationship;
-    contactKind: "email" | "phone";
+    contactKind: "email";
     contactValue: string;
     tokenHash: Buffer;
   },
@@ -84,6 +84,7 @@ interface LookupRow {
   inviter_first_name: string | null;
   child_first_name: string | null;
   relationship: Relationship | null;
+  masked_email: string | null;
 }
 
 /** FR-016/FR-017: only a valid invite reveals anything, and then only three values. */
@@ -107,67 +108,22 @@ export async function lookupInvite(tx: Tx, tokenHash: Buffer): Promise<LookupRes
   }
   if (r?.state === "already_guardian") return { state: "already_guardian" };
   if (r?.state === "own_invite") return { state: "own_invite" };
+  if (r?.state === "no_email") return { state: "no_email" };
+  if (r?.state === "wrong_address" && r.masked_email) {
+    return { state: "wrong_address", maskedEmail: r.masked_email };
+  }
   return { state: "invalid" };
 }
 
-export async function acceptInvite(
-  tx: Tx,
-  tokenHash: Buffer,
-): Promise<"awaiting_confirmation" | "already_guardian"> {
+export async function acceptInvite(tx: Tx, tokenHash: Buffer): Promise<AcceptResponse> {
   const rows = await tx<
-    { state: string }[]
-  >`select app.accept_invite(${tokenHash}::bytea) as state`;
-  return rows[0]?.state === "already_guardian" ? "already_guardian" : "awaiting_confirmation";
+    { state: string; child_id: string | null }[]
+  >`select * from app.accept_invite(${tokenHash}::bytea)`;
+  const r = rows[0];
+  if (r?.state === "guardian" && r.child_id) return { state: "guardian", childId: r.child_id };
+  return { state: "already_guardian" };
 }
 
 export async function declineInvite(tx: Tx, tokenHash: Buffer): Promise<void> {
   await tx`select app.decline_invite(${tokenHash}::bytea)`;
-}
-
-interface AcceptanceRow {
-  invite_id: string;
-  invitee_name: string;
-  relationship: Relationship;
-  contact_kind: "email" | "phone";
-  contact_value: string;
-  accepter_first_name: string;
-  accepter_last_name: string;
-  accepter_email: string;
-  accepted_at: Date;
-  acceptance_expires_at: Date;
-}
-
-/** The one place an adult's sign-in email is shown to someone else (FR-020 exception); managing guardian only. */
-export async function getAcceptance(tx: Tx, inviteId: string): Promise<AcceptanceResponse | null> {
-  const rows = await tx<AcceptanceRow[]>`select * from app.get_acceptance(${inviteId}::uuid)`;
-  const r = rows[0];
-  if (!r) return null;
-  return {
-    inviteId: r.invite_id,
-    inviteeName: r.invitee_name,
-    relationship: r.relationship,
-    intendedContact: { kind: r.contact_kind, value: r.contact_value },
-    accepter: {
-      firstName: r.accepter_first_name,
-      lastName: r.accepter_last_name,
-      email: r.accepter_email,
-    },
-    acceptedAt: r.accepted_at.toISOString(),
-    expiresAt: r.acceptance_expires_at.toISOString(),
-  };
-}
-
-/** The child an invite belongs to, if I can still see it (RLS: my active children). */
-export async function inviteChildId(tx: Tx, inviteId: string): Promise<string | null> {
-  const rows = await tx<{ child_id: string }[]>`
-    select child_id from app.guardian_invite_v where id = ${inviteId}::uuid`;
-  return rows[0]?.child_id ?? null;
-}
-
-export async function confirmAcceptance(tx: Tx, inviteId: string): Promise<void> {
-  await tx`select app.confirm_acceptance(${inviteId}::uuid)`;
-}
-
-export async function rejectAcceptance(tx: Tx, inviteId: string): Promise<void> {
-  await tx`select app.reject_acceptance(${inviteId}::uuid)`;
 }

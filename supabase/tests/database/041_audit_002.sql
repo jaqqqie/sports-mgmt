@@ -7,7 +7,7 @@
 -- every other admin recipient has audience 'admin'.
 -- Source: data-model 002 §3.10, §3.11, §6.3, §6.4; spec FR-019, FR-021, SC-006.
 begin;
-select plan(76);
+select plan(72);
 
 select tests.seed_world_or_diag();
 select tests.mark();
@@ -31,14 +31,14 @@ select is(tests.q($$select (organization_ids = array[tests.org_id('Newco')])::te
   '[FR-021, data-model 002 §3.10] an org entry names its org (organization_ids has one element) and its league');
 
 select tests.mark();
-select is(tests.audit_delta_as('sm_operator', $$select ops.create_admin_invite(tests.org_id('Newco'), 'nova', 'email', 'nova@invite.example.test', tests.admin_token('nova'))$$),
+select is(tests.audit_delta_as('sm_operator', $$select ops.create_admin_invite(tests.org_id('Newco'), 'nova', 'email', 'olga@pgtap.example.test', tests.admin_token('nova'))$$),
   '1/1/admin_invite.created', '[FR-003, FR-013, FR-021, SC-006] the operator''s first-admin invite: one entry, the contact in entry_sensitive');
 select is(tests.qrows($$select recipient from tests.new_admin_notices()$$), '<none>', '[FR-019] an org with no admin yet has nobody to tell');
 select is(tests.q($$select actor_kind || '/' || coalesce(actor_adult_id::text, '-') || '/' || actor_display_name from audit.entry
                       where action = 'admin_invite.created' and invite_id = tests.admin_invite_id('nova')$$), 'operator/-/Sports app team',
   '[FR-015] the invite entry names the operator as "Sports app team"');
 select is(tests.q($$select count(*) from audit.entry_sensitive s join audit.entry e on e.id = s.entry_id
-                      where e.invite_id = tests.admin_invite_id('nova') and s.after::text like '%nova@invite.example.test%'$$), '1',
+                      where e.invite_id = tests.admin_invite_id('nova') and s.after::text like '%olga@pgtap.example.test%'$$), '1',
   '[Principle II] the invitee''s contact is in entry_sensitive, once');
 
 select tests.mark();
@@ -86,20 +86,13 @@ select is(tests.audit_delta_as('hal', $$select app.revoke_admin_invite(tests.adm
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_admin_notices()$$), 'ida:admin_invite_revoked:admin',
   '[FR-019] the other admin is told of the revocation');
 
-select tests.err($$select tests.make_admin_invite('Chargers', 'hal', 'q2')$$);
+select tests.err($$select tests.make_admin_invite('Chargers', 'hal', 'q2', 'email', 'olga@pgtap.example.test')$$);
 select tests.mark();
-select is(tests.audit_delta_as('olga', $$select app.accept_admin_invite(tests.admin_token('q2'))$$), '1/0/admin_invite.accepted',
-  '[US2-2, FR-021, SC-006] accepting a co-admin invite: one entry');
+select is(tests.audit_delta_as('olga', $$select app.accept_admin_invite(tests.admin_token('q2'))$$), '1/0/admin_invite.confirmed',
+  '[US2-2, FR-021, SC-006, 025] accepting a co-admin invite: one entry, and olga is an admin at once');
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_admin_notices()$$),
-  tests.srt('hal:admin_acceptance_awaiting_confirmation:admin', 'ida:admin_acceptance_awaiting_confirmation:admin', 'olga:admin_acceptance_awaiting_confirmation:subject'),
-  '[FR-016, FR-019] every admin and the accepter are told that a confirmation is awaited');
-
-select tests.mark();
-select is(tests.audit_delta_as('hal', $$select app.confirm_admin_acceptance(tests.admin_invite_id('q2'))$$), '1/0/admin_invite.confirmed',
-  '[US2-2, FR-021, SC-006] confirm_admin_acceptance: one entry');
-select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_admin_notices()$$),
-  tests.srt('olga:admin_acceptance_confirmed:subject', 'ida:admin_acceptance_confirmed:admin'),
-  '[FR-019] the new admin and the other admin are told (the confirming admin is the actor)');
+  tests.srt('olga:admin_acceptance_confirmed:subject', 'hal:admin_acceptance_confirmed:admin', 'ida:admin_acceptance_confirmed:admin'),
+  '[FR-019, 025] the new admin and every other admin are told (the accepter is the actor)');
 select is(tests.q($$select (membership_id = tests.membership_id('olga', 'Chargers'))::text || '/' || (invite_id = tests.admin_invite_id('q2'))::text
                       from audit.entry where action = 'admin_invite.confirmed' and invite_id = tests.admin_invite_id('q2')$$), 'true/true',
   '[FR-021] a confirmation entry names the invite and the new membership');
@@ -118,19 +111,8 @@ select is(tests.q($$select (organization_ids = array[tests.org_id('Chargers'), t
   '[data-model 002 §3.10] ida''s enrolment (seed) names Chargers and Rams, in two leagues');
 select tests.err($$select tests.pass_mfa('olga')$$);
 
--- rejecting, declining, already an admin
-select tests.err($$select tests.make_admin_invite('Chargers', 'hal', 'q3')$$);
-select tests.authenticate_as_adult('evan');
-select tests.err($$select app.accept_admin_invite(tests.admin_token('q3'))$$);
-select tests.become_owner();
-select tests.mark();
-select is(tests.audit_delta_as('hal', $$select app.reject_admin_acceptance(tests.admin_invite_id('q3'))$$), '1/0/admin_invite.rejected',
-  '[US2-2, FR-021, SC-006] reject_admin_acceptance: one entry');
-select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_admin_notices()$$),
-  tests.srt('evan:admin_acceptance_rejected:subject', 'ida:admin_acceptance_rejected:admin', 'olga:admin_acceptance_rejected:admin'),
-  '[FR-019] the accepter and the other admins (ida, olga) are told; hal is the actor');
-
-select tests.err($$select tests.make_admin_invite('Chargers', 'hal', 'q4')$$);
+-- declining, already an admin
+select tests.err($$select tests.make_admin_invite('Chargers', 'hal', 'q4', 'email', 'evan@pgtap.example.test')$$);
 select tests.mark();
 select is(tests.audit_delta_as('evan', $$select app.decline_admin_invite(tests.admin_token('q4'))$$), '1/0/admin_invite.declined',
   '[US2-4, FR-021, SC-006] decline_admin_invite: one entry');
@@ -138,7 +120,7 @@ select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from 
   tests.srt('hal:admin_invite_declined:admin', 'ida:admin_invite_declined:admin', 'olga:admin_invite_declined:admin'),
   '[FR-019] all admins are told (the decliner is not an admin, so nobody is excluded)');
 
-select tests.err($$select tests.make_admin_invite('Chargers', 'hal', 'q5')$$);
+select tests.err($$select tests.make_admin_invite('Chargers', 'hal', 'q5', 'email', 'ida@pgtap.example.test')$$);
 select tests.mark();
 select is(tests.audit_delta_as('ida', $$select app.accept_admin_invite(tests.admin_token('q5'))$$), '1/0/admin_invite.closed_already_admin',
   '[Edge: invitee is already an admin] one entry; the invite closes without changes');

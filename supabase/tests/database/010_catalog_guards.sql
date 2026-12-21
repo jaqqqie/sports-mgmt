@@ -176,17 +176,16 @@ select is(tests.q($$select count(*) filter (where not (p.prosecdef and p.provola
 select is(tests.q($$select count(*) filter (where not p.prosecdef or p.provolatile <> 'v') || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'app'::regnamespace
                          and p.proname in ('me','create_adult_profile','update_adult_profile','create_child','update_child','create_invite',
-                                           'reshare_invite','revoke_invite','lookup_invite','accept_invite','decline_invite','get_acceptance',
-                                           'confirm_acceptance','reject_acceptance','remove_guardian','leave_child','hand_off_managing',
+                                           'reshare_invite','revoke_invite','lookup_invite','accept_invite','decline_invite','remove_guardian','leave_child','hand_off_managing',
                                            'register_push','unregister_push','unregister_all_push','mark_notice_read')
-$$), '0/21',
+$$), '0/18',
   '[data-model §6.2] command functions are SECURITY DEFINER and volatile');
 select is(tests.q($$select count(*) filter (where not p.prosecdef or p.provolatile <> 'v') || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'app'::regnamespace
                          and p.proname in ('create_admin_invite','reshare_admin_invite','revoke_admin_invite','accept_admin_invite',
-                                           'decline_admin_invite','confirm_admin_acceptance','reject_admin_acceptance','remove_admin',
-                                           'leave_org','reset_admin_mfa','record_consent_for')$$), '0/11',
-  '[data-model 002 §6.2] the eleven admin and consent writers are SECURITY DEFINER and volatile');
+                                           'decline_admin_invite','remove_admin',
+                                           'leave_org','reset_admin_mfa','record_consent_for')$$), '0/9',
+  '[data-model 002 §6.2] the nine admin and consent writers are SECURITY DEFINER and volatile');
 select is(tests.q($$select count(*) filter (where not p.prosecdef or p.provolatile <> 'v') || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'app'::regnamespace
                          and p.proname in ('assign_staff','set_staff_position','unassign_staff','remove_staff','remove_person_from_staff','step_down')$$), '0/6',
@@ -197,8 +196,8 @@ select is(tests.q($$select count(*) filter (where not p.prosecdef or p.provolati
   '[data-model 006 §7.3, migration 47] the two coach reads are SECURITY DEFINER and STABLE (the actor comes from authz.current_adult_id())');
 select is(tests.q($$select count(*) filter (where not p.prosecdef) || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'app'::regnamespace
-                         and p.proname in ('lookup_admin_invite','get_admin_acceptance','my_mfa_status')$$), '0/3',
-  '[data-model 002 §6.2] the three admin reads are SECURITY DEFINER');
+                         and p.proname in ('lookup_admin_invite','my_mfa_status')$$), '0/2',
+  '[data-model 002 §6.2] the two admin reads are SECURITY DEFINER');
 select is(tests.q($$select count(*) filter (where not p.prosecdef or (p.provolatile <> 'v' and p.proname <> 'mfa_enrollable_factor')) || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'app'::regnamespace
                          and p.proname in ('mfa_lock_state','mfa_record_failure','mfa_record_enrollment','mfa_record_check',
@@ -228,13 +227,12 @@ select is(tests.q($$select p.provolatile::text || '/' || p.prosecdef::text || '/
   '[data-model 004 §6.2, ADR 0013] app.org_today is STABLE SECURITY DEFINER with search_path = '''' (not in the volatile list: it is a read)');
 
 select is(tests.qrows($$select n from unnest(array['me','create_adult_profile','update_adult_profile','create_child','update_child',
-                           'create_invite','reshare_invite','revoke_invite','lookup_invite','accept_invite','decline_invite','get_acceptance',
-                           'confirm_acceptance','reject_acceptance','remove_guardian','leave_child','hand_off_managing',
+                           'create_invite','reshare_invite','revoke_invite','lookup_invite','accept_invite','decline_invite','remove_guardian','leave_child','hand_off_managing',
                            'register_push','unregister_push','unregister_all_push','mark_notice_read','record_system_event',
                            'dispatch_claim','dispatch_mark','notify','invite_effective_status','default_invite_role','assert_child_guardians',
                            'enforce_guardian_limit','enforce_invite_transition','check_child_dob',
                            'lookup_admin_invite','accept_admin_invite','decline_admin_invite','create_admin_invite','reshare_admin_invite',
-                           'revoke_admin_invite','get_admin_acceptance','confirm_admin_acceptance','reject_admin_acceptance','remove_admin',
+                           'revoke_admin_invite','remove_admin',
                            'leave_org','reset_admin_mfa','my_mfa_status','record_consent_for',
                            'mfa_lock_state','mfa_record_failure','mfa_record_enrollment','mfa_record_check',
                            'mfa_active_auth_factor','mfa_trusted_auth_factor_ids','mfa_cleanup',
@@ -279,11 +277,10 @@ select is(tests.q($$select count(*) filter (where has_function_privilege('anon',
   '[data-model §1] anon and PUBLIC have no EXECUTE on any function in app, authz or audit');
 
 select is(tests.qrows($$select n from unnest(array['me','create_adult_profile','update_adult_profile','create_child','update_child',
-                           'create_invite','reshare_invite','revoke_invite','lookup_invite','accept_invite','decline_invite','get_acceptance',
-                           'confirm_acceptance','reject_acceptance','remove_guardian','leave_child','hand_off_managing',
+                           'create_invite','reshare_invite','revoke_invite','lookup_invite','accept_invite','decline_invite','remove_guardian','leave_child','hand_off_managing',
                            'register_push','unregister_push','unregister_all_push','mark_notice_read',
                            'lookup_admin_invite','accept_admin_invite','decline_admin_invite','create_admin_invite','reshare_admin_invite',
-                           'revoke_admin_invite','get_admin_acceptance','confirm_admin_acceptance','reject_admin_acceptance','remove_admin',
+                           'revoke_admin_invite','remove_admin',
                            'leave_org','reset_admin_mfa','my_mfa_status','record_consent_for',
                            'create_season','update_season','archive_season','restore_season','delete_season','add_division','update_division','remove_division','org_today',
                            'add_team','update_team','archive_team','restore_team','delete_team',
@@ -293,20 +290,18 @@ select is(tests.qrows($$select n from unnest(array['me','create_adult_profile','
                            'season_registration_rows','registration_for_org','registration_guardians_for_org','registration_link','registration_link_children','my_child_registrations',
                            'set_registration_team','add_registrations_to_team','my_team_roster','age_on','season_roster_counts',
                            'send_chat_post','edit_chat_post','remove_chat_post','set_chat_reaction','mark_chat_read','set_chat_mute','report_chat_post','close_chat_report','chat_typing','chat_watch','chat_unwatch','chat_room_access','chat_room_header','chat_posts','chat_changes','my_chat_rooms','my_chat_badge','chat_room_people','chat_post_reactors','chat_post_room','chat_post','chat_room_max_rev','chat_report_post_is_mine','my_chat_consent_asks','chat_report_detail',
-                           'add_team_events','change_team_event','cancel_team_event','delete_team_event','practice_dates','preview_practices','team_schedule','team_schedule_counts','team_event_detail','team_event_audience','team_event_history','team_schedule_header','team_event_last_change','season_schedule','season_schedule_counts','my_child_schedules','my_family_events','my_guardian_confirmations','my_open_sign_ups','schedule_locations','schedule_notice_target','set_season_fee','record_org_stripe_account','begin_card_payment','record_card_payment','mark_fee_paid','undo_fee_mark','org_stripe_connection','season_fee_card','season_payment_rows','registration_payment_detail']) n
+                           'add_team_events','change_team_event','cancel_team_event','delete_team_event','practice_dates','preview_practices','team_schedule','team_schedule_counts','team_event_detail','team_event_audience','team_event_history','team_schedule_header','team_event_last_change','season_schedule','season_schedule_counts','my_child_schedules','my_family_events','my_open_sign_ups','schedule_locations','schedule_notice_target','set_season_fee','record_org_stripe_account','begin_card_payment','record_card_payment','mark_fee_paid','undo_fee_mark','org_stripe_connection','season_fee_card','season_payment_rows','registration_payment_detail']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = n
                                              and has_function_privilege('authenticated', p.oid, 'EXECUTE'))$$), '<none>',
   '[data-model §6.2, 002 §6.2, 004 §6.2] authenticated can execute every app command function (the ten fee functions of 013 (the two re-created reads were already listed), the 21 of 001, the 14 of 002, the 8 of 004, org_today and the 5 of 005, the eight of 010 and the eighteen of 011 and my_family_events of 015, and the two needs-you reads of 016)');
 select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = 'app'::regnamespace
                            and has_function_privilege('authenticated', p.oid, 'EXECUTE')
                            and p.proname not in ('me','create_adult_profile','update_adult_profile','create_child','update_child',
-                              'create_invite','reshare_invite','revoke_invite','lookup_invite','accept_invite','decline_invite','get_acceptance',
-                              'confirm_acceptance','reject_acceptance','remove_guardian','leave_child','hand_off_managing',
+                              'create_invite','reshare_invite','revoke_invite','lookup_invite','accept_invite','decline_invite','remove_guardian','leave_child','hand_off_managing',
                               'register_push','unregister_push','unregister_all_push','mark_notice_read','record_consent','org_activity','invite_effective_status',
                               'lookup_admin_invite','accept_admin_invite','decline_admin_invite','create_admin_invite','reshare_admin_invite',
-                              'revoke_admin_invite','get_admin_acceptance','confirm_admin_acceptance','reject_admin_acceptance','remove_admin',
-                              'leave_org','reset_admin_mfa','my_mfa_status','record_consent_for','admin_invite_awaiting_for_me',
-                              'create_season','update_season','archive_season','restore_season','delete_season','add_division','update_division','remove_division','org_today',
+                              'revoke_admin_invite','remove_admin',
+                              'leave_org','reset_admin_mfa','my_mfa_status','record_consent_for','create_season','update_season','archive_season','restore_season','delete_season','add_division','update_division','remove_division','org_today',
                               'add_team','update_team','archive_team','restore_team','delete_team',
                               'assign_staff','set_staff_position','unassign_staff','remove_staff','remove_person_from_staff','step_down','my_coached_teams','my_team_people','role_is_admin',
                               'invite_target','lookup_league_invite','accept_league_invite','decline_league_invite','league_member_orgs','league_admins','league_activity',
@@ -314,7 +309,7 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                               'season_registration_rows','registration_for_org','registration_guardians_for_org','registration_link','registration_link_children','my_child_registrations',
                               'set_registration_team','add_registrations_to_team','my_team_roster','age_on','season_roster_counts',
                            'send_chat_post','edit_chat_post','remove_chat_post','set_chat_reaction','mark_chat_read','set_chat_mute','report_chat_post','close_chat_report','chat_typing','chat_watch','chat_unwatch','chat_room_access','chat_room_header','chat_posts','chat_changes','my_chat_rooms','my_chat_badge','chat_room_people','chat_post_reactors','chat_post_room','chat_post','chat_room_max_rev','chat_report_post_is_mine','my_chat_consent_asks','chat_report_detail',
-                           'add_team_events','change_team_event','cancel_team_event','delete_team_event','practice_dates','preview_practices','team_schedule','team_schedule_counts','team_event_detail','team_event_audience','team_event_history','team_schedule_header','team_event_last_change','season_schedule','season_schedule_counts','my_child_schedules','my_family_events','my_guardian_confirmations','my_open_sign_ups','schedule_locations','schedule_notice_target','set_season_fee','record_org_stripe_account','begin_card_payment','record_card_payment','mark_fee_paid','undo_fee_mark','org_stripe_connection','season_fee_card','season_payment_rows','registration_payment_detail')$$), '<none>',
+                           'add_team_events','change_team_event','cancel_team_event','delete_team_event','practice_dates','preview_practices','team_schedule','team_schedule_counts','team_event_detail','team_event_audience','team_event_history','team_schedule_header','team_event_last_change','season_schedule','season_schedule_counts','my_child_schedules','my_family_events','my_open_sign_ups','schedule_locations','schedule_notice_target','set_season_fee','record_org_stripe_account','begin_card_payment','record_card_payment','mark_fee_paid','undo_fee_mark','org_stripe_connection','season_fee_card','season_payment_rows','registration_payment_detail')$$), '<none>',
   '[FR-006, data-model 002 §6.2] authenticated can execute nothing else in app: no attestation function, no helper, and the ten fee functions of 013 (the two re-created reads were already listed) (app.org_activity is the one optional read; invite_effective_status is the pure helper from 001)');
 select is(tests.q($$select count(*) filter (where not has_function_privilege('authenticated', p.oid, 'EXECUTE')) || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'authz'::regnamespace$$), '0/28',

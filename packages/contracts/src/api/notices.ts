@@ -128,18 +128,14 @@ export const NoticeParams = z.strictObject({
     })
     .optional(),
   childFirstNames: z.array(z.string()).min(1).optional(),
+  /** 025: on staff_confirmed and admin_acceptance_confirmed, the head place was taken so the person joined as assistant. */
+  headTaken: z.boolean().optional(),
 });
 export type NoticeParams = z.infer<typeof NoticeParams>;
 
 export const NoticeTarget = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("confirm_acceptance"), inviteId: Uuid }),
   z.object({ type: z.literal("child"), childId: Uuid }),
   z.object({ type: z.literal("admin_org"), organizationId: Uuid }),
-  z.object({
-    type: z.literal("confirm_admin_acceptance"),
-    organizationId: Uuid,
-    inviteId: Uuid,
-  }),
   /** 006: computed at read time; the app opens (tabs)/teams/[teamId] or (tabs)/teams. */
   z.object({ type: z.literal("my_team"), teamId: Uuid }),
   z.object({ type: z.literal("my_teams") }),

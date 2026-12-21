@@ -1,7 +1,8 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US1-1..7, SC-001] an admin invites a coach from the Staff page, shares the link, the invitee accepts, the admin confirms and the coach has a Teams tab"
+name: "[US1-1..7, SC-001] an admin invites a coach from the Staff page, shares the link, the invitee accepts and joins at once, and the coach has a Teams tab"
 tags: [staff]
 ---
+# 025: edited without a simulator run; see release blocker 39
 # Covers: [US1-1..7] Invite staff step 1 ("What will they do?": Admin and Coach, each with its description) and step 2 (name, email, season, team with "No coach", As); Create invite link opens the
 #   share sheet (dragged down, as 001) and the Staff page shows "Invited Ashley Moore." and the row "Ashley Moore · invite pending · 3rd–4th White"; Share again + Copy link; the invitee opens the link on
 #   the phone and sees the coach line and "No second sign-in step is needed.", accepts and waits; the admin confirms from Activity ("Ashley Moore will join as head coach of 3rd–4th White (Fall 2027).")
@@ -95,9 +96,7 @@ tags: [staff]
     env:
       LINK: ${ADMIN_INVITE_URL}
       ROLE_LINE: "Coach: head coach of 3rd.4th White \\(Fall 2027\\)"
-# the waiting screen covers the tabs: Done returns to them
-- tapOn:
-    id: admin-accept-close
+# 025: no waiting screen; the accept landed on the team page, so go to the tabs
 - extendedWaitUntil:
     visible:
       id: tab-home
@@ -113,33 +112,14 @@ tags: [staff]
     visible:
       id: home-title
     timeout: 15000
-# the new session has not passed the second step: opening the notice shows the check first, then the confirmation
+# 025: no confirm step: Ashley joined the team when she accepted. The new session asks Hal for the second step first, then the org page
 - tapOn:
-    id: tab-home
-- tapOn:
-    id: home-bell
-- extendedWaitUntil:
-    visible:
-      id: "notice-row-.*"
-    timeout: 15000
-# Hal has several notices (he joined as co-admin, set up his second step): open the one that asks him to confirm, not whichever row comes first
-- tapOn:
-    id: "notice-row-.*"
-    text: ".*Confirm that it.s the person who was invited.*"
+    id: tab-manage
 - runFlow:
     file: _lib/mfa-check.yaml
     env:
       METHOD: passkey
       TOTP_URL: ${TOTP_URL}
-- extendedWaitUntil:
-    visible:
-      id: admin-confirm-sentence
-    timeout: 15000
-- assertVisible:
-    id: admin-confirm-sentence
-    text: ".*Ashley Moore will join as head coach of 3rd.4th White \\(Fall 2027\\).*"
-- tapOn:
-    id: admin-confirm-button
 - extendedWaitUntil:
     visible:
       id: org-name-heading
@@ -162,10 +142,6 @@ tags: [staff]
     timeout: 30000
     element:
       text: ".*Ashley Moore joined as head coach of 3rd.4th White \\(Fall 2027\\).*"
-- scrollUntilVisible:
-    timeout: 30000
-    element:
-      text: ".*Ashley Moore accepted the invite to be head coach of 3rd.4th White \\(Fall 2027\\) and is waiting for confirmation.*"
 - scrollUntilVisible:
     timeout: 30000
     element:

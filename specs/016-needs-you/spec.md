@@ -15,7 +15,7 @@ Decided by the owner (binding):
 ## Why (from the code, 2026-12-12)
 
 - Two things today wait on a guardian and are only found by chance:
-  - **A co-guardian accepted an invite** and waits for the managing guardian to confirm it's the right person (`acceptance_awaiting_confirmation`, 001). The only way in is the notice in Activity (target `confirm_acceptance`), which scrolls away under newer notices. The acceptance expires if nobody confirms.
+  - **A co-guardian accepted an invite** and waits for the managing guardian to confirm it's the right person (`acceptance_awaiting_confirmation`, 001). The only way in is the notice in Activity (target `confirm_acceptance`), which scrolls away under newer notices. The acceptance expires if nobody confirms. *(Changed by 025 (2026-12-20): no acceptance waits any more, so this case and its Needs you row are gone.)*
   - **An org opened sign-up for a new season** (009). A family learns of it only if the org texts them the link. The app already knows which orgs a child has played with, and which seasons of those orgs are open.
 - Home (015) shows what's on, but nothing that needs the adult to act.
 
@@ -25,7 +25,7 @@ Investigated (2026-12-12): every notice kind (`packages/contracts/src/api/notice
 
 | Candidate | In? | Why |
 |---|---|---|
-| A guardian acceptance waiting for my confirmation (`app.guardian_invite`, effective status `awaiting_confirmation`, child managed by me) | **Yes** | The same rule as today's notice target `confirm_acceptance` (`confirmable` in `notices.ts`); read from the invite itself, not the notice, so it doesn't depend on a notice page being loaded or read. Names the child. |
+| *(Changed by 025 (2026-12-20): removed: no acceptance waits.)* ~~A guardian acceptance waiting for my confirmation~~ | **No longer exists** | Accepting grants access at once (001 FR-018 as amended). |
 | An open season sign-up of an org my child already plays with | **Yes** | 009's window state (`app.registration_state`, `open`); the child's own registrations name the org. Names the child. |
 | An admin or staff acceptance waiting for my confirmation (`admin_acceptance_awaiting_confirmation`) | **No: slice e** | It is org work, not family work, and names no child. Manage's "To do" (slice e: "staff invites waiting") is its place. |
 | A guardian invite sent to me that I haven't opened | No | The app doesn't know it until the link is opened (001: the invite is a link to a contact, not to an account). |
@@ -40,10 +40,10 @@ Example data (009's): **Boerne Youth Chargers**; **Priya Ortega** is the managin
 
 Priya opens the app. Under the banner, before Next up, a **Needs you** section lists:
 
-- "Leo · Sam Ortega accepted the guardian invite" with a **Review** button. It opens today's Confirm new guardian page for that invite.
+- *(Changed by 025 (2026-12-20): removed: the "accepted the guardian invite" row and its Confirm new guardian page; no acceptance waits.)*
 - "Leo and Sofia · Spring 2028 sign-up closes Jan 15, 2028", "Boerne Youth Chargers" under it, with a **Sign up** button. It opens today's season sign-up page (the page the Chargers' link opens).
 
-When Priya has confirmed Sam and registered both children, the section is gone.
+When Priya has registered both children, the section is gone.
 
 **Why this priority**: it's the slice.
 
@@ -51,8 +51,8 @@ When Priya has confirmed Sam and registered both children, the section is gone.
 
 **Acceptance Scenarios**:
 
-1. **Given** an acceptance waiting for Priya's confirmation for Leo, **When** Home opens, **Then** Needs you shows one row: "Leo · Sam Ortega accepted the guardian invite" and a **Review** button (spoken "Review Sam Ortega for Leo").
-2. **Given** that row, **When** Priya taps **Review**, **Then** today's Confirm new guardian page for that invite opens. Back returns to Home with focus on the **Review** button. Confirming or rejecting does what it does today (lands on Leo's page in Family).
+1. *(Changed by 025 (2026-12-20): removed: Needs you showed an acceptance row with a Review button; no acceptance waits.)*
+2. *(Changed by 025 (2026-12-20): removed with AS-1: there is no Confirm new guardian page.)*
 3. **Given** the Chargers' Spring 2028 sign-up is open (closing Jan 15, 2028) and Leo and Sofia each have a registration with the Chargers but none for Spring 2028, **When** Home opens, **Then** Needs you shows one row for the season: "Leo and Sofia · Spring 2028 sign-up closes Jan 15, 2028", the org's name under it, and a **Sign up** button (spoken "Sign up Leo and Sofia for Spring 2028").
 4. **Given** that row, **When** Priya taps **Sign up**, **Then** today's sign-up page for that season opens (the one the link opens). Back returns to Home with focus on the **Sign up** button. Registering a child does what it does today (lands on the child's page in Family).
 5. **Given** a season with no close date, **Then** its row says "… · Spring 2028 sign-up is open".
@@ -62,7 +62,7 @@ When Priya has confirmed Sam and registered both children, the section is gone.
 
 ### Edge Cases
 
-- **Who sees an acceptance.** Only the managing guardian of the child (today's confirm rule: `authz.my_managed_child_ids()`); other guardians of the child see nothing. An expired, confirmed, rejected or closed acceptance is not shown.
+- *(Changed by 025 (2026-12-20): removed: no acceptance waits, so no one sees one.)* Was: only the managing guardian of the child (today's confirm rule: `authz.my_managed_child_ids()`); other guardians of the child see nothing. An expired, confirmed, rejected or closed acceptance is not shown.
 - **Who sees a sign-up.** A season shows for a child when all hold: the season's sign-up is open by 009's rule (open window, close date not passed in the org's today, season not ended or archived); the child is an active child of mine (any guardian, as registering is today); the child has an **active** registration in another season of the same org; the child has **no** registration of any status for this season (a withdrawn or removed child is not nudged back; **Decided overnight**).
 - **Siblings.** One row per season, naming every qualifying child ("Leo and Sofia", in name order, 015's `listAnd`). The sign-up page lists all of the adult's children anyway.
 - **A child with no history.** A child who never registered with an org sees none of its seasons (no directory of orgs, 009 out of scope "Search or a directory of orgs").
@@ -77,7 +77,7 @@ When Priya has confirmed Sam and registered both children, the section is gone.
 | View | Opened by a tap | Returned to by Back | Loaded fresh from a link/notice |
 |---|---|---|---|
 | **Home** (Needs you section) | As 015 (focus on the heading) | Focus on the **Review** / **Sign up** button that opened the page; scroll kept | As 015 |
-| **Confirm new guardian**, opened from Needs you | Opens in the Family tab over the Family root (as from an Activity notice today), focus as today (the sentence) | Back (header button, swipe, Android back) → the Home tab, Home root, focus on the **Review** button | As today (a notice opens it with Back → Activity) |
+| *(Changed by 025 (2026-12-20): removed with the Confirm new guardian page.)*  | | | |
 | **Season sign-up page**, opened from Needs you | Opens in the Family tab over the Family root (as a registration link today), focus as today (the season heading) | Back → the Home tab, Home root, focus on the **Sign up** button. From the register form over it, Back returns to the sign-up page as today | As today (a link) |
 
 Leaving controls: **Confirm** / **That's not who I invited** and **Register <child>** leave as today (Leo's page in Family). A tab leaves to that tab as it was left. The header Back reads "Back" (`headerBackTitle`, the app's label everywhere).
@@ -89,17 +89,17 @@ Leaving controls: **Confirm** / **That's not who I invited** and **Register <chi
 ### Functional Requirements
 
 - **FR-001**: Home MUST show, in order: header, banner, **Needs you**, Next up, Chat (015 FR-003 with Needs you added).
-- **FR-002**: The server MUST offer one read, `GET /v1/family/needs-you`, returning the signed-in adult's acceptances to confirm and open sign-ups, by the rules in Edge Cases "Who sees …", in the order of US1 AS-7. It reads through definer functions granted to `authenticated` (feature skill 5d), bounded by the caller's own children.
+- **FR-002**: The server MUST offer one read, `GET /v1/family/needs-you`, returning the signed-in adult's open sign-ups *(Changed by 025 (2026-12-20): acceptances to confirm are removed)*, by the rules in Edge Cases "Who sees …", in the order of US1 AS-7. It reads through definer functions granted to `authenticated` (feature skill 5d), bounded by the caller's own children.
 - **FR-003**: Each item MUST be one row: a short sentence naming the child or children, and exactly one action button that opens the existing page that resolves it (AS-1 to AS-5). The row itself is not a button; the button is outline (`secondary`): the banner stays the screen's one focal block and no filled button is added (owner look rules).
 - **FR-004**: The section MUST be absent when the read returns no items, and while the first read is out; on a failed read it shows its heading and the error box with Try again (Edge Cases).
 - **FR-005**: Back from a page opened by Needs you MUST return to Home with focus on the button that opened it (navigation contract), by every way of going back (header, swipe, Android back).
 - **FR-006**: The section MUST be read again whenever Home comes back into view (as Home's other parts, `useRefreshOnFocus`).
-- **FR-007**: Wording, exactly (contracts "Wording"): heading "Needs you"; acceptance "<child> · <accepter's full name> accepted the guardian invite", button "Review", spoken "Review <accepter> for <child>"; sign-up "<children> · <season> sign-up closes <date>" or "<children> · <season> sign-up is open", org name under it, button "Sign up", spoken "Sign up <children> for <season>". Dates use `formatShortDate` ("Jan 15, 2028", as 009's "closes Jul 15, 2027").
+- **FR-007**: Wording, exactly (contracts "Wording"): heading "Needs you" (Changed by 025 (2026-12-20): the acceptance wording is removed); sign-up "<children> · <season> sign-up closes <date>" or "<children> · <season> sign-up is open", org name under it, button "Sign up", spoken "Sign up <children> for <season>". Dates use `formatShortDate` ("Jan 15, 2028", as 009's "closes Jul 15, 2027").
 - **FR-008**: The section MUST meet 014's accessibility rules: each row's text is read as one element and its button as another; `expectAccessible` passes in light and dark, phone and iPad, and at the largest text size.
 
 ### Key Entities
 
-- **Needs-you item**: either an acceptance to confirm (invite id, child id and display name, accepter's full name, accepted at) or an open sign-up (season id, season name, org name, close date or none, link code, qualifying children's ids and display names).
+- **Needs-you item**: an open sign-up *(Changed by 025 (2026-12-20): the acceptance-to-confirm kind is removed)* (season id, season name, org name, close date or none, link code, qualifying children's ids and display names).
 
 ## Success Criteria *(mandatory)*
 
@@ -126,3 +126,4 @@ Leaving controls: **Confirm** / **That's not who I invited** and **Register <chi
 | 2026-12-12 | No profile answers `409 profile_required` (the contract said 403) | The app's existing status for that code; the integration test showed it | any time (wording only) |
 | 2026-12-12 | Back to Home also pops Home's stack to Home (`navigate` then `dismissAll`) | Review: a bare navigate put a second Home on a stack with a page over its root | before merge |
 | 2026-12-12 | Row text gets its own test id `home-needs-text-<key>` | Review/phone run: the row's id sat on a non-accessible view, so a phone test couldn't read its text | before merge |
+| 2026-12-20 | 025: Needs you no longer lists acceptances to confirm (FR-002, FR-007, US1 AS-1 and AS-2, the "Who sees an acceptance" case, the Needs-you item and the Confirm new guardian row removed) | No acceptance waits any more | ADR 0025 |

@@ -15,7 +15,6 @@ export type OrgReads = {
 
 export type TodoRow =
   | { kind: "signups"; id: string; orgId: string; orgName: string; seasonId: string; title: string }
-  | { kind: "confirm"; id: string; orgId: string; orgName: string; inviteId: string; title: string }
   | { kind: "staffInvites"; id: string; orgId: string; orgName: string; title: string };
 
 /** Sign-ups with no team in a season: those needing a division plus those placed in a division with no team (010's `noTeamTotal`). */
@@ -26,8 +25,7 @@ export function noTeamCount(season: SeasonDetail): number {
 
 /**
  * The To do rows (020 US1 AS-3), per org in the order given (name order): (a) per current or upcoming season, sign-ups with no team
- * (`registrations.read`); (b) per admin or staff invite accepted and waiting for an admin's confirmation, "Confirm <name>"
- * (`staff.manage`); (c) the org's staff invites not answered yet, one row (`staff.read`). Only from reads already made; nothing new.
+ * (`registrations.read`); (b) the org's staff invites not answered yet, one row (`staff.read`). Only from reads already made; nothing new.
  */
 export function todoRows(orgs: readonly OrgReads[]): TodoRow[] {
   const rows: TodoRow[] = [];
@@ -46,24 +44,6 @@ export function todoRows(orgs: readonly OrgReads[]): TodoRow[] {
             title: TODO.signUps(s.name, n),
             ...base,
           });
-      }
-    }
-    if (can("staff.manage")) {
-      const waiting = [
-        ...(o.detail?.openInvites ?? []).filter((i) => i.status === "awaiting_confirmation"),
-        ...(o.staff?.invites ?? []).filter((i) => i.status === "awaiting_confirmation"),
-      ];
-      const seen = new Set<string>();
-      for (const i of waiting) {
-        if (seen.has(i.inviteId)) continue;
-        seen.add(i.inviteId);
-        rows.push({
-          kind: "confirm",
-          id: `confirm-${i.inviteId}`,
-          inviteId: i.inviteId,
-          title: TODO.confirm(i.inviteeName),
-          ...base,
-        });
       }
     }
     if (can("staff.read") && o.staff) {

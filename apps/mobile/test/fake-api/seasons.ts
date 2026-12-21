@@ -53,7 +53,7 @@ import { created, fail, noContent, ok, type Reply, type RouteTable } from "./eng
 export const DEFAULT_TODAY = "2027-08-10";
 
 export const adminOf = (world: FakeWorld): AdminWorld => {
-  world.admin ??= { orgs: [], activity: {}, acceptances: {}, lookups: {} };
+  world.admin ??= { orgs: [], activity: {}, lookups: {} };
   return world.admin;
 };
 export const todayOf = (w: AdminWorld): string => w.today ?? DEFAULT_TODAY;

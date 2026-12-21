@@ -10,7 +10,7 @@ const useStyles = makeStyles((t) => ({ block: { gap: t.space.sm } }));
 
 /**
  * To do (020 US1 AS-3): "To do · <n>", then one row per thing waiting for an admin, each opening today's page for it (Registrations,
- * the confirm page, Staff). The org's name is each row's second line when the adult administers several orgs. Absent when there is
+ * Staff). The org's name is each row's second line when the adult administers several orgs. Absent when there is
  * nothing to do; the 014 placeholder while the reads it is built from are on their way; the error box when one of them failed.
  */
 export function ToDo({

@@ -2,13 +2,13 @@
 -- The persona matrix extension: tests.seed_world() (3 orgs in 2 leagues: Chargers and Mustangs in HCYFL, Rams in Hill Country) PLUS a standalone org,
 -- built inside this file so 030's pinned counts do not move (plan R8, analyze I1):
 --   Wimberley Youth Football   no league.  ana (Ana Salazar) first admin, passkey, fresh check.  Fall 2027 with divisions 8U and 10U, team "8U Navy".
---   wes (Wes Tanner) head coach of 8U Navy (invite, accept, confirm); a second coach invite "Walt Pending" is left pending (phone contact).
+--   wes (Wes Tanner) head coach of 8U Navy (invite, accept: joins at once, 025); a second coach invite "Walt Pending" is left pending.
 -- Hand counts (all from this file's own setup):
 --   admin invites of Wimberley 3 = the first-admin invite 'wimb_first' + 'wes' + 'Walt Pending'; memberships 2 = ana (org_admin) + wes (coach);
 --   seasons 1, divisions 2, teams 1, assignments 1 (wes), adults ana sees 2 (herself + staff name wes, as hal sees his staff, 006).
 -- Premises: ops.create_org(null, ...) does not exist yet (migration 57), so every check below fails at the seed until the DB lane lands it.
 begin;
-select plan(47);
+select plan(46);
 
 select tests.seed_world_or_diag();
 
@@ -36,20 +36,20 @@ select is(tests.q($$select (league_id is null)::text || '/' || (organization_ids
 select is(tests.q($$select (league_id is null)::text from app.organization where id = tests.org_id('Wimberley Youth Football')$$), 'true', '[FR-001] the organization exists with no league');
 select is(tests.q($$select count(*) from app.organization where league_id is not null$$), '3', '[FR-013] the three seed organizations keep their league');
 
-select is(tests.err_as('sm_operator', $$select ops.create_admin_invite(tests.org_id('Wimberley Youth Football'), 'wimb_first', 'email', 'ana@invite.example.test', tests.admin_token('wimb_first'))$$), 'none',
+select is(tests.err_as('sm_operator', $$select ops.create_admin_invite(tests.org_id('Wimberley Youth Football'), 'wimb_first', 'email', 'ana@pgtap.example.test', tests.admin_token('wimb_first'))$$), 'none',
   '[US1-AS2] the operator invites the first admin of an org with no league');
 
 -- (c) lookup_admin_invite for a standalone org's invite: valid, league_name null (FR-007, US1-AS2)
 select tests.make_user('ana');
 select tests._ensure_session('ana', 'main');
 select tests.profile('ana', 'Ana', 'Salazar', '+14155550141');
-select is(tests.q_as('ana', $$select state || '/' || org_name || '/' || (league_name is null)::text || '/' || role_key || '/' || coalesce(needs_confirmation::text, 'null')
+select is(tests.q_as('ana', $$select state || '/' || org_name || '/' || (league_name is null)::text || '/' || role_key
                                 from app.lookup_admin_invite(tests.admin_token('wimb_first'))$$),
-  'valid/Wimberley Youth Football/true/org_admin/false',
+  'valid/Wimberley Youth Football/true/org_admin',
   '[FR-007, US1-AS2] the first-admin invite of a standalone org is valid and carries no league name (not an invalid invite, not an empty string)');
 
 -- accept, second step, season, divisions, team, coach
-select is(tests.q_as('ana', $$select app.accept_admin_invite(tests.admin_token('wimb_first'))$$), 'admin',
+select is(tests.q_as('ana', $$select state from app.accept_admin_invite(tests.admin_token('wimb_first'))$$), 'admin',
   '[US1-AS2] ana accepts: an admin of Wimberley at once (operator invites need no confirmation)');
 select tests.err($$select tests.enroll_mfa('ana')$$);
 select tests.err($$select tests.pass_mfa('ana')$$);
@@ -70,11 +70,10 @@ select is(tests.q_as('wes', $$select state || '/' || org_name || '/' || (league_
                                 from app.lookup_admin_invite(tests.admin_token('wes'))$$),
   'valid/Wimberley Youth Football/true/8U Navy', '[FR-007, US1-AS5] a coach invite of a standalone org is valid, with the team and no league name');
 select tests.authenticate_as_adult('wes');
-select is(tests.q($$select app.accept_admin_invite(tests.admin_token('wes'))$$), 'awaiting_confirmation', '[US1-AS5] wes accepts');
+select is(tests.q($$select state from app.accept_admin_invite(tests.admin_token('wes'))$$), 'staff', '[US1-AS5, 025] wes accepts and joins at once');
 select tests.authenticate_as_adult('ana');
-select is(tests.err($$select app.confirm_admin_acceptance(tests.admin_invite_id('wes'))$$), 'none', '[US1-AS5] ana confirms wes');
 select tests.become_owner();
-select tests.err($$select tests.make_staff_invite('Wimberley Youth Football', 'ana', 'Walt Pending', 'coach', tests.uid('team:Wimberley:8U Navy'), 'assistant', 'phone')$$);
+select tests.err($$select tests.make_staff_invite('Wimberley Youth Football', 'ana', 'Walt Pending', 'coach', tests.uid('team:Wimberley:8U Navy'), 'assistant')$$);
 select tests.become_owner();
 select tests.mark();
 

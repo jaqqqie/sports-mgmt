@@ -65,8 +65,8 @@ select is(tests.qrows($$select u.raw_user_meta_data ->> 'test_identifier' || ':'
                           from app.push_outbox o join app.push_registration r on r.id = o.push_registration_id
                           join auth.users u on u.id = r.adult_id where o.id not in (select id from tests.seen_outbox)
                            and r.id = (select id from app.push_registration where installation_id = tests.installation('gus', 2))$$),
-  tests.srt('gus:skipped_no_consent', 'gus:skipped_no_consent'),
-  '[Principle VII] a phone that never consented is skipped for each of the two notices Gus received (awaiting, confirmed)');
+  'gus:skipped_no_consent',
+  '[Principle VII] a phone that never consented is skipped for the notice Gus received (025: accepting joins at once, so one notice, confirmed)');
 select is(tests.qrows($$select u.raw_user_meta_data ->> 'test_identifier' || ':' || (o.status::text <> 'skipped_no_consent')::text
                           from app.push_outbox o join app.push_registration r on r.id = o.push_registration_id
                           join auth.users u on u.id = r.adult_id where o.id not in (select id from tests.seen_outbox)

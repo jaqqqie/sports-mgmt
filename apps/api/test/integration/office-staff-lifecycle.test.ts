@@ -74,7 +74,7 @@ describe("[US1-7] registrar invite lifecycle", () => {
     expect(await orgAuditCount(w, o, "admin_invite.link_reissued")).toBe(1);
   });
 
-  it("decline: a pending invite is declined (204), the link is dead, one entry; after Accept the link is spent, so a later decline is 410 and the invite still awaits confirmation (002)", async () => {
+  it("decline: a pending invite is declined (204), the link is dead, one entry; after Accept the link is spent, so a later decline is 410 and the person is on staff at once (025)", async () => {
     const sw = await officeWorld(w, "ol-decline");
     const o = sw.org.orgId;
     const jordan = sw.jordan.actor;
@@ -88,7 +88,14 @@ describe("[US1-7] registrar invite lifecycle", () => {
     const inv = await inviteOffice(sw.admin, o, "registrar", jordan, "Jordan Ellis 6");
     const acc = await jordan.post("/v1/admin-invites/accept", { token: inv.token });
     expect(acc.status, JSON.stringify(acc.body)).toBe(200);
-    expect(acc.body).toEqual({ state: "awaiting_confirmation" });
+    expect(acc.body).toEqual({
+      state: "staff",
+      teamId: null,
+      position: null,
+      positionLabel: null,
+      headTaken: false,
+      noTeam: false,
+    });
     expectError(
       await jordan.post("/v1/admin-invites/decline", { token: inv.token }),
       410,
@@ -96,10 +103,8 @@ describe("[US1-7] registrar invite lifecycle", () => {
     );
     expect(await orgAuditCount(w, o, "admin_invite.declined")).toBe(1);
     const page = await staffPageOf(sw.admin, o);
-    expect(page.invites.find((i) => i.inviteId === inv.inviteId)?.status).toBe(
-      "awaiting_confirmation",
-    );
-    expect(page.people.some((p) => p.adultId === jordan.userId)).toBe(false);
+    expect(page.invites.find((i) => i.inviteId === inv.inviteId)).toBeUndefined();
+    expect(page.people.some((p) => p.adultId === jordan.userId)).toBe(true);
   });
 
   it("an invite older than 7 days: the link is dead (looks like any unknown one), accept is 410, share again and revoke are 410", async () => {

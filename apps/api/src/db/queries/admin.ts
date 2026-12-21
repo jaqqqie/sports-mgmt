@@ -1,6 +1,6 @@
 import {
-  type AdminAcceptance,
   type AdminDetail,
+  type AdminInviteAcceptResponse,
   type AdminInviteLookupResponse,
   type AdminRow,
   ORG_AUDIT_ACTIONS,
@@ -34,7 +34,6 @@ interface LookupRow {
   inviter_first_name: string | null;
   org_name: string | null;
   league_name: string | null;
-  needs_confirmation: boolean | null;
   role_key: string | null;
   role_label: string | null;
   role_needs_mfa: boolean | null;
@@ -44,6 +43,7 @@ interface LookupRow {
   team_name: string | null;
   season_name: string | null;
   position_label: string | null;
+  masked_email: string | null;
 }
 
 /** FR-014: only a valid link reveals anything. Every other state is a bare state. */
@@ -60,7 +60,6 @@ export async function lookupAdminInvite(
     r?.state === "valid" &&
     r.invite_id &&
     r.org_name !== null &&
-    r.needs_confirmation !== null &&
     r.role_key !== null &&
     r.role_label !== null &&
     r.role_description !== null &&
@@ -76,7 +75,6 @@ export async function lookupAdminInvite(
       inviter,
       orgName: r.org_name,
       leagueName: r.league_name,
-      needsConfirmation: r.needs_confirmation,
       role: {
         key: r.role_key,
         label: r.role_label,
@@ -102,20 +100,56 @@ export async function lookupAdminInvite(
   }
   if (r?.state === "already_on_team") return { state: "already_on_team" };
   if (r?.state === "own_invite") return { state: "own_invite" };
+  if (r?.state === "no_email") return { state: "no_email" };
+  if (r?.state === "wrong_address" && r.masked_email) {
+    return { state: "wrong_address", maskedEmail: r.masked_email };
+  }
   return { state: "invalid" };
 }
 
+/**
+ * 025: the person is in at once. `teamId` is the database's team; the route nulls it when this person's role
+ * can't open the team page (contracts/api.md section 3).
+ */
 export async function acceptAdminInvite(
   tx: Tx,
   tokenHash: Buffer,
-): Promise<"admin" | "awaiting_confirmation" | "already_admin" | "already_on_team"> {
+): Promise<AdminInviteAcceptResponse> {
   const rows = await tx<
-    { state: string }[]
-  >`select app.accept_admin_invite(${tokenHash}::bytea) as state`;
-  const s = rows[0]?.state;
-  return s === "admin" || s === "already_admin" || s === "already_on_team"
-    ? s
-    : "awaiting_confirmation";
+    {
+      state: string;
+      team_id: string | null;
+      position: TeamPosition | null;
+      position_label: string | null;
+      head_taken: boolean | null;
+      no_team: boolean | null;
+    }[]
+  >`select * from app.accept_admin_invite(${tokenHash}::bytea)`;
+  const r = rows[0];
+  switch (r?.state) {
+    case "admin":
+      return { state: "admin" };
+    case "staff":
+      return {
+        state: "staff",
+        teamId: r.team_id,
+        position: r.position,
+        positionLabel: r.position_label,
+        headTaken: r.head_taken === true,
+        noTeam: r.no_team === true,
+      };
+    case "already_on_team":
+      return { state: "already_on_team" };
+    default:
+      return { state: "already_admin" };
+  }
+}
+
+/** Whether this person's role can open that team's page now (`own_teams.read`). */
+export async function canOpenTeam(tx: Tx, teamId: string): Promise<boolean> {
+  const rows = await tx<{ openable: boolean }[]>`
+    select ${teamId}::uuid in (select authz.my_team_ids_with('own_teams.read'::app.permission_key)) as openable`;
+  return rows[0]?.openable === true;
 }
 
 export async function declineAdminInvite(tx: Tx, tokenHash: Buffer): Promise<void> {
@@ -314,7 +348,7 @@ export async function createAdminInvite(
     /** The client's id (a retry is a replay); null for 002's callers, which have none. */
     id: string | null;
     inviteeName: string;
-    contactKind: "email" | "phone";
+    contactKind: "email";
     contactValue: string;
     tokenHash: Buffer;
     roleKey: string | undefined;
@@ -354,88 +388,6 @@ export async function reshareAdminInvite(
 
 export async function revokeAdminInvite(tx: Tx, inviteId: string): Promise<void> {
   await tx`select app.revoke_admin_invite(${inviteId}::uuid)`;
-}
-
-interface AcceptanceRow {
-  invite_id: string;
-  organization_id: string;
-  org_name: string;
-  invitee_name: string;
-  contact_kind: "email" | "phone";
-  contact_value: string;
-  accepter_first_name: string;
-  accepter_last_name: string;
-  accepter_email: string;
-  accepted_at: Date;
-  acceptance_expires_at: Date;
-  role_key: string;
-  role_label: string;
-  team_id: string | null;
-  team_name: string | null;
-  season_name: string | null;
-  team_usable: boolean | null;
-  position: TeamPosition | null;
-  position_label: string | null;
-  position_available: boolean | null;
-  current_head_name: string | null;
-}
-
-/** The one place an accepter's sign-in email is shown to others (FR-016, FR-024). */
-export async function getAdminAcceptance(
-  tx: Tx,
-  inviteId: string,
-): Promise<AdminAcceptance | null> {
-  const rows = await tx<AcceptanceRow[]>`
-    select * from app.get_admin_acceptance(${inviteId}::uuid)`;
-  const r = rows[0];
-  if (!r) return null;
-  return {
-    inviteId: r.invite_id,
-    organization: { id: r.organization_id, name: r.org_name },
-    inviteeName: r.invitee_name,
-    intendedContact: { kind: r.contact_kind, value: r.contact_value },
-    accepter: {
-      firstName: r.accepter_first_name,
-      lastName: r.accepter_last_name,
-      email: r.accepter_email,
-    },
-    acceptedAt: r.accepted_at.toISOString(),
-    expiresAt: r.acceptance_expires_at.toISOString(),
-    role: { key: r.role_key, label: r.role_label },
-    team:
-      r.team_id !== null && r.team_name !== null
-        ? {
-            id: r.team_id,
-            name: r.team_name,
-            seasonName: r.season_name ?? "",
-            usable: r.team_usable === true,
-          }
-        : null,
-    position:
-      r.position !== null
-        ? {
-            key: r.position,
-            label: r.position_label ?? r.position,
-            available: r.position_available !== false,
-            currentHeadName: r.current_head_name,
-          }
-        : null,
-  };
-}
-
-/** Returns the new membership id. */
-export async function confirmAdminAcceptance(
-  tx: Tx,
-  inviteId: string,
-  position: "assistant" | undefined,
-): Promise<string> {
-  const rows = await tx<{ id: string }[]>`
-    select app.confirm_admin_acceptance(${inviteId}::uuid, ${position ?? null}::app.team_position) as id`;
-  return (rows[0] as { id: string }).id;
-}
-
-export async function rejectAdminAcceptance(tx: Tx, inviteId: string): Promise<void> {
-  await tx`select app.reject_admin_acceptance(${inviteId}::uuid)`;
 }
 
 export async function removeAdmin(tx: Tx, membershipId: string): Promise<void> {

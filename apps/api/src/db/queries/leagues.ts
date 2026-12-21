@@ -38,6 +38,7 @@ interface LeagueLookupRow {
   role_label: string | null;
   role_description: string | null;
   role_needs_mfa: boolean | null;
+  masked_email: string | null;
 }
 
 /** Only a valid link reveals anything; every other state is a bare state (as 002 FR-014). */
@@ -74,6 +75,10 @@ export async function lookupLeagueInvite(
     return r.role_label !== null
       ? { state: "already_league_admin", role: { label: r.role_label } }
       : { state: "already_league_admin" };
+  }
+  if (r?.state === "no_email") return { state: "no_email" };
+  if (r?.state === "wrong_address" && r.masked_email) {
+    return { state: "wrong_address", maskedEmail: r.masked_email };
   }
   return { state: "invalid" };
 }

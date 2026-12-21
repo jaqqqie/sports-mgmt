@@ -300,7 +300,7 @@ function staffSentence(
     case "admin_invite.created":
       return `${actor} invited ${target} to be ${placeIn(item, st)}`;
     case "admin_invite.accepted":
-      return `${actor} accepted the invite to be ${placeIn(item, st)} and is waiting for confirmation`;
+      return `${actor} accepted the invite to be ${placeIn(item, st)}`;
     case "admin_invite.confirmed":
       if (st.scope === "org") return `${name ?? "Someone"} joined as ${placeIn(item, st)}`;
       return st.noTeam
@@ -395,15 +395,13 @@ export function orgActivitySentence(
     case "admin_invite.closed_already_on_team":
       return `${actor} opened ${withArticle(noun)} invite and was already on the team`;
     case "admin_invite.accepted":
-      return `${actor} accepted an admin invite and is waiting for confirmation`;
+      return `${actor} accepted an admin invite`;
     case "admin_invite.accepted_direct":
       return `${actor} joined as an admin`;
     case "admin_invite.closed_already_admin":
       return `${actor} opened an admin invite and was already an admin`;
     case "admin_invite.confirmed":
-      return item.subject
-        ? `${actor} confirmed ${item.subject.name} as an admin`
-        : `${actor} confirmed a new admin`;
+      return item.subject ? `${item.subject.name} joined as an admin` : "A new admin joined";
     case "admin_invite.rejected":
       return item.subject
         ? `${actor} declined to add ${item.subject.name} as an admin`

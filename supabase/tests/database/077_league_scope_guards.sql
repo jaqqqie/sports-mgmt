@@ -96,7 +96,7 @@ select is(tests.q($$select count(*) from app.admin_invite where invitee_name = '
 select is(tests.q_as('glenn', $$select state from app.lookup_admin_invite(tests.league_admin_token('glenn'))$$), 'invalid',
   '[FR-017, §6 refuse] app.lookup_admin_invite never sees a league invite: "invalid"');
 select is(tests.err_as('glenn', $$select app.accept_admin_invite(tests.league_admin_token('glenn'))$$), 'SM007', '[§6 refuse] app.accept_admin_invite: a league token is no org invite (SM007)');
-select is(tests.err_as('hal', $$select app.confirm_admin_acceptance(tests.league_invite_id('glenn'))$$), 'SM001', '[§6 refuse] app.confirm_admin_acceptance: a league invite id names nothing (SM001)');
+select is(tests.err_as('hal', $$select app.revoke_admin_invite(tests.league_invite_id('glenn'))$$), 'SM001', '[§6 refuse] app.revoke_admin_invite: a league invite id names nothing (SM001)');
 select is(tests.err_as('hal', $$select app.assign_staff(tests.org_id('Chargers'), gen_random_uuid(), tests.team_id('Chargers', 'Fall 2027', 'K–2nd Navy'), tests.uid('olga'), 'league_admin', 'assistant')$$), 'SM009',
   '[§6 refuse] app.assign_staff / enforce_assignment_rules: a league role is no team role (SM009)');
 select is(tests.q($$select count(*) from app.membership m join app.role r on r.key = m.role where r.scope = 'league'$$) || '/' || tests.q($$select count(*) from app.admin_invite i join app.role r on r.key = i.role where r.scope = 'league'$$)

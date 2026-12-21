@@ -59,7 +59,7 @@ select is(tests.qrows_as('sm_operator', $$select name || ':' || status || ':' ||
                                           where kind ilike '%admin%' and kind not ilike '%invite%' and status = 'active'$$) ~ 'Hal Hill:active:[^,]*passkey.*Ida Ito:active:[^,]*totp', true,
   '[FR-004] the overview lists the active admins with their second step (hal: passkey, ida: authenticator app)');
 select is(tests.qrows_as('sm_operator', $$select name || ':' || status from ops.org_overview(tests.org_id('Chargers')) where kind ilike '%invite%'$$),
-  tests.srt('lee:pending', 'mia:awaiting_confirmation'), '[FR-004] ... and the open invites by the invitee''s name and status');
+  tests.srt('lee:pending', 'mia:pending'), '[FR-004] ... and the open invites by the invitee''s name and status');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 3. League and organization (FR-001, FR-003)
@@ -113,7 +113,7 @@ select is(tests.err_as('sm_operator', $$select ops.revoke_admin_invite(tests.adm
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_admin_notices()$$), tests.srt('hal:admin_invite_revoked:admin', 'ida:admin_invite_revoked:admin'),
   '[FR-019] every admin is told (the actor is the operator, so nobody is excluded)');
 select is(tests.err_as('sm_operator', $$select ops.revoke_admin_invite(tests.admin_invite_id('lee'))$$), 'SM007', '[FR-004] revoking twice: SM007');
-select is(tests.err_as('sm_operator', $$select ops.revoke_admin_invite(tests.admin_invite_id('mia'))$$), 'SM007', '[FR-016] an accepted invite is rejected by an admin, not revoked: SM007');
+select is(tests.err_as('sm_operator', $$select ops.revoke_admin_invite(tests.admin_invite_id('ida_o1'))$$), 'SM007', '[FR-016, 025] an accepted invite cannot be revoked: SM007');
 select is(tests.err_as('sm_operator', $$select ops.revoke_admin_invite(gen_random_uuid())$$), 'SM001', '[FR-004] an invite that does not exist: SM001');
 
 -- ---------------------------------------------------------------------------------------------------------

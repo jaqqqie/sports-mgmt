@@ -63,17 +63,13 @@ describe("[FR-027] [US1-7] what the org page shows", () => {
     expect(r.router.lastHref()).toBe(`/(tabs)/admin/${AID.org1}/admins/${AID.mHal}`);
   });
 
-  it("shows open invites in the admin list: 'Invited, pending' and 'Accepted, tap to confirm'", async () => {
+  it("shows open invites in the admin list: 'Invited, pending'", async () => {
     const r = await open(
       api(
         chargers({
           openInvites: [
             pendingInvite(),
-            pendingInvite({
-              inviteId: AID.invite2,
-              inviteeName: "Dana Parks",
-              status: "awaiting_confirmation",
-            }),
+            pendingInvite({ inviteId: AID.invite2, inviteeName: "Dana Parks" }),
           ],
         }),
       ),
@@ -83,15 +79,7 @@ describe("[FR-027] [US1-7] what the org page shows", () => {
     expect(r.view.getAllByLabelText(/Invited, pending/).length).toBeGreaterThan(0);
     expect(
       JSON.stringify(rowByLabel(r, "org-invite-row", /Dana/).props.accessibilityLabel),
-    ).toMatch(/Accepted, tap to confirm/);
-  });
-
-  it("an accepted invite opens the confirm screen", async () => {
-    const r = await open(
-      api(chargers({ openInvites: [pendingInvite({ status: "awaiting_confirmation" })] })),
-    );
-    await pressRow(r, "org-invite-row", /Dee/);
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/${AID.org1}/confirm/${AID.invite1}`);
+    ).toMatch(/Invited, pending/);
   });
 });
 
@@ -173,11 +161,8 @@ describe("[US1-5] [FR-011] backup admin card", () => {
     expect(r.queryByTestId("org-backup-admin-card")).toBeNull();
   });
 
-  it.each([
-    ["a pending invite", "pending" as const],
-    ["an accepted invite waiting for confirmation", "awaiting_confirmation" as const],
-  ])("one admin and %s: no card", async (_n, status) => {
-    const r = await open(soleAdmin({ openInvites: [pendingInvite({ status })] }));
+  it("one admin and a pending invite: no card", async () => {
+    const r = await open(soleAdmin({ openInvites: [pendingInvite()] }));
     expect(r.queryByTestId("org-backup-admin-card")).toBeNull();
   });
 

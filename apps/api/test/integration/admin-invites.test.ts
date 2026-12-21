@@ -4,20 +4,13 @@
  * US2-1..US2-4). Tests-first: routes/admin-invites.ts, routes/admin.ts and the 002 migrations do not exist yet.
  * Expiry is made by moving columns with `w.sql`; operator invites are made through `ops.*` as the owner.
  */
-import {
-  AdminAcceptance,
-  AdminInviteLookupResponse,
-  AdminReshareResponse,
-  NoticesResponse,
-  OrgDetail,
-} from "@sm/contracts";
+import { AdminInviteLookupResponse, AdminReshareResponse } from "@sm/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor, World } from "./_harness.js";
 import {
   addCoAdmin,
   createOrg,
   DAY_MS,
-  enrollMfa,
   expectError,
   inviteCoAdmin,
   makeFirstAdmin,
@@ -54,7 +47,7 @@ async function scene(tag: string) {
 }
 
 describe("the operator's first-admin invite [US1-1, US1-2, FR-015]", () => {
-  it("lookup names the org, its league and the inviter ('Sports app team', no first name) and says no confirmation is needed", async () => {
+  it("lookup names the org, its league and the inviter ('Sports app team', no first name) (nothing else: no confirmation step, 025)", async () => {
     const org = await createOrg(w);
     const hal = await w.signIn("ai-first-1");
     const inv = await operatorInvite(w, org.orgId, { email: hal.email, name: "Hal Admin" });
@@ -65,7 +58,6 @@ describe("the operator's first-admin invite [US1-1, US1-2, FR-015]", () => {
       inviter: { kind: "operator" },
       orgName: org.orgName,
       leagueName: org.leagueName,
-      needsConfirmation: false,
       role: {
         key: "org_admin",
         label: "Admin",
@@ -141,18 +133,10 @@ describe("a link that is no longer valid reveals nothing [FR-014, US2-4]", () =>
     expectError(await x.post("/v1/admin-invites/decline", { token: t }), 410, "invite_invalid");
   });
 
-  it("revoked, declined, accepted, confirmed and expired links all look the same as an unknown one", async () => {
+  it("revoked, declined, accepted and expired links all look the same as an unknown one", async () => {
     const { org, admin } = await scene("same");
-    const people = await Promise.all(
-      ["a", "b", "c", "d", "e"].map((k) => w.signIn(`ai-same-${k}`)),
-    );
-    const [pRevoked, pDeclined, pAccepted, pConfirmed, pExpired] = people as [
-      Actor,
-      Actor,
-      Actor,
-      Actor,
-      Actor,
-    ];
+    const people = await Promise.all(["a", "b", "c", "d"].map((k) => w.signIn(`ai-same-${k}`)));
+    const [pRevoked, pDeclined, pAccepted, pExpired] = people as [Actor, Actor, Actor, Actor];
 
     const revoked = await inviteCoAdmin(admin, org.orgId, pRevoked);
     expect((await admin.post(`/v1/admin/invites/${revoked.inviteId}/revoke`)).status).toBe(204);
@@ -162,9 +146,6 @@ describe("a link that is no longer valid reveals nothing [FR-014, US2-4]", () =>
     ).toBe(204);
     const accepted = await inviteCoAdmin(admin, org.orgId, pAccepted);
     await pAccepted.post("/v1/admin-invites/accept", { token: accepted.token });
-    const confirmed = await inviteCoAdmin(admin, org.orgId, pConfirmed);
-    await pConfirmed.post("/v1/admin-invites/accept", { token: confirmed.token });
-    await admin.post(`/v1/admin/invites/${confirmed.inviteId}/confirm`);
     const expired = await inviteCoAdmin(admin, org.orgId, pExpired);
     await w.sql(
       "update app.admin_invite set created_at = now() - interval '8 days', expires_at = now() - interval '1 day' where id = $1",
@@ -172,7 +153,7 @@ describe("a link that is no longer valid reveals nothing [FR-014, US2-4]", () =>
     );
 
     const stranger = await w.signIn("ai-same-stranger");
-    for (const [name, t] of Object.entries({ revoked, declined, accepted, confirmed, expired })) {
+    for (const [name, t] of Object.entries({ revoked, declined, accepted, expired })) {
       const res = await stranger.post("/v1/admin-invites/lookup", { token: t.token });
       expect(res.body, name).toEqual(INVALID);
     }
@@ -186,7 +167,7 @@ describe("a link that is no longer valid reveals nothing [FR-014, US2-4]", () =>
         410,
         "invite_invalid",
       );
-    // an accepted-but-unconfirmed link is spent: a second person cannot take it over
+    // an accepted link is spent: a second person cannot take it over
     expectError(
       await stranger.post("/v1/admin-invites/accept", { token: accepted.token }),
       410,
@@ -219,7 +200,7 @@ describe("a link that is no longer valid reveals nothing [FR-014, US2-4]", () =>
 });
 
 describe("a co-admin invite, invitee side [US2-2, FR-015, FR-016]", () => {
-  it("lookup shows the inviter's first name and says confirmation is needed; accept waits for confirmation and grants nothing", async () => {
+  it("lookup shows the inviter's first name; accept makes them an admin at once, with no second step yet", async () => {
     const { org, admin } = await scene("co-1");
     const bea = await w.signIn("ai-co-1");
     const inv = await inviteCoAdmin(admin, org.orgId, bea, "Bea Newadmin");
@@ -230,7 +211,6 @@ describe("a co-admin invite, invitee side [US2-2, FR-015, FR-016]", () => {
       inviter: { kind: "adult", firstName: admin.firstName },
       orgName: org.orgName,
       leagueName: org.leagueName,
-      needsConfirmation: true,
       role: {
         key: "org_admin",
         label: "Admin",
@@ -242,21 +222,20 @@ describe("a co-admin invite, invitee side [US2-2, FR-015, FR-016]", () => {
       team: null,
     });
     const res = await bea.post("/v1/admin-invites/accept", { token: inv.token });
-    expect(res.body).toEqual({ state: "awaiting_confirmation" });
-    // not an admin: no tab, no data, no role
-    expect((await bea.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount).toBe(0);
-    expect((await bea.get<{ orgs: unknown[] }>("/v1/admin/orgs")).body).toEqual({ orgs: [] });
-    expectError(await bea.get(`/v1/admin/orgs/${org.orgId}`), 404, "not_found");
-    expectError(await bea.post("/v1/mfa/enroll", { kind: "totp" }), 403, "not_admin");
-    expect(
-      await w.sql("select 1 from app.membership where organization_id = $1 and adult_id = $2", [
-        org.orgId,
-        bea.userId,
-      ]),
-    ).toHaveLength(0);
-    // the admin list shows the invite as awaiting confirmation
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toEqual({ state: "admin" });
+    // an admin at once: the tab, the list row and no data until the second step
+    expect((await bea.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount).toBe(1);
+    expectError(await bea.get(`/v1/admin/orgs/${org.orgId}`), 403, "mfa_required");
     const d = await orgDetail(admin, org.orgId);
-    expect(d.openInvites.map((i) => i.status)).toEqual(["awaiting_confirmation"]);
+    expect(d.openInvites).toEqual([]);
+    expect(d.admins.find((r) => r.adultId === bea.userId)).toMatchObject({
+      isMe: false,
+      secondStep: "not_set_up",
+    });
+    expect(d.limits.used).toBe(2); // the invite became the membership: net zero
+    expect(await orgAuditCount(w, org.orgId, "admin_invite.confirmed")).toBe(1);
+    expect(await noticeKinds(bea)).toContain("admin_acceptance_confirmed:subject");
   });
 
   it("decline is 204, kills the link and tells the admins", async () => {
@@ -326,7 +305,7 @@ describe("creating an invite [US2-1, FR-013, FR-014, FR-018]", () => {
     const { org, admin } = await scene("mk-1");
     const res = await admin.post(`/v1/admin/orgs/${org.orgId}/invites`, {
       inviteeName: "Bea Newadmin",
-      contact: { kind: "phone", value: "+14155550123" },
+      contact: { kind: "email", value: "bea.new@example.test" },
     });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     const body = res.body as {
@@ -342,20 +321,20 @@ describe("creating an invite [US2-1, FR-013, FR-014, FR-018]", () => {
       Math.abs(Date.parse(String(body.invite.expiresAt)) - (Date.now() + 7 * DAY_MS)),
     ).toBeLessThan(120_000);
     expect(body.shareMessage).toBe(
-      `${admin.firstName} invited you to help run an organization on Sports. Open this link on your phone: ${body.inviteUrl}`,
+      `${admin.firstName} invited you to help run an organization on Sports. Open this link on your phone and sign in with the email address the invite is for: ${body.inviteUrl}`,
     );
     expect(body.shareMessage).not.toContain(org.orgName); // forwardable
     const row = await w.sql<{ h: string; k: string; v: string }>(
       "select encode(i.token_hash, 'hex') as h, c.contact_kind::text as k, c.contact_value as v from app.admin_invite i join app.admin_invite_contact c on c.invite_id = i.id where i.organization_id = $1 and i.token_hash = decode($2, 'hex')",
       [org.orgId, tokenHashHex(token)],
     );
-    expect(row).toEqual([{ h: tokenHashHex(token), k: "phone", v: "+14155550123" }]);
+    expect(row).toEqual([{ h: tokenHashHex(token), k: "email", v: "bea.new@example.test" }]);
     // [FR-021/FR-013] the contact is in the sensitive audit side only; nothing is sent by the platform
     const pub = await w.sql<{ t: string }>(
       "select to_jsonb(e)::text as t from audit.entry e where e.action = 'admin_invite.created' and e.organization_ids @> array[$1::uuid]",
       [org.orgId],
     );
-    expect(pub.map((r) => r.t).join()).not.toContain("+14155550123");
+    expect(pub.map((r) => r.t).join()).not.toContain("bea.new@example.test");
     expect(pub.map((r) => r.t).join()).not.toContain(token);
   });
 
@@ -368,7 +347,7 @@ describe("creating an invite [US2-1, FR-013, FR-014, FR-018]", () => {
     w.push.clear();
     const res = await admin.post(`/v1/admin/orgs/${org.orgId}/invites`, {
       inviteeName: "Cy Nosms",
-      contact: { kind: "phone", value: "+14155550177" },
+      contact: { kind: "email", value: "cy.nosms@example.test" },
     });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(Object.keys(res.body as object).sort()).toEqual([
@@ -379,7 +358,7 @@ describe("creating an invite [US2-1, FR-013, FR-014, FR-018]", () => {
     ]);
     await w.runDispatcher();
     expect(w.push.messages).toEqual([]);
-    expect(JSON.stringify(w.push.messages)).not.toContain("+14155550177");
+    expect(JSON.stringify(w.push.messages)).not.toContain("cy.nosms@example.test");
   });
 
   it("the co-admins are told (admin_invite_sent), the acting admin is not", async () => {
@@ -394,7 +373,7 @@ describe("creating an invite [US2-1, FR-013, FR-014, FR-018]", () => {
     expect(await noticeKinds(admin)).toEqual(before);
   });
 
-  it("validates the body: a name, and an e-mail or an E.164 phone", async () => {
+  it("validates the body: a name, and an e-mail (a phone is refused, 025)", async () => {
     const { org, admin } = await scene("mk-3");
     const url = `/v1/admin/orgs/${org.orgId}/invites`;
     expectError(
@@ -414,7 +393,10 @@ describe("creating an invite [US2-1, FR-013, FR-014, FR-018]", () => {
       "validation_failed",
     );
     expectError(
-      await admin.post(url, { inviteeName: "X", contact: { kind: "phone", value: "4155550123" } }),
+      await admin.post(url, {
+        inviteeName: "X",
+        contact: { kind: "phone", value: "+14155550123" },
+      }),
       422,
       "validation_failed",
     );
@@ -549,131 +531,5 @@ describe("share again and revoke [US2-3]", () => {
       410,
       "invite_invalid",
     );
-  });
-});
-
-describe("confirming or rejecting an acceptance [US2-2, FR-016]", () => {
-  it("the admin sees who accepted (name and sign-in e-mail) and what the invite was meant for, then confirms; the new admin has no second step yet", async () => {
-    const { org, admin } = await scene("cf-1");
-    const bea = await w.signIn("ai-cf-1");
-    const inv = await inviteCoAdmin(admin, org.orgId, bea, "Bea Newadmin");
-    expectError(
-      await admin.get(`/v1/admin/invites/${inv.inviteId}/acceptance`),
-      410,
-      "invite_invalid",
-    ); // not accepted yet
-    await bea.post("/v1/admin-invites/accept", { token: inv.token });
-    const a = parsed(
-      await admin.get(`/v1/admin/invites/${inv.inviteId}/acceptance`),
-      200,
-      AdminAcceptance,
-    );
-    expect(a).toMatchObject({
-      inviteId: inv.inviteId,
-      organization: { id: org.orgId, name: org.orgName },
-      inviteeName: "Bea Newadmin",
-      intendedContact: { kind: "email", value: bea.email },
-      accepter: { firstName: bea.firstName, lastName: bea.lastName, email: bea.email },
-    });
-    expect(Math.abs(Date.parse(a.expiresAt) - (Date.now() + 7 * DAY_MS))).toBeLessThan(120_000);
-
-    const confirmed = parsed(
-      await admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`),
-      200,
-      OrgDetail,
-    );
-    const row = confirmed.admins.find((r) => r.adultId === bea.userId);
-    expect(row).toMatchObject({
-      firstName: bea.firstName,
-      lastName: bea.lastName,
-      isMe: false,
-      secondStep: "not_set_up",
-    });
-    expect(confirmed.openInvites).toEqual([]);
-    expect(confirmed.limits.used).toBe(2); // the invite became the membership: net zero
-    // the new admin: tab yes, data no until the second step
-    expect((await bea.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount).toBe(1);
-    expectError(await bea.get(`/v1/admin/orgs/${org.orgId}`), 403, "mfa_required");
-    expect(await orgAuditCount(w, org.orgId, "admin_invite.confirmed")).toBe(1);
-    // the acceptance is spent
-    expectError(
-      await admin.get(`/v1/admin/invites/${inv.inviteId}/acceptance`),
-      410,
-      "invite_invalid",
-    );
-    expectError(
-      await admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`),
-      410,
-      "invite_invalid",
-    );
-  });
-
-  it("reject: 204, no role, and the link is dead", async () => {
-    const { org, admin } = await scene("cf-2");
-    const bea = await w.signIn("ai-cf-2");
-    const inv = await inviteCoAdmin(admin, org.orgId, bea);
-    await bea.post("/v1/admin-invites/accept", { token: inv.token });
-    expect((await admin.post(`/v1/admin/invites/${inv.inviteId}/reject`)).status).toBe(204);
-    expect((await bea.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount).toBe(0);
-    expect(await lookup(bea, inv.token)).toEqual(INVALID);
-    expect(
-      (await noticeKinds(bea)).filter((k) => k.startsWith("admin_acceptance_rejected")),
-    ).toEqual(["admin_acceptance_rejected:subject"]);
-    expectError(
-      await admin.post(`/v1/admin/invites/${inv.inviteId}/reject`),
-      410,
-      "invite_invalid",
-    );
-  });
-
-  it("an acceptance not confirmed within 7 days expires: confirm is 410 and nobody becomes admin", async () => {
-    const { org, admin } = await scene("cf-3");
-    const bea = await w.signIn("ai-cf-3");
-    const inv = await inviteCoAdmin(admin, org.orgId, bea);
-    await bea.post("/v1/admin-invites/accept", { token: inv.token });
-    await w.sql(
-      "update app.admin_invite set accepted_at = now() - interval '8 days', acceptance_expires_at = now() - interval '1 day', expires_at = now() + interval '1 day' where id = $1",
-      [inv.inviteId],
-    );
-    expectError(
-      await admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`),
-      410,
-      "invite_invalid",
-    );
-    expectError(
-      await admin.get(`/v1/admin/invites/${inv.inviteId}/acceptance`),
-      410,
-      "invite_invalid",
-    );
-    expect((await bea.get<{ admin: { orgCount: number } }>("/v1/me")).body.admin.orgCount).toBe(0);
-    expect((await orgDetail(admin, org.orgId)).openInvites).toEqual([]);
-  });
-
-  it("any other admin can confirm; the confirmation notice reaches the new admin and the other admins", async () => {
-    const { org, admin } = await scene("cf-4");
-    const second = await w.signIn("ai-cf-4b");
-    await addCoAdmin(admin, org.orgId, second);
-    await enrollMfa(second);
-    const bea = await w.signIn("ai-cf-4c");
-    const inv = await inviteCoAdmin(admin, org.orgId, bea);
-    await bea.post("/v1/admin-invites/accept", { token: inv.token });
-    // notices to every current admin, with the confirm target
-    for (const who of [admin, second]) {
-      const items = parsed(
-        await who.get("/v1/notices", { query: { limit: 50 } }),
-        200,
-        NoticesResponse,
-      ).items;
-      const n = items.find((i) => i.kind === "admin_acceptance_awaiting_confirmation");
-      expect(n?.audience).toBe("admin");
-      expect(n?.target).toEqual({
-        type: "confirm_admin_acceptance",
-        organizationId: org.orgId,
-        inviteId: inv.inviteId,
-      });
-      expect(n?.organizationId).toBe(org.orgId);
-      expect(n?.adminInviteId).toBe(inv.inviteId);
-    }
-    expect((await second.post(`/v1/admin/invites/${inv.inviteId}/confirm`)).status).toBe(200);
   });
 });

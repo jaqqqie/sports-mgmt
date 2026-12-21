@@ -1,13 +1,13 @@
 // areas: staff, admin
 /**
  * [US1, FR-013, FR-014, FR-011, FR-012, FR-022] Inviting staff: create (201) and replay (200), the share message,
- * lookup/accept/confirm, the head slot, an archived team, already on the team, limits, retired roles. Tests-first:
+ * lookup/accept, the head slot, an archived team, already on the team, limits, retired roles. Tests-first:
  * migrations 36-46 and routes/staff.ts do not exist yet. Contract: contracts/api.md "Invites" and "Errors".
  * World: the spec's Fall 2027 (staffWorld), Dana's role played by the MFA-checked admin.
  */
 import { randomUUID } from "node:crypto";
 import {
-  AdminAcceptance,
+  AdminInviteAcceptResponse,
   AdminInviteCreateResponse,
   AdminInviteLookupResponse,
   AdminReshareResponse,
@@ -24,6 +24,7 @@ import {
   defineTestRole,
   expectError,
   inviteCoach,
+  noticeKinds,
   orgActivityItems,
   orgAuditCount,
   parsed,
@@ -127,7 +128,7 @@ describe("[US1-5, FR-013, FR-022] create: 201, a replay is 200 with no link, the
     const res = await sw.admin.post(`/v1/admin/orgs/${sw.org.orgId}/invites`, {
       id,
       inviteeName: "Ashley Moore",
-      contact: { kind: "phone", value: "+15125550142" },
+      contact: { kind: "email", value: "ashley.moore@example.test" },
       roleKey: "coach",
       teamId: team,
       position: "head",
@@ -162,8 +163,8 @@ describe("[US1-5, FR-013, FR-022] create: 201, a replay is 200 with no link, the
     expect(page.invites.map((i) => i.inviteId)).toEqual([id]);
     expect(page.invites[0]?.team?.name).toBe(T34W);
     expect(page.people.map((p) => p.adultId)).toEqual([sw.admin.userId]); // nobody has joined yet
-    // 002 FR-024: contact values stay on the confirm screen only
-    expect(JSON.stringify([page, entries])).not.toContain("+15125550142");
+    // 002 FR-024: contact values are never in the app's reads
+    expect(JSON.stringify([page, entries])).not.toContain("ashley.moore@example.test");
   });
 
   it("a replay of the same id is 200, replayed, no link or message, and writes nothing more; Share again then gives a new link", async () => {
@@ -391,8 +392,8 @@ describe("[FR-012] 100 staff memberships plus open staff invites; admins are lim
   }, 120_000);
 });
 
-describe("[US1-6, US1-7, FR-014] lookup, accept, confirm", () => {
-  it("lookup shows the inviter, role, team, position and MFA need; accept waits; confirm makes the coach", async () => {
+describe("[US1-6, US1-7, FR-014] lookup and accept (the coach is on the team at once, 025)", () => {
+  it("lookup shows the inviter, role, team, position and MFA need; accept makes the coach, with the team page open to them", async () => {
     const sw = await staffWorld(w, "si-flow");
     const team = sw.team[T34W] as string;
     const ashley = await w.signIn("si-flow-ashley", {
@@ -408,32 +409,23 @@ describe("[US1-6, US1-7, FR-014] lookup, accept, confirm", () => {
       inviter: { kind: "adult", firstName: sw.admin.firstName },
       orgName: sw.org.orgName,
       leagueName: sw.org.leagueName,
-      needsConfirmation: true,
       role: { key: "coach", label: "Coach", needsMfa: false, isAdmin: false },
       team: { name: T34W, seasonName: "Fall 2027", positionLabel: "Head coach" },
     });
-    expect(await acceptAs(ashley, inv.token)).toBe("awaiting_confirmation");
-    expect(
-      (await teamStaffOf(sw.admin, sw.org.orgId, sw.seasonId, team))[0],
-      "still an invite until confirmed",
-    ).toMatchObject({ kind: "invite", status: "awaiting_confirmation" });
-
-    const acc = parsed(
-      await sw.admin.get(`/v1/admin/invites/${inv.inviteId}/acceptance`),
+    const accepted = parsed(
+      await ashley.post("/v1/admin-invites/accept", { token: inv.token }),
       200,
-      AdminAcceptance,
+      AdminInviteAcceptResponse,
     );
-    expect(acc).toMatchObject({
-      role: { key: "coach", label: "Coach" },
-      team: { id: team, name: T34W, seasonName: "Fall 2027", usable: true },
-      position: { key: "head", label: "Head coach", available: true, currentHeadName: null },
+    expect(accepted).toEqual({
+      state: "staff",
+      teamId: team,
+      position: "head",
+      positionLabel: "Head coach",
+      headTaken: false,
+      noTeam: false,
     });
-
-    const detail = parsed(
-      await sw.admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`),
-      200,
-      OrgDetail,
-    );
+    const detail = parsed(await sw.admin.get(`/v1/admin/orgs/${sw.org.orgId}`), 200, OrgDetail);
     // F4: the Admins card and the open invites are admin roles only
     expect(detail.admins.map((a) => a.adultId)).toEqual([sw.admin.userId]);
     expect(detail.openInvites).toEqual([]);
@@ -466,16 +458,16 @@ describe("[US1-6, US1-7, FR-014] lookup, accept, confirm", () => {
     expect(orgActivitySentence(items[0] as never)).toBe(
       `Ashley Moore joined as head coach of ${T34W} (Fall 2027)`,
     );
-    // the world's own first-admin invite (created, accepted_direct) sits below these three
+    // the world's own first-admin invite (created, accepted_direct) sits below these two
     expect(
       items
         .filter((i) => i.action.startsWith("admin_invite."))
         .map((i) => i.action)
-        .slice(0, 3),
-    ).toEqual(["admin_invite.confirmed", "admin_invite.accepted", "admin_invite.created"]);
+        .slice(0, 2),
+    ).toEqual(["admin_invite.confirmed", "admin_invite.created"]);
   });
 
-  it("[FR-014] the head slot filled meanwhile: confirm is 409 position_taken, the screen names the head, and {position:'assistant'} confirms as assistant", async () => {
+  it("[FR-010] the head slot filled meanwhile: accept joins as assistant at once and says so (headTaken), and the admins are told", async () => {
     const sw = await staffWorld(w, "si-taken");
     const team = sw.team[T34N] as string;
     const ashley = await w.signIn("si-taken-ashley");
@@ -492,48 +484,43 @@ describe("[US1-6, US1-7, FR-014] lookup, accept, confirm", () => {
       },
     );
     const inv = await inviteCoach(sw.admin, sw.org.orgId, team, ashley, { position: "head" });
-    // Accepting a head invite is itself a status change the one-head trigger checks (data-model 6.5), so accept first.
-    // An acceptance past its window no longer holds the slot ("effective status"): moving it out and back around the
-    // assignment makes "a head was added meanwhile" reachable through the public API.
-    expect(await acceptAs(ashley, inv.token)).toBe("awaiting_confirmation");
+    // A pending head invite holds the slot. Moving it out of its window and back around the assignment makes
+    // "a head was added meanwhile" reachable through the public API.
     await w.sql(
-      "update app.admin_invite set acceptance_expires_at = now() - interval '1 minute' where id = $1",
+      "update app.admin_invite set created_at = now() - interval '8 days', expires_at = now() - interval '1 day' where id = $1",
       [inv.inviteId],
     );
     await assignStaff(sw.admin, sw.org.orgId, sw.seasonId, team, bea.coach.userId, "head");
-    await w.sql(
-      "update app.admin_invite set acceptance_expires_at = now() + interval '1 day' where id = $1",
-      [inv.inviteId],
-    );
+    await w.sql("update app.admin_invite set expires_at = now() + interval '1 day' where id = $1", [
+      inv.inviteId,
+    ]);
 
-    const acc = parsed(
-      await sw.admin.get(`/v1/admin/invites/${inv.inviteId}/acceptance`),
+    const accepted = parsed(
+      await ashley.post("/v1/admin-invites/accept", { token: inv.token }),
       200,
-      AdminAcceptance,
+      AdminInviteAcceptResponse,
     );
-    expect(acc.position).toMatchObject({
-      key: "head",
-      available: false,
-      currentHeadName: `${bea.coach.firstName} ${bea.coach.lastName}`,
+    expect(accepted).toEqual({
+      state: "staff",
+      teamId: team,
+      position: "assistant",
+      positionLabel: "Assistant",
+      headTaken: true,
+      noTeam: false,
     });
-    expectError(
-      await sw.admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`),
-      409,
-      "position_taken",
-    );
-    expect(
-      (await sw.admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`, { position: "assistant" }))
-        .status,
-    ).toBe(200);
     const after = await teamStaffOf(sw.admin, sw.org.orgId, sw.seasonId, team);
     expect(after.map((e) => (e.kind === "member" ? e.position : "invite"))).toEqual([
       "head",
       "assistant",
     ]);
     expect(after[1]).toMatchObject({ adultId: ashley.userId });
+    const mine = (await noticeKinds(ashley)).length;
+    expect(mine).toBe(1);
+    const item = (await orgActivityItems(sw.admin, sw.org.orgId))[0];
+    expect(item?.action).toBe("admin_invite.confirmed");
   });
 
-  it("[Edge archived team] confirming an invite to an archived team adds the coach with no team", async () => {
+  it("[Edge archived team] accepting an invite to an archived team adds the coach with no team", async () => {
     const sw = await staffWorld(w, "si-archived");
     const team = sw.team[T34W] as string;
     const ashley = await w.signIn("si-arch-ashley", {
@@ -551,14 +538,19 @@ describe("[US1-6, US1-7, FR-014] lookup, accept, confirm", () => {
         )
       ).status,
     ).toBe(200);
-    expect(await acceptAs(ashley, inv.token)).toBe("awaiting_confirmation");
-    const acc = parsed(
-      await sw.admin.get(`/v1/admin/invites/${inv.inviteId}/acceptance`),
+    const accepted = parsed(
+      await ashley.post("/v1/admin-invites/accept", { token: inv.token }),
       200,
-      AdminAcceptance,
+      AdminInviteAcceptResponse,
     );
-    expect(acc.team).toMatchObject({ id: team, usable: false });
-    expect((await sw.admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`)).status).toBe(200);
+    expect(accepted).toEqual({
+      state: "staff",
+      teamId: null,
+      position: null,
+      positionLabel: null,
+      headTaken: false,
+      noTeam: true,
+    });
     const person = (await staffPageOf(sw.admin, sw.org.orgId)).people.find(
       (p) => p.adultId === ashley.userId,
     );
@@ -587,8 +579,7 @@ describe("[US1-6, US1-7, FR-014] lookup, accept, confirm", () => {
         position: "head",
       },
     );
-    expect(await acceptAs(ray.coach, inv.token)).toBe("awaiting_confirmation");
-    expect((await sw.admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`)).status).toBe(200);
+    expect(await acceptAs(ray.coach, inv.token)).toBe("staff");
     const person = (await staffPageOf(sw.admin, sw.org.orgId)).people.find(
       (p) => p.adultId === ray.coach.userId,
     );
@@ -623,12 +614,11 @@ describe("[US1-6, US1-7, FR-014] lookup, accept, confirm", () => {
     expect((await teamStaffOf(sw.admin, sw.org.orgId, sw.seasonId, team)).length).toBe(1);
   });
 
-  it("[US1-8, 002 lifecycle] revoke ends the link, decline is 204, reject makes no coach", async () => {
+  it("[US1-8, 002 lifecycle] revoke ends the link, decline is 204, and neither makes a coach", async () => {
     const sw = await staffWorld(w, "si-life");
     const team = sw.team["6th Navy"] as string;
     const p1 = await w.signIn("si-life-1");
     const p2 = await w.signIn("si-life-2");
-    const p3 = await w.signIn("si-life-3");
     const revoked = await inviteCoach(sw.admin, sw.org.orgId, team, p1);
     expect((await sw.admin.post(`/v1/admin/invites/${revoked.inviteId}/revoke`)).status).toBe(204);
     expect(await lookup(p1, revoked.token)).toEqual({ state: "invalid" });
@@ -636,19 +626,16 @@ describe("[US1-6, US1-7, FR-014] lookup, accept, confirm", () => {
     expect((await p2.post("/v1/admin-invites/decline", { token: declined.token })).status).toBe(
       204,
     );
-    const rejected = await inviteCoach(sw.admin, sw.org.orgId, team, p3);
-    await acceptAs(p3, rejected.token);
-    expect((await sw.admin.post(`/v1/admin/invites/${rejected.inviteId}/reject`)).status).toBe(204);
     const page = await staffPageOf(sw.admin, sw.org.orgId);
     expect(page.invites).toEqual([]);
     expect(page.people.map((p) => p.adultId)).toEqual([sw.admin.userId]);
-    expect((await p3.get<{ teams: { count: number } }>("/v1/me")).body.teams.count).toBe(0);
-    expect(await orgAuditCount(w, sw.org.orgId, "admin_invite.rejected")).toBe(1);
+    expect((await p1.get<{ teams: { count: number } }>("/v1/me")).body.teams.count).toBe(0);
+    expect((await p2.get<{ teams: { count: number } }>("/v1/me")).body.teams.count).toBe(0);
   });
 });
 
 describe("[FR-006, US5-3] a retired role", () => {
-  it("cannot be invited (409 role_retired); its pending invite cannot be accepted but can be revoked; confirming an accepted one is 409 role_retired, reject still works", async () => {
+  it("cannot be invited (409 role_retired); its pending invites cannot be accepted (410) but can be revoked", async () => {
     const sw = await staffWorld(w, "si-retired");
     const team = sw.team["5th Gold"] as string;
     const roleKey = await defineTestRole(w);
@@ -665,8 +652,7 @@ describe("[FR-006, US5-3] a retired role", () => {
         teamId: team,
       });
     const pending = parsed(await send(a), 201, AdminInviteCreateResponse);
-    const awaiting = parsed(await send(b), 201, AdminInviteCreateResponse);
-    await acceptAs(b, tokenFromAdminInviteUrl(awaiting.inviteUrl as string));
+    const second = parsed(await send(b), 201, AdminInviteCreateResponse);
     await w.sql("select ops.retire_role($1)", [roleKey]);
     expectError(await send(c), 409, "role_retired");
     expectError(
@@ -677,13 +663,15 @@ describe("[FR-006, US5-3] a retired role", () => {
       "invite_invalid",
     );
     expectError(
-      await sw.admin.post(`/v1/admin/invites/${awaiting.invite.inviteId}/confirm`),
-      409,
-      "role_retired",
+      await b.post("/v1/admin-invites/accept", {
+        token: tokenFromAdminInviteUrl(second.inviteUrl as string),
+      }),
+      410,
+      "invite_invalid",
     );
-    expect(
-      (await sw.admin.post(`/v1/admin/invites/${awaiting.invite.inviteId}/reject`)).status,
-    ).toBe(204);
+    expect((await sw.admin.post(`/v1/admin/invites/${second.invite.inviteId}/revoke`)).status).toBe(
+      204,
+    );
     expect(
       (await sw.admin.post(`/v1/admin/invites/${pending.invite.inviteId}/revoke`)).status,
     ).toBe(204);

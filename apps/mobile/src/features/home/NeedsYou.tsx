@@ -26,14 +26,6 @@ const useStyles = makeStyles((t) => ({
 
 /** The key, sentence, second line, button words and spoken button label of one item (contracts "Wording"). */
 function itemView(item: NeedsYouItem) {
-  if (item.kind === "confirm_guardian")
-    return {
-      key: `confirm-${item.inviteId}`,
-      sentence: NEEDS.confirm(item.child.name, item.accepterName),
-      detail: null,
-      button: NEEDS.review,
-      spoken: NEEDS.reviewSpoken(item.child.name, item.accepterName),
-    };
   const names = listAnd(item.children.map((c) => c.name));
   return {
     key: `signup-${item.seasonId}`,
@@ -90,7 +82,7 @@ function NeedsRow({
 }
 
 /**
- * Home's Needs you (spec 016): what waits on this adult (an acceptance to confirm, an open sign-up), one row each with one outline
+ * Home's Needs you (spec 016): what waits on this adult (an open sign-up), one row each with one outline
  * button opening today's page. Absent while the first read is out and when there is nothing (FR-004); a failed read shows the
  * heading and the error box. Read again when Home comes back into view (FR-006).
  */

@@ -93,11 +93,6 @@ type Event = {
 };
 
 const pending = async (s: Scene) => inviteCoAdmin(s.a, s.org.orgId, s.c, "Cee Invitee");
-const accepted = async (s: Scene) => {
-  const inv = await pending(s);
-  await s.c.post("/v1/admin-invites/accept", { token: inv.token });
-  return inv;
-};
 type Inv = Awaited<ReturnType<typeof pending>>;
 
 const EVENTS: Event[] = [
@@ -123,16 +118,16 @@ const EVENTS: Event[] = [
     notices: ["b:admin_invite_revoked:admin", "d:admin_invite_revoked:admin"],
   },
   {
-    name: "invite accepted (waiting for confirmation)",
+    name: "invite accepted (an admin at once, 025)",
     prepare: pending,
     run: async (s, p) =>
       void (await s.c.post("/v1/admin-invites/accept", { token: (p as Inv).token })),
-    audit: "admin_invite.accepted",
+    audit: "admin_invite.confirmed",
     notices: [
-      "a:admin_acceptance_awaiting_confirmation:admin",
-      "b:admin_acceptance_awaiting_confirmation:admin",
-      "d:admin_acceptance_awaiting_confirmation:admin",
-      "c:admin_acceptance_awaiting_confirmation:subject",
+      "a:admin_acceptance_confirmed:admin",
+      "b:admin_acceptance_confirmed:admin",
+      "d:admin_acceptance_confirmed:admin",
+      "c:admin_acceptance_confirmed:subject",
     ],
   },
   {
@@ -145,28 +140,6 @@ const EVENTS: Event[] = [
       "a:admin_invite_declined:admin",
       "b:admin_invite_declined:admin",
       "d:admin_invite_declined:admin",
-    ],
-  },
-  {
-    name: "acceptance confirmed",
-    prepare: accepted,
-    run: async (s, p) => void (await s.a.post(`/v1/admin/invites/${(p as Inv).inviteId}/confirm`)),
-    audit: "admin_invite.confirmed",
-    notices: [
-      "c:admin_acceptance_confirmed:subject",
-      "b:admin_acceptance_confirmed:admin",
-      "d:admin_acceptance_confirmed:admin",
-    ],
-  },
-  {
-    name: "acceptance rejected",
-    prepare: accepted,
-    run: async (s, p) => void (await s.a.post(`/v1/admin/invites/${(p as Inv).inviteId}/reject`)),
-    audit: "admin_invite.rejected",
-    notices: [
-      "c:admin_acceptance_rejected:subject",
-      "b:admin_acceptance_rejected:admin",
-      "d:admin_acceptance_rejected:admin",
     ],
   },
   {
@@ -364,18 +337,5 @@ describe("[FR-021, SC-006] league and organization creation are audited by the o
       )
     ).body.items;
     expect(items.find((i) => i.action === "org.created")?.actor).toEqual({ kind: "operator" });
-  });
-});
-
-describe("[SC-006] the person an event concerns is told even if they are not an admin (outsider invitee)", () => {
-  it("c, who is not an admin, gets the accepted and rejected notices as subject", async () => {
-    const s = await scene("subj");
-    const inv = await accepted(s);
-    await s.a.post(`/v1/admin/invites/${inv.inviteId}/reject`);
-    const kinds = [...(await noticeMap(s.c)).values()].sort();
-    expect(kinds).toEqual([
-      "admin_acceptance_awaiting_confirmation:subject",
-      "admin_acceptance_rejected:subject",
-    ]);
   });
 });

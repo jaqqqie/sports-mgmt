@@ -44,7 +44,6 @@ interface Scene {
   owner: Actor;
   allyMembershipId: string;
   pendingInviteId: string;
-  awaitingInviteId: string;
   /** 004: a season of the org with one division, made by the owner */
   seasonId: string;
   divisionId: string;
@@ -67,10 +66,7 @@ async function buildScene(): Promise<Scene> {
   const ally = await w.signIn(`gate-ally-${tag}`);
   const allyAdded = await addCoAdminWithMfa(owner, org.orgId, ally);
   const pendingPerson = await w.signIn(`gate-pending-${tag}`);
-  const awaitingPerson = await w.signIn(`gate-awaiting-${tag}`);
   const pending = await inviteCoAdmin(owner, org.orgId, pendingPerson);
-  const awaiting = await inviteCoAdmin(owner, org.orgId, awaitingPerson);
-  await awaitingPerson.post("/v1/admin-invites/accept", { token: awaiting.token });
   const season = await createSeason(owner, org.orgId, { name: `Gate ${tag}` });
   const withDivision = await addDivision(owner, org.orgId, season.id, { name: "Gate div" });
   const divisionId = (withDivision.divisions[0] as { id: string }).id;
@@ -80,7 +76,6 @@ async function buildScene(): Promise<Scene> {
     owner,
     allyMembershipId: allyAdded.membershipId,
     pendingInviteId: pending.inviteId,
-    awaitingInviteId: awaiting.inviteId,
     seasonId: season.id,
     divisionId,
     teamId: (withTeam.divisions[0] as { teams: { id: string }[] }).teams[0]?.id as string,
@@ -132,17 +127,6 @@ const ROUTES: Route[] = [
     method: "POST",
     path: (s) => `/v1/admin/invites/${s.pendingInviteId}/revoke`,
   },
-  {
-    name: "acceptance",
-    method: "GET",
-    path: (s) => `/v1/admin/invites/${s.awaitingInviteId}/acceptance`,
-  },
-  {
-    name: "confirm",
-    method: "POST",
-    path: (s) => `/v1/admin/invites/${s.awaitingInviteId}/confirm`,
-  },
-  { name: "reject", method: "POST", path: (s) => `/v1/admin/invites/${s.awaitingInviteId}/reject` },
   // 004 (FR-011, SC-003): the 11 season routes, with valid bodies so only the gate can refuse them
   {
     name: "archived seasons",

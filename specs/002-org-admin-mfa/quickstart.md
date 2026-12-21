@@ -51,7 +51,7 @@ All print ids, never tokens other than the one invite link they create. Every co
 | `org:rename --org <id> --name "<new>"` | renames; the org's admins are notified |
 | `orgs:list` | leagues and orgs with admin and open-invite counts |
 | `org:show --org <id>` | admins (name, status, since, second step set up?) and open invites |
-| `admin:invite --org <id> --name "Jane Doe" (--email a@b.c \| --phone +1…)` | first-admin invite (refused if the org already has an admin); prints the link and its expiry. Send it yourself. |
+| `admin:invite --org <id> --name "Jane Doe" --email a@b.c` | first-admin invite for an email address (refused if the org already has an admin); prints the link and its expiry. Send it yourself. Only a person signed in with that address can accept it. (025: `--phone` was removed.) |
 | `admin:revoke-invite --invite <id>` | revokes an open invite |
 | `adult:find --email a@b.c` | prints adult id and name (for the next three) |
 | `mfa:reset --adult <id> --identity-checked` | removes the adult's second step (gotrue factor deleted); they set up a new one next time |
@@ -70,7 +70,7 @@ Sign-in emails in Mailpit at `http://127.0.0.1:54324`.
    - The Admin tab appears; setup → "Use Face ID" (the e2e variant answers without an OS sheet) → admin notifications prompt → org page with Admins (Hal), the "Add a backup admin" card and Activity ("Sports app team invited Hal Admin", "Hal Admin joined", "Hal Admin set up a second sign-in step").
    - Fallback: `xcrun simctl openurl booted "sportsmgmt://e2e/passkey?mode=unsupported"`, then for a new admin the setup shows "Use an authenticator app instead"; "Copy setup key", compute a code with `node -e "…"` using `@sm/test-authenticator`'s `totpCode`, or add the key to the simulator's Passwords app.
    - As `olga@example.test` (no role): no Admin tab.
-2. **US2**: as Hal, Invite a co-admin (Ida, `ida@example.test`) → Copy link → sign out → open it as Ida → Accept → "Waiting for an admin to confirm" → sign in as Hal → Activity → the notice → MFA check → Confirm (shows Ida's name and sign-in email) → sign in as Ida → setup → sees Chargers. As Hal, open Ida → Remove → Ida's next screen load says "You're no longer an admin of Chargers." and the tab disappears.
+2. **US2**: as Hal, Invite a co-admin (Ida, `ida@example.test`) → Copy link → sign out → open it as Ida → Accept (signed in as `ida@example.test`; she is an admin at once) → setup → sees Chargers. As Hal, Activity shows the notice that Ida joined. (025: the waiting and confirm steps were removed.) As Hal, open Ida → Remove → Ida's next screen load says "You're no longer an admin of Chargers." and the tab disappears.
 3. **US3**: as Hal, `sportsmgmt://e2e/passkey?mode=forget` (new phone, no synced passkey) → sign out and in → Admin → check fails to find a passkey → "I can't use Face ID here" explains asking a co-admin (or the Sports app team for a sole admin). As Ida: Hal's detail → Reset second sign-in step → as Hal, Admin → set up Face ID again. Sole admin: `pnpm --filter @sm/api operator mfa:reset --adult <id> --identity-checked` (§4).
 4. **Lockout**: with a TOTP admin, enter a wrong code 5 times → "Too many tries. Wait a few minutes."; the co-admin's Activity shows the lockout notice.
 

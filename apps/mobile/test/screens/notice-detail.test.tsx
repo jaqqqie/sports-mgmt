@@ -3,7 +3,7 @@
  * whose target is `none` and from a push (payload carries only the notice id; the screen fetches
  * GET /v1/notices/{id}). FR-024, FR-025, US3-2 (removed guardian is told by whom, and that review by an
  * organization comes later), FR-031 (row "Notice detail": focus the sentence `notice-sentence`).
- * Actions follow `target`: child -> `notice-open-child`, confirm_acceptance -> `notice-open-confirm`;
+ * Actions follow `target`: child -> `notice-open-child`;
  * 006 (FR-025): my_team -> `notice-open-team` (the coach's team page), my_teams -> `notice-open-teams` (the Teams root),
  * no target (removed from staff, invite not confirmed) -> no Open button; `staff_removed` carries its note.
  */
@@ -11,7 +11,7 @@ import { describe, expect, it } from "@jest/globals";
 import type { NoticeItem } from "@sm/contracts";
 import NoticeDetail from "@/app/(tabs)/home/activity/[noticeId]";
 import { allText, itIsAccessible, newApi, press } from "../_support";
-import { aliceMe, awaitingConfirmationNotice, ID, notice, removedNotice } from "../fixtures";
+import { aliceMe, ID, notice, removedNotice } from "../fixtures";
 import { renderApp } from "../render";
 import { applyNav } from "../stack-sim";
 
@@ -20,6 +20,18 @@ const open = (n: NoticeItem, extra = {}) =>
     api: newApi({ me: aliceMe, notices: [n] }),
     params: { noticeId: n.id },
     ...extra,
+  });
+
+/** An old "accepted, waiting" notice (history rows stay): its target is now the child (contracts §7), not a confirm screen. */
+const awaitingConfirmationNotice = (over: Partial<NoticeItem> = {}): NoticeItem =>
+  notice({
+    id: ID.notice2,
+    kind: "acceptance_awaiting_confirmation",
+    audience: "managing",
+    inviteId: ID.invite1,
+    params: { actorName: "Carlos Mendez", childFirstName: "Sam", relationship: "grandparent" },
+    target: { type: "child", childId: ID.c1 },
+    ...over,
   });
 
 const p = { actorName: "Bob Rivera", childFirstName: "Sam", subjectName: "Carlos Mendez" } as const;
@@ -32,9 +44,9 @@ describe("[FR-024] every notice kind reads as a plain sentence", () => {
     ["invite_revoked", /revok|cancel/i],
     ["invite_accepted", /accepted/i],
     ["invite_declined", /declined/i],
-    ["acceptance_awaiting_confirmation", /confirm/i],
+    ["acceptance_awaiting_confirmation", /accepted/i],
     ["acceptance_confirmed", /confirmed|joined|now a guardian/i],
-    ["acceptance_rejected", /not confirmed|wasn.t confirmed|rejected/i],
+    ["acceptance_rejected", /closed/i],
     ["guardian_removed", /removed/i],
     ["guardian_left", /left/i],
     ["managing_handed_off", /managing/i],
@@ -67,22 +79,14 @@ describe("[US2-5] [FR-024] invite_declined names who declined", () => {
   });
 });
 
-describe("[FR-031] [T078] a push-opened confirm notice goes to the confirm screen", () => {
-  it("replaces itself with the child profile and the confirm screen above it (Back lands on the child)", async () => {
+describe("[025] an old 'accepted, waiting' notice has no confirm screen to go to", () => {
+  it("opened from a push it stays on the notice (the child is one button away)", async () => {
     const r = await open(awaitingConfirmationNotice(), {
       params: { noticeId: ID.notice2, from: "push" },
     });
-    expect(r.router.hrefs()).toEqual([
-      `/(tabs)/kids/${ID.c1}`,
-      `/(tabs)/kids/${ID.c1}/confirm/${ID.invite1}`,
-    ]);
-    expect(r.router.calls.find((c) => c.method === "replace")?.href).toBe(`/(tabs)/kids/${ID.c1}`);
-  });
-
-  it("opened from the Activity list (no from=push) it stays on the notice with its button", async () => {
-    const r = await open(awaitingConfirmationNotice());
     expect(r.router.hrefs()).toEqual([]);
-    expect(r.queryByTestId("notice-open-confirm")).not.toBeNull();
+    expect(r.queryByTestId("notice-open-confirm")).toBeNull();
+    expect(r.queryByTestId("notice-open-child")).not.toBeNull();
   });
 
   it("a push notice with a child target does not redirect", async () => {
@@ -120,10 +124,10 @@ describe("target actions", () => {
     expect(r.router.lastHref()).toMatch(new RegExp(`/kids/${ID.c1}$`));
   });
 
-  it("an acceptance waiting for you: a button to open the confirm screen", async () => {
+  it("an old 'accepted, waiting' notice: a button to open the child", async () => {
     const r = await open(awaitingConfirmationNotice());
-    await press(r, "notice-open-confirm");
-    expect(r.router.lastHref()).toMatch(new RegExp(`/kids/${ID.c1}/confirm/${ID.invite1}$`));
+    await press(r, "notice-open-child");
+    expect(r.router.lastHref()).toMatch(new RegExp(`/kids/${ID.c1}$`));
   });
 });
 
@@ -219,7 +223,7 @@ describe("[FR-025] staff notices", () => {
   it("an invite that wasn't confirmed has no Open button either", async () => {
     const r = await open(staff("staff_invite_rejected", { type: "none" }));
     expect(JSON.stringify(r.byTestId("notice-sentence").children)).toContain(
-      "Your coach invite for Boerne Youth Chargers wasn't confirmed.",
+      "Your coach invite for Boerne Youth Chargers was closed. Ask an admin for a new invite.",
     );
     expect(r.queryByTestId("notice-open-team")).toBeNull();
   });

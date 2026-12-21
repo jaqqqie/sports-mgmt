@@ -8,7 +8,7 @@ const useStyles = makeStyles((t) => ({ list: { gap: t.space.sm } }));
 
 export type AdminsCardNav = {
   openAdmin: (row: AdminRow) => void;
-  /** A pending invite opens its action sheet; an accepted one opens the confirm screen. */
+  /** An invite opens its action sheet. */
   openInvite: (invite: AdminInviteRow) => void;
   /** Absent when the org offers no admin role to invite (the button is then hidden). */
   invite?: (() => void) | undefined;
@@ -30,15 +30,9 @@ function adminSubtitle(a: AdminRow): string {
 const INVITE_PENDING_WORDS = "Invited, pending";
 const INVITE_PENDING_STATUS = "Invite pending";
 
-const isAwaiting = (invite: AdminInviteRow): boolean => invite.status === "awaiting_confirmation";
-
-/** What the row says under the name: an accepted invite says what to do; a pending one says it in a status label instead. */
-const inviteSubtitle = (invite: AdminInviteRow): string | undefined =>
-  isAwaiting(invite) ? "Accepted, tap to confirm" : undefined;
-
-/** The spoken label, as it always was: the name, then "Accepted, tap to confirm" or "Invited, pending". */
+/** The spoken label: the name, then "Invited, pending". */
 const inviteLabel = (invite: AdminInviteRow): string =>
-  `${invite.inviteeName}, ${inviteSubtitle(invite) ?? INVITE_PENDING_WORDS}`;
+  `${invite.inviteeName}, ${INVITE_PENDING_WORDS}`;
 
 /** The Admins card of org page 5A: admins, the invites still open, and the invite button with its limit. */
 export function AdminsCard({
@@ -83,10 +77,7 @@ export function AdminsCard({
             testID="org-invite-row"
             title={i.inviteeName}
             accessibilityLabel={inviteLabel(i)}
-            subtitle={inviteSubtitle(i)}
-            {...(isAwaiting(i)
-              ? null
-              : { status: { tone: "warning", text: INVITE_PENDING_STATUS } })}
+            status={{ tone: "warning", text: INVITE_PENDING_STATUS }}
             leading={<Avatar initials={initialsOf(i.inviteeName)} label={i.inviteeName} />}
             onPress={() => go.openInvite(i)}
           />

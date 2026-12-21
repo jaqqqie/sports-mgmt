@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US1-1..7, SC-001] an admin invites a registrar from the Staff page, the invitee accepts and gets no admin-updates ask, the admin confirms, and the registrar sets up the second step and sees the club's seasons"
 tags: [staff]
 ---
+# 025: edited without a simulator run; see release blocker 39
 # Covers: [US1-1..3] Invite staff step 1 offers Registrar (with its description) and step 2 is titled "Invite a registrar" (name, email; no season or team); Create invite link opens the share sheet (dragged down, as 001), Done
 #   returns to the Staff page and the Registrars card shows "Jordan Ellis · invite pending"; [US1-4] the invitee opens the link and sees "Registrar: <description>" and "This role needs a second sign-in step. After an admin confirms you, you'll set it
 #   up on this phone.", accepts, answers the alerts ask ("Want a heads-up when an admin confirms you?") with Not now and waits ("You're not a registrar yet"); [US1-5] the admin confirms from Activity and the Registrars card shows
@@ -43,12 +44,6 @@ tags: [staff]
 - inputText: Jordan Ellis
 - runFlow:
     file: _lib/dismiss-keyboard.yaml
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: admin-invite-kind-email
-- tapOn:
-    id: admin-invite-kind-email
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -131,26 +126,19 @@ tags: [staff]
     id: admin-accept-button
 - extendedWaitUntil:
     visible:
-      id: "invite-notifications-heading|admin-accept-waiting"
+      id: "invite-notifications-heading|tab-manage"
     timeout: 20000
 - runFlow:
     when:
       visible:
         id: invite-notifications-heading
     commands:
-      - assertVisible: "Want a heads-up when an admin confirms you\\?"
       - tapOn:
           id: invite-notifications-not-now
+# 025: no waiting screen; she is a registrar as soon as she accepts and lands in Manage, where the second step is set up
 - extendedWaitUntil:
     visible:
-      id: admin-accept-waiting
-    timeout: 15000
-# the waiting screen covers the tabs: Done returns to them
-- tapOn:
-    id: admin-accept-close
-- extendedWaitUntil:
-    visible:
-      id: tab-home
+      id: tab-manage
     timeout: 15000
 - runFlow:
     file: _lib/sign-out.yaml
@@ -163,30 +151,14 @@ tags: [staff]
     visible:
       id: home-title
     timeout: 15000
-# the new session has not passed the second step: opening the notice shows the check first, then the confirmation
+# 025: no confirm step; Hal's new session asks for the second step first, then the org page
 - tapOn:
-    id: tab-home
-- tapOn:
-    id: home-bell
-- extendedWaitUntil:
-    visible:
-      id: "notice-row-.*"
-    timeout: 15000
-# Hal has several notices (he joined as co-admin, set up his second step): open the one that asks him to confirm, not whichever row comes first
-- tapOn:
-    id: "notice-row-.*"
-    text: ".*Confirm that it.s the person who was invited.*"
+    id: tab-manage
 - runFlow:
     file: _lib/mfa-check.yaml
     env:
       METHOD: passkey
       TOTP_URL: ${TOTP_URL}
-- extendedWaitUntil:
-    visible:
-      id: admin-confirm-sentence
-    timeout: 15000
-- tapOn:
-    id: admin-confirm-button
 - extendedWaitUntil:
     visible:
       id: org-name-heading

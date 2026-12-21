@@ -50,9 +50,8 @@ interface InviteRow {
   id: string;
   invitee_name: string;
   relationship: OpenInviteView["relationship"];
-  effective_status: "pending" | "awaiting_confirmation";
+  effective_status: "pending";
   expires_at: Date;
-  acceptance_expires_at: Date | null;
 }
 
 /**
@@ -74,9 +73,9 @@ export async function getChildDetail(tx: Tx, childId: string): Promise<ChildDeta
      where g.child_id = ${childId}::uuid
      order by g.started_at, g.id`;
   const inviteRows = await tx<InviteRow[]>`
-    select i.id, i.invitee_name, i.relationship, i.effective_status, i.expires_at, i.acceptance_expires_at
+    select i.id, i.invitee_name, i.relationship, i.effective_status, i.expires_at
       from app.guardian_invite_v i
-     where i.child_id = ${childId}::uuid and i.effective_status in ('pending', 'awaiting_confirmation')
+     where i.child_id = ${childId}::uuid and i.effective_status = 'pending'
      order by i.created_at, i.id`;
 
   const guardians: GuardianView[] = guardianRows.map((g) => ({
@@ -93,10 +92,7 @@ export async function getChildDetail(tx: Tx, childId: string): Promise<ChildDeta
     inviteeName: i.invitee_name,
     relationship: i.relationship,
     status: i.effective_status,
-    expiresAt: (i.effective_status === "awaiting_confirmation"
-      ? (i.acceptance_expires_at ?? i.expires_at)
-      : i.expires_at
-    ).toISOString(),
+    expiresAt: i.expires_at.toISOString(),
   }));
 
   const me = guardians.find((g) => g.isMe);

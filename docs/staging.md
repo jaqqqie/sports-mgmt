@@ -87,7 +87,7 @@ scripts/staging/db-setup.sh
 
 The script applies every migration (`supabase db push`, it asks you to confirm), then sets the two role passwords and lets the database owner act as `sm_operator` (the seed needs that; undo with `revoke sm_operator from postgres`). It is safe to run again. Nothing is printed except what it did.
 
-Things the migrations assume that I could not test against a hosted project: `drop extension if exists pg_graphql` (migration 01) may be refused to the `postgres` role (if so, turn the extension off in Database, Extensions, and run the script again); foreign keys and functions reading `auth.users` (should work for `postgres`). If a migration fails, send the first error line.
+Things the migrations assume that I could not test against a hosted project: `drop extension if exists pg_graphql` (migration 01) may be refused to the `postgres` role (if so, turn the extension off in Database, Extensions, and run the script again); foreign keys and functions reading `auth.users` (should work for `postgres`), and migration 81, a trigger on `auth.users` (025: it empties a password set before the address was proven; check it exists after the push: `select tgname from pg_trigger where tgrelid = 'auth.users'::regclass`). If a migration fails, send the first error line.
 
 ## 3. Supabase dashboard settings
 
@@ -108,7 +108,7 @@ Things the migrations assume that I could not test against a hosted project: `dr
    node scripts/staging/check-auth-email.mjs
    ```
 
-   It reads the project's settings once, compares "Confirm email", both email subjects and bodies, the code length and the code life with this repo, and prints `ok` or `DIFFERENT` for each. It changes nothing. The token is a personal access token from supabase.com/dashboard/account/tokens; it can change every project on the account, so paste it as shown (that keeps it out of the shell history) and delete it in the dashboard when the check is done. Go on only when it ends with "all sign-in email settings match". "could not check" is not a pass.
+   It reads the project's settings once, compares "Confirm email", both email subjects and bodies, the code length and the code life with this repo, and prints `ok` or `DIFFERENT` for each; it also fails if another way to sign in is on (any provider but email, phone, anonymous, SAML or manual linking), because an invite is tied to a code-proven email. It changes nothing. The token is a personal access token from supabase.com/dashboard/account/tokens; it can change every project on the account, so paste it as shown (that keeps it out of the shell history) and delete it in the dashboard when the check is done. Go on only when it ends with "all sign-in email settings match". "could not check" is not a pass.
 
 Another read-only look: `pnpm exec supabase config diff`. It does not compare the email bodies, so it cannot replace step 8. Do **not** run `supabase config push`: it would copy the local development settings (localhost site URL, WebAuthn) onto the hosted project.
 

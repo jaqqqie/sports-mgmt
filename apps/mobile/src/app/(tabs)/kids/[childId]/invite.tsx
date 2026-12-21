@@ -1,10 +1,5 @@
 import type { CreateInviteRequest } from "@sm/contracts";
-import {
-  normalizePhone,
-  type Relationship,
-  relationshipLabel,
-  relationshipOptions,
-} from "@sm/domain";
+import { type Relationship, relationshipLabel, relationshipOptions } from "@sm/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { Stack, useRouter } from "expo-router";
@@ -18,9 +13,9 @@ import { ActionError, AlertText, LoadError } from "@/features/common/errors";
 import { formatWhen } from "@/features/common/format";
 import { useStringParam } from "@/features/common/params";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
+import { parseContact } from "@/features/staff/inviteContact";
 import { Button, Heading, RadioGroup, RadioOption, Screen, Text, TextField } from "@/ui";
 
-type Kind = "email" | "phone";
 type Errors = {
   name?: string | undefined;
   relationship?: string | undefined;
@@ -34,16 +29,12 @@ type Active = {
   relationship: Relationship;
   expiresAt: string;
   url: string | null;
+  /** The address the invite is for: known right after create (typed here), and from the child's open invite. */
+  email: string | null;
 };
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Choice<V extends string> = { value: V; label: string; testID: string };
 
-const KIND_CHOICES = [
-  { value: "email", label: "Email", testID: "invite-contact-email" },
-  { value: "phone", label: "Phone number", testID: "invite-contact-phone" },
-] as const;
 const RELATIONSHIP_CHOICES = relationshipOptions().map((o) => ({
   ...o,
   testID: `relationship-${o.value}`,
@@ -106,7 +97,6 @@ export default function InviteScreen() {
 
   const [name, setName] = useState("");
   const [relationship, setRelationship] = useState<Relationship | null>(null);
-  const [kind, setKind] = useState<Kind>("email");
   const [contact, setContact] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [created, setCreated] = useState<Active | null>(null);
@@ -125,6 +115,7 @@ export default function InviteScreen() {
           relationship: open.relationship,
           expiresAt: reshared?.expiresAt ?? open.expiresAt,
           url: reshared?.url ?? null,
+          email: null,
         }
       : null;
 
@@ -145,6 +136,7 @@ export default function InviteScreen() {
         relationship: body.relationship,
         expiresAt: res.invite.expiresAt,
         url: res.inviteUrl,
+        email: body.contact.value,
       });
       setCopied(false);
       refreshChild();
@@ -174,18 +166,11 @@ export default function InviteScreen() {
     if (name.trim() === "") found.name = "Enter their name.";
     if (relationship === null) found.relationship = "Choose how they are related to the child.";
     const value = contact.trim();
-    let body: CreateInviteRequest["contact"] | null = null;
-    if (kind === "email") {
-      if (EMAIL.test(value)) body = { kind: "email", value };
-      else found.contact = "Enter a valid email address.";
-    } else {
-      const phone = normalizePhone(value);
-      if (phone.ok) body = { kind: "phone", value: phone.e164 };
-      else found.contact = "Enter a valid phone number.";
-    }
+    const parsed = parseContact(value);
+    if (!parsed.ok) found.contact = parsed.message;
     setErrors(found);
-    if (relationship === null || body === null || Object.keys(found).length > 0) return;
-    create.mutate({ inviteeName: name.trim(), relationship, contact: body });
+    if (relationship === null || !parsed.ok || Object.keys(found).length > 0) return;
+    create.mutate({ inviteeName: name.trim(), relationship, contact: parsed.contact });
   };
 
   const copy = async () => {
@@ -207,7 +192,7 @@ export default function InviteScreen() {
               {created && !manage ? "Invite ready to share" : `Invite for ${active.inviteeName}`}
             </Heading>
             <Text testID="invite-sent">
-              {`${active.inviteeName} (${relationshipLabel(active.relationship).toLowerCase()}) has been invited. The link works until ${formatWhen(active.expiresAt)}.`}
+              {`${active.inviteeName} (${relationshipLabel(active.relationship).toLowerCase()}) has been invited. The link works until ${formatWhen(active.expiresAt)}. Only someone who signs in with ${active.email ?? "that email address"} can accept it.`}
             </Text>
             {active.url === null ? (
               <Text tone="muted">
@@ -281,10 +266,7 @@ export default function InviteScreen() {
     <Screen scroll keyboardPersistTaps>
       <Stack.Screen options={{ title: "Invite a guardian" }} />
       <Heading>Invite a guardian</Heading>
-      <Text tone="muted">
-        Send the invite link yourself from your own phone. They sign in with their own email, and
-        you confirm who accepted.
-      </Text>
+      <Text tone="muted">Send the invite link yourself, from your own phone.</Text>
       <TextField
         ref={nameRef}
         testID="invite-name"
@@ -312,30 +294,21 @@ export default function InviteScreen() {
       {errors.relationship ? (
         <AlertText message={errors.relationship} testID="invite-relationship-error" />
       ) : null}
-      <ChoiceGroup
-        label="The invite is for their"
-        choices={KIND_CHOICES}
-        value={kind}
-        onChange={(v) => {
-          setKind(v);
-          setErrors((e) => ({ ...e, contact: undefined }));
-        }}
-      />
       <TextField
         testID="invite-contact"
-        label={kind === "email" ? "Their email" : "Their phone number"}
-        hint="Only you will see this, when you confirm who accepted."
+        label="Their email address"
+        hint="Only someone who signs in with this email address can accept the invite."
         value={contact}
         onChangeText={(t) => {
           setContact(t);
           setErrors((e) => ({ ...e, contact: undefined }));
         }}
         error={errors.contact}
-        keyboardType={kind === "email" ? "email-address" : "phone-pad"}
+        keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
-        autoComplete="off"
-        textContentType="none"
+        autoComplete="email"
+        textContentType="emailAddress"
         returnKeyType="done"
         onSubmitEditing={submit}
       />

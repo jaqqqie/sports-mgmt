@@ -4,7 +4,7 @@
  * FR-027 (row "Invite a co-admin": focus the name field; Back asks to discard when something is typed),
  * in-app Copy link as 001 (e2e cannot use the share sheet).
  * 006: the form sends a client id with every attempt (FR-022) and the `roleKey` step 1 passed; a replay is reshared.
- * Ids: admin-invite-name (focus), admin-invite-kind-email, admin-invite-kind-phone, admin-invite-contact,
+ * Ids: admin-invite-name (focus), admin-invite-contact (email only, 025),
  * admin-invite-submit, admin-invite-copy-link, admin-invite-error, admin-invite-done.
  */
 import { describe, expect, it } from "@jest/globals";
@@ -24,7 +24,6 @@ const open = (a = api(), extra: Record<string, unknown> = {}) =>
 
 const sendInvite = async (r: Awaited<ReturnType<typeof open>>) => {
   await fill(r, "admin-invite-name", "Dee Park");
-  await press(r, "admin-invite-kind-email");
   await fill(r, "admin-invite-contact", "dee.invited@example.test");
   await press(r, "admin-invite-submit");
 };
@@ -91,16 +90,16 @@ describe("[US2-1] creating and sharing", () => {
     expect(device.share.calls.length).toBe(1);
   });
 
-  it("a phone number is sent in E.164", async () => {
+  it("[025 FR-005] there is no phone choice; a phone number is refused and nothing is sent", async () => {
     const a = api();
     const r = await open(a);
+    expect(r.queryByTestId("admin-invite-kind-phone")).toBeNull();
+    expect(r.queryByTestId("admin-invite-kind-email")).toBeNull();
     await fill(r, "admin-invite-name", "Dee Park");
-    await press(r, "admin-invite-kind-phone");
     await fill(r, "admin-invite-contact", "(415) 555-2671");
     await press(r, "admin-invite-submit");
-    expect(a.callsTo("POST", `/v1/admin/orgs/${AID.org1}/invites`)[0]?.body).toMatchObject({
-      contact: { kind: "phone", value: "+14155552671" },
-    });
+    expect(a.callsTo("POST", `/v1/admin/orgs/${AID.org1}/invites`)).toEqual([]);
+    expect(allText(r)).toContain("Enter a valid email address.");
   });
 
   it("afterwards the link can be copied, and Done goes back to the org page", async () => {
@@ -191,8 +190,9 @@ describe("[006 fix 2] the wording follows the role (label, isAdmin, needsMfa)", 
     expect(allText(r)).toContain("Invite a co-admin");
     await sendInvite(r);
     expect(allText(r)).toContain(
-      "They’ll set up a second sign-in step after an admin confirms who they are.",
+      "Only someone who signs in with that email address can accept it. They’ll set up a second sign-in step after they accept.",
     );
+    expect(allText(r)).not.toMatch(/confirm/i);
   });
 
   it("another org-scoped role is 'Invite a <label>' and promises no second step it doesn't need", async () => {
@@ -221,15 +221,14 @@ describe("[006 fix 3] reached from Invite staff, step 1 (origin=staff)", () => {
   it("Back asks nothing and keeps what was typed; opening again restores it", async () => {
     const r = await fromStep1();
     await fill(r, "admin-invite-name", "Dee Park");
-    await press(r, "admin-invite-kind-phone");
-    await fill(r, "admin-invite-contact", "(210) 555-0142");
+    await fill(r, "admin-invite-contact", "ashley.moore@example.test");
     await r.nav.requestBack();
     expect(r.queryByTestId("discard-dialog")).toBeNull();
     expect(r.nav.left).toBe(true);
     await r.view.unmount();
     const again = await fromStep1();
     expect(again.byTestId("admin-invite-name").props.value).toBe("Dee Park");
-    expect(again.byTestId("admin-invite-contact").props.value).toBe("(210) 555-0142");
+    expect(again.byTestId("admin-invite-contact").props.value).toBe("ashley.moore@example.test");
   });
 
   it("Cancel with nothing typed leaves at once; typed, it asks 'Discard this invite?'", async () => {

@@ -192,7 +192,7 @@ describe("[US1, SC-001] from `league:invite-admin` to the league page", () => {
     expect(JSON.stringify(w.logs)).not.toContain(token);
   });
 
-  it("a phone contact works with the https link form", async () => {
+  it("the https link form is printed when LINKS_FORM=https", async () => {
     const lw = await leagueWorld(w);
     const r = await cli(
       [
@@ -200,9 +200,9 @@ describe("[US1, SC-001] from `league:invite-admin` to the league page", () => {
         "--league",
         lw.hc.id,
         "--name",
-        "Phone Person",
-        "--phone",
-        "+14155550142",
+        "Mail Person",
+        "--email",
+        "mail.person@example.test",
       ],
       { LINKS_FORM: "https" },
     );
@@ -212,7 +212,7 @@ describe("[US1, SC-001] from `league:invite-admin` to the league page", () => {
       "select contact_kind::text as k, contact_value as v from app.league_invite_contact where league_id = $1",
       [lw.hc.id],
     );
-    expect(row).toEqual([{ k: "phone", v: "+14155550142" }]);
+    expect(row).toEqual([{ k: "email", v: "mail.person@example.test" }]);
     expect(r.out + r.err).not.toContain("+14155550142");
   });
 
@@ -786,20 +786,21 @@ describe("league:invite-admin refusals [US3-AS2, US3-AS3, FR-002]", () => {
     expect(orgId.err.trim()).toBe("Not found.");
   });
 
-  it("exactly one contact: neither or both is refused with the shared wording, writing nothing", async () => {
+  it("an email is required: no --email is refused with the shared wording, writing nothing; --phone is not an option (025)", async () => {
     const lw = await leagueWorld(w);
-    for (const contact of [[], ["--email", "a@example.test", "--phone", "+14155550142"]]) {
-      const r = await cli([
-        "league:invite-admin",
-        "--league",
-        lw.hc.id,
-        "--name",
-        "X Y",
-        ...contact,
-      ]);
-      expect(r.code).toBe(1);
-      expect(r.err.trim()).toBe("Give exactly one contact: --email or --phone.");
-    }
+    const none = await cli(["league:invite-admin", "--league", lw.hc.id, "--name", "X Y"]);
+    expect(none.code).toBe(1);
+    expect(none.err.trim()).toBe("Give --email: invites are for an email address.");
+    const phone = await cli([
+      "league:invite-admin",
+      "--league",
+      lw.hc.id,
+      "--name",
+      "X Y",
+      "--phone",
+      "+14155550142",
+    ]);
+    expect(phone.code).not.toBe(0);
     expect(await invites(lw.hc.id)).toBe(0);
   });
 

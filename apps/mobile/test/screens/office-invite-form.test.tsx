@@ -1,7 +1,6 @@
 /**
  * T013 [US1-2, FR-006] Invite staff, step 2 for an org-wide role: 002's invite form (`@/app/(tabs)/admin/[orgId]/invite`, params `{ orgId, roleKey }`),
- * titled from the role's label, "Invite a registrar" / "Invite a treasurer" (`Invite ${withArticle(lower(label))}`). It asks for a name and a phone number
- * or email only (no team, no position) and sends the chosen role key. Role words are data: a role the platform defines later gets its own title.
+ * titled from the role's label, "Invite a registrar" / "Invite a treasurer" (`Invite ${withArticle(lower(label))}`). It asks for a name and an email address only (no team, no position) and sends the chosen role key. Role words are data: a role the platform defines later gets its own title.
  */
 import { describe, expect, it } from "@jest/globals";
 import Invite from "@/app/(tabs)/admin/[orgId]/invite";
@@ -43,7 +42,7 @@ describe("[US1-2] the form's title comes from the role's label", () => {
     expect(allText(r)).toContain("Invite an usher");
   });
 
-  it("asks only for the name and a phone number or email: no team, no position", async () => {
+  it("asks only for the name and an email address: no team, no position", async () => {
     const r = await open("registrar");
     expect(r.queryByTestId("admin-invite-name")).not.toBeNull();
     expect(r.queryByTestId("admin-invite-contact")).not.toBeNull();
@@ -58,8 +57,7 @@ describe("[US1-3] Create invite link sends the role and shares the link", () => 
   it("POST …/invites with the registrar role key, no team and no position", async () => {
     const r = await open("registrar");
     await fill(r, "admin-invite-name", "Jordan Ellis");
-    await press(r, "admin-invite-kind-phone");
-    await fill(r, "admin-invite-contact", "(415) 555-2671");
+    await fill(r, "admin-invite-contact", "dee.park@example.test");
     await press(r, "admin-invite-submit");
     const body = r.api.callsTo("POST", `/v1/admin/orgs/${ORG1}/invites`)[0]?.body as Record<
       string,
@@ -67,7 +65,7 @@ describe("[US1-3] Create invite link sends the role and shares the link", () => 
     >;
     expect(body).toMatchObject({
       inviteeName: "Jordan Ellis",
-      contact: { kind: "phone", value: "+14155552671" },
+      contact: { kind: "email", value: "dee.park@example.test" },
       roleKey: "registrar",
     });
     expect(body).not.toHaveProperty("teamId");

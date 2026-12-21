@@ -337,7 +337,7 @@ export async function orgActivityRaw(admin: Actor, orgId: string) {
 
 // --- people -------------------------------------------------------------------------------------------------------------------------
 
-/** A signed-in adult who becomes a coach of `teamName` (invite, accept, confirm), with a real name; `coachUser` from `_util.ts` with the team looked up. */
+/** A signed-in adult who becomes a coach of `teamName` (invite, accept), with a real name; `coachUser` from `_util.ts` with the team looked up. */
 export async function coachOf(
   w: World,
   rw: RosterWorld,

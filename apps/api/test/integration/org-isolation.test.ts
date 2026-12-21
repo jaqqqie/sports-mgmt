@@ -1,7 +1,7 @@
 // areas: admin, staff
 /**
  * SC-004 / FR-023 / US2-8 over HTTP: three orgs in two leagues (O1 and O2 share a league), an adult who is both an admin
- * and a guardian, a removed admin who still has a fresh check, pending and awaiting invitees. No persona reads or
+ * and a guardian, a removed admin who still has a fresh check, and two pending invitees. No persona reads or
  * changes anything of an org they are not an active, MFA-checked admin of, and a foreign id looks exactly like an
  * unknown id. Tests-first: routes/admin*.ts and the 002 migrations do not exist yet.
  */
@@ -52,7 +52,6 @@ interface OrgFixture {
   /** a membership of another admin in this org */
   membershipId: string;
   pendingInviteId: string;
-  awaitingInviteId: string;
   /** 004: this org's season and its one division */
   seasonId: string;
   seasonName: string;
@@ -97,7 +96,6 @@ async function openInvites(admin: Actor, orgId: string, tag: string) {
   const awaitingPerson = await w.signIn(`iso-await-${tag}`);
   const pending = await inviteCoAdmin(admin, orgId, pendingPerson, "Pending Person");
   const awaiting = await inviteCoAdmin(admin, orgId, awaitingPerson, "Awaiting Person");
-  await awaitingPerson.post("/v1/admin-invites/accept", { token: awaiting.token });
   return { pending, awaiting, pendingPerson, awaitingPerson };
 }
 
@@ -167,7 +165,6 @@ beforeAll(async () => {
       leagueName: o1.leagueName,
       membershipId: await membershipIdOf(hal, o1.orgId, ida),
       pendingInviteId: i1.pending.inviteId,
-      awaitingInviteId: i1.awaiting.inviteId,
       ...s1,
       ...staffPlaceholders(),
     },
@@ -177,7 +174,6 @@ beforeAll(async () => {
       leagueName: o2.leagueName,
       membershipId: await membershipIdOf(dana, o2.orgId, dana),
       pendingInviteId: i2.pending.inviteId,
-      awaitingInviteId: i2.awaiting.inviteId,
       ...s2,
       ...staffPlaceholders(),
     },
@@ -187,7 +183,6 @@ beforeAll(async () => {
       leagueName: o3.leagueName,
       membershipId: await membershipIdOf(ida, o3.orgId, ida),
       pendingInviteId: i3.pending.inviteId,
-      awaitingInviteId: i3.awaiting.inviteId,
       ...s3,
       ...staffPlaceholders(),
     },
@@ -235,17 +230,6 @@ const ROUTES: Route[] = [
     method: "POST",
     path: (o) => `/v1/admin/invites/${o.pendingInviteId}/revoke`,
   },
-  {
-    name: "acceptance",
-    method: "GET",
-    path: (o) => `/v1/admin/invites/${o.awaitingInviteId}/acceptance`,
-  },
-  {
-    name: "confirm",
-    method: "POST",
-    path: (o) => `/v1/admin/invites/${o.awaitingInviteId}/confirm`,
-  },
-  { name: "reject", method: "POST", path: (o) => `/v1/admin/invites/${o.awaitingInviteId}/reject` },
 ];
 // 004 (FR-011, SC-003): the 11 season routes, with valid bodies so only isolation can refuse them
 const SEASON_ROUTES: Route[] = [
@@ -406,7 +390,6 @@ const UNKNOWN: OrgFixture = {
   leagueName: "",
   membershipId: "00000000-0000-4000-8000-0000000000a2",
   pendingInviteId: "00000000-0000-4000-8000-0000000000a3",
-  awaitingInviteId: "00000000-0000-4000-8000-0000000000a4",
   seasonId: "00000000-0000-4000-8000-0000000000a5",
   seasonName: "",
   divisionId: "00000000-0000-4000-8000-0000000000a6",
@@ -432,7 +415,7 @@ describe("[SC-004, FR-023, US2-8] nobody touches an org they are not an active, 
     ["jon (O2, no second step yet)", f.jon, [f.o1, f.o3]],
     ["kim (removed from O1, still has a fresh check)", f.kim, [f.o1, f.o2, f.o3]],
     ["lee (holds a pending invite for O1)", f.lee, [f.o1, f.o2, f.o3]],
-    ["mia (accepted, awaiting confirmation for O1)", f.mia, [f.o1, f.o2, f.o3]],
+    ["mia (holds a second pending invite for O1)", f.mia, [f.o1, f.o2, f.o3]],
     ["olga (outsider)", f.olga, [f.o1, f.o2, f.o3]],
   ];
 
@@ -844,7 +827,7 @@ describe("[SC-004, FR-007, FR-009, US3-5] a coach touches no org route, in any o
         });
       }
     }
-    expect(n).toBeGreaterThan(200);
+    expect(n).toBeGreaterThan(180);
     expect(await rows()).toBe(before);
   }, 120_000);
 

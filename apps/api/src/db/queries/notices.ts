@@ -15,9 +15,7 @@ interface Row {
   admin_invite_id: string | null;
   params: NoticeItem["params"];
   has_child_access: boolean;
-  confirmable: boolean;
   is_org_admin: boolean;
-  admin_confirmable: boolean;
   team_id: string | null;
   in_my_team: boolean;
   my_teams_count: number;
@@ -107,14 +105,6 @@ function toItem(r: Row): NoticeItem {
   // The schedule branch is next: a staff schedule notice carries organization_id (would read as admin_org).
   else if (SCHEDULE_KINDS.has(r.kind)) target = scheduleTarget(r);
   else if (STAFF_KINDS.has(r.kind)) target = staffTarget(r);
-  else if (r.confirmable && r.invite_id)
-    target = { type: "confirm_acceptance", inviteId: r.invite_id };
-  else if (r.admin_confirmable && r.organization_id && r.admin_invite_id)
-    target = {
-      type: "confirm_admin_acceptance",
-      organizationId: r.organization_id,
-      inviteId: r.admin_invite_id,
-    };
   else if (r.is_org_admin && r.organization_id)
     target = { type: "admin_org", organizationId: r.organization_id };
   else if (r.has_child_access && r.child_id) target = { type: "child", childId: r.child_id };
@@ -140,18 +130,8 @@ const columns = (tx: Tx) => tx`
   to_char(n.created_at at time zone 'utc', ${MICROS_FORMAT}::text) as created_micros,
   n.read_at, n.child_id, n.invite_id, n.organization_id, n.admin_invite_id, n.params,
   (n.child_id is not null and n.child_id in (select authz.my_active_child_ids())) as has_child_access,
-  coalesce(n.kind = 'acceptance_awaiting_confirmation' and n.invite_id is not null
-     and n.child_id in (select authz.my_managed_child_ids())
-     and exists (select 1 from app.guardian_invite_v i
-                  where i.id = n.invite_id and i.effective_status = 'awaiting_confirmation'), false) as confirmable,
   -- Admin targets (contracts/api.md Notices): still an active admin, no MFA needed to compute it.
   coalesce(n.organization_id in (select authz.my_admin_area_org_ids()), false) as is_org_admin,
-  -- app.admin_invite_awaiting_for_me needs no MFA: true only for an active admin of the invite's org while it awaits.
-  coalesce(n.kind = 'admin_acceptance_awaiting_confirmation' and n.audience = 'admin'
-     and n.admin_invite_id is not null
-     and n.organization_id in (select authz.my_org_ids_holding('staff.manage'::app.permission_key))
-     and app.admin_invite_awaiting_for_me(n.admin_invite_id),
-     false) as admin_confirmable,
   -- 006: the staff notice's team, and whether I may still open it (a team of mine now, ended or archived: no).
   n.team_id, n.urgent, n.team_event_id, n.chat_report_id,
   coalesce(n.organization_id in (select authz.my_org_ids_holding('chat_reports.manage'::app.permission_key)), false) as chat_report_holder,

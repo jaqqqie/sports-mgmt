@@ -22,7 +22,7 @@ export const STAFF_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.v3";
 /** Asked on the invite acceptance screen (D19). */
 export const STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.invite.v3";
 /** 007: asked on accepting an org-wide non-admin role (registrar, treasurer). */
-export const STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.invite_org.v1";
+export const STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION = "push.staff_notices.invite_org.v2";
 
 /** 011: the wording versions that cover schedule pushes; the same list as `app.notice_wordings`. */
 export const SCHEDULE_PUSH_WORDINGS = [

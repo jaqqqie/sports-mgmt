@@ -129,10 +129,8 @@ describe("[FR-019] the numbers behind the Admin and Teams tabs", () => {
     const inv = await inviteCoach(b.admin, b.org.orgId, b.team[T34N] as string, c.coach, {
       position: "head",
     });
-    expect((await me(c.coach)).teams).toEqual({ count: 1, memberOrgCount: 1 }); // not confirmed yet
-    await acceptAs(c.coach, inv.token);
-    expect((await me(c.coach)).teams).toEqual({ count: 1, memberOrgCount: 1 }); // accepted, still waiting
-    expect((await b.admin.post(`/v1/admin/invites/${inv.inviteId}/confirm`)).status).toBe(200);
+    expect((await me(c.coach)).teams).toEqual({ count: 1, memberOrgCount: 1 }); // not accepted yet
+    expect(await acceptAs(c.coach, inv.token)).toBe("staff"); // in at once (025)
     expect(await me(c.coach)).toEqual({
       admin: { orgCount: 0, leagueCount: 0, receivesUpdates: false },
       teams: { count: 2, memberOrgCount: 2 },

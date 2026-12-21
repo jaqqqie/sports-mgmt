@@ -43,7 +43,7 @@ Example staff:
 
 ### User Story 1 - Invite a coach to a team (Priority: P1)
 
-Dana opens 3rd–4th White from its division and taps **Add a coach**, then **Invite a new coach**. She enters Ashley Moore and her phone number, chooses Head coach, and shares the link by text. Ashley signs in, accepts, and Dana confirms that the person who accepted is Ashley. Ashley is now head coach of 3rd–4th White.
+Dana opens 3rd–4th White from its division and taps **Add a coach**, then **Invite a new coach**. She enters Ashley Moore and her email address, chooses Head coach, and shares the link by text. Ashley signs in with that email address and accepts. Ashley is now head coach of 3rd–4th White. *(Changed by 025 (2026-12-20): was: her phone number, and Dana confirmed that the person who accepted is Ashley.)*
 
 **Why this priority**: coaches are the first staff a club needs each season. Rosters, play counts, weigh-ins and messaging all hang off "who coaches this team".
 
@@ -63,7 +63,7 @@ Then check:
 1. **Given** the Staff page, **When** the admin taps **Invite staff**, **Then** step 1 asks "What will they do?" and lists each role an admin may invite, with its label and its plain-language description from the role's definition. In this slice that is Admin and Coach. Choosing Admin continues to 002's admin invite details unchanged.
 2. **Given** step 1 with Coach chosen, **When** the admin taps **Next**, **Then** step 2 shows:
    - the person's name;
-   - their phone number or email;
+   - their email address *(Changed by 025 (2026-12-20): the phone number option is removed)*;
    - a team, grouped by division, defaulting to the Staff page's season, with each team's current coaches or "No coach";
    - **As**: Head coach or Assistant;
    - **Create invite link**.
@@ -76,12 +76,12 @@ Then check:
    - "Coach: head coach of 3rd–4th White (Fall 2027)";
    - that no second sign-in step is needed.
 
-   They can accept or decline. Once accepted, it waits for an admin to confirm, as in 002 FR-016.
-7. **Given** an acceptance awaiting confirmation, **When** an admin confirms it, **Then**:
+   They can accept or decline. Accepting works only when they are signed in with the email address the invite is for, and it takes effect at once (see 7). *(Changed by 025 (2026-12-20): replaces: once accepted, it waits for an admin to confirm.)*
+7. **Given** a coach invite, **When** the invitee accepts it with the invited email address, **Then** *(Changed by 025 (2026-12-20): was: an acceptance awaiting confirmation that an admin confirms)*:
    - the person becomes an active coach of that org, assigned to the team in the invited position;
    - their phone gets the Teams tab on its next load;
    - one activity line reads "Ashley Moore joined as head coach of 3rd–4th White (Fall 2027)".
-8. **Given** the invite lifecycle (pending, revoke, Share again, decline, reject, expiry after 7 days), **Then** it behaves exactly as 002's admin invite does, with the same notices to admins.
+8. **Given** the invite lifecycle (pending, revoke, Share again, decline, expiry after 7 days; Changed by 025 (2026-12-20): no reject: nothing waits), **Then** it behaves exactly as 002's admin invite does, with the same notices to admins.
 
 ---
 
@@ -265,9 +265,9 @@ Changes from the boards:
 - **Archived season.** Its teams leave Teams. Admins still see coaches on the season's read-only team pages.
 - **Deleting a team** (005) is refused while it has any coach or pending coach invite: "Remove 3rd–4th Navy's coaches first, or archive it." This settles 005 FR-013's "delete rules will tighten".
 - **Team moved to another division** (005): its coaches move with it.
-- **Team archived or deleted while a coach invite to it is pending.** Deleting is refused (above). Archiving is allowed. Confirming that invite adds the person as a coach with no team, and the confirmation screen says "3rd–4th White was archived. Ashley Moore will join with no team."
+- **Team archived or deleted while a coach invite to it is pending.** Deleting is refused (above). Archiving is allowed. Accepting that invite adds the person as a coach with no team, and the accept screen says "3rd–4th White was archived. Ashley Moore will join with no team."
 - **Two admins race for one head coach slot.** One wins. The other gets 409 `edit_conflict` with who and when, and the sheet refreshes.
-- **Inviting someone already on staff.** As in 002, the phone or email isn't matched against anyone, because the invite is bound to whoever accepts it. If an existing coach accepts, confirming adds the assignment to their existing coach membership instead of creating a second one. If they already coach that team, the invite closes as 002's does for an existing admin ("already on this team"), with an activity line.
+- **Inviting someone already on staff.** As in 002, Changed by 025 (2026-12-20): the invite is for an email address, and only a person signed in with that address can accept it. If an existing coach accepts, accepting adds the assignment to their existing coach membership instead of creating a second one. If they already coach that team, the invite closes as 002's does for an existing admin ("already on this team"), with an activity line.
 - **An admin coaches.** Marcus has both roles. Removing him from staff ends only his coach role; his admin role is untouched. 002's Remove admin ends only the admin role.
 - **Retry after a lost connection.** Invites, assignments and position changes can be retried without duplicates (ADR 0014). A replay returns what was saved.
 - **Coach of two orgs.** Teams groups by org. Nothing crosses orgs.
@@ -301,7 +301,7 @@ Changes from the boards:
 - **FR-003**: Every access check MUST ask about a permission, never a role key. This covers rules in the database, checks in the service, and which tabs, cards and buttons the app shows. A new role with existing permissions MUST therefore need no change to any access rule or any app release.
 - **FR-004**: A role definition that holds a permission needing MFA MUST itself need MFA. A definition that breaks this is refused when saved. The roles with keys org admin and treasurer MUST need MFA whenever they exist (constitution). Both rules are pinned by automated tests.
 - **FR-005**: Only the operator MUST be able to add, change or retire role definitions. This is platform-wide, the same for every org, and audited with the operator as actor. Org admins can't define roles in this slice.
-- **FR-006**: Retiring a role MUST stop new grants and invites, keep existing holders' access until an admin removes them, keep its label in history, and let its pending invites be revoked but not accepted or confirmed. A role definition MUST NOT be deleted while anything refers to it.
+- **FR-006**: Retiring a role MUST stop new grants and invites, keep existing holders' access until an admin removes them, keep its label in history, and let its pending invites be revoked but not accepted. A role definition MUST NOT be deleted while anything refers to it.
 
 **Access narrowed to permissions (fixes 004 plan R7)**
 - **FR-007**: Every existing org-data read and write MUST require the specific permission it needs. A membership in some role MUST NOT by itself give any access to:
@@ -327,8 +327,8 @@ Changes from the boards:
 - **FR-012**: An org MUST have at most 100 staff memberships plus pending staff invites, admins excluded. 002's limit of 10 admins plus pending admin invites is unchanged.
 
 **Invites**
-- **FR-013**: Admins MUST invite staff through 002's invite flow, extended with a role and, for a team-scoped role, a team and position. The two-step layout (I2) offers only roles that are not retired and are invitable by admins. Link rules (unguessable, single use, 7 days), share sheet, revoke, Share again, decline, acceptance screen, admin confirmation, notices and audit are 002's, unchanged. The acceptance screen shows the role's label, the team and position, and whether the role needs a second sign-in step.
-- **FR-014**: Confirming a coach acceptance MUST, in one change, create or reuse the person's coach membership in the org and assign them to the invited team in the invited position. If the position is no longer free (a head was added meanwhile), the confirmation says so and offers to confirm them as an assistant or reject. If the team was archived, the confirmation says so and adds the person with no team.
+- **FR-013**: Admins MUST invite staff through 002's invite flow, extended with a role and, for a team-scoped role, a team and position. The two-step layout (I2) offers only roles that are not retired and are invitable by admins. Link rules (unguessable, single use, 7 days), share sheet, revoke, Share again, decline, acceptance screen, notices and audit are 002's, as amended by 025 (no admin confirmation; the invite is for an email address). The acceptance screen shows the role's label, the team and position, and whether the role needs a second sign-in step.
+- **FR-014**: Accepting a coach invite MUST, in one change, create or reuse the person's coach membership in the org and assign them to the invited team in the invited position. If the position is no longer free (a head was added meanwhile), they join as an assistant and the accept screen and notices say so, with no override. If the team was archived, they join with no team and are told. If the role was retired, accepting is refused. *(Changed by 025 (2026-12-20): decided at accept; was: the admin's confirmation offered to confirm as an assistant or reject.)*
 
 **Staff pages and the team page**
 - **FR-015**: The Staff page and the org page's Staff row MUST use one season, chosen in this order:
@@ -463,3 +463,4 @@ These were made in the review-fix round. Each can be undone until the PR merges.
 | Coaches' raw rows | A coach can read only their own assignment row; team rows come through the read functions only | FR-009 (security review) |
 | Self-confirm | An admin can't confirm their own acceptance of any staff invite | 002 FR-016 (security review) |
 | 002 invite, accept and confirm screens | Wording comes from the role (label, needs MFA, admin or not). Admin wording is unchanged. | FR-003; before, coaches were told they'd become admins (principal-engineer review) |
+| Invite acceptance (025, 2026-12-20) | Accepting grants the role at once; invites are for an email address and only that address can accept; FR-006, FR-013, FR-014, US1 and two edge cases amended; self-confirm no longer exists | Owner decision (TestFlight feedback), ADR 0025 |

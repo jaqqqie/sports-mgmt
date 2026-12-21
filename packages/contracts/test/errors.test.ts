@@ -9,8 +9,8 @@ import {
 } from "../src/errors.js";
 
 describe("errors", () => {
-  it("SM001..SM057 all mapped", () => {
-    expect(SM_CODES).toHaveLength(57);
+  it("SM001..SM059 all mapped", () => {
+    expect(SM_CODES).toHaveLength(59);
     for (const c of SM_CODES) expect(SM_MAPPING[c]).toBeDefined();
   });
   it("SM mapping statuses agree with public code statuses", () => {
@@ -36,7 +36,7 @@ describe("errors", () => {
     expect(HTTP_STATUS_BY_ERROR_CODE.mfa_invalid).toBe(422);
     expect(API_ERROR_CODES).not.toContain("recovery_code_invalid");
     expect(HTTP_STATUS_BY_ERROR_CODE.mfa_locked).toBe(429);
-    expect(API_ERROR_CODES).toHaveLength(58);
+    expect(API_ERROR_CODES).toHaveLength(60);
   });
   it("004 codes map to the contracts/api.md statuses", () => {
     expect(SM_MAPPING.SM022).toEqual({ name: "edit_conflict", code: "edit_conflict", status: 409 });
@@ -110,6 +110,21 @@ describe("errors", () => {
     expect(ApiErrorSchema.parse(e)).toEqual(e);
     expect(ApiErrorSchema.safeParse({ error: { ...e.error, teamCount: 0 } }).success).toBe(false);
   });
+  it("025: SM058 and SM059 map to invite_wrong_address (403) and invite_no_email (410)", () => {
+    expect(SM_MAPPING.SM058).toEqual({
+      name: "invite_wrong_address",
+      code: "invite_wrong_address",
+      status: 403,
+    });
+    expect(SM_MAPPING.SM059).toEqual({
+      name: "invite_no_email",
+      code: "invite_no_email",
+      status: 410,
+    });
+    expect(HTTP_STATUS_BY_ERROR_CODE.invite_wrong_address).toBe(403);
+    expect(HTTP_STATUS_BY_ERROR_CODE.invite_no_email).toBe(410);
+    expect(API_ERROR_CODES.slice(-2)).toEqual(["invite_wrong_address", "invite_no_email"]);
+  });
   it("isSmCode", () => {
     expect(isSmCode("SM007")).toBe(true);
     expect(isSmCode("SM016")).toBe(true);
@@ -118,8 +133,8 @@ describe("errors", () => {
     expect(isSmCode("SM030")).toBe(true);
     expect(isSmCode("SM031")).toBe(true);
     expect(isSmCode("SM038")).toBe(true);
-    expect(isSmCode("SM057")).toBe(true);
-    expect(isSmCode("SM058")).toBe(false);
+    expect(isSmCode("SM059")).toBe(true);
+    expect(isSmCode("SM060")).toBe(false);
     expect(isSmCode(7)).toBe(false);
   });
   it("error envelope round-trips", () => {

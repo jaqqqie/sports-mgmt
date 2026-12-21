@@ -1,15 +1,17 @@
 /**
  * T051 [US2] Accept invite: `@/app/invite/accept`, param `{ t: <token> }` (contracts/links.md internal
- * route `/invite/accept?t=`). US2-2, US2-3 (invitee side: "Waiting for confirmation"), US2-5 (decline),
+ * route `/invite/accept?t=`). US2-2, US2-3 (025: accepting grants access at once and opens the child's page), US2-5 (decline),
  * US2-6 (no longer valid), FR-016, FR-017 (inviter first name, child first name, relationship, nothing
  * more), edge "already a guardian" and own invite, FR-031 (row "Accept invite": focus the invitation
  * sentence `accept-sentence`; Back/close and decline go to Kids).
- * Test ids: accept-sentence, accept-submit, accept-decline, accept-close, accept-waiting, accept-invalid,
- * accept-already, accept-own.
+ * 025: the wrong-address and no-email views (FR-004, FR-006), "Sign out and use another email" (FR-003).
+ * Test ids: accept-sentence, accept-effect, accept-submit, accept-decline, accept-close, accept-invalid,
+ * accept-already, accept-own, accept-wrong-address, accept-switch-account, accept-no-email.
  */
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
+import { queryKeys } from "@/api/keys";
 import AcceptInvite from "@/app/invite/accept";
-import { allText, itIsAccessible, newApi, press } from "../_support";
+import { allText, itIsAccessible, itIsAccessibleLargest, newApi, press, textOf } from "../_support";
 import { aliceMe, ID, INVITE_TOKEN } from "../fixtures";
 import { createFakeDevice, renderApp } from "../render";
 
@@ -24,6 +26,7 @@ const world = (lookup: unknown = valid) =>
   newApi({
     me: { ...aliceMe, email: "carla.mendes@example.test" },
     lookups: { [INVITE_TOKEN]: lookup as never },
+    acceptChildId: ID.c1,
   });
 const open = (a = world(), extra: Record<string, unknown> = {}) =>
   renderApp(<AcceptInvite />, { api: a, params: { t: INVITE_TOKEN }, ...extra });
@@ -59,17 +62,38 @@ describe("[US2-2] [FR-017] what the invitee sees before accepting", () => {
 });
 
 describe("[US2-3] accepting", () => {
-  it("accepting does not grant access: the invitee is told they are waiting for the managing guardian (who may no longer be the inviter), then closes to Kids", async () => {
+  it("[025 FR-001] says what accepting does: the child's profile and updates straight away", async () => {
+    const r = await open();
+    expect(textOf(r.byTestId("accept-effect"))).toBe(
+      "When you accept, you’ll see Sam’s profile and updates straight away.",
+    );
+    expect(allText(r)).not.toMatch(/confirm|waiting|approv/i);
+  });
+
+  it("[025 FR-001] accepting grants access at once: the child's page opens in Family (dismissTo), no waiting view", async () => {
     const a = world();
     const r = await open(a);
     await press(r, "accept-submit");
     expect(a.callsTo("POST", "/v1/invites/accept")[0]?.body).toEqual({ token: INVITE_TOKEN });
-    expect(JSON.stringify(r.byTestId("accept-waiting").children)).toMatch(
-      /Waiting for Sam’s managing guardian to confirm/,
+    expect(r.router.calls.filter((c) => c.method === "dismissTo")).toEqual([
+      { method: "dismissTo", href: `/(tabs)/kids/${ID.c1}` },
+    ]);
+    expect(r.router.calls.some((c) => c.method === "push" || c.method === "navigate")).toBe(false);
+  });
+
+  it("[025] accepting refreshes the children, me and the notices", async () => {
+    const a = world();
+    const r = await open(a);
+    const invalidated: unknown[] = [];
+    const spy = jest.spyOn(r.queryClient, "invalidateQueries").mockImplementation((f) => {
+      invalidated.push((f as { queryKey?: unknown } | undefined)?.queryKey);
+      return Promise.resolve();
+    });
+    await press(r, "accept-submit");
+    spy.mockRestore();
+    expect(invalidated).toEqual(
+      expect.arrayContaining([queryKeys.children, queryKeys.me, queryKeys.notices]),
     );
-    expect(r.queryByTestId("accept-submit")).toBeNull();
-    await press(r, "accept-close");
-    expect(r.router.lastHref()).toMatch(/\/kids$/);
   });
 
   it("an invite that went invalid in the meantime (410) shows the no-longer-valid state", async () => {
@@ -78,7 +102,6 @@ describe("[US2-3] accepting", () => {
     const r = await open(a);
     await press(r, "accept-submit");
     expect(r.queryByTestId("accept-invalid")).not.toBeNull();
-    expect(r.queryByTestId("accept-waiting")).toBeNull();
   });
 
   it("[US2-3] a 409 cannot_accept_own_invite on accept says it is their own invite", async () => {
@@ -87,6 +110,82 @@ describe("[US2-3] accepting", () => {
     const r = await open(a);
     await press(r, "accept-submit");
     expect(JSON.stringify(r.view.toJSON())).toMatch(/your own invite/i);
+  });
+});
+
+describe("[025 FR-004] [FR-006] the address views", () => {
+  const wrong = { state: "wrong_address", maskedEmail: "c•••@example.test" };
+
+  it("a lookup of wrong_address shows only the masked address, no names, and no Accept", async () => {
+    const r = await open(world(wrong));
+    expect(r.focus.testID()).toBe("accept-wrong-address");
+    expect(textOf(r.byTestId("accept-wrong-address"))).toBe(
+      "This invite is for a different email address",
+    );
+    const text = allText(r);
+    expect(text).toContain(
+      "It was sent to c•••@example.test. Sign in with that address to accept it, or ask the person who invited you to send a new invite to the address you use.",
+    );
+    expect(text).not.toMatch(/Alice|Sam/);
+    expect(r.queryByTestId("accept-submit")).toBeNull();
+    expect(r.queryByTestId("accept-decline")).toBeNull();
+  });
+
+  it("Close goes to the Family root", async () => {
+    const r = await open(world(wrong));
+    await press(r, "accept-close");
+    expect(r.router.lastHref()).toMatch(/\/kids$/);
+  });
+
+  it("'Sign out and use another email' keeps the invite for the next sign-in, then signs out locally", async () => {
+    const device = createFakeDevice();
+    const a = world(wrong);
+    const r = await open(a, { device });
+    expect(allText(r)).toContain("Sign out and use another email");
+    await press(r, "accept-switch-account");
+    expect(a.auth.signOuts).toEqual(["local"]);
+    expect(JSON.parse(device.secureStore.get("pendingInvite") ?? "null")).toMatchObject({
+      kind: "guardian",
+      token: INVITE_TOKEN,
+    });
+  });
+
+  it("an accept answered invite_wrong_address refetches the lookup and shows the wrong-address view", async () => {
+    const lookups: Record<string, unknown> = { [INVITE_TOKEN]: valid };
+    const a = newApi({ me: aliceMe, lookups: lookups as never });
+    const r = await open(a);
+    lookups[INVITE_TOKEN] = wrong;
+    await press(r, "accept-submit");
+    expect(r.queryByTestId("accept-wrong-address")).not.toBeNull();
+    expect(a.callsTo("POST", "/v1/invites/lookup")).toHaveLength(2);
+  });
+
+  it("a decline answered invite_wrong_address shows the same view", async () => {
+    const lookups: Record<string, unknown> = { [INVITE_TOKEN]: valid };
+    const a = newApi({ me: aliceMe, lookups: lookups as never });
+    const r = await open(a);
+    lookups[INVITE_TOKEN] = wrong;
+    await press(r, "accept-decline");
+    expect(r.queryByTestId("accept-wrong-address")).not.toBeNull();
+  });
+
+  it("an invite made for a phone number: 'This invite can’t be used', Close only", async () => {
+    const r = await open(world({ state: "no_email" }));
+    expect(r.focus.testID()).toBe("accept-no-email");
+    expect(textOf(r.byTestId("accept-no-email"))).toBe("This invite can’t be used");
+    expect(allText(r)).toContain(
+      "It was made for a phone number. Invites now go to an email address. Ask the person who invited you to send a new one.",
+    );
+    expect(r.queryByTestId("accept-submit")).toBeNull();
+    expect(r.queryByTestId("accept-switch-account")).toBeNull();
+  });
+
+  it("an accept answered invite_no_email shows the same view", async () => {
+    const a = world();
+    a.fail("POST", "/v1/invites/accept", { status: 410, code: "invite_no_email" });
+    const r = await open(a);
+    await press(r, "accept-submit");
+    expect(r.queryByTestId("accept-no-email")).not.toBeNull();
   });
 });
 
@@ -157,4 +256,13 @@ describe("edge cases", () => {
 itIsAccessible("[FR-030]", "accept invite (valid)", (v) => open(world(), v));
 itIsAccessible("[FR-030]", "accept invite (no longer valid)", (v) =>
   open(world({ state: "invalid" }), v),
+);
+itIsAccessible("[FR-030] [025]", "accept invite (wrong address)", (v) =>
+  open(world({ state: "wrong_address", maskedEmail: "c•••@example.test" }), v),
+);
+itIsAccessible("[FR-030] [025]", "accept invite (no email)", (v) =>
+  open(world({ state: "no_email" }), v),
+);
+itIsAccessibleLargest("[FR-030] [025]", "accept invite (wrong address)", (v) =>
+  open(world({ state: "wrong_address", maskedEmail: "c•••@example.test" }), v),
 );

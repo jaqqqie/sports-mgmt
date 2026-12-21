@@ -134,8 +134,7 @@ const calls = (r: RenderedApp) => [...r.router.calls];
 
 async function fillPerson(r: RenderedApp) {
   await fill(r, "staff-invite-name", "Ashley Moore");
-  await press(r, "admin-invite-kind-phone");
-  await fill(r, "admin-invite-contact", "(210) 555-0142");
+  await fill(r, "admin-invite-contact", "ashley.moore@example.test");
   await press(r, "staff-invite-position-assistant");
 }
 

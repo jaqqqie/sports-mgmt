@@ -47,7 +47,6 @@ describe("[FR-007] the league of an org is optional in every response that carri
       inviter: { kind: "operator" },
       orgName: "Wimberley Youth Football",
       leagueName: null,
-      needsConfirmation: false,
       role: {
         key: "org_admin",
         label: "Admin",

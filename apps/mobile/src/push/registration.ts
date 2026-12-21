@@ -3,7 +3,6 @@ import {
   PUSH_CONSENT_WORDING_VERSION,
   type RecordConsentRequest,
   STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION,
-  STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION,
   STAFF_PUSH_CONSENT_WORDING_VERSION,
 } from "@sm/contracts";
 import Constants from "expo-constants";
@@ -285,19 +284,18 @@ export const recordAdminNoticesConsent = (granted: boolean): Promise<boolean> =>
 
 export const STAFF_CONSENT_VERSIONS = {
   teams: STAFF_PUSH_CONSENT_WORDING_VERSION,
-  invite: STAFF_INVITE_PUSH_CONSENT_WORDING_VERSION,
   invite_org: STAFF_INVITE_ORG_PUSH_CONSENT_WORDING_VERSION,
 } as const;
 
 /**
  * Staff notices consent for THIS phone (006 FR-025; purpose `staff_notices`, separate from guardian and admin notices).
  * `variant` picks the wording version the person saw: "teams" (the Teams-tab ask, `push.staff_notices.v3`, the default and
- * the Account switch) "invite" (the ask right after a team-role Accept, `push.staff_notices.invite.v3`) or "invite_org"
+ * the Account switch, also the ask right after a team-role Accept) or "invite_org"
  * (after an org-wide role's Accept, `push.staff_notices.invite_org.v1`, 007).
  */
 export const recordStaffNoticesConsent = (
   granted: boolean,
-  variant: "invite" | "invite_org" | "teams" = "teams",
+  variant: "invite_org" | "teams" = "teams",
 ): Promise<boolean> =>
   recordNoticesConsent(
     {

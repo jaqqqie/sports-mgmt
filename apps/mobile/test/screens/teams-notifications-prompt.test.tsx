@@ -4,8 +4,9 @@
  *    who hasn't answered on this phone; "Turn on alerts" asks the OS and records `staff_notices` with
  *    `push.staff_notices.v3`; "Not now" records a no; asked once per adult per phone (a second adult is asked; an admin
  *    who answered the admin prompt is still asked); no prompt when push isn't available.
- *  - The ask right after Accept: `StaffNotificationsPrompt variant="invite"` (`@/features/coach/StaffNotificationsPrompt`)
- *    records `push.staff_notices.invite.v3`; answering here means the Teams tab doesn't ask again, and the reverse.
+ *  - The ask right after an org-wide role's Accept (025): `StaffNotificationsPrompt variant="invite_org"` records
+ *    `push.staff_notices.invite_org.v2`; a team role's Accept shows the Teams ask (`variant="teams"`, `push.staff_notices.v3`).
+ *    Answering here means the Teams tab doesn't ask again, and the reverse.
  *    (Accept-screen wiring, "admin invite / already_on_team / push unavailable / already answered: no prompt", is in
  *    `admin-accept-invite.test.tsx`, which T050 owns.)
  *  - FR-025 in-app notice sentences for the six staff kinds, with the fallbacks, and the note for removal.
@@ -13,7 +14,7 @@
  * teams-notifications-not-now, teams-notifications-error; invite-notifications-prompt, invite-notifications-heading (focus),
  * invite-notifications-allow, invite-notifications-not-now, invite-notifications-error.
  *
- * NEEDS T040/T055: `StaffNotificationsPrompt` (props `{ variant: "invite" | "teams", onDone }`), `TeamsGate` (named export,
+ * NEEDS T040/T055: `StaffNotificationsPrompt` (props `{ variant: "invite_org" | "teams", onDone }`), `TeamsGate` (named export,
  * `children`), `recordStaffNoticesConsent` / `getStaffNoticesConsent` in `@/push/registration`,
  * `ADULT_KEYS.staffPushPromptAnswered` in `@/auth/secure-storage`, the consent route accepting `staff_notices`.
  */
@@ -154,13 +155,13 @@ describe("[D19] asked once per adult per phone", () => {
     }
   });
 
-  it("answering on the acceptance screen (invite variant) means the Teams tab doesn't ask again", async () => {
+  it("answering on the acceptance screen (teams variant) means the Teams tab doesn't ask again", async () => {
     const device = createFakeDevice();
-    const first = await renderApp(<StaffNotificationsPrompt variant="invite" onDone={() => {}} />, {
+    const first = await renderApp(<StaffNotificationsPrompt variant="teams" onDone={() => {}} />, {
       api: newApi(),
       device,
     });
-    await press(first, "invite-notifications-not-now");
+    await press(first, "teams-notifications-not-now");
     expect(device.secureStore.get(answeredKey())).toBe("true");
     const r = await openGate(device);
     expect(r.queryByTestId("teams-notifications-prompt")).toBeNull();
@@ -168,28 +169,28 @@ describe("[D19] asked once per adult per phone", () => {
   });
 });
 
-describe("[D19] the ask right after Accept (variant invite)", () => {
+describe("[D19] the ask right after an org-wide role's Accept (variant invite_org, 025)", () => {
   const open = (device = createFakeDevice(), onDone = jest.fn()) => ({
     onDone,
     device,
     render: () =>
-      renderApp(<StaffNotificationsPrompt variant="invite" onDone={onDone} />, {
+      renderApp(<StaffNotificationsPrompt variant="invite_org" onDone={onDone} />, {
         api: newApi(),
         device,
       }),
   });
 
-  it("focuses its heading 'Want a heads-up when an admin confirms you?' and carries the invite wording", async () => {
+  it("focuses its heading 'Want alerts about your staff role?' and carries the org-wide wording", async () => {
     const r = await open().render();
     expect(r.queryByTestId("invite-notifications-prompt")).not.toBeNull();
     expect(r.focus.testID()).toBe("invite-notifications-heading");
-    expect(allText(r)).toContain("Want a heads-up when an admin confirms you?");
+    expect(allText(r)).toContain("Want alerts about your staff role?");
     expect(allText(r)).toContain(
-      "We'll tell you on this phone when an admin confirms you, adds you to a team, changes your position or removes you, when your team's schedule changes, and when there's a new message in your team's chat. Alerts never include names or team names. You can turn them off in Account.",
+      "We'll tell you on this phone when an admin changes your role or removes you. Alerts never include names. You can turn them off in Account.",
     );
   });
 
-  it("'Turn on alerts' records staff_notices under push.staff_notices.invite.v3 and calls onDone", async () => {
+  it("'Turn on alerts' records staff_notices under push.staff_notices.invite_org.v2 and calls onDone", async () => {
     const { render, device, onDone } = open();
     const r = await render();
     await press(r, "invite-notifications-allow");
@@ -199,7 +200,7 @@ describe("[D19] the ask right after Accept (variant invite)", () => {
       channel: "push",
       purpose: "staff_notices",
       granted: true,
-      consentWordingVersion: "push.staff_notices.invite.v3",
+      consentWordingVersion: "push.staff_notices.invite_org.v2",
     });
     expect(device.secureStore.get(answeredKey())).toBe("true");
     expect(onDone).toHaveBeenCalledTimes(1);
@@ -213,7 +214,7 @@ describe("[D19] the ask right after Accept (variant invite)", () => {
     expect(consentBody(r)).toMatchObject({
       purpose: "staff_notices",
       granted: false,
-      consentWordingVersion: "push.staff_notices.invite.v3",
+      consentWordingVersion: "push.staff_notices.invite_org.v2",
     });
     expect(onDone).toHaveBeenCalledTimes(1);
   });
@@ -270,12 +271,12 @@ describe("[FR-025] notice texts", () => {
         positionLabel: "Head coach",
         position: "head",
       }),
-      "Dana Whitfield confirmed you as head coach of 3rd–4th White (Fall 2027).",
+      "You’re now head coach of 3rd–4th White (Fall 2027).",
     ],
     [
       "staff_confirmed with no team",
       staff("staff_confirmed", { ...DANA }),
-      "Dana Whitfield confirmed you as a coach of Boerne Youth Chargers. You're not on a team yet.",
+      "You’re now a coach of Boerne Youth Chargers. You’re not on a team yet.",
     ],
     [
       "staff_assigned as head coach",
@@ -335,7 +336,7 @@ describe("[FR-025] notice texts", () => {
     [
       "staff_invite_rejected",
       staff("staff_invite_rejected", { ...DANA }),
-      "Your coach invite for Boerne Youth Chargers wasn't confirmed.",
+      "Your coach invite for Boerne Youth Chargers was closed. Ask an admin for a new invite.",
     ],
   ] as const)("%s", (_name, n, sentence) => {
     expect(noticeSentence(n)).toBe(sentence);
@@ -409,8 +410,8 @@ describe("[FR-025] notice texts", () => {
 itIsAccessibleLargest("[FR-023] [SC-008]", "Teams alerts prompt (first Teams open)", (v) =>
   renderApp(<TeamsGate>{STACK}</TeamsGate>, { api: newApi(), ...v }),
 );
-itIsAccessibleLargest("[FR-023] [SC-008]", "alerts prompt after Accept (invite variant)", (v) =>
-  renderApp(<StaffNotificationsPrompt variant="invite" onDone={() => {}} />, {
+itIsAccessibleLargest("[FR-023] [SC-008]", "alerts prompt after Accept (invite_org variant)", (v) =>
+  renderApp(<StaffNotificationsPrompt variant="invite_org" onDone={() => {}} />, {
     api: newApi(),
     ...v,
   }),

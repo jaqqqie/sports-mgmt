@@ -490,7 +490,7 @@ async function seed(
     "Org admin (first admin)",
     "Everything: Admin tab, Fall season, Payments, registrations, staff, schedule, chat",
   );
-  add(marcus, "Org admin (co-admin)", "Same as Dana; was invited and confirmed by her");
+  add(marcus, "Org admin (co-admin)", "Same as Dana; was invited by her and joined by accepting");
   add(ray, "Coach, head, 3rd–4th Chargers", "Team roster (Leo, Ella), schedule, team chat");
   add(kendra, "Coach, assistant, 3rd–4th Chargers", "Same team as Ray, as assistant");
   add(luis, "Coach, head, 5th Chargers", "5th Chargers roster (Sofia), schedule, chat");

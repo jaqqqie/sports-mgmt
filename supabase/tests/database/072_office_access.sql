@@ -9,7 +9,7 @@
 -- Hand-computed counts (Fall 2027 world, 004/005 seeds): seasons Chargers 3 (Fall 2026 archived, Spring 2027 Flag, Fall 2027) + Mustangs 1 + Rams 1 = 5;
 --   divisions Chargers 2 (Fall 2026) + 2 (Fall 2027 copy) + Mustangs 1 (8U) + Rams 1 (Mini) = 6; teams Chargers 4 (K–2nd Navy, 3rd–4th Navy, Gold, White) + Mustangs 1 + Rams 1 = 6.
 begin;
-select plan(103);
+select plan(98);
 
 select tests.seed_world_or_diag();
 select tests.seed_office_or_diag();
@@ -47,87 +47,82 @@ end $f$;
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select count(*) from app.role where key in ('registrar', 'treasurer') and scope = 'org' and needs_mfa and invitable$$), '2',
   '[FR-001, machinery] the registrar and treasurer role rows exist: org-wide, need MFA, invitable (migration 51)');
-select is(tests.err_as('hal', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n72:i1'), 'olga_reg', 'email', 'olgareg@invite.example.test', tests.admin_token('olga_reg'), 'registrar', null, null)$$), 'none',
+select is(tests.err_as('hal', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n72:i1'), 'olga_reg', 'email', 'olga@pgtap.example.test', tests.admin_token('olga_reg'), 'registrar', null, null)$$), 'none',
   'machinery: hal invites olga as registrar (no team, no position)');
 select tests.mark();
-select is(tests.q_as('olga', $$select app.accept_admin_invite(tests.admin_token('olga_reg'))$$), 'awaiting_confirmation', 'machinery: olga accepts');
-select is(tests.q($$select count(*) from tests.new_notices() where recipient = 'olga'$$), '0',
-  '[FR-016, F3 (the same leak at accept, not in data-model §3.3)] the registrar invitee gets NO subject notice at accept, as a coach gets none (071): today the admin wording "you will become an admin" goes to her, pushed under admin_notices');
-select tests.mark();
-select is(tests.err_as('hal', $$select app.confirm_admin_acceptance(tests.admin_invite_id('olga_reg'))$$), 'none', 'machinery: hal confirms');
+select is(tests.q_as('olga', $$select state || '/' || coalesce(team_id::text, '-') from app.accept_admin_invite(tests.admin_token('olga_reg'))$$), 'staff/-', 'machinery: olga accepts and joins at once, with no team');
+select is(tests.q($$select count(*) from tests.new_notices() where recipient = 'olga'$$), '1',
+  '[FR-016, F3, 025] the registrar invitee gets ONE subject notice at accept: staff_confirmed, never the admin wording "you will become an admin"');
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_notices() where recipient = 'olga'$$), 'olga:staff_confirmed:subject',
   '[FR-008, FR-016, §3.3] the new registrar gets exactly one notice: staff_confirmed, audience subject, and NO admin_acceptance_confirmed');
 select is(tests.np('olga', 'staff_confirmed'),
-  jsonb_build_object('actorName', 'Hal Hill', 'orgName', 'Chargers', 'roleLabel', 'Registrar', 'needsMfa', true, 'scope', 'org', 'position', null, 'isAdminRole', false),
+  jsonb_build_object('actorName', 'Olga Owens', 'orgName', 'Chargers', 'roleLabel', 'Registrar', 'needsMfa', true, 'scope', 'org', 'position', null, 'isAdminRole', false),
   '[§3.3] params exactly {actorName, orgName, roleLabel, needsMfa, scope: org, position: null, isAdminRole: false}: the second-step sentence in the app keys on needsMfa');
 select is(tests.ntarget('olga', 'staff_confirmed'), '-', '[§3.3] no team: team_id is null for an org-wide role');
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_notices() where recipient in ('hal', 'ida', 'dana', 'jon', 'kim', 'lee')$$),
-  'ida:admin_acceptance_confirmed:admin', '[FR-006, §3.3] the admins'' notices are unchanged: ida (the other Chargers admin) gets admin_acceptance_confirmed; hal (the actor) gets none');
-select is(tests.active_roles('olga', 'Chargers'), 'registrar', '[FR-008] confirmation gave olga an active registrar membership');
+  tests.srt('hal:admin_acceptance_confirmed:admin', 'ida:admin_acceptance_confirmed:admin'), '[FR-006, §3.3, 025] every Chargers admin (hal, ida) gets admin_acceptance_confirmed: the accepter is the actor');
+select is(tests.active_roles('olga', 'Chargers'), 'registrar', '[FR-008, 025] accepting gave olga an active registrar membership');
 -- T058 (spec "After review", FR-016): the other admins' notices about a registrar invite name the role, not "admin"
-select is((tests.np('ida', 'admin_acceptance_awaiting_confirmation') ->> 'roleLabel') || '/' || (tests.np('ida', 'admin_acceptance_awaiting_confirmation') ->> 'isAdminRole'), 'Registrar/false',
-  '[FR-016, T058] ida''s admin_acceptance_awaiting_confirmation for the registrar invite carries roleLabel Registrar and isAdminRole false');
 select is((tests.np('ida', 'admin_acceptance_confirmed') ->> 'roleLabel') || '/' || (tests.np('ida', 'admin_acceptance_confirmed') ->> 'isAdminRole'), 'Registrar/false',
-  '[FR-016, T058] ... and so does her admin_acceptance_confirmed');
+  '[FR-016, T058] ida''s admin_acceptance_confirmed for the registrar invite carries roleLabel Registrar and isAdminRole false');
+select is(tests.err_as('jon', $$select app.record_consent_for(tests.installation('jon'), 'staff_notices', true, 'push.staff_notices.invite_org.v2')$$), 'none',
+  '[025, R11] the new alerts wording for an org-wide role, push.staff_notices.invite_org.v2, is accepted');
 
 -- the subject's push goes under staff_notices (FR-016, ADR 0009): olga's phone has said yes to staff notices only (the new wording version), then jon is confirmed treasurer
 select is(tests.err_as('jon', $$select app.register_push(tests.installation('jon'), tests.push_token('jon'), 'ios', null)$$), 'none', 'machinery: jon registers a phone');
 select is(tests.err_as('jon', $$select app.record_consent_for(tests.installation('jon'), 'staff_notices', true, 'push.staff_notices.invite_org.v1')$$), 'none',
   '[FR-016, R8, ADR 0009] the alerts ask after Accept for an org-wide role records under its own wording version push.staff_notices.invite_org.v1 (the database accepts it)');
-select is(tests.err_as('hal', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n72:i2'), 'jon_tre', 'email', 'jontre@invite.example.test', tests.admin_token('jon_tre'), 'treasurer', null, null)$$), 'none',
+select is(tests.err_as('hal', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n72:i2'), 'jon_tre', 'email', 'jon@pgtap.example.test', tests.admin_token('jon_tre'), 'treasurer', null, null)$$), 'none',
   'machinery: hal invites jon (admin of Mustangs, no role in Chargers) as treasurer');
-select is(tests.q_as('jon', $$select app.accept_admin_invite(tests.admin_token('jon_tre'))$$), 'awaiting_confirmation', 'machinery: jon accepts');
 select tests.err($$delete from app.push_outbox$$);
 select tests.mark();
-select is(tests.err_as('hal', $$select app.confirm_admin_acceptance(tests.admin_invite_id('jon_tre'))$$), 'none', 'machinery: hal confirms jon as treasurer');
+select is(tests.q_as('jon', $$select state from app.accept_admin_invite(tests.admin_token('jon_tre'))$$), 'staff', 'machinery: jon accepts and is treasurer at once');
 select is(tests.qrows($$select recipient || ':' || kind from tests.new_notices() where recipient = 'jon'$$), 'jon:staff_confirmed', '[FR-008] a treasurer gets staff_confirmed too');
 select is(tests.np('jon', 'staff_confirmed') ->> 'roleLabel', 'Treasurer', '[FR-008] the notice names the role from its definition: Treasurer');
 select is(tests.qrows($$select recipient || ':' || status || ':' || notice_kind from tests.new_outbox() where recipient = 'jon'$$), 'jon:pending:staff_confirmed',
-  '[FR-016] the confirmation queues one push for jon''s phone');
+  '[FR-016] the acceptance queues one push for jon''s phone');
 select is(tests.qrows_as('api_service', $$select expo_push_token || ':' || consent_granted::text || ':' || notice_kind::text from app.dispatch_claim(100)$$),
   tests.push_token('jon') || ':true:staff_confirmed', '[FR-016, ADR 0009] it is claimed WITH consent: the notice''s purpose is staff_notices (with admin_acceptance_confirmed it would be skipped: jon never answered admin_notices)');
 select is(tests.q($$select app.notice_purpose('staff_confirmed')::text || '/' || app.notice_purpose('staff_invite_rejected')::text || '/' || app.notice_purpose('staff_role_removed')::text$$),
   'staff_notices/staff_notices/staff_notices', '[FR-016, data-model §1] staff_confirmed, staff_invite_rejected and the new staff_role_removed all belong to staff_notices');
 
 -- ---------------------------------------------------------------------------------------------------------
--- Part 1B. Reject
+-- Part 1B. Accept as another registrar (gus; 025: the old reject path is gone)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.err_as('hal', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n72:i3'), 'fay_rej', 'email', 'fayrej@invite.example.test', tests.admin_token('fay_rej'), 'registrar', null, null)$$), 'none',
-  'machinery: hal invites fay as registrar');
-select is(tests.q_as('fay', $$select app.accept_admin_invite(tests.admin_token('fay_rej'))$$), 'awaiting_confirmation', 'machinery: fay accepts');
+select is(tests.err_as('hal', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n72:i3'), 'gus_reg', 'email', 'gus@pgtap.example.test', tests.admin_token('gus_reg'), 'registrar', null, null)$$), 'none',
+  'machinery: hal invites gus as registrar');
 select tests.mark();
-select is(tests.err_as('hal', $$select app.reject_admin_acceptance(tests.admin_invite_id('fay_rej'))$$), 'none', 'machinery: hal rejects');
-select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_notices() where recipient = 'fay'$$), 'fay:staff_invite_rejected:subject',
-  '[FR-016, §3.3] the rejected registrar invitee gets staff_invite_rejected (subject), not admin_acceptance_rejected');
-select is((tests.np('fay', 'staff_invite_rejected') ->> 'roleLabel') || '/' || (tests.np('fay', 'staff_invite_rejected') ->> 'orgName') || '/' || (tests.np('fay', 'staff_invite_rejected') ->> 'isAdminRole'),
+select is(tests.q_as('gus', $$select state from app.accept_admin_invite(tests.admin_token('gus_reg'))$$), 'staff', 'machinery: gus accepts');
+select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_notices() where recipient = 'gus'$$), 'gus:staff_confirmed:subject',
+  '[FR-016, §3.3, 025] the registrar invitee gets staff_confirmed (subject), not admin_acceptance_confirmed');
+select is((tests.np('gus', 'staff_confirmed') ->> 'roleLabel') || '/' || (tests.np('gus', 'staff_confirmed') ->> 'orgName') || '/' || (tests.np('gus', 'staff_confirmed') ->> 'isAdminRole'),
   'Registrar/Chargers/false', '[§5] params carry the role label and org name, isAdminRole false');
-select is(tests.ntarget('fay', 'staff_invite_rejected'), '-', '[§3.3] no team');
+select is(tests.ntarget('gus', 'staff_confirmed'), '-', '[§3.3] no team');
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_notices() where recipient in ('hal', 'ida', 'dana', 'jon')$$),
-  'ida:admin_acceptance_rejected:admin', '[§3.3] the admins'' rejection notice is unchanged (ida; the actor hal gets none)');
-select is(tests.active_roles('fay', 'Chargers'), '<none>', '[FR-006] a rejection gives no membership');
+  tests.srt('hal:admin_acceptance_confirmed:admin', 'ida:admin_acceptance_confirmed:admin'), '[§3.3, 025] the admins'' notice: hal and ida');
+select is(tests.active_roles('gus', 'Chargers'), 'registrar', '[FR-006, 025] gus holds the registrar membership');
 
 -- ---------------------------------------------------------------------------------------------------------
--- Part 1C. An ADMIN-role subject is unchanged (002, §3.3): admin_acceptance_* with audience subject, in both outcomes
+-- Part 1C. An ADMIN-role subject is unchanged (002, §3.3): admin_acceptance_confirmed with audience subject
 -- ---------------------------------------------------------------------------------------------------------
 select tests.mark();
-select is(tests.err_as('hal', $$select app.confirm_admin_acceptance(tests.admin_invite_id('mia'))$$), 'none', 'machinery: hal confirms mia (accepted a co-admin invite in the seed)');
+select is(tests.q_as('mia', $$select state from app.accept_admin_invite(tests.admin_token('mia'))$$), 'admin', 'machinery: mia accepts the co-admin invite of the seed');
 select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_notices() where recipient = 'mia'$$), 'mia:admin_acceptance_confirmed:subject',
   '[002, §3.3] an admin-role subject still gets admin_acceptance_confirmed (audience subject): the choice follows the role, not the scope');
-select is(tests.err_as('hal', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n72:i4'), 'dana_adm', 'email', 'danaadm@invite.example.test', tests.admin_token('dana_adm'), 'org_admin', null, null)$$), 'none',
-  'machinery: hal invites dana (admin of Mustangs) as a Chargers admin');
-select is(tests.q_as('dana', $$select app.accept_admin_invite(tests.admin_token('dana_adm'))$$), 'awaiting_confirmation', 'machinery: dana accepts');
+select is(tests.err_as('hal', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n72:i4'), 'evan_adm', 'email', 'evan@pgtap.example.test', tests.admin_token('evan_adm'), 'org_admin', null, null)$$), 'none',
+  'machinery: hal invites evan as a Chargers admin');
 select tests.mark();
-select is(tests.err_as('hal', $$select app.reject_admin_acceptance(tests.admin_invite_id('dana_adm'))$$), 'none', 'machinery: hal rejects dana');
-select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_notices() where recipient = 'dana'$$), 'dana:admin_acceptance_rejected:subject',
-  '[002, §3.3] an admin-role subject still gets admin_acceptance_rejected (subject)');
+select is(tests.q_as('evan', $$select state from app.accept_admin_invite(tests.admin_token('evan_adm'))$$), 'admin', 'machinery: evan accepts');
+select is(tests.qrows($$select recipient || ':' || kind || ':' || audience from tests.new_notices() where recipient = 'evan'$$), 'evan:admin_acceptance_confirmed:subject',
+  '[002, §3.3] ... and gets the same notice');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- Part 1D. An existing registrar who accepts a registrar invite: the invite closes as already held (US1-7, 006)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.err_as('hal', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n72:i5'), 'priya_dup', 'email', 'priyadup@invite.example.test', tests.admin_token('priya_dup'), 'registrar', null, null)$$), 'none',
+select is(tests.err_as('hal', $$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('n72:i5'), 'priya_dup', 'email', 'priya@pgtap.example.test', tests.admin_token('priya_dup'), 'registrar', null, null)$$), 'none',
   'machinery: hal invites priya (already a registrar of Chargers) as registrar again');
 select tests.mark();
-select is(tests.q_as('priya', $$select app.accept_admin_invite(tests.admin_token('priya_dup'))$$), 'already_admin',
+select is(tests.q_as('priya', $$select state from app.accept_admin_invite(tests.admin_token('priya_dup'))$$), 'already_admin',
   '[US1-7, 006] accepting a role she already holds closes the invite: the result is already_admin');
 select is(tests.admin_invite_status('priya_dup'), 'revoked', '[US1-7] the invite is closed');
 select is(tests.q($$select count(*) from audit.entry where action = 'admin_invite.closed_already_admin' and subject_adult_id = tests.uid('priya') and txid = txid_current()$$), '1',
@@ -187,9 +182,6 @@ create function tests.g72_cmds() returns table (name text, sql text) language sq
     ('create_admin_invite_registrar', $c$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('g72:inv2'), 'Gate Person 2', 'email', 'gate72b@invite.example.test', tests.admin_token('g72b'), 'registrar', null, null)$c$),
     ('reshare_admin_invite', $c$select app.reshare_admin_invite(tests.admin_invite_id('Ashley Moore'), tests.admin_token('g72re'))$c$),
     ('revoke_admin_invite', $c$select app.revoke_admin_invite(tests.admin_invite_id('Jordan Ellis'))$c$),
-    ('get_admin_acceptance', $c$select * from app.get_admin_acceptance(tests.admin_invite_id('Jordan Ellis'))$c$),
-    ('confirm_admin_acceptance', $c$select app.confirm_admin_acceptance(tests.admin_invite_id('Jordan Ellis'))$c$),
-    ('reject_admin_acceptance', $c$select app.reject_admin_acceptance(tests.admin_invite_id('Jordan Ellis'))$c$),
     ('remove_admin', $c$select app.remove_admin(tests.membership_id('ida', 'Chargers'))$c$),
     ('leave_org', $c$select app.leave_org(tests.org_id('Chargers'))$c$),
     ('reset_admin_mfa', $c$select app.reset_admin_mfa(tests.role_membership_id('tom', 'Chargers', 'treasurer'))$c$),
@@ -257,9 +249,8 @@ select is(tests.q($$select count(*) from app.admin_invite where invitee_name in 
 
 -- enrol and check: Priya has no factor in the seed; olga and fay are new
 select is(tests.err($$select tests.enroll_mfa('priya')$$) || '/' || tests.err($$select tests.enroll_mfa('olga')$$), 'none/none', 'machinery: priya and olga set up their second step');
-select is(tests.err_as('ida', $$select * from app.create_admin_invite(tests.org_id('Rams'), tests.uid('n72:i6'), 'fay_tre', 'email', 'faytre@invite.example.test', tests.admin_token('fay_tre'), 'treasurer', null, null)$$), 'none', 'machinery: ida invites fay as treasurer of Rams');
-select is(tests.q_as('fay', $$select app.accept_admin_invite(tests.admin_token('fay_tre'))$$), 'awaiting_confirmation', 'machinery: fay accepts');
-select is(tests.err_as('ida', $$select app.confirm_admin_acceptance(tests.admin_invite_id('fay_tre'))$$), 'none', 'machinery: ida confirms fay (treasurer of Rams only: the other league)');
+select is(tests.err_as('ida', $$select * from app.create_admin_invite(tests.org_id('Rams'), tests.uid('n72:i6'), 'fay_tre', 'email', 'fay@pgtap.example.test', tests.admin_token('fay_tre'), 'treasurer', null, null)$$), 'none', 'machinery: ida invites fay as treasurer of Rams');
+select is(tests.q_as('fay', $$select state from app.accept_admin_invite(tests.admin_token('fay_tre'))$$), 'staff', 'machinery: fay accepts: treasurer of Rams only (the other league)');
 select is(tests.err($$select tests.enroll_mfa('fay')$$), 'none', 'machinery: fay sets up her second step');
 
 -- ---- before the check: nothing at all (FR-004, US2-5) ----

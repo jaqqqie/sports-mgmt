@@ -1,5 +1,4 @@
 import {
-  AdminConfirmRequest,
   AdminInviteCreateRequest,
   AdminInviteIdParams,
   buildAdminInviteUrl,
@@ -12,16 +11,12 @@ import { Hono } from "hono";
 import type { AppEnv } from "../context.js";
 import { asCaller } from "../db/as-user.js";
 import {
-  confirmAdminAcceptance,
   createAdminInvite,
-  getAdminAcceptance,
   getAdminDetail,
   getOrgDetail,
   leaveOrg,
   listOrgActivity,
   listOrgs,
-  membershipOrgId,
-  rejectAdminAcceptance,
   removeAdmin,
   requireAdminMembershipInOrg,
   requireMembershipInOrg,
@@ -62,7 +57,7 @@ export function adminRoutes(deps: AppDeps): Hono<AppEnv> {
     const what = role.isAdmin
       ? "help run an organization"
       : `be ${withArticle(role.label.toLowerCase())}`;
-    const shareMessage = `${inviterFirstName} invited you to ${what} on ${config.appDisplayName}. Open this link on your phone: ${inviteUrl}`;
+    const shareMessage = `${inviterFirstName} invited you to ${what} on ${config.appDisplayName}. Open this link on your phone and sign in with the email address the invite is for: ${inviteUrl}`;
     return { inviteUrl, shareMessage };
   }
 
@@ -140,43 +135,6 @@ export function adminRoutes(deps: AppDeps): Hono<AppEnv> {
   app.post("/admin/invites/:inviteId/revoke", async (c) => {
     const { inviteId } = parseWith(AdminInviteIdParams, c.req.param());
     await asCaller(deps.sql, c, (tx) => revokeAdminInvite(tx, inviteId));
-    deps.kickDispatcher();
-    return c.body(null, 204);
-  });
-
-  app.get("/admin/invites/:inviteId/acceptance", async (c) => {
-    const { inviteId } = parseWith(AdminInviteIdParams, c.req.param());
-    const out = await asCaller(deps.sql, c, (tx) => getAdminAcceptance(tx, inviteId));
-    if (!out) throw ApiProblem.of("not_found");
-    return c.json(out);
-  });
-
-  app.post("/admin/invites/:inviteId/confirm", async (c) => {
-    const { inviteId } = parseWith(AdminInviteIdParams, c.req.param());
-    // An empty body is allowed (002's callers send none); `{ position: "assistant" }` is the FR-014 override.
-    const raw = await c.req.text();
-    let json: unknown = {};
-    if (raw.trim() !== "") {
-      try {
-        json = JSON.parse(raw);
-      } catch {
-        throw ApiProblem.of("bad_request");
-      }
-    }
-    const { position } = parseWith(AdminConfirmRequest, json);
-    const detail = await asCaller(deps.sql, c, async (tx) => {
-      const membershipId = await confirmAdminAcceptance(tx, inviteId, position);
-      const orgId = await membershipOrgId(tx, membershipId);
-      return orgId ? getOrgDetail(tx, orgId) : null;
-    });
-    deps.kickDispatcher();
-    if (!detail) throw ApiProblem.of("not_found");
-    return c.json(detail);
-  });
-
-  app.post("/admin/invites/:inviteId/reject", async (c) => {
-    const { inviteId } = parseWith(AdminInviteIdParams, c.req.param());
-    await asCaller(deps.sql, c, (tx) => rejectAdminAcceptance(tx, inviteId));
     deps.kickDispatcher();
     return c.body(null, 204);
   });

@@ -1,11 +1,11 @@
 -- 102_needs_you.sql  (016 T002, tests-first; FR-002, SC-001, Principle I, II; US1-AS1, AS3, AS5, AS7, AS8; specs/016-needs-you/contracts/api.md "Database", spec Edge "Who sees an acceptance", "Who sees a sign-up", "Siblings")
--- app.my_guardian_confirmations(p_at): the guardian acceptances waiting for the MANAGING guardian (effective status awaiting_confirmation), oldest accepted_at first, then invite id.
+-- (025: app.my_guardian_confirmations is gone with the confirmation step; only the sign-ups remain.)
 -- app.my_open_sign_ups(p_at): one row per open season of an org where at least one of the caller's active children has an ACTIVE registration in ANOTHER season of the org and
 --   no registration of any status in this season; `children` names the qualifying children (display name = preferred name else first name, name order). Order: close_date nulls last, season name, id.
 -- World: seed_all_009 (helpers 00001_helpers.sql, 009 header) plus the seasons below. Families:
 --   alice: managing guardian of C1 (first name 'C1') and C2 (first name 'C2', preferred 'Cee'). bob: co-guardian of C1, NOT managing. gus: REMOVED guardian of C1.
 --   C1: Chargers 'Reg Fall' R1 withdrawn + R2 active, Wimberley 'Reg Fall' R6 active.  C2: Chargers 'Reg Fall' R3 active.
---   dana: managing guardian of C3 (first name 'C3'): Chargers 'Reg Fall' R4 removed + R5 active, Mustangs 'Reg Fall' R7 active. fay accepted dana's invite for C3 (awaiting); evan's invite is still pending.
+--   dana: managing guardian of C3 (first name 'C3'): Chargers 'Reg Fall' R4 removed + R5 active, Mustangs 'Reg Fall' R7 active. fay's and evan's invites for C3 are still pending (025: nothing waits for a confirmation).
 --   hal, pia (admins), luis (coach), olga (profile, no child): no child.
 -- Seasons this file adds (today = org's today, America/Chicago; every season starts today+200 and ends today+300 unless said):
 --   Chargers (hal): 'Winter 16' close today+10; 'Spring 16' close today+40; 'Beta 16' close today+40; 'Alt 16' no close; 'Zeta 16' no close.
@@ -15,13 +15,12 @@
 --     (C2 has no Wimberley registration), nothing of Mustangs (neither child plays there). Order = close_date nulls last, then name:
 --     Winter 16 (+10), Beta 16 (+40), Spring 16 (+40, 'Beta' < 'Spring'), then no close date by name: Alt 16, Wim Spring 16, Zeta 16.
 --   bob (C1 only): the same six seasons, each [C1].  dana (C3): Chargers five [C3], Mustangs' one [C3]: Winter 16, Beta 16, Spring 16, Alt 16, Mus Spring 16, Zeta 16.
---   confirmations: alice 1 (C1, Olga Owens: olga accepts alice's invite for C1 in the setup), dana 1 (C3, Fay Foster; evan's pending invite is not one), everyone else 0.
 -- The spec's rule vs the obvious one: "an ACTIVE registration elsewhere in the org" (a child with only a withdrawn or removed registration in the org does not qualify); a child withdrawn or
 --   removed from THIS season is not nudged back; the display name is the preferred name, not first_name (one block gives C2 the preferred name 'Aaron': name order Aaron, C1; first-name order C1, C2);
---   managing guardian only for acceptances (bob is a guardian of C1 and sees none), any guardian for sign-ups (bob sees them).
+--   any guardian for sign-ups (bob sees them).
 -- Every object of the feature is named inside a string, so a missing function fails one check, not the file (red state).
 begin;
-select plan(86);
+select plan(58);
 
 select tests.seed_all_009();
 
@@ -59,21 +58,6 @@ create function tests.col016(p_who text, p_season text, p_col text) returns text
 begin
   return tests.q_as(p_who, format($q$select s.%I::text from app.my_open_sign_ups(now()) s where s.season_name = %L$q$, p_col, p_season));
 end $f$;
--- confirmations of p_who as 'Child|Accepter;Child|Accepter' in the read's order ('-' when none)
-create function tests.conf016(p_who text, p_at text default 'now()') returns text language plpgsql as $f$
-begin
-  return tests.q_as(p_who, format($q$select coalesce(string_agg(c.child_name || '|' || c.accepter_name, ';' order by c.ord), '-')
-    from app.my_guardian_confirmations(%s::timestamptz) with ordinality as c(invite_id, child_id, child_name, accepter_name, accepted_at, ord)$q$, p_at));
-end $f$;
--- one invite's acceptance_expires_at, as SQL text of a timestamptz minus p_sub seconds
-create function tests.accexp016(p_label text, p_sub int default 0) returns text language sql as $f$
-  select format('%L::timestamptz', tests.q(format($q$select (acceptance_expires_at - make_interval(secs => %s))::text from app.guardian_invite where id = tests.invite_id(%L)$q$, p_sub, p_label))) $f$;
--- alice invites for C2 and gus accepts it (a second acceptance awaiting alice), as SQL text for tests.rb
-create function tests.second016() returns text language sql as $f$
-  select $s$select tests.make_invite('C2', 'alice', 'gus016'); select tests.authenticate_as_adult('gus'); select app.accept_invite(tests.token_hash('gus016')); select tests.become_owner()$s$ $f$;
--- accepted_at of the two awaiting acceptances (olga016 for C1, gus016 for C2) set as given, as SQL text (owner)
-create function tests.when016(p_olga text, p_gus text) returns text language sql as $f$
-  select format($s$update app.guardian_invite set accepted_at = now() - interval %L where id = tests.invite_id('olga016'); update app.guardian_invite set accepted_at = now() - interval %L where id = tests.invite_id('gus016')$s$, p_olga, p_gus) $f$;
 -- alice registers a child in the season (grade k, no division: always allowed), withdraws, or hal removes
 create function tests.regin016(p_child text, p_season text) returns text language sql as $f$
   select format($s$select tests.authenticate_as_adult('alice'); select app.register_child(tests.uid('reg:016:%1$s:%2$s'), tests.reg_code('Chargers', %2$L), tests.child_id(%1$L), 'k'::app.school_grade, null, 'registration.sharing.v1')$s$, p_child, p_season) $f$;
@@ -92,63 +76,24 @@ select tests.mk016('Chargers', 'hal', 'Alt 16', null);
 select tests.mk016('Chargers', 'hal', 'Zeta 16', null);
 select tests.mk016('Wimberley', 'pia', 'Wim Spring 16', null);
 select tests.mk016('Mustangs', 'dana', 'Mus Spring 16', null);
--- olga accepts alice's invite for C1 (awaiting alice's confirmation)
-select tests.make_invite('C1', 'alice', 'olga016');
 select tests.authenticate_as_adult('olga');
-select app.accept_invite(tests.token_hash('olga016'));
 select tests.become_owner();
 
 -- ---------------------------------------------------------------------------------------------------------
 -- the functions: shape, attributes and grants (Principle I, CLAUDE.md: granted to authenticated, not to anon; api_service is NOINHERIT and is not asked)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.q($$select pg_get_function_result(p.oid) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'my_guardian_confirmations'$$),
-  'TABLE(invite_id uuid, child_id uuid, child_name text, accepter_name text, accepted_at timestamp with time zone)', '[FR-002] my_guardian_confirmations returns exactly (invite_id, child_id, child_name, accepter_name, accepted_at)');
 select is(tests.q($$select pg_get_function_result(p.oid) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'my_open_sign_ups'$$),
   'TABLE(season_id uuid, season_name text, org_name text, close_date date, code text, children jsonb)', '[FR-002] my_open_sign_ups returns exactly (season_id, season_name, org_name, close_date, code, children)');
-select is(tests.q($$select p.prosecdef::text || '/' || p.provolatile::text || '/' || coalesce((p.proconfig = array['search_path=""'])::text, '-') from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'my_guardian_confirmations'$$),
-  'true/s/true', '[FR-002] my_guardian_confirmations is security definer, stable, search_path = ""');
 select is(tests.q($$select p.prosecdef::text || '/' || p.provolatile::text || '/' || coalesce((p.proconfig = array['search_path=""'])::text, '-') from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'my_open_sign_ups'$$),
   'true/s/true', '[FR-002] my_open_sign_ups is security definer, stable, search_path = ""');
-select is(tests.q($$select has_function_privilege('authenticated', 'app.my_guardian_confirmations(timestamptz)', 'execute')::text$$), 'true', '[FR-002] authenticated may execute my_guardian_confirmations');
 select is(tests.q($$select has_function_privilege('authenticated', 'app.my_open_sign_ups(timestamptz)', 'execute')::text$$), 'true', '[FR-002] authenticated may execute my_open_sign_ups');
-select is(tests.q($$select has_function_privilege('anon', 'app.my_guardian_confirmations(timestamptz)', 'execute')::text$$), 'false', '[Principle I] anon may not execute my_guardian_confirmations');
 select is(tests.q($$select has_function_privilege('anon', 'app.my_open_sign_ups(timestamptz)', 'execute')::text$$), 'false', '[Principle I] anon may not execute my_open_sign_ups');
-select is(tests.q($$select has_function_privilege('service_role', 'app.my_guardian_confirmations(timestamptz)', 'execute')::text || has_function_privilege('service_role', 'app.my_open_sign_ups(timestamptz)', 'execute')::text$$), 'falsefalse', '[Principle I] service_role may execute neither');
-select is(tests.q($$select count(*) from pg_proc p, aclexplode(p.proacl) a where p.pronamespace = 'app'::regnamespace and p.proname in ('my_guardian_confirmations', 'my_open_sign_ups') and a.grantee = 0$$), '0',
+select is(tests.q($$select has_function_privilege('service_role', 'app.my_open_sign_ups(timestamptz)', 'execute')::text$$), 'false', '[Principle I] service_role may execute it not');
+select is(tests.q($$select count(*) from pg_proc p, aclexplode(p.proacl) a where p.pronamespace = 'app'::regnamespace and p.proname in ('my_open_sign_ups') and a.grantee = 0$$), '0',
   '[Principle I] neither function is granted to PUBLIC');
-select is(tests.q($$select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('my_guardian_confirmations', 'my_open_sign_ups')$$), '2', '[FR-002] each function exists once (one signature, p_at defaulted)');
-select is(tests.err_as('anon', 'select * from app.my_guardian_confirmations()'), '42501', '[Principle I] anon calling my_guardian_confirmations is refused (42501)');
+select is(tests.q($$select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('my_open_sign_ups')$$), '1', '[FR-002] the function exists once (one signature, p_at defaulted)');
 select is(tests.err_as('anon', 'select * from app.my_open_sign_ups()'), '42501', '[Principle I] anon calling my_open_sign_ups is refused (42501)');
-select is(tests.q_as('alice', 'select count(*) from app.my_guardian_confirmations()'), '1', '[FR-002] p_at defaults to now(): the call without an argument works');
 select is(tests.q_as('alice', 'select count(*) from app.my_open_sign_ups()'), '6', '[FR-002] p_at defaults to now(): alice gets 6 seasons without an argument');
-
--- ---------------------------------------------------------------------------------------------------------
--- acceptances (US1-AS1, Edge "Who sees an acceptance")
--- ---------------------------------------------------------------------------------------------------------
-select is(tests.conf016('alice'), 'C1|Olga Owens', '[US1-AS1] alice, the managing guardian of C1, sees olga''s acceptance: child display name and the accepter''s full name');
-select is(tests.conf016('bob'), '-', '[Edge] bob, a guardian of C1 who does not manage it, sees no acceptance');
-select is(tests.conf016('dana'), 'C3|Fay Foster', '[Edge] dana sees fay''s acceptance for C3 (evan''s invite, never accepted, is not one)');
-select is(tests.conf016('fay'), '-', '[Edge] fay, who accepted, is not yet a guardian and sees nothing');
-select is(tests.conf016('olga'), '-', '[Edge] olga, who accepted, is not yet a guardian and sees nothing');
-select is(tests.conf016('evan'), '-', '[Edge] evan, with a pending invite, sees nothing');
-select is(tests.conf016('gus'), '-', '[Edge] gus, a removed guardian of C1, sees nothing');
-select is(tests.conf016('hal'), '-', '[Principle I] hal (an org admin, no child) sees nothing');
-select is(tests.q_as('alice', $q$select count(*) from app.my_guardian_confirmations() c where c.child_id = tests.child_id('C3')$q$), '0', '[Principle I] alice''s read holds none of dana''s child''s acceptances');
-select is(tests.q_as('alice', $q$select (c.child_id = tests.child_id('C1') and c.invite_id = tests.invite_id('olga016'))::text from app.my_guardian_confirmations() c$q$), 'true', '[FR-002] the row carries the invite id and the child id');
-select is(tests.q_as('alice', $q$select (c.accepted_at = i.accepted_at)::text from app.my_guardian_confirmations() c join app.guardian_invite i on i.id = c.invite_id$q$), 'true', '[FR-002] accepted_at is the invite''s accepted_at');
-select is(tests.rb($$select tests.authenticate_as_adult('alice'); select app.confirm_acceptance(tests.invite_id('olga016'))$$, $$tests.conf016('alice')$$), '-', '[Edge] a confirmed acceptance is not shown');
-select is(tests.rb($$select tests.authenticate_as_adult('alice'); select app.reject_acceptance(tests.invite_id('olga016'))$$, $$tests.conf016('alice')$$), '-', '[Edge] a rejected acceptance is not shown');
-select is(tests.conf016('alice', tests.accexp016('olga016', 1)), 'C1|Olga Owens', '[Edge] one second before acceptance_expires_at the acceptance is still shown');
-select is(tests.conf016('alice', tests.accexp016('olga016', 0)), '-', '[Edge] at acceptance_expires_at the acceptance is expired and not shown (p_at, as app.invite_effective_status)');
-select is(tests.rb($$select tests.authenticate_as_adult('alice'); select app.remove_guardian(tests.gship_id('C1', 'bob'))$$, $$tests.conf016('bob')$$), '-', '[Edge] bob removed: still nothing');
--- order: accepted_at, then invite id (a second acceptance awaiting alice: gus accepts alice's invite for C2)
-select is(tests.rb(tests.second016() || '; ' || tests.when016('2 hours', '1 hour'), $$tests.conf016('alice')$$), 'C1|Olga Owens;Cee|Gus Green', '[US1-AS7] oldest acceptance first: olga (2 hours ago) before gus (1 hour ago)');
-select is(tests.rb(tests.second016() || '; ' || tests.when016('1 hour', '2 hours'), $$tests.conf016('alice')$$), 'Cee|Gus Green;C1|Olga Owens', '[US1-AS7] oldest acceptance first, the other way round: gus (2 hours ago) before olga (1 hour ago), so the order is accepted_at, not invite or child id');
-select is(tests.rb(tests.second016() || '; ' || tests.when016('1 hour', '1 hour'),
-  $$tests.q_as('alice', 'select (array_agg(c.invite_id order by c.ord) = array_agg(c.invite_id order by c.invite_id))::text from app.my_guardian_confirmations() with ordinality as c(invite_id, child_id, child_name, accepter_name, accepted_at, ord)')$$), 'true',
-  '[US1-AS7] equal accepted_at: the invite id breaks the tie');
-select is(tests.rb(tests.second016(), $$tests.q_as('alice', 'select count(*) from app.my_guardian_confirmations()')$$), '2', '[FR-002] with a second acceptance alice sees two rows');
-select is(tests.rb(tests.second016() || '; ' || tests.when016('2 hours', '1 hour'), $$tests.conf016('dana')$$), 'C3|Fay Foster', '[Principle I] alice''s second acceptance does not reach dana');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- sign-ups: the baseline and who sees what (US1-AS3, AS7, Edge "Who sees a sign-up", "Siblings", "A child with no history")
@@ -229,7 +174,6 @@ select is(tests.rb($$select tests.mk016('Chargers', 'hal', 'Never 16', null, fal
 select is(tests.rb($$select tests.mk016('Chargers', 'hal', 'Never 16', null, false)$$, $$tests.seasons016('alice')$$), tests.seasons016('alice'), '[Edge] and it changes nothing else');
 
 -- the reads write nothing
-select is(tests.audit_delta_as('alice', $$select count(*) from app.my_guardian_confirmations()$$), '0/0/-', '[FR-002] my_guardian_confirmations writes no audit row');
 select is(tests.audit_delta_as('alice', $$select count(*) from app.my_open_sign_ups()$$), '0/0/-', '[FR-002] my_open_sign_ups writes no audit row');
 
 select * from finish();

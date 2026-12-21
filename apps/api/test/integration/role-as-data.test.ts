@@ -57,9 +57,7 @@ async function joinAs(
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   const out = res.body as { inviteUrl: string; invite: { inviteId: string } };
   const token = out.inviteUrl.split("#t=")[1] as string;
-  expect(await acceptAs(who, token)).toBe("awaiting_confirmation");
-  const conf = await sw.admin.post(`/v1/admin/invites/${out.invite.inviteId}/confirm`);
-  expect(conf.status, JSON.stringify(conf.body)).toBe(200);
+  expect(await acceptAs(who, token)).toBe("staff");
   return out.invite.inviteId;
 }
 
@@ -144,7 +142,7 @@ describe("[SC-005, US5-1] a new team-scoped role with the coach's permissions", 
     const sentences = (await orgActivityItems(sw.admin, o)).filter(
       (i) => i.staff?.role.key === roleKey,
     );
-    expect(sentences.length).toBeGreaterThanOrEqual(3); // created, accepted, confirmed
+    expect(sentences.length).toBeGreaterThanOrEqual(2); // created, joined (025: one step)
     for (const i of sentences) expect(i.staff?.role.label).toBe("Team manager");
     expect(sentences.every((i) => i.staff?.position === null)).toBe(true);
     const notice = (

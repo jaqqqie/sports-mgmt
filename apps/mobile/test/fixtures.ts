@@ -10,7 +10,6 @@
  * child that Alice and Bob must never see.
  */
 import type {
-  AcceptanceResponse,
   ActivityItem,
   ChildDetail,
   GuardianView,
@@ -245,19 +244,6 @@ export function notice(over: Partial<NoticeItem> = {}): NoticeItem {
   };
 }
 
-/** Alice (managing) is told Carlos accepted; the target opens the confirm screen (FR-018). */
-export function awaitingConfirmationNotice(over: Partial<NoticeItem> = {}): NoticeItem {
-  return notice({
-    id: ID.notice2,
-    kind: "acceptance_awaiting_confirmation",
-    audience: "managing",
-    inviteId: ID.invite1,
-    params: { actorName: "Carlos Mendez", childFirstName: "Sam", relationship: "grandparent" },
-    target: { type: "confirm_acceptance", inviteId: ID.invite1 },
-    ...over,
-  });
-}
-
 /** Gus was removed from C1 by Alice: the notice persists, the child is no longer visible (FR-025). */
 export function removedNotice(over: Partial<NoticeItem> = {}): NoticeItem {
   return notice({
@@ -269,18 +255,6 @@ export function removedNotice(over: Partial<NoticeItem> = {}): NoticeItem {
     ...over,
   });
 }
-
-export const acceptance: AcceptanceResponse = {
-  inviteId: ID.invite1,
-  inviteeName: "Carlos Mendez",
-  relationship: "grandparent",
-  intendedContact: { kind: "email", value: "carlos.invited@example.test" },
-  // The accepter signed in with a DIFFERENT email than the one the invite was meant for:
-  // that is exactly the case the managing guardian must be able to spot (FR-018).
-  accepter: { firstName: "Carla", lastName: "Mendes", email: "carla.mendes@example.test" },
-  acceptedAt: "2026-11-29T09:00:00.000Z",
-  expiresAt: "2026-12-06T09:00:00.000Z",
-};
 
 /** 012: an admin is told a message was reported; the target opens the report page. */
 export const CHAT_REPORT_ID = "c1000000-0000-4000-8000-000000000001";

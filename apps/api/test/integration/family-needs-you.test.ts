@@ -2,8 +2,8 @@
 /**
  * [016 T003; FR-002, FR-003, SC-001, Principle I; US1-AS1, AS3, AS5, AS7, AS8; spec Edge "Who sees an acceptance", "Who sees a sign-up", "Siblings";
  *  contracts/api.md `GET /v1/family/needs-you`]
- * The Needs-you read: guardian acceptances waiting for the managing guardian (confirm_guardian), then open season sign-ups of an org the
- * guardian's child already plays with (season_sign_up).
+ * The Needs-you read: open season sign-ups of an org the guardian's child already plays with (season_sign_up). 025: guardian
+ * acceptances no longer wait, so there is no confirm_guardian row.
  *
  * World (built through the API; every date relative to the org's today so no test meets a calendar edge):
  *   Org A (the Chargers' stand-in): season 1 "Fall 2027" open (the children's earlier registrations), season 2 "Spring 2028" open, closing in 40 days.
@@ -49,8 +49,6 @@ const needsOk = async (actor: Actor) =>
   parsed(await actor.get("/v1/family/needs-you"), 200, NeedsYouResponse).items;
 const signUps = async (actor: Actor) =>
   (await needsOk(actor)).filter((i) => i.kind === "season_sign_up");
-const confirms = async (actor: Actor) =>
-  (await needsOk(actor)).filter((i) => i.kind === "confirm_guardian");
 const names = (items: Awaited<ReturnType<typeof signUps>>) =>
   items.map((i) => (i.kind === "season_sign_up" ? i.children.map((c) => c.name) : []));
 
@@ -120,7 +118,7 @@ async function world(tag: string) {
   return { a, priya, leo, sofia };
 }
 
-/** Invite as `managing`, accept as `invitee`; returns the invite id (still awaiting confirmation). */
+/** Invite as `managing`, accept as `invitee` (a guardian at once, 025); returns the invite id. */
 async function inviteAndAccept(managing: Actor, childId: string, invitee: Actor) {
   const created = await managing.post<{ invite: { inviteId: string }; inviteUrl: string }>(
     `/v1/children/${childId}/invites`,
@@ -157,92 +155,19 @@ describe("[FR-002] access", () => {
   });
 });
 
-describe("[US1-AS1, FR-002] a guardian acceptance waiting for the managing guardian", () => {
-  it("appears for the managing guardian once the co-guardian accepted; not before; gone after confirm", async () => {
+describe("[025] a guardian who accepts an invite waits on nobody: nothing about it in Needs you", () => {
+  it("an accepted co-guardian invite adds no row for the managing guardian or the accepter, and the old row kind is gone", async () => {
     const { priya, leo } = await world("ny-c1");
     const sam = await w.signIn("ny-c1-sam", {
       profile: { firstName: "Sam", lastName: "Ortega", phone: "+15125550142" },
     });
-    expect(await confirms(priya)).toEqual([]);
-    const inviteId = await inviteAndAccept(priya, leo.childId, sam);
-    const items = await confirms(priya);
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({
-      kind: "confirm_guardian",
-      inviteId,
-      child: { id: leo.childId, name: "Leo" },
-      accepterName: "Sam Ortega",
-    });
-    expect(Number.isNaN(Date.parse((items[0] as { acceptedAt: string }).acceptedAt))).toBe(false);
-    // the accepter is not a guardian yet: nothing for them
+    const before = await needsOk(priya);
+    await inviteAndAccept(priya, leo.childId, sam);
+    const after = await needsOk(priya);
+    expect(after).toEqual(before);
+    expect(after.map((i) => i.kind as string)).not.toContain("confirm_guardian");
+    // the accepter is a guardian at once and has no sign-up to do for a child with no registration
     expect(await needsOk(sam)).toEqual([]);
-    expect((await priya.post(`/v1/invites/${inviteId}/confirm`)).status).toBe(200);
-    expect(await confirms(priya)).toEqual([]);
-  });
-  it("a rejected acceptance is gone", async () => {
-    const { priya, leo } = await world("ny-c2");
-    const gran = await w.signIn("ny-c2-gran");
-    const inviteId = await inviteAndAccept(priya, leo.childId, gran);
-    expect(await confirms(priya)).toHaveLength(1);
-    expect((await priya.post(`/v1/invites/${inviteId}/reject`)).status).toBe(204);
-    expect(await confirms(priya)).toEqual([]);
-  });
-  it("an expired acceptance (acceptance_expires_at passed) is gone", async () => {
-    const { priya, leo } = await world("ny-c3");
-    const gran = await w.signIn("ny-c3-gran");
-    const inviteId = await inviteAndAccept(priya, leo.childId, gran);
-    await w.sql(
-      "update app.guardian_invite set acceptance_expires_at = now() - interval '1 second' where id = $1::uuid",
-      [inviteId],
-    );
-    expect(await confirms(priya)).toEqual([]);
-  });
-  it("an invite nobody accepted yet (pending) is not shown", async () => {
-    const { priya, leo } = await world("ny-c4");
-    const gran = await w.signIn("ny-c4-gran");
-    const created = await priya.post(`/v1/children/${leo.childId}/invites`, {
-      inviteeName: "Gran Pat",
-      relationship: "grandparent",
-      contact: { kind: "email", value: gran.email },
-    });
-    expect(created.status).toBe(201);
-    expect(await confirms(priya)).toEqual([]);
-  });
-  it("a co-guardian who does not manage the child sees no acceptance; another family sees none", async () => {
-    const { priya, leo } = await world("ny-c5");
-    const bob = await w.signIn("ny-c5-bob");
-    await w.addGuardian(leo.childId, priya, bob, "father");
-    const cora = await w.signIn("ny-c5-cora");
-    const other = await w.signIn("ny-c5-other");
-    await w.createChild(other, { firstName: "Otto" });
-    const inviteId = await inviteAndAccept(priya, leo.childId, cora);
-    expect((await confirms(priya)).map((i) => i.kind === "confirm_guardian" && i.inviteId)).toEqual(
-      [inviteId],
-    );
-    expect(await confirms(bob)).toEqual([]);
-    expect(await needsOk(other)).toEqual([]);
-  });
-  it("[US1-AS7] oldest acceptance first (it expires first); the child's preferred name is used", async () => {
-    const rw = await regWorld(w, "ny-c6");
-    const opened = await openRegistration(rw);
-    const a = { ...rw, code: opened.code };
-    const priya = await w.signIn("ny-c6-priya");
-    const leo = await enrolled(a, priya, "Leopold", { preferredName: "Leo" });
-    const sofia = await enrolled(a, priya, "Sofia");
-    const g1 = await w.signIn("ny-c6-g1");
-    const g2 = await w.signIn("ny-c6-g2");
-    // Sofia's invite is accepted first, so it comes first although Leo's child id was created first
-    const forSofia = await inviteAndAccept(priya, sofia.childId, g1);
-    const forLeo = await inviteAndAccept(priya, leo.childId, g2);
-    const items = await confirms(priya);
-    expect(items.map((i) => i.kind === "confirm_guardian" && i.inviteId)).toEqual([
-      forSofia,
-      forLeo,
-    ]);
-    expect(items.map((i) => i.kind === "confirm_guardian" && i.child.name)).toEqual([
-      "Sofia",
-      "Leo",
-    ]);
   });
 });
 
@@ -340,21 +265,18 @@ describe("[US1-AS3, AS5, AS8, FR-002] an open sign-up of an org the child alread
       [sa.seasonId, sb.seasonId].sort(),
     );
   });
-  it("[AS7] order: earliest close date first, no close date last; confirmations before sign-ups", async () => {
-    const { a, priya, leo } = await world("ny-s9");
+  it("[AS7] order: earliest close date first, no close date last", async () => {
+    const { a, priya } = await world("ny-s9");
     const never = await addOpenSeason(a, "Summer 2028", null, 400);
     const late = await addOpenSeason(a, "Spring 2028", 40, 200);
     const soon = await addOpenSeason(a, "Winter 2028", 20, 300);
-    const gran = await w.signIn("ny-s9-gran");
-    await inviteAndAccept(priya, leo.childId, gran);
     const items = await needsOk(priya);
     expect(items.map((i) => i.kind)).toEqual([
-      "confirm_guardian",
       "season_sign_up",
       "season_sign_up",
       "season_sign_up",
     ]);
-    expect(items.slice(1).map((i) => i.kind === "season_sign_up" && i.seasonId)).toEqual([
+    expect(items.map((i) => i.kind === "season_sign_up" && i.seasonId)).toEqual([
       soon.seasonId,
       late.seasonId,
       never.seasonId,

@@ -47,16 +47,10 @@ export const COACH_TEAM = {
   changed: "Your place on this team changed. Here's what's current.",
 } as const;
 
-/** The alerts ask right after Accept (wording version `push.staff_notices.invite.v3`). */
-export const INVITE_ALERTS_PROMPT = {
-  title: "Want a heads-up when an admin confirms you?",
-  body: "We'll tell you on this phone when an admin confirms you, adds you to a team, changes your position or removes you, when your team's schedule changes, and when there's a new message in your team's chat. Alerts never include names or team names. You can turn them off in Account.",
-} as const;
-
-/** The alerts ask right after Accept of an org-wide role (wording version `push.staff_notices.invite_org.v1`, 007): no teams. */
+/** The alerts ask right after Accept of an org-wide role (wording version `push.staff_notices.invite_org.v2`, 025): no teams. A team role is asked `TEAMS_PROMPT`. */
 export const INVITE_ORG_ALERTS_PROMPT = {
-  title: "Want a heads-up when an admin confirms you?",
-  body: "We'll tell you on this phone when an admin confirms you or removes you. Alerts never include names. You can turn them off in Account.",
+  title: "Want alerts about your staff role?",
+  body: "We'll tell you on this phone when an admin changes your role or removes you. Alerts never include names. You can turn them off in Account.",
 } as const;
 
 /** The alerts ask on the first Teams-tab open (wording version `push.staff_notices.v3`). */

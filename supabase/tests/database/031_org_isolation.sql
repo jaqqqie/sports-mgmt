@@ -39,10 +39,10 @@ select is(tests.q($$select count(*) from app.mfa_check where session_id = tests.
 select is(tests.qrows($$select i.invitee_name || ':' || i.inviter_kind::text || ':' || i.status::text from app.admin_invite i
                          where i.invitee_name in ('hal','ida','dana','jon','kim','lee','mia','ida_o1')$$),
   tests.srt('hal:operator:confirmed', 'ida:operator:confirmed', 'dana:operator:confirmed', 'jon:adult:confirmed',
-            'kim:adult:confirmed', 'lee:adult:pending', 'mia:adult:awaiting_confirmation', 'ida_o1:adult:confirmed'),
-  '[US1-2, US2-2] fixture: operator invites are confirmed on accept, co-admin invites needed a confirmation; lee is pending, mia awaits');
-select is(tests.q($$select contact_kind::text from app.admin_invite_contact where invite_id = tests.admin_invite_id('lee')$$), 'phone',
-  '[FR-013] fixture: lee''s invite carries a phone contact');
+            'kim:adult:confirmed', 'lee:adult:pending', 'mia:adult:pending', 'ida_o1:adult:confirmed'),
+  '[US1-2, US2-2] fixture: operator and co-admin invites are confirmed on accept; lee and mia are pending (025: nobody waits)');
+select is(tests.q($$select contact_kind::text from app.admin_invite_contact where invite_id = tests.admin_invite_id('lee')$$), 'email',
+  '[FR-013, 025] fixture: lee''s invite carries an email contact (invites are email only)');
 select is(tests.q($$select count(*) from audit.entry where child_id is not null and organization_ids is not null$$), '0',
   '[FR-005, data-model 002 §5.7] no audit entry is both a family entry and an org entry');
 
@@ -83,10 +83,10 @@ select is(tests.err_as('hal', $$select * from app.reset_admin_mfa(tests.membersh
 select is(tests.err_as('hal', $$select app.leave_org(tests.org_id('Mustangs'))$$), 'SM001', '[SC-004] ... nor leave an organization he does not belong to');
 select is(tests.err_as('hal', $$select app.revoke_admin_invite(tests.admin_invite_id('jon'))$$), 'SM001', '[SC-004] ... nor revoke an invite of Mustangs');
 select is(tests.err_as('hal', $$select app.reshare_admin_invite(tests.admin_invite_id('jon'), tests.admin_token('jon2'))$$), 'SM001', '[SC-004] ... nor reshare one');
-select is(tests.err_as('hal', $$select * from app.get_admin_acceptance(tests.admin_invite_id('jon'))$$), 'SM001',
-  '[SC-004, FR-016] ... nor read an acceptance (name and sign-in email) of another organization');
-select is(tests.err_as('hal', $$select app.confirm_admin_acceptance(tests.admin_invite_id('jon'))$$), 'SM001', '[SC-004] ... nor confirm one');
-select is(tests.err_as('hal', $$select app.reject_admin_acceptance(tests.admin_invite_id('jon'))$$), 'SM001', '[SC-004] ... nor reject one');
+select is(tests.err_as('hal', $$select app.revoke_admin_invite(tests.admin_invite_id('jon'))$$), 'SM001',
+  '[SC-004, FR-016, 025] ... nor revoke an invite of another organization');
+select is(tests.err_as('hal', $$select app.reshare_admin_invite(tests.admin_invite_id('jon'), tests.admin_token('jon-new'))$$), 'SM001', '[SC-004] ... nor reshare one');
+select is(tests.err_as('hal', $$select app.remove_admin(tests.membership_id('jon', 'Mustangs'))$$), 'SM001', '[SC-004] ... nor remove its admin');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 3. Ida (Chargers and Rams, two leagues): both, and nothing of Mustangs
@@ -118,8 +118,8 @@ select is(tests.qrows_as('dana', $$select first_name from app.adult$$), tests.sr
 select is(tests.q_as('dana', $$select count(*) from audit.entry where organization_ids && array[tests.org_id('Chargers'), tests.org_id('Rams')]$$), '0',
   '[SC-004] dana reads no audit entry of Chargers or Rams');
 select is(tests.q_as('dana', $$select count(*) from audit.entry where organization_ids && array[tests.org_id('Mustangs')]$$) || '/'
-          || tests.q_as('dana', $$select count(*) from audit.entry where child_id is not null$$), '14/4',
-  '[FR-022, SC-004] dana reads Mustangs'' 14 entries (7 + 2 season entries of the 004 seed + 1 team entry of the 005 seed + 4 of cody''s staff chain) and, as a guardian, C3''s 4 entries, each by its own rule');
+          || tests.q_as('dana', $$select count(*) from audit.entry where child_id is not null$$), '12/3',
+  '[FR-022, SC-004] dana reads Mustangs'' 12 entries (6 + 2 season entries of the 004 seed + 1 team entry of the 005 seed + 3 of cody''s staff chain) and, as a guardian, C3''s 3 entries, each by its own rule');
 select is(tests.err_as('dana', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
   '[SC-004] dana cannot invite to Chargers');
 select is(tests.err_as('dana', $$select app.remove_admin(tests.membership_id('hal', 'Chargers'))$$), 'SM001', '[SC-004] ... nor remove hal');
@@ -142,11 +142,11 @@ select is(tests.q_as('ida', $$select (select count(*) from app.organization) || 
   '[FR-005] the same holds for ida, an admin of two organizations');
 select is(tests.q_as('hal', $$select count(*) from audit.entry where child_id is not null$$) || '/' || tests.q_as('hal', $$select count(*) from app.notice where child_id is not null$$)
           || '/' || tests.q_as('hal', $$select count(*) from audit.entry$$),
-  '0/0/43', '[FR-005] hal reads no audit entry or notice about any child (of his 43 audit entries, all are Chargers'' org entries: the 42 of the seed plus ida''s invite "y" made in section 3)');
+  '0/0/36', '[FR-005] hal reads no audit entry or notice about any child (of his 36 audit entries, all are Chargers'' org entries: the 35 of the seed plus ida''s invite "y" made in section 3)');
 select is(tests.err_as('hal', $$select app.update_child(tests.child_id('C1'), '{"firstName":"Hacked"}'::jsonb)$$), 'SM001', '[FR-005] hal cannot change a child');
 select is(tests.err_as('hal', $$select app.create_invite(tests.child_id('C1'), 'x', 'other', 'email', 'x@invite.example.test', tests.token_hash('x'))$$), 'SM001',
   '[FR-005] hal cannot invite a guardian for a child');
-select is(tests.err_as('hal', $$select * from app.get_acceptance(tests.invite_id('fay'))$$), 'SM001', '[FR-005, FR-020] hal cannot read the acceptance of a guardian invite');
+select is(tests.err_as('hal', $$select app.revoke_invite(tests.invite_id('fay'))$$), 'SM001', '[FR-005, FR-020, 025] hal cannot revoke a guardian invite');
 select is(tests.q_as('alice', $$select count(*) from app.organization$$) || '/' || tests.q_as('alice', $$select count(*) from app.membership$$)
           || '/' || tests.q_as('alice', $$select count(*) from app.admin_invite$$) || '/' || tests.q_as('alice', $$select count(*) from audit.entry where organization_ids is not null$$),
   '0/0/0/0', '[SC-004, Principle I] a guardian who is no admin reads no organization data at all');
@@ -162,10 +162,10 @@ select is(tests.q_as('olga', $$select count(*) from app.organization$$) || '/' |
 select is(tests.err_as('olga', $$select app.create_admin_invite(tests.org_id('Chargers'), null::uuid, 'x', 'email', 'x@invite.example.test', tests.admin_token('x'))$$), 'SM001',
   '[FR-023, US2-8] an outsider cannot invite for Chargers');
 select is(tests.err_as('olga', $$select app.remove_admin(tests.membership_id('hal', 'Chargers'))$$), 'SM001', '[US2-8] ... nor remove an admin');
-select is(tests.err_as('olga', $$select * from app.get_admin_acceptance(tests.admin_invite_id('mia'))$$), 'SM001', '[US2-8, FR-016] ... nor read an acceptance');
+select is(tests.err_as('olga', $$select app.revoke_admin_invite(tests.admin_invite_id('mia'))$$), 'SM001', '[US2-8, FR-016, 025] ... nor revoke an invite');
 select is(tests.q_as('mia', $$select count(*) from app.organization$$) || '/' || tests.q_as('mia', $$select count(*) from app.admin_invite$$) || '/' || tests.q_as('mia', $$select count(*) from app.membership$$),
-  '0/0/0', '[FR-016] mia accepted an invite and awaits confirmation: she reads nothing of Chargers (no access until confirmed)');
-select is(tests.err_as('mia', $$select app.confirm_admin_acceptance(tests.admin_invite_id('mia'))$$), 'SM001', '[FR-016] ... and cannot confirm her own acceptance');
+  '0/0/0', '[FR-016, 025] mia holds a pending invite: she reads nothing of Chargers (no access until she accepts)');
+select is(tests.err_as('mia', $$select app.revoke_admin_invite(tests.admin_invite_id('mia'))$$), 'SM001', '[FR-016, 025] ... and cannot revoke her own invite');
 select is(tests.q_as('lee', $$select count(*) from app.organization$$) || '/' || tests.q_as('lee', $$select count(*) from app.admin_invite$$), '0/0',
   '[FR-016] lee holds a pending invite but cannot read invites');
 select is(tests.q_as('kim', $$select count(*) from app.organization$$) || '/' || tests.q_as('kim', $$select count(*) from app.admin_invite$$)

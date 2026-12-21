@@ -404,9 +404,6 @@ export async function createWorld(
       const token = inviteTokenOf(created.body.inviteUrl);
       const accepted = await guardian.post("/v1/invites/accept", { token });
       if (accepted.status !== 200) throw new Error(`accept failed with status ${accepted.status}`);
-      const confirmed = await managing.post(`/v1/invites/${inviteId}/confirm`);
-      if (confirmed.status !== 200)
-        throw new Error(`confirm failed with status ${confirmed.status}`);
       return { inviteId };
     },
 

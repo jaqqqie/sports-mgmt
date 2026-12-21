@@ -1,7 +1,6 @@
 /**
  * 020 [US1 AS-3] `todoRows` (`@/features/manage/todoRows`): sign-ups with no team per current and upcoming season (needs a division +
- * placed with no team), singular and plural wording, "Confirm <name>" for admin and staff invites waiting for confirmation (once each),
- * one row for the staff invites not answered, permissions (Edge "Permissions"), and orgs in the order given.
+ * placed with no team), singular and plural wording, one row for the staff invites not answered, permissions (Edge "Permissions"), and orgs in the order given.
  */
 import { describe, expect, it } from "@jest/globals";
 import type { OrgDetail, SeasonDetail, StaffPage } from "@sm/contracts";
@@ -17,7 +16,7 @@ const season = (over: Partial<SeasonDetail>): SeasonDetail =>
     divisions: [{ noTeamCount: 3 }, { noTeamCount: 4 }, { noTeamCount: null }],
     ...over,
   }) as unknown as SeasonDetail;
-const invite = (id: string, name: string, status: "pending" | "awaiting_confirmation") => ({
+const invite = (id: string, name: string, status: "pending") => ({
   inviteId: id,
   inviteeName: name,
   status,
@@ -31,21 +30,13 @@ const org = (over: Partial<OrgReads> = {}): OrgReads => ({
   permissions: [...ALL],
   detail: {
     permissions: [...ALL],
-    openInvites: [
-      invite("a1", "Sam Ortega", "awaiting_confirmation"),
-      invite("a2", "Dee Park", "pending"),
-    ],
+    openInvites: [invite("a1", "Sam Ortega", "pending"), invite("a2", "Dee Park", "pending")],
   } as unknown as OrgDetail,
   staff: {
     invites: [
       { ...invite("s1", "Ray Dawson", "pending"), roleKey: "coach", team: null, position: null },
       { ...invite("s2", "Jo Lee", "pending"), roleKey: "coach", team: null, position: null },
-      {
-        ...invite("s3", "Ashley Moore", "awaiting_confirmation"),
-        roleKey: "coach",
-        team: null,
-        position: null,
-      },
+      { ...invite("s3", "Ashley Moore", "pending"), roleKey: "coach", team: null, position: null },
     ],
   } as unknown as StaffPage,
   seasons: [season({})],
@@ -60,12 +51,10 @@ describe("noTeamCount", () => {
 });
 
 describe("todoRows", () => {
-  it("one org: sign-ups, each invite to confirm, then the staff invites row", () => {
+  it("one org: sign-ups, then the staff invites row (no row to confirm anyone)", () => {
     expect(todoRows([org()]).map((r) => r.title)).toEqual([
       "Fall 2027: 9 sign-ups with no team",
-      "Confirm Sam Ortega",
-      "Confirm Ashley Moore",
-      "2 staff invites waiting for an answer",
+      "3 staff invites not answered yet",
     ]);
   });
 
@@ -76,8 +65,7 @@ describe("todoRows", () => {
     });
     expect(todoRows([one]).map((r) => r.title)).toEqual([
       "Fall 2027: 1 sign-up with no team",
-      "Confirm Sam Ortega",
-      "1 staff invite waiting for an answer",
+      "1 staff invite not answered yet",
     ]);
   });
 
@@ -94,16 +82,7 @@ describe("todoRows", () => {
     expect(rows.filter((r) => r.kind === "signups")).toEqual([]);
   });
 
-  it("an invite in both reads is one row", () => {
-    const both = org({
-      staff: {
-        invites: [{ ...invite("a1", "Sam Ortega", "awaiting_confirmation") }],
-      } as unknown as StaffPage,
-    });
-    expect(todoRows([both]).filter((r) => r.kind === "confirm")).toHaveLength(1);
-  });
-
-  it("permissions: no registrations.read, no sign-ups; no staff.manage, no Confirm; no staff.read, no staff invites row", () => {
+  it("permissions: no registrations.read, no sign-ups; no staff.read, no staff invites row", () => {
     const perms = (p: string[]) =>
       org({
         permissions: p as never,
@@ -124,8 +103,8 @@ describe("todoRows", () => {
   it("several orgs: rows grouped by org, in the order given, each carrying its org", () => {
     const rows = todoRows([org(), org({ orgId: "o2", orgName: "Comfort Colts" })]);
     expect(rows.map((r) => r.orgName)).toEqual([
-      ...Array(4).fill("Boerne Youth Chargers"),
-      ...Array(4).fill("Comfort Colts"),
+      ...Array(2).fill("Boerne Youth Chargers"),
+      ...Array(2).fill("Comfort Colts"),
     ]);
   });
 });

@@ -373,15 +373,15 @@ describe("errors SM054-SM057 and the five API codes [contracts §2 errors.ts]", 
     expect(HTTP_STATUS_BY_ERROR_CODE.payment_provider_failed).toBe(502);
     expect(Object.values(SM_MAPPING).some((m) => m.code === "payment_provider_failed")).toBe(false);
   });
-  it("the five new API codes are the last five, in contracts order", () => {
-    expect(API_ERROR_CODES.slice(-5)).toEqual([
+  it("the five 021 API codes sit just before the two 025 codes, in contracts order", () => {
+    expect(API_ERROR_CODES.slice(-7, -2)).toEqual([
       "fee_already_paid",
       "fee_not_owed",
       "card_payments_unavailable",
       "fee_already_marked",
       "payment_provider_failed",
     ]);
-    expect(SM_CODES.slice(-4)).toEqual(["SM054", "SM055", "SM056", "SM057"]);
+    expect(SM_CODES.slice(-6, -2)).toEqual(["SM054", "SM055", "SM056", "SM057"]);
   });
 });
 

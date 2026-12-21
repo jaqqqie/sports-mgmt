@@ -109,7 +109,6 @@ describe("[US1-AS2, FR-007] the first-admin invite of a standalone org", () => {
       inviter: { kind: "operator" },
       orgName: org.orgName,
       leagueName: null,
-      needsConfirmation: false,
     });
     const looked = await lookup(ana, inv.token);
     expect(looked.state).toBe("valid");
@@ -186,7 +185,7 @@ describe("[US1-AS5, AS6, SC-001] a standalone org sets up a season, divisions, a
     // a second coach invite and a co-admin work as in any org
     const wanda = await w.signIn("so-wanda");
     const inv = await inviteCoach(admin, org.orgId, team, wanda, { position: "assistant" });
-    expect(await acceptAs(wanda, inv.token)).toBe("awaiting_confirmation");
+    expect(await acceptAs(wanda, inv.token)).toBe("staff");
     await addCoAdminWithMfa(admin, org.orgId, await w.signIn("so-co"));
   });
 

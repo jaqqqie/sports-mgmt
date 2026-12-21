@@ -6,7 +6,7 @@
  *  R2  a guardian invite accepted or closed (`invite/accept`)                                           -> Family /(tabs)/kids
  *  R3  an admin invite accepted or closed (`admin-invite/accept`)                                       -> Manage /(tabs)/admin if it shows, else Home
  *  R4  lost access to an org or league, or left as admin (`handleGone`, `admins/[membershipId]`)        -> Home
- *  R5  lost access to a child, a stale confirm link, a registration finished, Leave                     -> the Family root, as today
+ *  R5  lost access to a child, a registration finished, Leave                                -> the Family root, as today
  *  R6  lost access to a child's team from an event page (guardian)                                      -> the root of the stack the page was opened in
  *  R7  a coach loses a team (`lostAccess`, coach)                                                       -> Manage root /(tabs)/admin (My teams)
  *  R8  a coach loses their last team while on Manage (`(tabs)/_layout`)                                 -> Home
@@ -23,7 +23,6 @@ import OrgPage from "@/app/(tabs)/admin/[orgId]/index";
 import LeaguePageRoute from "@/app/(tabs)/admin/league/[leagueId]/index";
 import CoachSchedule from "@/app/(tabs)/admin/teams/[teamId]/schedule";
 import HomeSchedule from "@/app/(tabs)/home/kids/[childId]/teams/[teamId]/schedule";
-import ConfirmAcceptance from "@/app/(tabs)/kids/[childId]/confirm/[inviteId]";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
 import KidsSchedule from "@/app/(tabs)/kids/[childId]/teams/[teamId]/schedule";
 import ScheduleSchedule from "@/app/(tabs)/schedule/kids/[childId]/teams/[teamId]/schedule";
@@ -116,7 +115,6 @@ describe("[FR-002 R3] an admin invite accepted or closed goes to Manage if it sh
     inviter: { kind: "adult", firstName: "Hal" },
     orgName: "Boerne Youth Chargers",
     leagueName: "HCYFL",
-    needsConfirmation: true,
   } as const;
   const open = (me: MeResponse) =>
     renderApp(<AcceptAdminInvite />, {
@@ -125,7 +123,6 @@ describe("[FR-002 R3] an admin invite accepted or closed goes to Manage if it sh
         admin: {
           orgs: [],
           activity: {},
-          acceptances: {},
           lookups: { [ADMIN_TOKEN]: invite as never },
         },
       }),
@@ -138,7 +135,7 @@ describe("[FR-002 R3] an admin invite accepted or closed goes to Manage if it sh
     expect(r.router.lastHref()).toBe(HOME);
   });
 
-  it("the same adult closing after 'Waiting for an admin to confirm' goes to Home", async () => {
+  it("the same adult closing after accepting goes to Home", async () => {
     const r = await open(aliceMe);
     await press(r, "admin-accept-button");
     await press(r, "admin-accept-close");
@@ -188,7 +185,7 @@ describe("[FR-002 R4] lost access to an org or league, or left as admin, goes to
   });
 });
 
-describe("[FR-002 R5] a child lost, a stale confirm link, a registration finished, Leave: the Family root as today", () => {
+describe("[FR-002 R5] a child lost, a registration finished, Leave: the Family root as today", () => {
   it("lost access to a child while its page is open", async () => {
     const api = newApi({ me: aliceMe, children: [c1AsAlice()] });
     const device = createFakeDevice();
@@ -197,16 +194,6 @@ describe("[FR-002 R5] a child lost, a stale confirm link, a registration finishe
     device.appState.emit("background");
     device.appState.emit("active");
     await r.settle();
-    expect(r.router.lastHref()).toBe(FAMILY);
-  });
-
-  it("a stale confirm link (the acceptance is gone: 404)", async () => {
-    const a = newApi({ me: aliceMe, children: [c1AsAlice()] });
-    a.fail("GET", `/v1/invites/${FID.invite1}/acceptance`, { status: 404, code: "not_found" });
-    const r = await renderApp(<ConfirmAcceptance />, {
-      api: a,
-      params: { childId: FID.c1, inviteId: FID.invite1 },
-    });
     expect(r.router.lastHref()).toBe(FAMILY);
   });
 

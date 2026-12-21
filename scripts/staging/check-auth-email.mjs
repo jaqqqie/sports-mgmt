@@ -4,7 +4,8 @@
 //
 // It reads the project's auth settings once and compares them with supabase/config.jsonc and the email template:
 // "Confirm email" on, both email subjects and bodies (a never-seen address gets the Confirm signup email, everyone
-// else the Magic Link one), the code length and the code life. It changes nothing on the project and prints neither
+// else the Magic Link one), the code length and the code life, and (025) that no other way to sign in is on: no
+// external provider but email, no phone, anonymous, SAML or manual linking. It changes nothing on the project and prints neither
 // the token nor the answer. Exit 0: all read and equal. Exit 1: something differs. Exit 2: it could not check.
 import { readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -121,6 +122,26 @@ export function compareAuthEmail(repo, hosted) {
       `the whole of supabase/templates/magic_link.html pasted into the ${name} template`,
       same || body === undefined ? undefined : body === null ? STOCK_NOTE : bodyNote(body),
     );
+  }
+
+  // 025: an invite is tied to the address a code proved, so no other way to sign in may be on. Fixed names first
+  // (a missing one makes the answer unreadable), then every other external_*_enabled key in the answer must be off.
+  const fixed = [
+    ["external_email_enabled", true, "email sign-in on"],
+    ["external_anonymous_users_enabled", false, "anonymous sign-ins off"],
+    ["external_phone_enabled", false, "phone sign-in off"],
+    ["saml_enabled", false, "SAML sign-in off"],
+    ["security_manual_linking_enabled", false, "manual identity linking off"],
+  ];
+  for (const [name, want, text] of fixed) {
+    const v = field(name, "boolean");
+    add(name, v, v === want, text);
+  }
+  const fixedNames = new Set(fixed.map(([name]) => name));
+  for (const name of Object.keys(hosted ?? {}).sort()) {
+    if (!/^external_.+_enabled$/.test(name) || fixedNames.has(name)) continue;
+    const v = field(name, "boolean");
+    add(name, v, v === false, `the ${name.slice(9, -8)} sign-in provider off`);
   }
 
   const status =
