@@ -223,12 +223,12 @@ Written by the mobile tester (T021) before the component tests; the component te
 
 Tabs: `tab-home`, `tab-schedule`, `tab-chat`, `tab-family`, `tab-manage`. NOTE the folder names stay (ADR 0021): `tab-family` is the route folder `kids` (today's Kids) and `tab-manage` is `admin` (today's Admin plus a coach's Teams). The old tab ids are gone; the older flows were renamed in 015 T024 (Kids to Family, Teams and Admin to Manage, Activity and Account to Home plus `home-bell` / `home-avatar`).
 Home: `home-title`, `home-avatar` (spoken "Account"), `home-bell` (spoken "Activity"), `home-filter-<childId|all>`, `home-next`, `home-next-card`, `home-next-chat`, `home-next-empty`, `home-week`, `home-week-row-<eventId>`, `home-week-empty`, `home-full-schedule`, `home-no-children`.
-Schedule: `schedule-title`, `schedule-day-<yyyy-mm-dd>`, `schedule-row-<eventId>`, `schedule-empty`. Manage: `manage-my-teams`, `manage-admin-row`.
+Schedule: `schedule-title`, `schedule-week-<monday yyyy-mm-dd>` (a week's block of rows), `schedule-row-<eventId>`, `schedule-see-more` ("See more in Month"), `schedule-empty`. Manage: `manage-my-teams`, `manage-admin-row`.
 The 015 flows (`home-015-*`, `manage-015-*`) are journeys; their single-screen checks are in `apps/mobile/test/screens/{home,schedule-list,tab-bar-015,manage-root,manage-gate}.test.tsx`.
 
 ## 017 Schedule Month view and child chips test ids
 
-Schedule (added to 015's): `schedule-mode-list`, `schedule-mode-month` (the switch; `selected` spoken), `schedule-chip-all`, `schedule-chip-<childId>` (shown with two or more children),
+Schedule (added to 015's): `schedule-mode-list`, `schedule-mode-month` (the switch; `selected` spoken), `schedule-chip-all`, `schedule-chip-<childId>` (Home's filter; shown with two or more children),
 Month: `schedule-month`, `schedule-month-title`, `schedule-month-prev`, `schedule-month-next`, `schedule-month-weekdays` (hidden from the screen reader), `schedule-month-day-<yyyy-mm-dd>`,
 `schedule-month-dot-<yyyy-mm-dd>` (hidden), `schedule-month-day-heading`, `schedule-month-row-<eventId>`, `schedule-month-empty`.
 Add to phone calendar (US2): `schedule-add-calendar` (the button), `schedule-add-calendar-dialog` / `-confirm` / `-cancel` (the question), `schedule-add-calendar-result`, `schedule-add-calendar-failed`, `schedule-add-calendar-denied`, `schedule-add-calendar-settings`. No flow taps it (the system permission sheet is outside the app).

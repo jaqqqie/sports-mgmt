@@ -87,6 +87,8 @@ export const SCHEDULE_VIEW = {
   weekdays: ["S", "M", "T", "W", "T", "F", "S"],
   nothingThisDay: "Nothing on this day",
   nothingThisMonth: "Nothing scheduled this month",
+  seeMoreInMonth: "See more in Month",
+  nothingInWeeks: "Nothing in the next 4 weeks",
 } as const;
 
 /** "Add these to my phone's calendar" (specs/017-schedule-month US2, plan "Wording"). */

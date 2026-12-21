@@ -1,7 +1,6 @@
 /**
  * 017 T028 [US2] [FR-007] "Add these to my phone's calendar" on Schedule, with `features/home/phoneCalendar` replaced by a fake
- * (its own rules are in unit/phone-calendar.test.ts). AS-1 (List: every upcoming, not cancelled event matching the chip, read to the
- * last page first with "Getting events…"; Month: the shown month's), AS-2 (none to add: no button), AS-3/AS-4 (the result line,
+ * (its own rules are in unit/phone-calendar.test.ts). AS-1 (List: the events the list shows; Month: the shown month's), AS-2 (none to add: no button), AS-3/AS-4 (the result line,
  * announced), AS-5 (refused: the Settings box), AS-6 (the question says later changes won't follow).
  */
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
@@ -49,18 +48,19 @@ const ask = async (r: R) => {
 };
 
 describe("[US2 AS-1] [AS-6] which events, and the question", () => {
-  it("List, All: every upcoming, not cancelled event; 'Add 8 events …' with the 'won't update' line", async () => {
+  it("List, All: the not cancelled events the list shows (the 4 weeks); 'Add 7 events …' with the 'won't update' line", async () => {
     const r = await open();
     expect(textOf(r.byTestId("schedule-add-calendar"))).toBe("Add these to my phone's calendar");
     await ask(r);
     expect(textOf(r.byTestId("schedule-add-calendar-dialog"))).toContain(
-      "Add 8 events to your phone's calendar?",
+      "Add 7 events to your phone's calendar?",
     );
     expect(textOf(r.byTestId("schedule-add-calendar-dialog"))).toContain(
       "Changes made later won't update your calendar.",
     );
     await press(r, "schedule-add-calendar-confirm");
     await r.settle();
+    // m2 (Oct 9) and m3 (Nov 6) are past the list's 4 weeks; f4 is cancelled
     expect(ids()).toEqual([
       FAM_EV.f1,
       FAM_EV.f2,
@@ -69,7 +69,6 @@ describe("[US2 AS-1] [AS-6] which events, and the question", () => {
       FAM_EV.f6,
       FAM_EV.f7,
       FAM_EV017.m1,
-      FAM_EV017.m3,
     ]);
   });
 
@@ -77,10 +76,10 @@ describe("[US2 AS-1] [AS-6] which events, and the question", () => {
     const r = await open();
     await press(r, `schedule-chip-${FAM.ben}`);
     await ask(r);
-    expect(textOf(r.byTestId("schedule-add-calendar-dialog"))).toContain("Add 3 events");
+    expect(textOf(r.byTestId("schedule-add-calendar-dialog"))).toContain("Add 2 events");
     await press(r, "schedule-add-calendar-confirm");
     await r.settle();
-    expect(ids()).toEqual([FAM_EV.f2, FAM_EV.f6, FAM_EV017.m3]);
+    expect(ids()).toEqual([FAM_EV.f2, FAM_EV.f6]);
   });
 
   it("Month: the shown month's", async () => {
@@ -95,13 +94,6 @@ describe("[US2 AS-1] [AS-6] which events, and the question", () => {
     await press(r, "schedule-add-calendar-confirm");
     await r.settle();
     expect(ids()).toEqual([FAM_EV017.m1]);
-  });
-
-  it("List with more pages: 'Getting events…' until the last page is in, then the question counts them all", async () => {
-    const r = await open(famApi({ events: famEvents017(), pageSize: 3 }));
-    await press(r, "schedule-add-calendar");
-    await waitFor(() => expect(r.queryByTestId("schedule-add-calendar-dialog")).not.toBeNull());
-    expect(textOf(r.byTestId("schedule-add-calendar-dialog"))).toContain("Add 8 events");
   });
 
   it("Cancel adds nothing", async () => {
@@ -126,13 +118,13 @@ describe("[US2 AS-2] nothing to add", () => {
 });
 
 describe("[US2 AS-3] [AS-4] the result line", () => {
-  it("'8 events added', shown and announced", async () => {
+  it("'7 events added', shown and announced", async () => {
     const r = await open();
     await ask(r);
     await press(r, "schedule-add-calendar-confirm");
     await r.settle();
-    expect(textOf(r.byTestId("schedule-add-calendar-result"))).toBe("8 events added");
-    expect(r.announcements).toContain("8 events added");
+    expect(textOf(r.byTestId("schedule-add-calendar-result"))).toBe("7 events added");
+    expect(r.announcements).toContain("7 events added");
   });
   it("'3 events added · 5 were already there'", async () => {
     mockAdd.mockResolvedValueOnce({ added: 3, already: 5 });
@@ -144,13 +136,13 @@ describe("[US2 AS-3] [AS-4] the result line", () => {
       "3 events added · 5 were already there",
     );
   });
-  it("'All 8 were already there'", async () => {
-    mockAdd.mockResolvedValueOnce({ added: 0, already: 8 });
+  it("'All 7 were already there'", async () => {
+    mockAdd.mockResolvedValueOnce({ added: 0, already: 7 });
     const r = await open();
     await ask(r);
     await press(r, "schedule-add-calendar-confirm");
     await r.settle();
-    expect(textOf(r.byTestId("schedule-add-calendar-result"))).toBe("All 8 were already there");
+    expect(textOf(r.byTestId("schedule-add-calendar-result"))).toBe("All 7 were already there");
   });
 });
 
@@ -160,42 +152,6 @@ describe("[ADR 0022] iOS 17+ only", () => {
     const r = await open();
     expect(r.queryByTestId("schedule-mode-list")).not.toBeNull();
     expect(r.queryByTestId("schedule-add-calendar")).toBeNull();
-  });
-});
-
-describe("[US2 AS-1] reading every page first", () => {
-  it("the button says 'Getting events…' while the pages come", async () => {
-    const api = famApi({ events: famEvents017(), pageSize: 3 });
-    const r = await open(api);
-    const held = holdGets(api, /^\/v1\/family\/events$/);
-    await press(r, "schedule-add-calendar");
-    await waitFor(() =>
-      expect(textOf(r.byTestId("schedule-add-calendar"))).toBe("Getting events…"),
-    );
-    held.release();
-    await waitFor(() => expect(r.queryByTestId("schedule-add-calendar-dialog")).not.toBeNull());
-  });
-
-  it("a page that fails while getting: the button comes back with 'Couldn't add the events. Try again.', no question", async () => {
-    const api = famApi({ events: famEvents017(), pageSize: 3 });
-    const r = await open(api);
-    api.fail("GET", /^\/v1\/family\/events/, { status: 500, code: "internal" }, 3);
-    await press(r, "schedule-add-calendar");
-    await waitFor(() => expect(r.queryByTestId("schedule-add-calendar-failed")).not.toBeNull());
-    expect(r.queryByTestId("schedule-add-calendar-dialog")).toBeNull();
-    expect(textOf(r.byTestId("schedule-add-calendar"))).toBe("Add these to my phone's calendar");
-  });
-
-  it("every page read and nothing to add: says so, no question", async () => {
-    const cancelled = famEvents017().filter((e) => e.cancelled !== null); // f4, m2
-    const r = await open(famApi({ events: cancelled, pageSize: 1 }));
-    await press(r, "schedule-add-calendar");
-    await waitFor(() =>
-      expect(textOf(r.byTestId("schedule-add-calendar-result"))).toBe(
-        "Nothing to add: every event is cancelled or over.",
-      ),
-    );
-    expect(r.queryByTestId("schedule-add-calendar-dialog")).toBeNull();
   });
 });
 

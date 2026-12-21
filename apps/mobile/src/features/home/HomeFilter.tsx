@@ -61,10 +61,13 @@ export function HomeFilter({
   kids,
   chosen,
   onChoose,
+  idPrefix = "home-filter",
 }: {
   kids: readonly ChildSummary[];
   chosen: string | null;
   onChoose: (childId: string | null) => void;
+  /** Test ids are `<idPrefix>-all` and `<idPrefix>-<childId>`. */
+  idPrefix?: string;
 }) {
   const styles = useStyles();
   const names = chipNames(kids);
@@ -74,7 +77,7 @@ export function HomeFilter({
         label={HOME.everyone}
         selected={chosen === null}
         onPress={() => onChoose(null)}
-        testID="home-filter-all"
+        testID={`${idPrefix}-all`}
       />
       {kids.map((k) => {
         const name = names.get(k.id) ?? k.firstName;
@@ -84,7 +87,7 @@ export function HomeFilter({
             label={name}
             selected={chosen === k.id}
             onPress={() => onChoose(k.id)}
-            testID={`home-filter-${k.id}`}
+            testID={`${idPrefix}-${k.id}`}
             mark={{ name, colorSlot: k.colorSlot }}
           />
         );
