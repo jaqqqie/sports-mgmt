@@ -22,7 +22,7 @@ Commands, from the repo root:
 
 ## How work flows here
 
-This project uses the leanflow plugin (`~/Projects/leanflow`).
+This project uses the leanflow plugin (`github.com/jaqqqie/leanflow`).
 
 - **Trivial changes:** done directly, no paperwork.
 - **Most changes:** `/leanflow:quick <description>` — a one-page brief the owner approves (`specs/NNN-name/brief.md`), built by one agent with its tests, the quick check, one review.

@@ -21,15 +21,15 @@
       "Read(./**/*.key)"
     ]
   },
+  "enabledPlugins": {
+    "leanflow@leanflow": true
+  },
   "extraKnownMarketplaces": {
     "leanflow": {
       "source": {
-        "source": "directory",
-        "path": "/Users/jsiv/Projects/leanflow"
+        "source": "github",
+        "repo": "jaqqqie/leanflow"
       }
     }
-  },
-  "enabledPlugins": {
-    "leanflow@leanflow": true
   }
 }
