@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { StackedText } from "./StackedText";
+import { StatusLabel } from "./StatusLabel";
 import { Text } from "./Text";
 import { makeStyles } from "./theme";
 
@@ -13,7 +14,17 @@ const useStyles = makeStyles((t) => ({
     alignItems: "center" as const,
     gap: t.space.md,
   },
+  // One choice as its own white card (037, H-1): the picked one has a thicker ink edge beside its filled radio.
+  boxed: {
+    paddingHorizontal: t.space.md,
+    borderRadius: t.radius.lg,
+    borderWidth: t.size.hairline,
+    borderColor: t.color.border,
+    backgroundColor: t.color.surface,
+  },
+  boxedOn: { borderWidth: t.size.hairline * 2, borderColor: t.color.accent },
   group: { gap: t.space.xs },
+  groupBoxed: { gap: t.space.sm },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.5 },
   text: { flex: 1, gap: t.space.xs },
@@ -66,18 +77,20 @@ export type RadioGroupProps = {
   /** The group's accessible name (the question the options answer). Required. */
   label: string;
   children: ReactNode;
+  /** Room between boxed options. */
+  boxed?: boolean;
   testID?: string;
 };
 
 /** Wraps `RadioOption`s as one single-choice group (role `radiogroup`, named by `label`). */
-export function RadioGroup({ label, children, testID }: RadioGroupProps): ReactNode {
+export function RadioGroup({ label, children, boxed = false, testID }: RadioGroupProps): ReactNode {
   const styles = useStyles();
   return (
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
       testID={testID}
-      style={styles.group}
+      style={boxed ? styles.groupBoxed : styles.group}
     >
       {children}
     </View>
@@ -96,6 +109,8 @@ export type RadioOptionProps = {
   /** A short tag after the label, as text ("Recommended"); read with it. `badgeTestID` names it for tests. */
   badge?: string;
   badgeTestID?: string;
+  /** Drawn as its own card, with the badge as a tinted label (037). */
+  boxed?: boolean;
   disabled?: boolean;
   testID?: string;
 };
@@ -109,6 +124,7 @@ export function RadioOption({
   hint,
   badge,
   badgeTestID,
+  boxed = false,
   disabled = false,
   testID,
 }: RadioOptionProps): ReactNode {
@@ -122,13 +138,19 @@ export function RadioOption({
       disabled={disabled}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
+      style={({ pressed }) => [
+        styles.row,
+        boxed && styles.boxed,
+        boxed && selected && styles.boxedOn,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
     >
       <View style={[styles.radio, selected && styles.radioOn]}>
         {selected ? <View style={styles.dot} /> : null}
       </View>
       <View style={styles.text}>
-        <Text variant="body" importantForAccessibility="no">
+        <Text variant={boxed ? "label" : "body"} importantForAccessibility="no">
           {label}
         </Text>
         {caption ? (
@@ -136,7 +158,13 @@ export function RadioOption({
             {caption}
           </Text>
         ) : null}
-        {badge ? (
+        {badge && boxed ? (
+          <StatusLabel
+            tone="positive"
+            text={badge}
+            {...(badgeTestID ? { testID: badgeTestID } : null)}
+          />
+        ) : badge ? (
           <Text
             variant="label"
             tone="accent"

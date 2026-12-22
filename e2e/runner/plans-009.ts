@@ -14,7 +14,7 @@ const PRIYA = { first: "Priya", last: "Ortega" };
 const SAM = { first: "Sam", last: "Ortega" };
 const ROSA = { first: "Rosa", last: "Castillo" };
 const DANIEL = { first: "Daniel", last: "Castillo" };
-const WORDING = "registration.sharing.v1";
+const WORDING = "registration.sharing.v2";
 const DIVISIONS = [
   { name: "K–2nd", rangeFrom: 0, rangeTo: 2, weightLimitLb: 75 },
   { name: "3rd–4th", rangeFrom: 3, rangeTo: 4, weightLimitLb: 100 },

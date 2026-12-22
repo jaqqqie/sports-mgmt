@@ -13,7 +13,7 @@ import { DID, ORG1, SID, season, seasonsWorld } from "../seasons-support";
 
 export const CODE = "AbCdEfGhIjKlMnOpQrStUv";
 export const LINK = `sportsmgmt://r#c=${CODE}`;
-export const WORDING = "registration.sharing.v1";
+export const WORDING = "registration.sharing.v2";
 export const ORG_NAME = "Boerne Youth Chargers";
 export const REG = {
   leo: "c1111111-0000-4000-8000-000000000001",
@@ -337,6 +337,9 @@ export function registrationApi(
       record();
       if (reg.closedNow) return err(409, "registration_closed");
       const b = body as { id: string; childId: string; grade: string; divisionId: string | null };
+      // ADR 0014: the same id again answers with the same registration.
+      if (reg.rows.some((r) => r.id === b.id && r.childId === b.childId))
+        return reply(200, { registrationId: b.id, childId: b.childId });
       if (reg.rows.some((r) => r.childId === b.childId && r.status === "active"))
         return err(409, "already_registered");
       reg.rows.push(

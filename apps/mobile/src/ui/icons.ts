@@ -30,6 +30,8 @@ export const ICONS = {
   ],
   chat: [path("M4 5h16v11H9l-5 4z")],
   send: [path("M12 19V5M6 11l6-6 6 6")],
+  // A payment card (a fee).
+  card: [{ kind: "rect", x: 3, y: 6, width: 18, height: 13, rx: 2 }, path("M3 10h18")],
   info: [{ kind: "circle", cx: 12, cy: 12, r: 9 }, path("M12 11v6M12 7.5v.5")],
   // A circle with a slash (cancelled) and a triangle with a bar (changed): status words always carry one.
   cancelled: [{ kind: "circle", cx: 12, cy: 12, r: 8.5 }, path("M6 6l12 12")],

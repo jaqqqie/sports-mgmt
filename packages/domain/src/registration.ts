@@ -80,6 +80,15 @@ export function preselect(
   return recommended.length === 1 && first ? first.id : null;
 }
 
+const LAST_NUMBERED_GRADE = SCHOOL_GRADES.indexOf("12");
+
+/** Three grades in a row near a child's age (037): 8 gives 2nd, 3rd, 4th. A shortcut only: the parent still picks. */
+export function likelyGrades(ageOnAsOf: number): SchoolGrade[] {
+  const first = SCHOOL_GRADES.indexOf("k") + (ageOnAsOf - 5) - 1;
+  const from = Math.min(Math.max(first, 0), LAST_NUMBERED_GRADE - 2);
+  return SCHOOL_GRADES.slice(from, from + 3);
+}
+
 /** False when there is no division (Needs a division). */
 export function isOutsideRange(
   division: RangeDivision | null,
@@ -89,19 +98,48 @@ export function isOutsideRange(
   return division !== null && !covers(division, grade, ageOnAsOf);
 }
 
-/** Pinned: a change to any line needs a new version (FR-007, Principle VII). */
-export const SHARING_WORDING_VERSION = "registration.sharing.v1";
+/**
+ * The wording the app shows now. Pinned: a change to any word needs a new version (009 FR-007, Principle VII, ADR 0009): add it here
+ * and to `ACCEPTED_SHARING_VERSIONS`, and keep the old text as `sharingLinesV1` is kept, the record of what earlier families agreed to.
+ */
+export const SHARING_WORDING_VERSION = "registration.sharing.v2";
+/** What the API takes: every version an installed build still shows. A version leaves once no such build is in use. */
+export const ACCEPTED_SHARING_VERSIONS = [
+  "registration.sharing.v1",
+  "registration.sharing.v2",
+] as const;
 
 function listAnd(parts: readonly string[]): string {
   if (parts.length <= 1) return parts.join("");
   return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
-export function sharingLines(input: {
+export type SharingInput = {
   childFirstName: string;
   orgName: string;
   guardians: readonly { firstName: string; lastName: string; isMe: boolean }[];
-}): string[] {
+};
+
+/** Version 2 (037): what the organization will see, in the parts the sign-up's last step lays out. */
+export function sharingWording(input: SharingInput): {
+  heading: string;
+  child: string;
+  guardians: { name: string; detail: string }[];
+  closing: string;
+} {
+  return {
+    heading: `What ${input.orgName} will see`,
+    child: `${input.childFirstName}’s name, birth date and grade`,
+    guardians: input.guardians.map((g) => ({
+      name: `${g.firstName} ${g.lastName}${g.isMe ? " (you)" : ""}`,
+      detail: "Name, phone and email",
+    })),
+    closing: `Nothing else on ${input.childFirstName}’s profile is shared.`,
+  };
+}
+
+/** Version 1 (009), no longer shown: the record of what `registration.sharing.v1` said. */
+export function sharingLinesV1(input: SharingInput): string[] {
   const names = input.guardians.map((g) =>
     g.isMe ? `You (${g.firstName} ${g.lastName})` : `${g.firstName} ${g.lastName}`,
   );

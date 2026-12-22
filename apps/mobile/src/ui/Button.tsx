@@ -18,6 +18,11 @@ const useStyles = makeStyles((t) => ({
     flexDirection: "row" as const,
     gap: t.space.sm,
   },
+  large: {
+    minHeight: t.size.minTapTarget + t.space.md,
+    paddingHorizontal: t.space.xl,
+    borderRadius: t.radius.sheet,
+  },
   primary: { backgroundColor: t.color.accent, borderColor: t.color.accent },
   secondary: { backgroundColor: t.color.surface, borderColor: t.color.border },
   danger: { backgroundColor: t.color.danger, borderColor: t.color.danger },
@@ -38,6 +43,8 @@ export type ButtonProps = {
   variant?: ButtonVariant;
   disabled?: boolean;
   loading?: boolean;
+  /** The main button of a flow (037; HANDOFF "Touch targets"): 56 pt tall and fully rounded. */
+  large?: boolean;
   /** Spoken name when the visible text is not enough ("Remove Ava Nguyen" on a "Remove" button). Defaults to `label`. */
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -52,6 +59,7 @@ export function Button({
   variant = "primary",
   disabled = false,
   loading = false,
+  large = false,
   accessibilityLabel,
   accessibilityHint,
   testID,
@@ -73,6 +81,7 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         styles[variant],
+        large && styles.large,
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}

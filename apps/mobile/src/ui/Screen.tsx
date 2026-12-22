@@ -1,6 +1,10 @@
-import type { ComponentRef, ReactNode, Ref } from "react";
-import { ScrollView, View } from "react-native";
-import { useFrameInsets } from "./frame";
+import { useFocusEffect } from "expo-router";
+import { type ComponentRef, type ReactNode, type Ref, useCallback, useState } from "react";
+import { ScrollView, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { TAB_BAR_CONTENT_GAP, tabBarBottomOffset, useFrameInsets } from "./frame";
+import { Glass } from "./Glass";
+import { noteRouteSheet } from "./routeSheetOpen";
 import { makeStyles, useTheme } from "./theme";
 
 const useStyles = makeStyles((t) => ({
@@ -17,7 +21,24 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.space.lg,
     gap: t.space.lg,
   },
+  bar: { position: "absolute" as const, left: t.space.lg, right: t.space.lg },
+  barColumn: {
+    width: "100%" as const,
+    maxWidth: t.layout.maxContentWidth,
+    alignSelf: "center" as const,
+  },
+  barInner: { padding: t.space.xs + t.space.xs / 2 },
+  end: { marginTop: "auto" as const },
 }));
+
+/** Above this text size a footer stops floating: over large text it would cover too much of a small phone. */
+export const FOOTER_FLOATS_UP_TO = 1.3;
+
+/** The floating tab bar gives way to the screen's own footer while the screen has focus. */
+function TabBarAway() {
+  useFocusEffect(useCallback(() => noteRouteSheet(), []));
+  return null;
+}
 
 export type ScreenProps = {
   children: ReactNode;
@@ -38,6 +59,12 @@ export type ScreenProps = {
    * in its `contentContainerStyle`). Without it the frame keeps the clearance itself, at the end of the column.
    */
   fill?: boolean;
+  /**
+   * The flow's main button (037, H-1), in place of the tab bar: in a floating glass bar, or at the end of the content with
+   * `footerFloats` off (something must be passed before it can be pressed) and always at large text. Needs `scroll`.
+   */
+  footer?: ReactNode;
+  footerFloats?: boolean;
 };
 
 /**
@@ -54,22 +81,39 @@ export function Screen({
   keyboardPersistTaps,
   headerless,
   fill = false,
+  footer,
+  footerFloats = true,
 }: ScreenProps) {
   const styles = useStyles();
   const insets = useFrameInsets(headerless);
   const t = useTheme();
+  const safe = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  const [barHeight, setBarHeight] = useState(0);
+  const hasFooter = footer !== undefined;
+  const floats = hasFooter && footerFloats && fontScale <= FOOTER_FLOATS_UP_TO;
+  const barOffset = tabBarBottomOffset(safe.bottom);
+  const clearance = floats
+    ? barHeight + barOffset + TAB_BAR_CONTENT_GAP
+    : hasFooter
+      ? safe.bottom
+      : insets.contentBottom;
   const column = (
     <View
       testID={`${testID}-content`}
-      style={[styles.content, { paddingBottom: fill ? 0 : t.space.lg + insets.contentBottom }]}
+      style={[styles.content, { paddingBottom: fill ? 0 : t.space.lg + clearance }]}
     >
       {children}
+      {hasFooter && !floats ? <View style={styles.end}>{footer}</View> : null}
     </View>
   );
   return (
     <View
       testID={testID}
-      style={[styles.root, { paddingBottom: insets.bottom, paddingTop: insets.top }]}
+      style={[
+        styles.root,
+        { paddingBottom: hasFooter ? 0 : insets.bottom, paddingTop: insets.top },
+      ]}
     >
       {scroll ? (
         <ScrollView
@@ -87,6 +131,16 @@ export function Screen({
       ) : (
         column
       )}
+      {hasFooter ? <TabBarAway /> : null}
+      {floats ? (
+        <View style={[styles.bar, { bottom: barOffset }]} pointerEvents="box-none">
+          <View style={styles.barColumn}>
+            <Glass onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}>
+              <View style={styles.barInner}>{footer}</View>
+            </Glass>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }

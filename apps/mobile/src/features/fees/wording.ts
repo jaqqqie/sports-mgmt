@@ -10,6 +10,12 @@ export const SIGN_UP_FEE = {
   amount: (cents: number): string => formatMoney(cents),
   inApp: (org: string): string => `Per child, paid to ${org} in the app.`,
   direct: (org: string): string => `Per child, paid to ${org} directly.`,
+  /** The last step of a sign-up (037). */
+  line: (cents: number): string => `Season fee ${formatMoney(cents)}`,
+  nowOrLater: (child: string): string =>
+    `You can pay right after this or later. ${child} stays signed up either way.`,
+  directLater: (org: string, child: string): string =>
+    `Paid to ${org} directly, not in the app. ${child} stays signed up either way.`,
 } as const;
 
 export const PAY_STEP = {

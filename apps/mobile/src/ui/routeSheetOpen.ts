@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * How many route sheets (`RouteSheet`) are on screen. The floating tab bar belongs to the tab navigator, which draws it over every
- * screen of the tab's stack, so it would float over a sheet's lower edge: it hides while one is open.
+ * How many route sheets (`RouteSheet`) and screens with their own bar (`Screen`'s `footer`, 037) are on screen. The floating tab bar belongs to the tab navigator, which draws it over every
+ * screen of the tab's stack, so it would float over a sheet's lower edge: it hides while one is there.
  */
 let open = 0;
 const listeners = new Set<() => void>();

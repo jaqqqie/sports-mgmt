@@ -47,3 +47,4 @@ repeat can be recognised. The full old text is in git history
 - 2026-12-21 (032): the builder wrote a screen test asserting the opposite of a brief item (no Month button in the empty state, A6); the review caught it. Check new tests against the brief's Done-when items.
 - 2026-12-21 (034): showing a screen before its data was in opened eight gaps (lost posts, hidden sends, doubled errors) that passing tests missed and the review found; list what the old wait was protecting before removing it.
 - 2026-12-21 (036): `rev` taken outside the chat room lock could lose a change for open rooms and deadlock; tests passed, both reviews found it. Any new writer of `chat_post.rev` locks the room first.
+- 2026-12-21 (037): merging two routes into one lost what the route change gave for free (refetch on return, the discard guard when another link opens, a pause before the next button); tests passed, the reviews found all three. List what a route boundary does before removing it.
