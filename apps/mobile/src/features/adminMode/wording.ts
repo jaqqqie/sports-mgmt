@@ -16,6 +16,12 @@ export const ADMIN = {
   newSeason: "New season",
   newSeasonFor: (club: string): string => `New season for ${club}`,
   noSeason: "No season yet",
+  /** Admin mode opened and no organization came back (043). */
+  noClubs: {
+    title: "Nothing to manage yet",
+    body: "We couldn't find an organization for you to manage. If you were just made an admin, try again in a moment.",
+    retry: "Try again",
+  },
   tabs: { season: "Season", signUps: "Sign-ups", teams: "Teams", people: "People" },
   /** "Sign-ups, 1 to sort out". */
   tabSpoken: (title: string, n: number): string => (n > 0 ? `${title}, ${n} to sort out` : title),

@@ -194,6 +194,13 @@ export function SeasonScreen() {
     ...(can("staff.read") ? [rolesRead] : []),
   ].filter((q) => broken(q.error) && !q.data);
   const clubsFailed = details.filter((d) => broken(d.error) && !d.data);
+  // Loaded, nothing failed, and no organization came back (043): say so, never a blank page.
+  const noClubs =
+    data.me.data !== undefined &&
+    !data.waiting &&
+    !orgs.isError &&
+    clubsFailed.length === 0 &&
+    choice === null;
   const hrefOf = (t: SortTarget): Href => {
     const params = { orgId, seasonId };
     switch (t.to) {
@@ -249,6 +256,20 @@ export function SeasonScreen() {
           error={clubsFailed[0].error}
           onRetry={() => {
             for (const d of clubsFailed) void d.refetch();
+          }}
+        />
+      ) : null}
+      {noClubs ? (
+        <EmptyState
+          testID="admin-no-clubs"
+          title={ADMIN.noClubs.title}
+          body={ADMIN.noClubs.body}
+          action={{
+            label: ADMIN.noClubs.retry,
+            onPress: () => {
+              void data.me.refetch();
+              void orgs.refetch();
+            },
           }}
         />
       ) : null}

@@ -3,7 +3,7 @@
  * the season button, and a club with no season. Navigation across tabs is `admin-mode-stack.test.tsx`; the rules are `unit/admin-mode`.
  */
 import { describe, expect, it } from "@jest/globals";
-import { act, waitFor } from "@testing-library/react-native";
+import { act, userEvent, waitFor } from "@testing-library/react-native";
 import AdminIndex from "@/app/(tabs)/admin/index";
 import { seasonScheduleLost } from "@/features/schedules/lostAccess";
 import { itIsAccessibleLargest, newApi, press, settleReads, textOf } from "../_support";
@@ -175,6 +175,21 @@ describe("[A9] no season, failures", () => {
     const r = await open(newApi(world as never));
     expect(r.queryByTestId("admin-no-season")).not.toBeNull();
     expect(r.queryByTestId("admin-new-season")).toBeNull();
+  });
+  it("[043] no organization comes back: a message and Try again, not a blank page; an organization that then appears is shown", async () => {
+    const world = officeWorld({ me: adminMe(1) });
+    const admin = world.admin as unknown as { orgs: { id: string; name: string }[] };
+    const all = admin.orgs;
+    admin.orgs = [];
+    const r = await open(newApi(world as never));
+    expect(r.queryByTestId("admin-no-clubs")).not.toBeNull();
+    expect(r.queryByTestId("admin-leave")).not.toBeNull();
+    expect(r.queryByTestId("admin-season-button")).toBeNull();
+    admin.orgs = all.filter((o) => o.id === ORG1);
+    await userEvent.press(r.view.getByRole("button", { name: "Try again" }));
+    await settleReads(r);
+    expect(r.queryByTestId("admin-no-clubs")).toBeNull();
+    expect(r.queryByTestId("admin-season-button")).not.toBeNull();
   });
   it("offline: an error box and the way out, not a blank page", async () => {
     const api = office();
