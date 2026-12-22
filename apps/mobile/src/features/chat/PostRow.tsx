@@ -13,10 +13,12 @@ import {
   Text,
   useTheme,
 } from "@/ui";
+import { EventCard, EventGone, useEnding } from "./EventCardView";
+import { type CardEvent, cardSpoken } from "./eventCard";
 import type { PostActions } from "./postActions";
 import { QuoteBlock } from "./QuoteBlock";
 import { ReactionChips } from "./ReactionChips";
-import { COMPOSER, MENU, ROOM } from "./wording";
+import { COMPOSER, EVENT_CARD, MENU, ROOM } from "./wording";
 
 const useStyles = makeStyles((t) => ({
   row: {
@@ -35,6 +37,8 @@ const useStyles = makeStyles((t) => ({
     borderBottomLeftRadius: t.space.xs,
     backgroundColor: t.color.surface,
   },
+  /** A card takes the bubble's full width, whatever the text (036). */
+  wide: { alignSelf: "stretch" as const },
   body: { flex: 1, gap: t.space.xs },
   head: {
     flexDirection: "row" as const,
@@ -66,8 +70,12 @@ export function pullUpFor(t: Theme, fontScale: number): number {
 /** A swipe to the right by this much (and mostly horizontal) starts a reply (US2-1). */
 const SWIPE_REPLY_DX = 64;
 
-/** A post as the room draws it: the post, and whether it is still being sent. */
-export type PostView = { post: ChatPost; pending?: "sending" | "failed" };
+/** A post as the room draws it: the post, and whether it is still being sent (then `tag`: the event it was tagged with). */
+export type PostView = {
+  post: ChatPost;
+  pending?: "sending" | "failed";
+  tag?: CardEvent | null;
+};
 
 /**
  * One post (US1-4): an avatar and the sender's name and tag on the first of a group, the quote, the text with
@@ -87,7 +95,9 @@ export function PostRow({
   removedRef,
   onMenu,
   onAction,
+  inRoom,
   onJump,
+  onEvent,
   onToggle,
   onWho,
   onRetry,
@@ -102,7 +112,11 @@ export function PostRow({
   onMenu: () => void;
   /** `reply` and the others of the menu, as accessibility actions and for the swipe. */
   onAction: (name: "reply" | "react" | "edit" | "copy" | "remove" | "report") => void;
+  /** A member of the room, not an admin reading it: a member's schedule access never ends before the room's. */
+  inRoom: boolean;
   onJump: (postId: string) => void;
+  /** Opens the post's event; absent when this reader has no page for it (036). */
+  onEvent?: (() => void) | undefined;
   onToggle: (emoji: ChatEmoji, mine: boolean) => void;
   onWho: (emoji: ChatEmoji) => void;
   onRetry: () => void;
@@ -117,6 +131,13 @@ export function PostRow({
   );
   const links = segments.flatMap((s) => (s.kind === "link" ? [s.href] : []));
   const quote = post.quote;
+  const event = useEnding<CardEvent>(post.event ?? view.tag ?? null);
+  // Its event was deleted while the room is open: a line keeps the card's place for this visit (036 A2).
+  const hadEvent = useRef(false);
+  if (event) hadEvent.current = true;
+  const eventGone = !event && !post.removed && hadEvent.current;
+  const goneText = inRoom ? EVENT_CARD.gone : EVENT_CARD.unavailable;
+  const openEvent = post.event ? onEvent : undefined;
   // "⋯" whenever the menu has something to offer (in a read-only room that is Copy and Report).
   const more = Object.values(actions).some(Boolean);
 
@@ -145,10 +166,12 @@ export function PostRow({
     ...(pending === undefined && actions.remove ? [{ name: "remove", label: MENU.remove }] : []),
     ...(pending === undefined && actions.report ? [{ name: "report", label: MENU.report }] : []),
     ...(quote && !quote.removed ? [{ name: "quote", label: "Go to quoted message" }] : []),
+    ...(openEvent ? [{ name: "event", label: EVENT_CARD.open }] : []),
     ...links.map((href, i) => ({ name: `link:${i}`, label: `Open ${href}` })),
   ];
   const onA11yAction = (name: string) => {
     if (name === "quote" && quote) onJump(quote.postId);
+    else if (name === "event") openEvent?.();
     else if (name.startsWith("link:")) {
       const href = links[Number(name.slice(5))];
       if (href) void Linking.openURL(href);
@@ -160,7 +183,9 @@ export function PostRow({
     pending === undefined
       ? postA11yLabel(post)
       : `${post.sender.name}, ${chatTagLabel(post.sender)}: ${post.text ?? ""}`;
-  const label = `${base}${quote ? `, reply to ${quote.senderName}` : ""}`;
+  const label = `${base}${quote ? `, reply to ${quote.senderName}` : ""}${
+    event ? `, ${cardSpoken(event)}` : eventGone ? `, ${goneText}` : ""
+  }`;
   // On the name's line; a follow-up in a group has no such line, so its time is under the text.
   const timeText =
     pending === undefined ? (
@@ -240,11 +265,21 @@ export function PostRow({
                 {timeText}
               </View>
             ) : null}
-            <View style={styles.bubble}>
+            <View style={[styles.bubble, (event || eventGone) && styles.wide]}>
               {quote ? (
                 <QuoteBlock postId={post.id} quote={quote} onPress={() => onJump(quote.postId)} />
               ) : null}
               {text}
+              {event ? (
+                <EventCard
+                  postId={post.id}
+                  event={event}
+                  onPress={openEvent}
+                  onLongPress={pending === undefined ? onMenu : undefined}
+                />
+              ) : eventGone ? (
+                <EventGone postId={post.id} text={goneText} />
+              ) : null}
             </View>
           </View>
         </Tappable>

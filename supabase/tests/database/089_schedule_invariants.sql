@@ -66,7 +66,8 @@ select is(tests.qrows($$select indexname from pg_indexes where schemaname = 'app
   tests.srt('team_event_pkey', 'team_event_by_team', 'team_event_by_season', 'team_event_by_add', 'team_event_locations', 'team_event_id_team_id_key'),
   '[§2.6] the primary key and the four named indexes');
 select is(tests.qrows($$select tgname from pg_trigger where tgrelid = 'app.team_event'::regclass and not tgisinternal$$),
-  tests.srt('team_event_derive', 'team_event_bump_version', 'team_event_require_audit'), '[§2.7] team_event has the derive, version-bump and audit-required triggers, and no others');
+  tests.srt('team_event_derive', 'team_event_bump_version', 'team_event_require_audit', 'team_event_touch_posts', 'team_event_touch_posts_delete'),
+  '[§2.7] team_event has the derive, version-bump, audit-required and (036) chat-touch triggers, and no others');
 select is(tests.q($$select count(*) from pg_trigger where tgrelid = 'app.team_event'::regclass and tgname = 'team_event_require_audit' and tgdeferrable and tginitdeferred$$), '1',
   '[§2.7, Principle IV] the audit-required trigger is a deferrable constraint trigger, initially deferred');
 select is(tests.q($$select relrowsecurity::text from pg_class where oid = 'app.team_event'::regclass$$) || '/'

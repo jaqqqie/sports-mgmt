@@ -36,7 +36,7 @@ import { chatErrorMessage, isArchivedRefusal, isEventGoneRefusal } from "./error
 import { eventTagLabel } from "./eventTag";
 import { lostRoom, type RoomContext } from "./lostAccess";
 import { NextStrip, useStripHeight } from "./NextStrip";
-import { nextTarget } from "./nextEvent";
+import { type NextEvent, nextTarget } from "./nextEvent";
 import { type ListRow, PostList } from "./PostList";
 import { PostMenuSheet } from "./PostMenuSheet";
 import { PostRow, type PostView } from "./PostRow";
@@ -74,7 +74,7 @@ const useStyles = makeStyles((t) => ({
   },
 }));
 
-type Pending = { item: OutgoingPost; status: "sending" | "failed" };
+type Pending = { item: OutgoingPost; tag: TaggedEvent | null; status: "sending" | "failed" };
 
 /** What a `FocusRequest` points at. */
 type FocusRequest = { kind: "post" | "removed"; id: string };
@@ -258,12 +258,15 @@ export function RoomScreen({
   const theme = useTheme();
   const stripHeight = useStripHeight();
   // The list always keeps the strip's space where one can be (`canHaveStrip`), so the messages being read never move when it comes or goes.
-  const openNext = () => {
-    if (!next) return;
-    const { href, otherTab } = nextTarget(next, teamId, context);
+  const openEvent = (e: Pick<NextEvent, "id" | "childId">) => {
+    const { href, otherTab } = nextTarget(e, teamId, context);
     if (otherTab) router.push(href as never, { withAnchor: true });
     else router.push(href as never);
   };
+  // Whose page a message's event opens on (036 A5): a parent's child on the team (once read), the team's staff; undefined: no page.
+  const kidId = kids[0]?.id;
+  const cardChildId =
+    header?.me.place === "team_staff" ? null : header?.me.place === "family" ? kidId : undefined;
 
   /* ---- focus, highlight, scroll ---- */
   const postRefs = useRef(new Map<string, unknown>());
@@ -452,7 +455,7 @@ export function RoomScreen({
     setTagged(null);
     setNotice(null);
     setRoomError(null);
-    setPending((p) => [...p, { item, status: "sending" }]);
+    setPending((p) => [...p, { item, tag: tagged, status: "sending" }]);
     void sendItem(item);
   };
   const retry = (item: OutgoingPost) => {
@@ -574,6 +577,7 @@ export function RoomScreen({
     .filter((p) => !windowIds.has(p.item.postId))
     .map((p) => ({
       pending: p.status,
+      tag: p.tag,
       post: {
         id: p.item.postId,
         cursor: "",
@@ -628,6 +632,12 @@ export function RoomScreen({
           onMenu={() => setMenuId(p.id)}
           onAction={(name) => onMenuAction(p, name)}
           onJump={(id) => void jump(id)}
+          inRoom={header?.access === "member"}
+          onEvent={
+            p.event && cardChildId !== undefined
+              ? () => p.event && openEvent({ id: p.event.id, childId: cardChildId })
+              : undefined
+          }
           onToggle={(emoji, mine) => void react(p, emoji, mine)}
           onWho={() => setWhoId(p.id)}
           onRetry={() => {
@@ -699,7 +709,7 @@ export function RoomScreen({
               <View style={styles.list}>
                 {next ? (
                   <View style={styles.strip}>
-                    <NextStrip event={next} onPress={openNext} />
+                    <NextStrip event={next} onPress={() => openEvent(next)} />
                   </View>
                 ) : null}
                 <PostList

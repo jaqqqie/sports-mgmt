@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { IsoDate, IsoDateTime, Uuid } from "./common.js";
-import { EventKind, TimeOfDay } from "./schedules.js";
+import { CancelReason, EventKind, TimeOfDay } from "./schedules.js";
 
 export const CHAT_TEXT_MAX = 1000; // spec FR-006
 export const CHAT_COUNTER_FROM = 900; // spec US1-5 ("87 left")
@@ -100,7 +100,7 @@ export const ChatReactionCount = z.strictObject({
 
 /**
  * The event a post is about (031): only for a reader who can also read the team's schedule, and not on a removed post; else null.
- * Kind, day and time only; no place, notes or roster.
+ * What a card shows, as the event is now (036): no notes, opponent or roster. `cancelled` says the same as `cancel !== null`.
  */
 export const ChatPostEvent = z.strictObject({
   id: Uuid,
@@ -109,6 +109,19 @@ export const ChatPostEvent = z.strictObject({
   startTime: TimeOfDay,
   cancelled: z.boolean(),
   ended: z.boolean(),
+  /** When it ends: a card in a room that stays open turns to "Ended" by itself. */
+  endsAt: IsoDateTime,
+  location: z.string(),
+  /** Its date, times or place changed after this post was written. */
+  changed: z.boolean(),
+  cancel: z
+    .strictObject({
+      reason: CancelReason,
+      reasonText: z.string().nullable(),
+      /** Cancelled after this post was written ("Since cancelled"). */
+      afterPost: z.boolean(),
+    })
+    .nullable(),
 });
 export type ChatPostEvent = z.infer<typeof ChatPostEvent>;
 

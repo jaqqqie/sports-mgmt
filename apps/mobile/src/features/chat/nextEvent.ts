@@ -60,11 +60,11 @@ const SHEET_STACK: Record<RoomContext, GuardianStack | null> = {
 };
 
 /**
- * Where the strip leads (035 A5): a parent's event sheet over the room, in the room's own stack; a coach's event page, which lives in
+ * Where the strip and a message's event card lead (035 A5, 036 A5): a parent's event sheet over the room, in the room's own stack; a coach's event page, which lives in
  * Manage. `otherTab`: the page is not on top of this room, so it does not say it is.
  */
 export function nextTarget(
-  e: NextEvent,
+  e: Pick<NextEvent, "id" | "childId">,
   teamId: string,
   context: RoomContext,
 ): { href: Where; otherTab: boolean } {

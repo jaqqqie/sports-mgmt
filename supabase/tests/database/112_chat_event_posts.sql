@@ -159,11 +159,11 @@ select is(tests.rb($$select 1$$, format($q$tests.err(%L) || '/' || tests.err(%L)
 -- ---------------------------------------------------------------------------------------------------------
 -- 3. A4: event details on a post reach only readers of the team's schedule
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.rb('select tests.world112()', $$tests.evk112('alice', format('%L', tests.nid112('luis', 'W1')))$$), 'cancelled,date,ended,id,kind,startTime',
-  '[A4] a guardian of the team gets the event {id, kind, date, startTime, cancelled, ended}');
-select is(tests.rb('select tests.world112()', $$tests.evk112('luis', format('%L', tests.nid112('luis', 'W1')))$$), 'cancelled,date,ended,id,kind,startTime', '[A4] the head coach gets the event');
-select is(tests.rb('select tests.world112()', $$tests.evk112('kendra', format('%L', tests.nid112('luis', 'W1')))$$), 'cancelled,date,ended,id,kind,startTime', '[A4] the assistant coach gets the event');
-select is(tests.rb('select tests.world112()', $$tests.evk112('hal', format('%L', tests.nid112('luis', 'W1')))$$), 'cancelled,date,ended,id,kind,startTime',
+select is(tests.rb('select tests.world112()', $$tests.evk112('alice', format('%L', tests.nid112('luis', 'W1')))$$), 'cancel,cancelled,changed,date,ended,endsAt,id,kind,location,startTime',
+  '[A4] a guardian of the team gets the event {id, kind, date, startTime, cancelled, ended, endsAt, location, changed, cancel} and nothing more');
+select is(tests.rb('select tests.world112()', $$tests.evk112('luis', format('%L', tests.nid112('luis', 'W1')))$$), 'cancel,cancelled,changed,date,ended,endsAt,id,kind,location,startTime', '[A4] the head coach gets the event');
+select is(tests.rb('select tests.world112()', $$tests.evk112('kendra', format('%L', tests.nid112('luis', 'W1')))$$), 'cancel,cancelled,changed,date,ended,endsAt,id,kind,location,startTime', '[A4] the assistant coach gets the event');
+select is(tests.rb('select tests.world112()', $$tests.evk112('hal', format('%L', tests.nid112('luis', 'W1')))$$), 'cancel,cancelled,changed,date,ended,endsAt,id,kind,location,startTime',
   '[A4] an org admin (schedules.read) who is not a member gets the event');
 select is(tests.rb('select tests.world112(); ' || tests.modrole112(), $$tests.evk112('olga', format('%L', tests.nid112('luis', 'W1')))$$), 'null',
   '[A4, Principle I] an org moderator with team_chats.read and no schedules.read reads the post and gets event = null');

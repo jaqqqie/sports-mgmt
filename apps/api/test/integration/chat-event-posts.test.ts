@@ -65,11 +65,15 @@ describe("[A3] sending a post about an event", () => {
       ended: false,
     });
     expect(Object.keys(post.event as object).sort()).toEqual([
+      "cancel",
       "cancelled",
+      "changed",
       "date",
       "ended",
+      "endsAt",
       "id",
       "kind",
+      "location",
       "startTime",
     ]);
   });
