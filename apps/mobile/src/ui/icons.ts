@@ -47,6 +47,14 @@ export const ICONS = {
   admin: [path("M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z")],
   season: [path("M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9")],
   team: [path("M8 4L3 7l2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z")],
+  // A pencil (rename), two arrows (move), a box (archive) and a bin (delete): a team's settings (040).
+  edit: [path("M4 20h4L19 9l-4-4L4 16z")],
+  move: [path("M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4")],
+  archive: [
+    { kind: "rect", x: 3, y: 4, width: 18, height: 5, rx: 1 },
+    path("M5 9v11h14V9M10 13h4"),
+  ],
+  delete: [path("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13")],
   search: [{ kind: "circle", cx: 11, cy: 11, r: 7 }, path("M20 20l-4-4")],
   down: [path("M6 9l6 6 6-6")],
   manage: [

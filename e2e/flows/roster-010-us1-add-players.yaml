@@ -2,9 +2,10 @@ appId: com.example.sportsmgmt.e2e
 name: "[US1-AS1..AS3, AS5, SC-001] an admin opens 3rd–4th Navy, adds Isaiah and Zoe from the picker (Add players, 2 ticks, Add) and takes Ava off"
 tags: [rosters]
 ---
-# Covers: [US1-AS1] the Roster card: "Roster · 1", "2 in 3rd–4th have no team", Add players, Ava's row "Grade 3 · Age 8", Remove; [US1-AS2] the full-screen picker "Add players to 3rd–4th Navy" with No team · 2 (selected) and
+# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
+# Covers: [US1-AS1] the Roster card: "Players · 1", "2 children in 3rd–4th have no team", Add players, Ava's row "Grade 3 · Age 8", Remove; [US1-AS2] the full-screen picker "Add players to 3rd–4th Navy" with No team · 2 (selected) and
 #   On another team · 1, a line about registrations that need a division; [US1-AS3, SC-001] two ticks and "Add 2 players" (3 taps after opening the picker) close the picker to the team page, which announces "Added 2 players to 3rd–4th Navy."
-#   and lists "Roster · 3"; [US1-AS5] Remove on Ava, "Take Ava Nguyen off 3rd–4th Navy?", confirmed: "Roster · 2", her row gone. US1-AS4 (Add 2, move 1) is not driven: its button wording is ambiguous in the spec.
+#   and lists "Players · 3"; [US1-AS5] Remove on Ava, "Take Ava Nguyen off 3rd–4th Navy?", confirmed: "Players · 2", her row gone. US1-AS4 (Add 2, move 1) is not driven: its button wording is ambiguous in the spec.
 # RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin; Hal (EMAIL, Hal Admin) co-admin. "Fall 2027" (start in 60 days, four grade divisions, registration open) with the teams
 #   3rd–4th Navy, Gold and White. Priya Ortega (harness) registered Ava Nguyen (grade 3, on Navy), Leo Ortega (grade 3, on Gold), Isaiah Brown (grade 4) and Zoe Martinez (grade 3) in 3rd–4th, and Mia Castillo (grade 7, needs a division).
 #   AVA_REG, ISAIAH_REG, ZOE_REG are the registrations' ids.
@@ -40,10 +41,10 @@ tags: [rosters]
       id: roster-heading
 - assertVisible:
     id: roster-heading
-    text: "Roster · 1"
+    text: "Players · 1"
 - assertVisible:
     id: roster-no-team-line
-    text: "2 in 3rd.4th have no team"
+    text: "2 children in 3rd.4th have no team"
 - assertVisible:
     id: roster-row-.*
     text: "Ava Nguyen.*Grade 3 · Age 8.*"
@@ -91,7 +92,7 @@ tags: [rosters]
     centerElement: true
     element:
       id: roster-heading
-      text: "Roster · 3"
+      text: "Players · 3"
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -125,7 +126,7 @@ tags: [rosters]
     direction: UP
     element:
       id: roster-heading
-      text: "Roster · 2"
+      text: "Players · 2"
 - assertNotVisible:
     id: roster-row-.*
     text: "Ava Nguyen.*"

@@ -33,7 +33,7 @@ Dark mode is not part of the rework (owner, 2026-12-21): it is a later feature.
 - **7b Home and event sheet** (G-1, G-2), with schedule and chat linked.
 - **7c Schedule** (I-1 list, I-2 month): the list covers a limited stretch ahead, then hands over to a full calendar (owner note).
 - **7d Chat** (G-3). Owner note: screens, chat most of all, are slow to appear on a tab switch; measure first.
-- **7f Admin mode**: 7f-1, the four tabs and I-8 Season, is merged (`specs/038-admin-mode`). 7f-2, H-3 Sign-ups with the H-4 place-a-child sheet, is in progress (`specs/039-sign-ups-look`). Then the new looks: H-5 Teams; I-9 People; I-10 who has paid. The owner may still change the way in, the coach tab and the season list after using them.
+- **7f Admin mode**: 7f-1, the four tabs and I-8 Season, is merged (`specs/038-admin-mode`). 7f-2, H-3 Sign-ups with the H-4 place-a-child sheet, is merged (`specs/039-sign-ups-look`). 7f-3, the H-5 team page, is in progress (`specs/040-team-page-look`). Then the new looks: I-9 People; I-10 who has paid. The owner may still change the way in, the coach tab and the season list after using them.
 - **7g The rest:** Family (I-3), child page (I-4), pay a fee (I-5), account (I-6), sign-in (I-7). Screens still not drawn reuse these parts (`HANDOFF.md` lists them).
 
 H-6 (web) is later and not part of this.

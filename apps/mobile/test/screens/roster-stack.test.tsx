@@ -92,7 +92,7 @@ describe("[stack 1] [US1-AS3] Add players + Add leaves the team page, not a seco
     // The page refetches when it is returned to; TanStack hands the answer over with setTimeout(0), which can land after the act
     // under load, so wait for it (the earlier read raced the timer).
     await page.settle();
-    expect(textOf(page.byTestId("roster-heading"))).toBe("Roster · 7");
+    expect(textOf(page.byTestId("roster-heading"))).toMatch(/\b7$/);
   });
 });
 
@@ -111,7 +111,7 @@ describe("[stack 2] [US1-AS3] Cancel", () => {
     const seen = watchFocus();
     await page.nav.refocus();
     expect(seen.at(-1)).toBe("roster-heading");
-    expect(textOf(page.byTestId("roster-heading"))).toBe("Roster · 5");
+    expect(textOf(page.byTestId("roster-heading"))).toMatch(/\b5$/);
   });
 });
 
@@ -306,7 +306,7 @@ describe("[stack 13] a player's registration removed from a team page", () => {
     await page.nav.refocus();
     expect(page.queryByTestId(`roster-row-${REGID(3)}`)).toBeNull();
     expect(seen.at(-1)).toBe("roster-heading");
-    expect(textOf(page.byTestId("roster-heading"))).toBe("Roster · 4");
+    expect(textOf(page.byTestId("roster-heading"))).toMatch(/\b4$/);
   });
   it("opened from Registrations (no origin) it still leaves with dismissTo Registrations, as 009", async () => {
     const reg = await renderApp(<RegistrationPage />, {

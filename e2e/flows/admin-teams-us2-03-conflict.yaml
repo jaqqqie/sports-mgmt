@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-7, FR-012] a stale team save is refused with who changed it, and nothing is overwritten"
 tags: [teams]
 ---
+# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
 # Covers: [US2-7, FR-012] Hal has Edit team open on 5th Navy; Ida renames it; Hal's save is refused with "Ida Admin changed this a moment ago. Here's what's saved now."
 #   and the form shows the saved name; leaving the form saves nothing.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
@@ -39,9 +40,9 @@ tags: [teams]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: team-page-edit
+      id: team-rename
 - tapOn:
-    id: team-page-edit
+    id: team-rename
 - extendedWaitUntil:
     visible:
       id: team-name
@@ -68,14 +69,13 @@ tags: [teams]
 - assertVisible:
     id: team-name
     text: "5th Navy Two"
-- tapOn: "Back"
-- runFlow:
-    when:
-      visible:
-        id: discard-dialog
-    commands:
-      - tapOn:
-          id: discard-confirm
+- tapOn:
+    id: team-rename-sheet-dim
+    point: "50%,5%"
+- extendedWaitUntil:
+    notVisible:
+      id: team-rename-sheet
+    timeout: 15000
 # back on the team page, which keeps its scroll position (first run, 2026-12-08)
 - scrollUntilVisible:
     direction: UP

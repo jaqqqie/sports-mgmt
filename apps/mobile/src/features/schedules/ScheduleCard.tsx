@@ -14,8 +14,8 @@ import { CARD, SCHEDULE_EMPTY_BODY, scheduleCounts } from "./wording";
 const SHOWN = 3;
 
 /**
- * The Schedule card on the admin team page and the coach team page, above the Roster card (US1-1, US4-1; FR-007, FR-008, FR-017):
- * `Schedule`, the counts exactly as the server sent them, the next three events, Add event (admin) / Add practice (head coach), See full
+ * The Schedule card on the coach team page, above the Roster card (US4-1; FR-007, FR-008, FR-017; the admin team page has `TeamLinks`, 040):
+ * `Schedule`, the counts exactly as the server sent them, the next three events, Add practice (head coach), See full
  * schedule, or "Nothing on the schedule yet". Read-only (no add) when the team or season is archived, or the caller can't manage
  * (the response's `can`). Gone from the page when the schedule read answers 404: the caller can't read schedules here.
  * Focus: the page remembers the heading before a push (Add) or the row (an event, falling back to the heading); after a Delete the
@@ -74,8 +74,6 @@ export function ScheduleCard({
     },
   });
 
-  const coach = scope.kind === "teams";
-  const canAdd = coach ? data.can.addPractice : data.can.addGame || data.can.addPractice;
   const empty = data.counts.toCome + data.counts.cancelledToCome === 0;
   return (
     <Card testID="schedule-card">
@@ -102,15 +100,13 @@ export function ScheduleCard({
           }}
         />
       ))}
-      {coach ? (
-        <Text tone="muted" testID="schedule-coach-line">
-          {data.can.addPractice ? CARD.gamesSetBy(data.org.name) : CARD.setsSchedule(data.org.name)}
-        </Text>
-      ) : null}
-      {canAdd ? (
+      <Text tone="muted" testID="schedule-coach-line">
+        {data.can.addPractice ? CARD.gamesSetBy(data.org.name) : CARD.setsSchedule(data.org.name)}
+      </Text>
+      {data.can.addPractice ? (
         <Button
-          label={coach ? CARD.addPractice : CARD.addEvent}
-          testID={coach ? "schedule-add-practice" : "schedule-add-event"}
+          label={CARD.addPractice}
+          testID="schedule-add-practice"
           onPress={() => {
             remember(headingRef);
             router.push(where.add(scope) as never);

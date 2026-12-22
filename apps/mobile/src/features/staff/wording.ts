@@ -143,7 +143,27 @@ export const TEAM_PAGE = {
   noStaff: (label: string): string => `No ${lower(label)} yet`,
   limit: (n: number, plural: string): string =>
     `A team can have up to ${n} ${lower(plural)}, pending invites included.`,
-  edit: "Edit team",
+  /** The top card (040): what the team still needs. */
+  status: {
+    noStaffBody: "Add someone from your staff, or invite someone new.",
+    noHead: (head: string): string => `No ${lower(head)} yet`,
+    noHeadBody: (head: string): string => `Choose ${a(head)} from the people here, or add one.`,
+    waiting: (name: string): string => `Waiting for ${name}`,
+    waitingBody: (head: string): string =>
+      `Invited as ${lower(head)}. They join the team as soon as they accept.`,
+    openInvite: "Open the invite",
+    nothing: "Nothing to sort out",
+    players: (n: number): string =>
+      n === 0 ? "No players yet" : `${n} ${n === 1 ? "player" : "players"}`,
+    events: (n: number): string =>
+      n === 0 ? "No events to come" : `${n} ${n === 1 ? "event" : "events"} to come`,
+  },
+  /** The section that holds the schedule and chat rows: named for the ones that show. */
+  links: (schedule: boolean, chat: boolean): string =>
+    schedule && chat ? "Schedule and chat" : schedule ? "Schedule" : "Team chat",
+  /** People on a team whose role this adult can't name. */
+  staffWord: "staff",
+  heading: (plural: string, n: number): string => (n === 0 ? plural : `${plural} · ${n}`),
   row: (name: string, position: string): string => `${name} · ${position}`,
   pendingRow: (name: string, position: string): string => `${name} · ${position} · invite pending`,
 } as const;

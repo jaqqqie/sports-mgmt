@@ -6,6 +6,7 @@
 import {
   type DivisionBasis,
   formatShortDate,
+  listAnd,
   TEAM_LIMITS,
   type TeamNameIssue,
   teamCountLabel,
@@ -40,28 +41,70 @@ export const REMOVE_REFUSED = {
   ok: "OK",
 } as const;
 
-/** The Add and Edit team forms. */
+/** The Add a team form. */
 export const TEAM_FORM = {
   addTitle: "Add a team",
-  editTitle: "Edit team",
   name: "Team name",
   hint: "Each team in the season needs its own name.",
   add: "Add team",
-  save: "Save",
   cancel: "Cancel",
+} as const;
+
+const ARCHIVE_NOTE = "It leaves the Teams list. You can restore it later.";
+const DELETE_NOTE = "This can't be undone.";
+const count = (n: number, one: string): string => `${n} ${n === 1 ? one : `${one}s`}`;
+
+/** The team page's settings (040): rename, move, archive, delete and restore, and why one can't be done now. */
+export const TEAM_SETTINGS = {
+  heading: "Team settings",
+  cancel: "Cancel",
+  rename: "Rename",
+  renameTitle: (team: string): string => `Rename ${team}`,
+  save: "Save",
+  move: "Move to another division",
+  moveTitle: (team: string): string => `Move ${team}`,
   division: "Division",
-  archive: "Archive team",
+  now: "now",
+  full: `Full: ${TEAM_LIMITS.maxPerDivision} teams at most`,
+  moveTo: (division: string): string => `Move to ${division}`,
+  pick: "Choose a division",
+  archive: "Archive",
+  archiveNote: ARCHIVE_NOTE,
   archiveConfirm: {
     title: (team: string): string => `Archive ${team}?`,
-    message: "It leaves the Teams card. You can restore it later.",
+    message: ARCHIVE_NOTE,
     confirm: "Archive",
   },
-  delete: "Delete team",
+  delete: "Delete",
+  deleteNote: DELETE_NOTE,
   deleteConfirm: {
     title: (team: string): string => `Delete ${team}?`,
-    message: "This can't be undone.",
+    message: DELETE_NOTE,
     confirm: "Delete",
   },
+  restore: "Restore team",
+  archivedOn: (at: string): string => `Archived ${formatShortDate(localDay(at))}`,
+  archivedNote: "You can look but not change anything. Restore it to use it again.",
+  archivedReadOnly: "You can look but not change anything.",
+  onlyDivision: "This season has no other division.",
+  /** Move and archive: "Not while it has 2 players and 15 events to come." */
+  blocked: (players: number, events: number): string =>
+    `Not while it has ${listAnd([
+      ...(players > 0 ? [count(players, "player")] : []),
+      ...(events > 0 ? [`${count(events, "event")} to come`] : []),
+    ])}.`,
+  /** Delete: coaches (invited ones too) and any event, past or cancelled, block it as well. */
+  deleteBlocked: (
+    players: number,
+    staff: string | null,
+    events: boolean,
+    archivable: boolean,
+  ): string =>
+    `Not while it has ${listAnd([
+      ...(players > 0 ? [count(players, "player")] : []),
+      ...(staff ? [staff] : []),
+      ...(events ? ["events on its schedule"] : []),
+    ])}.${archivable ? " Archive it instead." : ""}`,
 } as const;
 
 export const TEAM_ERRORS = {
@@ -86,17 +129,11 @@ export const DISCARD_TEAM = {
 
 /** The line the division page shows (and announces) after a team write. */
 export const NOTICE = {
+  renamed: (team: string): string => `Renamed to ${team}.`,
+  restored: (team: string): string => `Restored ${team}.`,
   moved: (team: string, division: string): string => `Moved ${team} to ${division}.`,
   archived: (team: string): string => `Archived ${team}.`,
   deleted: (team: string): string => `Deleted ${team}.`,
-} as const;
-
-/** The read-only team view (archived team, or archived season). */
-export const TEAM_VIEW = {
-  archivedLine: (division: string, at: string): string =>
-    `${division} · Archived ${formatShortDate(localDay(at))}`,
-  activeLine: (division: string): string => division,
-  restore: "Restore team",
 } as const;
 
 export const TEAM_GONE = "This team was removed.";

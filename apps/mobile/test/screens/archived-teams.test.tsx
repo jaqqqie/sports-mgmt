@@ -1,13 +1,12 @@
 /**
- * T012 [US2] Archived teams list and the read-only team view
- * (`.../divisions/[divisionId]/teams/archived`, and `.../teams/[teamId]/edit` for a team that can't be edited; rows open the
- * team page `.../teams/[teamId]`, 006 SI-14).
+ * T012 [US2] Archived teams list and an archived team's page
+ * (`.../divisions/[divisionId]/teams/archived`; rows open the team page `.../teams/[teamId]`, 006 SI-14, 040 A7).
  * US2-5 (the list; a row opens the team read-only; Restore returns it to the Teams card), FR-004 (restore),
  * Edge + "Changed after approval" (an archived season's active teams open the same read-only view, SI-8), FR-012 (conflict on
- * restore), navigation table (list: top, focus the title; view: focus the name heading; Restore -> `back()` to the list),
+ * restore), navigation (list: top, focus the title; page: focus the name heading; Restore stays),
  * SC-004 (nothing of another org), SC-007 (accessibility).
- * Ids (plan Appendix A): archived-teams-title, archived-team-row, team-view-heading, team-view-line, team-restore,
- * team-view-error, team-conflict.
+ * Ids (plan Appendix A): archived-teams-title, archived-team-row, team-page-heading, team-status-title, team-restore, team-error,
+ * team-conflict.
  *
  * Fixtures are local (see division-page.test.tsx). Assumed of the fake API (T040): `POST .../teams/:id/restore` checks
  * `expectedVersion` (409 edit_conflict), moves the team back to the active list and recomputes the counts.
@@ -16,7 +15,7 @@ import { describe, expect, it } from "@jest/globals";
 import type { Division, SeasonDetail } from "@sm/contracts";
 import { userEvent } from "@testing-library/react-native";
 import { queryKeys } from "@/api/keys";
-import TeamRoute from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/edit";
+import TeamRoute from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/index";
 import ArchivedTeams from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/archived";
 import type { RenderedApp } from "../_helpers";
 import { allText, itIsAccessibleLargest, newApi, press, textOf } from "../_support";
@@ -92,11 +91,12 @@ const cachedSeason = (r: RenderedApp) =>
 
 /** Nothing that edits: the view is read-only. */
 const NO_EDIT_CONTROLS = [
-  "team-name",
-  "team-save",
+  "team-settings",
+  "team-rename",
+  "team-move",
   "team-archive",
   "team-delete",
-  "team-division-choice",
+  "team-status-add",
 ] as const;
 
 describe("[US2-5] the Archived teams list", () => {
@@ -175,24 +175,27 @@ describe("[nav] leaving the list", () => {
   });
 });
 
-describe("[US2-5] the read-only team view of an archived team (reached through Edit team on the team page, SI-14)", () => {
+describe("[US2-5] the team page of an archived team is read-only (SI-14, 040 A7)", () => {
   it("focuses the name heading; shows the division and 'Archived <date>'; no editing controls", async () => {
     const r = await viewOpen(); // 3rd–4th Red, archived Nov 2, 2027
-    expect(r.focus.testID()).toBe("team-view-heading");
+    expect(r.focus.testID()).toBe("team-page-heading");
     expect(r.focus.keyboardRaised()).toBe(false);
-    expect(textOf(r.byTestId("team-view-heading"))).toBe("3rd–4th Red");
-    expect(textOf(r.byTestId("team-view-line"))).toBe("3rd–4th · Archived Nov 2, 2027");
+    expect(textOf(r.byTestId("team-page-heading"))).toBe("3rd–4th Red");
+    expect(textOf(r.byTestId("team-status-title"))).toContain("Nov 2, 2027");
     for (const id of NO_EDIT_CONTROLS) expect(r.queryByTestId(id)).toBeNull();
     expect(textOf(r.byTestId("team-restore"))).toContain("Restore team");
   });
 
-  it("Restore posts the version, goes back to the Archived teams list (not dismissTo), and the team is active again", async () => {
+  it("Restore posts the version, stays on the page with its notice and its settings, and the team is active again", async () => {
     const api = newApi(teamsWorld());
     const r = await viewOpen(api);
     await press(r, "team-restore");
     expect(api.callsTo("POST", teamPath(6, "restore"))[0]?.body).toEqual({ expectedVersion: 1 });
-    expect(r.router.wentBack()).toBe(true);
+    expect(r.router.wentBack()).toBe(false);
     expect(dismissTos(r)).toEqual([]);
+    expect(r.queryByTestId("team-page-notice")).not.toBeNull();
+    expect(r.queryByTestId("team-restore")).toBeNull();
+    expect(r.queryByTestId("team-settings")).not.toBeNull();
     const d = cachedSeason(r).divisions.find((x) => x.id === G.g34) as Division;
     expect(d.teams.find((t) => t.id === TID(6))?.archived).toBeNull();
     expect(d.teamCount).toBe(3);
@@ -214,7 +217,7 @@ describe("[US2-5] the read-only team view of an archived team (reached through E
     expect(textOf(r.byTestId("team-conflict"))).toContain("Marcus Lee changed this a moment ago.");
     expect(textOf(r.byTestId("team-conflict"))).toContain("Here's what's saved now.");
     expect(r.router.wentBack()).toBe(false);
-    expect(textOf(r.byTestId("team-view-heading"))).toBe("3rd–4th Scarlet");
+    expect(textOf(r.byTestId("team-page-heading"))).toBe("3rd–4th Scarlet");
   });
 
   it("a refusal from the service shows at the view and does not leave it", async () => {
@@ -222,20 +225,20 @@ describe("[US2-5] the read-only team view of an archived team (reached through E
     api.fail("POST", teamPath(6, "restore"), { status: 409, code: "season_archived" });
     const r = await viewOpen(api);
     await press(r, "team-restore");
-    expect(textOf(r.byTestId("team-view-error"))).toBe(
+    expect(textOf(r.byTestId("team-error"))).toBe(
       "This season is archived. Restore it to make changes.",
     );
     expect(r.router.wentBack()).toBe(false);
   });
 
-  it("[Edge] a team removed by someone else: 'This team was removed.' and `dismissTo` the division page (the team page under the view is gone too)", async () => {
+  it("[Edge] a team removed by someone else: 'This team was removed.' and back to the page it was opened from", async () => {
     const api = newApi(teamsWorld());
     const r = await viewOpen(api);
     controls(api).removeAsOtherAdmin(TID(6));
     await press(r, "team-restore");
     expect(r.announcements).toContain("This team was removed.");
-    expect(r.router.wentBack()).toBe(false);
-    expect(dismissTos(r)).toEqual([divHref(G.g34)]);
+    expect(r.router.wentBack()).toBe(true);
+    expect(dismissTos(r)).toEqual([]);
   });
 
   it("[SC-004] a team of another org: nothing of org 2 shows; it reads as removed", async () => {
@@ -248,16 +251,16 @@ describe("[US2-5] the read-only team view of an archived team (reached through E
 describe("[SI-8] [Edge] an archived season's teams open the same read-only view", () => {
   it("an active team: name heading, its division only (no 'Archived'), no Restore and no editing controls", async () => {
     const r = await viewOpen(newApi(teamsWorld()), {}, 30, G.arch, SID.fall26);
-    expect(r.focus.testID()).toBe("team-view-heading");
-    expect(textOf(r.byTestId("team-view-heading"))).toBe("Fall26 Navy");
-    expect(textOf(r.byTestId("team-view-line"))).toBe("3rd–4th");
+    expect(r.focus.testID()).toBe("team-page-heading");
+    expect(textOf(r.byTestId("team-page-heading"))).toBe("Fall26 Navy");
+    expect(r.queryByTestId("team-status")).toBeNull();
     expect(r.queryByTestId("team-restore")).toBeNull();
     for (const id of NO_EDIT_CONTROLS) expect(r.queryByTestId(id)).toBeNull();
   });
 
   it("an archived team of an archived season: shown as archived, still no Restore (restore the season first)", async () => {
     const r = await viewOpen(newApi(teamsWorld()), {}, 31, G.arch, SID.fall26);
-    expect(textOf(r.byTestId("team-view-line"))).toBe("3rd–4th · Archived Nov 2, 2027");
+    expect(textOf(r.byTestId("team-status-title"))).toContain("Nov 2, 2027");
     expect(r.queryByTestId("team-restore")).toBeNull();
     for (const id of NO_EDIT_CONTROLS) expect(r.queryByTestId(id)).toBeNull();
   });
@@ -275,16 +278,16 @@ describe("[nav] the team view: leaving", () => {
 });
 
 describe("[converge 7] the team is deleted by someone else while its view is open", () => {
-  it("seen on a refetch: 'This team was removed.' once, and `dismissTo` the division page", async () => {
+  it("seen on a refetch: 'This team was removed.' once, and back", async () => {
     const api = newApi(teamsWorld());
     const r = await viewOpen(api);
-    expect(r.queryByTestId("team-view-heading")).not.toBeNull();
+    expect(r.queryByTestId("team-page-heading")).not.toBeNull();
     controls(api).removeAsOtherAdmin(TID(6));
     await r.queryClient.refetchQueries({ queryKey: queryKeys.season(ORG1, SID.fall27) });
     await r.settle();
     expect(r.announcements.filter((a) => a === "This team was removed.")).toHaveLength(1);
-    expect(r.router.wentBack()).toBe(false);
-    expect(dismissTos(r)).toEqual([divHref(G.g34)]);
+    expect(r.router.wentBack()).toBe(true);
+    expect(dismissTos(r)).toEqual([]);
   });
 
   it("its division removed too: the season page", async () => {

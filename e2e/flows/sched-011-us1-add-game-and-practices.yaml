@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US1-AS1..AS4, SC-001] an admin adds a game, then Tuesday and Thursday practices that repeat weekly, each in one save"
 tags: [schedules]
 ---
+# 040: the team page shows the schedule as one row, not its events; edited without a simulator run.
 # Covers: [US1-AS1] the team page's Schedule card above the Roster card: "Nothing on the schedule yet" and Add event; [US1-AS2] Add event: title "Add event", header "3rd–4th Navy · Fall 2027", Game first, Save top right;
 #   [US1-AS3] a game (date, start 9:00 AM, end 10:30 AM, arrive by 8:15 AM, Helotes Hawks, Home, Champion HS Stadium) saves, the form goes back to the team page and the card reads "1 to come · 1 game" with the game's row;
 #   [US1-AS4, SC-001] Practice with "Repeats every week", Tuesday and Thursday, the first and until dates: the preview "<n> practices", its summary and the button "Add <n> practices"; ONE save puts them all on the schedule
@@ -38,13 +39,10 @@ tags: [schedules]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: schedule-heading
+      id: schedule-see-all
 - assertVisible:
-    id: schedule-heading
-    text: "Schedule"
-- assertVisible:
-    id: schedule-empty
-    text: "Nothing on the schedule yet"
+    id: schedule-see-all
+    text: ".*Nothing on the schedule yet.*"
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -155,15 +153,10 @@ tags: [schedules]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: schedule-heading
+      id: schedule-see-all
 - assertVisible:
-    id: schedule-counts
-    text: "1 to come · 1 game"
-- assertVisible:
-    id: schedule-row-.*
-    text: ".*Helotes Hawks.*"
-- assertNotVisible:
-    id: schedule-empty
+    id: schedule-see-all
+    text: ".*Next: game.*1 to come · 1 game.*"
 # US1-AS4, SC-001: Practice, Repeats every week, Tuesdays and Thursdays, one save
 - scrollUntilVisible:
     centerElement: true
@@ -266,8 +259,8 @@ tags: [schedules]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: schedule-heading
+      id: schedule-see-all
 - assertVisible:
-    id: schedule-counts
-    text: "${TO_COME_AFTER} to come · 1 game"
+    id: schedule-see-all
+    text: ".*${TO_COME_AFTER} to come · 1 game.*"
 # RUNNER: via the API: the team has 1 game and 12 practices to come; exactly two team_event.added entries (the game, and the whole repeat in one save); Priya has two schedule_event_added notices, none urgent, and Luis two staff_schedule_event_added.

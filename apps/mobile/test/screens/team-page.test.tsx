@@ -3,14 +3,14 @@
  * (`@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/index`, params
  * `{ orgId, seasonId, divisionId, teamId }`).
  * FR-016 (details, a Coaches card: head first, then assistants by name, then pending invites; Add a coach with FR-011's
- * limit; the dashed roster placeholder; Edit team), US2-1 (Add a coach opens the picker), US2-3 (a coach row opens the
+ * limit), US2-1 (Add a coach opens the picker), US2-3 (a coach row opens the
  * sheet; a pending invite row opens 002's invite sheet), US1-5 (pending rows read "invite pending"), SC-005 (a card per
  * team-scoped role, labelled from the role definition), SI-14 (an archived team or season is read-only), navigation
- * contract (heading focus; focus returns to the Coaches card, or to Edit team when that opened the view; "Added Ray
+ * contract (heading focus; focus returns to the Coaches heading; "Added Ray
  * Dawson as head coach." shown on the page; team removed while open -> "This team was removed."), FR-023, SC-008.
  * Ids (plan Appendix A): team-page-heading (focus), team-page-division, team-page-season, team-page-notice,
  * team-staff-card, team-staff-heading, team-staff-row, team-staff-empty, team-staff-add, team-staff-limit,
- * roster-card (010; was the roster placeholder), team-page-edit, team-page-error, staff-sheet, org-invite-sheet.
+ * team-status(-title/-add/-invite) (040), team-page-error, staff-sheet, org-invite-sheet. The settings: team-settings.test.tsx.
  *
  * NEEDS T040 (see staff-page.test.tsx): `test/staff-support.ts` role(), teamStaffEntry(); `FakeWorld.roles`;
  * `teamCan()` gives `addStaff: true` for an open team (staff.manage assumed); `postTeamNotice(teamId, message)` in
@@ -180,7 +180,7 @@ describe("[FR-016] what the team page shows", () => {
 
   it("[FR-016] Coaches card: head first, then assistants by name, then pending invites marked 'invite pending'", async () => {
     const r = await open();
-    expect(textOf(r.byTestId("team-staff-heading"))).toBe("Coaches");
+    expect(textOf(r.byTestId("team-staff-heading"))).toContain("Coaches");
     expect(staffRows(r)).toEqual([
       "Luis Ortega · Head coach",
       "Kendra Price · Assistant",
@@ -193,12 +193,6 @@ describe("[FR-016] what the team page shows", () => {
     const r = await open(TID(2));
     expect(textOf(r.byTestId("team-staff-empty"))).toBe("No coach yet");
     expect(staffRows(r)).toEqual([]);
-  });
-
-  it("has no dashed roster placeholder any more (010: the Roster card, in team-roster.test.tsx; this world's fake has no roster to read)", async () => {
-    const r = await open();
-    expect(r.queryByTestId("team-roster-placeholder")).toBeNull();
-    expect(r.queryByTestId("roster-card")).toBeNull();
   });
 
   it("[SC-005] shows a card per team-scoped role, labelled by its definition (a role that is only data)", async () => {
@@ -218,7 +212,8 @@ describe("[FR-016] what the team page shows", () => {
     const r = await open(TID(1), newApi(world(s, [COACH, TEAM_MANAGER])));
     expect(r.view.queryAllByTestId("team-staff-card")).toHaveLength(2);
     const headings = r.view.queryAllByTestId("team-staff-heading").map((n) => textOf(n));
-    expect(headings).toEqual(["Coaches", "Team managers"]);
+    expect(headings[0]).toContain("Coaches");
+    expect(headings[1]).toContain("Team managers");
     expect(staffRows(r)).toContain("Tina Lopez · Team manager");
   });
 
@@ -251,6 +246,55 @@ describe("[US2-1] Add a coach and the limit", () => {
   });
 });
 
+describe("[040 A1] what the team still needs", () => {
+  const withStaff = (staff: TeamStaffEntry[] | null, over: Partial<SeasonDetail> = {}) => {
+    const s = season({
+      g34: [team({ id: TID(1), name: "3rd–4th Navy", divisionId: G.g34, staff } as never)],
+    });
+    return open(TID(1), newApi(world({ ...s, ...over })));
+  };
+  const title = (r: RenderedApp) => textOf(r.byTestId("team-status-title"));
+
+  it("no coach: says so, and its button opens the picker", async () => {
+    const r = await withStaff([]);
+    expect(title(r)).toMatch(/no coach/i);
+    await press(r, "team-status-add");
+    expect(r.router.lastHref()).toMatch(/\/add-staff\?.*roleKey=coach/);
+  });
+
+  it("only an assistant: no head coach", async () => {
+    const r = await withStaff([member(2, "Kendra", "Price", "assistant")]);
+    expect(title(r)).toMatch(/no head coach/i);
+    expect(r.queryByTestId("team-status-add")).not.toBeNull();
+  });
+
+  it("a head coach who hasn't answered: names them and opens their invite", async () => {
+    const r = await withStaff([
+      member(2, "Kendra", "Price", "assistant"),
+      invite("Ashley Moore", "head"),
+    ]);
+    expect(title(r)).toContain("Ashley Moore");
+    expect(r.queryByTestId("team-status-add")).toBeNull();
+    await press(r, "team-status-invite");
+    expect(r.queryByTestId("org-invite-sheet")).not.toBeNull();
+  });
+
+  it("an accepted head coach: nothing to sort out, no button", async () => {
+    const r = await withStaff([member(1, "Luis", "Ortega", "head")]);
+    expect(title(r)).toMatch(/nothing/i);
+    expect(r.queryByTestId("team-status-add")).toBeNull();
+    expect(r.queryByTestId("team-status-invite")).toBeNull();
+  });
+
+  it("a season that has ended, or staff this adult can't read: no claim about coaches", async () => {
+    const ended = await withStaff([], { startDate: "2027-03-01", endDate: "2027-06-01" });
+    expect(ended.queryByTestId("team-page-heading")).not.toBeNull();
+    expect(ended.queryByTestId("team-status")).toBeNull();
+    const unread = await withStaff(null);
+    expect(unread.queryByTestId("team-status")).toBeNull();
+  });
+});
+
 describe("[US2-3] rows", () => {
   it("a coach row opens the coach-on-team sheet", async () => {
     const r = await open();
@@ -273,25 +317,15 @@ describe("[US2-3] rows", () => {
   });
 });
 
-describe("Edit team and read-only states", () => {
-  it("Edit team opens the edit form that moved under the team page", async () => {
-    const r = await open();
-    await press(r, "team-page-edit");
-    expect(r.router.lastHref()).toBe(
-      `/(tabs)/admin/${ORG1}/seasons/${SID.fall27}/divisions/${G.g34}/teams/${TID(1)}/edit`,
-    );
-  });
-
-  it("[FR-004] an archived team in an open season keeps Edit team, which leads to Restore (blocker 17 first run)", async () => {
+describe("read-only states", () => {
+  it("[040 A7] an archived team in an open season: its date and Restore, no coach warning, no Add, no settings", async () => {
     const s = season({
       g34: [archivedTeam({ id: TID(4), name: "3rd–4th Old", divisionId: G.g34, staff: [] })],
     });
     const r = await open(TID(4), newApi(world(s)));
-    expect(r.queryByTestId("team-staff-add")).toBeNull();
-    await press(r, "team-page-edit");
-    expect(r.router.lastHref()).toBe(
-      `/(tabs)/admin/${ORG1}/seasons/${SID.fall27}/divisions/${G.g34}/teams/${TID(4)}/edit`,
-    );
+    expect(r.queryByTestId("team-restore")).not.toBeNull();
+    for (const id of ["team-staff-add", "team-status-add", "team-settings"])
+      expect(r.queryByTestId(id)).toBeNull();
   });
 
   it("[SI-14] a team of an archived season is read-only: coaches listed, no Add, no Edit, rows open no sheet", async () => {
@@ -317,7 +351,8 @@ describe("Edit team and read-only states", () => {
     const r = await open(TID(30), api, {}, { seasonId: SID.fall26, divisionId: G.arch });
     expect(staffRows(r)).toEqual(["Old Coach · Head coach"]);
     expect(r.queryByTestId("team-staff-add")).toBeNull();
-    expect(r.queryByTestId("team-page-edit")).toBeNull();
+    expect(r.queryByTestId("team-settings")).toBeNull();
+    expect(r.queryByTestId("team-status")).toBeNull(); // nothing to sort out in a season that is put away
     await press(r, "team-staff-row");
     expect(r.queryByTestId("staff-sheet")).toBeNull();
   });
@@ -342,13 +377,6 @@ describe("[nav] notice, focus return and gone", () => {
     await press(r, "team-staff-add");
     await r.nav.refocus();
     expect(r.focus.testID()).toBe("team-staff-heading");
-  });
-
-  it("back from Edit team returns focus to Edit team", async () => {
-    const r = await open();
-    await press(r, "team-page-edit");
-    await r.nav.refocus();
-    expect(r.focus.testID()).toBe("team-page-edit");
   });
 
   it("a team deleted by someone else while open: 'This team was removed.' and back to the division page", async () => {
