@@ -53,12 +53,9 @@ export function SignUpsTab({
       orgId={orgId}
       seasonId={seasonId}
       tab={{
-        top: (
-          <>
-            <AdminHeader pageSeason={season.data?.name} />
-            <SearchField value={text} onChange={setText} />
-          </>
-        ),
+        top: <AdminHeader pageSeason={season.data?.name} />,
+        search: <SearchField value={text} onChange={setText} />,
+        clear: () => setText(""),
         results: results ? (
           <SearchResultsView
             results={results}

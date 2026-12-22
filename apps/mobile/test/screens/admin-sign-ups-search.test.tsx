@@ -45,7 +45,8 @@ const api = () => {
   return rosterApi({ world: { admin: w.admin, me: w.me } });
 };
 
-const LIST = "registrations-filter-all";
+/** The list itself; the filters stay above the results (039), and tapping one ends the search. */
+const LIST = "registrations-group-none";
 const open = async (a = api(), tab = true) => {
   const r = await renderApp(
     tab ? (
@@ -127,6 +128,15 @@ describe("[US1 AS-6] search", () => {
     expect(r.byTestId("manage-search").props.value).toBe("");
     expect(r.queryByTestId("manage-results")).toBeNull();
     expect(r.queryByTestId(LIST)).not.toBeNull();
+  });
+
+  it("[039] a filter ends the search and shows its list", async () => {
+    const r = await open();
+    await type(r, "leo");
+    await press(r, "registrations-filter-division");
+    expect(r.byTestId("manage-search").props.value).toBe("");
+    expect(r.queryByTestId("manage-results")).toBeNull();
+    expect(r.view.getAllByTestId("registrations-row")).toHaveLength(2);
   });
 
   it("[A6] the page opened from another page has no search and no season button", async () => {

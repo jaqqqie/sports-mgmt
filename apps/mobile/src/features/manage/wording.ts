@@ -6,7 +6,7 @@
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 export const SEARCH = {
-  label: "Search players, teams and families",
+  label: "Search a child, family or team",
   clear: "Clear",
   players: "Players",
   families: "Families",

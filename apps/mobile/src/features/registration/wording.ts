@@ -7,6 +7,7 @@ import type { SeasonRegistration } from "@sm/contracts";
 import {
   formatShortDate,
   gradeLine,
+  listAnd,
   possessive,
   rangeLabel,
   type SchoolGrade,
@@ -76,26 +77,42 @@ export const SHEET = {
   closed: "Registration is closed. Open it again to change the close date.",
 } as const;
 
-/** The Registrations view (by division). */
+/** Whether sign-ups are open, in a few words: "Open until Jul 15, 2027", "Closed" (the Season screen and the Sign-ups list). */
+export function windowLine(r: SeasonRegistration): string {
+  if (r.state === "not_opened") return "Not open yet";
+  if (r.state === "open")
+    return r.closeDate ? `Open until ${formatShortDate(r.closeDate)}` : "Open";
+  return r.closedReason === "close_date" && r.closeDate
+    ? `Closed ${formatShortDate(r.closeDate)}`
+    : "Closed";
+}
+
+const noTeam = "No team yet";
+const noDivision = "No division yet";
+
+/** The Sign-ups list, by division (039, H-3). */
 export const LIST = {
-  /** "38 registered · 9 have no team" (registrations needing a division count as having no team); "· …" is left out at 0. */
-  total: (n: number, noTeam: number): string =>
-    `${n} registered${noTeam === 0 ? "" : noTeam === 1 ? " · 1 has no team" : ` · ${noTeam} have no team`}`,
-  filterAll: (n: number): string => `All · ${n}`,
-  filterNone: (n: number): string => `No team · ${n}`,
-  needsDivision: (n: number): string => `Needs a division · ${n}`,
-  group: (name: string, n: number): string => `${name} · ${n}`,
-  /** Under the No team filter: "3rd–4th · 3 of 14 have no team". */
-  groupNoTeam: (name: string, n: number, of: number): string =>
-    `${name} · ${n} of ${of} ${n === 1 ? "has" : "have"} no team`,
+  title: "Sign-ups",
+  filterAll: "All",
+  filterDivision: "No division",
+  filterNone: "No team",
+  needsDivision: "Needs a division",
+  /** Beside a division's name: "Grades 3–4 · Max 100 lb · 14". */
+  groupMeta: (summary: string, n: number): string => `${summary} · ${n}`,
+  /** The same under the No team filter: "3 of 14 have no team". */
+  groupNoTeam: (n: number, of: number): string =>
+    `${n} of ${of} ${n === 1 ? "has" : "have"} no team`,
+  allPlaced: "Everyone has a division.",
   noneLeft: "Everyone has a team.",
-  /** `team` is the placed row's team name, or null for "No team"; `undefined` for a row that needs a division (no team part). */
-  rowTitle: (name: string, grade: SchoolGrade, outside: boolean, team?: string | null): string =>
-    `${name} · ${gradeLine(grade)}${team === undefined ? "" : ` · ${team ?? "No team"}`}${outside ? " · Outside range" : ""}`,
-  rowSubtitle: (guardians: readonly string[], at: string): string =>
-    `${guardians.join(", ")} · ${dayOf(at)}`,
+  noTeam,
+  noDivision,
+  /** Under the child's name: "Grade 4 · 3rd–4th Blue", "Grade 5 · Outside range". */
+  detail: (grade: SchoolGrade, outside: boolean, team: string | null): string =>
+    [gradeLine(grade), outside ? "Outside range" : null, team].filter(Boolean).join(" · "),
+  place: "Place",
+  placeLabel: (name: string): string => `Place ${name}`,
   showAll: (n: number): string => `Show all ${n}`,
-  empty: "No registrations yet.",
+  empty: "No sign-ups yet",
   lostAccess: (org: string): string => `You no longer have access to registrations for ${org}.`,
   lostAccessPrefix: "You no longer have access to registrations for ",
 } as const;
@@ -261,4 +278,41 @@ export const TEAM_CARD = {
   save: "Save team",
   needsDivision: (child: string): string => `Place ${child} in a division first.`,
   label: "Team",
+} as const;
+
+/** The Place sheet (039, H-4): the division first when there is none, then the team. */
+export const PLACE = {
+  title: (name: string): string => `Place ${name}`,
+  signedUp: (grade: SchoolGrade, by: string, isMe: boolean): string =>
+    `${gradeLine(grade)} · signed up by ${isMe ? "you" : by}`,
+  chooseDivision: "Choose a division",
+  chooseDivisionFirst: "Choose a division first",
+  teams: (division: string): string => `Teams in ${division}`,
+  noTeams: (division: string): string => `${division} has no teams yet.`,
+  recommended: "Recommended",
+  now: "now",
+  coaches: (staff: readonly { name: string; head: boolean }[]): string =>
+    staff.map((s) => (s.head ? `${s.name} (head)` : s.name)).join(", "),
+  noHead: (position: string): string => `No ${position.toLowerCase()} yet`,
+  /** "Rosa Castillo is told, and joins the team chat." */
+  toldTeam: (names: readonly string[]): string =>
+    `${listAnd(names)} ${names.length === 1 ? "is told, and joins" : "are told, and join"} the team chat.`,
+  toldDivision: (names: readonly string[]): string =>
+    `${listAnd(names)} ${names.length === 1 ? "is" : "are"} told. Next: choose a team.`,
+  putOn: (child: string, team: string): string => `Put ${child} on ${team}`,
+  putIn: (child: string, division: string): string => `Put ${child} in ${division}`,
+  pickTeam: "Choose a team",
+  pickDivision: "Choose a division",
+  changeDivision: "Move to another division",
+  backToTeams: "Back to teams",
+  /** Announced after the first step. */
+  isIn: (name: string, division: string): string => `${name} is in ${division}.`,
+  /** What is saved, for an adult who can't change it from here. */
+  saved: (name: string, division: string | null, team: string | null): string =>
+    division === null
+      ? `${name} has no division.`
+      : `${name} is in ${division}, ${team ?? "no team yet"}.`,
+  /** On the list, when a save fails after its sheet was closed. */
+  notSaved: (name: string): string => `${name} was not placed. Try again.`,
+  changed: "That choice is no longer there. Choose another.",
 } as const;

@@ -33,7 +33,7 @@ Dark mode is not part of the rework (owner, 2026-12-21): it is a later feature.
 - **7b Home and event sheet** (G-1, G-2), with schedule and chat linked.
 - **7c Schedule** (I-1 list, I-2 month): the list covers a limited stretch ahead, then hands over to a full calendar (owner note).
 - **7d Chat** (G-3). Owner note: screens, chat most of all, are slow to appear on a tab switch; measure first.
-- **7f Admin mode**: the four tabs and I-8 Season are in progress (`specs/038-admin-mode`). Then the new looks: H-3 Sign-ups; H-4, H-5 Teams; I-9 People; I-10 who has paid. The owner may still change the way in, the coach tab and the season list after using them.
+- **7f Admin mode**: 7f-1, the four tabs and I-8 Season, is merged (`specs/038-admin-mode`). 7f-2, H-3 Sign-ups with the H-4 place-a-child sheet, is in progress (`specs/039-sign-ups-look`). Then the new looks: H-5 Teams; I-9 People; I-10 who has paid. The owner may still change the way in, the coach tab and the season list after using them.
 - **7g The rest:** Family (I-3), child page (I-4), pay a fee (I-5), account (I-6), sign-in (I-7). Screens still not drawn reuse these parts (`HANDOFF.md` lists them).
 
 H-6 (web) is later and not part of this.
@@ -43,6 +43,8 @@ H-6 (web) is later and not part of this.
 Held back by the owner until the rework is done.
 
 ### 9. Simulators back on
+
+Phone runs are still off. They come back soon, once a different project has finished its runs (owner, 2026-12-21).
 
 Repair the phone flows in one pass (about 132 assert on the old screens; see the unrun lists in `docs/release-blockers.md` rows 38 and 39). Then the leftovers of `specs/013-registration-fees`: T123 (in-app Stripe smoke test), the `fees-013-us1-connect-and-fee` flow, and a full check.
 

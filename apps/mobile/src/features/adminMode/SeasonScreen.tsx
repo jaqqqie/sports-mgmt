@@ -1,5 +1,5 @@
-import type { SeasonDetail, SeasonPayments } from "@sm/contracts";
-import { formatMoney, formatShortDate } from "@sm/domain";
+import type { SeasonPayments } from "@sm/contracts";
+import { formatMoney } from "@sm/domain";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useScrollToTop } from "expo-router";
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef } from "react";
@@ -15,6 +15,7 @@ import { feesApi } from "@/features/fees/feesApi";
 import { useOpeners } from "@/features/home/useOpeners";
 import { type Href, to } from "@/features/manage/nav";
 import { registrationApi } from "@/features/registration/registrationApi";
+import { windowLine } from "@/features/registration/wording";
 import { useSeasonNotice } from "@/features/seasons/seasonNotice";
 import { staffApi } from "@/features/staff/staffApi";
 import {
@@ -44,15 +45,6 @@ const useStyles = makeStyles((t) => ({
 /** A read that is really broken: not "no longer allowed" (404) or "deleted elsewhere" (410), which the club's own read sorts out. */
 const broken = (error: unknown): boolean =>
   error !== null && !(isApiError(error) && (error.status === 404 || error.status === 410));
-
-function signUpsLine(r: NonNullable<SeasonDetail["registration"]>): string {
-  if (r.state === "not_opened") return SETUP.notOpened;
-  if (r.state === "open")
-    return r.closeDate ? SETUP.openUntil(formatShortDate(r.closeDate)) : SETUP.open;
-  return r.closedReason === "close_date" && r.closeDate
-    ? SETUP.closedOn(formatShortDate(r.closeDate))
-    : SETUP.closed;
-}
 
 /** What the Season screen reads beyond the shared data: staff, sign-ups (only to name the one child) and fees, each where allowed. */
 function useSeasonReads(data: AdminData) {
@@ -372,7 +364,7 @@ export function SeasonScreen() {
                     "signups",
                     SETUP.signUps,
                     to.season(orgId, seasonId),
-                    signUpsLine(s.registration),
+                    windowLine(s.registration),
                   )
                 : null}
               {can("schedules.read")
