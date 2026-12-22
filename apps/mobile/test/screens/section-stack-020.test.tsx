@@ -1,15 +1,15 @@
 /**
- * 020 navigation contract (spec "Navigation and focus contract"; plan "Navigation contract"), proven on the pages the Manage root opens:
+ * 020 navigation contract (spec "Navigation and focus contract"; plan "Navigation contract"), proven on the pages opened at one of their cards:
  *  - FR-007: the org page opened at its Admins card (`?section=admins`) and the coach team page at its Roster card (`?section=roster`)
  *    scroll there once the card is laid out and focus its heading; without `section` the page heading keeps focus, as today;
- *  - FR-006: a team card's Chat opens today's room in the Manage stack (`admin/teams/[teamId]/chat`, context "manage"); a room lost
- *    there goes to the Manage root (`dismissTo`, never a push), says the chat sentence and leaves it as the root's notice.
+ *  - FR-006: a team card's Chat opens today's room in the Teams stack (`admin/teams/[teamId]/chat`, context "manage"); a room lost
+ *    there goes to the Teams root (`dismissTo`, never a push), says the chat sentence and leaves it as the root's notice.
  */
 import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent } from "@testing-library/react-native";
 import OrgPage from "@/app/(tabs)/admin/[orgId]/index";
-import ManageChatRoom from "@/app/(tabs)/admin/teams/[teamId]/chat";
-import CoachTeamPage from "@/app/(tabs)/admin/teams/[teamId]/index";
+import CoachChatRoom from "@/app/(tabs)/teams/[teamId]/chat";
+import CoachTeamPage from "@/app/(tabs)/teams/[teamId]/index";
 import { clearTeamsNotice, useTeamsNotice } from "@/features/coach/teamsNotice";
 import type { RenderedApp } from "../_helpers";
 import { newApi } from "../_support";
@@ -21,7 +21,7 @@ import { renderApp } from "../render";
 import { coachApi015, coachMe015, ID } from "../schedules-support";
 import { applyNav } from "../stack-sim";
 
-const MANAGE = "/(tabs)/admin";
+const TEAMS = "/(tabs)/teams";
 const LOST = "You're no longer in this team's chat.";
 
 /** Lays out the View around a card at `y` (jest has no layout pass) and returns the mocked `scrollTo` of the page's ScrollView. */
@@ -87,7 +87,7 @@ function NoticeProbe() {
 }
 
 describe("[FR-006] a team card's Chat, then the room is lost", () => {
-  it("[admin, admin/teams/T/chat] -> 404 -> [admin]; the sentence is announced and is the Manage root's notice", async () => {
+  it("[teams, teams/T/chat] -> 404 -> [teams]; the sentence is announced and is the Teams root's notice", async () => {
     clearTeamsNotice();
     const api = navyChat(newApi({ me: coachMe015(aliceMe) }), [
       chatPost({ n: 1, text: "Practice moves" }),
@@ -97,12 +97,12 @@ describe("[FR-006] a team card's Chat, then the room is lost", () => {
     const room = await renderApp(
       <>
         <NoticeProbe />
-        <ManageChatRoom />
+        <CoachChatRoom />
       </>,
       { api, params: { teamId: CH.navy } },
     );
-    const stack = applyNav([MANAGE, `${MANAGE}/teams/${CH.navy}/chat`], [...room.router.calls]);
-    expect(stack).toEqual([MANAGE]);
+    const stack = applyNav([TEAMS, `${TEAMS}/${CH.navy}/chat`], [...room.router.calls]);
+    expect(stack).toEqual([TEAMS]);
     expect(room.router.calls.map((c) => c.method)).not.toContain("push");
     expect(room.announcements).toContain(LOST);
     expect(notice).toBe(LOST);

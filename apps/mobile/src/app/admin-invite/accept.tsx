@@ -47,7 +47,7 @@ const CLOSED: Record<Closed, { testID: string; title: string; body: string }> = 
   already: {
     testID: "admin-accept-sentence",
     title: "You’re already an admin of this organization",
-    body: "Nothing changed. You can find it under Manage.",
+    body: "Nothing changed. Open it with Admin on Home.",
   },
   already_league: {
     testID: "admin-accept-sentence",
@@ -67,14 +67,15 @@ const CLOSED: Record<Closed, { testID: string; title: string; body: string }> = 
   },
 };
 
-/** Whether the Manage tab shows for this person: the rule of the tab bar (`(tabs)/_layout.tsx`). */
-const showsManage = (me: MeResponse): boolean =>
-  me.admin.orgCount + me.admin.leagueCount + me.teams.count > 0;
+/** Where an adult's staff work is (038): admin mode with any club or league role, else a coach's Teams tab, else Home. */
+const workOf = (me: MeResponse): "/(tabs)/admin" | "/(tabs)/teams" | "/(tabs)/home" =>
+  me.admin.orgCount + me.admin.leagueCount > 0
+    ? "/(tabs)/admin"
+    : me.teams.count > 0
+      ? "/(tabs)/teams"
+      : "/(tabs)/home";
 
-/**
- * Where a closed or declined admin invite goes (015, FR-002): Manage when the tab shows for this adult (an admin or a coach), else
- * Home. `me` is read from the cache, or fetched when it isn't there.
- */
+/** Where a closed or declined admin invite goes (015, FR-002). `me` is read from the cache, or fetched when it isn't there. */
 function useLand(): () => Promise<void> {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -82,7 +83,7 @@ function useLand(): () => Promise<void> {
     const me =
       queryClient.getQueryData<MeResponse>(queryKeys.me) ??
       (await queryClient.fetchQuery({ queryKey: queryKeys.me, queryFn: api.me }).catch(() => null));
-    router.replace(me !== null && showsManage(me) ? "/(tabs)/admin" : "/(tabs)/home");
+    router.replace(me ? workOf(me) : "/(tabs)/home");
   };
 }
 
@@ -441,7 +442,7 @@ export default function AcceptAdminInvite() {
 
   const close = () => void land();
   /**
-   * Admin at once. The Admin tab is hidden until `me` says there is an org, and nothing on this screen watches
+   * The new place at once. Its tab is hidden until `me` says there is one, and nothing on this screen watches
    * `me`, so an invalidation alone refetches nothing and the navigation would land on a hidden tab (e2e
    * admin-us1-01). Fetch it now, let the tab bar draw the tab, then go.
    */
@@ -449,18 +450,20 @@ export default function AcceptAdminInvite() {
     queryClient
       .fetchQuery({ queryKey: queryKeys.me, queryFn: api.me, staleTime: 0 })
       .catch(() => null);
-  const openAdmin = async (homeIfHidden = false): Promise<void> => {
+  const openWork = async (to: "admin" | "team" | "any"): Promise<void> => {
     const me = await freshMe();
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    router.dismissTo(homeIfHidden && me && !showsManage(me) ? "/(tabs)/home" : "/(tabs)/admin");
+    router.dismissTo(
+      to === "team" ? "/(tabs)/teams" : to === "any" && me ? workOf(me) : "/(tabs)/admin",
+    );
   };
   const data = lookup.data;
 
-  /** Where a staff Accept lands: Manage (Home when the Manage tab is hidden for this person, e.g. no team and no admin role), then the team page when the person can open it (Back goes to the Manage root). */
+  /** Where a staff Accept lands: the team page over My teams when the person can open it, else wherever their work is. */
   const landStaff = async (res: Staff) => {
-    await openAdmin(!res.teamId);
+    await openWork(res.teamId ? "team" : "any");
     if (res.teamId) {
-      router.push({ pathname: "/(tabs)/admin/teams/[teamId]", params: { teamId: res.teamId } });
+      router.push({ pathname: "/(tabs)/teams/[teamId]", params: { teamId: res.teamId } });
     }
   };
   /** After the alerts ask: the Joined view when the head place was taken or the team was archived, else the landing. */
@@ -474,7 +477,7 @@ export default function AcceptAdminInvite() {
       queryClient.invalidateQueries({ queryKey: queryKeys.notices }),
       queryClient.invalidateQueries({ queryKey: queryKeys.myTeams }),
     ]);
-    if (res.state === "admin") await openAdmin();
+    if (res.state === "admin") await openWork("admin");
     else if (res.state === "already_admin") setOutcome("already");
     else if (res.state === "already_on_team") setOutcome("already_on_team");
     else if (res.state === "already_league_admin") setOutcome("already_league");

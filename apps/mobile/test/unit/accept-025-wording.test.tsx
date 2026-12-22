@@ -16,8 +16,8 @@ import Invite from "@/app/(tabs)/kids/[childId]/invite";
 import AcceptAdminInvite from "@/app/admin-invite/accept";
 import AcceptInvite from "@/app/invite/accept";
 import { ADULT_KEYS } from "@/auth/secure-storage";
+import { SORT } from "@/features/adminMode/wording";
 import * as coachWording from "@/features/coach/wording";
-import { TODO } from "@/features/manage/wording";
 import { noticeNote, noticeSentence } from "@/features/notices/noticeText";
 import * as staffWording from "@/features/staff/wording";
 import { allText, fill, newApi, press } from "../_support";
@@ -476,11 +476,9 @@ describe("[SC-003, FR-013] the guardian invite form and its sent line", () => {
 /* ---------------------------------------------------------------- Manage To do, invite forms, activity */
 const HINT = "Only someone who signs in with this email address can accept the invite.";
 
-describe("[SC-003] the Manage To do row about staff invites", () => {
+describe("[SC-003] admin mode's row about staff invites", () => {
   it("says none of it, singular and plural", () => {
-    for (const n of [1, 2, 3]) expect(TODO.staffInvites(n)).not.toMatch(FORBIDDEN);
-    expect(TODO.staffInvites(1)).toBe("1 staff invite not answered yet");
-    expect(TODO.staffInvites(3)).toBe("3 staff invites not answered yet");
+    for (const n of [1, 2]) expect(SORT.invites(n)).not.toMatch(FORBIDDEN);
   });
 });
 

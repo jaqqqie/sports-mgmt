@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US1-AS2..AS6, FR-005, FR-009..FR-011, SC-001] a league admin: invitation, Accept, the league page as the Admin root, the member list"
 tags: [league]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US1-AS2] [FR-005] the invitation reads "The Sports app team invited you to be a league admin of <league>." with the role
 #   line; [US1-AS3] Accept makes her a league admin at once; [US1-AS4] the Admin tab asks the one-time admin updates question, and then the root is the league's page (one league, no org: that page is the root, FR-009); [US1-AS5] the page:
 #   name, "League · 4 member organizations", the Member organizations card, the League admins card ("You", "Invite pending"), the
@@ -67,7 +68,7 @@ tags: [league]
 - assertVisible: ".*Hill Country Youth Football and Cheer.*"
 - assertVisible: ".*League · 4 member organizations.*"
 - assertNotVisible:
-    id: admin-orgs-title
+    id: admin-season
 - assertNotVisible: ".*League seasons.*"
 - assertVisible: ".*Member organizations.*"
 - assertVisible: ".*Boerne Youth Chargers.*"

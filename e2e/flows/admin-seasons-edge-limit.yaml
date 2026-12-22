@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[FR-009] at 30 divisions Add a division explains the limit instead"
 tags: [seasons]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: edge case "Many divisions": a season has at most 30 divisions; beyond that the season page explains the limit instead of
 #   offering Add a division.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
@@ -17,7 +18,7 @@ tags: [seasons]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

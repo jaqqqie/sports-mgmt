@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US3-1..3] an admin edits a season and a division and removes a division"
 tags: [seasons]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US3-1..3] Edit season changes the name and end date and the season page shows them; a division's range is changed (row -> division page -> Edit division) and
 #   listed; Remove division (on the division page since 005) asks "Remove 6th from Fall 2027 Tackle?" and the division leaves the list; the Activity card has an entry
 #   for each change.
@@ -18,7 +19,7 @@ tags: [seasons]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

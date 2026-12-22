@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US1-7] seasons show Current, Upcoming or Ended, current first and newest start first; two can be current"
 tags: [seasons]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US1-7] and the edge case "two seasons at once": the card lists current seasons first, then upcoming, then ended, newest
 #   start first within each group, and each status is text.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
@@ -18,7 +19,7 @@ tags: [seasons]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

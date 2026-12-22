@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US4-1..4] the org page's Staff row, the Staff page by role and by team, the teams without a coach, a person row and a pending invite row"
 tags: [staff]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US4-1] the org page row reads "Staff · 5 coaches, 3 teams without a coach" (the 5 counts Ashley's pending invite) and opens the Staff page; [US4-2] the Staff page shows the season choice, By role / By team and Invite staff;
 #   By role lists the Coaches section (each person once with positions and teams, "also an admin" for Marcus, Ashley "invite pending") and the "Teams without a coach" card (K–2nd Navy, K–2nd Gold, 5th Gold; not 3rd–4th White,
 #   which has a pending invite); [US4-3] By team lists each team with its coaches or "No coach" and Add a coach; [US4-4] a person row opens their staff page; a pending invite row opens the invite sheet with the team and position line.
@@ -18,7 +19,7 @@ tags: [staff]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

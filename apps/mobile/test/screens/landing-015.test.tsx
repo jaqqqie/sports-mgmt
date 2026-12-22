@@ -21,11 +21,11 @@ import TabsLayout from "@/app/(tabs)/_layout";
 import AdminDetail from "@/app/(tabs)/admin/[orgId]/admins/[membershipId]";
 import OrgPage from "@/app/(tabs)/admin/[orgId]/index";
 import LeaguePageRoute from "@/app/(tabs)/admin/league/[leagueId]/index";
-import CoachSchedule from "@/app/(tabs)/admin/teams/[teamId]/schedule";
 import HomeSchedule from "@/app/(tabs)/home/kids/[childId]/teams/[teamId]/schedule";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
 import KidsSchedule from "@/app/(tabs)/kids/[childId]/teams/[teamId]/schedule";
 import ScheduleSchedule from "@/app/(tabs)/schedule/kids/[childId]/teams/[teamId]/schedule";
+import CoachSchedule from "@/app/(tabs)/teams/[teamId]/schedule";
 import AcceptAdminInvite from "@/app/admin-invite/accept";
 import Index from "@/app/index";
 import AcceptInvite from "@/app/invite/accept";
@@ -54,6 +54,7 @@ jest.mock("expo-router", () => ({
 const HOME = "/(tabs)/home";
 const FAMILY = "/(tabs)/kids";
 const MANAGE = "/(tabs)/admin";
+const TEAMS = "/(tabs)/teams";
 const dismissTos = (r: {
   router: { calls: ReadonlyArray<{ method: string; href: string | null }> };
 }) => r.router.calls.filter((c) => c.method === "dismissTo").map((c) => c.href);
@@ -108,7 +109,7 @@ describe("[FR-002 R2] a guardian invite accepted or closed goes to Family", () =
   });
 });
 
-describe("[FR-002 R3] an admin invite accepted or closed goes to Manage if it shows, else Home", () => {
+describe("[FR-002 R3] an admin invite accepted or closed goes to admin mode or Teams if they have one, else Home", () => {
   const invite = {
     state: "valid",
     inviteId: AID.invite1,
@@ -142,13 +143,13 @@ describe("[FR-002 R3] an admin invite accepted or closed goes to Manage if it sh
     expect(r.router.lastHref()).toBe(HOME);
   });
 
-  it("a coach (Manage shows): Decline goes to Manage", async () => {
+  it("a coach: Decline goes to Teams", async () => {
     const r = await open(coachMe015(aliceMe));
     await press(r, "admin-decline-button");
-    expect(r.router.lastHref()).toBe(MANAGE);
+    expect(r.router.lastHref()).toBe(TEAMS);
   });
 
-  it("an admin already (Manage shows): Decline goes to Manage", async () => {
+  it("an admin already: Decline goes to admin mode", async () => {
     const r = await open(adminMe(1));
     await press(r, "admin-decline-button");
     expect(r.router.lastHref()).toBe(MANAGE);
@@ -232,7 +233,7 @@ describe("[FR-002 R6] lost access to a child's team, from an event page: the roo
   });
 });
 
-describe("[FR-002 R7] a coach loses a team: the Manage root (My teams)", () => {
+describe("[FR-002 R7] a coach loses a team: the Teams root (My teams)", () => {
   it("a 404 on the team's schedule", async () => {
     const api = coachApi015(coachMe015(aliceMe));
     const r = await renderApp(<CoachSchedule />, { api, params: { teamId: ID.navy } });
@@ -241,14 +242,14 @@ describe("[FR-002 R7] a coach loses a team: the Manage root (My teams)", () => {
     await r.queryClient.refetchQueries();
     await r.settle();
     expect(r.announcements).toContain("You're no longer a coach of 3rd–4th Navy.");
-    expect(dismissTos(r)).toEqual([MANAGE]);
+    expect(dismissTos(r)).toEqual([TEAMS]);
   });
 });
 
-describe("[FR-002 R8] a coach loses their last team while on Manage: Home", () => {
-  it("Manage goes, the app lands on Home", async () => {
+describe("[FR-002 R8] a coach loses their last team while on Teams: Home", () => {
+  it("Teams goes, the app lands on Home", async () => {
     captured.length = 0;
-    (globalThis as { __segments?: string[] }).__segments = ["(tabs)", "admin"];
+    (globalThis as { __segments?: string[] }).__segments = ["(tabs)", "teams"];
     const api = newApi({ me: coachMe015(aliceMe) });
     const r = await renderApp(<TabsLayout />, { api });
     api.seed({ me: aliceMe });

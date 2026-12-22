@@ -212,17 +212,17 @@ export const RULES: Rule[] = [
   // (the `${ADMIN}/**/teams/*` rules below would otherwise claim the coach pages, and `home/**` the notices and chat ones).
   ...rules(
     area("schedules"),
-    "coach schedule pages under the Manage stack, and the guardian event routes opened from Home or Schedule",
-    `${T}/admin/teams/*/{schedule,add-practice}.tsx`,
-    `${T}/admin/teams/*/events/**`,
+    "coach schedule pages under the Teams tab, and the guardian event routes opened from Home or Schedule",
+    `${T}/teams/*/{schedule,add-practice}.tsx`,
+    `${T}/teams/*/events/**`,
     `${T}/{home,schedule}/kids/**`,
   ),
   ...rules(
     area("chat"),
-    "a coach's team chat room, opened from the Manage root (020); before the coach rule below, which claims the rest of admin/teams",
-    `${T}/admin/teams/*/chat.tsx`,
+    "a coach's team chat room, opened from My teams (020); before the coach rule below, which claims the rest of the tab",
+    `${T}/teams/*/chat.tsx`,
   ),
-  ...rules(area("coach"), "the coach's team pages under the Manage stack", `${T}/admin/teams/**`),
+  ...rules(area("coach"), "the coach's team pages (the Teams tab)", `${T}/teams/**`),
   ...rules(
     area("chat"),
     "chat pages opened from Home, and from a child page's Team chat (018)",
@@ -356,10 +356,16 @@ export const RULES: Rule[] = [
     "packages/domain/src/season.ts",
     `${MIG}/*_{24,25,26,27,28,29}_*.sql`,
   ),
-  // manage (020): the Manage root, its search, To do and My teams cards
+  // admin mode (038): its bar, season choice, Season screen and first pages. They show seasons, registrations, staff and fees.
+  ...rules(
+    area("admin", "seasons", "registration", "staff"),
+    "admin mode (038): the bar, the season choice, the Season screen and the tabs' first pages",
+    `${M}/features/adminMode/**`,
+  ),
+  // manage (020): the search and links shared by admin mode and My teams
   ...rules(
     area("coach", "admin"),
-    "the Manage root (020): My teams for coaches, search, To do and the org section for admins",
+    "search and links shared by admin mode and My teams (020, 038)",
     `${M}/features/manage/**`,
   ),
   // coach (the coach's teams tab)

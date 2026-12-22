@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: '[US2-1] an admin invites a co-admin: share sheet opens, the admin list shows "Invited, pending"'
 tags: [admin]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US2-1] create a co-admin invite (name and the email it is meant for) -> the share sheet opens (dismissed, as
 #   001: opening it is a manual check; the in-app Copy link is the checked path) and the org page shows "Invited,
 #   pending".
@@ -12,7 +13,7 @@ tags: [admin]
     env:
       LINK: ${SESSION_LINK}
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

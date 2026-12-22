@@ -1,12 +1,11 @@
 /**
- * T012 [US3] My teams (020: the My teams part of the Manage root, `MyTeamsSection` in `@/features/manage`, rendered here through the root
- * `@/app/(tabs)/admin/index`; the cards' quick actions are manage-root.test.tsx's).
+ * T012 [US3] My teams (038: the Teams tab, `@/app/(tabs)/teams/index`).
  * US3-1 (grouped by org, the org name shown only when there are several; then by season with its status "Upcoming" /
  * "In season"; each team row shows the team, the coach's position and the other coaches "Head coach · with Kendra
  * Price"), US3-2 (an admin who coaches sees only the teams they coach: the page reads only the caller's teams), US3-3
  * (a row opens the coach team page), US3-4 (the empty state "You're not on a team right now. An admin of Boerne Youth
  * Chargers can add you to one."; the "You stepped down from 3rd–4th Navy." notice), SC-003, FR-009, navigation contract
- * (020: focus the root's "Manage" heading; focus returns to the team row that was opened, or to the notice when showing),
+ * (focus the heading; focus returns to the team row that was opened, or to the notice when showing),
  * FR-023, SC-008.
  * Ids (plan Appendix A): my-teams-heading (focus), my-teams-org-heading, my-teams-season-heading (text "<season> ·
  * <status>"), my-teams-row (text "<team>, <caption>"), my-teams-empty, my-teams-notice.
@@ -18,12 +17,20 @@
 import { describe, expect, it } from "@jest/globals";
 import type { MeResponse, MyTeamsResponse } from "@sm/contracts";
 import { act, userEvent } from "@testing-library/react-native";
-import Manage from "@/app/(tabs)/admin/index";
+import MyTeams from "@/app/(tabs)/teams/index";
 import { postTeamsNotice } from "@/features/coach/teamsNotice";
 import type { RenderedApp } from "../_helpers";
-import { allText, itIsAccessibleLargest, newApi, textOf } from "../_support";
+import { allText, itIsAccessibleLargest, newApi, press, textOf } from "../_support";
+import { chatOn, roomRow } from "../fake-api/chat";
 import { aliceMe } from "../fixtures";
 import { renderApp } from "../render";
+import {
+  COACH_DETAIL015,
+  COACH_TEAMS015,
+  coachMe015,
+  expectTapTargets,
+  ID,
+} from "../schedules-support";
 
 const ORG_A = "0a000000-0000-4000-8000-000000000001";
 const ORG_B = "0a000000-0000-4000-8000-000000000002";
@@ -130,16 +137,15 @@ const world = (teams: MyTeamsResponse, count = 2) => ({
   coach: { teams, details: {} },
 });
 const open = (teams: MyTeamsResponse = ONE_ORG, extra: Record<string, unknown> = {}) =>
-  renderApp(<Manage />, { api: newApi(world(teams)), ...extra });
+  renderApp(<MyTeams />, { api: newApi(world(teams)), ...extra });
 const texts = (r: RenderedApp, id: string) =>
   r.view.queryAllByTestId(id).map((n) => textOf(n).trim());
 
 describe("[US3-1] the Teams root", () => {
-  it("[FR-023] [020] focuses the root's 'Manage' heading; 'My teams' heads its part", async () => {
+  it("[FR-023] [020] focuses the page's heading", async () => {
     const r = await open();
-    expect(r.focus.testID()).toBe("manage-title");
-    expect(textOf(r.byTestId("my-teams-heading"))).toBe("My teams");
-    expect(r.focus.history()).toEqual(["manage-title"]);
+    expect(r.focus.testID()).toBe("my-teams-heading");
+    expect(r.focus.history()).toEqual(["my-teams-heading"]);
   });
 
   it("[US3-1] with one org there is no org heading; the season shows its status; rows show position and co-coaches", async () => {
@@ -181,7 +187,7 @@ describe("[US3-1] the Teams root", () => {
     const row = r.view.getAllByTestId("my-teams-row").find((n) => /3rd–4th Navy/.test(textOf(n)));
     if (!row) throw new Error("no row");
     await userEvent.press(row);
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/teams/${TEAM(1)}`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/teams/${TEAM(1)}`);
   });
 });
 
@@ -241,8 +247,36 @@ describe("[nav] return focus and refresh", () => {
   it("a failed load shows 001's banner instead of an empty list", async () => {
     const api = newApi(world(ONE_ORG));
     api.setOffline(true);
-    const r = await renderApp(<Manage />, { api });
+    const r = await renderApp(<MyTeams />, { api });
     expect(r.queryByTestId("banner")).not.toBeNull();
+  });
+});
+
+describe("[020 US1 AS-2] a card's quick actions", () => {
+  const coach = () =>
+    newApi({
+      me: coachMe015(aliceMe),
+      coach: { teams: COACH_TEAMS015, details: { [ID.navy]: COACH_DETAIL015 } },
+    });
+  it("Roster opens the team page at its Roster card, Schedule the coach schedule; Back focuses each", async () => {
+    const r = await renderApp(<MyTeams />, { api: coach() });
+    expectTapTargets(r, "my-teams-row", `manage-team-roster-${ID.navy}`);
+    await press(r, `manage-team-roster-${ID.navy}`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/teams/${ID.navy}?section=roster`);
+    await r.nav.refocus();
+    expect(r.focus.testID()).toBe(`manage-team-roster-${ID.navy}`);
+    await press(r, `manage-team-schedule-${ID.navy}`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/teams/${ID.navy}/schedule`);
+    await r.nav.refocus();
+    expect(r.focus.testID()).toBe(`manage-team-schedule-${ID.navy}`);
+    expect(r.queryByTestId(`manage-team-chat-${ID.navy}`)).toBeNull();
+  });
+  it("Chat only when the coach is in the team's room; nothing of admin mode is asked for", async () => {
+    const api = chatOn(coach(), { list: { active: [roomRow({ teamId: ID.navy })], archived: [] } });
+    const r = await renderApp(<MyTeams />, { api });
+    await press(r, `manage-team-chat-${ID.navy}`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/teams/${ID.navy}/chat`);
+    expect(api.callsTo("GET", /^\/v1\/admin\//)).toEqual([]);
   });
 });
 

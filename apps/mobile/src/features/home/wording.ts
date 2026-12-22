@@ -20,6 +20,8 @@ export const HOME = {
   nothingElse: "Nothing else this week",
   everyone: "Everyone",
   fullSchedule: "Full schedule",
+  admin: "Admin",
+  adminMode: "Admin mode",
   account: "Account",
   activity: "Activity",
   scheduleHeading: "Schedule",

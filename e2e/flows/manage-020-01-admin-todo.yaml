@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[020 US1-AS2, AS3, FR-004, FR-006] an admin's Manage root shows a To do row for sign-ups with no team and opens the Registrations page; the org section's Staff row opens Staff; Back returns to Manage"
 tags: [admin, registration, staff]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US1-AS2, FR-004] the root of an admin of one org is Manage (not the org page): the heading, "To do · N" and the row "Fall 2027: 3 sign-ups with no team" (Lily Tran and Zoe Martinez have no team; Mia Castillo has no division,
 #   the same 3 as Registrations' "3 have no team"); the row opens that season's Registrations page and Back returns to Manage; [US1-AS3, FR-006] the org card's Staff row opens the Staff page and Back returns to Manage.
 #   The org page itself (Seasons & teams) is reached through `_lib/open-org-page.yaml`, which the `_lib/admin-prompt.yaml` sub-flow ends with, so this flow goes Back from it first.
@@ -17,7 +18,7 @@ tags: [admin, registration, staff]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 # Hal administers one org: the setup sub-flow opened its page; Back is the Manage root
@@ -28,25 +29,25 @@ tags: [admin, registration, staff]
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
-      id: manage-title
+      id: admin-season-heading
     timeout: 15000
 - assertVisible:
-    id: manage-root-one
+    id: admin-season
 - assertVisible:
-    id: manage-todo
+    id: admin-sort
 - assertVisible:
-    id: manage-todo-heading
+    id: admin-sort-heading
     text: "To do · 1"
 # the sign-ups row, then the Registrations page, then Back
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: "manage-todo-signups-.*"
+      id: admin-sort-children
 - assertVisible:
-    id: "manage-todo-signups-.*"
+    id: admin-sort-children
     text: ".*Fall 2027: 3 sign-ups with no team.*"
 - tapOn:
-    id: "manage-todo-signups-.*"
+    id: admin-sort-children
 - extendedWaitUntil:
     visible:
       id: registrations-season-heading
@@ -54,15 +55,15 @@ tags: [admin, registration, staff]
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
-      id: manage-title
+      id: admin-season-heading
     timeout: 15000
 # the org card's Staff row, then the Staff page, then Back
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: "manage-org-staff-.*"
+      id: tab-admin-people
 - tapOn:
-    id: "manage-org-staff-.*"
+    id: tab-admin-people
 - extendedWaitUntil:
     visible:
       id: staff-heading
@@ -70,5 +71,5 @@ tags: [admin, registration, staff]
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
-      id: manage-title
+      id: admin-season-heading
     timeout: 15000

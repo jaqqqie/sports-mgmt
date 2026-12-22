@@ -51,7 +51,7 @@ export function useNoticeRoutes() {
         markOpenedFromActivity(target.teamId);
         router.push(
           {
-            pathname: "/(tabs)/admin/teams/[teamId]/events/[eventId]",
+            pathname: "/(tabs)/teams/[teamId]/events/[eventId]",
             params: { teamId: target.teamId, eventId: target.eventId },
           },
           { withAnchor: true },
@@ -60,7 +60,7 @@ export function useNoticeRoutes() {
         markOpenedFromActivity(target.teamId);
         router.push(
           {
-            pathname: "/(tabs)/admin/teams/[teamId]/schedule",
+            pathname: "/(tabs)/teams/[teamId]/schedule",
             params: { teamId: target.teamId },
           },
           { withAnchor: true },

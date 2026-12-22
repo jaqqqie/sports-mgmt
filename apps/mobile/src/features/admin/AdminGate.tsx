@@ -57,7 +57,7 @@ export function AdminGate({
         ? "prompt"
         : "open";
 
-  // A screen that is not in front (the Manage root under a pushed admin page) asks nothing: the notifications ask belongs to
+  // A screen that is not in front (a root under a pushed admin page) asks nothing: the notifications ask belongs to
   // the page the adult is on. A gate that has opened keeps its children, as it did.
   if (!focused && state !== "open") return null;
 

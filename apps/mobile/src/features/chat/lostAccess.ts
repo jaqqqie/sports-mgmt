@@ -7,7 +7,7 @@ import { CHAT } from "./wording";
 
 /**
  * Which stack a room is shown in: the Chat tab, the admin team page's, Activity (opened from a report), Home, Family (018: the child
- * page's Team chat), or Manage (020: a team card's Chat on the Manage root).
+ * page's Team chat), or the coach's Teams tab (`manage`: a team card's Chat on My teams, 020).
  */
 export type RoomContext = "chat" | "admin" | "activity" | "home" | "schedule" | "family" | "manage";
 
@@ -40,7 +40,7 @@ export const useChatNotice = (): string | null =>
  *  - Home (a room opened from Home's Chat section): the Home root;
  *  - Schedule (a room opened from a parent's event sheet over the Schedule tab, 030): the Schedule root, so the room and the sheet go;
  *  - Family (a room opened from a child page's Team chat, 018): the Family list, with the sentence on it;
- *  - Manage (a room opened from a team card's Chat, 020): the Manage root, with the sentence as its notice;
+ *  - `manage` (a room opened from a team card's Chat, 020): the Teams root, with the sentence as its notice;
  *  - Admin: back to the admin team page, which reads its own state.
  */
 export function lostRoom(context: RoomContext): void {
@@ -57,7 +57,7 @@ export function lostRoom(context: RoomContext): void {
     router.dismissTo("/(tabs)/kids");
   } else if (context === "manage") {
     postTeamsNotice(CHAT.lost);
-    router.dismissTo("/(tabs)/admin");
+    router.dismissTo("/(tabs)/teams");
   } else if (context === "activity") {
     router.dismissTo("/(tabs)/home/activity");
   } else {

@@ -43,6 +43,11 @@ export const ICONS = {
     { kind: "circle", cx: 17, cy: 10, r: 2.5 },
     path("M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 20c0-2.2 1-4 3-4s3 1.8 3 4"),
   ],
+  // A shield (admin mode), a list with ticks (the season's overview), a shirt (a team) and an arrow down (a chooser).
+  admin: [path("M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z")],
+  season: [path("M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9")],
+  team: [path("M8 4L3 7l2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z")],
+  down: [path("M6 9l6 6 6-6")],
   manage: [
     { kind: "rect", x: 5, y: 4, width: 14, height: 17, rx: 2 },
     path("M9 4h6v3H9zM9 12h6M9 16h4"),

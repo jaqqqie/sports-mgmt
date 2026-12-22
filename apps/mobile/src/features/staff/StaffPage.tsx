@@ -7,11 +7,20 @@ import type {
   Team,
 } from "@sm/contracts";
 import { compareDivisions } from "@sm/domain";
+import { useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
-import { type ComponentRef, type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type ComponentRef,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { View } from "react-native";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
+import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { InviteRowActions } from "@/features/admin/InviteRowActions";
 import { LoadError } from "@/features/common/errors";
@@ -60,11 +69,22 @@ const noneYet = (plural: string): string => `No ${lower(plural)} yet`;
  * and Add. A person row opens their page; an invite row opens 002's invite sheet.
  * On return, focus goes to the row or button that opened the view above, else the notice, else the heading.
  */
-export function StaffPage({ orgId }: { orgId: string }) {
+export function StaffPage({
+  orgId,
+  tab,
+  initialView = "role",
+}: {
+  orgId: string;
+  /** 038: as admin mode's People tab. It shows the tab's own top row, and the season chosen there instead of its own choice. */
+  tab?: { top: ReactNode; seasonId: string | undefined };
+  initialView?: Mode;
+}) {
   const router = useRouter();
-  const [chosen, setChosen] = useState<string | undefined>(undefined);
+  const queryClient = useQueryClient();
+  const [ownChoice, setChosen] = useState<string | undefined>(undefined);
+  const chosen = tab ? tab.seasonId : ownChoice;
   const [choosing, setChoosing] = useState(false);
-  const [view, setView] = useState<Mode>("role");
+  const [view, setView] = useState<Mode>(initialView);
   const [sheetInviteId, setSheetInviteId] = useState<string | null>(null);
   const query = useStaffPage(orgId, chosen);
   const { query: rolesQuery, roles, roleOf } = useRoles();
@@ -80,8 +100,11 @@ export function StaffPage({ orgId }: { orgId: string }) {
 
   // 410: the chosen season is gone or archived; ask for the default again.
   useEffect(() => {
-    if (chosen !== undefined && isApiError(query.error, "gone")) setChosen(undefined);
-  }, [query.error, chosen]);
+    if (chosen === undefined || !isApiError(query.error, "gone")) return;
+    setChosen(undefined);
+    // Admin mode's choice falls back once the club's season list is read again.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.org(orgId), exact: true });
+  }, [query.error, chosen, queryClient, orgId]);
 
   const headingRef = useRef<ComponentRef<typeof Heading>>(null);
   const noticeRef = useRef<ComponentRef<typeof Text>>(null);
@@ -121,8 +144,9 @@ export function StaffPage({ orgId }: { orgId: string }) {
   const hasSeasons = page !== undefined && page.seasonId !== null;
 
   return (
-    <Screen scroll>
+    <Screen scroll headerless={tab !== undefined}>
       <Stack.Screen options={{ title: STAFF.title }} />
+      {tab?.top}
       {query.isError && !isApiError(query.error, "gone") && !page ? (
         <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
@@ -162,11 +186,13 @@ export function StaffPage({ orgId }: { orgId: string }) {
           ) : null}
           {hasSeasons && shownSeason ? (
             <>
-              <Row
-                testID="staff-season-choice"
-                title={STAFF.season(shownSeason.name)}
-                onPress={() => setChoosing((v) => !v)}
-              />
+              {tab ? null : (
+                <Row
+                  testID="staff-season-choice"
+                  title={STAFF.season(shownSeason.name)}
+                  onPress={() => setChoosing((v) => !v)}
+                />
+              )}
               {choosing ? (
                 <RadioGroup label="Season">
                   {page.seasons.map((s) => (

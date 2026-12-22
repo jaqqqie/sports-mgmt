@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-5, US2-6] an admin removes a coach from staff from their staff page; the coach, signed in on the same phone, loses the Teams tab"
 tags: [staff]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US2-5] the staff page shows the name, "Coach", the teams of Fall 2027 with head or assistant and Remove from staff; [US2-6] the confirmation reads "Remove Ray Dawson from staff?" / "Ray Dawson comes off
 #   3rd–4th Gold and 5th Navy."; confirming returns to the Staff page ("Removed Ray Dawson from staff.") and one Activity line says "removed Ray Dawson from staff (was coach of 3rd–4th Gold and 5th Navy)"; Ray, signed in
 #   on this phone before and after, has the Teams tab with two teams first and no Teams tab after. Independent test US2 steps 3 and the closing check.
@@ -118,5 +119,5 @@ tags: [staff]
 - assertVisible:
     id: tab-family
 - assertNotVisible:
-    id: tab-manage
+    id: home-admin
 # RUNNER: via the API: Ray holds no coach membership (/v1/me has no teams), his two teams have no coach, and he is off the Staff page.

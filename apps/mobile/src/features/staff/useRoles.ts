@@ -10,12 +10,13 @@ import { staffApi } from "./staffApi";
  * a role added later shows up with its own label and no app release. `roleOf(key)` looks one up by the key a staff row
  * carries (the key is opaque; the app never compares it to a literal).
  */
-export function useRoles() {
+export function useRoles(options: { enabled?: boolean } = {}) {
   const query = useQuery({
     queryKey: queryKeys.roles,
     queryFn: staffApi.roles,
     retry: retryTransient,
     staleTime: 5 * 60 * 1000,
+    enabled: options.enabled ?? true,
   });
   const roles = useMemo((): readonly RoleDefinition[] => query.data?.roles ?? [], [query.data]);
   const byKey = useMemo(() => new Map(roles.map((r) => [r.key, r] as const)), [roles]);

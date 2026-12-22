@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[nav] the wizard: step 2 Back keeps entries, Cancel asks before discarding, the Admin tab leaves without asking"
 tags: [seasons, navigation]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: navigation contract: step 2's Back returns to step 1 with the entries kept; Cancel on step 1 with something typed asks "Discard
 #   this season?" (Keep editing stays, Discard returns to the org page at the Seasons card, nothing saved); tapping the Admin tab
 #   with an unsaved form leaves without the dialog and lands on the Admin root.
@@ -18,7 +19,7 @@ tags: [seasons, navigation]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
@@ -114,7 +115,7 @@ tags: [seasons, navigation]
 - runFlow:
     file: _lib/dismiss-keyboard.yaml
 - tapOn:
-    id: tab-manage
+    id: tab-admin-season
 - runFlow:
     file: _lib/open-org-page.yaml
 - extendedWaitUntil:

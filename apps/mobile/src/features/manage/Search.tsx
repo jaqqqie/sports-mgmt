@@ -13,17 +13,14 @@ const useStyles = makeStyles((t) => ({
 }));
 
 /**
- * The search field (020 US1 AS-6): "Search players, teams and families", with Clear once something is typed. `onFirstFocus` lets the
- * root read registrations only when search is first used (D4).
+ * The search field (020 US1 AS-6): "Search players, teams and families", with Clear once something is typed.
  */
 export function SearchField({
   value,
   onChange,
-  onFirstFocus,
 }: {
   value: string;
   onChange: (text: string) => void;
-  onFirstFocus: () => void;
 }) {
   const styles = useStyles();
   return (
@@ -32,7 +29,6 @@ export function SearchField({
         label={SEARCH.label}
         value={value}
         onChangeText={onChange}
-        onFocus={onFirstFocus}
         autoCorrect={false}
         autoCapitalize="none"
         returnKeyType="search"
@@ -87,7 +83,7 @@ function Group({
 }
 
 /**
- * Search results in place of the root's other parts: Players, Families, Teams (each at most 20), "No matches" when none. The counts
+ * Search results in place of the page's list: Players, Families, Teams (each at most 20), "No matches" when none. The counts
  * are said when they change ("3 players, 1 family, 2 teams"), so a screen reader user typing in the field hears what they found.
  */
 export function SearchResultsView({

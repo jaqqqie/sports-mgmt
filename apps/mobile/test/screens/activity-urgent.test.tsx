@@ -4,7 +4,7 @@
  * page only) and `items` without them; the pinned rows come first under NO extra heading; an urgent row shows the visible label `Urgent`, and its accessibility label
  * reads `Urgent. Unread. <sentence>, <time>`; a guardian's schedule notice has the subtitle `<Leo> · <time>` (`Leo and Mia · <time>` for two children); opening an urgent
  * notice reads it, and on the next load the row sits in its place by time, still marked `Urgent`. Tapping a row opens the target's route (contracts "Routes"),
- * after `markOpenedFromActivity(teamId)` so Back returns to Activity: team_event -> `/(tabs)/admin/teams/<team>/events/<event>`, team_schedule -> `/(tabs)/admin/teams/<team>/schedule`,
+ * after `markOpenedFromActivity(teamId)` so Back returns to Activity: team_event -> `/(tabs)/teams/<team>/events/<event>`, team_schedule -> `/(tabs)/teams/<team>/schedule`,
  * child_event -> `/(tabs)/kids/<child>/teams/<team>/events/<event>`, child_schedule -> `/(tabs)/kids/<child>/teams/<team>/schedule`.
  * Data: the base fake's notices through `pinnedNotices` (`fake-api/schedules.ts`: the first-page rule of the real API), items cast `as never` for the fields the contracts add.
  * Ids: `e2e/flows/TESTIDS.md` "011 Schedules test ids" (activity-pinned, notice-row-<id>, notice-urgent-<id>, notice-subtitle-<id>).
@@ -226,13 +226,13 @@ describe("[US3-AS9, US4-AS5, US5-AS4, US5-AS5] the four targets", () => {
     [
       "team_event",
       { type: "team_event", teamId: TEAM, eventId: EV(1) },
-      `/(tabs)/admin/teams/${TEAM}/events/${EV(1)}`,
+      `/(tabs)/teams/${TEAM}/events/${EV(1)}`,
       "staff_schedule_event_changed",
     ],
     [
       "team_schedule",
       { type: "team_schedule", teamId: TEAM },
-      `/(tabs)/admin/teams/${TEAM}/schedule`,
+      `/(tabs)/teams/${TEAM}/schedule`,
       "staff_schedule_event_added",
     ],
     [

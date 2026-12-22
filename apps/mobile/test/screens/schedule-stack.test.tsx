@@ -10,14 +10,14 @@
  *  4. Team page -> event -> Delete confirm -> [..., team T]; focus: the Schedule heading; "Deleted." announced.
  *  5. Season page -> season schedule -> event -> Back -> Back -> [..., season S]; focus: See schedule; the filters survive the first Back.
  *  6. Season schedule -> event -> Admin tab re-press -> ['/admin'].
- *  7. Coach: (tabs)/admin/teams/T -> Add practice -> Save -> [teams, team T]; focus: the Schedule heading.
+ *  7. Coach: (tabs)/teams/T -> Add practice -> Save -> [teams, team T]; focus: the Schedule heading.
  *  8. Coach: event page, query 404 (assignment ended) -> "You're no longer a coach of 3rd–4th Navy."; the stack becomes ['/teams'].
  *  9. Guardian: child page -> See schedule -> event -> Back -> Back -> [kids, child C]; focus See schedule.
  * 10. Guardian: schedule query 404 (child taken off the team) -> "Leo is no longer on 3rd–4th Navy."; the stack becomes ['/kids'].
  * 11. Activity -> urgent child_event notice -> the event page; Back -> Activity (useOriginBack).
  * 12. Activity -> team_schedule notice -> the coach team schedule; Teams tab re-press -> ['/teams'].
  * 13. Cancel sheet: Keep it -> focus Cancel event; confirm -> the stack is unchanged, focus the title.
- * 14. The route move: `(tabs)/admin/teams/T` is `[teamId]/index`; 006's `my_team` notice still opens it.
+ * 14. The route move: `(tabs)/teams/T` is `[teamId]/index`; 006's `my_team` notice still opens it.
  * 15. Add event -> Admin tab re-press -> ['/admin']; nothing is saved.
  * Plus: the layouts declare the add and edit routes `fullScreenModal` (the real files are read, not a copy).
  * Cross-screen one-shots ("Saved.", "Deleted.") are read from the announcements of every screen rendered in the test, because each `renderApp` has its own query cache and the
@@ -34,15 +34,15 @@ import AdminEvent from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/
 import AdminTeamPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/index";
 import SeasonPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/index";
 import SeasonScheduleScreen from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/schedule";
-import CoachAddPractice from "@/app/(tabs)/admin/teams/[teamId]/add-practice";
-import CoachEvent from "@/app/(tabs)/admin/teams/[teamId]/events/[eventId]/index";
-import CoachTeamPage from "@/app/(tabs)/admin/teams/[teamId]/index";
-import CoachSchedule from "@/app/(tabs)/admin/teams/[teamId]/schedule";
 import NoticeDetail from "@/app/(tabs)/home/activity/[noticeId]";
 import Activity from "@/app/(tabs)/home/activity/index";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
 import GuardianEvent from "@/app/(tabs)/kids/[childId]/teams/[teamId]/events/[eventId]";
 import GuardianSchedule from "@/app/(tabs)/kids/[childId]/teams/[teamId]/schedule";
+import CoachAddPractice from "@/app/(tabs)/teams/[teamId]/add-practice";
+import CoachEvent from "@/app/(tabs)/teams/[teamId]/events/[eventId]/index";
+import CoachTeamPage from "@/app/(tabs)/teams/[teamId]/index";
+import CoachSchedule from "@/app/(tabs)/teams/[teamId]/schedule";
 import { consumeOrigin } from "@/features/notices/origin";
 import { newApi, press } from "../_support";
 import { REG, registrationApi } from "../fake-api/registrations";
@@ -61,8 +61,8 @@ const DIVISION = `${SEASON}/divisions/${ID.division}`;
 const TEAM = `${DIVISION}/teams/${TID(1)}`;
 const ADMIN_STACK = [ROOT, ORG, SEASON, DIVISION, TEAM];
 const EVENT = (n: number) => `${TEAM}/events/${EV(n)}`;
-const TEAMS = "/(tabs)/admin";
-const COACH_TEAM = `${TEAMS}/teams/${ID.navy}`;
+const TEAMS = "/(tabs)/teams";
+const COACH_TEAM = `${TEAMS}/${ID.navy}`;
 const KIDS = "/(tabs)/kids";
 const KID = `${KIDS}/${FID.c1}`;
 const BACK = { method: "back", href: null } as const;
@@ -601,7 +601,7 @@ describe("[stack 13] the cancel sheet is not a route", () => {
 });
 
 describe("[stack 14] the Teams route moved to [teamId]/index", () => {
-  it("006's my_team notice still opens /(tabs)/admin/teams/<id>, and that route is the coach team page", async () => {
+  it("006's my_team notice still opens /(tabs)/teams/<id>, and that route is the coach team page", async () => {
     const detail = await renderApp(<NoticeDetail />, {
       api: newApi({
         me: coachMe,
@@ -680,17 +680,12 @@ describe("[plan Flows] the layouts declare the full-screen routes", () => {
     expect(declared(src, /add-players"/)).toContain('presentation: "fullScreenModal"');
   });
 
-  it("015: the coach routes are in admin/_layout.tsx as teams/[teamId]/…: index named, add-practice and the event edit fullScreenModal; TeamsGate is picked for teams/** by the page gate", () => {
-    const src = read("admin/_layout.tsx");
-    expect(declared(src, /name="teams\/\[teamId\]\/index"/)).toBeDefined();
-    for (const name of [
-      /teams\/\[teamId\]\/add-practice"/,
-      /teams\/\[teamId\]\/events\/\[eventId\]\/edit"/,
-    ]) {
+  it("038: the coach routes are in teams/_layout.tsx: add-practice and the event edit are fullScreenModal", () => {
+    const src = read("teams/_layout.tsx");
+    for (const name of [/\[teamId\]\/add-practice"/, /\[teamId\]\/events\/\[eventId\]\/edit"/]) {
       const s = declared(src, name);
       expect(s).toBeDefined();
       expect(s).toContain('presentation: "fullScreenModal"');
     }
-    expect(src).toMatch(/startsWith\("teams\/"\)\) return <TeamsGate>/);
   });
 });

@@ -48,7 +48,7 @@ export function nextLine(e: NextEvent, compact: boolean): string {
   return [...(e.cancelled ? [NEXT.cancelled] : []), when, kindWord(e), e.location].join(" · ");
 }
 
-/** The stack a parent's event sheet opens in, for a room in each place; null where that stack has none (Manage): then it opens in Home. */
+/** The stack a parent's event sheet opens in, for a room in each place; null where that stack has none (Teams, admin): then it opens in Home. */
 const SHEET_STACK: Record<RoomContext, GuardianStack | null> = {
   chat: "chat",
   home: "home",
@@ -61,17 +61,16 @@ const SHEET_STACK: Record<RoomContext, GuardianStack | null> = {
 
 /**
  * Where the strip and a message's event card lead (035 A5, 036 A5): a parent's event sheet over the room, in the room's own stack; a coach's event page, which lives in
- * Manage. `otherTab`: the page is not on top of this room, so it does not say it is.
+ * the Teams tab (038: so a room in the admin stack leads to another tab too). `otherTab`: the page is not on top of this room, so it does not say it is.
  */
 export function nextTarget(
   e: Pick<NextEvent, "id" | "childId">,
   teamId: string,
   context: RoomContext,
 ): { href: Where; otherTab: boolean } {
-  const inManage = context === "manage" || context === "admin";
   if (e.childId === null) {
     const href = where.event({ kind: "teams", teamId }, e.id);
-    return inManage
+    return context === "manage"
       ? { href: overRoomHref(href), otherTab: false }
       : { href: fromRoomHref(href), otherTab: true };
   }

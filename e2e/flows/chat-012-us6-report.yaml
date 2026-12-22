@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US6-AS1..AS6] a guardian reports an edited post with a note; an admin reads the report from Activity, removes the post and closes the report"
 tags: [chat, notices]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US6-AS1] a long-press on another's post has Report, which opens "Report this message to Boerne Youth Chargers' admins?" with a note field; [US6-AS2] sending closes the sheet and the post stays as it was (the sentence "Reported." is
 #   announced); [US6-AS3] Hal's Activity has the notice (checked via the API: the sender and the reporter get none); [US6-AS4, AS6] the report page shows the team, the reporter and note, the post, its earlier text and, once removed,
 #   its removed text; Remove message, then Close report ("Closed by Hal Admin"); Back returns to Activity; [US6-AS5] one audit entry for each. The admin updates prompt is answered on the phone before Activity.
@@ -59,7 +60,7 @@ tags: [chat, notices]
     env:
       LINK: ${SESSION_LINK}
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - tapOn:

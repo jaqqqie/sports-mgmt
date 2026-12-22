@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-AS1..AS3, FR-009, FR-016] a league admin who is also an org admin: Manage root lists the league and the org, Back returns to the Manage root"
 tags: [league]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US2-AS1] the Manage root (020) shows the title Manage, a league row (Hill Country Youth Football and Cheer, "League admin
 #   · 4 member organizations") and an Organizations section (Boerne Youth Chargers, with its league's name); [FR-009] two in total,
 #   so the sectioned list (the page is the root only when exactly one league or org is listed);
@@ -19,30 +20,30 @@ tags: [league]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 # the one-time admin updates prompt covers both roles
 - runFlow:
     file: _lib/admin-prompt.yaml
 # US2-AS1: the Manage root lists the league and the org (two in total, so no landing on one page)
 - extendedWaitUntil:
     visible:
-      id: manage-root
+      id: admin-season
     timeout: 15000
 - assertVisible:
-    id: manage-title
-- assertNotVisible:
-    id: manage-root-one
+    id: admin-season-heading
 - assertNotVisible: ".*Choose an organization\\..*"
+- tapOn:
+    id: admin-season-button
 - assertVisible:
-    id: "manage-league-.*"
+    id: "admin-league-option-.*"
     text: ".*Hill Country Youth Football and Cheer.*"
 - assertVisible: ".*League admin · 4 member organizations.*"
 - assertVisible:
-    id: "manage-org-.*"
+    id: admin-club
     text: ".*Boerne Youth Chargers.*"
 # the league row, then Back to the Manage root
 - tapOn:
-    id: "manage-league-.*"
+    id: "admin-league-option-.*"
 - extendedWaitUntil:
     visible:
       id: league-name-heading
@@ -51,17 +52,17 @@ tags: [league]
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
-      id: manage-title
+      id: admin-season-heading
     timeout: 15000
 - assertVisible:
-    id: "manage-league-.*"
+    id: "admin-league-option-.*"
 # the org's Seasons & teams row, then Back; both pages opened without a second check (US2-AS3)
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: "manage-org-seasons-.*"
+      id: admin-link-seasons
 - tapOn:
-    id: "manage-org-seasons-.*"
+    id: admin-link-seasons
 - extendedWaitUntil:
     visible:
       id: org-name-heading
@@ -70,8 +71,8 @@ tags: [league]
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
-      id: manage-title
+      id: admin-season-heading
     timeout: 15000
 - assertVisible:
-    id: "manage-org-seasons-.*"
+    id: admin-link-seasons
 # RUNNER: via the API (database): Dana is a league admin of HCYFL and an admin of the Chargers only.

@@ -111,6 +111,7 @@ export function useNavigation() {
     dispatch: (action: { type: string; payload?: unknown }) => void harness.dispatched.push(action),
     getParent: () => undefined,
     isFocused: () => harness.focused,
+    setParams: (params: Record<string, string | undefined>) => void harness.setParams.push(params),
     getState: () => ({
       routes: Array.from({ length: harness.stackRoutes }, (_, i) => ({ key: `r${i}` })),
     }),

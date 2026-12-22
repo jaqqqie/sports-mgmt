@@ -24,23 +24,23 @@ import RegistrationsPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/reg
 import SeasonSchedule from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/schedule";
 import ArchivedSeasons from "@/app/(tabs)/admin/[orgId]/seasons/archived";
 import StaffPage from "@/app/(tabs)/admin/[orgId]/staff/index";
-import Manage from "@/app/(tabs)/admin/index";
+import AdminIndex from "@/app/(tabs)/admin/index";
 import LeagueActivity from "@/app/(tabs)/admin/league/[leagueId]/activity";
 import LeaguePageRoute from "@/app/(tabs)/admin/league/[leagueId]/index";
 import LeagueMembers from "@/app/(tabs)/admin/league/[leagueId]/members";
-import AdminRoot from "@/app/(tabs)/admin/orgs";
-import CoachEvent from "@/app/(tabs)/admin/teams/[teamId]/events/[eventId]/index";
-import CoachTeamPage from "@/app/(tabs)/admin/teams/[teamId]/index";
-import CoachSchedule from "@/app/(tabs)/admin/teams/[teamId]/schedule";
 import ChatIndex from "@/app/(tabs)/chat/index";
 import ActivityTab from "@/app/(tabs)/home/activity/index";
 import ChildActivity from "@/app/(tabs)/kids/[childId]/activity";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
 import GuardianSchedule from "@/app/(tabs)/kids/[childId]/teams/[teamId]/schedule";
 import Kids from "@/app/(tabs)/kids/index";
+import CoachEvent from "@/app/(tabs)/teams/[teamId]/events/[eventId]/index";
+import CoachTeamPage from "@/app/(tabs)/teams/[teamId]/index";
+import CoachSchedule from "@/app/(tabs)/teams/[teamId]/schedule";
+import MyTeams from "@/app/(tabs)/teams/index";
 import { TeamView } from "@/features/teams/TeamView";
 import type { RenderedApp } from "../_helpers";
-import { newApi } from "../_support";
+import { newApi, settleReads } from "../_support";
 import { AID, adminWorld, chargers, colts, orgActivityFeed } from "../admin-fixtures";
 import type { FakeApiImpl } from "../fake-api";
 import { CH, chatOn, roomRow } from "../fake-api/chat";
@@ -223,8 +223,8 @@ const CASES: Case[] = [
     empty: "chat-empty",
   },
   {
-    screen: "My teams on the Manage root (features/manage, app/(tabs)/admin/index)",
-    ui: () => <Manage />,
+    screen: "My teams (app/(tabs)/teams/index)",
+    ui: () => <MyTeams />,
     api: () =>
       asImpl(
         newApi({
@@ -266,7 +266,7 @@ const CASES: Case[] = [
     empty: "my-teams-empty",
   },
   {
-    screen: "Team schedule, coach (app/(tabs)/admin/teams/[teamId]/schedule, TeamSchedulePage)",
+    screen: "Team schedule, coach (app/(tabs)/teams/[teamId]/schedule, TeamSchedulePage)",
     ui: () => <CoachSchedule />,
     params: { teamId: ID.navy },
     api: () => asImpl(schedulesOn(newApi({ me: aliceMe }), { coach: true })),
@@ -321,12 +321,12 @@ const CASES: Case[] = [
     empty: "team-schedule-empty",
   },
   {
-    screen: "Admin tab root (app/(tabs)/admin/index; two orgs, so the list shows)",
-    ui: () => <AdminRoot />,
-    api: () => asImpl(newApi(adminWorld([chargers(), colts()]))),
-    hold: /^\/v1\/admin\/orgs$/,
-    rows: "admin-org-list",
-    empty: "admin-orgs-empty",
+    screen: "Admin mode's Season screen (app/(tabs)/admin/index)",
+    ui: () => <AdminIndex />,
+    api: () => asImpl(newApi(seasonsWorld({ org1: [fall27()] }))),
+    hold: SEASON_DETAIL,
+    rows: "admin-link-divisions",
+    empty: "admin-no-season",
   },
   {
     screen: "Staff (app/(tabs)/admin/[orgId]/staff/index, StaffPage)",
@@ -526,7 +526,7 @@ const CASES: Case[] = [
     empty: "child-next-empty",
   },
   {
-    screen: "Coach team page (app/(tabs)/admin/teams/[teamId]/index, CoachTeamPage)",
+    screen: "Coach team page (app/(tabs)/teams/[teamId]/index, CoachTeamPage)",
     ui: () => <CoachTeamPage />,
     params: { teamId: ID.navy },
     api: () => asImpl(newApi(coachWorld())),
@@ -581,8 +581,12 @@ const loadingLabels = (r: RenderedApp, c: Case) =>
   c.inside
     ? within(r.byTestId(c.inside)).queryAllByLabelText("Loading")
     : r.view.queryAllByLabelText("Loading");
-const open = (c: Case, api: FakeApiImpl) =>
-  renderApp(c.ui(), { api, ...(c.params ? { params: c.params } : null) });
+const open = async (c: Case, api: FakeApiImpl) => {
+  const r = await renderApp(c.ui(), { api, ...(c.params ? { params: c.params } : null) });
+  // A page whose reads wait for each other (admin mode's Season screen) needs more than one round.
+  if (c.rows === "admin-link-divisions") await settleReads(r);
+  return r;
+};
 
 const pending: Array<() => void> = [];
 afterEach(() => {

@@ -1,9 +1,9 @@
 import type { MyTeamsResponse } from "@sm/contracts";
-import { type ComponentRef, type RefObject, useRef } from "react";
+import { type ComponentRef, type Ref, type RefObject, useRef } from "react";
 import { View } from "react-native";
-import type { useMyTeams } from "@/features/coach/useMyTeams";
-import { MY_TEAMS, myTeamCaption } from "@/features/coach/wording";
 import { LoadError } from "@/features/common/errors";
+import { type Go, to } from "@/features/manage/nav";
+import { QUICK, spoken } from "@/features/manage/wording";
 import {
   Button,
   Card,
@@ -17,8 +17,8 @@ import {
 } from "@/ui";
 import { ROW_MAX_FONT_SCALE } from "@/ui/Row";
 import { MaxFontScaleContext } from "@/ui/Text";
-import { type Go, to } from "./nav";
-import { QUICK, spoken } from "./wording";
+import type { useMyTeams } from "./useMyTeams";
+import { MY_TEAMS, myTeamCaption } from "./wording";
 
 const useStyles = makeStyles((t) => ({
   block: { gap: t.space.md },
@@ -119,17 +119,19 @@ function TeamCard({
 }
 
 /**
- * The My teams part of the Manage root (015's list as cards, 020 US1 AS-2): "My teams", then the teams the adult is on now, grouped
+ * The coach's teams (015's list as cards, 020 US1 AS-2): "My teams", then the teams the adult is on now, grouped
  * by org (the org's name only when there are several) and season ("Fall 2027 · In season"), one card per team. Today's empty texts.
  */
 export function MyTeamsSection({
   teams,
   inRoom,
   go,
+  headingRef,
 }: {
   teams: ReturnType<typeof useMyTeams>;
   inRoom: (teamId: string) => boolean;
   go: Go;
+  headingRef: Ref<ComponentRef<typeof Heading>>;
 }) {
   const styles = useStyles();
   const refFor = useRefs();
@@ -140,7 +142,7 @@ export function MyTeamsSection({
   const onlyOrg = orgs.length === 1 ? orgs[0] : undefined;
   return (
     <View testID="manage-my-teams" style={styles.block}>
-      <Heading level="title" testID="my-teams-heading">
+      <Heading ref={headingRef} level="display" testID="my-teams-heading">
         {MY_TEAMS.title}
       </Heading>
       {teams.isError ? (

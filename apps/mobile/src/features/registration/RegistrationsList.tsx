@@ -1,6 +1,14 @@
 import type { RegistrationRow } from "@sm/contracts";
 import { Stack, useRouter } from "expo-router";
-import { type ComponentRef, createRef, type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type ComponentRef,
+  createRef,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { View } from "react-native";
 import { focusNode, useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
@@ -46,10 +54,15 @@ export function RegistrationsList({
   orgId,
   seasonId,
   focusGroup,
+  initialFilter = "all",
+  tab,
 }: {
   orgId: string;
   seasonId: string;
   focusGroup: string;
+  initialFilter?: "all" | "none";
+  /** 038: as admin mode's Sign-ups tab: its own top row (season, search), and the search results in place of the list. */
+  tab?: { top: ReactNode; results: ReactNode };
 }) {
   const styles = useStyles();
   const router = useRouter();
@@ -62,7 +75,7 @@ export function RegistrationsList({
   const groupHeadings = useRef(new Map<string, RefObject<ComponentRef<typeof Text> | null>>());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   // Screen state, so it survives a push to a registration and the pop back (this view stays mounted underneath).
-  const [filter, setFilter] = useState<"all" | "none">("all");
+  const [filter, setFilter] = useState<"all" | "none">(initialFilter);
   useFocusWhenReady(headingRef, query.isSuccess);
   useRefreshOnFocus(query.refetch);
 
@@ -131,13 +144,15 @@ export function RegistrationsList({
     : [];
 
   return (
-    <Screen scroll>
+    <Screen scroll headerless={tab !== undefined}>
       <Stack.Screen options={{ title: "Registrations" }} />
+      {tab?.top}
       {query.isError ? (
         <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
       {query.isPending ? <Placeholder /> : null}
-      {data ? (
+      {tab?.results}
+      {data && !tab?.results ? (
         <>
           <Heading ref={headingRef} testID="registrations-season-heading">
             {data.season.name}

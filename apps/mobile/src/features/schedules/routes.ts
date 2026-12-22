@@ -1,7 +1,7 @@
 import type { Scope } from "./scheduleApi";
 
 const ADMIN = "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]";
-const COACH = "/(tabs)/admin/teams/[teamId]";
+const COACH = "/(tabs)/teams/[teamId]";
 /** A guardian's pages live in the stack they were opened from (015, research R7): Family, Home or Schedule. */
 const GUARDIAN = {
   kids: "/(tabs)/kids/[childId]/teams/[teamId]",

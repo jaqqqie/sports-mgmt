@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-7] the only admin cannot leave: refused with an explanation, still an admin"
 tags: [admin]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US2-7] an org with one admin: Leave is refused ("An organization needs at least one admin. Ask the Sports app
 #   team for help.") and nothing changes.
 # RUNNER: seed: league HCYFL, org Chargers; Hal (EMAIL, Hal Admin) is its only admin.
@@ -15,7 +16,7 @@ tags: [admin]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
@@ -41,5 +42,5 @@ tags: [admin]
     visible: ".*needs at least one admin.*"
     timeout: 15000
 - assertVisible:
-    id: tab-manage
+    id: home-admin
 # RUNNER: via the API: Hal's membership is still active.

@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US1-6] a form that cannot be saved says what to fix next to the field and saves nothing"
 tags: [seasons]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US1-6] an empty step 1 names each missing field; an end date before the start date, a division name already used in the
 #   season, a grade "to" below "from" and an age "to" below "from" are each refused next to the field.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
@@ -17,7 +18,7 @@ tags: [seasons]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

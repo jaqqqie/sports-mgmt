@@ -53,7 +53,7 @@ export function useLeagueQueryFailure(error: unknown, leagueId?: string): void {
   }, [error, onFailure]);
 }
 
-/** The caller's leagues (`GET /v1/admin/leagues`). `enabled`: the Manage root reads it only once the check is fresh (020). */
+/** The caller's leagues (`GET /v1/admin/leagues`). `enabled`: admin mode reads it only for an adult with such a role (038). */
 export function useAdminLeagues(options: { enabled?: boolean } = {}) {
   const query = useQuery({
     queryKey: queryKeys.adminLeagues,

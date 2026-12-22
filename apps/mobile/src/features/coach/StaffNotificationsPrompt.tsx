@@ -44,7 +44,7 @@ export function StaffNotificationsPrompt({
 }: {
   variant: Variant;
   onDone: () => void;
-  /** Shown as the Manage root (no native header): keep the clock clear. Pushed pages and the invite modal have a header. */
+  /** Shown as a tab's root (no native header): keep the clock clear. Pushed pages and the invite modal have a header. */
   root?: boolean;
 }) {
   const headingRef = useRef(null);

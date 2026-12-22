@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[nav] after a restart: unlock, Activity notice, then the confirmation; Back returns to Activity"
 tags: [navigation, admin, notices]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # 025: edited without a simulator run; see release blocker 39
 # Covers: navigation contract "Confirm admin acceptance": from a notice the order is lock, then the
 #   confirmation screen; Back returns to where it was opened from (Activity). The push-banner tap cannot be automated
@@ -18,7 +19,7 @@ tags: [navigation, admin, notices]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
@@ -83,7 +84,7 @@ tags: [navigation, admin, notices]
     id: "notice-row-.*"
 # the check is not asked again in this session
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/open-org-page.yaml
 - extendedWaitUntil:

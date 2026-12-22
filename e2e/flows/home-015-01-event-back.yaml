@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[015 US1 swipe, AS8, US3-AS3] the app lands on Home; Next up is the first event and This week lists the second; a row opens the event over Home; Back returns to Home"
 tags: [home, schedules, navigation]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US3-AS3] a signed-in guardian lands on Home (icon tabs Home, Schedule, Family and no Manage; the Chat tab shows too, as the guardian is in a chat room: which tabs show when is tab-bar-015.test.tsx);
 #   [US1] two of Leo's events today: the first is the Next up card, the second a row in This week; [US1-AS8] tapping a row opens that event's page over Home, and Back returns to Home with the row still there.
 #   Single-screen checks (the card's words, the labels, the filter) are jest-expo component tests: home.test.tsx.
@@ -23,7 +24,7 @@ tags: [home, schedules, navigation]
 - assertVisible:
     id: tab-family
 - assertNotVisible:
-    id: tab-manage
+    id: tab-teams
 - assertVisible:
     id: home-next-card
 - assertVisible:

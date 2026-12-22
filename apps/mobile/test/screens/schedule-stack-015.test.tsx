@@ -7,20 +7,20 @@
  *  S1  Schedule -> event, removed: [schedule, event] -> [schedule, team schedule]; Back -> [schedule].
  *  S2  Schedule -> event, off the team: the stack becomes [schedule].
  *  K1  Family keeps today's: [kids, child, event] -> [kids] when off the team.
- *  M1  Manage: a coach loses the team while an event page, opened from My teams, is open: the stack becomes [manage root] (My teams).
+ *  M1  Teams: a coach loses the team while an event page, opened from My teams, is open: the stack becomes [teams root] (My teams).
  *  M2  The same from the team's schedule page.
  * "A page that closes or replaces itself lands where it lands today, inside the stack it was opened in" (spec). The names of the notices
  * shown on the page it lands on are read where those pages are tested (home.test, schedule-list.test, my-teams.test).
  */
 import { afterEach, describe, expect, it } from "@jest/globals";
 import { queryKeys } from "@/api/keys";
-import ManageEvent from "@/app/(tabs)/admin/teams/[teamId]/events/[eventId]/index";
-import ManageSchedule from "@/app/(tabs)/admin/teams/[teamId]/schedule";
 import HomeRoot from "@/app/(tabs)/home/index";
 import HomeEvent from "@/app/(tabs)/home/kids/[childId]/teams/[teamId]/events/[eventId]";
 import KidsEvent from "@/app/(tabs)/kids/[childId]/teams/[teamId]/events/[eventId]";
 import ScheduleRoot from "@/app/(tabs)/schedule/index";
 import ScheduleEvent from "@/app/(tabs)/schedule/kids/[childId]/teams/[teamId]/events/[eventId]";
+import CoachEvent from "@/app/(tabs)/teams/[teamId]/events/[eventId]/index";
+import CoachSchedule from "@/app/(tabs)/teams/[teamId]/schedule";
 import { setGoneNotice } from "@/features/admin/goneNotice";
 import { allText } from "../_support";
 import { EV } from "../fake-api/schedules";
@@ -40,7 +40,7 @@ const BACK = { method: "back", href: null } as const;
 const HOME = "/(tabs)/home";
 const SCHEDULE = "/(tabs)/schedule";
 const KIDS = "/(tabs)/kids";
-const MANAGE = "/(tabs)/admin";
+const TEAMS = "/(tabs)/teams";
 const on = (stack: "home" | "schedule", suffix: string) =>
   `/(tabs)/${stack}/kids/${FID.c1}/teams/${ID.navy}${suffix}`;
 const KID = `${KIDS}/${FID.c1}`;
@@ -138,13 +138,13 @@ describe("[stack K1] Family keeps today's exits", () => {
   });
 });
 
-describe("[stack M1] [stack M2] Manage: a coach loses the team", () => {
+describe("[stack M1] [stack M2] Teams: a coach loses the team", () => {
   const coach = () => coachApi015(coachMe015(aliceMe));
-  const TEAM = `${MANAGE}/teams/${ID.navy}`;
+  const TEAM = `${TEAMS}/teams/${ID.navy}`;
 
-  it("from an event page: the stack becomes [manage root], announced as today", async () => {
+  it("from an event page: the stack becomes [teams root], announced as today", async () => {
     const api = coach();
-    const r = await renderApp(<ManageEvent />, {
+    const r = await renderApp(<CoachEvent />, {
       api,
       params: { teamId: ID.navy, eventId: EV(1) },
     });
@@ -153,16 +153,16 @@ describe("[stack M1] [stack M2] Manage: a coach loses the team", () => {
     await r.queryClient.refetchQueries();
     await r.settle();
     expect(r.announcements).toContain("You're no longer a coach of 3rd–4th Navy.");
-    expect(applyNav([MANAGE, TEAM, `${TEAM}/events/${EV(1)}`], calls(r))).toEqual([MANAGE]);
+    expect(applyNav([TEAMS, TEAM, `${TEAM}/events/${EV(1)}`], calls(r))).toEqual([TEAMS]);
   });
 
   it("from the team's schedule page: the same", async () => {
     const api = coach();
-    const r = await renderApp(<ManageSchedule />, { api, params: { teamId: ID.navy } });
+    const r = await renderApp(<CoachSchedule />, { api, params: { teamId: ID.navy } });
     expect(r.queryByTestId("team-schedule-title")).not.toBeNull();
     api.sch.coach = null;
     await r.queryClient.refetchQueries();
     await r.settle();
-    expect(applyNav([MANAGE, TEAM, `${TEAM}/schedule`], calls(r))).toEqual([MANAGE]);
+    expect(applyNav([TEAMS, TEAM, `${TEAM}/schedule`], calls(r))).toEqual([TEAMS]);
   });
 });

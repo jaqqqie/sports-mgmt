@@ -1,6 +1,6 @@
 /**
  * [US1-AS2, US1-AS3, US1-AS4, US1-AS5, US1-AS6, US3-AS1, US4-AS3, FR-002, FR-003, FR-004, FR-005, FR-017, XI] Add event, Add practice and Edit event, one form
- * (`.../teams/[teamId]/add-event`, `.../teams/[teamId]/events/[eventId]/edit`, coach `@/app/(tabs)/admin/teams/[teamId]/add-practice`).
+ * (`.../teams/[teamId]/add-event`, `.../teams/[teamId]/events/[eventId]/edit`, coach `@/app/(tabs)/teams/[teamId]/add-practice`).
  * Wording (contracts/api.md "Wording", "Add event", "Add event errors", "After Add", "Edit event"): title `Add event` (admin) / `Add practice` (head coach) /
  * `Edit event`; header `<team> · <season>`; segments `Game` (selected first) and `Practice`; labels `Date`, `Start`, `End`, `Arrive by (optional)`, `Opponent`, `Home`,
  * `Away`, `Location`, `Notes (optional)`; the head coach's form has no segment; Edit has no segments and no repeat. After Add the opener is told (announced) from
@@ -12,8 +12,8 @@
 import { describe, expect, it } from "@jest/globals";
 import AddEvent from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/add-event";
 import EditEvent from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/events/[eventId]/edit";
-import AddPractice from "@/app/(tabs)/admin/teams/[teamId]/add-practice";
-import CoachEditEvent from "@/app/(tabs)/admin/teams/[teamId]/events/[eventId]/edit";
+import AddPractice from "@/app/(tabs)/teams/[teamId]/add-practice";
+import CoachEditEvent from "@/app/(tabs)/teams/[teamId]/events/[eventId]/edit";
 import { allText, fill, itIsAccessibleLargest, press, textOf } from "../_support";
 import { rosterApi } from "../fake-api/rosters";
 import { EV, ID, schedulesOn } from "../fake-api/schedules";
@@ -391,7 +391,7 @@ describe("[PE1] a coach editing an event that is gone", () => {
     const { r } = await openCoachEdit(77);
     expect(r.announcements).toContain("This event was removed from the schedule.");
     expect(r.announcements.join(" ")).not.toContain("no longer");
-    expect(dismissTos(r)).toEqual([`/(tabs)/admin/teams/${ID.navy}/schedule`]);
+    expect(dismissTos(r)).toEqual([`/(tabs)/teams/${ID.navy}/schedule`]);
   });
 
   it("a 410 on Save does the same", async () => {
@@ -400,7 +400,7 @@ describe("[PE1] a coach editing an event that is gone", () => {
     await pickTime(r, "add-event-start", "17:00");
     await press(r, "add-event-save");
     expect(r.announcements).toContain("This event was removed from the schedule.");
-    expect(dismissTos(r)).toEqual([`/(tabs)/admin/teams/${ID.navy}/schedule`]);
+    expect(dismissTos(r)).toEqual([`/(tabs)/teams/${ID.navy}/schedule`]);
   });
 });
 

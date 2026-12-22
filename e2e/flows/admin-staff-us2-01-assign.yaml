@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-1, US2-2, SC-002] an admin picks an existing staff member from the team page and makes them head coach with no invite"
 tags: [staff]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US2-1] Add a coach on 5th Navy opens the picker: "Invite a new coach" first, then the club's staff by name, each with what they coach this season; [US2-2] picking Ray Dawson and Head coach adds
 #   him at once: the team page lists "Ray Dawson · Head coach", shows "Added Ray Dawson as head coach.", focus is back on the Coaches card, the Staff page lists his two teams, and one Activity line says so.
 #   SC-002 (assigning a returning coach) is timed in the recorded pass.
@@ -17,7 +18,7 @@ tags: [staff]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

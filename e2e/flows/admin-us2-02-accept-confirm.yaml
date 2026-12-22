@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-2] co-admin accepts (harness) and is an admin at once (025: no confirm step)"
 tags: [admin]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # 025: edited without a simulator run; see release blocker 39
 # Covers: [US2-2] the invitee accepts and waits; every admin is notified; any admin sees the accepter's name
 #   and sign-in email, confirms, and only then is the invitee an admin (who then still).
@@ -18,7 +19,7 @@ tags: [admin]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
@@ -47,7 +48,7 @@ tags: [admin]
     timeout: 15000
 # 025: there is no confirm step: Ida is an admin as soon as she accepts; the new session asks Hal for the check, then the org page lists her
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/open-org-page.yaml
 - extendedWaitUntil:

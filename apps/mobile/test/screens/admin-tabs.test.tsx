@@ -1,7 +1,6 @@
 /**
- * T041 [US1-9] The Admin area's tab, now Manage (015: the route stays `admin`, ADR 0021): shown only to an adult who is an admin of at least one organization (`GET /v1/me`
- * `admin.orgCount + leagueCount > 0`, 008b), last in the bar, test id `tab-manage`; every Admin page sits behind `AdminGate`
- * (R14: the gate is picked per page by the layout, manage-gate.test.tsx). The Tabs and the gate are test doubles here: the
+ * T041 [US1-9] The admin route of the tabs layout (ADR 0021): there only for an adult with a club or league role (`GET /v1/me`
+ * `admin.orgCount + leagueCount > 0`, 008b); every Admin page sits behind `AdminGate` (R14: picked per page, page-gate.test.tsx). The Tabs and the gate are test doubles here: the
  * gate itself is T040's.
  */
 
@@ -17,55 +16,46 @@ jest.mock("expo-router/js-tabs", () => require("../fake-api/mocks/expo-router-js
 const adminTab = () => captured.filter((c) => c.name === "admin").at(-1);
 
 describe("[US1-9] the tab bar", () => {
-  it("has Home, Schedule, Chat, Family and, last, Manage", async () => {
+  /** 038: admin mode is entered from Home, so its route never has a button in the family bar. */
+  const drawsButton = (options: Record<string, unknown> = {}) =>
+    typeof options.tabBarButton !== "function" || options.tabBarButton({}) !== null;
+
+  it("[038 A1] admin mode has a route but no button in the family bar", async () => {
     captured.length = 0;
     await renderApp(<TabsLayout />, { api: newApi({ me: adminMe() }) });
-    expect([...new Set(captured.map((c) => c.name))]).toEqual([
-      "home",
-      "schedule",
-      "chat",
-      "kids",
-      "admin",
-    ]);
-    expect(adminTab()?.options).toMatchObject({
-      title: "Manage",
-      tabBarAccessibilityLabel: "Manage",
-      tabBarButtonTestID: "tab-manage",
-    });
+    expect(adminTab()?.options.href).toBeUndefined();
+    expect(drawsButton(adminTab()?.options)).toBe(false);
   });
 
-  it("shows Admin when the caller administers at least one org", async () => {
+  it("keeps the admin route when the caller administers at least one org", async () => {
     captured.length = 0;
     await renderApp(<TabsLayout />, { api: newApi({ me: adminMe(2) }) });
     expect(adminTab()?.options.href).toBeUndefined();
   });
 
-  it("[008b FR-007] shows Admin for a league-only admin: orgCount 0 and leagueCount above 0", async () => {
+  it("[008b FR-007] keeps it for a league-only admin: orgCount 0 and leagueCount above 0", async () => {
     captured.length = 0;
     const me = { ...adminMe(0), admin: { orgCount: 0, leagueCount: 1, receivesUpdates: false } };
     await renderApp(<TabsLayout />, { api: newApi({ me }) });
     expect(adminTab()?.options.href).toBeUndefined();
   });
 
-  it("hides Admin (href null) when orgCount and leagueCount are 0", async () => {
+  it("drops it (href null) when orgCount and leagueCount are 0", async () => {
     captured.length = 0;
     await renderApp(<TabsLayout />, { api: newApi({ me: aliceMe }) });
     expect(adminTab()?.options.href).toBeNull();
   });
 
   /**
-   * [013 nav-01] Until me has loaded, Manage's button is hidden but its route stays reachable: Expo Router sends a focused hidden
-   * (`href: null`) tab to Home, which dropped a cold-start link or notice into a Manage page (the stripe-return link).
+   * [013 nav-01] Until me has loaded, the route stays reachable: Expo Router sends a focused hidden
+   * (`href: null`) tab to Home, which dropped a cold-start link or notice into an admin page (the stripe-return link).
    */
-  it("hides Manage's button until me has loaded, keeping its route for a cold-start link", async () => {
+  it("until me has loaded the route stays, for a cold-start link", async () => {
     captured.length = 0;
     const api = newApi({ me: adminMe() });
     api.setOffline(true);
     await renderApp(<TabsLayout />, { api });
-    const options = adminTab()?.options ?? {};
-    expect(options.href).toBeUndefined();
-    expect(typeof options.tabBarButton === "function" && options.tabBarButton({})).toBeNull();
-    expect(options.tabBarItemStyle).toEqual({ display: "none" });
+    expect(adminTab()?.options.href).toBeUndefined();
   });
 
   /**
@@ -102,11 +92,11 @@ describe("[US1-9] the tab bar", () => {
 });
 
 /**
- * 015 (ADR 0021): the gate is no longer one wrapper around the whole Manage stack, so a layout render under the router double (whose
+ * 015 (ADR 0021): the gate is no longer one wrapper around the whole admin stack, so a layout render under the router double (whose
  * `Stack` ignores `screenLayout`) shows no gate; which gate stands in front of which page is proven in the real router by
- * manage-gate.test.tsx. What stays here: a link-opened page gets the Manage root under it.
+ * page-gate.test.tsx. What stays here: a link-opened page gets admin mode's root under it.
  */
-describe("[R14] the Manage stack", () => {
+describe("[R14] the admin stack", () => {
   it("starts at its index", () => {
     const { unstable_settings } = require("@/app/(tabs)/admin/_layout");
     expect(unstable_settings.initialRouteName).toBe("index");

@@ -18,7 +18,7 @@ import { postTeamsNotice } from "./teamsNotice";
 import { useCoachCache, useMyTeam } from "./useMyTeams";
 import { COACH_TEAM, seasonStatusText } from "./wording";
 
-const TEAMS_ROOT = "/(tabs)/admin";
+const TEAMS_ROOT = "/(tabs)/teams";
 
 const useStyles = makeStyles((t) => ({
   banner: {
@@ -41,7 +41,7 @@ export function CoachTeamPage({
   section,
 }: {
   teamId: string;
-  /** 020 FR-007: opened at the Roster card (a team card's Roster on the Manage root): scrolled there, focus on its heading. */
+  /** 020 FR-007: opened at the Roster card (a team card's Roster on My teams): scrolled there, focus on its heading. */
   section?: "roster" | undefined;
 }) {
   const styles = useStyles();

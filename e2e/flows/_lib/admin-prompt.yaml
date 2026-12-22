@@ -1,5 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Sub-flow (002). Starts on the Manage tab of an admin. Answers the one-time admin notifications pre-prompt (FR-020) with
 # "Not now" when it shows. Ends on the org page (one org) or the org list; 008b: or the league page (one league) or the
 # sectioned Admin root.
@@ -7,7 +8,7 @@ appId: com.example.sportsmgmt.e2e
 # ends on the Manage root (`manage-root`).
 - extendedWaitUntil:
     visible:
-      id: "admin-push-heading|admin-push-later|manage-root|manage-root-one|manage-root-loading|org-name-heading|admin-org-list|league-name-heading|admin-orgs-title"
+      id: "admin-push-heading|admin-push-later|admin-season|admin-leagues|org-name-heading|league-name-heading"
     timeout: 20000
 # at the largest text size "Not now" is below the fold, so the prompt is recognised by its heading (2026-12-06)
 - runFlow:

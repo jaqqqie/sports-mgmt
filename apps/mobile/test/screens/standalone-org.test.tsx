@@ -1,15 +1,14 @@
 /**
  * 008a (specs/008-league-layer T007; SC-003, FR-007, US1-AS2/AS3/AS4): an org with no league shows no league anywhere, and no gap.
- * Views that show a league: the Admin org list row (subtitle), the org page (`org-league`), the admin-invite accept sentence (bracket).
+ * Views that show a league: the org page (`org-league`), the admin-invite accept sentence (bracket).
  * With a league each keeps today's wording. Wording table: contracts/api.md "Wording".
  * Tests-first: the contracts still make `league` / `leagueName` non-null, so this file type-checks and renders only after T004 and T014.
  */
 import { describe, expect, it } from "@jest/globals";
 import OrgPage from "@/app/(tabs)/admin/[orgId]/index";
-import AdminRoot from "@/app/(tabs)/admin/orgs";
 import AcceptAdminInvite from "@/app/admin-invite/accept";
 import { allText, newApi, textOf } from "../_support";
-import { ADMIN_TOKEN, AID, adminWorld, chargers, colts, rowByLabel } from "../admin-fixtures";
+import { ADMIN_TOKEN, AID, adminWorld, chargers } from "../admin-fixtures";
 import { aliceMe } from "../fixtures";
 import { renderApp } from "../render";
 
@@ -18,31 +17,6 @@ const wimberley = () =>
   chargers({ id: W_ORG, name: "Wimberley Youth Football", league: null, activity: [] });
 // never print a placeholder for "no league" on a phone ("No league" is the operator's list only)
 const PLACEHOLDER = /null|undefined|No league|\[object|\(\s*\)|—|–\s*$/;
-
-describe("[SC-003, US1-AS4] the Admin org list", () => {
-  const open = () =>
-    renderApp(<AdminRoot />, { api: newApi(adminWorld([chargers(), colts(), wimberley()])) });
-
-  it("the Wimberley row has no second line: its text is the org name and nothing else", async () => {
-    const r = await open();
-    const row = rowByLabel(r, "admin-org-row", /Wimberley/);
-    // Row's decorative chevron is on every row; it is not a second line
-    expect(textOf(row).replace("›", "")).toBe("Wimberley Youth Football");
-    expect(String(row.props.accessibilityLabel)).not.toMatch(/,|null|undefined|No league/);
-  });
-
-  it("the rows of orgs in a league keep the league under the name", async () => {
-    const r = await open();
-    expect(textOf(rowByLabel(r, "admin-org-row", /Boerne/))).toContain("HCYFL");
-    expect(textOf(rowByLabel(r, "admin-org-row", /Comfort/))).toContain("HCYFL");
-  });
-
-  it("the list lists all three orgs and no placeholder", async () => {
-    const r = await open();
-    expect(r.view.getAllByTestId("admin-org-row")).toHaveLength(3);
-    expect(allText(r)).not.toMatch(PLACEHOLDER);
-  });
-});
 
 describe("[SC-003, US1-AS3] the org page", () => {
   const open = (orgId: string, orgs = [chargers(), wimberley()]) =>
@@ -61,13 +35,6 @@ describe("[SC-003, US1-AS3] the org page", () => {
   it("an org in a league keeps its league line under the name", async () => {
     const r = await open(AID.org1);
     expect(JSON.stringify(r.byTestId("org-league").children)).toContain("HCYFL");
-  });
-
-  it("[020] an admin of the standalone org only sees its row in the list, with no second line", async () => {
-    const r = await renderApp(<AdminRoot />, { api: newApi(adminWorld([wimberley()])) });
-    expect(r.focus.testID()).toBe("admin-orgs-title");
-    expect(r.queryByTestId("org-league")).toBeNull();
-    expect(r.queryByTestId("admin-org-row")).not.toBeNull();
   });
 });
 

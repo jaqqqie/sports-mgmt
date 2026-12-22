@@ -59,7 +59,7 @@ export async function orgNameFor(
 /**
  * `404` on a registrations request: the caller no longer holds the permission (spec "Leaving controls"). Says so as visible text
  * (shown on the org page) and to the screen reader, then returns to the org page (`dismissTo`, never a second copy; 020: the org page
- * is never the Manage root, and when it is not under this page, as from the root's To do, it takes this page's place). When the org page then 404s too, 002's `handleOrgGone` takes over.
+ * is never a tab's root, and when it is not under this page, as from To sort out, it takes this page's place). When the org page then 404s too, 002's `handleOrgGone` takes over.
  */
 async function lostAccess(queryClient: ReturnType<typeof useQueryClient>, orgId: string) {
   const name = await orgNameFor(queryClient, orgId);

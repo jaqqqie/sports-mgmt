@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[FR-limit] at 10 admins plus pending invites the invite button explains the limit"
 tags: [admin]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: edge case "Many admins": at most 10 admins plus pending invites per org; beyond that the invite button
 #   explains the limit instead.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (harness) and Hal (EMAIL, Hal Admin) are
@@ -16,7 +17,7 @@ tags: [admin]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

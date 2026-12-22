@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-1..4, SC-001] a new season copies last season's divisions and leaves the old season unchanged"
 tags: [seasons]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US2-1..4] step 2 preselects Copy Fall 2027's divisions and previews them ("You'll get"); the new season has the same four
 #   divisions (the source has no team, so no team-names checkbox); one org activity entry names the source season; changing a division in Fall 2028
 #   (row -> division page -> Edit division, 005) leaves Fall 2027's alone. SC-001 (copy a season) is timed in the recorded pass.
@@ -18,7 +19,7 @@ tags: [seasons]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

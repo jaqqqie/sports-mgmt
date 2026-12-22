@@ -54,13 +54,13 @@ describe("[US3-AS9] the schedule sentence and the targets", () => {
       "staff_schedule_event_changed",
       { type: "team_event", teamId: TEAM, eventId: EVENT },
       "notice-open-event",
-      `/(tabs)/admin/teams/${TEAM}/events/${EVENT}`,
+      `/(tabs)/teams/${TEAM}/events/${EVENT}`,
     ],
     [
       "staff_schedule_event_added",
       { type: "team_schedule", teamId: TEAM },
       "notice-open-schedule",
-      `/(tabs)/admin/teams/${TEAM}/schedule`,
+      `/(tabs)/teams/${TEAM}/schedule`,
     ],
     [
       "schedule_event_cancelled",

@@ -36,7 +36,8 @@ export { StackedText } from "./StackedText";
 export { StatusLabel, type StatusLabelProps, type StatusTone } from "./StatusLabel";
 export { Stepper, type StepperProps } from "./Stepper";
 export { StruckText } from "./StruckText";
-export { TabBar } from "./TabBar";
+export { TabBar, TabBarFrame, TabBarItem } from "./TabBar";
+export { TabIcon, TabLabel } from "./TabParts";
 export { Tappable, type TappableProps } from "./Tappable";
 export {
   Heading,

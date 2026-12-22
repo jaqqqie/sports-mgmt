@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[a11y, FR-026] admin screens in dark mode and at the largest content size: setup, notifications prompt, org page, invite, detail"
 tags: [a11y, admin]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [FR-026] / Principle XI: the new admin screens render, scroll and keep their controls reachable in dark mode
 #   (iPhone 15) and at the largest content size (iPhone SE). Screenshots are kept in the run's debug output for the
 #   manual contrast / clipping look. The recorded VoiceOver pass stays release blocker 2.
@@ -17,10 +18,10 @@ tags: [a11y, admin]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - extendedWaitUntil:
     visible:
-      id: "admin-push-heading|manage-root|manage-root-one|manage-root-loading|org-name-heading"
+      id: "admin-push-heading|admin-season|admin-leagues|org-name-heading"
     timeout: 15000
 - takeScreenshot: a11y-admin-push-prompt
 - runFlow:
@@ -39,7 +40,7 @@ tags: [a11y, admin]
 # 020: the Manage root comes first (Hal administers one org: `manage-root-one`); its screenshot, then open-org-page opens the org page
 - extendedWaitUntil:
     visible:
-      id: "manage-root|manage-root-one|org-name-heading"
+      id: "admin-season|admin-leagues|org-name-heading"
     timeout: 15000
 - takeScreenshot: a11y-admin-manage-root
 - runFlow:
@@ -54,7 +55,7 @@ tags: [a11y, admin]
 - assertVisible:
     id: tab-home
 - assertVisible:
-    id: tab-manage
+    id: home-admin
 - takeScreenshot: a11y-admin-org-page
 # the card is taller than the screen at the largest text size: 100% of it is never on screen at once
 - scrollUntilVisible:

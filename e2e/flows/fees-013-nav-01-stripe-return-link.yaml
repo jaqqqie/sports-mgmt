@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[nav, US1-AS2, FR-011] the stripe-return link opens the season page of a signed-in admin on a cold start; Back goes to the admin root"
 tags: [fees, navigation]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: navigation contract (013 navigation.md §1, §4): `sportsmgmt://stripe-return?o=<org>&s=<season>&r=done` opened with the app closed and Dana signed in lands on the Fall 2027 season page (scrolled to the Fees card, its
 #   heading "Fees" focused: the focus is a component-test check); Back goes to the Manage/Admin root, with no stale page between. (While the app runs the auth session catches this URL itself: US1-AS2 in the
 #   connect flow.)
@@ -36,7 +37,7 @@ tags: [fees, navigation]
 # the Manage/Admin root: the one-org Manage root, the org page it opens, or today's Admin list
 - extendedWaitUntil:
     visible:
-      id: "manage-root|manage-root-one|org-name-heading|admin-orgs-title|admin-org-list"
+      id: "admin-season|admin-leagues|org-name-heading"
     timeout: 15000
 - assertNotVisible:
     id: fees-heading

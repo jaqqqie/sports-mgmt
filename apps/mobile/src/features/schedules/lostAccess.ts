@@ -27,10 +27,10 @@ export type Names = {
 
 /**
  * A 404 on a schedule view on its next load: the caller can't see this any more (spec "Leaving controls").
- *  - coach: 006's "You're no longer a coach of <team>.", shown on the Manage root (My teams);
+ *  - coach: 006's "You're no longer a coach of <team>.", shown on the Teams root (My teams);
  *  - guardian: "<child> is no longer on <team>.", shown on the root of the stack the page was opened in (Family, Home or Schedule);
  *  - admin: "You no longer have access to schedules for <org>." on the team page.
- * Said to the screen reader as well. `how`: a view goes to the stack's root (`"root"`: Manage or the guardian's stack; an admin goes `back()`), a form
+ * Said to the screen reader as well. `how`: a view goes to the stack's root (`"root"`: Teams or the guardian's stack; an admin goes `back()`), a form
  * closes itself with `back()` to the page that opened it (which finds out for itself).
  */
 export function lostAccess(scope: Scope, names: Names, how: "root" | "back"): void {
@@ -39,7 +39,7 @@ export function lostAccess(scope: Scope, names: Names, how: "root" | "back"): vo
       const message = names.team ? COACH_TEAM.goneLast("Coach", names.team) : COACH_TEAM.gone;
       postTeamsNotice(message);
       announce(message);
-      if (how === "root") router.dismissTo("/(tabs)/admin");
+      if (how === "root") router.dismissTo("/(tabs)/teams");
       else router.back();
       return;
     }

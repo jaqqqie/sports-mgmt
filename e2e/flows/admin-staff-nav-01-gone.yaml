@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[nav] a coach's team page when they come off the team or off staff while it is open; an admin's coach sheet when someone else swapped first"
 tags: [staff, coach, navigation]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: navigation contract: (a) Ray Dawson has 3rd–4th Gold open and an admin takes him off it: the next action shows "You're no longer on this team." and returns to Teams (he still has 5th Navy); (b) he has 5th Navy open
 #   and is removed from staff: "You're no longer a coach of 5th Navy." and Teams shows its empty state; (c) Hal has Kendra Price's sheet open on 3rd–4th Navy and Ida makes Kendra head coach first: his Make head coach is
 #   refused with "Ida Admin changed this a moment ago. Here's what's saved now." and the sheet shows the current state. The coach's page learns of the change when his next request is refused, so (a) and (b) tap
@@ -90,7 +91,7 @@ tags: [staff, coach, navigation]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

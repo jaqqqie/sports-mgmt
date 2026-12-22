@@ -5,12 +5,12 @@
 import { describe, expect, it } from "@jest/globals";
 import { fireEvent, userEvent, waitFor } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
-import CoachEvent from "@/app/(tabs)/admin/teams/[teamId]/events/[eventId]/index";
 import Room from "@/app/(tabs)/chat/[teamId]";
 import ChatIndex from "@/app/(tabs)/chat/index";
 import ChatEvent from "@/app/(tabs)/chat/kids/[childId]/teams/[teamId]/events/[eventId]";
 import HomeRoom from "@/app/(tabs)/home/chat/[teamId]";
 import HomeEvent from "@/app/(tabs)/home/kids/[childId]/teams/[teamId]/events/[eventId]";
+import CoachEvent from "@/app/(tabs)/teams/[teamId]/events/[eventId]/index";
 import { itIsAccessibleLargest, newApi, textOf } from "../_support";
 import { CH, chatPost, navyChat, PEOPLE, PID, quoteOf } from "../fake-api/chat";
 import { EV, ev, ID, navyUpcoming, schedulesOn } from "../fake-api/schedules";
@@ -190,7 +190,7 @@ describe("[035 A5] the event over the room, and back", () => {
     const r = await room(world({ header: STAFF, next: null, coach: true }));
     await userEvent.press(r.byTestId("chat-next-strip"));
     expect(r.router.lastHref()).toBe(
-      `/(tabs)/admin/teams/${CH.navy}/events/${navyUpcoming()[0]?.id}?over=tab`,
+      `/(tabs)/teams/${CH.navy}/events/${navyUpcoming()[0]?.id}?over=tab`,
     );
   });
 });

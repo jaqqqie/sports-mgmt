@@ -32,7 +32,7 @@ export function OrgPage({
 }: {
   orgId: string;
   root?: boolean;
-  /** 020 FR-007: opened at the Admins card (the Manage root's Admins row): scrolled there, focus on its heading. */
+  /** 020 FR-007: opened at the Admins card (the Season screen's Admins row): scrolled there, focus on its heading. */
   section?: "admins" | undefined;
 }) {
   const router = useRouter();

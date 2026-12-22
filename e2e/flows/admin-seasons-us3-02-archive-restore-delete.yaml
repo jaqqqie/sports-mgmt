@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US3-4, US3-5] archive, restore and delete: Archive and Delete return to the org page (one org and two orgs)"
 tags: [seasons]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US3-4, US3-5] Archive season (after asking) leaves the Seasons card and returns to the org page; "Archived seasons (1)" lists
 #   it and its page is read-only with Restore season; Restore brings it back; a season with divisions offers no Delete; an empty
 #   season is deleted after asking and the app returns to the org page. Variant one-org: the Manage root shows one org and
@@ -19,7 +20,7 @@ tags: [seasons]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 # 020: one org lands on the Manage root with one org (open-org-page opens its page); two orgs land on the Manage root (`manage-root`): pick the Chargers
@@ -28,15 +29,15 @@ tags: [seasons]
 - runFlow:
     when:
       visible:
-        id: manage-root
+        id: admin-season
     commands:
       - scrollUntilVisible:
           centerElement: true
           element:
-            id: "manage-org-seasons-.*"
+            id: admin-link-seasons
             text: ".*Chargers.*"
       - tapOn:
-          id: "manage-org-seasons-.*"
+          id: admin-link-seasons
           text: ".*Chargers.*"
       - extendedWaitUntil:
           visible:
@@ -99,7 +100,7 @@ tags: [seasons]
     element:
       id: org-name-heading
 - assertNotVisible:
-    id: admin-orgs-title
+    id: admin-season
 - assertNotVisible:
     id: season-name-heading
 - assertNotVisible:
