@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
+import { Icon } from "./Icon";
 import { StackedText } from "./StackedText";
 import { StatusLabel } from "./StatusLabel";
 import { Text } from "./Text";
@@ -28,6 +29,8 @@ const useStyles = makeStyles((t) => ({
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.5 },
   text: { flex: 1, gap: t.space.xs },
+  warning: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.xs },
+  warningText: { flexShrink: 1 },
   radio: {
     width: t.size.icon,
     height: t.size.icon,
@@ -104,6 +107,8 @@ export type RadioOptionProps = {
   onPress: () => void;
   /** Extra line under the label; read with it ("<label>, <caption>"). */
   caption?: string;
+  /** Something to sort out about this option ("No head coach yet"), with the warning triangle; read after the caption (039). */
+  warning?: string | undefined;
   /** Read after the name, not shown (a role's plain-language description). */
   hint?: string;
   /** A short tag after the label, as text ("Recommended"); read with it. `badgeTestID` names it for tests. */
@@ -121,6 +126,7 @@ export function RadioOption({
   selected,
   onPress,
   caption,
+  warning,
   hint,
   badge,
   badgeTestID,
@@ -132,7 +138,7 @@ export function RadioOption({
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityLabel={[label, caption, badge].filter(Boolean).join(", ")}
+      accessibilityLabel={[label, caption, warning, badge].filter(Boolean).join(", ")}
       accessibilityHint={hint}
       accessibilityState={{ selected, checked: selected, disabled }}
       disabled={disabled}
@@ -157,6 +163,16 @@ export function RadioOption({
           <Text variant="caption" tone="muted" importantForAccessibility="no">
             {caption}
           </Text>
+        ) : null}
+        {warning ? (
+          <View style={styles.warning}>
+            <Icon name="changed" small color="onStatusWarning" />
+            <View style={styles.warningText}>
+              <Text variant="caption" strong color="onStatusWarning" importantForAccessibility="no">
+                {warning}
+              </Text>
+            </View>
+          </View>
         ) : null}
         {badge && boxed ? (
           <StatusLabel

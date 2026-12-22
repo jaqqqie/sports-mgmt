@@ -16,14 +16,16 @@ export type IconProps = {
   tone?: TextTone;
   /** A theme colour role; overrides `tone`. */
   color?: ColorRole;
+  /** 16 pt: beside caption text (039). */
+  small?: boolean;
   testID?: string;
 };
 
 /** A line icon at the theme's icon size, in a theme text colour. */
-export function Icon({ name, label, tone = "default", color, testID }: IconProps) {
+export function Icon({ name, label, tone = "default", color, small = false, testID }: IconProps) {
   const t = useTheme();
   const colour = t.color[color ?? TONE_COLOR[tone]];
-  const size = t.size.icon;
+  const size = small ? t.space.lg : t.size.icon;
   const common = {
     stroke: colour,
     strokeWidth: STROKE_WIDTH,

@@ -80,11 +80,6 @@ export const SETUP = {
   schedule: "Schedule",
   scheduleDetail: "Practices and games",
   details: "Season details",
-  notOpened: "Not open yet",
-  open: "Open",
-  openUntil: (date: string): string => `Open until ${date}`,
-  closed: "Closed",
-  closedOn: (date: string): string => `Closed ${date}`,
 } as const;
 
 export const CLUB = {

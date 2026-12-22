@@ -1,7 +1,7 @@
 import { type ComponentRef, type RefObject, useEffect, useRef } from "react";
 import { View } from "react-native";
 import { announce } from "@/a11y/announce";
-import { Button, EmptyState, Heading, makeStyles, Placeholder, Row, TextField } from "@/ui";
+import { Button, EmptyState, Heading, makeStyles, Placeholder, Row, SearchInput } from "@/ui";
 import { type Go, to } from "./nav";
 import type { SearchResult, SearchResults } from "./searchResults";
 import { SEARCH } from "./wording";
@@ -13,7 +13,7 @@ const useStyles = makeStyles((t) => ({
 }));
 
 /**
- * The search field (020 US1 AS-6): "Search players, teams and families", with Clear once something is typed.
+ * The search field (020 US1 AS-6): a pill (039), with Clear once something is typed.
  */
 export function SearchField({
   value,
@@ -25,14 +25,10 @@ export function SearchField({
   const styles = useStyles();
   return (
     <View style={styles.field}>
-      <TextField
+      <SearchInput
         label={SEARCH.label}
         value={value}
         onChangeText={onChange}
-        autoCorrect={false}
-        autoCapitalize="none"
-        returnKeyType="search"
-        clearButtonMode="never"
         testID="manage-search"
       />
       {value !== "" ? (

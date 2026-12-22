@@ -356,7 +356,6 @@ describe("[stack 10] [US2-AS1] Registrations keeps its filter across a push and 
     await r.nav.refocus();
     expect(r.byTestId("registrations-filter-none").props.accessibilityState?.selected).toBe(true);
     expect(r.byTestId("registrations-filter-all").props.accessibilityState?.selected).toBe(false);
-    expect(textOf(r.byTestId("registrations-total"))).toBe("38 registered · 9 have no team");
   });
 });
 

@@ -20,7 +20,7 @@
  *     roster-remove-<registrationId>, roster-empty, roster-notice; Remove confirm (ConfirmDialog prefix `roster-remove`): -dialog/-words/-confirm/-cancel
  *   Add players: add-players-title (focus), add-players-cancel, add-players-filter-none, add-players-filter-other, add-players-row-<registrationId>,
  *     add-players-empty, add-players-needs-division, add-players-submit, add-players-conflict, add-players-error
- *   Registrations: registrations-total, registrations-filter-all, registrations-filter-none, registrations-group-heading, registrations-row (009's)
+ *   Registrations: registrations-heading, registrations-filter-all, registrations-filter-none, registrations-group-heading, registrations-row (009's)
  *   Registration view Team card: registration-team-heading, registration-team-option-<teamId|none>, registration-team-save,
  *     registration-team-needs-division, registration-team-text, registration-team-conflict, registration-team-notice
  *   Division page: division-team-row (009/005's), division-noteam-card, division-noteam-heading, division-noteam-row-<registrationId>,
@@ -401,7 +401,10 @@ export function rosterApi(
     grade: r.grade,
     division: r.divisionId ? divisionDto(r.divisionId) : null,
     outsideRange: outside(r.divisionId, r.grade, r.ageOnAsOf),
-    recommended: [],
+    recommended: DIVISIONS.filter((d) => !outside(d.id, r.grade, r.ageOnAsOf)).map((d) => ({
+      id: d.id,
+      name: d.name,
+    })),
     guardians: r.guardians.map((g) => ({
       firstName: g.split(" ")[0],
       lastName: g.split(" ")[1] ?? "",
@@ -447,7 +450,7 @@ export function rosterApi(
   const seasonBase = `/v1/admin/orgs/${ORG1}/seasons/${SID.fall27}`;
   /** The requests this wrapper answers itself (the base fake logs the rest): logged here so `api.callsTo` sees them. */
   const MINE_PATH =
-    /^\/(divisions\/[^/]+\/roster|teams\/[^/]+\/players|registrations(\/[^/]+(\/team|\/remove)?)?)$/;
+    /^\/(divisions\/[^/]+\/roster|teams\/[^/]+\/players|registrations(\/[^/]+(\/team|\/division|\/remove)?)?)$/;
 
   base.handle = async (input: unknown, opts: { method?: string; body?: unknown } = {}) => {
     const method = (opts.method ?? "GET").toUpperCase();
@@ -554,6 +557,22 @@ export function rosterApi(
           version: r.version,
           team: r.teamId ? { id: r.teamId, name: teamName(r.teamId) } : null,
         });
+      }
+
+      const place = /^\/registrations\/([^/]+)\/division$/.exec(rest);
+      if (method === "POST" && place) {
+        record();
+        const r = ros.rows.find((x) => x.id === place[1]);
+        if (r?.status !== "active") return err(410, "gone");
+        if (ros.archivedSeason) return err(409, "season_archived");
+        const b = body as { expectedVersion: number; divisionId: string };
+        if (r.version !== b.expectedVersion)
+          return err(409, "edit_conflict", { conflict: conflict() });
+        if (!divOf(b.divisionId)) return err(410, "gone", { fields: { divisionId: "gone" } });
+        r.divisionId = b.divisionId;
+        r.teamId = null;
+        r.version += 1;
+        return reply(200, detail(r));
       }
 
       const remove = /^\/registrations\/([^/]+)\/remove$/.exec(rest);

@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-AS1..AS5, FR-013, FR-014] an admin sees the registrations by division, places Mia in 6th and moves Leo to 5th, which reads Outside range"
 tags: [registration]
 ---
+# 039: the Sign-ups list has a new look; ids and texts edited without a simulator run.
 # Covers: [US2-AS1] the Registration card counts "3 registered · 1 need a division" and each division row says "N registered"; [US2-AS2] See registrations: the season heading focused, "Needs a division · 1"
 #   first, then every division in order; "Leo Ortega · Grade 3" in 3rd–4th; [US2-AS3] Mia's registration: birth date and age on the as-of date, "Grade 7 (from the guardian)",
 #   "The guardian asked Boerne Youth Chargers to choose.", "No division takes Grade 7.", both guardians' phone and email; [US2-AS4] Place in 6th: Mia moves to 6th;
@@ -39,15 +40,15 @@ tags: [registration]
     id: registration-see
 - extendedWaitUntil:
     visible:
-      id: registrations-season-heading
+      id: registrations-heading
     timeout: 15000
 - assertVisible:
-    id: registrations-total
-    text: "3 registered.*"
+    id: registrations-filter-all
+    text: "All, 3"
 - assertVisible:
     id: registrations-group-heading
-    text: "Needs a division · 1"
-- assertVisible: ".*Mia Castillo · Grade 7.*"
+    text: "Needs a division"
+- assertVisible: "Mia Castillo, .*Grade 7.*"
 # US2-AS3: Mia's registration
 - tapOn:
     id: registrations-row
@@ -87,7 +88,7 @@ tags: [registration]
     direction: UP
     timeout: 30000
     element:
-      id: registrations-season-heading
+      id: registrations-heading
 - assertNotVisible:
     id: registrations-group-heading
     text: "Needs a division.*"
@@ -95,7 +96,7 @@ tags: [registration]
     centerElement: true
     element:
       id: registrations-group-heading
-      text: "6th · 1"
+      text: "6th"
 # US2-AS5: move Leo to 5th: Outside range
 - tapOn:
     id: registrations-row
@@ -128,6 +129,6 @@ tags: [registration]
     direction: UP
     timeout: 30000
     element:
-      id: registrations-season-heading
-- assertVisible: ".*Leo Ortega · Grade 3 · .*Outside range.*"
+      id: registrations-heading
+- assertVisible: "Leo Ortega, .*Grade 3 · Outside range.*"
 # RUNNER: via the API: Mia is in 6th and Leo in 5th, one registration.placed and one registration.moved entry; each of Mia's guardians has a registration_placed notice and each of Leo's a registration_moved notice.

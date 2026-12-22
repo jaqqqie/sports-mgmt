@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-AS1, AS3..AS5, SC-002] an admin filters Registrations by No team, puts Lily on 3rd–4th White from her Team card, then assigns Zoe from the division page in two taps"
 tags: [rosters]
 ---
+# 039: the Sign-ups list has a new look; ids and texts edited without a simulator run.
 # Covers: [US2-AS1] "5 registered · 3 have no team", filters All · 5 and No team · 3, with No team "Needs a division · 1" and "3rd–4th · 2 of 4 have no team"; [US2-AS2, US2-AS3] Lily's registration Team card, 3rd–4th White,
 #   Save team, "Lily Tran is on 3rd–4th White."; back on the list the filter is still No team and the heading reads "3rd–4th · 1 of 4 has no team"; [US2-AS4] the division page's "No team yet · 1" card and team counts;
 #   [US2-AS5, SC-002] Assign on Zoe, the sheet "Put Zoe Martinez on", one tap on 3rd–4th Navy saves: "Zoe Martinez is on 3rd–4th Navy.", the card is gone, Navy reads "2 players".
@@ -25,30 +26,27 @@ tags: [rosters]
     id: registration-see
 - extendedWaitUntil:
     visible:
-      id: registrations-season-heading
+      id: registrations-heading
     timeout: 15000
 # US2-AS1
 - assertVisible:
-    id: registrations-total
-    text: "5 registered · 3 have no team"
-- assertVisible:
     id: registrations-filter-all
-    text: "All · 5"
+    text: "All, 5"
 - tapOn:
     id: registrations-filter-none
 - assertVisible:
     id: registrations-filter-none
-    text: "No team · 3"
+    text: "No team, 3"
 - scrollUntilVisible:
     centerElement: true
     element:
       id: registrations-group-heading
-      text: "Needs a division · 1"
+      text: "Needs a division"
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: registrations-group-heading
-      text: "3rd.4th · 2 of 4 have no team"
+      id: registrations-group-meta
+      text: "2 of 4 have no team"
 - assertNotVisible: "Leo Ortega.*"
 # US2-AS2, US2-AS3: Lily's Team card
 - tapOn:
@@ -81,15 +79,15 @@ tags: [rosters]
     direction: UP
     timeout: 30000
     element:
-      id: registrations-season-heading
+      id: registrations-heading
 - assertVisible:
     id: registrations-filter-none
-    text: "No team · 2"
+    text: "No team, 2"
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: registrations-group-heading
-      text: "3rd.4th · 1 of 4 has no team"
+      id: registrations-group-meta
+      text: "1 of 4 has no team"
 - assertNotVisible:
     id: registrations-row
     text: "Lily Tran.*"

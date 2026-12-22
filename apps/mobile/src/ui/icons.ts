@@ -47,6 +47,7 @@ export const ICONS = {
   admin: [path("M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z")],
   season: [path("M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9")],
   team: [path("M8 4L3 7l2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z")],
+  search: [{ kind: "circle", cx: 11, cy: 11, r: 7 }, path("M20 20l-4-4")],
   down: [path("M6 9l6 6 6-6")],
   manage: [
     { kind: "rect", x: 5, y: 4, width: 14, height: 17, rx: 2 },

@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US3-AS1..AS5, FR-016, FR-017, FR-002] a guardian withdraws Sofia before the season starts, an admin removes a duplicate and closes registration, and the link page says closed"
 tags: [registration]
 ---
+# 039: the Sign-ups list has a new look; ids and texts edited without a simulator run.
 # Covers: [US3-AS1] Sam withdraws Sofia from Fall 2027: the confirmation question and "The other guardians are told.", then the row leaves the Seasons card; [US3-AS2] a registration in a season that has started
 #   shows "To withdraw, ask Boerne Youth Chargers." and no Withdraw (the second child, Leo's season: started); [US3-AS3] Dana removes a duplicate registration: Remove registration, the confirmation, the view
 #   is replaced by Registrations with the group's heading focused; [US3-AS5] Close registration: the card reads "Closed" with "Closed by an admin", and the link page says "Registration for Fall 2027 is closed."
@@ -67,7 +68,7 @@ tags: [registration]
     id: registration-see
 - extendedWaitUntil:
     visible:
-      id: registrations-season-heading
+      id: registrations-heading
     timeout: 15000
 - tapOn:
     id: registrations-row
@@ -89,7 +90,7 @@ tags: [registration]
 # the view is replaced by Registrations, the removed row gone, the group heading focused
 - extendedWaitUntil:
     visible:
-      id: registrations-season-heading
+      id: registrations-heading
     timeout: 15000
 - assertNotVisible: "Leo Two.*"
 - tapOn: "Back"

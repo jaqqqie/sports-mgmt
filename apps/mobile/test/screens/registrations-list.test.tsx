@@ -1,10 +1,8 @@
 /**
  * [US2-AS2, FR-013, FR-021] Registrations by division (`@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/registrations/index`, params `{ orgId, seasonId, focusGroup? }`).
- * Wording (contracts/api.md): heading `<season>` (focus), subheading `<total> registered · <n> have no team` (010); group heading `Needs a division · <n>`, `<division> · <n>`; row
- * `<First Last> · <gradeLine> [· Outside range]`, second line `<guardian names joined ", "> · <registered date>`; `Show all <n>`; empty group `No registrations yet.`;
- * lost access `You no longer have access to registrations for <org>.` then back to the org page. Each group shows its first 5 rows (newest first as the API sends
- * them) and "Show all N" expands it in place. A row opens the registration view; Back restores scroll and the row gets focus (the remembered opener).
- * Test ids proposed: registrations-season-heading, registrations-total, registrations-group-heading, registrations-row, registrations-show-all, registrations-group-empty.
+ * 039 (H-3): the page is "Sign-ups"; a group is its division's name with a line beside it (range, count); a row is the child, the grade, "Outside range" and the team,
+ * or what is missing. Each group shows its first 5 rows and "Show all N" expands it in place. A row opens the registration view; Back focuses the remembered opener.
+ * Test ids proposed: registrations-heading, registrations-window, registrations-group-heading, registrations-group-meta, registrations-row, registrations-show-all, registrations-group-empty.
  */
 import { describe, expect, it } from "@jest/globals";
 import { act, userEvent } from "@testing-library/react-native";
@@ -93,43 +91,37 @@ function spec() {
 }
 
 describe("[US2-AS2] the groups", () => {
-  it("focuses the season heading; '4 registered · 4 have no team' (010: nobody in this world is on a team)", async () => {
+  it("focuses the page heading and says the season and until when sign-ups are open", async () => {
     const r = await list();
-    expect(r.focus.testID()).toBe("registrations-season-heading");
-    expect(textOf(r.byTestId("registrations-season-heading"))).toBe("Fall 2027");
-    expect(textOf(r.byTestId("registrations-total"))).toBe("4 registered · 4 have no team");
+    expect(r.focus.testID()).toBe("registrations-heading");
+    expect(textOf(r.byTestId("registrations-window"))).toMatch(/Fall 2027.*Open.*Jul 15/);
   });
-  it("'Needs a division' first, then every division of the season in order, empty ones too, each headed '<division> · N'", async () => {
+  it("'Needs a division' first, then every division of the season in order, empty ones too, each with its count", async () => {
     const r = await list();
-    expect(headings(r)).toEqual([
-      "Needs a division · 1",
-      "K–2nd · 0",
-      "3rd–4th · 1",
-      "5th · 2",
-      "6th · 0",
-    ]);
+    expect(headings(r)).toEqual(["Needs a division", "K–2nd", "3rd–4th", "5th", "6th"]);
+    const metas = r.view.getAllByTestId("registrations-group-meta").map((n) => textOf(n));
+    expect(metas.map((m) => m.split(" · ").at(-1))).toEqual(["1", "0", "1", "2", "0"]);
   });
   it("no 'Needs a division' group when it has none", async () => {
     const r = await list(
       registrationApi(regSeasonWorld(), { rows: spec().filter((x) => x.divisionId !== null) }),
     );
-    expect(headings(r)[0]).toBe("K–2nd · 0");
+    expect(headings(r)[0]).toBe("K–2nd");
   });
-  it("a row: name, grade line, guardians' names and the date registered; 'Outside range' when the division does not cover the grade", async () => {
+  it("a row: name, grade and what is missing; 'Outside range' only when the division does not cover the grade", async () => {
     const r = await list();
-    const texts = r.view.getAllByTestId("registrations-row").map((n) => textOf(n));
-    expect(texts).toContain("Leo Ortega · Grade 3 · No teamPriya Ortega, Sam Ortega · Jun 1, 2027");
-    expect(texts).toContain("Zoe Park · Grade 3 · No team · Outside rangeKim Park · Jun 1, 2027");
-    expect(texts).toContain("Mia Castillo · Grade 7Rosa Castillo, Daniel Castillo · Jun 1, 2027");
-    expect(texts.find((t) => t.startsWith("Sofia"))).not.toContain("Outside range");
+    const of = (name: string) =>
+      r.view
+        .getAllByTestId("registrations-row")
+        .map((n) => textOf(n))
+        .find((t) => t.includes(name));
+    expect(of("Leo Ortega")).toMatch(/No team.*Grade 3/);
+    expect(of("Zoe Park")).toMatch(/Grade 3.*Outside range/);
+    expect(of("Mia Castillo")).toMatch(/No division.*Grade 7/);
+    expect(of("Mia Castillo")).not.toContain("Outside range");
+    expect(of("Sofia")).not.toContain("Outside range");
   });
-  it("[Needs a division] is never marked 'Outside range'", async () => {
-    const r = await list();
-    expect(textOf(r.view.getAllByTestId("registrations-row")[0] as never)).not.toContain(
-      "Outside range",
-    );
-  });
-  it("empty groups say 'No registrations yet.'", async () => {
+  it("empty groups say so", async () => {
     const r = await list();
     expect(r.view.getAllByTestId("registrations-group-empty")).toHaveLength(2);
   });
@@ -172,7 +164,7 @@ describe("[Navigation and focus contract] opening a registration, Back, and the 
     const r = await list();
     const row0 = r.view
       .getAllByTestId("registrations-row")
-      .find((n) => textOf(n).startsWith("Leo")) as never;
+      .find((n) => textOf(n).includes("Leo")) as never;
     await userEvent.press(row0);
     await r.settle();
     expect(r.router.lastHref()).toBe(`${SEASON}/registrations/${REG.regLeo}`);
@@ -182,7 +174,7 @@ describe("[Navigation and focus contract] opening a registration, Back, and the 
   it("after a removal the view comes back with focusGroup: the named group's heading gets focus and the param is cleared", async () => {
     const r = await list(undefined, { params: { focusGroup: DIVS[1].id } });
     expect(r.focus.testID()).toBe("registrations-group-heading");
-    expect(headings(r)).toContain("3rd–4th · 1");
+    expect(headings(r)).toContain("3rd–4th");
   });
   it("after removing the only 'Needs a division' row the group is gone: focus falls back to the season heading", async () => {
     const mia = row({
@@ -195,7 +187,7 @@ describe("[Navigation and focus contract] opening a registration, Back, and the 
     });
     const api = registrationApi(regSeasonWorld(), { rows: [mia] });
     const r = await list(api);
-    expect(headings(r)[0]).toBe("Needs a division · 1");
+    expect(headings(r)[0]).toBe("Needs a division");
     // The removal: the list refetches without the group the registration was in.
     const focusedBefore = r.focus.history().length;
     api.reg.rows.length = 0;
@@ -208,12 +200,12 @@ describe("[Navigation and focus contract] opening a registration, Back, and the 
     await r.settle();
     expect(headings(r).some((h) => h.startsWith("Needs a division"))).toBe(false);
     expect(r.focus.history().length).toBeGreaterThan(focusedBefore);
-    expect(r.focus.testID()).toBe("registrations-season-heading");
+    expect(r.focus.testID()).toBe("registrations-heading");
   });
   it("focusGroup 'none' focuses 'Needs a division'", async () => {
     const r = await list(undefined, { params: { focusGroup: "none" } });
     expect(r.focus.testID()).toBe("registrations-group-heading");
-    expect(headings(r)[0]).toBe("Needs a division · 1");
+    expect(headings(r)[0]).toBe("Needs a division");
   });
 });
 

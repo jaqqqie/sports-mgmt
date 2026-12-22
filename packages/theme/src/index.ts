@@ -124,6 +124,10 @@ const contrastPairs: Theme["contrastPairs"] = [
   { fg: "onStatusDanger", bg: "statusDanger", use: "text" },
   { fg: "onStatusInfo", bg: "statusInfo", use: "text" },
   { fg: "onStatusNeutral", bg: "statusNeutral", use: "text" },
+  // A row to sort out is tinted, with ordinary text on it, and warning words also sit on white (039).
+  { fg: "text", bg: "statusWarning", use: "text" },
+  { fg: "textMuted", bg: "statusWarning", use: "text" },
+  { fg: "onStatusWarning", bg: "surface", use: "text" },
   // The emphasised block (023).
   { fg: "onEmphasis", bg: "emphasis", use: "text" },
   { fg: "onEmphasisMuted", bg: "emphasis", use: "text" },
