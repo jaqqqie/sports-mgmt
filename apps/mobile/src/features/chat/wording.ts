@@ -2,6 +2,8 @@
  * 012 chat: every screen string (contracts/api.md "Wording"; the formatting functions are in `@sm/domain` `chat.ts`).
  * Role words ("Head coach", "Admin") come from the server's `tag`, never from here.
  */
+import { EVENT } from "@/features/schedules/wording";
+
 export const CHAT = {
   tabTitle: "Chat",
   /** `Chat, 3 unread` (the badge's accessibility label). */
@@ -49,6 +51,20 @@ export const ROOM = {
 
 /** The pinned strip over the messages (035 A4). */
 export const NEXT = { label: "NEXT", spoken: "Next", cancelled: "Cancelled" } as const;
+
+/** A message's event card (036). */
+export const EVENT_CARD = {
+  kind: { practice: "Practice", game: "Game" },
+  sinceCancelled: "Since cancelled",
+  cancelled: "Cancelled",
+  changed: "Changed",
+  ended: "Ended",
+  gone: EVENT.removed,
+  /** For an admin who is not in the room: it may also be their own access to the schedule that ended. */
+  unavailable: "This event is no longer available.",
+  goneShort: "Event gone",
+  open: "Open the event",
+} as const;
 
 export const COMPOSER = {
   placeholder: "Message",

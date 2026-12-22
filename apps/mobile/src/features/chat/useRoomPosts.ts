@@ -108,6 +108,8 @@ export function useRoomPosts(opts: {
   const loadingOlderRef = useRef(false);
   const loadingNewerRef = useRef(false);
   const loadingRef = useRef(false);
+  /** Changes to posts of the older page being read right now: that page may have been read before them. */
+  const skipped = useRef(new Map<string, ChatPost>());
   const [firstPage, setFirstPage] = useState<FirstPage | null>(null);
   useEffect(() => {
     alive.current = true;
@@ -170,12 +172,17 @@ export function useRoomPosts(opts: {
     const cur = winRef.current;
     if (!cur?.olderCursor || loadingOlderRef.current) return;
     loadingOlderRef.current = true;
+    skipped.current.clear();
     setLoadingOlder(true);
     try {
       const page = await chatApi.posts(teamId, { before: cur.olderCursor });
       if (!alive.current) return;
       const now = winRef.current ?? cur;
-      put({ ...now, posts: [...page.posts, ...now.posts], olderCursor: page.olderCursor });
+      put({
+        ...now,
+        posts: [...page.posts.map((p) => skipped.current.get(p.id) ?? p), ...now.posts],
+        olderCursor: page.olderCursor,
+      });
     } catch (e) {
       fail(e);
     } finally {
@@ -233,13 +240,17 @@ export function useRoomPosts(opts: {
       if (!cur) return [];
       let posts = cur.posts;
       const added: ChatPost[] = [];
+      // Older than the window while earlier posts are not loaded: it comes with its own page (036; an event's change moves old posts).
+      const oldest = cur.olderCursor === null ? undefined : cur.posts[0];
+      const unloaded = (p: ChatPost) =>
+        oldest !== undefined && seqOf(p.cursor) < seqOf(oldest.cursor);
       for (const p of changed) {
         const i = posts.findIndex((x) => x.id === p.id);
         if (i >= 0) posts = withQuotes([...posts.slice(0, i), p, ...posts.slice(i + 1)], p);
-        else if (cur.newerCursor === null) {
+        else if (cur.newerCursor === null && !unloaded(p)) {
           posts = insertBySeq(posts, p);
           added.push(p);
-        }
+        } else if (loadingOlderRef.current) skipped.current.set(p.id, p);
       }
       put({ ...cur, posts });
       return added;

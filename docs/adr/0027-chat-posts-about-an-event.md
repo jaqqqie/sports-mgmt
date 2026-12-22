@@ -23,10 +23,16 @@
   `app.chat_event_posts` (latest posts about an event, with the total) checks `authz.can_read_chat`, like every chat read.
 - Deleting the event keeps the post and drops the tag. The chat guard allows that one change, on removed posts too, and moves the
   post's `rev` so live readers pick the change up.
+- Added 2026-12-21 (specs/036-event-cards): `event` also carries the place, whether the event changed after the post, and why it was
+  cancelled and whether that came after the post, behind the same check. An open room reads only posts whose `rev` moved, so a trigger
+  on `app.team_event` moves `rev` on an event's unremoved posts when its date, times, place or cancellation changes, and signals the
+  room (ids only). Lock order is chat room, organization, team, event, posts: `rev` must be in commit order, so the schedule
+  commands lock the room first, as chat writes do. Accepted: a reader without schedule access who calls the API directly sees such a
+  post come back unchanged from `changes`; it names no event, and a reaction added and taken back looks the same.
 - Pushes are unchanged: `chat_queue_push` and its wording carry no event details.
 
 ## Consequences
 
 - One nullable column and no new table; a post cannot be about two events, and the room has no per-event filter.
 - A reader of the room without schedule access sees a post that may be "about" something they cannot see; the tag is simply absent.
-- Admin-scope event pages and a chat-side event card (7d) are later work; the post data already carries the event for them.
+- Admin-scope event pages are later work: an admin who is neither a parent nor a coach of the team sees the card but can't open it.

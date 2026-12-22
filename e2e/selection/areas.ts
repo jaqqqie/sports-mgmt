@@ -279,8 +279,8 @@ export const RULES: Rule[] = [
   // posts about an event (031): chat posts carry an event of the team's schedule, and deleting the event drops the tag
   ...rules(
     area("chat", "schedules"),
-    "a chat post about an event: migration 84 adds the column, the foreign key on the schedule's events and the chat reads",
-    `${MIG}/*_84_*.sql`,
+    "a chat post about an event: migration 84 adds the column, the foreign key on the schedule's events and the chat reads; 85 (036) moves those posts when the event changes",
+    `${MIG}/*_{84,85}_*.sql`,
   ),
   // chat (012)
   ...rules(
