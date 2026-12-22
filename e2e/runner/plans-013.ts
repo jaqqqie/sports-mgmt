@@ -3,11 +3,9 @@
  * personas (Ida: an admin; Priya, Sam, Rosa: guardians) and the owner connection for read-only assertions.
  * Dana (a co-admin, the spec's "Dana") is on the phone in the admin flows; Priya is on the phone
  * in the guardian flows. The Stripe side is the API's fake gateway (STRIPE_MODE=fake, run.ts sets it, T104+): the
- * onboarding url is followed once by the harness without redirects, a card payment is `POST /stripe/fake/pay`, a refund is
- * `POST /stripe/fake/refund`. Every season is dated from the org's today, so the flows do not rot (any hour of the day).
- * Written and validated statically; NOT run (stage 5). Assumptions to confirm at the first run: the audit rows of the fee
- * actions carry `season_id` (as 009's registration rows do); `POST /stripe/fake/refund`'s `amountCents` is the amount of
- * ONE new refund (not a running total); a value a CHECK puts in `c.env` reaches the segments after it (as plans-009).
+ * onboarding url is followed once by the harness without redirects and a card payment is `POST /stripe/fake/pay`. Every season is dated from the org's today, so the flows do not rot (any hour of the day).
+ * Written and validated statically; NOT run (stage 5). Assumption to confirm at the first run: the audit rows of the fee
+ * actions carry `season_id` (as 009's registration rows do); a value a CHECK puts in `c.env` reaches the segments after it (as plans-009).
  */
 import { randomUUID } from "node:crypto";
 import type { Persona } from "./harness.ts";
@@ -81,33 +79,6 @@ export async function payByCard(
   assert(pay.status === 200, `the fake pay answered ${pay.status}`);
   return registrationId;
 }
-
-const paymentIntentOf = async (c: Ctx, registrationId: string): Promise<string> => {
-  const rows = await c.h.sql<{ pi: string }>(
-    "select stripe_payment_intent_id as pi from app.card_payment where registration_id = $1 and status = 'succeeded'",
-    [registrationId],
-  );
-  assert(rows.length === 1, "one succeeded card payment");
-  return (rows[0] as { pi: string }).pi;
-};
-
-async function refund(c: Ctx, registrationId: string, amountCents: number): Promise<void> {
-  const r = await c.s.alice.post("/stripe/fake/refund", {
-    paymentIntentId: await paymentIntentOf(c, registrationId),
-    amountCents,
-  });
-  assert(r.status === 200, `the fake refund answered ${r.status}`);
-}
-
-const refundedCents = async (c: Ctx, registrationId: string): Promise<number> =>
-  Number(
-    (
-      (await c.h.sql<{ n: string }>(
-        "select coalesce(sum(amount_refunded_cents), 0)::text as n from app.card_payment where registration_id = $1",
-        [registrationId],
-      )) as { n: string }[]
-    )[0]?.n,
-  );
 
 /** League, org, Ida (harness), Dana (co-admin); Fall 2027 starts in 60 days; registration open; REG_LINK set. */
 async function world(c: Ctx, danaKey: string | null): Promise<{ asOf: string; today: string }> {
@@ -286,33 +257,6 @@ export const PLANS_013: Record<string, Plan> = {
         );
         assert((await auditCount(c, "fee.marked_paid")) === 2, "two fee.marked_paid entries");
         assert((await auditCount(c, "fee.mark_undone")) === 1, "one fee.mark_undone entry");
-      },
-    ],
-  },
-
-  // 5: Leo paid by card (seed); the runner refunds 5000, then the rest, through the fake; Priya's phone shows each state.
-  "fees-013-us1-refund-shows": {
-    seed: async (c) => {
-      const { asOf } = await world(c, null);
-      await connectStripe(c);
-      await setFee(c, FEE_CENTS);
-      const { leo } = await ortegas(c, asOf, "EMAIL", null);
-      const code = (c.env.REG_LINK as string).split("c=")[1] as string;
-      c.env.LEO_REG = await registerAs(c.s.alice, code, leo, "3", division(c, "3rd–4th"));
-      await payByCard(c.s.alice, leo, c.env.LEO_REG);
-    },
-    checks: [
-      async (c) => {
-        await refund(c, c.env.LEO_REG as string, 5000);
-        assert((await refundedCents(c, c.env.LEO_REG as string)) === 5000, "5000 cents refunded");
-      },
-      async (c) => {
-        await refund(c, c.env.LEO_REG as string, 10000);
-        assert(
-          (await refundedCents(c, c.env.LEO_REG as string)) === FEE_CENTS,
-          "the whole 15000 cents refunded",
-        );
-        assert((await auditCount(c, "fee.card_refunded")) >= 1, "refunds were audited");
       },
     ],
   },

@@ -182,6 +182,15 @@ describe("[US3-1] the Teams root", () => {
     expect(r.api.callsTo("GET", "/v1/teams")).toHaveLength(1);
   });
 
+  it("[038 A1] an admin who also coaches gets their teams here and no way into admin mode (that is on Home)", async () => {
+    const me = { ...coachMe(2), admin: { orgCount: 1, leagueCount: 0, receivesUpdates: true } };
+    const r = await renderApp(<MyTeams />, { api: newApi({ ...world(ONE_ORG), me }) });
+    expect(r.view.queryAllByTestId("my-teams-row")).not.toHaveLength(0);
+    expect(r.queryByTestId("admin-club")).toBeNull();
+    expect(r.queryByTestId("admin-link-seasons")).toBeNull();
+    expect(r.api.callsTo("GET", /^\/v1\/admin\//)).toEqual([]);
+  });
+
   it("[SC-003] a row opens that team's coach page (Teams tab, team row: two taps)", async () => {
     const r = await open();
     const row = r.view.getAllByTestId("my-teams-row").find((n) => /3rd–4th Navy/.test(textOf(n)));

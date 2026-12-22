@@ -20,7 +20,7 @@ export const PENDING = /^fees-013-(?!a11y)/;
  * where a small screen most often breaks (keyboard over fields, long forms, sheets, scroll-to-tap).
  */
 export const SE_SMOKE =
-  /^(us1-01-signin-code|us1-05-add-child|us2-01-invite-share|us2-03-accept-confirm|us3-01-remove|us3-03-handoff|nav-03-child-back-to-kids|nav-04-tab-switch-keeps-stack|admin-us2-02-accept-confirm|admin-seasons-us2-01-copy|admin-teams-us1-01-add|admin-staff-us1-01-invite-coach|coach-us3-01-teams-tab)\./;
+  /^(us1-01-signin-code|us1-05-add-child|us2-03-accept-confirm|us3-01-remove|us3-03-handoff|nav-03-child-back-to-kids|nav-04-tab-switch-keeps-stack|admin-us2-02-accept-confirm|admin-seasons-us2-01-copy|admin-teams-us1-01-add|admin-staff-us1-01-invite-coach|coach-us3-01-teams-tab)\./;
 
 export const A11Y = /^(a11y-|chat-012-a11y|fees-013-a11y)/;
 

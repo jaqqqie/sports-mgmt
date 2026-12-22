@@ -2,7 +2,6 @@ appId: com.example.sportsmgmt.e2e
 name: "[US3-4, US3-5] archive, restore and delete: Archive and Delete return to the org page (one org and two orgs)"
 tags: [seasons]
 ---
-# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US3-4, US3-5] Archive season (after asking) leaves the Seasons card and returns to the org page; "Archived seasons (1)" lists
 #   it and its page is read-only with Restore season; Restore brings it back; a season with divisions offers no Delete; an empty
 #   season is deleted after asking and the app returns to the org page. Variant one-org: the Manage root shows one org and
@@ -106,6 +105,12 @@ tags: [seasons]
 - assertNotVisible:
     id: org-season-row
     text: "Fall 2026.*"
+# The page can come back scrolled down with the row under the header bar: Maestro calls that visible and the tap then lands
+# on the bar (041 run). Go to the top first, so the row is reached from below.
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: org-name-heading
 - scrollUntilVisible:
     centerElement: true
     element:

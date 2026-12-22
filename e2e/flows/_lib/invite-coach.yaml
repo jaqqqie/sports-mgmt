@@ -18,12 +18,6 @@ appId: com.example.sportsmgmt.e2e
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: admin-invite-kind-email
-- tapOn:
-    id: admin-invite-kind-email
-- scrollUntilVisible:
-    centerElement: true
-    element:
       id: admin-invite-contact
 - tapOn:
     id: admin-invite-contact

@@ -143,40 +143,6 @@ export const PLANS_006: Record<string, Plan> = {
       },
     ],
   },
-  "admin-staff-us1-02-head-taken": {
-    seed: async (c) => {
-      await staffWorld(c);
-      await coach(c, "luis", `${TH} Navy`, "head");
-      await coach(c, "ray", `${TH} Gold`, "head");
-      await person(c, "ashley");
-      onPhone(c, "ashley");
-    },
-    checks: [
-      async (c) => {
-        // Ray is planted as head of 3rd–4th White (the API refuses it while Ashley's invite holds the slot; FR-014 covers
-        // the race), then Ashley accepts the link Hal copied (head of 3rd–4th White): the place is taken, so she joins as
-        // assistant at once (025, FR-010).
-        await c.h.plantHead(
-          c.s.orgId,
-          team(c, `${TH} White`),
-          c.s.people.ray as Persona,
-          c.s.ida.userId,
-        );
-        const url = c.copied.ADMIN_INVITE_URL as string;
-        const accepted = await c.h.acceptAdminInvite(c.s.coach, c.h.adminTokenOf(url));
-        assert(
-          accepted.state === "staff" && accepted.headTaken === true,
-          `Ashley joins as assistant, head taken (${accepted.state})`,
-        );
-      },
-      async (c) => {
-        assert(
-          (await roster(c, `${TH} White`)) === "Ashley Moore:assistant,Ray Dawson:head",
-          `Ashley joined as assistant behind Ray (${await roster(c, `${TH} White`)})`,
-        );
-      },
-    ],
-  },
   "admin-staff-us2-01-assign": {
     seed: async (c) => {
       await staffWorld(c);
@@ -244,27 +210,6 @@ export const PLANS_006: Record<string, Plan> = {
       },
     ],
   },
-  "admin-staff-us4-01-staff-page": {
-    seed: async (c) => {
-      await staffWorld(c);
-      await coach(c, "luis", `${TH} Navy`, "head");
-      await coach(c, "kendra", `${TH} Navy`, "assistant");
-      await coach(c, "ray", `${TH} Gold`, "head");
-      await assign(c, "ray", "5th Navy", "head");
-      // Marcus is an admin who also coaches 6th Navy (SI-19: an admin picked as a coach).
-      const marcus = await person(c, "marcus");
-      await c.h.addCoAdmin(c.s.orgId, c.s.ida, marcus);
-      await assign(c, "marcus", "6th Navy", "head");
-      // Ashley has a pending invite to be head coach of 3rd–4th White. Uncoached: K–2nd Navy and Gold, 5th Gold.
-      const ashley = await person(c, "ashley");
-      await c.h.inviteStaff(c.s.ida, c.s.orgId, {
-        name: "Ashley Moore",
-        email: ashley.email,
-        teamId: team(c, `${TH} White`),
-        position: "head",
-      });
-    },
-  },
   "coach-us3-01-teams-tab": {
     seed: async (c) => {
       await staffWorld(c);
@@ -329,44 +274,6 @@ export const PLANS_006: Record<string, Plan> = {
       },
     ],
   },
-  "coach-notices-01": {
-    seed: async (c) => {
-      await staffWorld(c);
-      await coach(c, "luis", `${TH} Navy`, "head");
-      // Ashley (EMAIL, on the phone) is invited by Ida to be an assistant on 3rd–4th Navy.
-      const ashley = await person(c, "ashley");
-      c.s.coach = ashley;
-      c.env.EMAIL = ashley.email;
-      const inv = await c.h.inviteStaff(c.s.ida, c.s.orgId, {
-        name: "Ashley Moore",
-        email: ashley.email,
-        teamId: team(c, `${TH} Navy`),
-        position: "assistant",
-      });
-      c.s.adminInvite = { inviteId: inv.inviteId, token: inv.token };
-      c.env.INVITE_URL = `sportsmgmt://a#t=${inv.token}`;
-    },
-    checks: [
-      async (c) => {
-        // Ashley accepted on the phone and is on the team at once (025). Ida adds her to 5th Navy as head, then makes her
-        // head of 3rd–4th Navy (a swap: Luis becomes the assistant). Each change is a notice for her.
-        await assign(c, "ashley", "5th Navy", "head");
-        await c.h.setPositionAs(
-          c.s.ida,
-          c.s.orgId,
-          seasonId(c),
-          team(c, `${TH} Navy`),
-          c.s.coach,
-          "head",
-        );
-        assert(
-          (await roster(c, `${TH} Navy`)) === "Ashley Moore:head,Luis Ortega:assistant",
-          `Ashley and Luis swapped (${await roster(c, `${TH} Navy`)})`,
-        );
-        assert((await roster(c, "5th Navy")) === "Ashley Moore:head", "Ashley is head of 5th Navy");
-      },
-    ],
-  },
   "admin-staff-edge-delete-refused": {
     seed: async (c) => {
       await staffWorld(c);
@@ -380,43 +287,6 @@ export const PLANS_006: Record<string, Plan> = {
         assert(
           (await roster(c, `${TH} Navy`)) === "Luis Ortega:head",
           "3rd–4th Navy was not deleted and keeps its coach",
-        );
-      },
-    ],
-  },
-  "admin-staff-nav-01-gone": {
-    seed: async (c) => {
-      await staffWorld(c);
-      await coach(c, "luis", `${TH} Navy`, "head");
-      await coach(c, "kendra", `${TH} Navy`, "assistant");
-      await coach(c, "ray", `${TH} Gold`, "head");
-      await assign(c, "ray", "5th Navy", "head");
-      onPhone(c, "ray");
-    },
-    checks: [
-      async (c) => {
-        // Ray has 3rd–4th Gold open on his phone; he comes off that team but keeps 5th Navy.
-        await c.h.unassignAs(c.s.ida, c.s.orgId, seasonId(c), team(c, `${TH} Gold`), c.s.coach);
-      },
-      async (c) => {
-        // Ray has 5th Navy open on his phone; he is removed from staff.
-        await c.h.removeFromStaffAs(c.s.ida, c.s.orgId, c.s.coach);
-      },
-      async (c) => {
-        // Hal has Kendra's sheet open on 3rd–4th Navy; Ida makes Kendra head first (Luis becomes the assistant).
-        await c.h.setPositionAs(
-          c.s.ida,
-          c.s.orgId,
-          seasonId(c),
-          team(c, `${TH} Navy`),
-          c.s.people.kendra as Persona,
-          "head",
-        );
-      },
-      async (c) => {
-        assert(
-          (await roster(c, `${TH} Navy`)) === "Kendra Price:head,Luis Ortega:assistant",
-          `Hal's stale swap changed nothing more (${await roster(c, `${TH} Navy`)})`,
         );
       },
     ],

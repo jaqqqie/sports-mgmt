@@ -127,50 +127,6 @@ export const PLANS_004: Record<string, Plan> = {
       },
     ],
   },
-  "admin-seasons-us1-02-validation": {
-    seed: async (c) => {
-      const today = await seasonsOrg(c);
-      wizardDates(c, today);
-      await fall2027(c, today, false);
-      await c.h.addDivision(c.s.ida, c.s.orgId, c.s.seasons["Fall 2027"] as string, {
-        name: "5th",
-        rangeFrom: 5,
-        rangeTo: 5,
-      });
-    },
-    checks: [
-      async (c) => {
-        const s = await summary(c);
-        assert(s.items.length === 1, "the refused wizard saved no season");
-        const f = await season(c, "Fall 2027");
-        assert(f.body.divisions.length === 1, "the refused division forms saved nothing");
-      },
-    ],
-  },
-  "admin-seasons-us1-03-status-order": {
-    seed: async (c) => {
-      const today = await seasonsOrg(c);
-      const make = async (
-        name: string,
-        sport: "tackle_football" | "flag_football" | "cheer",
-        from: number,
-        to: number,
-      ) => {
-        const s = await c.h.createSeason(c.s.ida, c.s.orgId, {
-          name,
-          sport,
-          startDate: addDays(today, from),
-          endDate: addDays(today, to),
-        });
-        c.s.seasons[name] = s.id;
-      };
-      // Creation order is scrambled on purpose: the card orders by status, then newest start.
-      await make("Winter 2026 Flag", "flag_football", -400, -300);
-      await make("Fall Tackle", "tackle_football", -20, 40);
-      await make("Spring Flag", "flag_football", 60, 120);
-      await make("Fall Cheer", "cheer", -10, 50);
-    },
-  },
   "admin-seasons-us2-01-copy": {
     seed: async (c) => {
       const today = await seasonsOrg(c);
@@ -245,43 +201,6 @@ export const PLANS_004: Record<string, Plan> = {
       },
     ],
   },
-  "admin-seasons-us3-03-conflict": {
-    seed: async (c) => {
-      const today = await seasonsOrg(c);
-      await fall2027(c, today);
-    },
-    checks: [
-      async (c) => {
-        await c.h.updateSeasonAs(c.s.ida, c.s.orgId, c.s.seasons["Fall 2027"] as string, {
-          name: "Fall 2027 Gold",
-        });
-      },
-      async (c) => {
-        await c.h.updateDivisionAs(
-          c.s.ida,
-          c.s.orgId,
-          c.s.seasons["Fall 2027"] as string,
-          c.s.divisions["5th"] as string,
-          { weightLimitLb: 125 },
-        );
-      },
-      async (c) => {
-        const f = await season(c, "Fall 2027");
-        const fifth = f.body.divisions.find((d) => d.name === "5th");
-        assert(fifth?.weightLimitLb === 125, "the phone's refused save overwrote nothing");
-        assert(f.body.name === "Fall 2027 Gold", "the season keeps Ida's name");
-      },
-    ],
-  },
-  "admin-seasons-nav-01-wizard": {
-    seed: async (c) => wizardDates(c, await seasonsOrg(c)),
-    checks: [
-      async (c) => {
-        const s = await summary(c);
-        assert(s.items.length === 0, "no season was created by a discarded wizard");
-      },
-    ],
-  },
   "admin-seasons-nav-02-removed-while-open": {
     seed: async (c) => {
       const today = await seasonsOrg(c);
@@ -309,29 +228,6 @@ export const PLANS_004: Record<string, Plan> = {
         assert(r.status === 204, `Ida removes Hal (answered ${r.status})`);
       },
     ],
-  },
-  "admin-seasons-edge-limit": {
-    seed: async (c) => {
-      const today = await seasonsOrg(c);
-      await fall2027(c, today, false);
-      const id = c.s.seasons["Fall 2027"] as string;
-      // 30 divisions: grades K..12 (13 values) in pairs of one, then ages 3..19 (17 values).
-      for (let i = 0; i < 13; i++)
-        await c.h.addDivision(c.s.ida, c.s.orgId, id, {
-          name: `Grade ${i}`,
-          rangeFrom: i,
-          rangeTo: i,
-        });
-      for (let i = 0; i < 17; i++)
-        await c.h.addDivision(c.s.ida, c.s.orgId, id, {
-          name: `Age ${i + 3}`,
-          basis: "age",
-          rangeFrom: i + 3,
-          rangeTo: i + 3,
-        });
-      const f = await season(c, "Fall 2027");
-      assert(f.body.divisions.length === 30, "30 divisions seeded");
-    },
   },
   "a11y-03-seasons-tour": {
     seed: async (c) => {

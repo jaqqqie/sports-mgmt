@@ -2,7 +2,6 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-1..3] an admin renames a team and moves it to another division; one activity line names both"
 tags: [teams]
 ---
-# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
 # Covers: [US2-1..3] tapping a team opens the team page (006) whose Rename and Move open sheets (the name; the season's divisions, the current one selected); renaming 3rd–4th White to
 #   5th White and moving it to the 5th are two saves that stay on the team page, then Back to the division page it came from, which no longer lists it; the 5th lists it;
 #   the season page counts follow; one Activity line for each.
@@ -52,14 +51,9 @@ tags: [teams]
     id: team-name
 - eraseText
 - inputText: "5th White"
-- runFlow:
-    file: _lib/dismiss-keyboard.yaml
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: team-save
-- tapOn:
-    id: team-save
+# Done on the keyboard saves. A tap on Save while the keyboard is up only puts the keyboard down and saves nothing
+# (041 run, three times; release blocker 46): the flow does not hide that with a second tap.
+- pressKey: Enter
 - extendedWaitUntil:
     notVisible:
       id: team-rename-sheet

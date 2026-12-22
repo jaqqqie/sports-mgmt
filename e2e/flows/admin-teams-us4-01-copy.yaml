@@ -2,7 +2,6 @@ appId: com.example.sportsmgmt.e2e
 name: "[US4-1..4, SC-002] a new season copies last season's divisions and its team names; the old season is unchanged"
 tags: [teams, seasons]
 ---
-# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
 # Covers: [US4-1..4] step 2 shows "Also copy team names (8 teams)" ticked with "Names only. Archived teams aren't copied." and the preview's team counts; the new season has
 #   four divisions and the 8 teams, none archived; renaming a Fall 2028 team leaves Fall 2027's alone; one Activity line says "copied 4 divisions and 8 teams".
 #   SC-002 (copy a season with its teams) is timed in the recorded pass.
@@ -127,14 +126,9 @@ tags: [teams, seasons]
     id: team-name
 - eraseText
 - inputText: "5th Gold Two"
-- runFlow:
-    file: _lib/dismiss-keyboard.yaml
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: team-save
-- tapOn:
-    id: team-save
+# Done on the keyboard saves. A tap on Save while the keyboard is up only puts the keyboard down and saves nothing
+# (041 run, three times; release blocker 46): the flow does not hide that with a second tap.
+- pressKey: Enter
 # Saving goes back to the team page (006); Back returns to the division page.
 - scrollUntilVisible:
     direction: UP

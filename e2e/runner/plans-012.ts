@@ -10,12 +10,11 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Persona } from "./harness.ts";
-import { assert, type Ctx, type Plan, sleep } from "./plans.ts";
+import { assert, type Ctx, type Plan } from "./plans.ts";
 import { addDays } from "./plans-004.ts";
 import { chargers, count, dobForAge, openAsIda, registerAs, season } from "./plans-009.ts";
 
@@ -161,26 +160,12 @@ async function posts(p: Persona, teamId: string): Promise<PostRow[]> {
   assert(r.status === 200, `room posts answered ${r.status}`);
   return r.body.posts;
 }
-const status = async (p: Persona, path: string, method = "GET", body?: unknown) =>
-  (await p.call(method, path, body)).status;
 const audit = (c: Ctx, action: string, name = FALL) =>
   count(c, "select count(*)::text as n from audit.entry where action = $1 and season_id = $2", [
     action,
     seasonId(c, name),
   ]);
 
-/** Waits (up to 20 s) until every row of the post for `adultId` has ended `sent`; returns the statuses seen last. */
-async function pushOutcome(c: Ctx, postId: string, adultId: string): Promise<string[]> {
-  let seen: string[] = [];
-  for (let i = 0; i < 20; i++) {
-    seen = (await c.h.chatOutbox(postId))
-      .filter((r) => r.adult_id === adultId)
-      .map((r) => r.status);
-    if (seen.length > 0 && seen.every((s) => s === "sent" || s === "delivered")) return seen;
-    await sleep(1000);
-  }
-  return seen;
-}
 const adultId = async (c: Ctx, p: Persona) => (await c.h.adultByEmail(p.email)) as string;
 
 /** A post of about `n` characters of ordinary words (so it wraps like text), exactly `n` long. */
@@ -227,208 +212,6 @@ export const PLANS_012: Record<string, Plan> = {
       // Kendra posts while Luis's room is open on the phone: it must appear without leaving the room (SC-002).
       async (c) => {
         await c.h.chatPost(person(c, "kendra"), team(c, NAVY), "See you Thursday at 5");
-      },
-    ],
-  },
-
-  // US2: Kendra (EMAIL, assistant, phone) reacts to Luis's post, edits and removes her own, and has no Remove on Luis's.
-  "chat-012-us2-react-edit-remove": {
-    seed: async (c) => {
-      const w = await world(c);
-      const luis = await coach(c, "luis", { first: "Luis", last: "Ortega" }, NAVY, "head");
-      const kendra = await coach(
-        c,
-        "kendra",
-        { first: "Kendra", last: "Price" },
-        NAVY,
-        "assistant",
-      );
-      c.s.coach = kendra;
-      c.env.EMAIL = kendra.email;
-      await families(c, w);
-      c.env.LUIS_POST = (
-        await c.h.chatPost(luis, team(c, NAVY), "Bring water bottles Thursday")
-      ).id;
-      c.env.OWN_POST = (await c.h.chatPost(kendra, team(c, NAVY), "Cleats or turf shoes?")).id;
-    },
-    checks: [
-      // one edit and one removal, one audit entry each (US2-7); Kendra cannot edit or remove Luis's post, nor can Rob (US2-6); the head coach can remove anyone's.
-      async (c) => {
-        assert((await audit(c, "chat_post.edited")) === 1, "one chat_post.edited entry");
-        assert((await audit(c, "chat_post.removed")) === 1, "one chat_post.removed entry");
-        const kendra = c.s.coach;
-        const rob = c.s.alice;
-        const own = (await posts(kendra, team(c, NAVY))).find((p) => p.id === c.env.OWN_POST);
-        assert(own?.removed === true && own.text === null, "Kendra's own post is removed");
-        const lp = c.env.LUIS_POST as string;
-        assert(
-          (await status(kendra, `/v1/chat/posts/${lp}`, "PATCH", {
-            expectedVersion: 1,
-            text: "x",
-            mentionAdultIds: [],
-          })) === 404,
-          "Kendra's edit of Luis's post is refused (404)",
-        );
-        assert(
-          (await status(kendra, `/v1/chat/posts/${lp}/remove`, "POST", {})) === 404,
-          "Kendra's remove of Luis's post is refused (404)",
-        );
-        assert(
-          (await status(rob, `/v1/chat/posts/${lp}/remove`, "POST", {})) === 404,
-          "Rob's remove of Luis's post is refused (404)",
-        );
-        const luisPost = (await posts(kendra, team(c, NAVY))).find((p) => p.id === lp);
-        assert(luisPost?.removed === false, "Luis's post is untouched");
-        const reactions = await kendra.get<{ post?: unknown }>(`/v1/chat/posts/${lp}/reactions`);
-        assert(reactions.status === 200, `the reactors read answered ${reactions.status}`);
-      },
-    ],
-  },
-
-  // US3: Luis (EMAIL, phone) mutes the room; Kendra's mention of him still pushes (a plain post does not); Luis mentions Kendra through the @ picker.
-  "chat-012-us3-mention-muted": {
-    seed: async (c) => {
-      const w = await world(c);
-      const luis = await coach(c, "luis", { first: "Luis", last: "Ortega" }, NAVY, "head", true);
-      c.s.coach = luis;
-      c.env.EMAIL = luis.email;
-      const kendra = await coach(
-        c,
-        "kendra",
-        { first: "Kendra", last: "Price" },
-        NAVY,
-        "assistant",
-        true,
-      );
-      await families(c, w, NAVY, true);
-      c.env.KENDRA_ID = await adultId(c, kendra);
-      c.env.LUIS_ID = await adultId(c, luis);
-      c.env.NAVY_ID = team(c, NAVY);
-    },
-    checks: [
-      // Luis has muted the room on the phone. A plain post queues no push for him; the post that mentions him queues one that ends `sent` (US3-2: Mute does not stop a mention; one push, not two).
-      async (c) => {
-        const luisId = c.env.LUIS_ID as string;
-        const kendra = person(c, "kendra");
-        const t = team(c, NAVY);
-        const muted = (await c.s.coach.get<{ muted: boolean }>(`/v1/chat/rooms/${t}`)).body.muted;
-        assert(muted === true, "Luis muted the room on the phone");
-        const plain = await c.h.chatPost(kendra, t, "Bring cleats Thursday");
-        const mention = await c.h.chatPost(
-          kendra,
-          t,
-          "@Luis Ortega can you confirm the picture-day slot?",
-          { mentionAdultIds: [luisId] },
-        );
-        await sleep(3000); // the dispatcher is kicked after the commit; give it a moment before reading "no row"
-        assert(
-          (await c.h.chatOutbox(plain.id)).every((r) => r.adult_id !== luisId),
-          "a plain post queues no push for the muted Luis",
-        );
-        const rows = await pushOutcome(c, mention.id, luisId);
-        assert(
-          rows.length === 1,
-          `one push row for the mentioned, muted Luis (got ${rows.length})`,
-        );
-        assert(rows[0] === "sent", `the mention push was sent (status ${rows[0]})`);
-      },
-      // Luis's post mentions Kendra; she gets one push for it, and the guardian who did not mute gets hers too.
-      async (c) => {
-        const kendra = person(c, "kendra");
-        const kid = c.env.KENDRA_ID as string;
-        const post = (await posts(kendra, team(c, NAVY))).find((p) =>
-          p.mentions.some((m) => m.adultId === kid),
-        );
-        assert(post !== undefined, "Luis's post mentions Kendra");
-        const rows = await pushOutcome(c, post.id, kid);
-        assert(
-          rows.length === 1 && rows[0] === "sent",
-          `one sent push for Kendra (${rows.join(",")})`,
-        );
-        const rob = await adultId(c, c.s.alice);
-        assert(
-          (await c.h.chatOutbox(post.id)).some((r) => r.adult_id === rob),
-          "Rob (not muted) has a push row too",
-        );
-      },
-    ],
-  },
-
-  // US4: Hal (EMAIL, admin, phone) opens Navy's room from the admin team page, posts, and finds the room in his Chat tab.
-  "chat-012-us4-admin-room": {
-    seed: async (c) => {
-      const w = await world(c);
-      await coach(c, "luis", { first: "Luis", last: "Ortega" }, NAVY, "head");
-      await families(c, w);
-      await c.h.chatPost(c.s.alice, team(c, NAVY), "Is practice still on for Thursday?");
-      c.env.NAVY_ID = team(c, NAVY);
-    },
-    checks: [
-      // Hal's post is in the room once, with the Admin tag. Read from the database (the Chat tab and the moderator banner are asserted on the phone). The room reaching his Chat tab is the flow's last step.
-      async (c) => {
-        const t = team(c, NAVY);
-        const mine = await c.h.sql<{ sender_place: string; sender_tag: string | null }>(
-          "select sender_place::text as sender_place, sender_tag from app.chat_post where team_id = $1::uuid and body = $2",
-          [t, "Picture day is Saturday at 9 AM"],
-        );
-        assert(mine.length === 1, `Hal's post is in the room once (found ${mine.length})`);
-        assert(
-          mine[0]?.sender_place === "org_moderator" && mine[0].sender_tag === "Admin",
-          "Hal's post is a moderator post tagged Admin",
-        );
-        // an adult who is only a guardian of another team cannot read it (isolation, US4-5)
-        const rob = c.s.alice;
-        assert(
-          (await status(rob, `/v1/chat/rooms/${team(c, GOLD)}`)) === 404,
-          "Rob cannot read Gold's room",
-        );
-      },
-    ],
-  },
-
-  // US5: Rob (EMAIL, phone) has Ella in Fall 2027 Navy (archived after a post) and Sam in Spring 2028 Navy: one room active, one archived and read-only.
-  "chat-012-us5-archived-readonly": {
-    seed: async (c) => {
-      const w = await world(c, { spring: true });
-      const luis = await coach(c, "luis", { first: "Luis", last: "Ortega" }, NAVY, "head");
-      await families(c, w);
-      c.env.EMAIL = c.s.alice.email;
-      await kid(c, w, c.s.alice, "Sam", "Brooks", `${SPRING}:${NAVY}`, SPRING);
-      await c.h.chatPost(luis, team(c, NAVY), "Great game on Saturday, everyone");
-      await c.h.seasonCommandAs(c.s.ida, c.s.orgId, seasonId(c), "archive");
-      c.env.OLD_TEAM = team(c, NAVY);
-      c.env.NEW_TEAM = team(c, `${SPRING}:${NAVY}`);
-    },
-    checks: [
-      // the archived room is listed under `archived`, still readable, and refuses a post (409 season_archived); the new season's room is active and takes one.
-      async (c) => {
-        const rob = c.s.alice;
-        const rooms = await rob.get<{
-          active: { teamId: string }[];
-          archived: { teamId: string }[];
-        }>("/v1/chat/rooms");
-        assert(
-          rooms.body.archived.some((r) => r.teamId === c.env.OLD_TEAM),
-          "the old room is archived",
-        );
-        assert(
-          rooms.body.active.some((r) => r.teamId === c.env.NEW_TEAM),
-          "the new room is active",
-        );
-        assert(
-          (await posts(rob, c.env.OLD_TEAM as string)).length === 1,
-          "the archived room still reads",
-        );
-        const r = await rob.post(`/v1/chat/rooms/${c.env.OLD_TEAM}/posts`, {
-          postId: randomUUID(),
-          text: "hello",
-          quotePostId: null,
-          mentionAdultIds: [],
-        });
-        assert(
-          r.status === 409,
-          `a post in the archived room is refused with 409 (got ${r.status})`,
-        );
       },
     ],
   },

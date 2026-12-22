@@ -21,15 +21,15 @@ appId: com.example.sportsmgmt.e2e
     id: admin-accept-button
 - extendedWaitUntil:
     visible:
-      id: "invite-notifications-heading|tab-teams"
+      id: "(invite|teams)-notifications-heading|tab-teams"
     timeout: 20000
 - runFlow:
     when:
       visible:
-        id: invite-notifications-heading
+        id: "(invite|teams)-notifications-heading"
     commands:
       - tapOn:
-          id: invite-notifications-not-now
+          id: "(invite|teams)-notifications-not-now"
 - extendedWaitUntil:
     visible:
       id: tab-teams

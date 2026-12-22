@@ -2,7 +2,6 @@ appId: com.example.sportsmgmt.e2e
 name: '[US2-6] with two admins, "Leave this organization": access is lost and the other admin is notified'
 tags: [admin]
 ---
-# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US2-6] Hal leaves Chargers (two admins); he loses admin access (the Admin tab goes) and Ida is notified.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
 # (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).

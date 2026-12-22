@@ -2,7 +2,6 @@ appId: com.example.sportsmgmt.e2e
 name: "[a11y, SC-007] teams screens in dark mode and at the largest content size: division page, Add team, Edit team, archived list, team view, the refusal dialog"
 tags: [a11y, teams]
 ---
-# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
 # Covers: [SC-007] / Principle XI: the teams screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE).
 #   Screenshots are kept in the run's debug output for the manual contrast / clipping look. The recorded VoiceOver pass stays release blocker 17 (c).
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
@@ -120,9 +119,10 @@ tags: [a11y, teams]
       id: team-name
     timeout: 15000
 - takeScreenshot: a11y-teams-rename-sheet
+# The dimmed area closes the sheet. "50%,5%" is under the status bar and closes nothing (041 run); 12% is clear of it.
 - tapOn:
     id: team-rename-sheet-dim
-    point: "50%,5%"
+    point: "50%,12%"
 - extendedWaitUntil:
     notVisible:
       id: team-rename-sheet

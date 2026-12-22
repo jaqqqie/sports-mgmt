@@ -2,7 +2,6 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-3] Share again and Revoke on an invite row: the old link stops working at once"
 tags: [admin]
 ---
-# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US2-3] "Share again" makes a new link (share sheet opens) and the old link stops working; "Revoke" removes the
 #   row and the link stops working. The old link is checked with the invitee lookup as Ida (a person with no role).
 # RUNNER: seed: league HCYFL, org Chargers; Hal (EMAIL, Hal Admin) is its first admin. Ida (EMAIL2) is an

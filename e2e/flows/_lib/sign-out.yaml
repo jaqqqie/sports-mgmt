@@ -6,6 +6,9 @@ appId: com.example.sportsmgmt.e2e
 - retry:
     maxRetries: 3
     commands:
+      # In admin mode the family tabs are not on screen (038): leave it first.
+      - runFlow:
+          file: leave-admin.yaml
       - tapOn:
           id: tab-home
       - extendedWaitUntil:

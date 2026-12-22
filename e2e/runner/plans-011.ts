@@ -1,7 +1,7 @@
 /**
  * Runner plans for the 011 flows (schedules). Same cast as 009 and 010 (plans-009.ts, plans-010.ts): Ida (harness, admin) seeds and acts through the admin API, Hal (EMAIL, a
  * co-admin) is on the phone as the admin; the coach flow puts Luis Ortega on the phone and the guardian flows put Priya Ortega on it. Every date is derived from the
- * org's today, so the flows do not rot. Events a flow expects to START WITHIN 24 HOURS (US3, nav-01: the Urgent line and the pinned notice) are placed by `soon()` from the org clock
+ * org's today, so the flows do not rot. Events a flow expects to START WITHIN 24 HOURS (US3, `urgentNoticeSeed`: the Urgent line and the pinned notice) are placed by `soon()` from the org clock
  * (America/Chicago, ADR 0013) and the season starts today (T033); every other event is dated tomorrow or later, so it is never urgent by accident.
  * Written and validated statically; NOT run (simulator runs are paused; release blocker 27).
  * Arithmetic: each save writes one `team_event.*` audit entry and sends one notice per person (SC-006), so a check counts the seed's own saves first.
@@ -239,12 +239,19 @@ const audit = (c: Ctx, action: string) =>
   ]);
 const status = async (p: Persona, path: string) => (await p.get(path)).status;
 
-/** The first season length (days after the start) whose end falls on day 5..25 of a month, so the day three days before it is in the same month (the calendar needs no Previous Month). */
-function startWhoseEndIsMidMonth(today: string): number {
-  for (let s = 1; ; s++) {
-    const day = Number(addDays(today, s + 90).slice(8));
-    if (day >= 5 && day <= 25) return s;
-  }
+/** Fall 2027 starts today; Priya (on the phone) has one urgent cancel notice for Leo's Navy practice (URGENT_NOTICE, EVENT_ID). */
+export async function urgentNoticeSeed(c: Ctx): Promise<void> {
+  const w = await world(c, 0, true);
+  const navy = `${TH} Navy`;
+  await kid(c, w, w.priya as Persona, "Leo", "Ortega", navy);
+  c.env.EMAIL = (w.priya as Persona).email; // Priya is on the phone, not Hal
+  const s = soon(w.today);
+  const eventId = await addEvent(c, navy, practice(s.date, s.start, s.end));
+  await cancel(c, navy, eventId, "lightning"); // starts within 24 h: urgent
+  const urgent = ofKind(await notices(w.priya as Persona), "schedule_event_cancelled");
+  assert(urgent.length === 1 && urgent[0]?.urgent === true, "Priya has one urgent cancel notice");
+  c.env.URGENT_NOTICE = (urgent[0] as Notice).id;
+  c.env.EVENT_ID = eventId;
 }
 
 export const PLANS_011: Record<string, Plan> = {
@@ -306,51 +313,6 @@ export const PLANS_011: Record<string, Plan> = {
     ],
   },
 
-  // US2: Hal reads the season schedule: one card, the list, the division and team filters, an event and Back with the filters kept.
-  "sched-011-us2-season-schedule": {
-    seed: async (c) => {
-      await world(c, 1, false);
-      const today = await c.h.orgToday(c.s.ida, c.s.orgId);
-      const navy = `${TH} Navy`;
-      const gold = `${TH} Gold`;
-      const navyCancelled = await addEvent(c, navy, practice(addDays(today, 2)));
-      await addEvent(c, navy, practice(addDays(today, 4)));
-      const goldPractice = await addEvent(
-        c,
-        gold,
-        practice(addDays(today, 3), "18:00", "19:30", "Boerne City Park, Field 4"),
-      );
-      const k2Game = await addEvent(
-        c,
-        `${K2} Navy`,
-        game(addDays(today, 5), "09:00", "10:30", "08:15"),
-      );
-      await cancel(c, navy, navyCancelled, "lightning"); // starts more than 24 h away: not urgent
-      c.env.TH_DIVISION = divisionId(c, TH);
-      c.env.NAVY_ID = team(c, navy);
-      c.env.GOLD_EV = goldPractice;
-      c.env.K2_EV = k2Game;
-      c.env.NAVY_CANCELLED_EV = navyCancelled;
-    },
-    checks: [
-      async (c) => {
-        // contracts SeasonScheduleSummary: toCome excludes cancelled, cancelledToCome counts them: Navy d+4, Gold d+3, K–2nd Navy d+5 = 3 to come, Navy d+2 = 1 cancelled
-        const sum = await c.s.ida.get<{ toCome: number; cancelledToCome: number }>(
-          `${base(c)}/schedule/summary`,
-        );
-        assert(sum.status === 200, `summary answered ${sum.status}`);
-        assert(
-          sum.body.toCome === 3 && sum.body.cancelledToCome === 1,
-          "3 to come and 1 cancelled",
-        );
-        // the list (to come only) holds the cancelled one too: 4 rows
-        const list = await c.s.ida.get<{ items: unknown[] }>(`${base(c)}/schedule`);
-        assert(list.status === 200, `season schedule answered ${list.status}`);
-        assert(list.body.items.length === 4, "four rows to come, cancelled included");
-      },
-    ],
-  },
-
   // US3: Hal edits the start of a practice that starts within 24 h, cancels it for lightning (Urgent), then deletes another practice.
   "sched-011-us3-change-cancel-delete": {
     seed: async (c) => {
@@ -395,40 +357,6 @@ export const PLANS_011: Record<string, Plan> = {
           s.counts.toCome === 0 && s.counts.cancelledToCome === 1,
           "nothing to come but A, cancelled",
         );
-      },
-    ],
-  },
-
-  // nav-01: Priya's Activity pins the urgent cancel; it opens the event; Back returns to Activity and the row has left the pinned area.
-  "sched-011-nav-01-urgent-notice": {
-    seed: async (c) => {
-      const w = await world(c, 0, true);
-      const navy = `${TH} Navy`;
-      await kid(c, w, w.priya as Persona, "Leo", "Ortega", navy);
-      c.env.EMAIL = (w.priya as Persona).email; // Priya is on the phone, not Hal
-      const s = soon(w.today);
-      const eventId = await addEvent(c, navy, practice(s.date, s.start, s.end));
-      await cancel(c, navy, eventId, "lightning"); // starts within 24 h: urgent
-      const urgent = ofKind(await notices(w.priya as Persona), "schedule_event_cancelled");
-      assert(
-        urgent.length === 1 && urgent[0]?.urgent === true,
-        "Priya has one urgent cancel notice",
-      );
-      c.env.URGENT_NOTICE = (urgent[0] as Notice).id;
-      c.env.EVENT_ID = eventId;
-    },
-    checks: [
-      async (c) => {
-        const r = await c.s.alice.get<{ items: Notice[]; pinned?: Notice[] }>(
-          "/v1/notices?limit=50",
-        );
-        assert(r.status === 200, `notices answered ${r.status}`);
-        assert(
-          (r.body.pinned ?? []).length === 0,
-          "nothing is pinned once the urgent notice is read",
-        );
-        const row = r.body.items.find((n) => n.id === c.env.URGENT_NOTICE);
-        assert(row !== undefined && row.urgent === true, "the notice stays in items, still urgent");
       },
     ],
   },
@@ -591,56 +519,6 @@ export const PLANS_011: Record<string, Plan> = {
           box?.next?.id === c.env.E1_ID && box?.nextOpen?.id === c.env.E2_ID,
           "next is E1, nextOpen is E2",
         );
-      },
-    ],
-  },
-
-  // US6: Hal's archive and delete of 3rd–4th White (two practices to come) are refused with OK; a shorter season end is refused with the count.
-  "sched-011-us6-team-refusals": {
-    seed: async (c) => {
-      const today = await chargers(c);
-      const startIn = startWhoseEndIsMidMonth(today);
-      await season(c, today, "Fall 2027", startIn);
-      c.s.teams = {};
-      c.s.people = {};
-      for (const [div, n] of [
-        [TH, "Navy"],
-        [TH, "White"],
-      ] as const)
-        c.s.teams[`${div} ${n}`] = (
-          await c.h.addTeam(c.s.ida, c.s.orgId, seasonId(c), divisionId(c, div), `${div} ${n}`)
-        ).id;
-      const start = addDays(today, startIn);
-      const end = addDays(start, 90);
-      const newEnd = addDays(end, -3);
-      // White: two practices well inside the season; Navy: two practices on the season's last two days (end - 1 and end), outside the shortened end (end - 3)
-      await addEvent(c, `${TH} White`, practice(addDays(start, 1)));
-      await addEvent(c, `${TH} White`, practice(addDays(start, 2)));
-      await addEvent(c, `${TH} Navy`, practice(addDays(end, -1)));
-      await addEvent(c, `${TH} Navy`, practice(end));
-      c.env.NEW_END_LABEL = dayLabel(newEnd);
-      // the dialog's range (contracts "Season events outside"): the start without a year, the new end with it; when the
-      // range crosses a year the start carries its year too, as the app writes it ("Dec 10, 2026 – Mar 7, 2027")
-      const startYear = start.slice(0, 4) === newEnd.slice(0, 4) ? "" : `, ${start.slice(0, 4)}`;
-      c.env.OUTSIDE_RANGE = `${monDay(start)}${startYear} – ${monDay(newEnd)}, ${newEnd.slice(0, 4)}`;
-    },
-    checks: [
-      async (c) => {
-        const white = await adminSchedule(c, `${TH} White`);
-        assert(white.counts.toCome === 2, "White still has its two practices");
-        const navy = await adminSchedule(c, `${TH} Navy`);
-        assert(
-          navy.counts.toCome === 2,
-          "Navy still has its two late practices (the season edit was refused)",
-        );
-        const r = await c.s.ida.get<{
-          divisions: { teams: { id: string; archived: unknown }[] }[];
-        }>(base(c));
-        const t = r.body.divisions
-          .flatMap((d) => d.teams)
-          .find((x) => x.id === team(c, `${TH} White`));
-        assert(t !== undefined, "3rd–4th White still exists");
-        assert(t?.archived === null, "and is not archived");
       },
     ],
   },

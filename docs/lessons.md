@@ -52,3 +52,5 @@ repeat can be recognised. The full old text is in git history
 - 2026-12-21 (038): a navigation action the real router ignores (a partial `RESET`) only warned; the router double could not show it. Prove custom navigation in the real router (`ExpoRoot`) first.
 - 2026-12-21 (040): the guard false positive of 038 again: it refused a shell command writing TypeScript that held `role.key` and `queryKeys`. Second time; still to fix in the leanflow repo.
 - 2026-12-21 (040): the same as 037: folding the Edit team route into its page lost the refetch on return, Retry with the current fields and focus on a refusal; tests passed, the review found them. Second time.
+- 2026-12-22 (041): four slices of unrun flow edits cost a night to repair; 12 of 16 failures were three shared steps (sign-out from admin mode, the invite form's dropped choice, taps and scrolls that land on a sheet's dimmed area).
+- 2026-12-22 (041): the app went light-only in 7a-1 but the runner kept its dark passes; nothing flagged that they had stopped testing anything.

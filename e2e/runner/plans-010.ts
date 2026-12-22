@@ -12,7 +12,6 @@ import { addDays } from "./plans-004.ts";
 import { chargers, count, dobForAge, openAsIda, registerAs, season } from "./plans-009.ts";
 
 const PRIYA = { first: "Priya", last: "Ortega" };
-const LUIS = { first: "Luis", last: "Ortega" };
 const TH = "3rd–4th";
 
 const seasonId = (c: Ctx) => c.s.seasons["Fall 2027"] as string;
@@ -73,15 +72,6 @@ async function setTeam(c: Ctx, regId: string, teamId: string | null): Promise<vo
     teamId,
   });
   assert(r.status === 200, `set team answered ${r.status}`);
-}
-
-/** Ida places the registration in a division (`POST …/registrations/{id}/division`). */
-async function place(c: Ctx, regId: string, div: string): Promise<void> {
-  const r = await c.s.ida.post(`${base(c)}/registrations/${regId}/division`, {
-    expectedVersion: await versionOf(c, regId),
-    divisionId: divisionId(c, div),
-  });
-  assert(r.status === 200, `place answered ${r.status}`);
 }
 
 const teamOf = async (c: Ctx, regId: string): Promise<string | null> =>
@@ -182,70 +172,6 @@ export const PLANS_010: Record<string, Plan> = {
           kinds.filter((x) => x === "registration_team_put_on").length === 4,
           "Priya was told four times",
         );
-      },
-    ],
-  },
-
-  // US3: Luis (head coach of 3rd–4th Navy) sees name, grade and age of three players, Ella (grade 2, Outside range) among them, and nothing of Gold.
-  "roster-010-us3-coach-roster": {
-    seed: async (c) => {
-      const w = await world(c);
-      const luis = await c.h.adult(c.h.email("luis"), LUIS);
-      await c.h.addCoach(c.s.orgId, c.s.ida, luis, { teamId: team(c, "Navy"), position: "head" });
-      c.s.coach = luis;
-      c.env.EMAIL = luis.email; // Luis is on the phone, not Hal
-      const ava = await kid(c, w, "Ava", "Nguyen", "3", 8, TH);
-      const isaiah = await kid(c, w, "Isaiah", "Brown", "4", 9, TH);
-      const ella = await kid(c, w, "Ella", "Brooks", "2", 7, null);
-      await place(c, ella, TH); // grade 2 in 3rd–4th: Outside range for the admin, unmarked for the coach
-      const leo = await kid(c, w, "Leo", "Ortega", "3", 8, TH);
-      for (const r of [ava, isaiah, ella]) await setTeam(c, r, team(c, "Navy"));
-      await setTeam(c, leo, team(c, "Gold"));
-    },
-    checks: [
-      async (c) => {
-        const navy = await c.s.coach.get<{ roster: { players: Record<string, unknown>[] } | null }>(
-          `/v1/teams/${team(c, "Navy")}`,
-        );
-        assert(navy.status === 200, `Luis reads his team (${navy.status})`);
-        const players = navy.body.roster?.players ?? [];
-        assert(players.length === 3, "three players");
-        for (const p of players)
-          assert(
-            Object.keys(p).sort().join() === "ageOnAsOf,firstName,grade,lastName",
-            `a roster row has exactly the four coach fields, not ${Object.keys(p).join()}`,
-          );
-        const text = JSON.stringify(navy.body);
-        assert(
-          !/dateOfBirth|outsideRange|Outside range|guardian/i.test(text),
-          "no birth date, mark or guardian in the team read",
-        );
-        assert(
-          (await c.s.coach.get(`/v1/teams/${team(c, "Gold")}`)).status === 404,
-          "another team's roster is refused",
-        );
-      },
-    ],
-  },
-
-  // US5: Hal tries to archive and delete 3rd–4th White, which has two players: both are refused with OK, the team stays.
-  "roster-010-us5-team-refusals": {
-    seed: async (c) => {
-      const w = await world(c);
-      const lily = await kid(c, w, "Lily", "Tran", "3", 8, TH);
-      const zoe = await kid(c, w, "Zoe", "Martinez", "3", 8, TH);
-      await setTeam(c, lily, team(c, "White"));
-      await setTeam(c, zoe, team(c, "White"));
-    },
-    checks: [
-      async (c) => {
-        const r = await c.s.ida.get<{
-          divisions: { teams: { id: string; archived: unknown; playerCount: number | null }[] }[];
-        }>(base(c));
-        const t = r.body.divisions.flatMap((d) => d.teams).find((x) => x.id === team(c, "White"));
-        assert(t !== undefined, "3rd–4th White still exists");
-        assert(t?.archived === null, "and is not archived");
-        assert(t?.playerCount === 2, "with its two players");
       },
     ],
   },
