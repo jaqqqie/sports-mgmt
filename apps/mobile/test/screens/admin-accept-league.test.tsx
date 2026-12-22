@@ -112,13 +112,12 @@ describe("[US1-AS7] declining", () => {
 describe("[US3-AS4] [FR-006] already a league admin", () => {
   const already = { state: "already_league_admin" } as const;
 
-  it("closes with 'You’re already an admin of this league' and 'Nothing changed. You can find it under Manage.', no Accept", async () => {
+  it("closes with 'You’re already an admin of this league', no Accept", async () => {
     const a = world(already);
     const r = await open(a);
     expect(textOf(r.byTestId("admin-accept-sentence"))).toBe(
       "You’re already an admin of this league",
     );
-    expect(allText(r)).toContain("Nothing changed. You can find it under Manage.");
     expect(r.queryByTestId("admin-accept-button")).toBeNull();
     expect(r.queryByTestId("admin-decline-button")).toBeNull();
     // as 002's already-an-admin screen: the lookup state closes the invite

@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-3, US2-4] the coach-on-team sheet: swap head and assistant in one change, remove from this team, and open the person's staff page"
 tags: [staff]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US2-3] tapping a coach row opens a sheet titled "Kendra Price, 3rd–4th Navy" with Make head coach, Remove from this team and "See all of Kendra's teams" (her staff page); [US2-4] making Kendra head asks
 #   "Luis Ortega is head coach. Make Kendra Price head coach and Luis an assistant?" and swaps both with one Activity line; Remove from this team asks "Remove Luis Ortega from 3rd–4th Navy?" /
 #   "Luis Ortega stays on staff." and removes only the assignment ("Removed Luis Ortega from this team.").
@@ -17,7 +18,7 @@ tags: [staff]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

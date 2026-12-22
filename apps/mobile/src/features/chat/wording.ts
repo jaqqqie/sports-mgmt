@@ -9,7 +9,7 @@ export const CHAT = {
   /** `Chat, 3 unread` (the badge's accessibility label). */
   badgeLabel: (text: string) => `Chat, ${text} unread`,
   heading: "Chat",
-  empty: "No chats yet. Open a team from Manage to read its chat.",
+  empty: "No chats yet. Open a team in admin mode to read its chat.",
   archived: "Archived",
   muted: "Muted",
   mention: "Mention",

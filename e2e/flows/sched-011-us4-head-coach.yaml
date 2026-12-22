@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US4-AS1..AS4, SC-002] a head coach adds a practice, finds no buttons on a game, and cancels a practice in 5 taps from the Teams tab"
 tags: [schedules, coach]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US4-AS1] Teams, the team row, the Schedule card above the Roster card: "3 to come · 1 game", Add practice and "Games are set by Boerne Youth Chargers."; [US4-AS3] Add practice: title "Add practice", no Game/Practice segments, a date, the times,
 #   the place, Save goes back to the team page ("4 to come · 1 game"); [US4-AS4] the game's page has no Edit event, Cancel event or Delete and no History; [US4-AS3, SC-002] cancel a practice in 5 taps counted from the Teams tab: (1) the team row, (2) the
 #   practice's row, (3) Cancel event, (4) a reason, (5) the confirm button; the page then says "Cancelled · Weather". Answers the Teams-tab notifications re-ask through _lib/open-teams.yaml. The service refusals of AS4 and AS5 are checked via the API.
@@ -131,7 +132,7 @@ tags: [schedules, coach]
     id: history-card
 # SC-002: back at the Teams root, then 5 taps to cancel practice P1
 - tapOn:
-    id: tab-manage
+    id: tab-teams
 - extendedWaitUntil:
     visible:
       id: my-teams-heading

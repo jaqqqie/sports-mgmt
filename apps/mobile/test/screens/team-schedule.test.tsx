@@ -1,6 +1,6 @@
 /**
  * [US5-AS1, US5-AS2, US5-AS5, US4-AS1, US4-AS6, US1-AS8, FR-007, FR-008, FR-017, SC-007, XI] The team schedule, in its three variants: admin
- * `.../teams/[teamId]/schedule`, coach `@/app/(tabs)/admin/teams/[teamId]/schedule`, guardian `@/app/(tabs)/kids/[childId]/teams/[teamId]/schedule`.
+ * `.../teams/[teamId]/schedule`, coach `@/app/(tabs)/teams/[teamId]/schedule`, guardian `@/app/(tabs)/kids/[childId]/teams/[teamId]/schedule`.
  * Wording (contracts/api.md "Wording" row "Team schedule"): title `<team>`; header guardian `<child> · <org> · <season>`, coach and admin `<org> · <season>`; week groups
  * from `today` (the response's, never the phone's): `This week · Sep 6 – 12`, `Next week · Sep 13 – 19`, `Week of Sep 20` (Monday to Sunday); rows: day, line, location,
  * `Cancelled · <Reason>`, `Changed: was …`; `Show past (<n>)` at the end (n as sent), newest first. Lost access on the next load (US4-AS6, US5-AS5): coach `You're no
@@ -13,8 +13,8 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, userEvent } from "@testing-library/react-native";
 import AdminSchedule from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/schedule";
-import CoachSchedule from "@/app/(tabs)/admin/teams/[teamId]/schedule";
 import GuardianSchedule from "@/app/(tabs)/kids/[childId]/teams/[teamId]/schedule";
+import CoachSchedule from "@/app/(tabs)/teams/[teamId]/schedule";
 import type { RenderedApp } from "../_helpers";
 import { itIsAccessibleLargest, newApi, press, textOf } from "../_support";
 import { harness } from "../fake-api/harness";
@@ -159,7 +159,7 @@ describe("[US5-AS1, FR-008] rows", () => {
     const coach = await openCoach();
     await userEvent.press(coach.r.byTestId(`team-schedule-row-${EV(3)}`));
     await coach.r.settle();
-    expect(coach.r.router.lastHref()).toBe(`/(tabs)/admin/teams/${ID.navy}/events/${EV(3)}`);
+    expect(coach.r.router.lastHref()).toBe(`/(tabs)/teams/${ID.navy}/events/${EV(3)}`);
     const guardian = await openGuardian();
     await userEvent.press(guardian.r.byTestId(`team-schedule-row-${EV(3)}`));
     await guardian.r.settle();
@@ -250,7 +250,7 @@ describe("[US4-AS6] a coach who lost access", () => {
     await r.queryClient.refetchQueries();
     await r.settle();
     expect(r.announcements).toContain("You're no longer a coach of 3rd–4th Navy.");
-    expect(dismissTos(r)).toEqual(["/(tabs)/admin"]);
+    expect(dismissTos(r)).toEqual(["/(tabs)/teams"]);
   });
 });
 

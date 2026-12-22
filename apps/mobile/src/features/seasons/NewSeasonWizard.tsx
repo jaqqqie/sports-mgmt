@@ -8,6 +8,7 @@ import { View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { useAdminFailure } from "@/features/admin/useAdminQueries";
+import { chooseSeason } from "@/features/adminMode/choice";
 import { ActionError, LoadError } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
 import { Button, Heading, makeStyles, Screen, Text, type TextField } from "@/ui";
@@ -104,6 +105,8 @@ export function NewSeasonWizard({ orgId }: { orgId: string }) {
     onSuccess: async (season) => {
       markSaved();
       await cache.changed(season);
+      // Admin mode shows the season just made.
+      chooseSeason(orgId, season.id);
       router.replace({
         pathname: "/(tabs)/admin/[orgId]/seasons/[seasonId]",
         params: { orgId, seasonId: season.id },

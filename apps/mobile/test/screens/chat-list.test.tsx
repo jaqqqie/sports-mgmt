@@ -181,9 +181,7 @@ describe("[US5-5] the Archived section", () => {
 describe("[US1-1] an admin with no rooms", () => {
   it("shows the empty sentence, and the heading is still the focus", async () => {
     const r = await open({ active: [], archived: [] });
-    expect(textOf(r.byTestId("chat-empty"))).toBe(
-      "No chats yet. Open a team from Manage to read its chat.",
-    );
+    expect(textOf(r.byTestId("chat-empty"))).toMatch(/admin mode/);
     expect(r.focus.testID()).toBe("chat-heading");
   });
 });

@@ -68,6 +68,7 @@ export function HomeScreen() {
   const filter = chosen !== null && slots.has(chosen) ? chosen : null;
   const { query, events } = useFamilyEvents({ fillThrough: (all) => fillTarget(all, filter) });
   const me = useQuery({ queryKey: queryKeys.me, queryFn: api.me });
+  const isAdmin = (me.data?.admin.orgCount ?? 0) + (me.data?.admin.leagueCount ?? 0) > 0;
   const rooms = useChatRooms();
   const goneNotice = useGoneNotice();
   // The "no longer ..." message stays until Home loses focus, as on Family.
@@ -98,6 +99,17 @@ export function HomeScreen() {
         initials={initialsOf(me.data?.profile)}
         avatarRef={refFor("home-avatar")}
         bellRef={refFor("home-bell")}
+        adminRef={refFor("home-admin")}
+        onAdmin={
+          isAdmin
+            ? () => {
+                opened("home-admin");
+                // Switch tabs, then pop that stack: admin mode always opens on Season.
+                router.navigate("/(tabs)/admin");
+                router.dismissAll();
+              }
+            : undefined
+        }
         onAccount={() => {
           opened("home-avatar");
           router.push("/(tabs)/home/account");

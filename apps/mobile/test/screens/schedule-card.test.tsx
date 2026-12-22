@@ -1,7 +1,7 @@
 /**
  * [US1-AS1, US1-AS7, US4-AS1, US4-AS2, FR-001, FR-007, FR-008, FR-017, SC-004, SC-007, XI] The Schedule card on the admin team page
  * (`@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/index`) and on the coach team page
- * (`@/app/(tabs)/admin/teams/[teamId]/index`), above the Roster card.
+ * (`@/app/(tabs)/teams/[teamId]/index`), above the Roster card.
  * Wording (contracts/api.md "Wording", "Schedule card"): heading `Schedule`; counts `<n> to come · <g> games` AS SENT (`1 game`; the `· <g> games`
  * part omitted at 0); up to three rows (day, event line, location; cancelled: `Cancelled · <Reason>`; changed: `Changed: was <values>`); buttons `Add event`,
  * `See full schedule`; empty `Nothing on the schedule yet`; read-only when the team or season is archived (no add button); coach: `Add practice` and
@@ -13,7 +13,7 @@ import { describe, expect, it } from "@jest/globals";
 import type { CoachTeamDetail, MeResponse, MyTeamsResponse } from "@sm/contracts";
 import { userEvent } from "@testing-library/react-native";
 import TeamPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/index";
-import CoachTeamPage from "@/app/(tabs)/admin/teams/[teamId]/index";
+import CoachTeamPage from "@/app/(tabs)/teams/[teamId]/index";
 import { itIsAccessibleLargest, newApi, press, textOf } from "../_support";
 import { rosterApi } from "../fake-api/rosters";
 import { EV, gold, navy, ORG_NAME, schedulesOn } from "../fake-api/schedules";
@@ -264,7 +264,7 @@ describe("[US4-AS1, US4-AS2] the coach card", () => {
       "Games are set by Boerne Youth Chargers.",
     );
     await press(r, "schedule-add-practice");
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/teams/${TEAM}/add-practice`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/teams/${TEAM}/add-practice`);
   });
 
   it("an assistant: the rows and 'Boerne Youth Chargers sets the schedule.', no add button; the head coach beside has one", async () => {
@@ -281,10 +281,10 @@ describe("[US4-AS1, US4-AS2] the coach card", () => {
   it("'See full schedule' opens the coach schedule; a row opens the coach event page", async () => {
     const r = await openCoach();
     await press(r, "schedule-see-all");
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/teams/${TEAM}/schedule`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/teams/${TEAM}/schedule`);
     await userEvent.press(r.byTestId(`schedule-row-${EV(1)}`));
     await r.settle();
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/teams/${TEAM}/events/${EV(1)}`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/teams/${TEAM}/events/${EV(1)}`);
   });
 
   it("a 404 (nothing seeded, or the assignment ended) shows no card; the seeded coach sees it", async () => {

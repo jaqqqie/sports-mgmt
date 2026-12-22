@@ -92,7 +92,7 @@ export default function NoticeDetail() {
               // Teams root under the page when Teams was never opened, so Back and a re-tap of Teams reach it.
               onPress={() =>
                 router.navigate(
-                  { pathname: "/(tabs)/admin/teams/[teamId]", params: { teamId: target.teamId } },
+                  { pathname: "/(tabs)/teams/[teamId]", params: { teamId: target.teamId } },
                   { withAnchor: true },
                 )
               }
@@ -125,7 +125,7 @@ export default function NoticeDetail() {
               testID="notice-open-teams"
               // Switch to Teams (NAVIGATE: a cross-tab `dismissTo` is a no-op), then pop its stack to the root.
               onPress={() => {
-                router.navigate("/(tabs)/admin");
+                router.navigate("/(tabs)/teams");
                 router.dismissAll();
               }}
             />

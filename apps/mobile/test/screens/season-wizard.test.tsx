@@ -9,10 +9,11 @@
  * copy-source,preview,preview-row,create,error}, <date id>-{sheet,done,cancel}, discard-{dialog,confirm,cancel}, banner-retry.
  */
 import { describe, expect, it } from "@jest/globals";
-import { userEvent } from "@testing-library/react-native";
+import { renderHook, userEvent } from "@testing-library/react-native";
 import { queryKeys } from "@/api/keys";
 import Wizard from "@/app/(tabs)/admin/[orgId]/seasons/new";
 import { adminApi } from "@/features/admin/adminApi";
+import { useChosen } from "@/features/adminMode/choice";
 import { markLeavingViaTab } from "@/features/common/leaveViaTab";
 import { allText, fill, itIsAccessibleLargest, newApi, press, textOf } from "../_support";
 import { renderApp } from "../render";
@@ -163,6 +164,9 @@ describe("[US1-2] [US1-3] step 2 with no source season: Start empty", () => {
     expect(body?.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(r.router.lastHref()).toBe(`/(tabs)/admin/${ORG1}/seasons/${body?.id}`);
     expect(r.router.calls.at(-1)?.method).toBe("replace");
+    // 038 A5: admin mode then shows the season just made.
+    const chosen = await renderHook(() => useChosen());
+    expect(chosen.result.current).toEqual({ orgId: ORG1, seasonId: body?.id });
     expect(r.queryClient.getQueryData(queryKeys.season(ORG1, body?.id as string))).toBeTruthy();
   });
 

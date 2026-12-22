@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US1-1..5, SC-002] an admin creates Fall 2027 empty and adds the four HCYFL divisions and an age division"
 tags: [seasons]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US1-1..5] the org page shows "No seasons yet"; New season, wizard step 1 then step 2 with Start empty; the season page opens with
 #   no divisions; four grade divisions and one age division are added and listed in grade order with their wording; the org page then
 #   lists the season with "5 divisions" and the Activity card records the changes. SC-002 (two taps from the org page to a season) is
@@ -19,7 +20,7 @@ tags: [seasons]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

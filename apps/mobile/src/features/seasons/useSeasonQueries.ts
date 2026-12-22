@@ -13,7 +13,7 @@ import { PAGE } from "./wording";
 /**
  * `410 gone` on a season request: another admin deleted it (contracts/api.md; plan "Conflicts and gone").
  * Not an access change. Says so, drops the season from the cache, refreshes what lists it, and unwinds to the org
- * page without pushing a second one (`dismissTo` `[orgId]`; 020: the org page is never the Manage root). It can fire from the season
+ * page without pushing a second one (`dismissTo` `[orgId]`; 020: the org page is never a tab's root). It can fire from the season
  * page, the edit form or the division form.
  */
 export function handleSeasonGone(queryClient: QueryClient, orgId: string, seasonId: string): void {

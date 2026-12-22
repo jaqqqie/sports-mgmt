@@ -13,6 +13,7 @@ import { setFocusObserver } from "@/a11y/focus";
 import { createQueryClient, wireFocusManager } from "@/api/query-client";
 import { SessionProvider } from "@/auth/session";
 import { setGoneNotice } from "@/features/admin/goneNotice";
+import { forgetChoice } from "@/features/adminMode/choice";
 import { resetInviteDrafts } from "@/features/staff/inviteDraft";
 import { ThemeProvider } from "@/ui";
 import type {
@@ -229,6 +230,7 @@ export const renderApp: RenderApp = async (element: ReactElement, options = {}) 
     queryClient.clear();
     setGoneNotice(null);
     resetInviteDrafts();
+    forgetChoice();
   });
 
   const frame = { x: 0, y: 0, width: WIDTH[viewport], height: HEIGHT[viewport] };

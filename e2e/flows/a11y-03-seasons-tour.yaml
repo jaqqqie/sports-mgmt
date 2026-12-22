@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[a11y, SC-005] seasons screens in dark mode and at the largest content size: org card, wizard, calendar sheet, season page, division form, archive list"
 tags: [a11y, seasons]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [SC-005] / Principle XI: the seasons screens render, scroll and keep their controls reachable in dark mode
 #   (iPhone 15) and at the largest content size (iPhone SE), including the calendar sheet. Screenshots are kept in the run's debug
 #   output for the manual contrast / clipping look. The recorded VoiceOver pass stays release blocker 2.
@@ -18,7 +19,7 @@ tags: [a11y, seasons]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

@@ -55,7 +55,7 @@ export function useAdminQueryFailure(error: unknown, orgId?: string): void {
   }, [error, onFailure]);
 }
 
-/** The caller's orgs (`GET /v1/admin/orgs`). `enabled`: the Manage root reads it only once the check is fresh (020). */
+/** The caller's orgs (`GET /v1/admin/orgs`). `enabled`: admin mode reads it only for an adult with such a role (038). */
 export function useAdminOrgs(options: { enabled?: boolean } = {}) {
   const query = useQuery({
     queryKey: queryKeys.adminOrgs,

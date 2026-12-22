@@ -1,11 +1,16 @@
 import type { ComponentRef, Ref } from "react";
 import { View } from "react-native";
-import { Heading, IconButton, makeStyles, Tappable, Text } from "@/ui";
+import { Heading, Icon, IconButton, makeStyles, Tappable, Text } from "@/ui";
 import { HOME } from "./wording";
 
 const useStyles = makeStyles((t) => ({
-  row: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm },
-  title: { flex: 1 },
+  row: {
+    flexDirection: "row" as const,
+    flexWrap: "wrap" as const,
+    alignItems: "center" as const,
+    gap: t.space.sm,
+  },
+  title: { flexGrow: 1 },
   controls: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.xs },
   avatar: {
     width: t.size.avatar,
@@ -34,16 +39,21 @@ export function HomeHeader({
   initials,
   onAccount,
   onActivity,
+  onAdmin,
   avatarRef,
   bellRef,
+  adminRef,
 }: {
   title: string;
   titleRef: Ref<ComponentRef<typeof Heading>>;
   initials: string;
   onAccount: () => void;
   onActivity: () => void;
+  /** 038: the way into admin mode; undefined for an adult with no admin role. */
+  onAdmin?: (() => void) | undefined;
   avatarRef: (node: unknown) => void;
   bellRef: (node: unknown) => void;
+  adminRef: (node: unknown) => void;
 }) {
   const styles = useStyles();
   return (
@@ -55,6 +65,20 @@ export function HomeHeader({
           </Heading>
         </View>
         <View style={styles.controls}>
+          {onAdmin ? (
+            <Tappable
+              ref={adminRef}
+              look="chip"
+              label={HOME.adminMode}
+              onPress={onAdmin}
+              testID="home-admin"
+            >
+              <Icon name="admin" />
+              <Text variant="label" maxFontSizeMultiplier={AVATAR_MAX_FONT_SCALE}>
+                {HOME.admin}
+              </Text>
+            </Tappable>
+          ) : null}
           <IconButton
             ref={bellRef}
             icon="bell"

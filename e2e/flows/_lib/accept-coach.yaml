@@ -1,5 +1,6 @@
 appId: com.example.sportsmgmt.e2e
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # 025: edited without a simulator run; see release blocker 39
 # Sub-flow (006). Needs env LINK (a coach invite link, sportsmgmt://a#t=<token>) and ROLE_LINE (a text regex for the acceptance
 # screen's role line, e.g. "Coach: head coach of 3rd.4th White \\(Fall 2027\\)"). Starts signed in as the invitee; opens the
@@ -20,7 +21,7 @@ appId: com.example.sportsmgmt.e2e
     id: admin-accept-button
 - extendedWaitUntil:
     visible:
-      id: "invite-notifications-heading|tab-manage"
+      id: "invite-notifications-heading|tab-teams"
     timeout: 20000
 - runFlow:
     when:
@@ -31,5 +32,5 @@ appId: com.example.sportsmgmt.e2e
           id: invite-notifications-not-now
 - extendedWaitUntil:
     visible:
-      id: tab-manage
+      id: tab-teams
     timeout: 15000

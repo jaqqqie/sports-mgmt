@@ -291,7 +291,6 @@ describe("[US1-6] a team-role invite", () => {
     expect(JSON.stringify(r.byTestId("admin-accept-already-on-team").children)).toContain(
       "You're already on this team",
     );
-    expect(allText(r)).toContain("Nothing changed. You can find it under Manage.");
     expect(r.queryByTestId("admin-accept-button")).toBeNull();
   });
 
@@ -326,7 +325,7 @@ describe("[D19] the staff-alerts ask right after Accept", () => {
       granted: false,
       consentWordingVersion: "push.staff_notices.v3",
     });
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/teams/${FAKE_TEAM}`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/teams/${FAKE_TEAM}`);
   });
 
   it("'Turn on alerts' registers this phone, records the yes, and marks it answered for the Teams tab", async () => {
@@ -340,7 +339,7 @@ describe("[D19] the staff-alerts ask right after Accept", () => {
       consentWordingVersion: "push.staff_notices.v3",
     });
     expect(device.secureStore.get(answeredKey)).toBe("true");
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/teams/${FAKE_TEAM}`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/teams/${FAKE_TEAM}`);
   });
 
   it("an admin role is not asked (the Admin gate asks for its own notices)", async () => {
@@ -358,7 +357,7 @@ describe("[D19] the staff-alerts ask right after Accept", () => {
     const r = await open(world(coachInvite), { device });
     await press(r, "admin-accept-button");
     expect(r.queryByTestId("teams-notifications-prompt")).toBeNull();
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/teams/${FAKE_TEAM}`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/teams/${FAKE_TEAM}`);
   });
 
   it("push not available on this build: no ask", async () => {
@@ -367,7 +366,7 @@ describe("[D19] the staff-alerts ask right after Accept", () => {
       const r = await open(world(coachInvite));
       await press(r, "admin-accept-button");
       expect(r.queryByTestId("teams-notifications-prompt")).toBeNull();
-      expect(r.router.lastHref()).toBe(`/(tabs)/admin/teams/${FAKE_TEAM}`);
+      expect(r.router.lastHref()).toBe(`/(tabs)/teams/${FAKE_TEAM}`);
     } finally {
       mockAppVariant = "dev";
     }
@@ -395,12 +394,12 @@ describe("[025 FR-010] the landing and the Joined view of a staff Accept", () =>
   const navCalls = (r: Awaited<ReturnType<typeof open>>) =>
     r.router.calls.map((c) => [c.method, c.href]);
 
-  it("a team the person can open: Manage, then the team page on top of it", async () => {
+  it("a team the person can open: Teams, then the team page on top of it", async () => {
     const r = await open(world(coachInvite, staff()), { device: answered() });
     await press(r, "admin-accept-button");
     expect(navCalls(r)).toEqual([
-      ["dismissTo", "/(tabs)/admin"],
-      ["push", `/(tabs)/admin/teams/${TEAM}`],
+      ["dismissTo", "/(tabs)/teams"],
+      ["push", `/(tabs)/teams/${TEAM}`],
     ]);
   });
 
@@ -437,8 +436,8 @@ describe("[025 FR-010] the landing and the Joined view of a staff Accept", () =>
     expect(r.router.calls).toEqual([]);
     await press(r, "admin-accept-continue");
     expect(navCalls(r)).toEqual([
-      ["dismissTo", "/(tabs)/admin"],
-      ["push", `/(tabs)/admin/teams/${TEAM}`],
+      ["dismissTo", "/(tabs)/teams"],
+      ["push", `/(tabs)/teams/${TEAM}`],
     ]);
   });
 

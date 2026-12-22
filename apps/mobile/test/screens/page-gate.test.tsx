@@ -1,14 +1,12 @@
 /**
- * 015 T005 [US3] [FR-010] Manage: one stack, a gate per page (research R2, ADR 0021). Written FIRST: it decides T015.
+ * 015 T005 [US3] [FR-010] The admin and Teams stacks: a gate per page (research R2, ADR 0021). Written FIRST: it decides T015.
  *
  * Case 1 is the R2 probe: does expo-router's `Stack` forward the navigator's `screenLayout` at run time, so each screen is wrapped by
  * the function's result with its own route? (Answer recorded in the report of stage 4: yes, it does; the route's `name` is the file's
- * path inside the layout, `index`, `other`, `teams/[teamId]/index`.) The rest run the REAL `(tabs)/admin/_layout` and the real route
+ * path inside the layout, `index`, `other`, `teams/[teamId]/index`.) The rest run the REAL `(tabs)/admin/_layout`, `(tabs)/teams/_layout` and the real route
  * files in a real router (`ExpoRoot` over a mock route context; `renderApp` supplies the providers and the fake API):
- *  - My teams opens at once, with or without an admin role (FR-010, US3 AS-5, AS-7);
- *  - an admin with no team gets today's Admin root at the root (US3 AS-6);
- *  - `admin/teams/<id>` is the coach page, never the `[orgId]` page: a static segment beats a dynamic one (R1);
- *  - a link to an admin page opens it with the Manage root under it.
+ *  - the Teams tab opens at once, and a team's page is pushed over it (038: a stack of its own);
+ *  - a link to an admin page opens it with admin mode's root under it.
  * The two real gates stay as they are (their own tests: admin-gate.test.tsx, teams-notifications-prompt.test.tsx).
  */
 import { describe, expect, it, jest } from "@jest/globals";
@@ -26,7 +24,7 @@ import { createFakeDevice, renderApp } from "../render";
 import { coachApi015, coachMe015, ID } from "../schedules-support";
 
 // The jest router double's `Stack` renders its children bare, so it can't show whether `screenLayout` is forwarded: this file uses the
-// real router (the test below the probe builds the Manage stack from the real files).
+// real router (the test below the probe builds the stacks from the real files).
 jest.unmock("expo-router");
 
 const ADULT = "00000000-0000-4000-8000-0000000000a1";
@@ -69,17 +67,18 @@ describe("[R2 probe] the Stack forwards screenLayout", () => {
   });
 });
 
-/* ---------------------------------- the real Manage stack ---------------------------------- */
+/* ---------------------------------- the real stacks ---------------------------------- */
 
 type Mod = Record<string, unknown>;
-/** The Manage stack's route files, loaded when a test needs them (a missing file fails that test, not the probe). */
-const manageContext = () => {
+/** The stacks' route files, loaded when a test needs them (a missing file fails that test, not the probe). */
+const stacksContext = () => {
   return getMockContext({
     "(tabs)/admin/_layout": require("@/app/(tabs)/admin/_layout") as Mod,
     "(tabs)/admin/index": require("@/app/(tabs)/admin/index") as Mod,
-    "(tabs)/admin/orgs": require("@/app/(tabs)/admin/orgs") as Mod,
+    "(tabs)/teams/_layout": require("@/app/(tabs)/teams/_layout") as Mod,
+    "(tabs)/teams/index": require("@/app/(tabs)/teams/index") as Mod,
     "(tabs)/admin/[orgId]/index": require("@/app/(tabs)/admin/[orgId]/index") as Mod,
-    "(tabs)/admin/teams/[teamId]/index": require("@/app/(tabs)/admin/teams/[teamId]/index") as Mod,
+    "(tabs)/teams/[teamId]/index": require("@/app/(tabs)/teams/[teamId]/index") as Mod,
   });
 };
 
@@ -95,7 +94,7 @@ type World = {
   adminAsk?: boolean;
   staffAsk?: boolean;
 };
-async function openManage({
+async function openAt({
   orgs,
   teams,
   url = "/admin",
@@ -119,7 +118,7 @@ async function openManage({
     device.secureStore.set(key(ADULT_KEYS.staffPushPromptAnswered), "true");
     device.secureStore.set(key(ADULT_KEYS.staffPushPromptVersion), SCHEDULE_PUSH_WORDINGS[0]);
   }
-  const r = await renderApp(<ExpoRoot context={manageContext()} location={url} />, {
+  const r = await renderApp(<ExpoRoot context={stacksContext()} location={url} />, {
     api,
     device,
   });
@@ -129,64 +128,29 @@ const go = async (to: "back" | string) => {
   await act(async () => (to === "back" ? router.back() : router.push(to as Href)));
 };
 
-describe("[FR-010] My teams opens at once", () => {
-  it.each([
-    ["a coach with no admin role", { orgs: 0, teams: 1 }],
-    ["a coach who is an admin", { orgs: 1, teams: 1 }],
-  ] as const)("%s: Manage opens on My teams", async (_n, world) => {
-    const { r } = await openManage(world);
-    expect(r.queryByTestId("manage-my-teams")).not.toBeNull();
-    expect(r.queryByTestId("my-teams-heading")).not.toBeNull();
-  });
-
-  it("a team opens from My teams (a pushed page), and its Back returns to My teams", async () => {
-    const { r } = await openManage({ orgs: 1, teams: 1 });
+describe("[FR-010] the Teams tab opens at once", () => {
+  it("a team opens from My teams (a pushed page), and its Back returns there", async () => {
+    const { r } = await openAt({ orgs: 1, teams: 1, url: "/teams" });
     await press(r, "my-teams-row");
     expect(r.queryByTestId("coach-team-heading")).not.toBeNull();
     await go("back");
     expect(r.queryByTestId("my-teams-heading")).not.toBeNull();
   });
-
-  it("[R1] /admin/teams/<id> is the coach page, never the [orgId] page (a static segment beats a dynamic one)", async () => {
-    const { r, api } = await openManage({ orgs: 1, teams: 1, url: `/admin/teams/${ID.navy}` });
-    expect(r.queryByTestId("coach-team-heading")).not.toBeNull();
-    expect(r.queryByTestId("org-name-heading")).toBeNull();
-    expect(api.callsTo("GET", /^\/v1\/admin\/orgs\/[^/]+$/)).toEqual([]);
-  });
 });
 
 describe("[US3 AS-7] a link to an admin page", () => {
-  it("opens the page directly with the Manage root under it, and Back goes to the Manage root", async () => {
-    const { r } = await openManage({ orgs: 1, teams: 1, url: `/admin/${AID.org1}` });
+  it("opens the page with admin mode's root under it", async () => {
+    const { r } = await openAt({ orgs: 1, teams: 1, url: `/admin/${AID.org1}` });
     expect(r.queryByTestId("org-name-heading")).not.toBeNull();
     await go("back");
-    expect(r.queryByTestId("manage-my-teams")).not.toBeNull();
-  });
-
-  it("a coach who is an admin sees My teams and the org sections at once, with no row to open", async () => {
-    const { r } = await openManage({ orgs: 1, teams: 1 });
-    expect(r.queryByTestId("manage-my-teams")).not.toBeNull();
-    expect(r.queryByTestId("manage-admin-row")).toBeNull();
-  });
-});
-
-describe("[US3 AS-6] [020 FR-001] an admin with no team: the Manage root", () => {
-  it("opens at once with the org's card; no My teams; the org page is one tap away", async () => {
-    const { r } = await openManage({ orgs: 1, teams: 0 });
     await r.settle();
-    // 020: one org no longer lands on the org page; the org page is one tap away (Seasons & teams)
-    expect(r.queryByTestId("manage-title")).not.toBeNull();
-    expect(r.queryByTestId("manage-root-one")).not.toBeNull();
-    expect(r.queryByTestId("org-name-heading")).toBeNull();
-    expect(r.queryByTestId("manage-my-teams")).toBeNull();
-    await press(r, `manage-org-seasons-${AID.org1}`);
-    expect(r.queryByTestId("org-name-heading")).not.toBeNull();
+    expect(r.queryByTestId("admin-link-admins")).not.toBeNull();
   });
 });
 
 describe("[R2] one gate at a time: a link to a deep page keeps the root mounted, and only the page in front asks", () => {
   it("the admin notifications ask, answered on the page, does not come back when Back shows the root", async () => {
-    const { r } = await openManage({
+    const { r } = await openAt({
       orgs: 1,
       teams: 0,
       many: true,
@@ -199,14 +163,14 @@ describe("[R2] one gate at a time: a link to a deep page keeps the root mounted,
     await go("back");
     await r.settle();
     expect(r.queryByTestId("admin-push-heading")).toBeNull();
-    expect(r.queryByTestId("manage-orgs")).not.toBeNull();
+    expect(r.queryByTestId("admin-link-admins")).not.toBeNull();
   });
 
-  it("a coach: a link to /admin/teams/<id> asks the staff alerts once; Back shows My teams without asking again", async () => {
-    const { r } = await openManage({
+  it("a coach: a link to /teams/<id> asks the staff alerts once; Back shows My teams without asking again", async () => {
+    const { r } = await openAt({
       orgs: 0,
       teams: 1,
-      url: `/admin/teams/${ID.navy}`,
+      url: `/teams/${ID.navy}`,
       staffAsk: true,
     });
     expect(r.view.queryAllByTestId("teams-notifications-heading")).toHaveLength(1);

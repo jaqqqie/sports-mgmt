@@ -11,7 +11,7 @@ import { EVENT_CHAT, EVENT_POSTS_SHOWN, seeAllLabel } from "./eventPosts";
 import { roomHref } from "./eventSheetRules";
 import type { Scope } from "./scheduleApi";
 
-const COACH_ROOM = "/(tabs)/admin/teams/[teamId]/chat";
+const COACH_ROOM = "/(tabs)/teams/[teamId]/chat";
 const tagParams = (e: EventFacts) => ({ eventId: e.id, eventKind: e.kind, eventDate: e.date });
 
 type EventFacts = { id: string; kind: "game" | "practice"; date: string };

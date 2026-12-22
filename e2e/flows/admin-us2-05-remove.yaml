@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-5] an admin removes another admin: the removed admin loses access at once and is notified"
 tags: [admin, notices]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US2-5] Hal removes Ida after confirming; Ida loses admin access at once (also on her other sessions) and is
 #   told who removed her; the remaining admin sees the change in Activity.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
@@ -16,7 +17,7 @@ tags: [admin, notices]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

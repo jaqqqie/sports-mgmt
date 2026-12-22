@@ -1,9 +1,10 @@
 appId: com.example.sportsmgmt.e2e
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Sub-flow (006). Starts signed in on Home as Hal (as `open-season.yaml`): opens the Manage tab (Hal has no team, so its root is the Admin root),
 # answers the admin notifications prompt, taps the org page's Staff row and ends on the Staff page (By role, the season the app chose).
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: admin-prompt.yaml
 - extendedWaitUntil:

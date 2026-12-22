@@ -33,6 +33,7 @@ const KIDS = "/(tabs)/kids";
 const child = (id: string) => `/(tabs)/kids/${id}`;
 const HOME = "/(tabs)/home";
 const ADMIN = "/(tabs)/admin";
+const TEAMS = "/(tabs)/teams";
 const ACCEPT_G = `/invite/accept?t=${INVITE_TOKEN}`;
 const ACCEPT_A = `/admin-invite/accept?t=${ADMIN_TOKEN}`;
 const modalPresent = (stack: readonly string[]) => stack.some((h) => /accept/.test(h));
@@ -142,20 +143,20 @@ async function orgAccept(
 }
 
 describe("[contracts §9.3] org and league accept land in Manage", () => {
-  it("3. staff accept with a team: Manage's stack is [Manage, the team's page]; the modal is gone; Back goes to the Manage root", async () => {
+  it("3. staff accept with a team: the Teams stack is [Teams, the team's page]; the modal is gone; Back goes to the Teams root", async () => {
     const r = await orgAccept(coach, staff());
     const stack = applyNav([HOME, ACCEPT_A], calls(r));
-    expect(stack.slice(-2)).toEqual([ADMIN, `${ADMIN}/teams/${TEAM}`]);
+    expect(stack.slice(-2)).toEqual([TEAMS, `${TEAMS}/${TEAM}`]);
     expect(modalPresent(stack)).toBe(false);
-    expect(applyNav(stack, [back]).at(-1)).toBe(ADMIN);
+    expect(applyNav(stack, [back]).at(-1)).toBe(TEAMS);
   });
 
-  it("3b. the same from a deep Manage page: the page under the modal does not survive", async () => {
+  it("3b. the same from a page deep in Teams: the page under the modal does not survive", async () => {
     const r = await orgAccept(coach, staff());
-    const deep = [ADMIN, `${ADMIN}/${AID.org1}/staff`, ACCEPT_A];
+    const deep = [TEAMS, `${TEAMS}/another-team`, ACCEPT_A];
     const stack = applyNav(deep, calls(r));
-    expect(stack).toEqual([ADMIN, `${ADMIN}/teams/${TEAM}`]);
-    expect(applyNav(stack, [back])).toEqual([ADMIN]);
+    expect(stack).toEqual([TEAMS, `${TEAMS}/${TEAM}`]);
+    expect(applyNav(stack, [back])).toEqual([TEAMS]);
   });
 
   it("4. staff accept without a team to open, with the Manage tab shown (an admin role elsewhere): Manage root, nothing on top of it", async () => {
@@ -212,7 +213,7 @@ describe("[contracts §9.3] org and league accept land in Manage", () => {
     expect(r.router.calls).toEqual([]);
     await press(r, "admin-accept-continue");
     const stack = applyNav([HOME, ACCEPT_A], calls(r));
-    expect(stack.slice(-2)).toEqual([ADMIN, `${ADMIN}/teams/${TEAM}`]);
+    expect(stack.slice(-2)).toEqual([TEAMS, `${TEAMS}/${TEAM}`]);
     expect(modalPresent(stack)).toBe(false);
   });
 

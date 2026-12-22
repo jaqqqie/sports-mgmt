@@ -168,3 +168,11 @@ export function bodyOf(
 const ALICE_ADULT_ID = "00000000-0000-4000-8000-0000000000a1";
 export const biometricKey = (adultId = ALICE_ADULT_ID) => `biometricEnabled.${adultId}`;
 export const onboardedKey = (adultId = ALICE_ADULT_ID) => `onboarded.${adultId}`;
+
+/** Waits until nothing is being read, twice in a row: admin mode's reads start each other, so one `settle` can return between two. */
+export async function settleReads(r: RenderedApp): Promise<void> {
+  for (let quiet = 0, tries = 0; quiet < 2 && tries < 40; tries++) {
+    await r.settle();
+    quiet = r.queryClient.isFetching() === 0 ? quiet + 1 : 0;
+  }
+}

@@ -1,5 +1,5 @@
 import { Stack, useRouter, useScrollToTop } from "expo-router";
-import { type ComponentRef, type RefObject, useRef } from "react";
+import { type ComponentRef, type ReactNode, type RefObject, useRef } from "react";
 import { type ScrollView, View } from "react-native";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
@@ -17,12 +17,21 @@ const MEMBER_PREVIEW = 5;
 /**
  * League page H1, one scroll (spec "Visual design"): the league's name and "League · <n> member organizations", the
  * Member organizations card, the League admins card and the League activity card, each only with its permission
- * (`LeagueDetail.permissions`, never a role). No seasons card until 008c. Used as the Admin root for a person whose
- * leagues and orgs total one (`root`: no native header, so it keeps clear of the status bar) and as the pushed
+ * (`LeagueDetail.permissions`, never a role). No seasons card until 008c. Used as admin mode's root for a person with
+ * one league and no club (`root`: no native header, so it keeps clear of the status bar) and as the pushed
  * `league/[leagueId]` route. Focus: the league name heading; Back from the member list or the activity page focuses the
  * See all row that opened it.
  */
-export function LeaguePage({ leagueId, root = false }: { leagueId: string; root?: boolean }) {
+export function LeaguePage({
+  leagueId,
+  root = false,
+  top,
+}: {
+  leagueId: string;
+  root?: boolean;
+  /** 038: a row above everything (the way out of admin mode). */
+  top?: ReactNode;
+}) {
   const styles = useStyles();
   const router = useRouter();
   const league = useLeague(leagueId);
@@ -51,6 +60,7 @@ export function LeaguePage({ leagueId, root = false }: { leagueId: string; root?
   return (
     <Screen scroll scrollRef={scrollRef} headerless={root}>
       <Stack.Screen options={{ title: data?.name ?? "League" }} />
+      {top}
       {league.isError ? (
         <LoadError error={league.error} onRetry={() => void league.refetch()} />
       ) : null}

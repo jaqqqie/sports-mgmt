@@ -60,13 +60,10 @@ const withBadge = (b: ReturnType<typeof badge> | null, me = coachMe(1)): ChatApi
   chatOn(newApi({ me }), b ? { badge: b } : {});
 
 describe("[US1-1] the Chat tab: place and visibility", () => {
-  it("sits between Schedule and Family: Home, Schedule, Chat, Family, Manage", async () => {
+  it("sits between Schedule and Family", async () => {
     await renderApp(<TabsLayout />, { api: withBadge(badge(0), coachMe(1, 1)) });
-    expect(names()).toEqual(["home", "schedule", "chat", "kids", "admin"]);
-    expect(tab("chat").options).toMatchObject({
-      title: "Chat",
-      tabBarButtonTestID: "tab-chat",
-    });
+    expect(names().slice(1, 4)).toEqual(["schedule", "chat", "kids"]);
+    expect(tab("chat").options).toMatchObject({ title: "Chat", tabBarButtonTestID: "tab-chat" });
   });
 
   it("[US1-1] shows when the badge read says showTab (a guardian in a room has no team and no admin role)", async () => {

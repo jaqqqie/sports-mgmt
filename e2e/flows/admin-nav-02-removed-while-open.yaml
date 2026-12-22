@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[nav] removed from the org on another device while on an admin page: message, back to Kids, Admin tab gone"
 tags: [navigation, admin]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: navigation contract: losing admin access on an admin page shows "You're no longer an admin of Chargers." at the
 #   next screen load, returns to Kids, and the Admin tab disappears when no admin role remains.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
@@ -16,7 +17,7 @@ tags: [navigation, admin]
       id: home-title
     timeout: 15000
 - tapOn:
-    id: tab-manage
+    id: home-admin
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:
@@ -36,4 +37,4 @@ tags: [navigation, admin]
       id: home-title
     timeout: 20000
 - assertNotVisible:
-    id: tab-manage
+    id: home-admin

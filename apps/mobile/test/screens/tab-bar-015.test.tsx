@@ -1,12 +1,10 @@
 /**
  * 015 T005 [US3] [FR-001] [FR-013] The five icon tabs (`@/app/(tabs)/_layout`).
- * US3 AS-1 (Home, Schedule and Family always; Chat by `GET /v1/chat/badge` `showTab`; Manage for an admin of an org or league or an adult
- * with at least one team, from `GET /v1/me`: `admin.orgCount + admin.leagueCount > 0 || teams.count > 0`), AS-2 (an icon with its label,
- * the selected tab marked by more than colour, the spoken label is the name, "Chat, 3 unread", labels stop at 2x), FR-001 (order Home,
- * Schedule, Chat, Family, Manage; no Teams, Activity or Account tab; test ids `tab-home tab-schedule tab-chat tab-family tab-manage`),
- * AS-9 / FR-002 last row (a coach who loses their last team while on Manage, with no admin role, lands on Home), "Leaving controls" (the
- * `tabPress` discard now applies to Manage and Family, the routes `admin` and `kids`), FR-013 (`expectAccessible` of the bar's parts).
- * Folder names stay (ADR 0021): the Family tab is the route `kids`, Manage is `admin`; the new routes are `home` and `schedule`.
+ * US3 AS-1 (Home, Schedule and Family always; Chat by `GET /v1/chat/badge` `showTab`; 038: Teams for an adult with at least one team, from
+ * `GET /v1/me`, and no tab for admin mode), AS-2 (an icon with its label, the selected tab marked by more than colour, the spoken label is
+ * the name, "Chat, 3 unread", labels stop at 2x), AS-9 (who loses what the open tab was for lands on Home), "Leaving controls" (the
+ * `tabPress` discard applies to Teams, Family and admin mode), FR-013 (`expectAccessible` of the bar's parts).
+ * Folder names stay (ADR 0021): the Family tab is the route `kids`, admin mode is `admin`.
  * The Tabs double is admin-tabs.test.tsx's (`captured`, plus `barOptions`).
  */
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
@@ -29,12 +27,12 @@ jest.mock("expo-router", () => ({
   useSegments: () => (globalThis as { __segments?: string[] }).__segments ?? [],
   usePathname: () => (globalThis as { __pathname?: string }).__pathname ?? "/",
 }));
-const focusManage = (on: boolean) => {
-  (globalThis as { __segments?: string[] }).__segments = on ? ["(tabs)", "admin"] : [];
-  (globalThis as { __pathname?: string }).__pathname = on ? "/admin" : "/";
+const focusTeams = (on: boolean) => {
+  (globalThis as { __segments?: string[] }).__segments = on ? ["(tabs)", "teams"] : [];
+  (globalThis as { __pathname?: string }).__pathname = on ? "/teams" : "/";
 };
 beforeEach(() => {
-  focusManage(false);
+  focusTeams(false);
   captured.length = 0;
 });
 
@@ -87,34 +85,33 @@ const textsIn = (r: Awaited<ReturnType<typeof drawn>>): string[] => {
   return out;
 };
 
-const ORDER = ["home", "schedule", "chat", "kids", "admin"];
+const ORDER = ["home", "schedule", "chat", "kids", "teams"];
 const IDS: Record<string, string> = {
   home: "tab-home",
   schedule: "tab-schedule",
   chat: "tab-chat",
   kids: "tab-family",
-  admin: "tab-manage",
+  teams: "tab-teams",
 };
 const TITLES: Record<string, string> = {
   home: "Home",
   schedule: "Schedule",
   chat: "Chat",
   kids: "Family",
-  admin: "Manage",
+  teams: "Teams",
 };
 const ICON_OF: Record<string, IconName> = {
   home: "home",
   schedule: "schedule",
   chat: "chat",
   kids: "family",
-  admin: "manage",
+  teams: "team",
 };
 
 describe("[FR-001] the five tabs, in order", () => {
-  it("declares Home, Schedule, Chat, Family (kids), Manage (admin), and no Teams, Activity or Account tab", async () => {
+  it("a coach who is an admin sees Home, Schedule, Chat, Family (kids) and Teams, and no Admin, Activity or Account tab", async () => {
     await open(coachMe(1, 1), badge(0));
-    expect(names()).toEqual(ORDER);
-    for (const gone of ["teams", "activity", "account"]) expect(names()).not.toContain(gone);
+    expect(shownNames()).toEqual(ORDER);
   });
 
   it.each(ORDER)("the %s tab: its title, spoken label and test id", async (name) => {
@@ -128,7 +125,7 @@ describe("[FR-001] the five tabs, in order", () => {
 });
 
 describe("[US3 AS-1] who sees which tab", () => {
-  it("a guardian with no team, in no chat room: Home, Schedule, Family; no Chat, no Manage", async () => {
+  it("a guardian with no team, in no chat room: Home, Schedule, Family; no Chat, no Teams", async () => {
     await open(coachMe(0), badge(0, false));
     expect(shownNames()).toEqual(["home", "schedule", "kids"]);
   });
@@ -143,45 +140,38 @@ describe("[US3 AS-1] who sees which tab", () => {
     expect(shownNames()).toEqual(["home", "schedule", "kids"]);
   });
 
-  it("a coach (a team, no admin role) sees Manage", async () => {
+  it("a coach (a team, no admin role) sees Teams", async () => {
     await open(coachMe(1), badge(0, false));
-    expect(shownNames()).toEqual(["home", "schedule", "kids", "admin"]);
+    expect(shownNames()).toEqual(["home", "schedule", "kids", "teams"]);
   });
 
-  it("an admin of an org with no team sees Manage", async () => {
-    await open(coachMe(0, 1), badge(0, false));
-    expect(shown("admin")).toBe(true);
-  });
-
-  it("a league-only admin (orgCount 0, leagueCount 1) sees Manage", async () => {
-    const me: MeResponse = {
+  it("[038 A1] an admin with no team, of a club or only of a league, sees no tab for it: the way in is on Home", async () => {
+    const league: MeResponse = {
       ...adminMe(0),
       admin: { orgCount: 0, leagueCount: 1, receivesUpdates: false },
     };
-    await open(me, badge(0, false));
-    expect(shown("admin")).toBe(true);
+    for (const me of [coachMe(0, 1), league]) {
+      captured.length = 0;
+      await open(me, badge(0, false));
+      expect(shownNames()).toEqual(["home", "schedule", "kids"]);
+    }
   });
 
-  it("a coach who is also an admin sees all five tabs", async () => {
-    await open(coachMe(1, 1), badge(2));
-    expect(shownNames()).toEqual(ORDER);
-  });
-
-  it("Manage stays hidden until me has loaded", async () => {
+  it("Teams stays hidden until me has loaded", async () => {
     const api = newApi({ me: coachMe(2, 1) });
     api.setOffline(true);
     await renderApp(<TabsLayout />, { api });
-    expect(shown("admin")).toBe(false);
+    expect(shown("teams")).toBe(false);
   });
 
-  it("Manage comes and goes with me, no restart", async () => {
+  it("Teams comes and goes with me, no restart", async () => {
     const api = newApi({ me: coachMe(1) });
     const r = await renderApp(<TabsLayout />, { api });
-    expect(shown("admin")).toBe(true);
+    expect(shown("teams")).toBe(true);
     api.seed({ me: coachMe(0) });
     await r.queryClient.invalidateQueries({ queryKey: ["me"] });
     await r.settle();
-    expect(shown("admin")).toBe(false);
+    expect(shown("teams")).toBe(false);
   });
 });
 
@@ -244,9 +234,9 @@ describe("[US3 AS-2] icons, labels and the selected mark", () => {
 });
 
 describe("[Leaving controls] tab presses", () => {
-  it("Manage (admin) and Family (kids) mark a tab tap as leaving, so an open form is discarded without the dialog", async () => {
+  it("Teams, admin mode and Family (kids) mark a tab tap as leaving, so an open form is discarded without the dialog", async () => {
     await open(coachMe(1, 1), badge(0));
-    for (const name of ["admin", "kids"])
+    for (const name of ["teams", "admin", "kids"])
       expect((tab(name).listeners as { tabPress?: unknown }).tabPress).toBe(markLeavingViaTab);
   });
 
@@ -259,9 +249,9 @@ describe("[Leaving controls] tab presses", () => {
 });
 
 describe("[US3 AS-9] a coach who loses their last team", () => {
-  it("while Manage is focused and they are no admin: Manage goes and the app lands on Home", async () => {
+  it("while Teams is focused: Teams goes and the app lands on Home", async () => {
     const api = newApi({ me: coachMe(1) });
-    focusManage(true);
+    focusTeams(true);
     const r = await renderApp(<TabsLayout />, { api });
     expect(r.router.hrefs()).toEqual([]);
     api.seed({ me: coachMe(0) });
@@ -271,14 +261,15 @@ describe("[US3 AS-9] a coach who loses their last team", () => {
     expect(r.router.calls.some((c) => c.method === "replace")).toBe(true);
   });
 
-  it("an admin who coaches keeps Manage when the last team goes: nothing moves", async () => {
+  it("their last admin role while in admin mode: Home, also for a coach", async () => {
     const api = newApi({ me: coachMe(1, 1) });
-    focusManage(true);
+    (globalThis as { __segments?: string[] }).__segments = ["(tabs)", "admin"];
     const r = await renderApp(<TabsLayout />, { api });
-    api.seed({ me: coachMe(0, 1) });
+    expect(r.router.hrefs()).toEqual([]);
+    api.seed({ me: coachMe(1, 0) });
     await r.queryClient.invalidateQueries({ queryKey: ["me"] });
     await r.settle();
-    expect(r.router.hrefs()).toEqual([]);
+    expect(r.router.lastHref()).toBe("/(tabs)/home");
   });
 
   it("the same disappearance while another tab is focused moves nothing", async () => {

@@ -1,15 +1,16 @@
 /**
- * 020 [US1 AS-6, AS-7] [SC-003] Search on the Manage root: an admin types at least 2 letters and the root's other
- * parts give way to Players, Families and Teams (names matching anywhere, case ignored), each opening today's page; "No matches";
- * Clear. Registrations are read only once the field is first focused (D4). No search for a coach with no admin role (AS-7).
+ * 020 [US1 AS-6] [SC-003], 038 [A6]: search on admin mode's Sign-ups tab. At least 2 letters and the list gives way to Players, Families
+ * and Teams of the chosen season (names matching anywhere, case ignored), each opening today's page; "No matches"; Clear. The Sign-ups page
+ * opened from another page is the plain list.
  * World: 010's roster fake (Fall 2027 of the Chargers: Leo Ortega on 3rd–4th Gold with guardians Priya and Sam Ortega; Lily Tran with no
  * team), with the season's registration window open so its list can be read.
  */
 import { describe, expect, it } from "@jest/globals";
 import type { SeasonRegistration } from "@sm/contracts";
-import { act, fireEvent, userEvent, waitFor } from "@testing-library/react-native";
-import Manage from "@/app/(tabs)/admin/index";
-import { allText, fill, newApi, press, textOf } from "../_support";
+import { userEvent } from "@testing-library/react-native";
+import SignUps from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/registrations/index";
+import { TabPageContext } from "@/features/adminMode/tabPage";
+import { allText, fill, press, textOf } from "../_support";
 import {
   exampleTeams,
   REGID,
@@ -18,9 +19,7 @@ import {
   rosterSeason,
   T,
 } from "../fake-api/rosters";
-import { aliceMe } from "../fixtures";
 import { renderApp } from "../render";
-import { COACH_DETAIL015, COACH_TEAMS015, coachMe015, ID } from "../schedules-support";
 import { coltsSeason, ORG1, SID, seasonsWorld } from "../seasons-support";
 
 const registration: SeasonRegistration = {
@@ -46,9 +45,21 @@ const api = () => {
   return rosterApi({ world: { admin: w.admin, me: w.me } });
 };
 
-const open = async (a = api()) => {
-  const r = await renderApp(<Manage />, { api: a });
-  await waitFor(() => expect(r.queryByTestId("manage-search")).not.toBeNull());
+const LIST = "registrations-filter-all";
+const open = async (a = api(), tab = true) => {
+  const r = await renderApp(
+    tab ? (
+      <TabPageContext.Provider value="signUps">
+        <SignUps />
+      </TabPageContext.Provider>
+    ) : (
+      <SignUps />
+    ),
+    {
+      api: a,
+      params: { orgId: ORG1, seasonId: SID.fall27 },
+    },
+  );
   await r.settle();
   return r;
 };
@@ -57,24 +68,13 @@ const type = async (r: Awaited<ReturnType<typeof open>>, text: string) => {
   await fill(r, "manage-search", text);
   await r.settle();
 };
-const REGS = `/v1/admin/orgs/${ORG1}/seasons/${SID.fall27}/registrations`;
 
 describe("[US1 AS-6] search", () => {
-  it("reads registrations only once the field is first focused", async () => {
-    const a = api();
-    const r = await open(a);
-    expect(a.callsTo("GET", REGS)).toEqual([]);
-    await act(async () => fireEvent(r.byTestId("manage-search"), "focus"));
-    await r.settle();
-    expect(a.callsTo("GET", REGS)).toHaveLength(1);
-  });
-
-  it("[SC-003] 'leo' finds Leo Ortega (case ignored) with his team and season; the root's other parts give way", async () => {
+  it("[SC-003] 'leo' finds Leo Ortega (case ignored) with his team and season; the list gives way", async () => {
     const r = await open();
     await type(r, "leo");
     expect(r.queryByTestId("manage-results")).not.toBeNull();
-    expect(r.queryByTestId("manage-orgs")).toBeNull();
-    expect(r.queryByTestId("manage-todo")).toBeNull();
+    expect(r.queryByTestId(LIST)).toBeNull();
     const leo = r.byTestId(`manage-result-player-${REGID(6)}`);
     expect(textOf(leo)).toContain("Leo Ortega");
     expect(textOf(leo)).toContain("3rd–4th Gold · Fall 2027");
@@ -116,7 +116,7 @@ describe("[US1 AS-6] search", () => {
     expect(r.focus.testID()).toBe(`manage-result-team-${T.navy}`);
   });
 
-  it("one letter searches nothing; 'No matches' when nothing matches; Clear empties the field and brings the root back", async () => {
+  it("one letter searches nothing; 'No matches' when nothing matches; Clear empties the field and brings the list back", async () => {
     const r = await open();
     await type(r, "l");
     expect(r.queryByTestId("manage-results")).toBeNull();
@@ -126,19 +126,13 @@ describe("[US1 AS-6] search", () => {
     await press(r, "manage-search-clear");
     expect(r.byTestId("manage-search").props.value).toBe("");
     expect(r.queryByTestId("manage-results")).toBeNull();
-    expect(r.queryByTestId("manage-orgs")).not.toBeNull();
+    expect(r.queryByTestId(LIST)).not.toBeNull();
   });
-});
 
-describe("[US1 AS-7] a coach with no admin role", () => {
-  it("has no search field", async () => {
-    const r = await renderApp(<Manage />, {
-      api: newApi({
-        me: coachMe015(aliceMe),
-        coach: { teams: COACH_TEAMS015, details: { [ID.navy]: COACH_DETAIL015 } },
-      }),
-    });
-    expect(r.queryByTestId("manage-my-teams")).not.toBeNull();
+  it("[A6] the page opened from another page has no search and no season button", async () => {
+    const r = await open(api(), false);
+    expect(r.queryByTestId(LIST)).not.toBeNull();
     expect(r.queryByTestId("manage-search")).toBeNull();
+    expect(r.queryByTestId("admin-season-button")).toBeNull();
   });
 });

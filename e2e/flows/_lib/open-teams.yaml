@@ -1,10 +1,11 @@
 appId: com.example.sportsmgmt.e2e
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Sub-flow (006). Starts signed in as a coach on Home; opens the Manage tab (015: its root is My teams, id `manage-my-teams`). The first open shows the team-alerts ask in place of
 # the stack when push is available and the coach has not answered it (once per adult per phone); it is answered "Not now".
 # Ends on My teams.
 - tapOn:
-    id: tab-manage
+    id: tab-teams
 - extendedWaitUntil:
     visible:
       id: "my-teams-heading|teams-notifications-heading"

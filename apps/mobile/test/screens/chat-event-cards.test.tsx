@@ -178,7 +178,7 @@ describe("[036 A5] the card opens the event, and Reply comes back", () => {
   it("a coach: the event page in Manage, over that tab's root", async () => {
     const r = await open(world({ header: STAFF, coach: true }));
     await userEvent.press(r.byTestId(CARD));
-    expect(r.router.lastHref()).toBe(`/(tabs)/admin/teams/${CH.navy}/events/${EV(4)}?over=tab`);
+    expect(r.router.lastHref()).toBe(`/(tabs)/teams/${CH.navy}/events/${EV(4)}?over=tab`);
   });
 
   it("an admin who is neither a parent nor a coach sees the card and cannot open it", async () => {

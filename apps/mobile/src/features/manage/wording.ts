@@ -1,13 +1,9 @@
 /**
- * Every string the Manage root says (020 plan "Wording", binding). Single owner; the root's parts import from here. My teams keeps
+ * What search and the team cards say (020 plan "Wording", binding). Single owner. My teams keeps
  * 006's words (`MY_TEAMS`, `myTeamCaption` in `@/features/coach/wording`).
  */
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
-
-export const MANAGE = {
-  title: "Manage",
-} as const;
 
 export const SEARCH = {
   label: "Search players, teams and families",
@@ -29,24 +25,6 @@ export const SEARCH = {
   familyLine: (child: string): string => `Guardian of ${child}`,
   /** A team's second line: "3rd–4th · Fall 2027". */
   teamLine: (division: string, season: string): string => `${division} · ${season}`,
-} as const;
-
-export const TODO = {
-  heading: (n: number): string => `To do · ${n}`,
-  /** "Fall 2027: 9 sign-ups with no team". */
-  signUps: (season: string, n: number): string =>
-    `${season}: ${plural(n, "sign-up", "sign-ups")} with no team`,
-  staffInvites: (n: number): string =>
-    `${plural(n, "staff invite", "staff invites")} not answered yet`,
-} as const;
-
-export const ORG_CARD = {
-  seasons: "Seasons & teams",
-  staff: "Staff",
-  admins: "Admins",
-  seasonCount: (n: number): string => plural(n, "season", "seasons"),
-  peopleCount: (n: number): string => plural(n, "person", "people"),
-  adminCount: (n: number): string => plural(n, "admin", "admins"),
 } as const;
 
 /** The quick actions under a team card. */

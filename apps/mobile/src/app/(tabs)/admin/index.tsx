@@ -1,6 +1,6 @@
-import { ManageRoot } from "@/features/coach/ManageRoot";
+import { AdminHome } from "@/features/adminMode/AdminHome";
 
-/** Manage tab root (the `admin` folder keeps its name, ADR 0021): My teams, the Admin root, or both. */
-export default function Manage() {
-  return <ManageRoot />;
+/** Admin mode's root (038; the `admin` folder keeps its name, ADR 0021): the Season screen, or a league-only admin's league. */
+export default function AdminIndex() {
+  return <AdminHome />;
 }

@@ -49,6 +49,8 @@ export type RowProps = RowName & {
   stacked?: boolean;
   /** Show a chevron on pressable rows (default true). */
   chevron?: boolean;
+  /** Reported as `accessibilityState.selected` (one of a list to choose from). */
+  selected?: boolean;
   testID?: string;
   /** Reaches the row's Pressable (only when `onPress` is set), so a screen can return focus to it (`useReturnFocus`). */
   ref?: Ref<ComponentRef<typeof Pressable>>;
@@ -66,6 +68,7 @@ export function Row({
   status,
   stacked = false,
   chevron = true,
+  selected,
   testID,
   children,
   ref,
@@ -135,6 +138,7 @@ export function Row({
       ref={ref}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={selected === undefined ? undefined : { selected }}
       onPress={onPress}
       testID={testID}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}

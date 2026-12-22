@@ -1,87 +1,45 @@
-import { useQuery } from "@tanstack/react-query";
-import { Stack, useIsFocused } from "expo-router";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { api } from "@/api/client";
-import { queryKeys } from "@/api/keys";
+import { Stack } from "expo-router";
 import { AdminGate } from "@/features/admin/AdminGate";
-import { ManageWaiting } from "@/features/coach/ManageRoot";
-import { TeamsGate } from "@/features/coach/TeamsGate";
-import { retryTransient } from "@/features/common/errors";
+import { TabPageContext } from "@/features/adminMode/tabPage";
+import { firstPageOf, TABS } from "@/features/adminMode/tabs";
+import { PageGate } from "@/features/common/PageGate";
 import { useStackScreenOptions } from "@/ui";
 
-/** Link-opened routes get the Manage root underneath, so Back works. */
+/** Link-opened routes get the Season screen underneath, so Back works. */
 export const unstable_settings = { initialRouteName: "index" };
 
-/** Tells `ManageGate` that its gate has let the page through (the gate renders this only then). */
-function Opened({ onOpen, children }: { onOpen: () => void; children: ReactNode }) {
-  useEffect(onOpen, [onOpen]);
-  return <>{children}</>;
-}
-
 /**
- * Which gate stands in front of one Manage page (015, FR-010, research R2). `route.name` is the page's path inside this layout
- * (`index`, `orgs`, `teams/[teamId]/index`, `[orgId]/index`):
- *  - `teams/**`: `TeamsGate`, the staff-alerts ask (a coach's pages);
- *  - the root (020: one Manage root): `TeamsGate` for an adult with teams, else `AdminGate`;
- *  - everything else, `orgs` included: `AdminGate`, the admin-updates ask.
- * Each page wears its own gate, so a gated page is a pushed page with Back, and My teams never meets the ask.
- *
- * One gate at a time: a link, notice or push to a deep page keeps the root mounted underneath it, and two gates would run two notification asks. A page that is not in front and has not let its page through has no gate mounted at
- * all; it mounts one when it comes to the front, which reads the answers kept on the phone (not state kept
- * by an earlier gate), so an answered ask never comes back on Back. A page that has opened keeps its gate and page.
- */
-function ManageGate({ name, children }: { name: string; children: ReactNode }) {
-  const focused = useIsFocused();
-  const [opened, setOpened] = useState(false);
-  const markOpened = useCallback(() => setOpened(true), []);
-  const me = useQuery({ queryKey: queryKeys.me, queryFn: api.me, retry: retryTransient });
-  if (!focused && !opened) return null;
-  const page = <Opened onOpen={markOpened}>{children}</Opened>;
-  if (name === "teams" || name.startsWith("teams/")) return <TeamsGate>{page}</TeamsGate>;
-  if (name === "index") {
-    // Wait for `me`: the root's gate depends on whether the adult has teams.
-    if (!me.data)
-      return (
-        <ManageWaiting error={me.error} failed={me.isError} onRetry={() => void me.refetch()} />
-      );
-    return me.data.teams.count > 0 ? (
-      <TeamsGate root>{page}</TeamsGate>
-    ) : (
-      <AdminGate>{page}</AdminGate>
-    );
-  }
-  return <AdminGate root={false}>{page}</AdminGate>;
-}
-
-/**
- * The Manage tab's own stack (the folder is still `admin`, ADR 0021): the gate is picked per page by `screenLayout`
- * (`ManageGate`), never one gate around the whole stack. Tab switching keeps the stack; re-pressing the tab pops it to its root.
+ * Admin mode's one stack (038; the folder is still `admin`, ADR 0021). Its root is the Season screen, or a league-only admin's league.
+ * The other tabs' first pages sit right on the root (`adminMode/tabs.ts`): there they draw their own header and switch without a slide;
+ * the same page opened from another page is an ordinary pushed page with Back. Every page wears the admin-updates ask (`AdminGate`).
  */
 export default function AdminLayout() {
   return (
     <Stack
       screenOptions={useStackScreenOptions()}
-      screenLayout={({ children, route }) => <ManageGate name={route.name}>{children}</ManageGate>}
+      screenLayout={({ children, route, navigation }) => {
+        const tab = firstPageOf(navigation.getState(), route.key);
+        return (
+          <PageGate gate={(page) => <AdminGate root={tab !== null}>{page}</AdminGate>}>
+            <TabPageContext.Provider value={tab}>{children}</TabPageContext.Provider>
+          </PageGate>
+        );
+      }}
     >
-      {/* The root draws its own title and status-bar spacer; without this the header shows the route name ("index"). */}
-      <Stack.Screen name="index" options={{ headerShown: false }} />
-      {/* Today's Admin root (organizations and leagues): a pushed page with Back. */}
-      <Stack.Screen name="orgs" options={{ title: "" }} />
-      <Stack.Screen name="teams/[teamId]/index" options={{ title: "" }} />
-      {/* A team card's Chat on the Manage root (020): today's room, its own header. */}
-      <Stack.Screen name="teams/[teamId]/chat" options={{ headerShown: false }} />
+      {TABS.map(({ route: name }) => (
+        <Stack.Screen
+          key={name}
+          name={name}
+          options={({ navigation, route }) =>
+            firstPageOf(navigation.getState(), route.key) === null
+              ? {}
+              : { headerShown: false, animation: "none", gestureEnabled: false }
+          }
+        />
+      ))}
       <Stack.Screen
         name="[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/chat"
         options={{ headerShown: false }}
-      />
-      {/* Add practice and Edit event (011) cover the team page and the event page: full-screen forms whose Cancel closes them with `back()`. */}
-      <Stack.Screen
-        name="teams/[teamId]/add-practice"
-        options={{ presentation: "fullScreenModal" }}
-      />
-      <Stack.Screen
-        name="teams/[teamId]/events/[eventId]/edit"
-        options={{ presentation: "fullScreenModal" }}
       />
       {/* The Open registration / Change close date sheet is modal from the start (as Kids' sheets: switching a pushed screen to
             `modal` from inside the screen crashed the app, T035). */}

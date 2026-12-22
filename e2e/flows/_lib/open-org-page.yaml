@@ -1,25 +1,25 @@
 appId: com.example.sportsmgmt.e2e
 ---
-# Sub-flow (020). Lands where the Admin root landed before 020 (spec 020 D10): on the Manage root of an admin of exactly one org or league
-# (root id `manage-root-one`) it opens that org's page (Seasons & teams) or the league page; anywhere else (an org or league page, today's Admin list,
-# the root of an admin of several) it does nothing. Ends on the org page, the league page, today's Admin list or the Manage root of several.
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
+# Sub-flow (020, 038). From admin mode's Season screen it opens the club's page ("All seasons"); on a club or league page it does nothing.
+# Ends on the club page, the league page, or the list of leagues.
 - extendedWaitUntil:
     visible:
-      id: "manage-root|manage-root-one|org-name-heading|league-name-heading|admin-orgs-title|admin-org-list"
+      id: "admin-season|admin-leagues|org-name-heading|league-name-heading"
     timeout: 20000
 - runFlow:
     when:
       visible:
-        id: manage-root-one
+        id: admin-season
       notVisible:
         id: "org-name-heading|league-name-heading"
     commands:
       - scrollUntilVisible:
           centerElement: true
           element:
-            id: "manage-org-seasons-.*|manage-league-.*"
+            id: admin-link-seasons
       - tapOn:
-          id: "manage-org-seasons-.*|manage-league-.*"
+          id: admin-link-seasons
       - extendedWaitUntil:
           visible:
             id: "org-name-heading|league-name-heading"

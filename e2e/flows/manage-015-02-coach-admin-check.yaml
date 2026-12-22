@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[015 US3-AS7, FR-010] an admin who also coaches sees My teams and the org section at once; the org page opens from it; Back returns to My teams"
 tags: [coach, navigation]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US3-AS7] Marcus Reyes (an admin of Chargers who is head coach of 6th Navy) taps Manage and sees My teams first and, under it, the Chargers section with its Seasons & teams row; [FR-010] tapping that row opens the org page (after the one-time admin updates prompt, when it shows); Back returns to My teams, whose team row opens the coach page.
 # RUNNER: seed: as admin-staff-us4-01-staff-page, with Marcus on the phone: league HCYFL, org Chargers; Ida (harness) first admin; Marcus Reyes (EMAIL) a co-admin and head coach of 6th Navy.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -14,7 +15,7 @@ tags: [coach, navigation]
       id: home-title
     timeout: 20000
 - tapOn:
-    id: tab-manage
+    id: tab-teams
 - extendedWaitUntil:
     visible:
       id: "my-teams-heading|teams-notifications-heading"
@@ -36,9 +37,9 @@ tags: [coach, navigation]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: "manage-org-seasons-.*"
+      id: admin-link-seasons
 - tapOn:
-    id: "manage-org-seasons-.*"
+    id: admin-link-seasons
 - runFlow:
     file: _lib/admin-prompt.yaml
 - extendedWaitUntil:

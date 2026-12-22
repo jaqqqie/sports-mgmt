@@ -1,6 +1,6 @@
 /**
  * [US3-AS1, US3-AS2, US3-AS3, US3-AS4, FR-010, FR-012, SC-003, SC-004, SC-007] The coach's Roster card
- * (`@/app/(tabs)/admin/teams/[teamId]`, params `{ teamId }`), reading `CoachTeamDetail.roster` (null when the caller holds no `own_team_rosters.read` on the team).
+ * (`@/app/(tabs)/teams/[teamId]`, params `{ teamId }`), reading `CoachTeamDetail.roster` (null when the caller holds no `own_team_rosters.read` on the team).
  * Wording (contracts/api.md "Wording"): heading `Roster · <n>`; row `<First Last>`, `<gradeLine> · Age <n>` ("Grade 3", "Kindergarten"), in the order the API sends them (last name, first name);
  * rows open nothing; empty `No players yet. <org> adds them.`; `roster: null` shows no card (006's placeholder is gone). FR-012: exactly name, grade and age;
  * never the birth date, "Outside range", the registration date, who registered, a guardian, or who has no team.
@@ -10,7 +10,7 @@
 import { describe, expect, it } from "@jest/globals";
 import type { CoachTeamDetail, MeResponse, MyTeamsResponse } from "@sm/contracts";
 import { userEvent } from "@testing-library/react-native";
-import CoachTeamPage from "@/app/(tabs)/admin/teams/[teamId]/index";
+import CoachTeamPage from "@/app/(tabs)/teams/[teamId]/index";
 import type { RenderedApp } from "../_helpers";
 import { allText, itIsAccessibleLargest, newApi, textOf } from "../_support";
 import { coachPlayer } from "../fake-api/rosters";

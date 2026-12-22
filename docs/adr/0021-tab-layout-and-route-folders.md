@@ -1,6 +1,6 @@
 # 0021. Five icon tabs; route folders keep their names, gates are per page
 
-- Status: Accepted
+- Status: Accepted, amended 2026-12-21 (specs/038-admin-mode)
 - Date: 2026-12-10
 - Feature: specs/015-home-tabs
 
@@ -21,3 +21,9 @@ The UI redo replaces six text tabs (Kids, Teams, Chat, Activity, Account, Admin)
 ## Consequences
 - Paths and tab names differ (`/(tabs)/admin` is "Manage"). Comments and the e2e TESTIDS list say so.
 - New screens shared between tabs need a route file per stack. The phone-test area map gets a line for each.
+
+## Amendment, 2026-12-21 (specs/038-admin-mode)
+Manage is gone. The rules above stand; what they apply to changed:
+- `admin` is admin mode: a route of the tabs layout with no button of its own. While a club's admin is on it, its own bar (Season, Sign-ups, Teams, People) takes the family bar's place. The way in is Home's Admin button. A league-only admin keeps the family bar.
+- Coach pages left `admin/teams/**` for a tab of their own, `teams/**`, so each stack wears one gate again (`TeamsGate`, `AdminGate`).
+- Admin mode is one stack, not four. Season is its root; another tab's first page is that page sitting right on the root (`adminMode/tabs.ts`), so every address and Back stay as they were. The price: an admin tab doesn't keep its place, it always opens its first page.

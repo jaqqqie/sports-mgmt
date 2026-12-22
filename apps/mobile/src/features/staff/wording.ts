@@ -250,7 +250,7 @@ export const ACCEPT = {
   alreadyHeld: (label: string): string =>
     `You’re already ${withArticle(lower(label))} of this organization`,
   alreadyOnTeam: (team: string): string => `You're already on ${team}`,
-  alreadyOnTeamBody: "Nothing changed. You can find it under Manage.",
+  alreadyOnTeamBody: "Nothing changed. You can find it under Teams.",
 } as const;
 
 /** The acceptance screen for a league role (008b FR-005, FR-006); the role's words come from its label, never a key. */
@@ -258,7 +258,7 @@ export const ACCEPT_LEAGUE = {
   sentence: (who: string, roleLabel: string, league: string): string =>
     `${who} invited you to be ${withArticle(lower(roleLabel))} of ${league}.`,
   alreadyTitle: "You’re already an admin of this league",
-  alreadyBody: "Nothing changed. You can find it under Manage.",
+  alreadyBody: "Nothing changed. Open it with Admin on Home.",
 } as const;
 
 /** The words both accept screens use when the signed-in address is not the invited one, or the invite has no email (025). */

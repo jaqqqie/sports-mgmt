@@ -4,9 +4,7 @@
  * focus lands on Back (`nav.refocus()` runs the focus-effect hooks again, as coming back by Back does).
  * Spec: FR-009, "Navigation and focus contract", "Screens that close or replace themselves", Edge Cases.
  *
- *  1. One league: the root is the league page; a second item appears on refetch: the root becomes the list with the stack
- *     unchanged (['/admin']); back to one: the page again.
- *  2. Root list -> league page -> Back -> ['/admin'], focus on the row; the same for an org row.
+ *  1, 2. Admin mode for a league-only adult: one league is the root, several are a list (038).
  *  3. League page -> members -> Back -> the league page, focus on "See all member organizations"; the same for activity.
  *  4. The Admin tab pressed on members or activity -> ['/admin'] (react-navigation pops; what is provable here is that the
  *     new routes defeat nothing: no prevent-remove handler, no navigation on mount).
@@ -15,12 +13,13 @@
  * Not provable in jest: "scrolled so the row is visible" (an e2e check, flow admin-008b-us2-dual-role).
  */
 import { describe, expect, it } from "@jest/globals";
+import { userEvent } from "@testing-library/react-native";
+import AdminIndex from "@/app/(tabs)/admin/index";
 import LeagueActivity from "@/app/(tabs)/admin/league/[leagueId]/activity";
 import LeaguePage from "@/app/(tabs)/admin/league/[leagueId]/index";
 import LeagueMembers from "@/app/(tabs)/admin/league/[leagueId]/members";
-import AdminRoot from "@/app/(tabs)/admin/orgs";
 import { press, textOf } from "../_support";
-import { AID, chargers } from "../admin-fixtures";
+import { chargers } from "../admin-fixtures";
 import { harness } from "../fake-api/harness";
 import { carlaMe, ctyfl, hcyfl, LID, leagueApi, leagueWorld } from "../fake-api/leagues-fixtures";
 import { renderApp } from "../render";
@@ -37,64 +36,15 @@ const refetchAll = async (r: Awaited<ReturnType<typeof renderApp>>) => {
   await r.settle();
 };
 
-describe("[stack 1] [FR-009] the list follows the leagues without touching the stack", () => {
-  it("[020] one league -> the list (one row); a second league appears -> 'Leagues'; back to one -> 'League'", async () => {
-    const a = leagueApi(leagueWorld([], 1), { entries: [hcyfl()] });
-    const r = await renderApp(<AdminRoot />, { api: a });
-    expect(r.focus.testID()).toBe("admin-orgs-title");
-    expect(textOf(r.byTestId("admin-leagues-heading"))).toBe("League");
-
-    a.leagues.entries = [{ detail: hcyfl() }, { detail: ctyfl() }];
-    a.seed({ me: carlaMe(0, 2) });
-    await refetchAll(r);
-    expect(textOf(r.byTestId("admin-leagues-heading"))).toBe("Leagues");
-    expect(r.queryByTestId("league-name-heading")).toBeNull();
-    expect(applyNav([ROOT], calls(r))).toEqual([ROOT]);
-
-    a.leagues.entries = [{ detail: hcyfl() }];
-    a.seed({ me: carlaMe(0, 1) });
-    await refetchAll(r);
-    expect(textOf(r.byTestId("admin-leagues-heading"))).toBe("League");
-    expect(r.queryByTestId("league-name-heading")).toBeNull();
-    expect(applyNav([ROOT], calls(r))).toEqual([ROOT]);
-  });
-
-  it("one league -> an org appears (two in total): the sectioned list, the stack unchanged", async () => {
-    const a = leagueApi(leagueWorld([], 1), { entries: [hcyfl()] });
-    const r = await renderApp(<AdminRoot />, { api: a });
-    a.seed(leagueWorld([chargers()], 1));
-    await refetchAll(r);
-    expect(r.queryByTestId("admin-leagues-heading")).not.toBeNull();
-    expect(r.queryByTestId("admin-orgs-heading")).not.toBeNull();
-    expect(r.queryByTestId("league-name-heading")).toBeNull();
-    expect(applyNav([ROOT], calls(r))).toEqual([ROOT]);
-  });
-
-  it("[020] one org -> a league appears: its row joins the list, then goes; the org page is never drawn here", async () => {
-    const a = leagueApi(leagueWorld([chargers()], 0), { entries: [] });
-    const r = await renderApp(<AdminRoot />, { api: a });
-    expect(r.focus.testID()).toBe("admin-orgs-title");
-    a.leagues.entries = [{ detail: hcyfl() }];
-    a.seed({ me: carlaMe(1, 1) });
-    await refetchAll(r);
-    expect(r.queryByTestId("admin-league-row")).not.toBeNull();
-    a.leagues.entries = [];
-    a.seed({ me: carlaMe(1, 0) });
-    await refetchAll(r);
-    expect(r.queryByTestId("admin-league-row")).toBeNull();
-    expect(r.queryByTestId("admin-org-row")).not.toBeNull();
-    expect(r.queryByTestId("org-name-heading")).toBeNull();
-    expect(applyNav([ROOT], calls(r))).toEqual([ROOT]);
-  });
-});
-
-describe("[stack 2] [FR-009] Back from a page returns focus to the row that opened it", () => {
-  const dual = () => leagueApi(leagueWorld([chargers()], 1), { entries: [hcyfl()] });
-
-  it("a league row: pushes the league page; Back leaves [root]; focus on the league row", async () => {
-    const r = await renderApp(<AdminRoot />, { api: dual() });
-    expect(r.focus.testID()).toBe("admin-orgs-title");
-    await press(r, "admin-league-row");
+describe("[stack 2] [038 A9] several leagues and no club: the list", () => {
+  it("a row pushes its league page; Back leaves [root] with focus on the row", async () => {
+    const a = leagueApi(leagueWorld([], 2), { entries: [hcyfl(), ctyfl()] });
+    const r = await renderApp(<AdminIndex />, { api: a });
+    const row = r.view
+      .getAllByTestId("admin-league-row")
+      .find((n) => /Hill Country/.test(textOf(n)));
+    if (!row) throw new Error("no row");
+    await userEvent.press(row);
     const stack = applyNav([ROOT], calls(r));
     expect(stack).toEqual([ROOT, LEAGUE]);
     expect(applyNav(stack, [BACK])).toEqual([ROOT]);
@@ -102,30 +52,21 @@ describe("[stack 2] [FR-009] Back from a page returns focus to the row that open
     expect(r.focus.testID()).toBe("admin-league-row");
   });
 
-  it("an org row: pushes the org page; Back leaves [root]; focus on the org row", async () => {
-    const r = await renderApp(<AdminRoot />, { api: dual() });
-    await press(r, "admin-org-row");
-    const stack = applyNav([ROOT], calls(r));
-    expect(stack).toEqual([ROOT, `${ROOT}/${AID.org1}`]);
-    expect(applyNav(stack, [BACK])).toEqual([ROOT]);
-    await r.nav.refocus();
-    expect(r.focus.testID()).toBe("admin-org-row");
-  });
-
-  it("opening one row, then the other: focus follows the row last opened", async () => {
-    const r = await renderApp(<AdminRoot />, { api: dual() });
-    await press(r, "admin-league-row");
-    await r.nav.refocus();
-    expect(r.focus.testID()).toBe("admin-league-row");
-    await press(r, "admin-org-row");
-    await r.nav.refocus();
-    expect(r.focus.testID()).toBe("admin-org-row");
+  it("one league: its page is the root; a second one on refetch makes it the list, the stack unchanged", async () => {
+    const a = leagueApi(leagueWorld([], 1), { entries: [hcyfl()] });
+    const r = await renderApp(<AdminIndex />, { api: a });
+    await r.settle();
+    expect(r.queryByTestId("league-name-heading")).not.toBeNull();
+    a.leagues.entries = [{ detail: hcyfl() }, { detail: ctyfl() }];
+    a.seed({ me: carlaMe(0, 2) });
+    await refetchAll(r);
+    expect(r.queryByTestId("admin-leagues")).not.toBeNull();
+    expect(r.queryByTestId("league-name-heading")).toBeNull();
+    expect(applyNav([ROOT], calls(r))).toEqual([ROOT]);
   });
 });
 
 describe("[stack 3] [FR-009] Back from members or activity returns to the league page, focus on its See all row", () => {
-  // 020: the league page is no longer drawn as the root (the Manage root lists the league; `admin/orgs` always lists), so its two
-  // "league page as the root" cases are gone; the page opened from a row (below) is the one place it lives.
   it("the league page opened from the list: members, Back -> the league page; then activity, Back", async () => {
     const a = leagueApi(leagueWorld([chargers()], 1), { entries: [hcyfl()] });
     const r = await renderApp(<LeaguePage />, { api: a, params: { leagueId: LID.hcyfl } });

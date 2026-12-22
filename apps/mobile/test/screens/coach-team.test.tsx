@@ -1,5 +1,5 @@
 /**
- * T012 [US3] Coach team page, read-only (`@/app/(tabs)/admin/teams/[teamId]`, params `{ teamId }`).
+ * T012 [US3] Coach team page, read-only (`@/app/(tabs)/teams/[teamId]`, params `{ teamId }`).
  * US3-3 (team name, division range and weight limit, season name and dates; a Coaches card with each coach's name and
  * position and the caller "(you)"; an Org contacts card with the admins' names only; the dashed Roster placeholder; Step
  * down from this team), US3-4 (confirm, then the assignment ends, back to Teams with "You stepped down from 3rd–4th
@@ -18,7 +18,7 @@
 import { describe, expect, it } from "@jest/globals";
 import type { CoachTeamDetail, MeResponse, MyTeamsResponse } from "@sm/contracts";
 import { userEvent } from "@testing-library/react-native";
-import CoachTeamPage from "@/app/(tabs)/admin/teams/[teamId]/index";
+import CoachTeamPage from "@/app/(tabs)/teams/[teamId]/index";
 import type { RenderedApp } from "../_helpers";
 import { allText, itIsAccessibleLargest, newApi, press, textOf } from "../_support";
 import { aliceMe } from "../fixtures";
@@ -27,7 +27,7 @@ import { renderApp } from "../render";
 const ORG = "0a000000-0000-4000-8000-000000000001";
 const TEAM = (n: number) => `e1000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const ASSIGN = "a5000000-0000-4000-8000-000000000001";
-const TEAMS_HREF = "/(tabs)/admin";
+const TEAMS_HREF = "/(tabs)/teams";
 const coachRole = { key: "coach", label: "Coach", pluralLabel: "Coaches" };
 const managerRole = { key: "manager", label: "Team manager", pluralLabel: "Team managers" };
 const head = { key: "head", label: "Head coach" } as const;

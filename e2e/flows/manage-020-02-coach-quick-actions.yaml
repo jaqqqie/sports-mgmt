@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[020 US2-AS1, FR-008, FR-009] a coach's team card on Manage opens the team's Schedule, Roster and Chat directly; Back returns to Manage"
 tags: [coach, schedules, chat]
 ---
+# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US2-AS1, FR-008] each team card has Roster, Schedule and Chat buttons: Schedule opens the coach's team schedule page (`team-schedule-title`), Roster opens the team page at its Roster card (`coach-roster-heading`),
 #   Chat opens the team's room (`chat-room-title`); Back from each returns to the Manage root (`manage-title`).
 #   The Chat button shows only when the coach is in the room (GET /v1/chat/rooms): a head coach of a team is always in its room (012 seeds nothing for it: the room is the team and its coach, created by the first write),
@@ -19,9 +20,9 @@ tags: [coach, schedules, chat]
 - runFlow:
     file: _lib/open-teams.yaml
 - assertVisible:
-    id: manage-title
+    id: my-teams-heading
 - assertVisible:
-    id: manage-root
+    id: my-teams-root
 # Schedule
 - scrollUntilVisible:
     centerElement: true
@@ -36,7 +37,7 @@ tags: [coach, schedules, chat]
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
-      id: manage-title
+      id: my-teams-heading
     timeout: 15000
 # Roster
 - scrollUntilVisible:
@@ -52,7 +53,7 @@ tags: [coach, schedules, chat]
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
-      id: manage-title
+      id: my-teams-heading
     timeout: 15000
 # Chat
 - scrollUntilVisible:
@@ -68,5 +69,5 @@ tags: [coach, schedules, chat]
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
-      id: manage-title
+      id: my-teams-heading
     timeout: 15000

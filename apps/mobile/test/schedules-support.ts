@@ -28,7 +28,7 @@ export const adminParams = (extra: Record<string, string> = {}) => ({
 });
 export const ADMIN_TEAM = `/(tabs)/admin/${ORG1}/seasons/${SID.fall27}/divisions/${ID.division}/teams/${TID(1)}`;
 export const ADMIN_SEASON = `/(tabs)/admin/${ORG1}/seasons/${SID.fall27}`;
-export const COACH_TEAM = `/(tabs)/admin/teams/${ID.navy}`;
+export const COACH_TEAM = `/(tabs)/teams/${ID.navy}`;
 export const KID = `/(tabs)/kids/${ID.child}`;
 export const KID_TEAM = `${KID}/teams/${ID.navy}`;
 
