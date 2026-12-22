@@ -86,11 +86,18 @@ describe("[US1 AS-1] [FR-001] [FR-002] the switch and the chips", () => {
     expect(r.queryByTestId("schedule-chip-all")).toBeNull();
   });
 
-  it("[AS-9] no children: neither, only 'No children yet'", async () => {
+  it("[042] no children: Month opens and shows its grid, empty", async () => {
     const r = await open(famApi({ children: false, events: [] }));
-    expect(r.queryByTestId("home-no-children")).not.toBeNull();
-    expect(r.queryByTestId("schedule-mode-list")).toBeNull();
+    await toMonth(r);
+    expect(r.queryByTestId("schedule-month-title")).not.toBeNull();
+    expect(r.view.queryByRole("button", { name: "Add a child" })).toBeNull();
+  });
+
+  it("[042] no children: the switch as for anyone, no chips, and no way to add a child from here", async () => {
+    const r = await open(famApi({ children: false, events: [] }));
+    expect(r.queryByTestId("schedule-mode-list")).not.toBeNull();
     expect(r.queryByTestId("schedule-chip-all")).toBeNull();
+    expect(r.view.queryByRole("button", { name: "Add a child" })).toBeNull();
   });
 
   it("[Edge] two children with one display name: their chips say first and last name", async () => {
@@ -308,15 +315,15 @@ describe("[Edge] a chosen child removed while others remain", () => {
     expect(testIdsIn(r.view.container)).toContain(`schedule-row-${FAM_EV.f1}`);
   });
 
-  it("[AS-9] the last child removed while on Month: back to 'No children yet', no grid", async () => {
+  it("[042] the last child removed while on Month: Month stays, with nothing in it and no way to add a child from here", async () => {
     const api = famApi({ events: famEvents017(), kids: famChildren017One() });
     const r = await open(api);
     await toMonth(r);
     api.seed({ children: [], family: { events: [] } });
     await r.nav.refocus();
     await r.settle();
-    expect(r.queryByTestId("schedule-month-title")).toBeNull();
-    expect(r.queryByTestId("home-no-children")).not.toBeNull();
+    expect(r.queryByTestId("schedule-month-title")).not.toBeNull();
+    expect(r.view.queryByRole("button", { name: "Add a child" })).toBeNull();
   });
 });
 

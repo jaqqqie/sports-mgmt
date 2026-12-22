@@ -2,11 +2,11 @@
  * The Schedule tab's list (`@/app/(tabs)/schedule/index`, ScheduleScreen; 015 US2, rebuilt by specs/032-schedule-list).
  * Weeks (Monday to Sunday, empty ones left out, the 4-week cut, pages read until the 4 weeks are in), rows (cancelled, changed, siblings,
  * opening the event page, focus back), the child filter, "See more in Month", empty / loading / error / no children, accessibility.
- * Ids: schedule-title, schedule-week-<monday>, schedule-row-<eventId>, schedule-see-more, schedule-empty, home-no-children.
+ * Ids: schedule-title, schedule-week-<monday>, schedule-row-<eventId>, schedule-see-more, schedule-empty.
  * The fake pages like the service (opaque keyset cursor on (start, id), `pageSize` caps a page): `fake-api/family-events.ts`.
  */
 import { describe, expect, it } from "@jest/globals";
-import { act, userEvent, waitFor, within } from "@testing-library/react-native";
+import { userEvent, waitFor, within } from "@testing-library/react-native";
 import Schedule from "@/app/(tabs)/schedule/index";
 import { allText, freezeToday, itIsAccessibleLargest, press, textOf } from "../_support";
 import { harness } from "../fake-api/harness";
@@ -24,7 +24,6 @@ import {
   famEvents017,
   familyReads,
   famMany,
-  findAll,
   holdGets,
   labelOf,
   struckTexts,
@@ -198,19 +197,10 @@ describe("[US2 AS-5] nothing to show", () => {
     expect(textOf(r.byTestId("schedule-month-title"))).toBe("October");
   });
 
-  it("no children: the same 'No children yet' box as Home, with Add a child opening Add child over Family", async () => {
+  it("[042] no children: the same empty state as anyone with nothing scheduled, and no way to add a child from here", async () => {
     const r = await open(famApi({ children: false, events: [] }));
-    expect(textOf(r.byTestId("home-no-children"))).toContain("No children yet");
-    expect(allText(r)).toContain("Add a child to see their games and practices here.");
-    expect(r.queryByTestId("schedule-empty")).toBeNull();
-    await userEvent.press(r.view.getByRole("button", { name: "Add a child" }));
-    await r.settle();
-    expect(r.router.hrefs().slice(-2)).toEqual(["/(tabs)/kids", "/(tabs)/kids/add"]);
-    expect(r.router.calls.slice(-3).map((c) => c.method)).toEqual([
-      "navigate",
-      "dismissAll",
-      "push",
-    ]);
+    expect(r.queryByTestId("schedule-empty")).not.toBeNull();
+    expect(r.view.queryByRole("button", { name: "Add a child" })).toBeNull();
   });
 });
 
@@ -321,7 +311,6 @@ describe("[Edge] failures, loading and lost access", () => {
     const r = await open(api);
     expect(r.queryByTestId("placeholder")).not.toBeNull();
     expect(r.queryByTestId("schedule-empty")).toBeNull();
-    expect(r.queryByTestId("home-no-children")).toBeNull();
     held.release();
     await r.settle();
     expect(r.queryByTestId("placeholder")).toBeNull();

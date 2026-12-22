@@ -223,7 +223,7 @@ Written by the mobile tester (T021) before the component tests; the component te
 ## 015 Home, Schedule and the five icon tabs test ids
 
 Tabs: `tab-home`, `tab-schedule`, `tab-chat`, `tab-family`, `tab-manage`. NOTE the folder names stay (ADR 0021): `tab-family` is the route folder `kids` (today's Kids) and `tab-manage` is `admin` (today's Admin plus a coach's Teams). The old tab ids are gone; the older flows were renamed in 015 T024 (Kids to Family, Teams and Admin to Manage, Activity and Account to Home plus `home-bell` / `home-avatar`).
-Home: `home-title`, `home-avatar` (spoken "Account"), `home-bell` (spoken "Activity"), `home-filter-<childId|all>`, `home-next`, `home-next-card`, `home-next-chat`, `home-next-empty`, `home-week`, `home-week-row-<eventId>`, `home-week-empty`, `home-full-schedule`, `home-no-children`.
+Home: `home-title`, `home-avatar` (spoken "Account"), `home-bell` (spoken "Activity"), `home-filter-<childId|all>`, `home-next`, `home-next-card`, `home-next-chat`, `home-next-empty`, `home-week`, `home-week-row-<eventId>`, `home-week-empty`, `home-full-schedule`.
 Schedule: `schedule-title`, `schedule-week-<monday yyyy-mm-dd>` (a week's block of rows), `schedule-row-<eventId>`, `schedule-see-more` ("See more in Month"), `schedule-empty`. Manage: `manage-my-teams`, `manage-admin-row`.
 The 015 flows (`home-015-*`, `manage-015-*`) are journeys; their single-screen checks are in `apps/mobile/test/screens/{home,schedule-list,tab-bar-015,manage-root,manage-gate}.test.tsx`.
 
