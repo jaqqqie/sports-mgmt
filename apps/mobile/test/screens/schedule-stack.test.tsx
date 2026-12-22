@@ -4,10 +4,10 @@
  * Each screen that closes or replaces itself, in every way it can be reached; Back must never land on a stale or removed page. The Back bar's label is "Back" everywhere
  * and these tests never assert a label: only where Back goes and where focus lands.
  *
- *  1. [..., team T] + Add event + Save -> [..., team T] (no second team page); focus: the Schedule heading; "Added a game on Sat, Sep 11." announced.
+ *  1. [..., team T] + Add event + Save -> [..., team T] (no second team page); focus: the Schedule and chat heading; "Added a game on Sat, Sep 11." announced.
  *  2. The same with Cancel; nothing saved.
- *  3. Team page -> event -> Edit -> Save -> [..., team T, event E]; focus: the event title; the event page announces "Saved.".
- *  4. Team page -> event -> Delete confirm -> [..., team T]; focus: the Schedule heading; "Deleted." announced.
+ *  3. Team page -> schedule -> event -> Edit -> Save -> [..., team T, schedule, event E]; focus: the event title; the event page announces "Saved.".
+ *  4. Team page -> schedule -> event -> Delete confirm -> [..., team T, schedule]; focus: the schedule's title; "Deleted." announced.
  *  5. Season page -> season schedule -> event -> Back -> Back -> [..., season S]; focus: See schedule; the filters survive the first Back.
  *  6. Season schedule -> event -> Admin tab re-press -> ['/admin'].
  *  7. Coach: (tabs)/teams/T -> Add practice -> Save -> [teams, team T]; focus: the Schedule heading.
@@ -32,6 +32,7 @@ import AdminAddEvent from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisio
 import AdminEditEvent from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/events/[eventId]/edit";
 import AdminEvent from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/events/[eventId]/index";
 import AdminTeamPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/index";
+import AdminSchedule from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/schedule";
 import SeasonPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/index";
 import SeasonScheduleScreen from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/schedule";
 import NoticeDetail from "@/app/(tabs)/home/activity/[noticeId]";
@@ -60,6 +61,7 @@ const SEASON = `${ORG}/seasons/${SID.fall27}`;
 const DIVISION = `${SEASON}/divisions/${ID.division}`;
 const TEAM = `${DIVISION}/teams/${TID(1)}`;
 const ADMIN_STACK = [ROOT, ORG, SEASON, DIVISION, TEAM];
+const SCHEDULE = `${TEAM}/schedule`;
 const EVENT = (n: number) => `${TEAM}/events/${EV(n)}`;
 const TEAMS = "/(tabs)/teams";
 const COACH_TEAM = `${TEAMS}/${ID.navy}`;
@@ -90,6 +92,15 @@ const addPage = (api: ReturnType<typeof adminApi>) =>
   renderApp(<AdminAddEvent />, { api, params: adminParams() });
 const eventPage = (api: ReturnType<typeof adminApi>, n: number) =>
   renderApp(<AdminEvent />, { api, params: adminParams({ eventId: EV(n) }) });
+/** The team page's Schedule row, then an event's row on the full schedule (040: the team page lists no events itself). */
+async function openEvent(api: ReturnType<typeof adminApi>, n: number) {
+  const page = await teamPage(api);
+  await press(page, "schedule-see-all");
+  const list = await renderApp(<AdminSchedule />, { api, params: adminParams() });
+  await userEvent.press(list.byTestId(`team-schedule-row-${EV(n)}`));
+  await list.settle();
+  return { list, before: applyNav(ADMIN_STACK, [...calls(page), ...calls(list)]) };
+}
 async function fillGame(r: Rendered) {
   await pickDay(r, "add-event-date", "2027-09-11");
   await pickTime(r, "add-event-start", "09:00");
@@ -199,9 +210,9 @@ describe("[stack 1] Add event + Save leaves the team page, not a second one", ()
     await add.view.unmount();
     const seen = watchFocus();
     await page.nav.refocus();
-    expect(seen.at(-1)).toBe("schedule-heading");
+    expect(seen.at(-1)).toBe("team-links-heading");
     await page.settle();
-    expect(page.queryByTestId("schedule-card")).not.toBeNull();
+    expect(page.queryByTestId("schedule-see-all")).not.toBeNull();
   });
 });
 
@@ -219,16 +230,14 @@ describe("[stack 2] Cancel", () => {
     await add.view.unmount();
     const seen = watchFocus();
     await page.nav.refocus();
-    expect(seen.at(-1)).toBe("schedule-heading");
+    expect(seen.at(-1)).toBe("team-links-heading");
   });
 });
 
 describe("[stack 3] Edit -> Save returns to the event page", () => {
-  it("[..., team T] -> event -> Edit -> Save -> [..., team T, event E]; focus on the event title; 'Saved.' announced", async () => {
+  it("[..., team T] -> schedule -> event -> Edit -> Save -> [..., schedule, event E]; focus on the event title; 'Saved.' announced", async () => {
     const api = adminApi();
-    const page = await teamPage(api);
-    await userEvent.press(page.byTestId(`schedule-row-${EV(3)}`));
-    await page.settle();
+    const { before } = await openEvent(api, 3);
     const event = await eventPage(api, 3);
     await press(event, "event-edit");
     const edit = await renderApp(<AdminEditEvent />, {
@@ -237,8 +246,8 @@ describe("[stack 3] Edit -> Save returns to the event page", () => {
     });
     await pickTime(edit, "add-event-start", "11:00");
     await press(edit, "add-event-save");
-    const stack = applyNav(ADMIN_STACK, [...calls(page), ...calls(event), ...calls(edit)]);
-    expect(stack).toEqual([...ADMIN_STACK, EVENT(3)]);
+    const stack = applyNav(before, [...calls(event), ...calls(edit)]);
+    expect(stack).toEqual([...ADMIN_STACK, SCHEDULE, EVENT(3)]);
     await edit.view.unmount();
     const seen = watchFocus();
     await event.nav.refocus();
@@ -249,23 +258,21 @@ describe("[stack 3] Edit -> Save returns to the event page", () => {
 });
 
 describe("[stack 4] Delete from the event page", () => {
-  it("[..., team T] -> event -> Delete confirm -> [..., team T]; focus on the Schedule heading; 'Deleted.' announced", async () => {
+  it("[..., team T] -> schedule -> event -> Delete confirm -> [..., team T, schedule]; focus on its title; 'Deleted.' announced", async () => {
     const api = adminApi();
-    const page = await teamPage(api);
-    await userEvent.press(page.byTestId(`schedule-row-${EV(1)}`));
-    await page.settle();
+    const { list, before } = await openEvent(api, 1);
     const event = await eventPage(api, 1);
     await press(event, "event-delete");
     await press(event, "event-delete-confirm");
     expect(calls(event).at(-1)?.method).toBe("back");
-    expect(applyNav(ADMIN_STACK, [...calls(page), ...calls(event)])).toEqual(ADMIN_STACK);
+    expect(applyNav(before, calls(event))).toEqual([...ADMIN_STACK, SCHEDULE]);
     await event.view.unmount();
     const seen = watchFocus();
-    await page.nav.refocus();
-    await page.settle();
-    expect(seen.at(-1)).toBe("schedule-heading");
-    expect(said(event, page)).toContain("Deleted.");
-    expect(page.queryByTestId(`schedule-row-${EV(1)}`)).toBeNull();
+    await list.nav.refocus();
+    await list.settle();
+    expect(seen.at(-1)).toBe("team-schedule-title");
+    expect(said(event, list)).toContain("Deleted.");
+    expect(list.queryByTestId(`team-schedule-row-${EV(1)}`)).toBeNull();
   });
 });
 

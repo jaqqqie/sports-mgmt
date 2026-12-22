@@ -42,6 +42,7 @@ export function findTeam(season: SeasonDetail, teamId: string): Team | undefined
  * `410 gone` on a team request that is not about a target division: the season refetch says what is gone. The
  * season itself (its own 410 is `useSeasonFailure`'s); else the team: "This team was removed." and back, or
  * `dismissTo` the season page when its division is gone too. `markSaved` lets a form with typing leave quietly.
+ * Answers null once it has left, or the error of a season read that failed: the caller is still on its page and says so.
  */
 export function useTeamGone(
   orgId: string,
@@ -50,7 +51,7 @@ export function useTeamGone(
   markSaved?: () => void,
   leaving?: { current: boolean },
   to: LeaveTo = "division",
-): () => Promise<void> {
+): () => Promise<unknown> {
   const router = useRouter();
   const cache = useSeasonCache(orgId);
   const onFailure = useSeasonFailure(orgId, seasonId);
@@ -69,9 +70,11 @@ export function useTeamGone(
         seasonId,
         divisionId,
       );
+      return null;
     } catch (error) {
       markSaved?.();
       onFailure(error);
+      return error;
     }
   };
 }

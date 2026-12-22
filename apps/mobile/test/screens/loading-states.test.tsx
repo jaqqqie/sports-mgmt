@@ -38,7 +38,7 @@ import CoachEvent from "@/app/(tabs)/teams/[teamId]/events/[eventId]/index";
 import CoachTeamPage from "@/app/(tabs)/teams/[teamId]/index";
 import CoachSchedule from "@/app/(tabs)/teams/[teamId]/schedule";
 import MyTeams from "@/app/(tabs)/teams/index";
-import { TeamView } from "@/features/teams/TeamView";
+import { TeamPage } from "@/features/staff/TeamPage";
 import type { RenderedApp } from "../_helpers";
 import { newApi, settleReads } from "../_support";
 import { AID, adminWorld, chargers, colts, orgActivityFeed } from "../admin-fixtures";
@@ -301,14 +301,13 @@ const CASES: Case[] = [
     empty: "child-activity-empty",
   },
   {
-    screen: "Schedule card on the admin team page (ScheduleCard)",
+    screen: "Schedule and chat rows on the admin team page (TeamLinks)",
     ui: () => <AdminTeam />,
     params: adminParams(),
     api: () => asImpl(schedulesOn(rosterApi(), { admin: true })),
     hold: /^\/v1\/admin\/orgs\/[^/]+\/seasons\/[^/]+\/teams\/[^/]+\/schedule$/,
-    rows: `schedule-row-${EV(1)}`,
-    empty: "schedule-empty",
-    inside: "schedule-card",
+    rows: "schedule-see-all",
+    inside: "team-links",
   },
   // ---- admin side (T015)
   {
@@ -551,11 +550,11 @@ const CASES: Case[] = [
     empty: "roster-empty",
   },
   {
-    screen: "Team view, archived team (features/teams/TeamView)",
-    ui: () => <TeamView orgId={ORG1} seasonId={SID.fall27} divisionId={G.g34} teamId={TID(6)} />,
+    screen: "Admin team page, archived team (features/staff/TeamPage)",
+    ui: () => <TeamPage orgId={ORG1} seasonId={SID.fall27} divisionId={G.g34} teamId={TID(6)} />,
     api: () => asImpl(newApi(archivedWorld())),
     hold: SEASON_DETAIL,
-    rows: "team-view-heading",
+    rows: "team-page-heading",
   },
 ];
 

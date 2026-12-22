@@ -1,6 +1,6 @@
 /**
- * [US1-AS1, US1-AS7, US4-AS1, US4-AS2, FR-001, FR-007, FR-008, FR-017, SC-004, SC-007, XI] The Schedule card on the admin team page
- * (`@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/index`) and on the coach team page
+ * [US1-AS1, US1-AS7, US4-AS1, US4-AS2, FR-001, FR-007, FR-008, FR-017, SC-004, SC-007, XI] The schedule row on the admin team page (040)
+ * (`@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]/index`) and the Schedule card on the coach team page
  * (`@/app/(tabs)/teams/[teamId]/index`), above the Roster card.
  * Wording (contracts/api.md "Wording", "Schedule card"): heading `Schedule`; counts `<n> to come · <g> games` AS SENT (`1 game`; the `· <g> games`
  * part omitted at 0); up to three rows (day, event line, location; cancelled: `Cancelled · <Reason>`; changed: `Changed: was <values>`); buttons `Add event`,
@@ -16,7 +16,7 @@ import TeamPage from "@/app/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[d
 import CoachTeamPage from "@/app/(tabs)/teams/[teamId]/index";
 import { itIsAccessibleLargest, newApi, press, textOf } from "../_support";
 import { rosterApi } from "../fake-api/rosters";
-import { EV, gold, navy, ORG_NAME, schedulesOn } from "../fake-api/schedules";
+import { EV, navy, ORG_NAME, schedulesOn } from "../fake-api/schedules";
 import { aliceMe } from "../fixtures";
 import { renderApp } from "../render";
 import {
@@ -28,175 +28,97 @@ import {
   spoken,
   textsOf,
 } from "../schedules-support";
-import { testIdOrder } from "../seasons-support";
 
 const openAdmin = (init: Parameters<typeof schedulesOn>[1] = { admin: true }) =>
   renderApp(<TeamPage />, { api: schedulesOn(rosterApi(), init), params: adminParams() });
-const row = (r: Awaited<ReturnType<typeof openAdmin>>, n: number) =>
-  textOf(r.byTestId(`schedule-row-${EV(n)}`));
+const lines = (r: Awaited<ReturnType<typeof openAdmin>>) => textOf(r.byTestId("schedule-see-all"));
+const counts = (toCome: number, gamesToCome = 0, cancelledToCome = 0) => ({
+  toCome,
+  gamesToCome,
+  cancelledToCome,
+  past: 0,
+});
 
-describe("[US1-AS1, SC-004] what the admin card shows", () => {
-  it("the heading 'Schedule' and the counts as sent: '28 to come · 9 games' while `upcoming` holds six events (the app never counts them)", async () => {
+describe("[040 A4] the admin team page's schedule row", () => {
+  it("the next event and the counts as sent (28 and 9 while `upcoming` holds six: the app never counts them); no list of events", async () => {
     const r = await openAdmin();
-    expect(textOf(r.byTestId("schedule-heading"))).toBe("Schedule");
-    expect(textOf(r.byTestId("schedule-counts"))).toBe("28 to come · 9 games");
+    expect(lines(r)).toContain("28 to come · 9 games");
+    expect(lines(r)).toMatch(/practice Tue, Sep 7, 6:00 PM/i);
+    expect(r.view.queryAllByTestId(/^schedule-row-/)).toHaveLength(0);
   });
 
-  it("'1 game' in the singular; the '· games' part is omitted at 0", async () => {
-    const one = await openAdmin({
-      admin: true,
-      teams: [navy({ counts: { toCome: 5, gamesToCome: 1, cancelledToCome: 0, past: 0 } })],
-    });
-    expect(textOf(one.byTestId("schedule-counts"))).toBe("5 to come · 1 game");
-    const none = await openAdmin({
-      admin: true,
-      teams: [navy({ counts: { toCome: 12, gamesToCome: 0, cancelledToCome: 0, past: 0 } })],
-    });
-    expect(textOf(none.byTestId("schedule-counts"))).toBe("12 to come");
+  it("the next event is one that is on: a cancelled one is passed over", async () => {
+    const [first, ...rest] = navy().upcoming;
+    if (!first) throw new Error("fixture");
+    const cancelled = rest.find((e) => e.cancelled);
+    if (!cancelled) throw new Error("no cancelled event in the fixture");
+    const later = rest.filter((e) => e !== cancelled);
+    const r = await openAdmin({ admin: true, teams: [navy({ upcoming: [cancelled, ...later] })] });
+    expect(lines(r)).toMatch(/game Sat, Sep 11/i);
   });
 
-  it("shows the next three events, not the fourth: Tue Sep 7 practice, the cancelled Thu Sep 9 practice, the Sat Sep 11 game", async () => {
+  it("opens the full schedule; Add event opens the form", async () => {
     const r = await openAdmin();
-    const ids = r.view.queryAllByTestId(/^schedule-row-/).map((n) => String(n.props.testID));
-    expect(ids).toEqual([1, 2, 3].map((n) => `schedule-row-${EV(n)}`));
-    const first = row(r, 1);
-    expect(first).toContain("Tue, Sep 7");
-    expect(first).toContain("Practice · 6:00–7:30 PM");
-    expect(first).toContain("Boerne Community Park, Field 2");
-  });
-
-  it("a game row reads 'Game vs Helotes Hawks · 9:00 AM' with 'Changed: was 10:00 AM' (the server's was.startTime, 10:00)", async () => {
-    const r = await openAdmin();
-    const g = row(r, 3);
-    expect(g).toContain("Sat, Sep 11");
-    expect(g).toContain("Game vs Helotes Hawks · 9:00 AM");
-    expect(g).toContain("Boerne Champion HS Field");
-    expect(g).toContain("Changed: was 10:00 AM");
-    expect(row(r, 1)).not.toContain("Changed");
-  });
-
-  it("[XI] a cancelled row says 'Cancelled · Lightning' in its text, and a screen reader hears 'Cancelled', not only a strike-through", async () => {
-    const r = await openAdmin();
-    expect(row(r, 2)).toContain("Cancelled · Lightning");
-    expect(spoken(r.byTestId(`schedule-row-${EV(2)}`))).toContain("Cancelled");
-    expect(spoken(r.byTestId(`schedule-row-${EV(1)}`))).not.toContain("Cancelled");
-  });
-
-  it("a row opens the event page", async () => {
-    const r = await openAdmin();
-    await userEvent.press(r.byTestId(`schedule-row-${EV(3)}`));
-    await r.settle();
-    expect(r.router.lastHref()).toBe(`${ADMIN_TEAM}/events/${EV(3)}`);
-  });
-
-  it("the buttons: 'Add event' opens the form, 'See full schedule' opens the team schedule", async () => {
-    const r = await openAdmin();
-    expect(textOf(r.byTestId("schedule-add-event"))).toBe("Add event");
-    expect(textOf(r.byTestId("schedule-see-all"))).toBe("See full schedule");
-    await press(r, "schedule-add-event");
-    expect(r.router.lastHref()).toBe(`${ADMIN_TEAM}/add-event`);
     await press(r, "schedule-see-all");
     expect(r.router.lastHref()).toBe(`${ADMIN_TEAM}/schedule`);
+    await press(r, "schedule-add-event");
+    expect(r.router.lastHref()).toBe(`${ADMIN_TEAM}/add-event`);
   });
 
-  it("sits above the Roster card", async () => {
-    const r = await openAdmin();
-    const order = testIdOrder(r);
-    expect(order.indexOf("schedule-card")).toBeGreaterThanOrEqual(0);
-    expect(order.indexOf("schedule-card")).toBeLessThan(order.indexOf("roster-card"));
-  });
-
-  it("an empty schedule says 'Nothing on the schedule yet' and still offers Add event; the seeded team beside it shows rows", async () => {
-    const full = await openAdmin();
-    expect(full.queryByTestId("schedule-empty")).toBeNull();
-    const r = await openAdmin({
-      admin: true,
-      teams: [
-        navy({
-          upcoming: [],
-          past: [],
-          counts: { toCome: 0, gamesToCome: 0, cancelledToCome: 0, past: 0 },
-        }),
-      ],
-    });
-    expect(textOf(r.byTestId("schedule-empty"))).toBe("Nothing on the schedule yet");
-    expect(r.view.queryAllByTestId(/^schedule-row-/)).toHaveLength(0);
-    expect(r.queryByTestId("schedule-add-event")).not.toBeNull();
-  });
-});
-
-describe("[T101] the empty state follows the server's counts", () => {
-  it("nothing to come but one cancelled (toCome 0, cancelledToCome 1) shows the counts line, not 'Nothing on the schedule yet'; all zeros shows the empty line", async () => {
-    const cancelledOnly = await openAdmin({
-      admin: true,
-      teams: [
-        navy({
-          upcoming: [],
-          past: [],
-          counts: { toCome: 0, gamesToCome: 0, cancelledToCome: 1, past: 0 },
-        }),
-      ],
-    });
-    expect(cancelledOnly.queryByTestId("schedule-empty")).toBeNull();
+  it("[T101] all zeros says nothing is planned and still offers Add event; one cancelled event is not nothing", async () => {
     const none = await openAdmin({
       admin: true,
-      teams: [
-        navy({
-          upcoming: [],
-          past: [],
-          counts: { toCome: 0, gamesToCome: 0, cancelledToCome: 0, past: 0 },
-        }),
-      ],
+      teams: [navy({ upcoming: [], past: [], counts: counts(0) })],
     });
-    expect(none.queryByTestId("schedule-empty")).not.toBeNull();
-  });
-});
-
-describe("[US1-AS7] read-only and hidden", () => {
-  it("an archived team shows its events with no Add event; the live team has it", async () => {
-    const live = await openAdmin();
-    expect(live.queryByTestId("schedule-add-event")).not.toBeNull();
-    const archived = await openAdmin({ admin: true, teams: [navy({ archived: true })] });
-    expect(archived.queryByTestId("schedule-card")).not.toBeNull();
-    expect(archived.view.queryAllByTestId(/^schedule-row-/)).toHaveLength(3);
-    expect(archived.queryByTestId("schedule-add-event")).toBeNull();
+    expect(lines(none)).toMatch(/nothing/i);
+    expect(none.queryByTestId("schedule-add-event")).not.toBeNull();
+    const cancelledOnly = await openAdmin({
+      admin: true,
+      teams: [navy({ upcoming: [], past: [], counts: counts(0, 0, 1) })],
+    });
+    expect(lines(cancelledOnly)).not.toMatch(/nothing/i);
   });
 
-  it("an archived season: the same, read-only", async () => {
-    const archived = await openAdmin({ admin: true, seasonArchived: true });
-    expect(archived.queryByTestId("schedule-card")).not.toBeNull();
-    expect(archived.queryByTestId("schedule-add-event")).toBeNull();
+  it("[US1-AS7] read-only: an archived team, an archived season and a reader keep the row, without Add event", async () => {
+    for (const init of [
+      { admin: true, teams: [navy({ archived: true })] },
+      { admin: true, seasonArchived: true },
+      { admin: { read: true, manage: false } },
+    ] as Parameters<typeof schedulesOn>[1][]) {
+      const r = await openAdmin(init);
+      expect(r.queryByTestId("schedule-see-all")).not.toBeNull();
+      expect(r.queryByTestId("schedule-add-event")).toBeNull();
+      await r.view.unmount();
+    }
   });
 
-  it("[FR-001] a reader without schedules.read (404): no card at all, and the page still renders; the seeded admin sees it", async () => {
-    const seeded = await openAdmin();
-    expect(seeded.queryByTestId("schedule-card")).not.toBeNull();
+  it("[FR-001] a reader without schedules.read (404): no row, and the page still renders", async () => {
     const hidden = await openAdmin({ admin: { read: false, manage: false } });
-    expect(hidden.queryByTestId("schedule-card")).toBeNull();
-    expect(hidden.queryByTestId("schedule-heading")).toBeNull();
+    expect(hidden.queryByTestId("schedule-see-all")).toBeNull();
+    expect(hidden.queryByTestId("schedule-add-event")).toBeNull();
     expect(hidden.queryByTestId("roster-card")).not.toBeNull();
   });
 
-  it("a reader who may read but not manage sees the rows and no Add event (can.addGame / can.addPractice are false)", async () => {
-    const full = await openAdmin();
-    expect(full.queryByTestId("schedule-add-event")).not.toBeNull();
-    const reader = await openAdmin({ admin: { read: true, manage: false } });
-    expect(reader.view.queryAllByTestId(/^schedule-row-/)).toHaveLength(3);
-    expect(reader.queryByTestId("schedule-add-event")).toBeNull();
+  it("[040 A6] events to come block move and archive, any event blocks delete, before a tap", async () => {
+    const blocked = (r: Awaited<ReturnType<typeof openAdmin>>) =>
+      ["team-move", "team-archive", "team-delete"].map(
+        (id) =>
+          (r.byTestId(id).props.accessibilityState as { disabled?: boolean } | undefined)
+            ?.disabled === true,
+      );
+    const world = rosterApi();
+    for (const x of world.ros.rows) x.teamId = null; // no players: only the events count
+    const at = (c: ReturnType<typeof counts>) =>
+      renderApp(<TeamPage />, {
+        api: schedulesOn(world, { admin: true, teams: [navy({ upcoming: [], counts: c })] }),
+        params: adminParams(),
+      });
+    expect(blocked(await at(counts(2)))).toEqual([true, true, true]);
+    expect(blocked(await at({ ...counts(0), past: 1 }))).toEqual([false, false, true]);
+    expect(blocked(await at(counts(0)))).toEqual([false, false, false]);
   });
-});
 
-describe("[XI] the admin card's accessibility", () => {
-  it("the heading is a header; Add event, See full schedule and every row reach 44 pt", async () => {
-    const r = await openAdmin();
-    expectHeaders(r, "schedule-heading");
-    expectTapTargets(r, "schedule-add-event", "schedule-see-all", /^schedule-row-/);
-  });
-  itIsAccessibleLargest("[XI]", "the admin team page with the Schedule card", async () => {
-    const r = await openAdmin();
-    expect(r.queryByTestId("schedule-card")).not.toBeNull();
-    return r;
-  });
+  itIsAccessibleLargest("[XI]", "the admin team page with the schedule row", () => openAdmin());
 });
 
 /* ---------------------------------- the coach card ---------------------------------- */
@@ -306,12 +228,5 @@ describe("[US4-AS1, US4-AS2] the coach card", () => {
     const r = await openCoach();
     expect(r.queryByTestId("schedule-card")).not.toBeNull();
     return r;
-  });
-});
-
-describe("[FR-009] nothing is shared across teams", () => {
-  it("the card shows this team's events only: Gold's practice never appears on Navy's card", async () => {
-    const r = await openAdmin({ admin: true, teams: [navy(), gold()] });
-    expect(r.queryByTestId(`schedule-row-${EV(11)}`)).toBeNull();
   });
 });

@@ -37,6 +37,25 @@ describe("[A6] the season's teams", () => {
     const row = r.byTestId(`admin-team-${all[0]?.t.id}`);
     expect(textOf(row)).not.toMatch(/no coach/i);
   });
+  it("[040 A8] a team without a coach, or with only an assistant, says what is missing; a coached one doesn't", async () => {
+    const r = await open(office());
+    const row = (name: string) => {
+      const hit = all.find(({ t }) => t.name === name);
+      return textOf(r.byTestId(`admin-team-${hit?.t.id}`));
+    };
+    expect(row("5th Navy")).toMatch(/no coach/i);
+    expect(row("K–2nd Navy")).toMatch(/no head coach/i);
+    expect(row("6th Navy")).not.toMatch(/no (head )?coach/i);
+  });
+  it("[040 A8] a season that has ended warns about nothing", async () => {
+    const w = officeWorld();
+    const s = w.admin?.seasons?.[ORG1]?.find((x) => x.id === SID.fall27);
+    if (!s) throw new Error("fixture");
+    s.startDate = "2027-03-01"; // over before the fake's today, 2027-08-10
+    s.endDate = "2027-06-01";
+    const r = await open(newApi(w as never));
+    expect(textOf(r.byTestId("admin-teams"))).not.toMatch(/no (head )?coach/i);
+  });
   it("no divisions yet: says so and offers one to those who may add it", async () => {
     const r = await open(newApi(seasonsWorld({ org1: [{ ...fall27(), divisions: [] }] }) as never));
     expect(r.queryByTestId("admin-teams-empty")).not.toBeNull();

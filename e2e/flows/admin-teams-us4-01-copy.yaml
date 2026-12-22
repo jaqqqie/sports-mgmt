@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US4-1..4, SC-002] a new season copies last season's divisions and its team names; the old season is unchanged"
 tags: [teams, seasons]
 ---
+# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
 # Covers: [US4-1..4] step 2 shows "Also copy team names (8 teams)" ticked with "Names only. Archived teams aren't copied." and the preview's team counts; the new season has
 #   four divisions and the 8 teams, none archived; renaming a Fall 2028 team leaves Fall 2027's alone; one Activity line says "copied 4 divisions and 8 teams".
 #   SC-002 (copy a season with its teams) is timed in the recorded pass.
@@ -115,9 +116,9 @@ tags: [teams, seasons]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: team-page-edit
+      id: team-rename
 - tapOn:
-    id: team-page-edit
+    id: team-rename
 - extendedWaitUntil:
     visible:
       id: team-name

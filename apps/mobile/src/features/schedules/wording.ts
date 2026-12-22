@@ -8,6 +8,7 @@ import {
   formatShortDate,
   listAnd,
   reasonLabel,
+  timeLabel,
   weekdayName,
 } from "@sm/domain";
 
@@ -38,6 +39,9 @@ export const CARD = {
   addEvent: "Add event",
   addPractice: "Add practice",
   seeAll: "See full schedule",
+  /** The admin team page's row (040): "Next: practice Tue, Aug 3, 6:00 PM". */
+  next: (kind: "game" | "practice", date: string, start: string) =>
+    `Next: ${kind} ${dayLabel(date)}, ${timeLabel(start)}`,
   gamesSetBy: (org: string) => `Games are set by ${org}.`,
   setsSchedule: (org: string) => `${org} sets the schedule.`,
 } as const;

@@ -2,8 +2,9 @@ appId: com.example.sportsmgmt.e2e
 name: "[US1-5, FR-002, FR-004] at 20 teams (archived included) the division explains the limit; a move into it is refused; an archived season is read-only"
 tags: [teams]
 ---
+# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
 # Covers: [US1-5] the 5th has 19 active teams and 1 archived: Add a team is replaced by "A division can have up to 20 teams, archived ones included."; moving a team into the
-#   5th is refused with "5th already has 20 teams. Choose another division."; Edge Cases "archived season": Fall 2026 (archived) has a division with an active and an archived
+#   5th isn't offered: the 5th is marked full in the Move sheet; Edge Cases "archived season": Fall 2026 (archived) has a division with an active and an archived
 #   team; its division page has no Add a team, Edit division or Remove division, lists "Archived teams (1)", and both team rows open read-only without Restore team.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
 # (EMAIL, Hal Admin) joined as co-admin (Ida invited, Hal accepted, Ida confirmed).
@@ -71,40 +72,29 @@ tags: [teams]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: team-page-edit
+      id: team-move
 - tapOn:
-    id: team-page-edit
+    id: team-move
 - extendedWaitUntil:
     visible:
-      id: team-name
+      id: team-move-title
     timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     element:
       id: team-division-option
-      text: "5th"
-- tapOn:
-    id: team-division-option
-    text: "5th"
-- runFlow:
-    file: _lib/dismiss-keyboard.yaml
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: team-save
-- tapOn:
-    id: team-save
-- assertVisible: ".*5th already has 20 teams.*Choose another division.*"
+      text: "5th.*"
 - assertVisible:
-    id: team-name
-- tapOn: "Back"
-- runFlow:
-    when:
-      visible:
-        id: discard-dialog
-    commands:
-      - tapOn:
-          id: discard-confirm
+    id: team-division-option
+    text: "5th.*Full.*"
+    enabled: false
+- tapOn:
+    id: team-move-sheet-dim
+    point: "50%,5%"
+- extendedWaitUntil:
+    notVisible:
+      id: team-move-sheet
+    timeout: 15000
 # Edit team's Back returns to the team page (006), and Back again to the division page.
 - scrollUntilVisible:
     direction: UP
@@ -186,7 +176,7 @@ tags: [teams]
     element:
       id: roster-card
 - assertNotVisible:
-    id: team-page-edit
+    id: team-settings
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:
@@ -217,4 +207,4 @@ tags: [teams]
     element:
       id: roster-card
 - assertNotVisible:
-    id: team-page-edit
+    id: team-settings

@@ -2,8 +2,9 @@ appId: com.example.sportsmgmt.e2e
 name: "[US6-AS1..AS3] archive and delete on a team with events, and a shorter season end, are refused with OK"
 tags: [schedules, seasons]
 ---
-# Covers: [US6-AS1] Edit team on 3rd–4th White (two practices to come, no players), Archive team shows "3rd–4th White has 2 events to come. Cancel or delete them first, then try again." with OK only; [US6-AS2] Delete team shows
-#   "3rd–4th White has events on its schedule. Archive it instead." with OK only; OK closes each and the form stays; [US6-AS3] Edit season with an end date three days earlier shows "2 events fall outside <start> – <new end>, <year>. Move or delete
+# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
+# Covers: [US6-AS1] the team page of 3rd–4th White (two practices to come, no players): Archive can't be tapped and says "Not while it has 2 events to come."; [US6-AS2] Delete neither:
+#   "Not while it has events on its schedule." (the service's own refusal when the page is stale is in the mobile tests); [US6-AS3] Edit season with an end date three days earlier shows "2 events fall outside <start> – <new end>, <year>. Move or delete
 #   them first." with OK (Navy's two practices on the season's last two days); nothing is saved. Moving a team to another division shows the same refusal as archive and is covered by the mobile tests; the players dialog first when both apply likewise.
 # RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin; Hal (EMAIL, Hal Admin) co-admin. "Fall 2027" (starts a few days from today, chosen so its end falls on day 5..25 of a month, four grade
 #   divisions) with the teams 3rd–4th Navy and White. White has practices on the season's days 2 and 3; Navy on its last two days (end - 1 and end). NEW_END_LABEL is the calendar label of end - 3 (the same month as the end); OUTSIDE_RANGE is the
@@ -36,83 +37,19 @@ tags: [schedules, seasons]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: team-page-edit
-- tapOn:
-    id: team-page-edit
-- extendedWaitUntil:
-    visible:
-      id: team-name
-    timeout: 15000
-# US6-AS1: archive
-- scrollUntilVisible:
-    centerElement: true
-    element:
       id: team-archive
-- tapOn:
-    id: team-archive
-# the app asks to confirm first (it can't count events to come itself); the refusal comes from the server after it
-- runFlow:
-    when:
-      visible:
-        id: team-archive-dialog
-    commands:
-      - tapOn:
-          id: team-archive-confirm
-- extendedWaitUntil:
-    visible:
-      id: team-has-events-dialog
-    timeout: 15000
 - assertVisible:
-    id: team-has-events-words
-    text: ".*3rd.4th White has 2 events to come.*Cancel or delete them first, then try again.*"
-- assertNotVisible:
-    id: team-archive-dialog
-- tapOn:
-    id: team-has-events-confirm
-- extendedWaitUntil:
-    notVisible:
-      id: team-has-events-dialog
-    timeout: 15000
-# US6-AS2: delete
+    id: team-archive
+    text: ".*Not while it has 2 events to come.*"
+    enabled: false
 - scrollUntilVisible:
     centerElement: true
     element:
       id: team-delete
-- tapOn:
+- assertVisible:
     id: team-delete
-# the app asks to confirm first (it can't count events to come itself); the refusal comes from the server after it
-- runFlow:
-    when:
-      visible:
-        id: team-delete-dialog
-    commands:
-      - tapOn:
-          id: team-delete-confirm
-- extendedWaitUntil:
-    visible:
-      id: team-has-events-dialog
-    timeout: 15000
-- assertVisible:
-    id: team-has-events-words
-    text: ".*3rd.4th White has events on its schedule.*Archive it instead.*"
-- assertNotVisible:
-    id: team-delete-dialog
-- tapOn:
-    id: team-has-events-confirm
-- extendedWaitUntil:
-    notVisible:
-      id: team-has-events-dialog
-    timeout: 15000
-- assertVisible:
-    id: team-name
-# Back to the season page
-- tapOn: "Back"
-# pages keep their scroll when returned to: scroll up to the heading
-- scrollUntilVisible:
-    direction: UP
-    timeout: 30000
-    element:
-      id: team-page-heading
+    text: ".*events on its schedule.*"
+    enabled: false
 - tapOn: "Back"
 # pages keep their scroll when returned to: scroll up to the heading
 - scrollUntilVisible:

@@ -21,9 +21,9 @@ export const gradeAge = (p: Pick<RosterPlayer, "grade" | "ageOnAsOf">, outside =
 
 /** The Roster card on the admin team page. */
 export const ROSTER = {
-  heading: (n: number): string => `Roster · ${n}`,
+  heading: (n: number): string => `Players · ${n}`,
   noTeamLine: (n: number, division: string): string =>
-    n === 1 ? `1 in ${division} has no team` : `${n} in ${division} have no team`,
+    n === 1 ? `1 child in ${division} has no team` : `${n} children in ${division} have no team`,
   add: "Add players",
   remove: "Remove",
   removeLabel: (name: string): string => `Remove ${name}`,

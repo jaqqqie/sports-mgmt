@@ -11,7 +11,7 @@
  *   - `Team.staff` is `null` without `staff.read` (the team page shows no Coaches card, the division and season pages show no coach or "No coach").
  * Ids reused: org-name-heading, org-league, org-seasons-card, org-season-row, org-season-new, org-admins-card, org-staff-row, org-activity-card,
  * org-backup-admin-card; season-edit, season-archive, season-restore, season-delete, season-add-division; division-add-team, division-edit;
- * team-page-heading, team-page-edit, team-staff-card, team-staff-add.
+ * team-page-heading, team-settings, team-staff-card, team-staff-add.
  */
 import { describe, expect, it } from "@jest/globals";
 import { queryKeys } from "@/api/keys";
@@ -155,14 +155,15 @@ describe("[US2-2] the season, division and team pages are read-only, with no coa
     expect(allText(r)).not.toMatch(COACH_WORDS);
   });
 
-  it("team page: the details are shown; no Edit team, no Coaches card, no Add a coach, no coach names", async () => {
+  it("team page: the details are shown; no team settings, no status card, no Coaches card, no Add a coach, no coach names", async () => {
     const r = await renderApp(<TeamPage />, {
       api: newApi(registrarWorld()),
       params: { orgId: ORG1, seasonId: SID.fall27, divisionId: G.k2, teamId: TID(7) },
     });
     expect(textOf(r.byTestId("team-page-heading"))).toBe("K–2nd Navy");
     for (const id of [
-      "team-page-edit",
+      "team-settings",
+      "team-status",
       "team-staff-card",
       "team-staff-add",
       "team-staff-row",
@@ -174,7 +175,7 @@ describe("[US2-2] the season, division and team pages are read-only, with no coa
     expect(allText(r)).not.toMatch(COACH_WORDS);
   });
 
-  it("[FR-005] Edit team shows only when one of can.edit, can.archive, can.delete is true (an admin still sees it)", async () => {
+  it("[FR-005] the team's settings show only when one of can.edit, can.archive, can.delete is true (an admin still sees it)", async () => {
     const admin = registrarWorld([
       "season_setup.read",
       "season_setup.manage",
@@ -185,7 +186,7 @@ describe("[US2-2] the season, division and team pages are read-only, with no coa
       api: newApi(admin),
       params: { orgId: ORG1, seasonId: SID.fall27, divisionId: G.k2, teamId: TID(7) },
     });
-    expect(r.queryByTestId("team-page-edit")).not.toBeNull();
+    expect(r.queryByTestId("team-settings")).not.toBeNull();
     expect(r.queryByTestId("team-staff-card")).not.toBeNull();
   });
 
@@ -208,7 +209,7 @@ describe("[US2-3] a registrar who is also a coach (Priya)", () => {
       params: { orgId: ORG1, seasonId: SID.fall27, divisionId: G.k2, teamId: TID(7) },
     });
     expect(r.queryByTestId("team-staff-card")).toBeNull();
-    expect(r.queryByTestId("team-page-edit")).toBeNull();
+    expect(r.queryByTestId("team-settings")).toBeNull();
     expect(allText(r)).not.toMatch(/Priya|Natarajan/);
   });
 });

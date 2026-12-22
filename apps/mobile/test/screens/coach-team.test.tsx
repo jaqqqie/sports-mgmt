@@ -158,7 +158,7 @@ describe("[US3-3] what the coach sees", () => {
     const r = await open();
     for (const id of [
       "team-staff-add",
-      "team-page-edit",
+      "team-settings",
       "staff-invite",
       "staff-sheet",
       "team-staff-row",

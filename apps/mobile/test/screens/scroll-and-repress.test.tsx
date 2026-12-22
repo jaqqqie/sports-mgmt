@@ -144,19 +144,13 @@ describe("[006 fix 7] scroll is restored on Back", () => {
     expect(r.focus.history().filter((id) => id === "staff-heading")).toHaveLength(1);
   });
 
-  it("team page: the same list, never scrolled, focus on the Coaches card (or Edit team when that opened the view)", async () => {
+  it("team page: the same list, never scrolled, focus on the Coaches heading", async () => {
     const params = { orgId: ORG1, seasonId: SID.fall27, divisionId: G.k2, teamId: TID(7) };
     const r = await renderApp(<TeamPage />, { api: newApi(world()), params });
     const out = await scrollOpenAndReturn(r, "team-page-heading", () => press(r, "team-staff-add"));
     expect(out).toEqual({ sameList: true, sameContent: true });
     expect(r.focus.testID()).toBe("team-staff-heading");
     expect(r.focus.history().filter((id) => id === "team-page-heading")).toHaveLength(1);
-
-    const edit = await scrollOpenAndReturn(r, "team-page-heading", () =>
-      press(r, "team-page-edit"),
-    );
-    expect(edit).toEqual({ sameList: true, sameContent: true });
-    expect(r.focus.testID()).toBe("team-page-edit");
   });
 
   it("Teams root: the same list, never scrolled, focus on the team row that opened the view", async () => {

@@ -100,6 +100,9 @@ export const TEAMS = {
   noDivisions: "No divisions yet",
   noDivisionsBody: "Add a division to group teams by age.",
   addDivision: "Add a division",
-  noCoach: (role: string): string => `No ${role.toLowerCase()}`,
+  /** "No coach yet", "No head coach yet". */
+  noCoach: (role: string): string => `No ${role.toLowerCase()} yet`,
+  coach: (name: string, head: boolean): string => (head ? `${name} (head)` : name),
+  invited: (name: string): string => `${name} (invited)`,
   players: (n: number): string => plural(n, "player", "players"),
 } as const;

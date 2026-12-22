@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[a11y, SC-007] teams screens in dark mode and at the largest content size: division page, Add team, Edit team, archived list, team view, the refusal dialog"
 tags: [a11y, teams]
 ---
+# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
 # Covers: [SC-007] / Principle XI: the teams screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE).
 #   Screenshots are kept in the run's debug output for the manual contrast / clipping look. The recorded VoiceOver pass stays release blocker 17 (c).
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
@@ -111,29 +112,28 @@ tags: [a11y, teams]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: team-page-edit
+      id: team-rename
 - tapOn:
-    id: team-page-edit
+    id: team-rename
 - extendedWaitUntil:
     visible:
       id: team-name
     timeout: 15000
-- takeScreenshot: a11y-teams-edit-team
+- takeScreenshot: a11y-teams-rename-sheet
+- tapOn:
+    id: team-rename-sheet-dim
+    point: "50%,5%"
+- extendedWaitUntil:
+    notVisible:
+      id: team-rename-sheet
+    timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     timeout: 60000
     speed: 90
     element:
       id: team-delete
-- takeScreenshot: a11y-teams-edit-team-end
-- tapOn: "Back"
-- runFlow:
-    when:
-      visible:
-        id: discard-dialog
-    commands:
-      - tapOn:
-          id: discard-confirm
+- takeScreenshot: a11y-teams-team-settings
 # back on the team page, which keeps its scroll position (first run, 2026-12-08)
 - scrollUntilVisible:
     direction: UP
@@ -165,14 +165,5 @@ tags: [a11y, teams]
       id: team-page-heading
     timeout: 15000
 - takeScreenshot: a11y-teams-archived-team-page
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: team-page-edit
-- tapOn:
-    id: team-page-edit
-- extendedWaitUntil:
-    visible:
-      id: team-view-heading
-    timeout: 15000
-- takeScreenshot: a11y-teams-team-view
+- assertVisible:
+    id: team-restore

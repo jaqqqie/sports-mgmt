@@ -2,7 +2,8 @@ appId: com.example.sportsmgmt.e2e
 name: "[Edge: deleting a team] Delete team on a team with coaches is refused with OK only; an archived team's page is read-only"
 tags: [staff, teams]
 ---
-# Covers: [Edge "Deleting a team"] Edit team's Delete on 3rd–4th Navy (Luis Ortega is head coach) shows "3rd–4th Navy still has coaches" / "Remove 3rd–4th Navy's coaches first, or archive it." with OK only (no delete
+# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
+# Covers: [Edge "Deleting a team"] Delete on 3rd–4th Navy's page (Luis Ortega is head coach) can't be tapped and says "Not while it has coaches. Archive it instead." (no delete
 #   confirmation, no request) and the team stays; [SI-14] 5th Gold is archived with Ray Dawson recorded: its team page, opened from the Archived teams list, shows the coach row but no Add a coach and no sheet.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin. Fall 2027 (harness) has the four HCYFL divisions and the
 # teams K-2nd Navy and Gold, 3rd-4th Navy, Gold and White, 5th Navy and Gold, 6th Navy. Luis Ortega is head coach of 3rd-4th Navy. Ray Dawson was head coach of 5th Gold, which is archived.
@@ -38,36 +39,11 @@ tags: [staff, teams]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: team-page-edit
-- tapOn:
-    id: team-page-edit
-- extendedWaitUntil:
-    visible:
-      id: team-name
-    timeout: 15000
-- scrollUntilVisible:
-    centerElement: true
-    element:
       id: team-delete
-- tapOn:
-    id: team-delete
-- extendedWaitUntil:
-    visible:
-      id: team-delete-refused-dialog
-    timeout: 15000
-- assertVisible: ".*3rd.4th Navy still has coaches.*"
-- assertVisible: ".*Remove 3rd.4th Navy's coaches first, or archive it.*"
-- assertNotVisible:
-    id: team-delete-dialog
-- tapOn:
-    id: team-delete-refused-confirm
-- extendedWaitUntil:
-    notVisible:
-      id: team-delete-refused-dialog
-    timeout: 15000
 - assertVisible:
-    id: team-name
-- tapOn: "Back"
+    id: team-delete
+    text: ".*Not while it has coaches.*"
+    enabled: false
 # pages keep their scroll when returned to: scroll up to the heading
 - scrollUntilVisible:
     direction: UP

@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-1..4, FR-004, FR-005, SC-003] a registrar opens Admin, sees the club's seasons read-only, and finds no staff, activity or write controls"
 tags: [staff]
 ---
+# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
 # 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [US2-1] a registrar opens Admin (no admin-updates ask) and lands on the org page with the Seasons card only: no Staff row, Admins, Activity or backup-admin cards; [US2-2] the Seasons card has no
 #   New season button and its season rows open the season page, which has no add-division, edit, archive or delete controls; [US2-3] a division page has no add-team or edit controls and a team page has no Coaches card and no Edit
@@ -85,7 +86,7 @@ tags: [staff]
       id: team-page-heading
     timeout: 15000
 - assertNotVisible:
-    id: team-page-edit
+    id: team-settings
 - assertNotVisible:
     id: team-staff-row
 # RUNNER: via the API: Priya reads season setup only (permissions: season_setup.read, no staff summary), creating a season is refused and the Staff page is not hers.

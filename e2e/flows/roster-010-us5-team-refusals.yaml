@@ -2,8 +2,9 @@ appId: com.example.sportsmgmt.e2e
 name: "[US5-AS3] archive and delete on a team with players are refused with OK, and the team stays"
 tags: [rosters]
 ---
-# Covers: [US5-AS3] Edit team on 3rd–4th White (two players), Archive team and Delete team each show "3rd–4th White has 2 players. Take them off the team first, then try again." with OK only (no archive or delete
-#   confirmation, no request); OK closes the dialog, the form and then the team page stay. Moving the team to another division shows the same refusal and is covered by the mobile tests.
+# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
+# Covers: [US5-AS3] the team page of 3rd–4th White (two players): Archive and Delete can't be tapped and say "Not while it has 2 players." (no archive or delete
+#   confirmation, no request). Moving the team is blocked the same way, and the service's own refusal when the page is stale is in the mobile tests.
 # RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin; Hal (EMAIL, Hal Admin) co-admin. "Fall 2027" (start in 60 days, four grade divisions, registration open) with the teams
 #   3rd–4th Navy, Gold and White. Priya Ortega (harness) registered Lily Tran and Zoe Martinez (grade 3, 3rd–4th); both are on 3rd–4th White.
 # RUNNER: session link for $EMAIL -> SESSION_LINK
@@ -34,56 +35,19 @@ tags: [rosters]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: team-page-edit
-- tapOn:
-    id: team-page-edit
-- extendedWaitUntil:
-    visible:
-      id: team-name
-    timeout: 15000
-- scrollUntilVisible:
-    centerElement: true
-    element:
       id: team-archive
-- tapOn:
+- assertVisible:
     id: team-archive
-- extendedWaitUntil:
-    visible:
-      id: team-has-players-dialog
-    timeout: 15000
-- assertVisible: ".*3rd.4th White has 2 players.*"
-- assertVisible: ".*Take them off the team first, then try again.*"
-- assertNotVisible:
-    id: team-archive-dialog
-- tapOn:
-    id: team-has-players-confirm
-- extendedWaitUntil:
-    notVisible:
-      id: team-has-players-dialog
-    timeout: 15000
+    text: ".*Not while it has 2 players.*"
+    enabled: false
 - scrollUntilVisible:
     centerElement: true
     element:
       id: team-delete
-- tapOn:
-    id: team-delete
-- extendedWaitUntil:
-    visible:
-      id: team-has-players-dialog
-    timeout: 15000
-- assertVisible: ".*3rd.4th White has 2 players.*"
-- assertNotVisible:
-    id: team-delete-dialog
-- tapOn:
-    id: team-has-players-confirm
-- extendedWaitUntil:
-    notVisible:
-      id: team-has-players-dialog
-    timeout: 15000
 - assertVisible:
-    id: team-name
-- tapOn: "Back"
-# pages keep their scroll when returned to: scroll up to the heading
+    id: team-delete
+    text: ".*Not while it has 2 players.*"
+    enabled: false
 - scrollUntilVisible:
     direction: UP
     timeout: 30000

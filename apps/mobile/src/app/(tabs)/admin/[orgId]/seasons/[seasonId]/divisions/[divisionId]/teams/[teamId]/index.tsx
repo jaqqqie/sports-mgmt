@@ -1,7 +1,7 @@
 import { useStringParam } from "@/features/common/params";
 import { TeamPage } from "@/features/staff/TeamPage";
 
-/** The admin team page (006, K1): the team's coaches, Add a coach, Edit team. Edit team is `./edit`. */
+/** The admin team page (006, K1; the look of 040). */
 export default function TeamPageRoute() {
   return (
     <TeamPage

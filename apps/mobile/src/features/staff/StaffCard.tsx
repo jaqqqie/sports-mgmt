@@ -1,15 +1,6 @@
 import type { RoleDefinition, TeamStaffEntry } from "@sm/contracts";
 import type { ComponentRef, Ref } from "react";
-import {
-  Button,
-  type ButtonProps,
-  Card,
-  EmptyState,
-  Heading,
-  Row,
-  type RowProps,
-  Text,
-} from "@/ui";
+import { Avatar, type Heading, ListCard, ListRow, ListSection, type Tappable, Text } from "@/ui";
 import { positionLabel, STAFF, TEAM_PAGE } from "./wording";
 
 const byName = (a: { firstName: string; lastName: string }, b: typeof a): number =>
@@ -30,21 +21,28 @@ export function orderStaff(entries: readonly TeamStaffEntry[]): TeamStaffEntry[]
 export const entryId = (e: TeamStaffEntry): string =>
   e.kind === "member" ? e.assignmentId : e.inviteId;
 
+/** "Ray Dawson" -> "RD". */
+const initialsOf = (name: string): string => {
+  const words = name.trim().split(/\s+/);
+  const last = words.length > 1 ? (words.at(-1) ?? "") : "";
+  return `${words[0]?.slice(0, 1) ?? ""}${last.slice(0, 1)}`;
+};
+
 /**
- * One card of the admin team page per team-scoped role (K1): the plural label as the heading, a row per person
- * ("Luis Ortega · Head coach", "Ashley Moore · Assistant · invite pending"), "No coach yet" when empty, then Add a
- * coach or the six-person limit. Rows open the coach sheet or the invite sheet only when `onOpen` is given (the
- * viewer can manage staff and the team is open: SI-14). The page owns what each control does.
+ * One section of the admin team page per team-scoped role (K1; the look of 040): the plural label and count as the heading, Add a coach
+ * beside it, a row per person (name, then "Head coach"; an invite says "Invite pending"), "No coach yet" when empty, and the six-person
+ * limit. Rows open the coach sheet or the invite sheet only when `onOpen` is given (the viewer can manage staff and the team is open:
+ * SI-14). The page owns what each control does.
  */
 export function StaffCard({
   role,
   entries,
   maxPerTeam,
   canAdd,
+  needed,
   onAdd,
   onOpen,
   headingRef,
-  addRef,
   rowRef,
 }: {
   role: RoleDefinition;
@@ -53,59 +51,66 @@ export function StaffCard({
   maxPerTeam: number;
   /** The viewer can add to this team (`Team.can.addStaff`) and the role isn't retired. */
   canAdd: boolean;
+  /** The top card says the team still needs one: the empty row is marked too. */
+  needed: boolean;
   onAdd: () => void;
   onOpen?: (entry: TeamStaffEntry) => void;
   headingRef: Ref<ComponentRef<typeof Heading>>;
-  addRef: NonNullable<ButtonProps["ref"]>;
-  rowRef: (entry: TeamStaffEntry) => NonNullable<RowProps["ref"]>;
+  rowRef: (entry: TeamStaffEntry) => (node: ComponentRef<typeof Tappable> | null) => void;
 }) {
+  const room = entries.length < maxPerTeam;
   return (
-    <Card testID="team-staff-card">
-      <Heading ref={headingRef} level="heading" testID="team-staff-heading">
-        {role.pluralLabel}
-      </Heading>
-      {entries.length === 0 ? (
-        <EmptyState
-          testID="team-staff-empty"
-          title={TEAM_PAGE.noStaff(role.label)}
-          {...(canAdd ? { body: `${TEAM_PAGE.addStaff(role.label)} to this team.` } : {})}
-        />
-      ) : (
-        entries.map((e) => {
+    <ListSection
+      testID="team-staff-card"
+      title={TEAM_PAGE.heading(role.pluralLabel, entries.length)}
+      headingRef={headingRef}
+      headingTestID="team-staff-heading"
+      action={
+        canAdd && room
+          ? { label: TEAM_PAGE.addStaff(role.label), testID: "team-staff-add", onPress: onAdd }
+          : undefined
+      }
+    >
+      <ListCard>
+        {entries.length === 0 ? (
+          <ListRow
+            testID="team-staff-empty"
+            title={TEAM_PAGE.noStaff(role.label)}
+            {...(needed ? { icon: "changed" as const } : null)}
+          />
+        ) : null}
+        {entries.map((e) => {
           const label = positionLabel(role, e.position);
           const name = e.kind === "member" ? `${e.firstName} ${e.lastName}` : e.inviteeName;
-          const title = TEAM_PAGE.row(name, label);
+          const pending = e.kind === "invite";
           return (
-            <Row
+            <ListRow
               key={entryId(e)}
               ref={rowRef(e)}
               testID="team-staff-row"
-              chevron={false}
-              title={title}
-              {...(e.kind === "invite"
-                ? {
-                    status: { tone: "warning" as const, text: STAFF.invitePendingLabel },
-                    accessibilityLabel: TEAM_PAGE.pendingRow(name, label),
-                  }
-                : {})}
-              {...(onOpen ? { onPress: () => onOpen(e) } : {})}
+              leading={
+                <Avatar
+                  small={pending ? "quiet" : "ink"}
+                  label={name}
+                  initials={initialsOf(name)}
+                />
+              }
+              title={name}
+              details={[label]}
+              warning={pending ? STAFF.invitePendingLabel : null}
+              accessibilityLabel={
+                pending ? TEAM_PAGE.pendingRow(name, label) : TEAM_PAGE.row(name, label)
+              }
+              onPress={onOpen ? () => onOpen(e) : undefined}
             />
           );
-        })
-      )}
-      {canAdd && entries.length < maxPerTeam ? (
-        <Button
-          ref={addRef}
-          label={TEAM_PAGE.addStaff(role.label)}
-          testID="team-staff-add"
-          onPress={onAdd}
-        />
-      ) : null}
-      {canAdd && entries.length >= maxPerTeam ? (
-        <Text tone="muted" testID="team-staff-limit">
+        })}
+      </ListCard>
+      {canAdd && !room ? (
+        <Text variant="caption" tone="muted" testID="team-staff-limit">
           {TEAM_PAGE.limit(maxPerTeam, role.pluralLabel)}
         </Text>
       ) : null}
-    </Card>
+    </ListSection>
   );
 }

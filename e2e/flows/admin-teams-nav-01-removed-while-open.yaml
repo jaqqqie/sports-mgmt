@@ -2,7 +2,8 @@ appId: com.example.sportsmgmt.e2e
 name: "[nav] a team, a move target or a division removed while open returns to the nearest page that still exists"
 tags: [teams, navigation]
 ---
-# Covers: navigation contract and Edge Cases: (a) Edit team open and Ida deletes the team: Hal's save returns to the division page; (b) Hal picks the 6th as the move target and Ida
+# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
+# Covers: navigation contract and Edge Cases: (a) the Rename sheet open and Ida deletes the team: Hal's save returns to the division page; (b) Hal picks the 6th as the move target and Ida
 #   removes the 6th: the save is refused with "That division was removed. Choose again.", the list refreshes, and choosing the 5th then moves the team; (c) a
 #   division page is open and Ida removes the division: the next action returns to the season page with no second copy of it.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
@@ -40,9 +41,9 @@ tags: [teams, navigation]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: team-page-edit
+      id: team-rename
 - tapOn:
-    id: team-page-edit
+    id: team-rename
 - extendedWaitUntil:
     visible:
       id: team-name
@@ -90,30 +91,30 @@ tags: [teams, navigation]
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: team-page-edit
+      id: team-move
 - tapOn:
-    id: team-page-edit
+    id: team-move
 - extendedWaitUntil:
     visible:
-      id: team-name
+      id: team-move-title
     timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     element:
       id: team-division-option
-      text: "6th"
+      text: "6th.*"
 - tapOn:
     id: team-division-option
-    text: "6th"
+    text: "6th.*"
 # RUNNER: via the API, as Ida: remove the 6th division (empty; it is Hal's chosen move target).
 - runFlow:
     file: _lib/dismiss-keyboard.yaml
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: team-save
+      id: team-move-save
 - tapOn:
-    id: team-save
+    id: team-move-save
 - extendedWaitUntil:
     visible:
       id: team-division-error
@@ -122,26 +123,26 @@ tags: [teams, navigation]
     id: team-division-error
     text: "That division was removed. Choose again."
 - assertVisible:
-    id: team-name
+    id: team-move-title
 - assertNotVisible:
     id: team-division-option
-    text: "6th"
+    text: "6th.*"
 - scrollUntilVisible:
     centerElement: true
     element:
       id: team-division-option
-      text: "5th"
+      text: "5th.*"
 - tapOn:
     id: team-division-option
-    text: "5th"
+    text: "5th.*"
 - runFlow:
     file: _lib/dismiss-keyboard.yaml
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: team-save
+      id: team-move-save
 - tapOn:
-    id: team-save
+    id: team-move-save
 # Saving goes back to the team page (006), now in the 5th; Back returns to the 3rd-4th division page.
 - scrollUntilVisible:
     direction: UP

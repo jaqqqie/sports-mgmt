@@ -2,7 +2,6 @@ import type { DivisionRoster, EditConflict, RosterPlayer } from "@sm/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { type ComponentRef, createRef, type RefObject, useRef, useState } from "react";
-import { View } from "react-native";
 import { focusNode } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
@@ -10,15 +9,15 @@ import { ActionError, LoadError } from "@/features/common/errors";
 import { useRegistrationsFailure } from "@/features/registration/useRegistrationQueries";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import {
+  Avatar,
   Button,
-  Card,
   ConfirmDialog,
-  EmptyState,
-  Heading,
-  makeStyles,
+  type Heading,
+  ListCard,
+  ListRow,
+  ListSection,
   Placeholder,
-  Row,
-  Text,
+  type Tappable,
 } from "@/ui";
 import { rosterApi } from "./rosterApi";
 import { refreshAfterRosterWrite, unknownConflict, useDivisionRoster } from "./useDivisionRoster";
@@ -26,19 +25,14 @@ import { fullName, gradeAge, ROSTER } from "./wording";
 
 const BASE = "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]/teams/[teamId]";
 
-const useStyles = makeStyles((t) => ({
-  row: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm },
-  rowMain: { flex: 1 },
-}));
-
 type Holder = { current: unknown };
 
 /**
- * The Roster card on the admin team page (US1-1, US1-5, US1-7, FR-001, FR-004): "Roster · N", "<n> in <division> have no team",
- * Add players, one row per player (name, grade and age, "Outside range" for the admin) with Remove, "No players yet". A row opens
- * the registration. Read-only for an archived season or team, or without `rosters.manage` (`DivisionRoster.can.manage`). Hidden
+ * The players on the admin team page (US1-1, US1-5, US1-7, FR-001, FR-004; the look of 040): "Players · N", Add players, one row per
+ * player (name, grade and age, "Outside range" for the admin) with Remove, "No players yet", and how many children of the division have
+ * no team, which opens Add players. A row opens the registration. Read-only for an archived season or team, or without `rosters.manage` (`DivisionRoster.can.manage`). Hidden
  * when the roster read answers 404 (no `registrations.read`). Every count comes from the `DivisionRoster` answer.
- * Focus: Add players and a registration return to the Roster heading (or the player's row when still there); Remove's Cancel
+ * Focus: Add players and a registration return to the Players heading (or the player's row when still there); Remove's Cancel
  * returns to that row's Remove, a confirmed Remove to the heading.
  */
 export function RosterCard({
@@ -47,6 +41,7 @@ export function RosterCard({
   divisionId,
   teamId,
   teamName,
+  over,
   headingRef,
   remember,
 }: {
@@ -55,12 +50,13 @@ export function RosterCard({
   divisionId: string;
   teamId: string;
   teamName: string;
-  /** The Roster heading, which the team page focuses when it is returned to. */
+  /** The team is archived or its season is over: children with no team are a fact, not something to sort out. */
+  over: boolean;
+  /** The Players heading, which the team page focuses when it is returned to. */
   headingRef: RefObject<ComponentRef<typeof Heading> | null>;
   /** The team page's `useReturnFocus` remember function. */
   remember: (opener: RefObject<unknown>) => void;
 }) {
-  const styles = useStyles();
   const router = useRouter();
   const queryClient = useQueryClient();
   const query = useDivisionRoster(orgId, seasonId, divisionId);
@@ -69,7 +65,7 @@ export function RosterCard({
   const [conflict, setConflict] = useState<Pick<EditConflict, "changedBy" | "changedAt"> | null>(
     null,
   );
-  const rows = useRef(new Map<string, RefObject<ComponentRef<typeof Row> | null>>());
+  const rows = useRef(new Map<string, RefObject<ComponentRef<typeof Tappable> | null>>());
   const removes = useRef(new Map<string, RefObject<unknown>>());
   const rowRef = (id: string) => {
     let r = rows.current.get(id);
@@ -143,83 +139,81 @@ export function RosterCard({
       ? takeOff.error
       : null;
 
+  const addPlayers = () => {
+    remember(headingRef as RefObject<unknown>);
+    router.push({
+      pathname: `${BASE}/add-players`,
+      params: { orgId, seasonId, divisionId, teamId },
+    });
+  };
+
   return (
-    <Card testID="roster-card">
-      <Heading ref={headingRef} level="heading" testID="roster-heading">
-        {ROSTER.heading(team?.playerCount ?? 0)}
-      </Heading>
-      {roster.noTeamCount > 0 ? (
-        <Text tone="muted" testID="roster-no-team-line">
-          {ROSTER.noTeamLine(roster.noTeamCount, roster.division.name)}
-        </Text>
-      ) : null}
+    <ListSection
+      testID="roster-card"
+      title={ROSTER.heading(team?.playerCount ?? 0)}
+      headingRef={headingRef}
+      headingTestID="roster-heading"
+      action={manage ? { label: ROSTER.add, testID: "roster-add", onPress: addPlayers } : undefined}
+    >
       {conflict ? <ConflictBanner testID="roster-conflict" conflict={conflict} /> : null}
       <ActionError error={showError} testID="roster-error" />
-      {manage ? (
-        <Button
-          variant="secondary"
-          label={ROSTER.add}
-          testID="roster-add"
-          onPress={() => {
-            remember(headingRef as RefObject<unknown>);
-            router.push({
-              pathname: `${BASE}/add-players`,
-              params: { orgId, seasonId, divisionId, teamId },
-            });
-          }}
-        />
-      ) : null}
-      {players.length === 0 ? (
-        <EmptyState
-          testID="roster-empty"
-          title={ROSTER.empty}
-          body="Add players from this division's sign-ups."
-        />
-      ) : (
-        players.map((p) => {
+      <ListCard>
+        {players.length === 0 ? <ListRow testID="roster-empty" title={ROSTER.empty} /> : null}
+        {players.map((p) => {
           const name = fullName(p.child);
           const ref = rowRef(p.registrationId);
-          const rmRef = removeRef(p.registrationId);
           return (
-            <View key={p.registrationId} style={styles.row}>
-              <View style={styles.rowMain}>
-                <Row
-                  ref={ref}
-                  testID={`roster-row-${p.registrationId}`}
-                  chevron={false}
-                  stacked
-                  title={name}
-                  subtitle={gradeAge(p, p.outsideRange)}
-                  onPress={() => {
-                    // Back returns to this row, or to the Roster heading when the child was taken off meanwhile.
-                    const holder: Holder = {
-                      get current() {
-                        return ref.current ?? headingRef.current;
-                      },
-                    };
-                    remember(holder as RefObject<unknown>);
-                    router.push({
-                      pathname:
-                        "/(tabs)/admin/[orgId]/seasons/[seasonId]/registrations/[registrationId]",
-                      params: { orgId, seasonId, registrationId: p.registrationId, origin: "team" },
-                    });
-                  }}
+            <ListRow
+              key={p.registrationId}
+              ref={ref}
+              testID={`roster-row-${p.registrationId}`}
+              leading={
+                <Avatar
+                  small="quiet"
+                  label={name}
+                  initials={`${p.child.firstName.slice(0, 1)}${p.child.lastName.slice(0, 1)}`}
                 />
-              </View>
-              {manage ? (
-                <Button
-                  ref={rmRef as never}
-                  variant="secondary"
-                  label={ROSTER.remove}
-                  accessibilityLabel={ROSTER.removeLabel(name)}
-                  testID={`roster-remove-${p.registrationId}`}
-                  onPress={() => setAsking(p)}
-                />
-              ) : null}
-            </View>
+              }
+              title={name}
+              details={[gradeAge(p, p.outsideRange)]}
+              onPress={() => {
+                // Back returns to this row, or to the Players heading when the child was taken off meanwhile.
+                const holder: Holder = {
+                  get current() {
+                    return ref.current ?? headingRef.current;
+                  },
+                };
+                remember(holder as RefObject<unknown>);
+                router.push({
+                  pathname:
+                    "/(tabs)/admin/[orgId]/seasons/[seasonId]/registrations/[registrationId]",
+                  params: { orgId, seasonId, registrationId: p.registrationId, origin: "team" },
+                });
+              }}
+              trailing={
+                manage ? (
+                  <Button
+                    ref={removeRef(p.registrationId) as never}
+                    variant="secondary"
+                    label={ROSTER.remove}
+                    accessibilityLabel={ROSTER.removeLabel(name)}
+                    testID={`roster-remove-${p.registrationId}`}
+                    onPress={() => setAsking(p)}
+                  />
+                ) : undefined
+              }
+            />
           );
-        })
-      )}
+        })}
+        {roster.noTeamCount > 0 ? (
+          <ListRow
+            testID="roster-no-team-line"
+            {...(over ? null : { icon: "changed" as const, attention: true })}
+            title={ROSTER.noTeamLine(roster.noTeamCount, roster.division.name)}
+            onPress={manage ? addPlayers : undefined}
+          />
+        ) : null}
+      </ListCard>
       <ConfirmDialog
         visible={asking !== null}
         testIDPrefix="roster-remove"
@@ -236,6 +230,6 @@ export function RosterCard({
           if (id) focusNode(removes.current.get(id)?.current);
         }}
       />
-    </Card>
+    </ListSection>
   );
 }

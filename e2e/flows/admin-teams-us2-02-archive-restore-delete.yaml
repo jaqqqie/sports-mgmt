@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-4..6] an admin archives a team, restores it from the archived list, and deletes another"
 tags: [teams]
 ---
+# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
 # Covers: [US2-4..6] Archive team asks "Archive 5th Gold?" and the team leaves the Teams card ("Archived teams (1)" appears); the archived list opens it read-only with
 #   Restore team, which returns it to the Teams card; Delete team asks "Delete 5th White?" and removes it; each step writes an Activity line.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (EMAIL2, Ida Admin, harness) is its first admin; Hal
@@ -35,16 +36,6 @@ tags: [teams]
 - extendedWaitUntil:
     visible:
       id: team-page-heading
-    timeout: 15000
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: team-page-edit
-- tapOn:
-    id: team-page-edit
-- extendedWaitUntil:
-    visible:
-      id: team-name
     timeout: 15000
 - scrollUntilVisible:
     centerElement: true
@@ -117,21 +108,11 @@ tags: [teams]
     timeout: 15000
 - assertNotVisible:
     id: team-staff-add
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: team-page-edit
-- tapOn:
-    id: team-page-edit
-- extendedWaitUntil:
-    visible:
-      id: team-view-heading
-    timeout: 15000
 - assertVisible:
-    id: team-view-line
+    id: team-status-title
     text: ".*Archived.*"
 - assertNotVisible:
-    id: team-save
+    id: team-settings
 - assertNotVisible:
     id: team-delete
 - scrollUntilVisible:
@@ -176,16 +157,6 @@ tags: [teams]
 - extendedWaitUntil:
     visible:
       id: team-page-heading
-    timeout: 15000
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: team-page-edit
-- tapOn:
-    id: team-page-edit
-- extendedWaitUntil:
-    visible:
-      id: team-name
     timeout: 15000
 - scrollUntilVisible:
     centerElement: true
