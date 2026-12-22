@@ -2,7 +2,6 @@ appId: com.example.sportsmgmt.e2e
 name: "[a11y, FR-026] admin screens in dark mode and at the largest content size: setup, notifications prompt, org page, invite, detail"
 tags: [a11y, admin]
 ---
-# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: [FR-026] / Principle XI: the new admin screens render, scroll and keep their controls reachable in dark mode
 #   (iPhone 15) and at the largest content size (iPhone SE). Screenshots are kept in the run's debug output for the
 #   manual contrast / clipping look. The recorded VoiceOver pass stays release blocker 2.
@@ -49,13 +48,9 @@ tags: [a11y, admin]
     visible:
       id: org-name-heading
     timeout: 15000
-# the tab bar keeps its buttons (Home, Family, Manage)
+# admin mode has its own tab bar (038): the family tabs are not on screen here
 - assertVisible:
-    id: tab-family
-- assertVisible:
-    id: tab-home
-- assertVisible:
-    id: home-admin
+    id: tab-admin-season
 - takeScreenshot: a11y-admin-org-page
 # the card is taller than the screen at the largest text size: 100% of it is never on screen at once
 - scrollUntilVisible:

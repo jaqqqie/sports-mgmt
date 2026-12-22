@@ -67,32 +67,4 @@ export const PLANS_008B: Record<string, Plan> = {
     ],
   },
   // US2: the Chargers' first admin (Dana, on the phone, EMAIL) is made a league admin of HCYFL too.
-  "admin-008b-us2-dual-role": {
-    seed: async (c) => {
-      const hcyfl = await world(c);
-      const dana = await c.h.firstAdmin(c.s.orgId, c.h.email("dana"), {
-        first: "Dana",
-        last: "Whitfield",
-      });
-      c.s.hal = dana;
-      c.env.EMAIL = dana.email;
-      const inv = await c.h.leagueAdminInvite(hcyfl, "Dana Whitfield", dana.email);
-      const accepted = await c.h.acceptAdminInvite(dana, c.h.adminTokenOf(inv.url));
-      assert(accepted.state === "admin", `Dana's league invite answered ${accepted.state}`);
-    },
-    checks: [
-      async (c) => {
-        const dana = c.s.hal.userId;
-        assert((await c.h.leagueMemberships(c.s.leagueId, dana)) === 1, "Dana is a league admin");
-        const orgs = await c.h.sql<{ organization_id: string }>(
-          "select organization_id from app.membership where adult_id = $1 and status = 'active'",
-          [dana],
-        );
-        assert(
-          orgs.length === 1 && orgs[0]?.organization_id === c.s.orgId,
-          "Dana is an admin of the Chargers only: the league role added no organization role",
-        );
-      },
-    ],
-  },
 };

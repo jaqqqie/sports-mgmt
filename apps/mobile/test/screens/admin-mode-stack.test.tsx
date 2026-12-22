@@ -13,7 +13,7 @@ import { ADULT_KEYS } from "@/auth/secure-storage";
 import { chooseSeason } from "@/features/adminMode/choice";
 import { newApi, press, settleReads, textOf } from "../_support";
 import { adminMe } from "../admin-fixtures";
-import { hcyfl, leagueApi, leagueWorld } from "../fake-api/leagues-fixtures";
+import { hcyfl, LID, leagueApi, leagueWorld } from "../fake-api/leagues-fixtures";
 import { aliceMe } from "../fixtures";
 import { LUIS, officeWorld } from "../office-support";
 import { createFakeDevice, renderApp } from "../render";
@@ -212,6 +212,28 @@ describe("[A8] links, notices and lost access", () => {
     await act(async () => void (await r.queryClient.invalidateQueries({ queryKey: ["me"] })));
     await settleReads(r);
     expect(lit(r)).toEqual(["tab-home"]);
+  });
+});
+
+describe("[A9] a league admin who is also a club admin", () => {
+  it("the club and the league are both there; a page opened from either goes Back to Season", async () => {
+    const me = { ...adminMe(2), admin: { orgCount: 2, leagueCount: 1, receivesUpdates: true } };
+    const api = leagueApi({ ...world(), me } as never, { entries: [hcyfl()] });
+    const { r } = await open("/admin", api as never);
+    expect(r.queryByTestId("admin-club")).not.toBeNull();
+    // the league is listed with the clubs' seasons, under the season button
+    await tap(r, "admin-season-button");
+    await tap(r, `admin-league-option-${LID.hcyfl}`);
+    expect(r.queryByTestId("league-name-heading")).not.toBeNull();
+    await back(r);
+    expect(r.queryByTestId("league-name-heading")).toBeNull();
+    expect(r.queryByTestId("admin-season-sheet")).toBeNull();
+    expect(r.queryByTestId("admin-season")).not.toBeNull();
+    await tap(r, "admin-link-seasons");
+    expect(r.queryByTestId("org-name-heading")).not.toBeNull();
+    await back(r);
+    expect(r.queryByTestId("org-name-heading")).toBeNull();
+    expect(r.queryByTestId("admin-season")).not.toBeNull();
   });
 });
 

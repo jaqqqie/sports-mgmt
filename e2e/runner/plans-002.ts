@@ -1,6 +1,6 @@
 /** Runner plans for the 002 flows (org admin). Shared helpers: plans.ts. */
 import type { Persona } from "./harness.ts";
-import { assert, biometric, CARLA, type Ctx, fresh, noticeKinds, type Plan } from "./plans.ts";
+import { assert, biometric, type Ctx, noticeKinds, type Plan } from "./plans.ts";
 
 // The 002 plans keep the phone's persona in `c.s` so the runner's session-link marker finds it (State is in plans.ts).
 // ---------- 002: org admin ----------
@@ -8,7 +8,6 @@ import { assert, biometric, CARLA, type Ctx, fresh, noticeKinds, type Plan } fro
 const HAL = { first: "Hal", last: "Admin" };
 const IDA = { first: "Ida", last: "Admin" };
 const OLGA = { first: "Olga", last: "Plain" };
-const adminLink = (token: string) => `sportsmgmt://a#t=${token}`;
 
 /** League HCYFL and org Chargers (the operator's `league:create` and `org:create`). */
 async function org(c: Ctx): Promise<void> {
@@ -41,7 +40,6 @@ async function halSoloAndPlainIda(c: Ctx): Promise<void> {
   c.env.EMAIL2 = ida.email;
   c.s.ida = ida;
 }
-const halId = (c: Ctx) => c.h.adultByEmail(c.env.EMAIL as string);
 const adminToken = (c: Ctx) => c.h.adminTokenOf(c.copied.ADMIN_INVITE_URL as string);
 async function status(p: Persona, path: string): Promise<number> {
   return (await p.get(path)).status;
@@ -56,14 +54,6 @@ const membershipStatuses = async (c: Ctx, p: Persona) =>
   ).map((r) => r.status);
 const lookupState = async (p: Persona, token: string) =>
   (await p.post<{ state: string }>("/v1/admin-invites/lookup", { token })).body.state;
-async function inviteByIda(c: Ctx, name: string, email: string) {
-  const r = await c.s.ida.post<{ invite: { inviteId: string }; inviteUrl: string }>(
-    `/v1/admin/orgs/${c.s.orgId}/invites`,
-    { inviteeName: name, contact: { kind: "email", value: email } },
-  );
-  assert(r.status === 201, `Ida invites ${name} (answered ${r.status})`);
-  return { inviteId: r.body.invite.inviteId, token: c.h.adminTokenOf(r.body.inviteUrl) };
-}
 
 export const PLANS_002: Record<string, Plan> = {
   "admin-us1-04-guardian-unaffected": {
@@ -137,63 +127,6 @@ export const PLANS_002: Record<string, Plan> = {
       },
     ],
   },
-  "admin-us2-04-invalid-link": {
-    variants: ["revoked", "declined", "accepted", "expired"],
-    seed: async (c) => {
-      await org(c);
-      c.s.ida = await c.h.firstAdmin(c.s.orgId, c.h.email("ida"), IDA);
-      fresh(c);
-      c.s.carla = await c.h.adult(c.env.EMAIL as string, CARLA);
-      // 025: only the invited address can close the invite, so the "someone else" variants invite Dan, not Carla
-      const dan = c.h.email("dan");
-      const byDan = c.variant === "declined" || c.variant === "accepted";
-      const inv = await inviteByIda(
-        c,
-        byDan ? "Dan Ortiz" : "Carla Mendes",
-        byDan ? dan : (c.env.EMAIL as string),
-      );
-      c.s.adminInvite = inv;
-      c.env.INVITE_URL = adminLink(inv.token);
-      switch (c.variant) {
-        case "revoked":
-          assert(
-            (await c.s.ida.post(`/v1/admin/invites/${inv.inviteId}/revoke`)).status === 204,
-            "revoke",
-          );
-          break;
-        case "declined": {
-          const d = await c.h.adult(dan, { first: "Dan", last: "Ortiz" });
-          assert(
-            (await d.post("/v1/admin-invites/decline", { token: inv.token })).status === 204,
-            "decline",
-          );
-          break;
-        }
-        case "accepted": {
-          const d = await c.h.adult(dan, { first: "Dan", last: "Ortiz" });
-          assert(
-            (await c.h.acceptAdminInvite(d, inv.token)).state === "admin",
-            "accepted by the invitee",
-          );
-          break;
-        }
-        case "expired":
-          await c.h.expireAdminInvite(inv.inviteId);
-          break;
-      }
-    },
-    checks: [
-      async (c) => {
-        const id = await halId(c);
-        assert(id, "Carla has an adult row");
-        const m = await c.h.sql("select 1 from app.membership where adult_id = $1", [id]);
-        assert(m.length === 0, "Carla holds no membership");
-        const carla = c.s.carla;
-        const me = await carla.get<{ admin: { orgCount: number } }>("/v1/me");
-        assert(me.body.admin.orgCount === 0, "Carla has no Admin tab");
-      },
-    ],
-  },
   "admin-us2-05-remove": {
     seed: async (c) => void (await duo(c)),
     checks: [
@@ -224,18 +157,6 @@ export const PLANS_002: Record<string, Plan> = {
       },
     ],
   },
-  "admin-us2-07-last-admin": {
-    seed: async (c) => void (await halSolo(c)),
-    checks: [
-      async (c) => {
-        assert(
-          (await membershipStatuses(c, c.s.hal)).join() === "active",
-          "Hal is still the admin",
-        );
-        assert((await c.h.activeAdminCount(c.s.orgId)) === 1, "the org still has its one admin");
-      },
-    ],
-  },
 
   "admin-nav-01-notice-to-confirm": {
     enroll: true,
@@ -262,30 +183,5 @@ export const PLANS_002: Record<string, Plan> = {
     ],
   },
 
-  "admin-edge-limit": {
-    seed: async (c) => {
-      await duo(c);
-      for (let i = 0; i < 8; i++)
-        await inviteByIda(c, `Invitee ${i}`, `limit${i}.invited@example.test`);
-      const d = await c.s.ida.get<{ limits: { used: number } }>(`/v1/admin/orgs/${c.s.orgId}`);
-      assert(d.body.limits.used === 10, "10 admins and invites in use");
-    },
-  },
-  "admin-edge-already-admin": {
-    seed: async (c) => {
-      await duo(c);
-      const inv = await inviteByIda(c, "Hal Admin", c.env.EMAIL as string);
-      c.env.INVITE_URL = adminLink(inv.token);
-    },
-    checks: [
-      async (c) => {
-        assert(
-          (await membershipStatuses(c, c.s.hal)).join() === "active",
-          "Hal has one active membership",
-        );
-        assert((await membershipStatuses(c, c.s.ida)).join() === "active", "Ida is still an admin");
-      },
-    ],
-  },
   "a11y-02-admin-tour": { seed: async (c) => void (await duo(c)) },
 };

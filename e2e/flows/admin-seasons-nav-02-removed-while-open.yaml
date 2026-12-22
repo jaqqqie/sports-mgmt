@@ -2,7 +2,6 @@ appId: com.example.sportsmgmt.e2e
 name: "[nav] a season deleted while open returns to the org page; losing admin access returns to Kids"
 tags: [seasons, navigation]
 ---
-# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # Covers: navigation contract: with a season page open (a) a co-admin deletes the season: the next action sends the admin to the org page,
 #   with no second copy of it stacked; (b) Ida removes Hal from the org: the next action shows "You're no longer an admin of Chargers.",
 #   returns to Kids and the Admin tab is gone.

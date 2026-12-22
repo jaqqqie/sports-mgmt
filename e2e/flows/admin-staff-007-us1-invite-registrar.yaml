@@ -2,7 +2,6 @@ appId: com.example.sportsmgmt.e2e
 name: "[US1-1..7, SC-001] an admin invites a registrar from the Staff page, the invitee accepts and gets no admin-updates ask, the admin confirms, and the registrar sees the club's seasons"
 tags: [staff]
 ---
-# 038: ids moved from Manage to admin mode or the Teams tab without a simulator run (release blocker 44).
 # 025: edited without a simulator run; see release blocker 39
 # Covers: [US1-1..3] Invite staff step 1 offers Registrar (with its description) and step 2 is titled "Invite a registrar" (name, email; no season or team); Create invite link opens the share sheet (dragged down, as 001), Done
 #   returns to the Staff page and the Registrars card shows "Jordan Ellis · invite pending"; [US1-4] the invitee opens the link and sees "Registrar: <description>", accepts, answers the alerts ask ("Want a heads-up when an admin confirms you?") with Not now and waits ("You're not a registrar yet"); [US1-5] the admin confirms from Activity and the Registrars card shows
@@ -123,7 +122,7 @@ tags: [staff]
     id: admin-accept-button
 - extendedWaitUntil:
     visible:
-      id: "invite-notifications-heading|home-admin"
+      id: "invite-notifications-heading|home-admin|admin-leave"
     timeout: 20000
 - runFlow:
     when:
@@ -132,10 +131,10 @@ tags: [staff]
     commands:
       - tapOn:
           id: invite-notifications-not-now
-# 025: no waiting screen; she is a registrar as soon as she accepts and lands in Manage
+# 025: no waiting screen; she is a registrar as soon as she accepts. She lands in admin mode itself (038; 041 run).
 - extendedWaitUntil:
     visible:
-      id: home-admin
+      id: "home-admin|admin-leave"
     timeout: 15000
 - runFlow:
     file: _lib/sign-out.yaml

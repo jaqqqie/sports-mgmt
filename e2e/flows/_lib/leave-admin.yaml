@@ -1,0 +1,28 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow. Leaves admin mode from any admin page; a no-op outside it. The way out ("Admin ✕", admin-leave) is only on the
+# first page of each admin tab (038 A5), so go to the Season tab and press it again to pop its stack to that page.
+- runFlow:
+    when:
+      visible:
+        id: tab-admin-season
+    commands:
+      - tapOn:
+          id: tab-admin-season
+      - runFlow:
+          when:
+            notVisible:
+              id: admin-leave
+          commands:
+            - tapOn:
+                id: tab-admin-season
+      - extendedWaitUntil:
+          visible:
+            id: admin-leave
+          timeout: 10000
+      - tapOn:
+          id: admin-leave
+      - extendedWaitUntil:
+          visible:
+            id: tab-home
+          timeout: 10000

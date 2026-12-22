@@ -2,7 +2,6 @@ appId: com.example.sportsmgmt.e2e
 name: "[a11y, SC-008] staff screens in dark mode and at the largest content size: Staff page, staff member page, both invite steps, team page, picker, sheet, Teams, coach team page"
 tags: [a11y, staff]
 ---
-# 040: the team page has a new look and Edit team is gone (rename and move are sheets, the rest is on the page); edited without a simulator run.
 # Covers: [SC-008] / Principle XI: the staff and coach screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE). Five tabs on the SE at the largest
 #   size is unmeasured (plan risk R4): the tab bar is in the Teams screenshots. Screenshots are kept in the run's debug output for the manual contrast / clipping look. The recorded VoiceOver pass stays a release blocker.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is its first admin; Hal (EMAIL, Hal Admin) joined as co-admin. Fall 2027 (harness) has the four HCYFL divisions and the
@@ -241,10 +240,7 @@ tags: [a11y, staff]
       id: staff-sheet-title
     timeout: 15000
 - takeScreenshot: a11y-staff-sheet
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: staff-sheet-make-head
+# no scroll gesture here: a swipe that starts on the dimmed area closes the sheet (041 run)
 - tapOn:
     id: staff-sheet-make-head
 - extendedWaitUntil:
@@ -258,10 +254,6 @@ tags: [a11y, staff]
     notVisible:
       id: staff-swap-dialog
     timeout: 15000
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: staff-sheet-close
 - tapOn:
     id: staff-sheet-close
 - runFlow:

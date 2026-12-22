@@ -41,7 +41,9 @@ tags: [a11y, fees]
     id: pay-step-later
 - takeScreenshot: a11y-fees-pay-step-buttons
 - tapOn: "Back"
-# the admin screens
+# the admin screens: the way into admin mode is on Home (038)
+- tapOn:
+    id: tab-home
 - runFlow:
     file: _lib/open-season.yaml
     env:

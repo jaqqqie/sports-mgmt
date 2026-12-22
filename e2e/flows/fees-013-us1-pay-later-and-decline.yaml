@@ -2,7 +2,6 @@ appId: com.example.sportsmgmt.e2e
 name: "[US1-AS10, AS11, AS14, FR-010, FR-009] a guardian registers Sofia and pays later, a declined payment leaves her Unpaid, and the other guardian pays from the child page"
 tags: [fees, registration]
 ---
-# 037: edited without a simulator run (three-step sign-up)
 # Covers: [US1-AS8] Pay later (and Back) leaves Sofia registered: her page shows the confirmation banner; [US1-AS10] the Unpaid row: "Season fee $150, not paid yet." and Pay $150; Pay $150 on the child page reopens the
 #   pay step headed "Pay Sofia's Fall 2027 fee"; Decline in the fake sheet returns to the pay step and nothing is recorded as paid; [US1-AS11] Sam (Sofia's other guardian, signed in on the same phone through
 #   a session link) sees the same Unpaid row and Pay $150, which opens the pay step headed "Pay Sofia's Fall 2027 fee" (Principle V: any guardian can pay).

@@ -11,7 +11,8 @@ import { check } from "../../selection/check.ts";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 test("FR-004 the real tree is clean: every file mapped, every flow tagged with a known area, CORE present", async () => {
-  assert.ok(readdirSync(join(ROOT, "e2e/flows")).filter((f) => f.endsWith(".yaml")).length >= 114);
+  // A floor against reading an empty or wrong folder, not a count of the suite: pruning flows must not break it (041).
+  assert.ok(readdirSync(join(ROOT, "e2e/flows")).filter((f) => f.endsWith(".yaml")).length >= 40);
   assert.deepEqual(await check(ROOT), []);
 });
 

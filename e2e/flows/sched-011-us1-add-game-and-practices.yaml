@@ -2,7 +2,6 @@ appId: com.example.sportsmgmt.e2e
 name: "[US1-AS1..AS4, SC-001] an admin adds a game, then Tuesday and Thursday practices that repeat weekly, each in one save"
 tags: [schedules]
 ---
-# 040: the team page shows the schedule as one row, not its events; edited without a simulator run.
 # Covers: [US1-AS1] the team page's Schedule card above the Roster card: "Nothing on the schedule yet" and Add event; [US1-AS2] Add event: title "Add event", header "3rd–4th Navy · Fall 2027", Game first, Save top right;
 #   [US1-AS3] a game (date, start 9:00 AM, end 10:30 AM, arrive by 8:15 AM, Helotes Hawks, Home, Champion HS Stadium) saves, the form goes back to the team page and the card reads "1 to come · 1 game" with the game's row;
 #   [US1-AS4, SC-001] Practice with "Repeats every week", Tuesday and Thursday, the first and until dates: the preview "<n> practices", its summary and the button "Add <n> practices"; ONE save puts them all on the schedule
@@ -94,10 +93,13 @@ tags: [schedules]
     env:
       FIELD: add-event-arrive
       TIME24: "08:15"
+# After the time fields the page is scrolled down and Opponent sits under the header bar: Maestro calls it visible, the tap
+# lands on the bar and nothing is typed (041 run). Go back to the top of the form first.
 - scrollUntilVisible:
+    direction: UP
     centerElement: true
     element:
-      id: add-event-opponent
+      id: add-event-header
 - tapOn:
     id: add-event-opponent
 # the keyboard comes up slower on the SE: wait before typing so no text is lost

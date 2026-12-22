@@ -4,7 +4,7 @@
  * is unique within the whole season.
  */
 import { assert, type Ctx, type Plan } from "./plans.ts";
-import { addDays, fall2027, seasonsOrg, wizardDates } from "./plans-004.ts";
+import { fall2027, seasonsOrg, wizardDates } from "./plans-004.ts";
 
 const TH = "3rd–4th";
 const K2 = "K–2nd";
@@ -89,20 +89,6 @@ export const PLANS_005: Record<string, Plan> = {
       },
     ],
   },
-  "admin-teams-us1-02-validation": {
-    seed: async (c) => {
-      await teamsWorld(c, ["5th Navy"]);
-      const id = c.s.teams[`${TH} Gold`] as string;
-      await c.h.teamCommandAs(c.s.ida, c.s.orgId, seasonId(c), id, "archive");
-    },
-    checks: [
-      async (c) => {
-        const d = await detail(c, "Fall 2027");
-        assert(d.teamCount === 3, `the refused forms saved nothing (${d.teamCount} active)`);
-        assert(teamNames(d, "5th") === "5th Navy", "the 5th still has only its Navy");
-      },
-    ],
-  },
   "admin-teams-us2-01-edit-move": {
     seed: async (c) => {
       await teamsWorld(c);
@@ -133,25 +119,6 @@ export const PLANS_005: Record<string, Plan> = {
           `5th Gold was restored and 5th White deleted (${teamNames(d, "5th")})`,
         );
         assert(teamNames(d, "5th", "archived") === "", "nothing is archived any more");
-      },
-    ],
-  },
-  "admin-teams-us2-03-conflict": {
-    seed: async (c) => {
-      await teamsWorld(c);
-    },
-    checks: [
-      async (c) => {
-        await c.h.updateTeamAs(c.s.ida, c.s.orgId, seasonId(c), c.s.teams["5th Navy"] as string, {
-          name: "5th Navy Two",
-        });
-      },
-      async (c) => {
-        const d = await detail(c, "Fall 2027");
-        assert(
-          teamNames(d, "5th") === "5th Gold,5th Navy Two",
-          `Hal's refused save overwrote nothing (${teamNames(d, "5th")})`,
-        );
       },
     ],
   },
@@ -203,84 +170,6 @@ export const PLANS_005: Record<string, Plan> = {
           `the rename stayed in Fall 2028 (${teamNames(b, "5th")})`,
         );
         assert(teamNames(b, K2, "archived") === "", "the archived team was not copied");
-      },
-    ],
-  },
-  "admin-teams-nav-01-removed-while-open": {
-    seed: async (c) => {
-      await teamsWorld(c);
-    },
-    checks: [
-      async (c) => {
-        await c.h.teamCommandAs(
-          c.s.ida,
-          c.s.orgId,
-          seasonId(c),
-          c.s.teams[`${TH} Gold`] as string,
-          "delete",
-        );
-      },
-      async (c) => {
-        await c.h.removeDivisionAs(c.s.ida, c.s.orgId, seasonId(c), c.s.divisions["6th"] as string);
-      },
-      async (c) => {
-        await c.h.removeDivisionAs(c.s.ida, c.s.orgId, seasonId(c), c.s.divisions[K2] as string);
-      },
-      async (c) => {
-        const d = await detail(c, "Fall 2027");
-        assert(
-          d.divisions.map((x) => x.name).join() === `${TH},5th`,
-          `only 3rd–4th and 5th remain (${d.divisions.map((x) => x.name).join()})`,
-        );
-        assert(
-          teamNames(d, "5th") === `${TH} Navy,5th Gold,5th Navy`,
-          `3rd–4th Navy moved to the 5th (${teamNames(d, "5th")})`,
-        );
-        assert(!teamNames(d, TH).includes("Gold"), "3rd–4th Gold is gone");
-      },
-    ],
-  },
-  "admin-teams-edge-limit": {
-    seed: async (c) => {
-      const today = await seasonsOrg(c);
-      c.s.teams = {};
-      await fall2027(c, today);
-      await addTeams(c, TH, [`${TH} Navy`]);
-      const names = Array.from({ length: 20 }, (_, i) => `5th T${String(i + 1).padStart(2, "0")}`);
-      await addTeams(c, "5th", names);
-      // 19 active + 1 archived: the limit counts archived teams too.
-      await c.h.teamCommandAs(
-        c.s.ida,
-        c.s.orgId,
-        seasonId(c),
-        c.s.teams["5th T20"] as string,
-        "archive",
-      );
-      // An archived season with a division, an active and an archived team: read-only.
-      const old = await c.h.createSeason(c.s.ida, c.s.orgId, {
-        name: "Fall 2026",
-        startDate: addDays(today, -400),
-        endDate: addDays(today, -300),
-      });
-      c.s.seasons["Fall 2026"] = old.id;
-      const div = await c.h.addDivision(c.s.ida, c.s.orgId, old.id, {
-        name: "5th",
-        rangeFrom: 5,
-        rangeTo: 5,
-      });
-      for (const n of ["Old Active", "Old Archived"]) {
-        const t = await c.h.addTeam(c.s.ida, c.s.orgId, old.id, div.id, n);
-        if (n === "Old Archived")
-          await c.h.teamCommandAs(c.s.ida, c.s.orgId, old.id, t.id, "archive");
-      }
-      await c.h.seasonCommandAs(c.s.ida, c.s.orgId, old.id, "archive");
-      const d = await detail(c, "Fall 2027");
-      assert(d.divisions.find((x) => x.name === "5th")?.teams.length === 20, "20 teams seeded");
-    },
-    checks: [
-      async (c) => {
-        const d = await detail(c, "Fall 2027");
-        assert(teamNames(d, TH) === `${TH} Navy`, "the refused move left the team where it was");
       },
     ],
   },

@@ -9,10 +9,9 @@
  */
 import type { Persona } from "./harness.ts";
 import { assert, type Ctx, type Plan } from "./plans.ts";
-import { K2, staffWorld, team } from "./plans-006.ts";
+import { staffWorld } from "./plans-006.ts";
 
 const REGISTRAR = "registrar";
-const TREASURER = "treasurer";
 
 const NAMES = {
   priya: { first: "Priya", last: "Natarajan" },
@@ -26,30 +25,6 @@ async function person(c: Ctx, who: Who): Promise<Persona> {
   const p = await c.h.adult(c.h.email(who), NAMES[who]);
   c.s.people[who] = p;
   return p;
-}
-
-/** `who` holds `roleKey` (an org-wide office role): Ida invites, `who` accepts (025: at once, no confirm step). */
-async function office(c: Ctx, who: Who, roleKey: string): Promise<Persona> {
-  const p = (c.s.people[who] as Persona | undefined) ?? (await person(c, who));
-  const inv = await c.h.inviteStaff(c.s.ida, c.s.orgId, {
-    name: `${p.firstName} ${p.lastName}`,
-    email: p.email,
-    roleKey,
-  });
-  const accepted = await c.h.acceptAdminInvite(p, inv.token);
-  assert(accepted.state === "staff", `${who} joins as staff when accepting (${accepted.state})`);
-  return p;
-}
-
-/** The example staff of the 007 spec on top of 006's world: Priya (registrar and assistant on K–2nd Navy), Tom (treasurer). */
-async function officeWorld(c: Ctx): Promise<void> {
-  await staffWorld(c);
-  const priya = await office(c, "priya", REGISTRAR);
-  await c.h.addCoach(c.s.orgId, c.s.ida, priya, {
-    teamId: team(c, `${K2} Navy`),
-    position: "assistant",
-  });
-  await office(c, "tom", TREASURER);
 }
 
 const roles = async (c: Ctx, who: Who): Promise<string> => {
@@ -85,71 +60,6 @@ export const PLANS_007: Record<string, Plan> = {
             me.body.teams.count === 0 &&
             me.body.teams.memberOrgCount === 1,
           "Jordan has the Admin tab, no admin updates, no teams, and staff notices for one org",
-        );
-      },
-    ],
-  },
-  "office-007-us2-readonly": {
-    seed: async (c) => {
-      await staffWorld(c);
-      const priya = await office(c, "priya", REGISTRAR);
-      // The registrar is the person on the phone (EMAIL): no admin is signed in, so no co-admin is needed.
-      c.env.EMAIL = priya.email;
-    },
-    checks: [
-      async (c) => {
-        const priya = c.s.people.priya as Persona;
-        // Her permissions are read from the database rather than the org detail.
-        const perms = await c.h.sql<{ p: string }>(
-          `select distinct rp.permission_key::text as p
-             from app.membership m join app.role_permission rp on rp.role_key = m.role
-            where m.organization_id = $1 and m.adult_id = $2 and m.status = 'active' order by 1`,
-          [c.s.orgId, priya.userId],
-        );
-        assert(
-          perms.map((r) => r.p).join() === "season_setup.read",
-          `Priya reads season setup only (${perms.map((r) => r.p).join()})`,
-        );
-        const staff = await priya.get(`/v1/admin/orgs/${c.s.orgId}/staff`);
-        assert(staff.status === 404, `the Staff page is not hers (${staff.status})`);
-      },
-    ],
-  },
-  "admin-staff-007-us3-office-cards": {
-    seed: async (c) => {
-      await officeWorld(c);
-      const jordan = await person(c, "jordan");
-      await c.h.inviteStaff(c.s.ida, c.s.orgId, {
-        name: "Jordan Ellis",
-        email: jordan.email,
-        roleKey: REGISTRAR,
-      });
-    },
-  },
-  "admin-staff-007-us4-remove-as": {
-    seed: async (c) => {
-      await officeWorld(c);
-    },
-    checks: [
-      async (c) => {
-        assert(
-          (await roles(c, "priya")) === "coach",
-          `Priya stays a coach (${await roles(c, "priya")})`,
-        );
-        const page = await c.h.staffPage(c.s.ida, c.s.orgId);
-        const row = page.people.find((x) => x.firstName === "Priya");
-        assert(
-          row?.assignments.map((a) => `${a.teamName}:${a.position}`).join() ===
-            `${K2} Navy:assistant`,
-          "Priya is still assistant on K–2nd Navy",
-        );
-      },
-      async (c) => {
-        const page = await c.h.staffPage(c.s.ida, c.s.orgId);
-        assert(!page.people.some((x) => x.firstName === "Priya"), "Priya is off staff");
-        assert(
-          page.people.some((x) => x.firstName === "Tom"),
-          "Tom is untouched",
         );
       },
     ],

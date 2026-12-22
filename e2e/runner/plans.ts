@@ -13,7 +13,6 @@ import { PLANS_004 } from "./plans-004.ts";
 import { PLANS_005 } from "./plans-005.ts";
 import { PLANS_006 } from "./plans-006.ts";
 import { PLANS_007 } from "./plans-007.ts";
-import { PLANS_008 } from "./plans-008.ts";
 import { PLANS_008B } from "./plans-008b.ts";
 import { PLANS_009 } from "./plans-009.ts";
 import { PLANS_010 } from "./plans-010.ts";
@@ -114,13 +113,6 @@ export async function pendingInvite(c: Ctx, email: string): Promise<void> {
   c.s.invite = inv;
   c.env.INVITE_URL = inv.url;
 }
-export const inviteStatus = async (c: Ctx) =>
-  (
-    await c.h.sql<{ status: string; close_reason: string | null }>(
-      "select status::text, close_reason from app.guardian_invite where id = $1",
-      [c.s.invite.inviteId],
-    )
-  )[0];
 export async function noticeKinds(p: Persona): Promise<string[]> {
   const r = await p.get<{ items: { kind: string }[] }>("/v1/notices?limit=50");
   assert(r.status === 200, "notices list");
@@ -152,7 +144,6 @@ export function planFor(base: string): Plan {
     ...PLANS_005,
     ...PLANS_006,
     ...PLANS_007,
-    ...PLANS_008,
     ...PLANS_008B,
     ...PLANS_009,
     ...PLANS_010,

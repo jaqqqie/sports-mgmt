@@ -35,8 +35,8 @@ test("a session link marker without start-signed-in or switch-user fails", () =>
   assert.equal(signInProblems("nav-03-x", `${head}${SESSION}- tapOn: x\n`).length, 1);
 });
 
-test("REAL_SIGN_IN names the 15 sign-in flows", () => {
-  assert.equal(REAL_SIGN_IN.length, 15);
+test("REAL_SIGN_IN names the 12 sign-in flows", () => {
+  assert.equal(REAL_SIGN_IN.length, 12);
 });
 
 // The test-id check (005 retro): literals as `appLiterals()` collects them from apps/mobile/src.
