@@ -8,7 +8,6 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import { QueryClient } from "@tanstack/react-query";
-import { userEvent } from "@testing-library/react-native";
 import Detail from "@/app/(tabs)/admin/[orgId]/admins/[membershipId]";
 import Home from "@/app/(tabs)/home/index";
 import { setGoneNotice } from "@/features/admin/goneNotice";
@@ -23,7 +22,7 @@ freezeToday(FAM.today);
 
 const HOME = "/(tabs)/home";
 const SCHEDULE = "/(tabs)/schedule";
-const KIDS = "/(tabs)/kids";
+const _KIDS = "/(tabs)/kids";
 const calls = (r: {
   router: { calls: ReadonlyArray<{ method: string; href: string | null }> };
 }) => [...r.router.calls];
@@ -34,14 +33,6 @@ describe("[FR-002] switching tab ends at the target's root, never a second copy"
     await press(r, "home-full-schedule");
     const left = [SCHEDULE, `${SCHEDULE}/kids/${FAM.ava}/teams/${FAM.hawks}/events/e1`];
     expect(applyNav(left, calls(r))).toEqual([SCHEDULE]);
-  });
-
-  it("Add a child: a Family stack left on a child ends at [kids, kids/add]", async () => {
-    const r = await renderApp(<Home />, { api: famApi({ children: false, events: [] }) });
-    await userEvent.press(r.view.getByRole("button", { name: "Add a child" }));
-    await r.settle();
-    const left = [KIDS, `${KIDS}/${FAM.ava}`];
-    expect(applyNav(left, calls(r))).toEqual([KIDS, `${KIDS}/add`]);
   });
 
   it("a lost org or league (handleGone): Home, left on a pushed page, ends at its root", async () => {

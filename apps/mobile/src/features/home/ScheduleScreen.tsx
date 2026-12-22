@@ -30,7 +30,6 @@ import type { FamilyEvent } from "./familyApi";
 import { HomeFilter } from "./HomeFilter";
 import { MonthView } from "./MonthView";
 import { addMonths, type DayContents, dayContents, lastDay, monthHeading, monthOf } from "./month";
-import { NoChildren } from "./NoChildren";
 import { eventTarget } from "./openEvent";
 import { calendarSupported } from "./phoneCalendar";
 import { handOverMonth, listEnd, type Week, weeksOf } from "./scheduleWeeks";
@@ -142,8 +141,7 @@ export function ScheduleScreen() {
     if (kids !== undefined && view.childId !== null && childId === null) setChild(null);
   }, [kids, view.childId, childId, setChild]);
 
-  // Month needs a child: with none (the last one removed), the screen falls back to List's "No children yet" (spec US1 AS-9).
-  const month = view.mode === "month" && !(kids !== undefined && kids.length === 0);
+  const month = view.mode === "month";
   const matches = useCallback(
     (e: FamilyEvent) => childId === null || e.children.some((c) => c.id === childId),
     [childId],
@@ -194,12 +192,8 @@ export function ScheduleScreen() {
     announce(monthHeading(next, thisYear));
   };
 
-  const kidsLoading = kidsQuery.isPending && !kidsQuery.isError;
-  const noKids = kids !== undefined && kids.length === 0;
-  const hasKids = (kids !== undefined && kids.length > 0) || all.length > 0;
   const shown = weeks.length;
   const none = loaded && shown === 0 && !incomplete;
-  const noneAtAll = loaded && all.length === 0;
 
   const rowId = (e: FamilyEvent) => (month ? `schedule-month-row-${e.id}` : `schedule-row-${e.id}`);
 
@@ -231,7 +225,7 @@ export function ScheduleScreen() {
           ))}
         </View>
       ) : null}
-      {loaded && !incomplete && !noKids && !(none && kidsLoading) ? (
+      {loaded && !incomplete ? (
         <Button
           label={SCHEDULE_VIEW.seeMoreInMonth}
           variant="secondary"
@@ -239,12 +233,8 @@ export function ScheduleScreen() {
           testID="schedule-see-more"
         />
       ) : null}
-      {none && kidsLoading ? <Placeholder rows={3} /> : null}
-      {noneAtAll && !kidsLoading && kidsQuery.isError ? (
-        <LoadError error={kidsQuery.error} onRetry={() => void kidsQuery.refetch()} />
-      ) : null}
-      {noneAtAll && noKids ? <NoChildren /> : null}
-      {none && !kidsLoading && !noKids && !(noneAtAll && kidsQuery.isError) ? (
+      {/* The same words with or without children: children are added from Family only (042). */}
+      {none ? (
         <EmptyState
           testID="schedule-empty"
           title={SCHEDULE_VIEW.nothingInWeeks}
@@ -357,22 +347,20 @@ export function ScheduleScreen() {
             {query.isError && !isFetchNextPageError ? (
               <LoadError error={query.error} onRetry={() => void refetch()} />
             ) : null}
-            {hasKids ? (
-              <View style={styles.modes}>
-                <FilterButton
-                  label={SCHEDULE_VIEW.list}
-                  selected={!month}
-                  onPress={() => view.setMode("list")}
-                  testID="schedule-mode-list"
-                />
-                <FilterButton
-                  label={SCHEDULE_VIEW.month}
-                  selected={month}
-                  onPress={() => view.setMode("month")}
-                  testID="schedule-mode-month"
-                />
-              </View>
-            ) : null}
+            <View style={styles.modes}>
+              <FilterButton
+                label={SCHEDULE_VIEW.list}
+                selected={!month}
+                onPress={() => view.setMode("list")}
+                testID="schedule-mode-list"
+              />
+              <FilterButton
+                label={SCHEDULE_VIEW.month}
+                selected={month}
+                onPress={() => view.setMode("month")}
+                testID="schedule-mode-month"
+              />
+            </View>
             {chips ? (
               <HomeFilter
                 kids={kids}
@@ -382,7 +370,7 @@ export function ScheduleScreen() {
               />
             ) : null}
             {/* US2: iOS 17+ only (ADR 0022); in Month only once the month is whole (spec US2 AS-2). */}
-            {hasKids && loaded && calendarSupported() && !incomplete ? (
+            {loaded && calendarSupported() && !incomplete ? (
               <AddToCalendar events={toAdd} complete failed={isFetchNextPageError} />
             ) : null}
             {month ? (

@@ -27,11 +27,9 @@ import { HomeHeader } from "./HomeHeader";
 import { chatLineFor, fillTarget, forChild, nextUpOf, thisWeekOf } from "./homeEvents";
 import { NeedsYou } from "./NeedsYou";
 import { NextUpCard } from "./NextUpCard";
-import { NoChildren } from "./NoChildren";
 import { eventTarget } from "./openEvent";
 import { ThisWeek } from "./ThisWeek";
 import { useFamilyEvents } from "./useFamilyEvents";
-import { useKidsCount } from "./useKidsCount";
 import { useOpeners } from "./useOpeners";
 import { HOME, isoOfDate } from "./wording";
 
@@ -82,8 +80,6 @@ export function HomeScreen() {
   const next = nextUpOf(visible);
   const week = thisWeekOf(visible, next);
   const loaded = query.data !== undefined;
-  const kids = useKidsCount(loaded && events.length === 0);
-  const none = loaded && events.length === 0;
   const chat = next ? chatLineFor(rooms.data?.active, next.team.id) : null;
 
   const open = (id: string, e: (typeof events)[number]) => {
@@ -142,19 +138,8 @@ export function HomeScreen() {
             onPress={() => open("home-next-card", next)}
           />
         ) : null}
-        {loaded && !next && !none ? (
-          <EmptyState
-            testID="home-next-empty"
-            title={HOME.nothingScheduled}
-            body={SCHEDULE_EMPTY_BODY}
-          />
-        ) : null}
-        {none && kids.loading ? <Placeholder kind="card" /> : null}
-        {none && !kids.loading && kids.error ? (
-          <LoadError error={kids.error} onRetry={kids.retry} />
-        ) : null}
-        {none && !kids.loading && !kids.error && kids.count === 0 ? <NoChildren /> : null}
-        {none && !kids.loading && !kids.error && kids.count > 0 ? (
+        {/* The same words with or without children: children are added from Family only (042). */}
+        {loaded && !next ? (
           <EmptyState
             testID="home-next-empty"
             title={HOME.nothingScheduled}

@@ -26,9 +26,6 @@ export const HOME = {
   activity: "Activity",
   scheduleHeading: "Schedule",
   nothingScheduled: "Nothing scheduled",
-  noChildren: "No children yet",
-  noChildrenBody: "Add a child to see their games and practices here.",
-  addChild: "Add a child",
   changed: "Changed",
 } as const;
 

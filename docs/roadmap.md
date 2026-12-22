@@ -51,6 +51,7 @@ Repair the phone flows in one pass (about 132 assert on the old screens; see the
 ## Later, not scheduled
 
 - Dark mode (not designed for direction G; owner, 2026-12-21).
+- A coach's own team events on Home: Home reads children's teams only (`app.my_family_events`), so a coach with no child sees "Nothing scheduled" there and finds their team under Teams (owner, 2026-12-22; a database access change, full lane).
 - Cut the phone flows to a small core set and prune tests that pin wording or layout (discussed 2026-12-20).
 - Phone tests in the cloud, in parallel (EAS Workflows or Maestro Cloud); costs money (ADR 0012).
 - People choose their own app colours.

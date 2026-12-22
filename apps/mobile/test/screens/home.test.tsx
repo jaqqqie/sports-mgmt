@@ -4,7 +4,7 @@
  * here: what the screen shows from them, taps and focus return, no children, each part failing alone, loading, lost access, the tab, FR-013.
  * Today is Saturday 2027-09-11 (`FAM`); the events are `famEvents()` f0..f7 there (f0 ended, f1 is Next up).
  * Ids: home-title, home-avatar, home-bell, home-next, home-next-card, home-next-chat, home-next-empty, home-week, home-week-row-<eventId>,
- * home-week-empty, home-filter-all, home-filter-<childId>, home-full-schedule, home-no-children; the error box's own ids `banner` / `banner-retry`.
+ * home-week-empty, home-filter-all, home-filter-<childId>, home-full-schedule; the error box's own ids `banner` / `banner-retry`.
  */
 import { describe, expect, it } from "@jest/globals";
 import type { ChatRoomRow } from "@sm/contracts";
@@ -285,27 +285,17 @@ describe("[US1 AS-4] nothing on today, or nothing at all", () => {
     expect(allText(r)).toContain("Games and practices show up here once they're added.");
     expect(r.queryByTestId("home-next-card")).toBeNull();
     expect(r.queryByTestId("home-week")).toBeNull();
-    expect(r.queryByTestId("home-no-children")).toBeNull();
   });
 });
 
-describe("[US1 AS-9] an adult with no children", () => {
-  it("the Next up area is the 'No children yet' box with Add a child; no week, no filter", async () => {
+describe("[042] an adult with no children", () => {
+  it("gets the same empty box as anyone with nothing scheduled, and no way to add a child from here", async () => {
     const r = await open(famApi({ children: false, events: [] }));
-    const box = r.byTestId("home-no-children");
-    expect(textOf(box)).toContain("No children yet");
-    expect(allText(r)).toContain("Add a child to see their games and practices here.");
-    expect(r.queryByTestId("home-next-empty")).toBeNull();
+    expect(r.queryByTestId("home-next-empty")).not.toBeNull();
+    expect(r.view.queryByRole("button", { name: "Add a child" })).toBeNull();
     expect(r.queryByTestId("home-week")).toBeNull();
     expect(r.queryByTestId("home-filter-all")).toBeNull();
-  });
-
-  it("Add a child switches to Family and opens Add child over the Family root", async () => {
-    const r = await open(famApi({ children: false, events: [] }));
-    await userEvent.press(r.view.getByRole("button", { name: "Add a child" }));
-    await r.settle();
-    expect(r.router.hrefs()).toEqual(["/(tabs)/kids", "/(tabs)/kids/add"]);
-    expect(r.router.calls.map((c) => c.method)).toEqual(["navigate", "dismissAll", "push"]);
+    expect(r.router.calls).toEqual([]);
   });
 });
 
@@ -353,7 +343,6 @@ describe("[Edge] loading", () => {
     expect(within(r.byTestId("home-next")).queryByTestId("placeholder-card")).not.toBeNull();
     expect(r.queryByTestId("home-week")).not.toBeNull();
     expect(r.queryByTestId("home-next-empty")).toBeNull();
-    expect(r.queryByTestId("home-no-children")).toBeNull();
     held.release();
     await act(async () => {});
     await r.settle();
