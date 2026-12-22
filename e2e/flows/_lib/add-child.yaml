@@ -14,9 +14,11 @@ appId: com.example.sportsmgmt.e2e
     id: kids-add
 - runFlow:
     file: dismiss-keyboard.yaml
-- tapOn:
-    id: add-child-dob
-- inputText: ${CHILD_DOB}
+- runFlow:
+    file: pick-birthday.yaml
+    env:
+      FIELD: add-child-dob
+      DATE: ${CHILD_DOB}
 - runFlow:
     file: dismiss-keyboard.yaml
 - tapOn:

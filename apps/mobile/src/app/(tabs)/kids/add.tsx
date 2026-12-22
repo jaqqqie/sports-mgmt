@@ -1,5 +1,4 @@
 import {
-  type DobIssue,
   dobMessage,
   type Relationship,
   relationshipOptions,
@@ -14,17 +13,23 @@ import { api, isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { failureBanner } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
-import { Banner, Button, Heading, RadioGroup, RadioOption, Screen, Text, TextField } from "@/ui";
+import {
+  Banner,
+  Button,
+  DateField,
+  Heading,
+  RadioGroup,
+  RadioOption,
+  Screen,
+  Text,
+  TextField,
+} from "@/ui";
 
 type Errors = Partial<Record<"firstName" | "lastName" | "dateOfBirth", string>>;
 
-const DOB_FORMAT_MESSAGE = "Enter the date as YYYY-MM-DD, for example 2016-04-02.";
-const dobText = (issue: DobIssue): string =>
-  issue === "format" ? DOB_FORMAT_MESSAGE : dobMessage(issue);
-
 /**
  * Add a child (US1-5, US1-6, FR-007, FR-010, FR-013, FR-033): first and last name, optional preferred name,
- * date of birth typed as YYYY-MM-DD, and the creator's optional relationship. The creator becomes the child's
+ * date of birth picked on wheels, and the creator's optional relationship. The creator becomes the child's
  * managing guardian. Focus: first name. Leaving after typing asks to discard.
  */
 export default function AddChild() {
@@ -51,8 +56,8 @@ export default function AddChild() {
     const next: Errors = {};
     if (!firstName.trim()) next.firstName = "Enter their first name.";
     if (!lastName.trim()) next.lastName = "Enter their last name.";
-    const check = validateDateOfBirth(dob.trim(), utcDateOf(new Date()));
-    if (!check.ok) next.dateOfBirth = dobText(check.reason);
+    const check = validateDateOfBirth(dob, utcDateOf(new Date()));
+    if (!check.ok) next.dateOfBirth = dobMessage(check.reason);
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -62,7 +67,7 @@ export default function AddChild() {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         preferredName: preferredName.trim() || null,
-        dateOfBirth: dob.trim(),
+        dateOfBirth: dob,
         myRelationship: relationship,
       });
       queryClient.setQueryData(queryKeys.child(child.id), child);
@@ -72,12 +77,12 @@ export default function AddChild() {
     } catch (error) {
       if (isApiError(error, "invalid_dob")) {
         const issue = error.fields?.dateOfBirth === "future" ? "future" : "too_old";
-        setErrors({ dateOfBirth: dobText(issue) });
+        setErrors({ dateOfBirth: dobMessage(issue) });
       } else if (isApiError(error, "validation_failed")) {
         setErrors({
           ...(error.fields?.firstName ? { firstName: "Enter their first name." } : null),
           ...(error.fields?.lastName ? { lastName: "Enter their last name." } : null),
-          ...(error.fields?.dateOfBirth ? { dateOfBirth: DOB_FORMAT_MESSAGE } : null),
+          ...(error.fields?.dateOfBirth ? { dateOfBirth: dobMessage("format") } : null),
         });
       } else {
         setFailure(failureBanner(error));
@@ -118,17 +123,14 @@ export default function AddChild() {
         onChangeText={setPreferredName}
         autoCapitalize="words"
       />
-      <TextField
+      <DateField
         testID="add-child-dob"
+        kind="birthday"
         label="Date of birth"
-        hint="Year, month and day: YYYY-MM-DD. Children must be under 19."
-        placeholder="YYYY-MM-DD"
-        value={dob}
-        onChangeText={setDob}
+        hint="Children must be under 19."
+        value={dob || null}
+        onChange={setDob}
         error={errors.dateOfBirth}
-        keyboardType="numbers-and-punctuation"
-        autoCorrect={false}
-        maxLength={10}
       />
       <Heading level="heading">Your relationship (optional)</Heading>
       <RadioGroup label="Your relationship (optional)">

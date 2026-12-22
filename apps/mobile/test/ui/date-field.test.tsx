@@ -14,7 +14,7 @@ import { act, userEvent } from "@testing-library/react-native";
 import { type ReactElement, useState } from "react";
 import { Platform } from "react-native";
 import { DateField } from "@/ui/DateField";
-import { itIsAccessible, press, textOf } from "../_support";
+import { freezeToday, itIsAccessible, press, textOf } from "../_support";
 import { expectAccessible } from "../a11y";
 import { renderApp } from "../render";
 
@@ -183,6 +183,43 @@ describe("[FR-001] Android: the system dialog", () => {
     );
     expect(seen).toEqual([]);
     expect(r.byTestId("df").props.accessibilityLabel).toBe("Start date, August 3, 2027");
+  });
+});
+
+describe("birthday mode (044), Android", () => {
+  freezeToday("2026-11-29");
+
+  it("opens the system wheels, no later than today and no earlier than the oldest date under 19", async () => {
+    platform("android");
+    const r = await open(
+      <DateField
+        label="Date of birth"
+        kind="birthday"
+        value={null}
+        onChange={() => {}}
+        testID="df"
+      />,
+    );
+    await press(r, "df");
+    expect(lastAndroid().display).toBe("spinner");
+    expect(lastAndroid().minimumDate).toEqual(utcMidnight("2007-11-30"));
+    expect(lastAndroid().maximumDate).toEqual(utcMidnight("2026-11-29"));
+  });
+
+  it("a stored date older than the limit stays allowed, so the dialog cannot hand back a date nobody chose", async () => {
+    platform("android");
+    const r = await open(
+      <DateField
+        label="Date of birth"
+        kind="birthday"
+        value="2005-03-04"
+        onChange={() => {}}
+        testID="df"
+      />,
+    );
+    await press(r, "df");
+    expect(lastAndroid().value).toEqual(utcMidnight("2005-03-04"));
+    expect(lastAndroid().minimumDate).toEqual(utcMidnight("2005-03-04"));
   });
 });
 
