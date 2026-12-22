@@ -109,18 +109,6 @@ describe("RegisterRequest [FR-006, FR-007, FR-008, research R15]", () => {
     for (const g of ["13", "0", "K", "pre-k", "", 3])
       expect(RegisterRequest.safeParse({ ...ok, grade: g }).success).toBe(false);
   });
-  it("accepts only the current wording version (an older app gets 422)", () => {
-    expect(
-      RegisterRequest.safeParse({ ...ok, sharingWordingVersion: "registration.sharing.v0" })
-        .success,
-    ).toBe(false);
-    expect(
-      RegisterRequest.safeParse({ ...ok, sharingWordingVersion: "registration.sharing.v2" })
-        .success,
-    ).toBe(false);
-    const { sharingWordingVersion: _v, ...without } = ok;
-    expect(RegisterRequest.safeParse(without).success).toBe(false);
-  });
   it("needs a client id, a code in the 22-char form and a child id", () => {
     expect(RegisterRequest.safeParse({ ...ok, id: "x" }).success).toBe(false);
     expect(RegisterRequest.safeParse({ ...ok, code: "short" }).success).toBe(false);

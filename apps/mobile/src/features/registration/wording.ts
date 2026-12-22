@@ -131,7 +131,7 @@ export const VIEW = {
   gone: "This registration is no longer active.",
 } as const;
 
-/** The link page and the register form (the guardian's side). */
+/** The sign-up, step 1 and the pages that offer none (the guardian's side). */
 export const SIGN_UP = {
   title: "Registration",
   asOf: (iso: string): string => `Grades and ages as of ${formatShortDate(iso)}`,
@@ -154,7 +154,6 @@ export const SIGN_UP = {
 } as const;
 
 export const FORM = {
-  heading: (child: string): string => `Register ${child}`,
   gradeQuestion: (child: string, schoolYear: string): string =>
     `${possessive(child)} grade in the ${schoolYear}`,
   divisionHeading: "Division",
@@ -172,13 +171,34 @@ export const FORM = {
   ): string =>
     `${division} is for ${rangeLabel(basis, from, to).toLowerCase()}. ${org} may move ${child}.`,
   canMove: (org: string, child: string): string => `${org} can move ${child} if needed.`,
-  submit: (child: string): string => `Register ${child}`,
+  /** After `noFit`: what happens then, since the choice already made ("let <org> choose") is the last of the list. */
+  orgChooses: (org: string): string => `${org} will choose, or pick one.`,
+  several: "More than one is recommended. Pick one to continue.",
+  otherGrade: "Other grade…",
+  submit: (child: string): string => `Sign ${child} up`,
   alreadyRegistered: (child: string, season: string): string =>
     `${child} is already registered for ${season}.`,
   closed: (season: string): string =>
     `Registration for ${season} closed while you were filling this in.`,
   divisionGone: "That division was removed. Choose another.",
   linkGone: "This link doesn't work any more. Ask the organization for a new one.",
+} as const;
+
+/** The frame of the three steps (037). */
+export const STEPS = {
+  of: (n: number): string => `Step ${n} of 3`,
+  back: "Back",
+  backTo: (n: number): string => `Back to step ${n}`,
+  close: "Close sign-up",
+  division: (child: string): string => `${possessive(child)} division`,
+  where: (season: string, org: string): string => `${season} · ${org}`,
+  next: "Continue",
+  check: "Check and sign up",
+  change: "Change",
+  /** "Grade 3 · 3rd–4th · Spring 2028". */
+  summary: (grade: string, division: string, season: string): string =>
+    `${grade} · ${division} · ${season}`,
+  orgChooses: (org: string): string => `${org} will choose the division`,
 } as const;
 
 /** The child page: the Seasons card, the confirmation banner and the withdraw dialog. */

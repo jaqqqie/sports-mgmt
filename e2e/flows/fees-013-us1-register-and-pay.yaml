@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US1-AS7, AS8, AS9, AS12, FR-008, FR-009, FR-010, SC-001] a guardian sees the season fee on the sign-up page, registers Leo, pays on the pay step through the test sheet and sees Paid"
 tags: [fees, registration]
 ---
+# 037: edited without a simulator run (three-step sign-up)
 # Covers: [US1-AS7] the link page shows the Season fee card: "$150" and "Per child, paid to Boerne Youth Chargers in the app." in place of today's "Fees are paid ... outside the app."; [US1-AS8] Register Leo opens the
 #   pay step over Leo's page: "Leo is signed up for Fall 2027", "3rd–4th · Boerne Youth Chargers", "Season fee $150", "Card details go to Stripe, not to this app.", Pay $150, Pay later; [US1-AS9] Pay $150 opens
 #   the e2e fake sheet ("Test payment"); Pay there delivers the signed webhook; the step says "Paid. Thank you." (Paid appears only after the server heard from Stripe) and Done returns to Leo's page; [US1-AS12]
@@ -42,6 +43,12 @@ tags: [fees, registration]
     timeout: 15000
 - tapOn:
     id: register-grade-3
+- tapOn:
+    id: register-continue
+- extendedWaitUntil:
+    visible:
+      id: signup-step-3
+    timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     element:

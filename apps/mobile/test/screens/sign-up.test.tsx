@@ -91,11 +91,6 @@ describe("[FR-005, US1-AS9] my children", () => {
       "Already registered · Needs a division",
     );
   });
-  it("Register pushes the form for that child with the code: /kids/sign-up/<childId>?c=<code>", async () => {
-    const r = await page();
-    await press(r, `signup-register-${REG.sofia}`);
-    expect(r.router.lastHref()).toBe(`/(tabs)/kids/sign-up/${REG.sofia}?c=${CODE}`);
-  });
   it("[Edge] no children: 'You haven't added a child yet.' and 'Add a child' (001), which returns to this page", async () => {
     const r = await page(openLinkPage({ children: [] }));
     expect(textOf(r.byTestId("signup-no-children"))).toBe("You haven't added a child yet.");

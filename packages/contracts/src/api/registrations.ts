@@ -1,4 +1,4 @@
-import { DIVISION_BASES, SCHOOL_GRADES, SHARING_WORDING_VERSION, SPORTS } from "@sm/domain";
+import { ACCEPTED_SHARING_VERSIONS, DIVISION_BASES, SCHOOL_GRADES, SPORTS } from "@sm/domain";
 import { z } from "zod";
 import { ChangedBy, IsoDate, IsoDateTime, Uuid } from "./common.js";
 import { ChildRegistrationFee, LinkFee } from "./fees.js";
@@ -15,7 +15,7 @@ export const REGISTRATION_CODE_RE = /^[A-Za-z0-9_-]{22}$/;
 export const RegistrationCode = z.string().regex(REGISTRATION_CODE_RE);
 export const SchoolGrade = z.enum(SCHOOL_GRADES);
 export type SchoolGrade = z.infer<typeof SchoolGrade>;
-export const SharingWordingVersion = z.literal(SHARING_WORDING_VERSION);
+export const SharingWordingVersion = z.enum(ACCEPTED_SHARING_VERSIONS);
 
 export const RegistrationDivision = z.object({
   id: Uuid,

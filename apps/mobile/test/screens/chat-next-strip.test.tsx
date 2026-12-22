@@ -3,7 +3,7 @@
  * event tagged: stack tests for each way in), A6 (messages never wait for it, and it does not move them), A1 (children's marks).
  */
 import { describe, expect, it } from "@jest/globals";
-import { fireEvent, userEvent } from "@testing-library/react-native";
+import { fireEvent, userEvent, waitFor } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import CoachEvent from "@/app/(tabs)/admin/teams/[teamId]/events/[eventId]/index";
 import Room from "@/app/(tabs)/chat/[teamId]";
@@ -198,10 +198,11 @@ describe("[035 A5] the event over the room, and back", () => {
 describe("[035 A1] [A2] whose team it is", () => {
   it("a parent's list and room name their own child", async () => {
     const list = await renderApp(<ChatIndex />, { api: world() });
-    expect(textOf(list.byTestId(`chat-room-row-${CH.navy}`))).toContain("Sam");
+    // Two reads, one after the other (children, then their teams): `settle` can end between them on a busy machine.
+    await waitFor(() => expect(textOf(list.byTestId(`chat-room-row-${CH.navy}`))).toContain("Sam"));
     await list.view.unmount();
     const r = await room();
-    expect(textOf(r.byTestId("chat-room-subtitle"))).toContain("Sam's team");
+    await waitFor(() => expect(textOf(r.byTestId("chat-room-subtitle"))).toContain("Sam's team"));
   });
 
   it("also when the team has nothing coming up", async () => {

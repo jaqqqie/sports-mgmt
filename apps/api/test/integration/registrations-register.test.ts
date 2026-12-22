@@ -378,6 +378,70 @@ describe("[FR-004, FR-006, FR-007] refusals", () => {
   });
 });
 
+describe("[037 A4, Principle VII] the sharing wording version", () => {
+  const V1 = "registration.sharing.v1";
+  const V2 = "registration.sharing.v2";
+  const stored = (childId: string) =>
+    w.sql<{ id: string; v: string }>(
+      "select id::text as id, sharing_wording_version as v from app.season_registration where child_id = $1::uuid",
+      [childId],
+    );
+
+  it.each([V1, V2])(
+    "%s is stored as sent, in the registration and in its audit entry",
+    async (v) => {
+      const tag = `rg-ver-${v.slice(-2)}`;
+      const ow = await openWorld(w, tag);
+      const g = await guardianWith(w, `${tag}-g`);
+      const id = await registerOk(g.actor, ow.code, g.child.id, { sharingWordingVersion: v });
+      expect(await stored(g.child.id)).toEqual([{ id, v }]);
+      const audit = await w.sql<{ v: string }>(
+        "select after ->> 'sharingWordingVersion' as v from audit.entry where season_id = $1::uuid and action = 'registration.created' and child_id = $2::uuid",
+        [ow.seasonId, g.child.id],
+      );
+      expect(audit).toEqual([{ v }]);
+    },
+  );
+
+  it("v0, v3 and no version get 422 and write nothing", async () => {
+    const ow = await openWorld(w, "rg-ver-bad");
+    const g = await guardianWith(w, "rg-ver-bad-g");
+    for (const v of ["registration.sharing.v0", "registration.sharing.v3"]) {
+      const res = await register(
+        g.actor,
+        registerBody(ow.code, g.child.id, { sharingWordingVersion: v }),
+      );
+      expect(res.status, v).toBe(422);
+    }
+    const { sharingWordingVersion: _v, ...without } = registerBody(ow.code, g.child.id);
+    expect((await g.actor.post("/v1/registrations", without)).status).toBe(422);
+    expect(await stored(g.child.id)).toEqual([]);
+    expect(await seasonAuditCount(w, ow.seasonId, "registration.created")).toBe(0);
+  });
+
+  it("another family's child is still 404 with v2, in either organization, and nothing is written", async () => {
+    const mine = await openWorld(w, "rg-ver-orga");
+    const theirs = await openWorld(w, "rg-ver-orgb");
+    const g = await guardianWith(w, "rg-ver-orga-g");
+    const other = await guardianWith(w, "rg-ver-orgb-g");
+    for (const code of [mine.code, theirs.code]) {
+      const body = registerBody(code, other.child.id, { sharingWordingVersion: V2 });
+      expectError(await register(g.actor, body), 404, "not_found");
+    }
+    expect(await stored(other.child.id)).toEqual([]);
+  });
+
+  it("the same id twice with v2 makes one registration", async () => {
+    const ow = await openWorld(w, "rg-ver-replay");
+    const g = await guardianWith(w, "rg-ver-replay-g");
+    const body = registerBody(ow.code, g.child.id, { sharingWordingVersion: V2 });
+    expect((await register(g.actor, body)).status).toBe(201);
+    expect((await register(g.actor, body)).status).toBe(200);
+    expect(await stored(g.child.id)).toEqual([{ id: body.id, v: V2 }]);
+    expect(await seasonAuditCount(w, ow.seasonId, "registration.created")).toBe(1);
+  });
+});
+
 describe("[FR-016, FR-017] the Seasons card's can.withdraw", () => {
   it("true before the start date; false on it (America/Chicago): the card says 'To withdraw, ask <org>.'", async () => {
     const ow = await openWorld(w, "rg-withdrawflag");

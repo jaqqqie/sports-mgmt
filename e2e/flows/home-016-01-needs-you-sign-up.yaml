@@ -2,6 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[016 US1-AS3, AS4, SC-002, FR-005] Home's Needs you lists the new season's sign-up; Sign up opens the sign-up page; Back returns to Home; Sign up and Register Leo lands on his page in Family"
 tags: [home, registration, navigation]
 ---
+# 037: edited without a simulator run (three-step sign-up)
 # Covers: [US1-AS3] Home shows a Needs you row for the Chargers' Spring 2028 sign-up naming Leo only (Sofia has no registration with the Chargers, so she doesn't qualify), "sign-up closes <date>", the org under it, and a Sign up button;
 #   [US1-AS4, FR-005] Sign up opens today's sign-up page over the Family tab; Back returns to Home with the row still there; Sign up again, Register Leo, the form, Register: Leo's page in Family with the confirmation banner.
 #   The row's words, order, the confirm kind, absent/loading/failed states and focus return are component tests: home-needs-you.test.tsx. The sign-up page and the form are 009's: reg-009-us1-open-register.
@@ -58,9 +59,14 @@ tags: [home, registration, navigation]
     visible:
       id: register-grade
     timeout: 15000
-- assertVisible: "Register Leo"
 - tapOn:
     id: register-grade-3
+- tapOn:
+    id: register-continue
+- extendedWaitUntil:
+    visible:
+      id: signup-step-3
+    timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     element:

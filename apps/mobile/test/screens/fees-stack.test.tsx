@@ -1,9 +1,8 @@
 /**
  * 013 navigation-stack tests, guardian side (contracts/navigation.md §5 cases 1–6, 12 and 13), with `stack-sim.ts`: the jest router mock records calls, so each test
  * feeds them through `applyNav` and checks the whole stack, and the focus target where the contract names one. Pay step route: `/(tabs)/kids/<childId>/pay?registrationId=<id>&from=register|child`.
- *  1. Register with a fee and card payments: [kids, link, form] -> dismissTo(kids), push(child?registered=R), push(pay?registrationId=R&from=register) -> [kids, child?registered=R, pay].
+ * Cases 1 and 3 (the sign-up that leads here) are in `sign-up-stack.test.tsx` (037).
  *  2. Then Pay later -> [kids, child?registered=R]; focus `child-registered-banner`.
- *  3. Register with no fee, or `cardPayments: false` -> [kids, child?registered=R] (009; no pay push).
  *  4. From the child page [kids, child] -> Pay -> [kids, child, pay?from=child]; Done after Paid -> [kids, child]; focus the row's status line.
  *  5. "Payment sent …" -> [kids, child].
  *  6. Pay step 404 (child gone) -> [kids], the sentence announced.
@@ -14,22 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import { act, fireEvent } from "@testing-library/react-native";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
 import Pay from "@/app/(tabs)/kids/[childId]/pay";
-import Form from "@/app/(tabs)/kids/sign-up/[childId]";
 import { markLeavingViaTab } from "@/features/common/leaveViaTab";
-import {
-  markPayAfterRegister,
-  payAfterRegisterPending,
-} from "@/features/registration/payAfterRegister";
+import { markPayAfterRegister } from "@/features/registration/payAfterRegister";
 import { press } from "../_support";
 import { childReg, FEE, feesGuardianApi } from "../fake-api/fees-guardian";
-import {
-  CODE,
-  leoChild,
-  openLinkPage,
-  REG,
-  registrationApi,
-  regSeasonWorld,
-} from "../fake-api/registrations";
 import { aliceMe, c1AsAlice, ID } from "../fixtures";
 import { sheet } from "../mocks/paymentSheet";
 import { renderApp, setScreenFocused } from "../render";
@@ -38,8 +25,6 @@ import { applyNav } from "../stack-sim";
 jest.mock("@/features/fees/paymentSheet", () => require("../mocks/paymentSheet"));
 
 const KIDS = "/(tabs)/kids";
-const LINK = `${KIDS}/sign-up?c=${CODE}`;
-const FORM = `${KIDS}/sign-up/${REG.leo}?c=${CODE}`;
 const CHILD = `${KIDS}/${ID.c1}`;
 const BACK = { method: "back", href: null } as const;
 const calls = (r: {
@@ -65,33 +50,9 @@ const guardianApi = (items = [childReg()]) =>
 const openPay = (api = guardianApi(), from: "register" | "child" = "register") =>
   renderApp(<Pay />, { api, params: { childId: ID.c1, registrationId: FEE.regLeo, from } });
 
-const register = async (fee: Record<string, unknown> | null) => {
-  const api = registrationApi(regSeasonWorld(), {
-    link: openLinkPage({ children: [leoChild()], fee }),
-  });
-  const r = await renderApp(<Form />, { api, params: { childId: REG.leo, c: CODE } });
-  await press(r, "register-grade-3");
-  await press(r, "register-submit");
-  const id = ((api.reg.requests.at(-1)?.body ?? {}) as { id: string }).id;
-  return { r, id };
-};
-
 beforeEach(() => sheet.reset());
 afterEach(() => {
   jest.useRealTimers();
-});
-
-describe("[stack 1] Register with a fee and card payments opens the pay step over the child page", () => {
-  it("[kids, link, form] -> dismissTo(kids), push(child?registered=R), push(pay?…&from=register) -> [kids, child?registered=R, pay]", async () => {
-    const { r, id } = await register({ amountCents: 15000, cardPayments: true });
-    expect(calls(r).map((c) => c.method)).toEqual(["dismissTo", "push", "push"]);
-    const stack = applyNav([KIDS, LINK, FORM], calls(r)).map(canon);
-    expect(stack).toEqual([
-      KIDS,
-      `${CHILD}?registered=${id}`,
-      canon(`${CHILD}/pay?registrationId=${id}&from=register`),
-    ]);
-  });
 });
 
 describe("[stack 2] Pay later", () => {
@@ -129,15 +90,10 @@ describe("[stack 2b] the after-Register line clears on blur (009), except for th
   const bannerFocuses = (r: { focus: { history(): string[] } }) =>
     r.focus.history().filter((id) => id === "child-registered-banner").length;
 
-  it("Register marks the push to the pay step", async () => {
-    const { id } = await register({ amountCents: 15000, cardPayments: true });
-    expect(payAfterRegisterPending(id)).toBe(true);
-  });
-
   it("Register -> pay step -> Pay later: the line is still there and takes focus again", async () => {
     const r = await openChild();
     expect(bannerFocuses(r)).toBe(1);
-    markPayAfterRegister(FEE.regLeo); // what the form does just before pushing the pay step
+    markPayAfterRegister(FEE.regLeo); // what sign-up does just before pushing the pay step
     await setScreenFocused(false);
     await setScreenFocused(true);
     expect(r.queryByTestId("child-registered-banner")).not.toBeNull();
@@ -152,17 +108,6 @@ describe("[stack 2b] the after-Register line clears on blur (009), except for th
     await setScreenFocused(true);
     expect(r.queryByTestId("child-registered-banner")).toBeNull();
     expect(bannerFocuses(r)).toBe(1);
-  });
-});
-
-describe("[stack 3] no fee, or no card payments: Register is as 009", () => {
-  it.each([
-    ["no fee", null],
-    ["cardPayments false", { amountCents: 15000, cardPayments: false }],
-  ])("%s -> [kids, child?registered=R], no pay push", async (_name, fee) => {
-    const { r, id } = await register(fee);
-    expect(calls(r).map((c) => c.method)).toEqual(["dismissTo", "push"]);
-    expect(applyNav([KIDS, LINK, FORM], calls(r))).toEqual([KIDS, `${CHILD}?registered=${id}`]);
   });
 });
 
