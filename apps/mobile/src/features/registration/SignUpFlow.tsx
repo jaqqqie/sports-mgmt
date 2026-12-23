@@ -1,5 +1,11 @@
-import type { RegisterRequest } from "@sm/contracts";
-import { SHARING_WORDING_VERSION } from "@sm/domain";
+import type { ChildDetails, RegisterRequest } from "@sm/contracts";
+import {
+  type ChildItem,
+  gradeNow,
+  isChildItem,
+  SCHOOL_GRADES,
+  SHARING_WORDING_VERSION,
+} from "@sm/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { Stack, useRouter } from "expo-router";
@@ -10,11 +16,26 @@ import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { clearPendingInvite, loadPendingInviteEntry } from "@/auth/pendingInvite";
 import { FIND } from "@/features/clubs/wording";
-import { LoadError } from "@/features/common/errors";
-import { Button, Heading, Screen, Text } from "@/ui";
+import { ActionError, LoadError } from "@/features/common/errors";
+import { Button, Heading, Placeholder, Screen, Text } from "@/ui";
+import {
+  checkDetails,
+  type DetailsDraft,
+  editsDiffer,
+  type ItemErrors,
+  movedSince,
+  NO_DETAILS,
+  rebase,
+  type Settled,
+  settle,
+  touched,
+  unsent,
+} from "./detailsModel";
+import { DETAILS, ITEM_LABELS } from "./detailsWording";
 import { markPayAfterRegister } from "./payAfterRegister";
 import { registrationApi } from "./registrationApi";
 import { SignUpCheck } from "./SignUpCheck";
+import { SignUpDetails } from "./SignUpDetails";
 import { ContinueButton, SignUpDivision } from "./SignUpDivision";
 import { SignUpSeason } from "./SignUpSeason";
 import { SignUpTop } from "./SignUpTop";
@@ -30,24 +51,48 @@ import {
 } from "./signUpAnswers";
 import { useDoubleTapGuard } from "./useDoubleTapGuard";
 import { useLeaveSignUp } from "./useLeaveSignUp";
-import { useRegistrationLink } from "./useRegistrationQueries";
+import { useChildDetails, useRegistrationLink } from "./useRegistrationQueries";
 import { FORM, SIGN_UP } from "./wording";
 
 /** Back waits for the answer while a sign-up is sent, so a stalled connection must end: then the offline banner, and Try again. */
 const SEND_LIMIT_MS = 20_000;
 
-function sendWithinLimit(body: RegisterRequest) {
+function withinLimit<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
   const limit = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => reject(new NetworkError()), SEND_LIMIT_MS);
   });
-  return Promise.race([registrationApi.register(body), limit]).finally(() => clearTimeout(timer));
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
+const sendWithinLimit = (body: RegisterRequest) => withinLimit(registrationApi.register(body));
+
+/** The items and answers of a season a 422 can name (047). */
+const ANSWER_KEYS = [
+  "jersey",
+  "pants",
+  "tshirt",
+  "shorts",
+  "headIn",
+  "heightIn",
+  "weightLb",
+  "tackleSeasons",
+  "jerseyNumbers",
+  "volunteer",
+  "siblingsTogether",
+];
+
+type Problems = {
+  errors: ItemErrors;
+  season: Readonly<Record<string, string>>;
+  notice: string | null;
+  changed: readonly ChildItem[];
+};
+const NO_PROBLEMS: Problems = { errors: {}, season: {}, notice: null, changed: [] };
 
 /**
  * Signing a child up for a season (009, 037; H-1, H-2), opened by a registration link over the Family tab: the season and my children,
- * then grade and division, then the check and what the org will see. One route holds the three steps and each child's answers, so Back
- * keeps them. Closed, not-yet-open and unknown links say so and offer nothing (an unknown code reveals nothing). The season is read
+ * then grade and division, the child's details (047), then the check and what the org will see. One route holds the four steps and
+ * each child's answers, so Back keeps them; nothing typed is stored on the phone. Closed, not-yet-open and unknown links say so and offer nothing (an unknown code reveals nothing). The season is read
  * again on return, so a child added meanwhile appears; a link that closes after step 1 keeps the step, and the send is refused.
  * Afterwards the page is replaced by the child's page (`dismissTo` Family, then push), and by the pay step over it when a fee is owed
  * and the org takes cards. The pending link saved across sign-in is cleared once the page has loaded.
@@ -85,7 +130,74 @@ export function SignUpFlow({
   const child = page?.children.find((c) => c.id === childId) ?? null;
   // A child who is no longer mine has no step 2 or 3.
   const at: Step = child === null ? 1 : step;
-  const mine = (child && answers[child.id]) ?? NO_ANSWERS;
+  const chosen = (child && answers[child.id]) ?? NO_ANSWERS;
+
+  // 047: read from step 2 on, for last time's grade, then step 3's form.
+  const detailsQuery = useChildDetails(child?.id ?? "", at > 1);
+  const details = detailsQuery.data;
+  // Last time's grade moved up, until the parent picks one.
+  const lastGrade = SCHOOL_GRADES.find((g) => g === details?.last?.grade);
+  const suggested =
+    page && details?.last && lastGrade
+      ? gradeNow(lastGrade, details.last.ageAsOf, page.season.ageAsOf)
+      : null;
+  const mine = chosen.grade === null ? { ...chosen, grade: suggested } : chosen;
+
+  const [drafts, setDrafts] = useState<Readonly<Record<string, DetailsDraft>>>({});
+  const draft = (child && drafts[child.id]) || NO_DETAILS;
+  const setDraft = (id: string, next: DetailsDraft) => {
+    setDrafts((all) => ({ ...all, [id]: next }));
+  };
+  const latestDrafts = useRef(drafts);
+  latestDrafts.current = drafts;
+  const [settled, setSettled] = useState<Readonly<Record<string, Settled>>>({});
+  const ready = child ? settled[child.id] : undefined;
+  const [problems, setProblems] = useState<Problems>(NO_PROBLEMS);
+
+  /** Something changed or was refused: back to step 3 with the latest, keeping what was typed. */
+  const backToDetails = async (
+    childId: string,
+    fields: Readonly<Record<string, string>>,
+    seen: Partial<Record<ChildItem, number | null>>,
+    why: string | null = null,
+  ) => {
+    const [, fresh] = await Promise.all([query.refetch(), detailsQuery.refetch()]);
+    const now = fresh.data;
+    const changed = now ? movedSince(now, seen) : [];
+    if (now)
+      setDrafts((all) => {
+        const old = all[childId] ?? NO_DETAILS;
+        return {
+          ...all,
+          [childId]: {
+            ...old,
+            edits: rebase(now, old.edits),
+            withheld: old.withheld && !fields.addressWithheld,
+          },
+        };
+      });
+    const named = Object.keys(fields);
+    const errors: Partial<Record<ChildItem, Record<string, string>>> = {};
+    for (const key of named) if (isChildItem(key)) errors[key] = { _: DETAILS.checkItem };
+    setProblems({
+      errors,
+      season: Object.fromEntries(
+        named.filter((k) => ANSWER_KEYS.includes(k)).map((k) => [k, DETAILS.checkItem]),
+      ),
+      notice:
+        why ??
+        (fields.questions
+          ? DETAILS.questionsChanged
+          : fields.details
+            ? DETAILS.detailsChanged(changed.map((i) => ITEM_LABELS[i]))
+            : DETAILS.fix),
+      changed,
+    });
+    setStep(3);
+  };
+
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<unknown>(null);
 
   const register = useMutation({
     mutationFn: sendWithinLimit,
@@ -99,40 +211,114 @@ export function SignUpFlow({
       });
       setRegistered({ id: done.registrationId, childId: sent.childId });
     },
-    onError: (error) => {
-      // Refused (already registered, closed, a removed division): what this page shows is out of date, step 1 included.
-      if (isApiError(error)) void query.refetch();
+    onError: (error, sent) => {
+      if (isApiError(error)) {
+        const fields = error.fields ?? {};
+        const stale = error.code === "edit_conflict" && (fields.questions || fields.details);
+        const named =
+          error.code === "validation_failed" &&
+          Object.keys(fields).some(
+            (k) => isChildItem(k) || ANSWER_KEYS.includes(k) || k === "addressWithheld",
+          );
+        if (stale || named) {
+          register.reset();
+          void backToDetails(sent.childId, fields, sent.details?.seen ?? {});
+          return;
+        }
+        // Refused (already registered, closed, a removed division): what this page shows is out of date, step 1 included.
+        void query.refetch();
+      }
     },
   });
 
   const go = (next: Step) => {
     register.reset();
+    setSaveError(null);
     setStep(next);
   };
-  const busy = register.isPending;
+  const busy = register.isPending || saving;
   // A child who has been registered meanwhile leaves nothing to lose.
   const open = new Set(page?.children.filter((c) => c.registration === null).map((c) => c.id));
-  const dirty = Object.entries(answers).some(([id, a]) => a.grade !== null && open.has(id));
+  const dirty =
+    Object.entries(answers).some(([id, a]) => a.grade !== null && open.has(id)) ||
+    Object.entries(drafts).some(([id, d]) => touched(d) && open.has(id));
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
-  // Step 3's button appears about where step 2's was: the second tap of a double tap must not agree to words not yet read.
-  const tooSoon = useDoubleTapGuard(at === 3);
+  // Each step's button appears about where the last one's was: the second tap of a double tap must not agree to words not yet read.
+  const tooSoon = useDoubleTapGuard(at === 4);
   const { backTestID, back, close, dialog } = useLeaveSignUp({
     code,
     step: at,
     busy,
     dirty,
     done: registered !== null,
-    onStepBack: () => go(at === 3 ? 2 : 1),
+    onStepBack: () => go((at - 1) as Step),
   });
 
+  /** Step 3's Continue: changed child items are saved first, then the check. */
+  const toCheck = async () => {
+    if (!page || !child || !details || saving) return;
+    const found = checkDetails(page.questions.items, details, draft);
+    setSaveError(null);
+    if (!found.ok) {
+      setProblems({
+        errors: found.errors,
+        season: found.seasonErrors,
+        notice: DETAILS.fix,
+        changed: [],
+      });
+      return;
+    }
+    const childId = child.id;
+    const questions = page.questions;
+    let stored: ChildDetails = details;
+    if (Object.keys(found.changes).length > 0) {
+      setSaving(true);
+      try {
+        stored = await withinLimit(
+          registrationApi.saveChildDetails(childId, { items: found.changes }),
+        );
+        queryClient.setQueryData(queryKeys.childDetails(childId), stored);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.childActivity(childId) });
+        // What was typed while it was saving stays, and keeps the parent here to look at it.
+        const now = latestDrafts.current[childId] ?? NO_DETAILS;
+        const later = unsent(draft.edits, now.edits, stored);
+        setDrafts((all) => ({ ...all, [childId]: { ...now, edits: later } }));
+        if (
+          editsDiffer(stored, later) ||
+          now.season !== draft.season ||
+          now.withheld !== draft.withheld
+        ) {
+          setProblems(NO_PROBLEMS);
+          return;
+        }
+      } catch (error) {
+        const seen = settle(questions, details, false, {}).details.seen;
+        if (isApiError(error, "edit_conflict")) {
+          await backToDetails(childId, { details: "changed" }, seen);
+        } else if (isApiError(error, "address_hidden")) {
+          await backToDetails(childId, {}, seen, DETAILS.nowHidden);
+        } else if (isApiError(error, "validation_failed") && error.fields) {
+          await backToDetails(childId, error.fields, seen);
+        } else setSaveError(error);
+        return;
+      } finally {
+        setSaving(false);
+      }
+    }
+    const next = settle(questions, stored, found.withheld, found.answers);
+    setSettled((all) => ({ ...all, [childId]: next }));
+    setProblems(NO_PROBLEMS);
+    go(4);
+  };
+
   const submit = () => {
-    if (!page || !child || mine.grade === null) return;
+    if (!page || !child || mine.grade === null || !ready) return;
     const { selected } = divisionChoice(page, child, mine);
     if (selected === null) return;
     const divisionId = selected === LET_ORG_CHOOSE ? null : selected;
     const request = requestFor(
       tried.current.get(child.id),
-      { grade: mine.grade, divisionId },
+      { grade: mine.grade, divisionId, details: ready.details },
       randomUUID,
     );
     tried.current.set(child.id, request);
@@ -224,6 +410,52 @@ export function SignUpFlow({
         key="3"
         scroll
         headerless
+        keyboardPersistTaps
+        footerFloats={false}
+        footer={
+          details ? (
+            <Button
+              large
+              label={DETAILS.continue}
+              testID="details-continue"
+              loading={saving}
+              onPress={() => void toCheck()}
+            />
+          ) : undefined
+        }
+      >
+        {header}
+        <SignUpTop step={3} busy={busy} onBack={back} onClose={close} />
+        {detailsQuery.isError && !details ? (
+          <LoadError error={detailsQuery.error} onRetry={() => void detailsQuery.refetch()} />
+        ) : null}
+        {detailsQuery.isPending ? <Placeholder /> : null}
+        {details ? (
+          <SignUpDetails
+            page={page}
+            child={child}
+            slot={slots.get(child.id)}
+            details={details}
+            draft={draft}
+            errors={problems.errors}
+            seasonErrors={problems.season}
+            notice={problems.notice}
+            changed={problems.changed}
+            onChange={(next) => setDraft(child.id, next)}
+          />
+        ) : null}
+        <ActionError error={saveError} testID="details-save-error" onRetry={() => void toCheck()} />
+        {dialog}
+      </Screen>
+    );
+  }
+
+  if (at === 4 && page && child && ready) {
+    return (
+      <Screen
+        key="4"
+        scroll
+        headerless
         // Never over the words it agrees to: the button comes after them (037 A3).
         footerFloats={false}
         footer={
@@ -240,12 +472,13 @@ export function SignUpFlow({
         }
       >
         {header}
-        <SignUpTop step={3} busy={busy} onBack={back} />
+        <SignUpTop step={4} busy={busy} onBack={back} />
         <SignUpCheck
           page={page}
           child={child}
           slot={slots.get(child.id)}
           answers={mine}
+          items={ready.items}
           busy={busy}
           error={register.error}
           onChangeAnswers={() => go(2)}
@@ -302,6 +535,7 @@ export function SignUpFlow({
           }}
           onRegister={(c) => {
             setChildId(c.id);
+            setProblems(NO_PROBLEMS);
             go(2);
           }}
           onAddChild={() => router.push("/(tabs)/kids/add")}

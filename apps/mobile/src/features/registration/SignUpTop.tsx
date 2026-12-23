@@ -3,7 +3,7 @@ import { IconButton, makeStyles, Text } from "@/ui";
 import type { Step } from "./signUpAnswers";
 import { STEPS } from "./wording";
 
-const ALL: readonly Step[] = [1, 2, 3];
+const ALL: readonly Step[] = [1, 2, 3, 4];
 
 const useStyles = makeStyles((t) => ({
   top: { gap: t.space.md },
@@ -26,7 +26,7 @@ const useStyles = makeStyles((t) => ({
   done: { backgroundColor: t.color.accent },
 }));
 
-/** The top of every sign-up page (H-1): Back, "Step 2 of 3" with its bar, and Close on step 2. `step` null: a page with no steps. */
+/** The top of every sign-up page (H-1): Back, "Step 2 of 4" with its bar, and Close on steps 2 and 3. `step` null: a page with no steps. */
 export function SignUpTop({
   step,
   backTestID = "signup-back",

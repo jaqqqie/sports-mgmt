@@ -84,6 +84,8 @@ describe("permissions [data-model §3.1]", () => {
       "fees.manage",
       "listing.manage",
       "league_listing.manage",
+      "registration_details.read",
+      "guardian_restrictions.manage",
     ]);
     expect(PermissionKey.safeParse("staff.manage").success).toBe(true);
     expect(PermissionKey.safeParse("staff.delete").success).toBe(false);

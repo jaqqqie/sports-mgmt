@@ -3,7 +3,7 @@
  * `/kids/sign-up?c=<code>`. Where each way of leaving lands is in `sign-up-stack.test.tsx`.
  */
 import { describe, expect, it, jest } from "@jest/globals";
-import { SCHOOL_GRADES, sharingWording } from "@sm/domain";
+import { SCHOOL_GRADES, sharingWordingV3 } from "@sm/domain";
 import { act } from "@testing-library/react-native";
 import { setDoubleTapGuard } from "@/features/registration/useDoubleTapGuard";
 import { itIsAccessibleLargest, press, textOf } from "../_support";
@@ -143,18 +143,19 @@ describe("[A2] step 2: the division", () => {
     expect(r.queryByTestId("register-move-note")).not.toBeNull();
     await press(r, NONE);
     await press(r, "register-continue");
+    await press(r, "details-continue");
     await press(r, "register-submit");
     expect(sent.at(-1)?.divisionId).toBeNull();
   });
 });
 
-describe("[A3, A4] step 3: check and sign up", () => {
-  it("sends the child, grade, division and version 2", async () => {
+describe("[A3, A4] step 4: check and sign up", () => {
+  it("sends the child, grade, division, the current wording version and the details", async () => {
     const api = linkApi();
     const { sent } = watchRegistrations(api);
     const r = await open(api);
     await toCheck(r);
-    expectStep(r, 3);
+    expectStep(r, 4);
     await press(r, "register-submit");
     expect(sent).toEqual([
       {
@@ -164,17 +165,19 @@ describe("[A3, A4] step 3: check and sign up", () => {
         grade: "3",
         divisionId: DIVS[1].id,
         sharingWordingVersion: WORDING,
+        details: expect.objectContaining({ addressWithheld: false }),
       },
     ]);
   });
 
-  it("shows the version 2 words, one line per guardian, all before the button", async () => {
+  it("shows the current words, one line per guardian, all before the button", async () => {
     const r = await open();
     await toCheck(r);
-    const words = sharingWording({
+    const words = sharingWordingV3({
       childFirstName: "Leo",
       orgName: ORG_NAME,
       guardians: leoChild().guardians,
+      items: ["address", "contact_1", "health"],
     });
     expect(textOf(r.byTestId("register-sharing-heading"))).toContain(words.heading);
     expect(textOf(r.byTestId("register-sharing-child"))).toContain(words.child);
@@ -224,7 +227,7 @@ describe("[A7] a retry never signs a child up twice", () => {
     await toCheck(r);
     net.fail("never_arrives");
     await press(r, "register-submit");
-    expectStep(r, 3);
+    expectStep(r, 4);
     await press(r, "banner-retry");
     expect(net.sent).toHaveLength(2);
     expect(net.sent[1]?.id).toBe(net.sent[0]?.id);
@@ -255,13 +258,14 @@ describe("[A7] a retry never signs a child up twice", () => {
       await toCheck(r);
       net.fail("answer_lost");
       await press(r, "register-submit");
-      await press(r, "signup-back");
+      await press(r, "register-summary");
       await press(r, change);
       await press(r, "register-continue");
+      await press(r, "details-continue");
       await press(r, "register-submit");
       expect(net.sent[1]?.id).not.toBe(net.sent[0]?.id);
       expect(r.queryByTestId("register-error")).not.toBeNull();
-      expectStep(r, 3);
+      expectStep(r, 4);
       expect(r.router.calls).toEqual([]);
       expect(api.reg.rows).toHaveLength(1);
     },
@@ -274,15 +278,14 @@ describe("[A7] a retry never signs a child up twice", () => {
     await toCheck(r, REG.leo, "3");
     net.fail("never_arrives");
     await press(r, "register-submit");
-    await press(r, "signup-back");
-    await press(r, "signup-back");
+    for (let i = 0; i < 3; i++) await press(r, "signup-back");
     await toCheck(r, REG.sofia, "5");
     net.fail("never_arrives");
     await press(r, "register-submit");
-    await press(r, "signup-back");
-    await press(r, "signup-back");
+    for (let i = 0; i < 3; i++) await press(r, "signup-back");
     await start(r, REG.leo);
     await press(r, "register-continue");
+    await press(r, "details-continue");
     await press(r, "register-submit");
     const [leo, sofia, again] = net.sent;
     expect(sofia?.childId).toBe(REG.sofia);
@@ -313,9 +316,11 @@ describe("[A5] answers survive Back", () => {
     expect(isSelected(r, div(2))).toBe(true);
   });
 
-  it("the system Back goes from 3 to 2 to 1 without asking", async () => {
+  it("the system Back goes from 4 to 3 to 2 to 1 without asking", async () => {
     const r = await open();
     await toCheck(r);
+    await r.nav.requestBack();
+    expectStep(r, 3);
     await r.nav.requestBack();
     expectStep(r, 2);
     await r.nav.requestBack("POP");
@@ -378,6 +383,7 @@ describe("[A8] states while filling in", () => {
     expectStep(r, 2);
     expect(isSelected(r, div(1))).toBe(true);
     await press(r, "register-continue");
+    await press(r, "details-continue");
     await press(r, "register-submit");
     expect(r.queryByTestId("register-error")).not.toBeNull();
     expect(r.router.calls).toEqual([]);
@@ -387,13 +393,13 @@ describe("[A8] states while filling in", () => {
     const api = linkApi();
     const r = await open(api);
     await toCheck(r);
-    const before = textOf(r.byTestId("signup-step-3"));
+    const before = textOf(r.byTestId("signup-step-4"));
     api.reg.link = closed;
     api.reg.closedNow = true;
     await r.nav.refocus();
     await r.settle();
-    expectStep(r, 3);
-    expect(textOf(r.byTestId("signup-step-3"))).toBe(before);
+    expectStep(r, 4);
+    expect(textOf(r.byTestId("signup-step-4"))).toBe(before);
     await press(r, "register-submit");
     expect(r.queryByTestId("register-error")).not.toBeNull();
   });
@@ -442,16 +448,16 @@ describe("[037 review] after the reviews", () => {
     await toCheck(r);
     net.fail("answer_lost");
     await press(r, "register-submit");
-    await press(r, "signup-back");
+    await press(r, "register-summary");
     await press(r, "register-grade-4");
     await press(r, "register-continue");
+    await press(r, "details-continue");
     api.reg.link = openLinkPage({
       children: [leoChild({ registration: { divisionName: "3rd–4th" } }), sofiaChild()],
     });
     await press(r, "register-submit");
     await r.settle();
-    await press(r, "signup-back");
-    await press(r, "signup-back");
+    for (let i = 0; i < 3; i++) await press(r, "signup-back");
     expect(r.queryByTestId(`signup-register-${REG.leo}`)).toBeNull();
     expect(r.queryByTestId(`signup-registered-${REG.leo}`)).not.toBeNull();
   });
@@ -497,7 +503,7 @@ describe("[A5] another season's link opened over a sign-up", () => {
     await openOther(r);
     expect(r.queryByTestId("signup-switch-cancel")).not.toBeNull();
     await press(r, "signup-switch-cancel");
-    expect(r.queryByTestId("signup-step-3")).not.toBeNull();
+    expect(r.queryByTestId("signup-step-4")).not.toBeNull();
     expect(harness.setParams.at(-1)?.c).not.toBe(OTHER);
     expect(harness.setParams.at(-1)?.c).toBeTruthy();
   });
@@ -508,7 +514,7 @@ describe("[A5] another season's link opened over a sign-up", () => {
     await openOther(r);
     await press(r, "signup-switch-confirm");
     await r.settle();
-    expect(r.queryByTestId("signup-step-3")).toBeNull();
+    expect(r.queryByTestId("signup-step-4")).toBeNull();
     expect(r.queryByTestId("signup-invalid")).not.toBeNull();
     expect(r.queryByTestId("signup-switch-cancel")).toBeNull();
   });
@@ -529,9 +535,9 @@ itIsAccessibleLargest("[037 A9]", "step 2 with a grade picked", async (v) => {
   return r;
 });
 
-itIsAccessibleLargest("[037 A9]", "step 3", async (v) => {
+itIsAccessibleLargest("[037 A9]", "step 4 (the check)", async (v) => {
   const r = await open(linkApi({ fee: { amountCents: 15000, cardPayments: true } }), v);
   await toCheck(r);
-  expectStep(r, 3);
+  expectStep(r, 4);
   return r;
 });

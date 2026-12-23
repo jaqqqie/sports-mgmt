@@ -44,6 +44,10 @@ league's page.
 | Carlos Garza | carlos.garza@example.com | Parent | Mateo (3rd–4th Blue, **Refunded**), Nico (K–2nd, **Unpaid**) |
 | Rosa Castillo | rosa.castillo@example.com | Parent | Mia (registered, no team yet, **Paid** by cash), Diego (not registered yet) |
 
+**Sign-up questions and details (047):** the season also asks for a second contact, school, doctor and gear sizes. Leo has a
+full set of answers with a health note; Ella has the required ones and "nothing to tell". Ella's address is hidden from Tanya
+under a court order, so sign in as Tanya to see that. The other children signed up under the earlier wording and share nothing.
+
 Admin Payments page: 3 paid, 2 unpaid, 1 refunded.
 
 To try an invite yourself, invite one of these emails (or a new one) from the app, then sign in as that address to accept. Accepting gives access at once; there is no confirm step, and an invite can only be for an email address (025).

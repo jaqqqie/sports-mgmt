@@ -51,6 +51,63 @@ const optValue = (n: string): string | undefined => {
     ? args[i + 1]
     : (args.find((a) => a.startsWith(`--${n}=`)) ?? "").slice(n.length + 3) || undefined;
 };
+/** 047: a family's answers, all invented. Items left out are "Not given". */
+type Family = { items: Record<string, unknown>; answers: Record<string, unknown> };
+const ORTEGA: Family = {
+  items: {
+    address: {
+      line1: "12 Example Oak Lane",
+      line2: null,
+      city: "Boerne",
+      state: "TX",
+      zip: "78006",
+    },
+    contact_1: { name: "Elena Ortega", relationship: "Grandmother", phone: "+18305550141" },
+    contact_2: { name: "Marco Ortega", relationship: "Uncle", phone: "+18305550142" },
+    health: {
+      nothing: false,
+      note: "Peanut allergy. Carries an EpiPen in the front pocket of the bag.",
+    },
+    school: { school: "Example Creek Elementary", district: "Example ISD" },
+    doctor: { name: "Dr. Example", phone: "+18305550143" },
+  },
+  answers: { jersey: "ym", pants: "ym", headIn: 21.5 },
+};
+const BROOKS: Family = {
+  items: {
+    address: {
+      line1: "48 Sample Ridge",
+      line2: "Apt 3",
+      city: "Boerne",
+      state: "TX",
+      zip: "78006",
+    },
+    contact_1: { name: "June Brooks", relationship: "Aunt", phone: "+18305550151" },
+    health: { nothing: true, note: null },
+  },
+  answers: { jersey: "ys" },
+};
+
+/** Saves a child's details, then returns what the sign-up sends: every child item asked, at the version just saved. */
+async function saveFamily(parent: Persona, childId: string, family: Family) {
+  const items = Object.fromEntries(
+    Object.entries(family.items).map(([k, value]) => [k, { version: null, value }]),
+  );
+  const saved = await parent.call<{ items: Record<string, { version: number } | null> }>(
+    "PUT",
+    `/v1/children/${childId}/details`,
+    { items },
+  );
+  check(saved.status === 200, `save details answered ${saved.status}`);
+  const seen = Object.fromEntries(
+    ["address", "contact_1", "contact_2", "health", "school", "doctor"].map((k) => [
+      k,
+      saved.body.items[k]?.version ?? null,
+    ]),
+  );
+  return { questionsVersion: 1, seen, addressWithheld: false, answers: family.answers };
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const say = (m: string) => console.log(m);
 
@@ -287,6 +344,13 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
   });
   check(fee.status === 200, `set fee answered ${fee.status}`);
 
+  // Before the first sign-up: each one shares only what the season asked at that moment.
+  const asked = await dana.call("PUT", `${base}/seasons/${seasonId}/questions`, {
+    expectedVersion: 0,
+    items: ["second_guardian", "contact_2", "school", "doctor", "jersey", "pants", "helmet"],
+  });
+  check(asked.status === 200, `set questions answered ${asked.status}`);
+
   say("opening registration ...");
   const open = await dana.post<{ registration: { link: string } }>(
     `${base}/seasons/${seasonId}/registration/open`,
@@ -314,10 +378,12 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
     grade: string,
     divName: string,
     teamName: string | null,
+    family?: Family,
   ) => {
     const child = await h.createChild(parent, name(first, last), dobForAge(ageAsOf, age));
     kids[first] = child.id;
-    const regId = await registerAs(parent, code, child.id, grade, div[divName] as string);
+    const details = family ? await saveFamily(parent, child.id, family) : undefined;
+    const regId = await registerAs(parent, code, child.id, grade, div[divName] as string, details);
     regs[first] = regId;
     if (teamName) {
       const g = await dana.get<{ version: number }>(
@@ -331,10 +397,17 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
       check(r.status === 200, `put on team answered ${r.status}`);
     }
   };
-  await enrol(priya, "Leo", "Ortega", 8, "3", "3rd–4th", "3rd–4th Chargers");
+  await enrol(priya, "Leo", "Ortega", 8, "3", "3rd–4th", "3rd–4th Chargers", ORTEGA);
   await enrol(priya, "Sofia", "Ortega", 10, "5", "5th", "5th Chargers");
-  await enrol(rob, "Ella", "Brooks", 9, "4", "3rd–4th", "3rd–4th Chargers");
+  await enrol(rob, "Ella", "Brooks", 9, "4", "3rd–4th", "3rd–4th Chargers", BROOKS);
   await h.addGuardian(rob, kids.Ella as string, tanya, "mother");
+  const ella = `${base}/seasons/${seasonId}/registrations/${regs.Ella}`;
+  const hidden = await dana.call("PUT", `${ella}/guardians/${tanya.userId}/address-restriction`, {
+    orderDate: addDays(new Date().toISOString().slice(0, 10), -60),
+    holdsOrder: true,
+    school: false,
+  });
+  check(hidden.status === 200, `hide address answered ${hidden.status}`);
   await h.addGuardian(priya, kids.Leo as string, sam, "father");
   await h.addGuardian(priya, kids.Sofia as string, sam, "father");
   await enrol(carlos, "Mateo", "Garza", 8, "3", "3rd–4th", "3rd–4th Blue");

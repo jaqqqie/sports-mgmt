@@ -22,13 +22,14 @@ const asText = (v: unknown): string | null => (typeof v === "string" ? v : null)
  * and the API reads `audit.entry` alone (FR-027). Contact fields never appear.
  */
 function changesOf(row: Row): ActivityChange[] | undefined {
-  if (row.action !== "child.updated") return undefined;
+  if (row.action !== "child.updated" && row.action !== "child.details_changed") return undefined;
   const fields = row.after?.changedFields;
   if (!Array.isArray(fields)) return undefined;
   return fields
     .filter((f): f is string => typeof f === "string")
     .map((field) =>
-      field === "dateOfBirth"
+      // 047: a detail's row names the item only; its value is in no audit row.
+      field === "dateOfBirth" || row.action === "child.details_changed"
         ? { field, changed: true as const }
         : { field, before: asText(row.before?.[field]), after: asText(row.after?.[field]) },
     );
@@ -41,7 +42,13 @@ const ORG_ACTED = new Set([
   "registration.team_put_on",
   "registration.team_moved",
   "registration.team_taken_off",
+  "registration.private_opened",
+  "registration.address_hidden",
+  "registration.address_shown",
 ]);
+/** 047: an invite the organization cancelled when it hid an address: named like the actions above, never the admin. */
+const orgActed = (r: Row) =>
+  ORG_ACTED.has(r.action) || (r.action === "invite.revoked" && asText(r.after?.orgName) !== null);
 
 /**
  * 010: the team of a team action, from the payload snapshot: the new team for put-on and moved (`after`), the team
@@ -110,7 +117,7 @@ export async function listActivity(
                where x.child_id = e.child_id and x.actor_adult_id = e.subject_adult_id
                order by x.id desc limit 1),
              (select i.invitee_name from app.guardian_invite_v i where i.id = e.invite_id),
-             e.after ->> 'inviteeName') as subject_name
+             e.after ->> 'inviteeName', e.after ->> 'guardianName') as subject_name
       from audit.entry e
      where e.child_id = ${childId}::uuid ${after}
      order by e.occurred_at desc, e.id desc
@@ -123,7 +130,7 @@ export async function listActivity(
     return {
       id: r.id,
       at: r.occurred_at.toISOString(),
-      actor: ORG_ACTED.has(r.action)
+      actor: orgActed(r)
         ? { kind: "org" as const, name: asText(r.after?.orgName) ?? "" }
         : r.actor_kind === "system"
           ? { kind: "system" as const }

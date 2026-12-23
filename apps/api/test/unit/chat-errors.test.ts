@@ -30,10 +30,6 @@ describe("[contracts Errors] SM051..SM053", () => {
       expect(JSON.stringify(out)).not.toContain("9bc");
     },
   );
-
-  it("the next code (SM060) is still not one of ours", () => {
-    expect(isSmCode("SM060")).toBe(false);
-  });
 });
 
 describe("[contracts Errors] the twelve SM009 details", () => {

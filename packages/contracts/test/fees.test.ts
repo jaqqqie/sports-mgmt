@@ -82,6 +82,7 @@ describe("ChildRegistrationFee [FR-008, FR-010, H2]", () => {
 describe("LinkFee and the open RegistrationLinkPage [FR-001]", () => {
   const open = {
     state: "open",
+    questions: { version: 0, items: ["address", "contact_1", "health"] },
     orgName: "Boerne Youth Chargers",
     season: {
       name: "Fall 2027",
@@ -321,12 +322,13 @@ describe("StartPaymentResponse [FR-003, R3]", () => {
 });
 
 describe("permissions and audit actions [FR-012, FR-015]", () => {
-  it("PERMISSION_KEYS has fees.read, fees.manage before the two listing keys", () => {
-    expect(PERMISSION_KEYS.slice(-4, -2)).toEqual(["fees.read", "fees.manage"]);
-    expect(PERMISSION_KEYS[PERMISSION_KEYS.length - 5]).toBe("own_team_chat.moderate");
+  it("PERMISSION_KEYS has fees.read, fees.manage after the chat keys", () => {
+    const at = PERMISSION_KEYS.indexOf("own_team_chat.moderate");
+    expect(PERMISSION_KEYS.slice(at + 1, at + 3)).toEqual(["fees.read", "fees.manage"]);
   });
-  it("ORG_AUDIT_ACTIONS has the six fee actions in contracts order, before the listing one", () => {
-    expect(ORG_AUDIT_ACTIONS.slice(-7, -1)).toEqual([
+  it("ORG_AUDIT_ACTIONS has the six fee actions in contracts order", () => {
+    const at = ORG_AUDIT_ACTIONS.indexOf("team_event.deleted");
+    expect(ORG_AUDIT_ACTIONS.slice(at + 1, at + 7)).toEqual([
       "fee.amount_changed",
       "fee.stripe_connected",
       "fee.marked_paid",
@@ -334,7 +336,6 @@ describe("permissions and audit actions [FR-012, FR-015]", () => {
       "fee.card_paid",
       "fee.card_refunded",
     ]);
-    expect(ORG_AUDIT_ACTIONS[ORG_AUDIT_ACTIONS.length - 8]).toBe("team_event.deleted");
   });
   it("OrgActivityItem.fee is optional, with the four fields nullable", () => {
     const fee = OrgActivityItem.shape.fee;
@@ -373,15 +374,15 @@ describe("errors SM054-SM057 and the five API codes [contracts §2 errors.ts]", 
     expect(HTTP_STATUS_BY_ERROR_CODE.payment_provider_failed).toBe(502);
     expect(Object.values(SM_MAPPING).some((m) => m.code === "payment_provider_failed")).toBe(false);
   });
-  it("the five 021 API codes sit just before the two 025 codes, in contracts order", () => {
-    expect(API_ERROR_CODES.slice(-7, -2)).toEqual([
+  it("the five 021 API codes are public codes", () => {
+    for (const code of [
       "fee_already_paid",
       "fee_not_owed",
       "card_payments_unavailable",
       "fee_already_marked",
       "payment_provider_failed",
-    ]);
-    expect(SM_CODES.slice(-6, -2)).toEqual(["SM054", "SM055", "SM056", "SM057"]);
+    ])
+      expect(API_ERROR_CODES).toContain(code);
   });
 });
 

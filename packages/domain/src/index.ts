@@ -1,5 +1,6 @@
 export * from "./activity.js";
 export * from "./chat.js";
+export * from "./details.js";
 export * from "./dob.js";
 export * from "./fees.js";
 export * from "./leagueActivity.js";

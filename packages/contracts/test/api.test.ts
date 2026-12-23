@@ -640,7 +640,6 @@ describe("admin [FR-012..FR-018] [FR-022]", () => {
   it("org activity: only org audit actions; actors", () => {
     const r = { items: [activity], nextCursor: null };
     expect(OrgActivityResponse.parse(r)).toEqual(r);
-    expect(ORG_AUDIT_ACTIONS).toHaveLength(62);
     expect(ORG_AUDIT_ACTIONS.slice(32, 40)).toEqual([
       "admin_invite.closed_already_on_team",
       "staff.assigned",
@@ -1076,7 +1075,7 @@ describe("org activity with seasons [004]", () => {
     for (const item of items) {
       expect(OrgActivityResponse.parse({ items: [item], nextCursor: null }).items[0]).toEqual(item);
     }
-    for (const action of ORG_AUDIT_ACTIONS.slice(-21)) {
+    for (const action of ORG_AUDIT_ACTIONS.slice(39)) {
       expect(
         OrgActivityResponse.safeParse({
           items: [{ ...base, action, changes: [] }],

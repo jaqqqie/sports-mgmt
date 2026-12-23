@@ -462,7 +462,8 @@ describe("notices [FR-013, FR-014, FR-015, R16, R17]", () => {
     ]);
   });
   it("the four permissions are appended in enum order", () => {
-    expect(PERMISSION_KEYS.slice(-13, -9)).toEqual([
+    const at = PERMISSION_KEYS.indexOf("schedules.read");
+    expect(PERMISSION_KEYS.slice(at, at + 4)).toEqual([
       "schedules.read",
       "schedules.manage",
       "own_team_schedules.read",
@@ -470,7 +471,8 @@ describe("notices [FR-013, FR-014, FR-015, R16, R17]", () => {
     ]);
   });
   it("the four audit actions are appended", () => {
-    expect(ORG_AUDIT_ACTIONS.slice(-11, -7)).toEqual([
+    const at = ORG_AUDIT_ACTIONS.indexOf("team_event.added");
+    expect(ORG_AUDIT_ACTIONS.slice(at, at + 4)).toEqual([
       "team_event.added",
       "team_event.changed",
       "team_event.cancelled",
@@ -587,9 +589,10 @@ describe("errors SM047-SM050 [FR-005, FR-012, contracts 'Errors']", () => {
     expect(API_ERROR_CODES).toContain(code);
     expect(HTTP_STATUS_BY_ERROR_CODE[code]).toBe(409);
   });
-  it("the list ends at SM059 with no gap", () => {
-    expect(SM_CODES.at(-1)).toBe("SM059");
-    expect(SM_CODES).toHaveLength(59);
+  it("the list has no gap", () => {
+    SM_CODES.forEach((c, i) => {
+      expect(c).toBe(`SM${String(i + 1).padStart(3, "0")}`);
+    });
   });
   it("ApiErrorSchema.error.eventCount is a count of at least 1", () => {
     const e = (eventCount: number) => ({

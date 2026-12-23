@@ -85,6 +85,8 @@ export async function registerAs(
   childId: string,
   grade: string,
   divisionId: string | null,
+  /** 047: sent under wording version 3; without it, version 2, which shares no details. */
+  details?: Record<string, unknown>,
 ): Promise<string> {
   const id = randomUUID();
   const r = await p.post<{ registrationId: string }>("/v1/registrations", {
@@ -93,7 +95,9 @@ export async function registerAs(
     childId,
     grade,
     divisionId,
-    sharingWordingVersion: WORDING,
+    ...(details
+      ? { sharingWordingVersion: "registration.sharing.v3", details }
+      : { sharingWordingVersion: WORDING }),
   });
   assert(r.status === 201, `register answered ${r.status}`);
   return r.body.registrationId;

@@ -1,6 +1,7 @@
 import { ACCEPTED_SHARING_VERSIONS, DIVISION_BASES, SCHOOL_GRADES, SPORTS } from "@sm/domain";
 import { z } from "zod";
 import { ChangedBy, IsoDate, IsoDateTime, Uuid } from "./common.js";
+import { RegisterDetails, RegistrationDetails, SignupItemKey } from "./details.js";
 import { ChildRegistrationFee, LinkFee } from "./fees.js";
 
 /**
@@ -68,6 +69,8 @@ export const RegistrationLinkPage = z.discriminatedUnion("state", [
     children: z.array(LinkChild),
     /** 013: null = no fee set. */
     fee: LinkFee.nullable(),
+    /** 047: what this season asks, the always-asked items included. */
+    questions: z.object({ version: z.number().int().min(0), items: z.array(SignupItemKey) }),
   }),
 ]);
 export type RegistrationLinkPage = z.infer<typeof RegistrationLinkPage>;
@@ -81,6 +84,8 @@ export const RegisterRequest = z.object({
   /** null = "Not sure: let <org> choose" (saved as Needs a division). */
   divisionId: Uuid.nullable(),
   sharingWordingVersion: SharingWordingVersion,
+  /** 047: required with wording version 3, refused with an earlier one (the database checks). */
+  details: RegisterDetails.optional(),
 });
 export type RegisterRequest = z.infer<typeof RegisterRequest>;
 export const RegisterResponse = z.object({ registrationId: Uuid, childId: Uuid });
@@ -225,6 +230,7 @@ export const RegistrationDetail = z.object({
   recommended: z.array(z.object({ id: Uuid, name: z.string() })),
   guardians: z.array(
     z.object({
+      id: Uuid,
       firstName: z.string(),
       lastName: z.string(),
       /** E.164; the app formats it with @sm/domain phone helpers. */
@@ -244,7 +250,12 @@ export const RegistrationDetail = z.object({
     remove: z.boolean(),
     /** 010: rosters.manage && !season.archived && division !== null. */
     setTeam: z.boolean(),
+    /** 047. */
+    openPrivate: z.boolean(),
+    hideAddress: z.boolean(),
   }),
+  /** 047: null = nothing shared (an earlier sign-up), not allowed, or 30 days past the season. */
+  details: RegistrationDetails.nullable(),
 });
 export type RegistrationDetail = z.infer<typeof RegistrationDetail>;
 export const PlaceRegistrationRequest = z.object({

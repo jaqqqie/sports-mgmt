@@ -789,7 +789,7 @@ export async function listOrgActivity(
                where x.actor_adult_id = e.subject_adult_id and x.organization_ids @> array[${orgId}::uuid]
                order by x.id desc limit 1),
              (select i.invitee_name from app.admin_invite_v i where i.id = e.invite_id),
-             e.after ->> 'inviteeName') as subject_name,
+             e.after ->> 'inviteeName', e.after ->> 'guardianName') as subject_name,
            coalesce((e.after -> 'role' ->> 'hasPositions')::boolean, (e.before -> 'role' ->> 'hasPositions')::boolean,
              (select (x.head_label is not null) from app.role x
                where x.key = coalesce(e.after -> 'role' ->> 'key', e.before -> 'role' ->> 'key'))) as role_has_positions,
