@@ -1,5 +1,5 @@
 import { possessive } from "./activity.js";
-import { methodPhrase, OPERATOR_NAME, renamed, str, who } from "./activityParts.js";
+import { listingChanged, methodPhrase, OPERATOR_NAME, renamed, str, who } from "./activityParts.js";
 import { formatMoney } from "./fees.js";
 import { scheduleActivitySentence } from "./schedule.js";
 import {
@@ -370,6 +370,8 @@ export function orgActivitySentence(
       return `${actor} created ${org}`;
     case "org.renamed":
       return renamed("organization", actor, item.changes);
+    case "org.listing_changed":
+      return listingChanged(org, actor, item.changes);
     case "org.league_changed": {
       const c = (item.changes ?? []).find((x) => x.field === "league");
       const before = str(c?.before);

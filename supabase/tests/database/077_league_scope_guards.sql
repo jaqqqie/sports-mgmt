@@ -60,9 +60,9 @@ select is(tests.t77(tests.dr77('xl3', 'league', '{league.read,season_setup.read}
 select is(tests.err($$update app.permission set area = 'bogus' where key = 'league.read'$$), '23514', '[FR-017] the permission area is a closed list (permission_area_check, 23514)');
 select is(tests.q($$select r.scope::text || '/' || r.invitable::text || '/' || r.label || '/' || r.sort_order::text from app.role r where r.key = 'league_admin'$$), 'league/true/League admin/30',
   '[FR-017, research R9] the role row: league scope, invitable, label "League admin", sort 30');
-select is(tests.qrows($$select permission_key::text from app.role_permission where role_key = 'league_admin'$$), tests.srt('league.read', 'league_admins.read', 'league_activity.read'),
-  '[FR-017] it holds exactly the three league permissions');
-select is(tests.q($$select count(*) from app.permission where area = 'league'$$), '3', '[FR-017] three league-area permissions');
+select is(tests.qrows($$select permission_key::text from app.role_permission where role_key = 'league_admin'$$), tests.srt('league.read', 'league_admins.read', 'league_activity.read', 'league_listing.manage'),
+  '[FR-017, 046] it holds exactly the four league permissions');
+select is(tests.q($$select count(*) from app.permission where area = 'league'$$), '4', '[FR-017, 046] four league-area permissions');
 select is(tests.q($$select count(*) from audit.entry where action = 'role.defined' and after ->> 'key' = 'league_admin'$$), '1', '[Principle IV] defining the role wrote one role.defined entry');
 
 -- ---------------------------------------------------------------------------------------------------------

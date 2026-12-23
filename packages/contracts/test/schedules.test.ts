@@ -462,7 +462,7 @@ describe("notices [FR-013, FR-014, FR-015, R16, R17]", () => {
     ]);
   });
   it("the four permissions are appended in enum order", () => {
-    expect(PERMISSION_KEYS.slice(-11, -7)).toEqual([
+    expect(PERMISSION_KEYS.slice(-13, -9)).toEqual([
       "schedules.read",
       "schedules.manage",
       "own_team_schedules.read",
@@ -470,7 +470,7 @@ describe("notices [FR-013, FR-014, FR-015, R16, R17]", () => {
     ]);
   });
   it("the four audit actions are appended", () => {
-    expect(ORG_AUDIT_ACTIONS.slice(-10, -6)).toEqual([
+    expect(ORG_AUDIT_ACTIONS.slice(-11, -7)).toEqual([
       "team_event.added",
       "team_event.changed",
       "team_event.cancelled",

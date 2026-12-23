@@ -299,6 +299,7 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                           and p.proname !~ '^(set_season_fee|record_org_stripe_account|mark_fee_paid|undo_fee_mark)$'   -- 013: refused for priya and tom in 105 (and for every other persona)
                           and p.proname !~ '^(org_stripe_connection|season_fee_card|season_payment_rows|registration_payment_detail)$'   -- 013: reads, zero rows for non-readers (104)
                           and p.proname !~ '^(org_card_payments_ready|org_stripe_state)$'   -- 013: internal helpers, granted to no role
+                          and p.proname !~ '^(set_org_listing|public_club|public_club_seasons|org_listing_preview)$'   -- 046: refused for priya, tom and carla, and public rows only, in 114
                           and p.proname !~ '^(close_chat_report|chat_report_detail)$'   -- 012: refused for priya, tom and carla, and zero rows, in 096 (no persona but an org admin holds chat_reports.manage)
                           and p.proname not in (select substring(sql from 'app\.([a-z_]+)\(') from tests.g72_cmds())$$), '<none>',
   '[SC-003] every app function that takes an org (except notice and audit helpers) is in the refused list above: "cover every existing org-data write"');

@@ -9,6 +9,7 @@ import {
 } from "@sm/contracts";
 import type { Tx } from "../pool.js";
 import { type Cursor, encodeCursor } from "./cursor.js";
+import { listingChanges } from "./listingActivity.js";
 
 /**
  * 008b league reads (data-model §7). Everything about a league's people and activity comes through the
@@ -211,11 +212,17 @@ interface LeagueActivityRow {
 
 function toLeagueActivityItem(r: LeagueActivityRow): LeagueActivityItem {
   const changes: LeagueActivityItem["changes"] =
-    r.action === "league.renamed"
-      ? [{ field: "name", before: r.name_before, after: r.name_after }]
-      : r.action === "org.league_changed" || r.action === "org.created"
-        ? [{ field: "league", before: r.league_before, after: r.league_after }]
-        : [];
+    r.action === "league.listing_changed"
+      ? // 046: the function's name_* hold the visibility and its league_* the town.
+        listingChanges(
+          { visibility: r.name_before, town: r.league_before },
+          { visibility: r.name_after, town: r.league_after },
+        )
+      : r.action === "league.renamed"
+        ? [{ field: "name", before: r.name_before, after: r.name_after }]
+        : r.action === "org.league_changed" || r.action === "org.created"
+          ? [{ field: "league", before: r.league_before, after: r.league_after }]
+          : [];
   const method: LeagueActivityItem["method"] =
     r.action === "admin.mfa_enrolled"
       ? r.mfa_kind === "passkey" || r.mfa_kind === "totp"

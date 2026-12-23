@@ -307,6 +307,20 @@ export const RULES: Rule[] = [
     "packages/contracts/src/api/rosters.ts",
     `${MIG}/*_{64,65,66}_*.sql`,
   ),
+  // find a club (046). Before the registration, admin, league and kids rules, which would claim some of these.
+  ...rules(
+    area("registration", "admin", "league"),
+    "finding a club: the parents' search and pages, and the admins' Who can find us",
+    `${T}/kids/find.tsx`,
+    `${T}/kids/{clubs,leagues}/**`,
+    `${ADMIN}/*/listing.tsx`,
+    `${ADMIN}/league/*/listing.tsx`,
+    `${M}/features/clubs/**`,
+    `${API}/routes/clubs.ts`,
+    `${Q}/{clubs,listingActivity}.ts`,
+    "packages/contracts/src/api/clubs.ts",
+    `${MIG}/*_{86,87}_*.sql`,
+  ),
   // registration (009)
   ...rules(
     area("registration"),

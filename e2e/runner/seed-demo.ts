@@ -423,6 +423,28 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
     "5th grade: first practice is Tuesday at 6 pm.",
   );
 
+  say("making the club and the league findable; a second club stays private ...");
+  // Private is the default: nothing is saved for this one.
+  await h.createOrg(league, "Comfort Cougars Youth Football");
+  const carla = await h.adult(mail("carla", "mendez"), name("Carla", "Mendez"));
+  const invite = await h.leagueAdminInvite(
+    league,
+    `${carla.firstName} ${carla.lastName}`,
+    carla.email,
+  );
+  await h.acceptAdminInvite(carla, invite.token);
+  const publish = async (who: Persona, path: string, city: string) => {
+    const r = await who.call("PUT", path, {
+      isPublic: true,
+      city,
+      state: "TX",
+      expectedVersion: null,
+    });
+    check(r.status === 200, `make public answered ${r.status}`);
+  };
+  await publish(dana, `${base}/listing`, "Boerne");
+  await publish(carla, `/v1/admin/leagues/${league}/listing`, "Kerrville");
+
   // The real testers (--real-admin, --real-parent): guardians of Leo and Sofia, and the admins also co-admins of the org.
   const reals = new Map<string, { who: RealAdult; admin: boolean }>();
   for (const a of opts.realParents) reals.set(a.email, { who: a, admin: false });
@@ -448,6 +470,11 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
     dana,
     "Org admin (first admin)",
     "Everything: Admin tab, Fall season, Payments, registrations, staff, schedule, chat",
+  );
+  add(
+    carla,
+    "League admin",
+    "Hill Country league page: public in Find a club, its private club not listed",
   );
   add(marcus, "Org admin (co-admin)", "Same as Dana; was invited by her and joined by accepting");
   add(ray, "Coach, head, 3rd–4th Chargers", "Team roster (Leo, Ella), schedule, team chat");

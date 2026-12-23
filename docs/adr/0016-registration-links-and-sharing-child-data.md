@@ -42,3 +42,7 @@
 - **Coaches see children only through a team-scoped, column-limited definer read**, `app.my_team_roster(team)`: first name, last name, the grade entered at registration, and age in whole years on the season's as-of date. It returns no ids, birth date, "Outside range" mark, registration details or guardians, and only for a team in `authz.my_team_ids_with('own_team_rosters.read')`. No policy on `child`, `child_sensitive`, `season_registration` or `team_spot` gains a coach branch.
 - **Guardians see the team and its staff's names** through `app.my_child_registrations(child)`: team name and, for each active staff member in a role that holds `own_teams.read` (the Teams tab's definition of a coach, named by permission, never by role key), first and last name, head flag and role label (analysis fix F8, 2026-12-05). No contact details, ids or teammates.
 - **Age is computed in one place, `app.age_on(dob, on)`, in SQL.** A reader who must not see birth dates is never sent one, even by a function its own session can call. The API's list and link paths stop reading the birth date. The TypeScript copy (`@sm/domain` `ageOn`) is removed.
+
+## Amendment (2026-12-22, specs/046-find-a-club; takes effect when 046 merges)
+
+- **"No org search" is reversed by [ADR 0028](0028-public-club-listings.md).** A club its admin made Public is found by name, and any signed-in adult can read its open seasons' codes. Private clubs stay as described above.

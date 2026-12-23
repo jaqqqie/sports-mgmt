@@ -178,6 +178,7 @@ export const ORG_AUDIT_ACTIONS = [
   "fee.mark_undone",
   "fee.card_paid",
   "fee.card_refunded",
+  "org.listing_changed",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;
@@ -201,6 +202,9 @@ export const ActivityChangeField = z.enum([
   "weightLimitLb",
   "division",
   "league",
+  /** 046 listing changes: "public" or "private", and "City, ST". */
+  "visibility",
+  "town",
 ]);
 export type ActivityChangeField = z.infer<typeof ActivityChangeField>;
 export const ActivityRange = z.object({

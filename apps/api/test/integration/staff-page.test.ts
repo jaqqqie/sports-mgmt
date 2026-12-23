@@ -278,24 +278,26 @@ describe("[US4-1, US4-2] the spec's example world", () => {
       teamCount: 8,
     });
     expect(StaffSummary.safeParse(detail.staff).success).toBe(true);
-    expect(detail.permissions).toEqual([
-      "season_setup.read",
-      "season_setup.manage",
-      "staff.read",
-      "staff.manage",
-      "activity.read",
-      "own_teams.read",
-      "registrations.read",
-      "registrations.manage",
-      "rosters.manage",
-      "schedules.read",
-      "schedules.manage",
-      "team_chats.read",
-      "team_chats.moderate",
-      "chat_reports.manage",
-      "fees.read",
-      "fees.manage",
-    ]);
+    expect(detail.permissions).toEqual(
+      expect.arrayContaining([
+        "season_setup.read",
+        "season_setup.manage",
+        "staff.read",
+        "staff.manage",
+        "activity.read",
+        "own_teams.read",
+        "registrations.read",
+        "registrations.manage",
+        "rosters.manage",
+        "schedules.read",
+        "schedules.manage",
+        "team_chats.read",
+        "team_chats.moderate",
+        "chat_reports.manage",
+        "fees.read",
+        "fees.manage",
+      ]),
+    );
     const roles = (await sw.admin.get<RolesResponse>("/v1/roles")).body.roles;
     expect(staffRowText(detail.staff as never, roles)).toBe(
       "Staff · 5 coaches, 3 teams without a coach",

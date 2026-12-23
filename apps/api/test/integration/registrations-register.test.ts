@@ -167,6 +167,17 @@ describe("[US1-AS2, FR-004, FR-005, FR-022] the link page", () => {
 });
 
 describe("[US1-AS6, FR-008, FR-009] registering", () => {
+  it("[046 review] sign-ups are limited per adult (REGISTER_RULES, 10 a minute); another adult is not held back", async () => {
+    const ow = await openWorld(w, "rg-flood");
+    const g = await guardianWith(w, "rg-flood-g");
+    const other = await guardianWith(w, "rg-flood-o");
+    const body = registerBody(ow.code, g.child.id);
+    let last = await register(g.actor, body);
+    expect(last.status, JSON.stringify(last.body)).toBe(201);
+    for (let i = 0; i < 10; i++) last = await register(g.actor, body);
+    expectError(last, 429, "rate_limited");
+    expect((await register(other.actor, registerBody(ow.code, other.child.id))).status).toBe(201);
+  });
   it("201 with the registration id and the child id; the child's Seasons card then shows it", async () => {
     const ow = await openWorld(w, "rg-ok");
     const g = await guardianWith(w, "rg-ok-g", { firstName: "Leo" });

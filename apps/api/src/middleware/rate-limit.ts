@@ -26,6 +26,15 @@ export const INVITE_LOOKUP_RULES: RateRule[] = [
   { limit: 10, windowMs: MINUTE_MS },
   { limit: 50, windowMs: DAY_MS },
 ];
+export const CLUB_SEARCH_RULES: RateRule[] = [
+  { limit: 30, windowMs: MINUTE_MS },
+  { limit: 300, windowMs: DAY_MS },
+];
+/** 046: a public club's sign-up is open to strangers; far above a family's need. */
+export const REGISTER_RULES: RateRule[] = [
+  { limit: 10, windowMs: MINUTE_MS },
+  { limit: 50, windowMs: DAY_MS },
+];
 export const INVITE_CREATE_RULES: RateRule[] = [{ limit: 20, windowMs: DAY_MS }];
 
 /**

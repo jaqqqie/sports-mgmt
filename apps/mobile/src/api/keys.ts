@@ -10,6 +10,13 @@ export const queryKeys = {
   registrationLink: (code: string) => ["registration-link", code] as const,
   notices: ["notices"] as const,
   notice: (noticeId: string) => ["notices", noticeId] as const,
+  // 046: what parents read of public clubs and leagues; all under ["clubs"], so a changed setting drops them together.
+  clubs: ["clubs"] as const,
+  clubSearch: (query: string) => ["clubs", "search", query] as const,
+  publicClub: (orgId: string) => ["clubs", "org", orgId] as const,
+  publicLeague: (leagueId: string) => ["clubs", "league", leagueId] as const,
+  orgListing: (orgId: string) => ["admin", "orgs", orgId, "listing"] as const,
+  leagueListing: (leagueId: string) => ["admin", "leagues", leagueId, "listing"] as const,
   // 002: the caller's orgs, one org and what hangs off it.
   // The list key is not a prefix of any per-org key (and vice versa): touching one never touches the other.
   adminOrgs: ["admin", "orgs", "list"] as const,

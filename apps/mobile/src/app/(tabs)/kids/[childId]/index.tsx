@@ -26,6 +26,7 @@ import { CHILD_PAGE } from "@/features/children/wording";
 import { LoadError } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
 import { GuardianList } from "@/features/guardians/GuardianList";
+import { useNeedsYou } from "@/features/home/useNeedsYou";
 import { useOriginBack } from "@/features/notices/useOriginBack";
 import { takePayAfterRegister } from "@/features/registration/payAfterRegister";
 import { SeasonsCard } from "@/features/registration/SeasonsCard";
@@ -102,6 +103,7 @@ function Profile({ child }: { child: ChildDetail }) {
   const rooms = useChatRooms();
   const inRoom = (teamId: string) => rooms.data?.active.some((r) => r.teamId === teamId) ?? false;
   const signUps = useChildSignUps(child.id);
+  const offers = useNeedsYou();
 
   const managing = child.myRole === "managing";
   const atLimit = managing && !child.can.invite;
@@ -152,6 +154,7 @@ function Profile({ child }: { child: ChildDetail }) {
         }
         openSchedule={go}
         openPay={openPay}
+        onFind={offers.isPending ? undefined : (opener) => go(opener, "/(tabs)/kids/find")}
       />
 
       <View style={styles.section}>

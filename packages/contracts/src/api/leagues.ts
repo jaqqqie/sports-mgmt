@@ -54,6 +54,7 @@ export const LEAGUE_AUDIT_ACTIONS = [
   "admin.mfa_enrolled",
   "admin.mfa_reset",
   "admin.mfa_locked_out",
+  "league.listing_changed",
 ] as const;
 export const LeagueAuditAction = z.enum(LEAGUE_AUDIT_ACTIONS);
 export type LeagueAuditAction = z.infer<typeof LeagueAuditAction>;
@@ -66,10 +67,13 @@ export const LeagueActivityItem = z.object({
   subject: z.object({ name: z.string() }).nullable(),
   /** org.created / org.league_changed only: the org's name from the entry. */
   org: z.object({ name: z.string() }).nullable(),
-  /** league.renamed: field "name"; org.league_changed and org.created: field "league" (league names or null). */
+  /**
+   * league.renamed: field "name"; org.league_changed and org.created: field "league" (league names or null).
+   * league.listing_changed: "visibility" ("public" | "private") and "town" ("City, ST" or null), changed ones only.
+   */
   changes: z.array(
     z.object({
-      field: z.enum(["name", "league"]),
+      field: z.enum(["name", "league", "visibility", "town"]),
       before: z.string().nullable(),
       after: z.string().nullable(),
     }),

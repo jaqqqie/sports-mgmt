@@ -14,6 +14,7 @@ import { emptyAdminWorld, installAdmin } from "./admin";
 import { createFakeAuth, type FakeAuthImpl } from "./auth";
 import { installChildren } from "./children";
 import { installChildrenCreate } from "./children-create";
+import { installClubs } from "./clubs";
 import { installCoach } from "./coach";
 import { createRouteTable, fail, type Reply, type RouteTable } from "./engine";
 import { installFamilyEvents } from "./family-events";
@@ -35,6 +36,7 @@ const AREAS: Array<(t: RouteTable) => void> = [
   installAdmin,
   installChildren,
   installChildrenCreate,
+  installClubs,
   installCoach,
   installFamilyEvents,
   installFeesAdmin,

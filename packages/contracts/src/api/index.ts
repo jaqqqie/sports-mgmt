@@ -2,6 +2,7 @@ export * from "./account.js";
 export * from "./admin.js";
 export * from "./chat.js";
 export * from "./children.js";
+export * from "./clubs.js";
 export * from "./common.js";
 export * from "./family.js";
 export * from "./fees.js";

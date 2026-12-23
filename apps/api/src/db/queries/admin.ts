@@ -17,6 +17,7 @@ import { teamNamesOf } from "./activity.js";
 import { permissionsIn } from "./authz.js";
 import { type Cursor, encodeCursor, MICROS_FORMAT } from "./cursor.js";
 import { openInviteRows, readInvite, toAdminInviteRow } from "./invite-rows.js";
+import { listingChanges, listingSide } from "./listingActivity.js";
 import { orgToday, seasonsSummary } from "./seasons.js";
 import { staffSummary } from "./staff.js";
 
@@ -446,17 +447,19 @@ function toActivityItem(r: ActivityRow): OrgActivityItem {
     subject: r.subject_name ? { name: r.subject_name } : null,
     changes: renamed
       ? [{ field: "name", before: asText(r.before?.name), after: asText(r.after?.name) }]
-      : r.action === "org.league_changed"
-        ? [
-            {
-              field: "league",
-              before: asText(r.before?.leagueName),
-              after: asText(r.after?.leagueName),
-            },
-          ]
-        : r.action === "team.updated"
-          ? teamChanges(r)
-          : seasonChanges(r),
+      : r.action === "org.listing_changed"
+        ? listingChanges(listingSide(r.before), listingSide(r.after))
+        : r.action === "org.league_changed"
+          ? [
+              {
+                field: "league",
+                before: asText(r.before?.leagueName),
+                after: asText(r.after?.leagueName),
+              },
+            ]
+          : r.action === "team.updated"
+            ? teamChanges(r)
+            : seasonChanges(r),
     method: methodOf(r),
     ...teamAndSeason(r, staff),
     staff,

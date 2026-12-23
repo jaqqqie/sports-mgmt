@@ -43,6 +43,8 @@ export const to = {
     pathname: "/(tabs)/admin/league/[leagueId]",
     params: { leagueId },
   }),
+  /** 046: "Who can find us". */
+  listing: (orgId: string): Href => ({ pathname: `${ORG}/listing`, params: { orgId } }),
   newSeason: (orgId: string): Href => ({ pathname: `${ORG}/seasons/new`, params: { orgId } }),
   activity: (orgId: string): Href => ({ pathname: `${ORG}/activity`, params: { orgId } }),
   /** The season page (its cards: registration, fees, schedule, divisions; edit, archive, delete). `fees`: opened at the Fees card. */

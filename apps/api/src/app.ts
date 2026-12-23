@@ -15,6 +15,7 @@ import { chatLiveRoutes } from "./routes/chat-live.js";
 import { chatReportRoutes } from "./routes/chat-reports.js";
 import { childScheduleRoutes } from "./routes/child-schedule.js";
 import { childrenRoutes } from "./routes/children.js";
+import { clubRoutes } from "./routes/clubs.js";
 import { coachRoutes } from "./routes/coach.js";
 import { familyRoutes } from "./routes/family.js";
 import { feesRoutes } from "./routes/fees.js";
@@ -68,6 +69,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   v1.route("/", leagueRoutes(deps));
   v1.route("/", seasonsRoutes(deps));
   v1.route("/", registrationRoutes(deps));
+  v1.route("/", clubRoutes(deps));
   v1.route("/", rosterRoutes(deps));
   v1.route("/", teamsRoutes(deps));
   v1.route("/", staffRoutes(deps));

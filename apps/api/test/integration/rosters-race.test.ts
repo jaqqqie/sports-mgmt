@@ -35,7 +35,7 @@ let w: World;
 beforeAll(async () => {
   // The pairs send hundreds of requests as two admins: a fast clock keeps the 120-a-minute default limit out of the way (as staff-race).
   let t = Date.now();
-  w = await createWorld({ limiterNow: () => (t += 1000) });
+  w = await createWorld({ limiterNow: () => (t += 86_400_000) });
 });
 afterAll(async () => {
   await w.close();

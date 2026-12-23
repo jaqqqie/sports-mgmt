@@ -49,7 +49,7 @@ Registration is the first big buy-in: league setup, the parent's sign-up and pay
 
 The shared design is approved (`specs/045-registration-design`): the plan file's "The shared design" has the owner's decisions, where each item lives, who sees it, and the mockups.
 
-Slices, in order, each on the full lane in its own session: 10a find a club; 10b the form and the coach's emergency page; 10c signed waivers; 10d places and waitlist; 10e extras, sibling discount and two payments; 10f documents and photo. **Next: 10a.** Counsel's answers are needed before 10c and 10f.
+Slices, in order, each on the full lane in its own session: 10a find a club; 10b the form and the coach's emergency page; 10c signed waivers; 10d places and waitlist; 10e extras, sibling discount and two payments; 10f documents and photo. 10a is built (`specs/046-find-a-club`), not merged. **Next: 10b.** Counsel's answers are needed before 10c and 10f.
 
 ## Later, not scheduled
 

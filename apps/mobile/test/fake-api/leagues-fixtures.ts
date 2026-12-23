@@ -272,7 +272,8 @@ export function leagueApi(
     const bare = url.pathname;
     const body = typeof opts.body === "string" ? JSON.parse(opts.body) : undefined;
     const token = (body as { token?: string } | undefined)?.token ?? "";
-    const leagueRoute = /^\/v1\/admin\/leagues(\/|$)/.test(bare);
+    // 046: the listing setting is `fake-api/clubs.ts`'s.
+    const leagueRoute = /^\/v1\/admin\/leagues(\/|$)/.test(bare) && !bare.endsWith("/listing");
     const inviteRoute =
       /^\/v1\/admin-invites\/(lookup|accept|decline)$/.test(bare) && token in state.lookups;
     if (!leagueRoute && !inviteRoute) return inner(input, opts);

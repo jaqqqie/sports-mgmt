@@ -1,4 +1,4 @@
-import { methodPhrase, renamed, str, who } from "./activityParts.js";
+import { listingChanged, methodPhrase, renamed, str, who } from "./activityParts.js";
 import type { OrgActivityActorInput, OrgActivityChangeInput } from "./orgActivity.js";
 import { withArticle } from "./staff.js";
 
@@ -68,6 +68,8 @@ export function leagueActivitySentence(
       return `${actor} created the league`;
     case "league.renamed":
       return renamed("league", actor, item.changes);
+    case "league.listing_changed":
+      return listingChanged("the league", actor, item.changes);
     case "org.created":
     case "org.league_changed": {
       const c = (item.changes ?? []).find((x) => x.field === "league");

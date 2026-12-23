@@ -114,6 +114,8 @@ export type ListRowProps = {
   /** Lines under the title, each in small muted text; empty ones are left out. */
   details?: readonly (string | null | undefined)[];
   detailTestID?: string;
+  /** A line after `details` in the success colour ("Open for sign-up"), for good news that the words also say. */
+  positive?: string | null | undefined;
   /** Something to sort out ("No coach yet"), with the warning triangle, under the title. */
   warning?: string | null | undefined;
   /** Tints the row: it is waiting for the admin. */
@@ -137,6 +139,7 @@ export function ListRow({
   title,
   details = [],
   detailTestID,
+  positive,
   warning,
   attention = false,
   icon,
@@ -151,7 +154,8 @@ export function ListRow({
   const styles = useStyles();
   const { fontScale } = useWindowDimensions();
   const lines = details.filter((l): l is string => Boolean(l));
-  const label = accessibilityLabel ?? [title, warning, ...lines].filter(Boolean).join(", ");
+  const label =
+    accessibilityLabel ?? [title, warning, ...lines, positive].filter(Boolean).join(", ");
   const pressable = onPress !== undefined && !blocked;
   const body = (
     <MaxFontScaleContext.Provider value={ROW_MAX_FONT_SCALE}>
@@ -191,6 +195,11 @@ export function ListRow({
               {line}
             </Text>
           ))}
+          {positive ? (
+            <Text variant="caption" tone="success" maxFontSizeMultiplier={ROW_MAX_FONT_SCALE}>
+              {positive}
+            </Text>
+          ) : null}
         </View>
         {pressable && !trailing ? <Icon name="chevron" tone="muted" /> : null}
       </View>
