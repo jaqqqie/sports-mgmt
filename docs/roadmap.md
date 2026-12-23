@@ -1,6 +1,6 @@
 # Roadmap
 
-What is next, in order, and what is waiting. Updated when an item starts, finishes or changes; finished items are removed (git has the history). Last updated 2026-12-21.
+What is next, in order, and what is waiting. Updated when an item starts, finishes or changes; finished items are removed (git has the history). Last updated 2026-12-22.
 
 ## Standing decisions
 
@@ -45,11 +45,11 @@ Done 2026-12-22 on the Mac (`docs/release-blockers.md` rows 43–46): the suite 
 
 ### 10. Registration, end to end (owner, 2026-12-22)
 
-Registration is the first big buy-in: league setup, the parent's sign-up and payment must all work without friction. **Read `docs/registration-plan.md` first**: the owner's 44-item checklist, what is decided, what is only proposed, and the open questions.
+Registration is the first big buy-in: league setup, the parent's sign-up and payment must all work without friction. **Read `docs/registration-plan.md` first**: the owner's 44-item checklist and what is decided.
 
-Decided: an admin part (switched on or off per league) and a parent part; family and child details are asked once and fill the form; parents can search for a league, which can be public or private.
+The shared design is approved (`specs/045-registration-design`): the plan file's "The shared design" has the owner's decisions, where each item lives, who sees it, and the mockups.
 
-Proposed slices, each on the full lane, after one shared design pass with mockups: 10a find a league and the division; 10b the configurable form; 10c signed waivers; 10d document uploads; 10e caps, add-ons, discounts and payment plans. Not started.
+Slices, in order, each on the full lane in its own session: 10a find a club; 10b the form and the coach's emergency page; 10c signed waivers; 10d places and waitlist; 10e extras, sibling discount and two payments; 10f documents and photo. **Next: 10a.** Counsel's answers are needed before 10c and 10f.
 
 ## Later, not scheduled
 
