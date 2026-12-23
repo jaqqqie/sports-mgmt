@@ -1,4 +1,6 @@
-# Registration, end to end: starting notes
+# Registration, end to end
+
+The design pass of 2026-12-22 (`specs/045-registration-design`) is the last section, "The shared design". The owner approved it on 2026-12-22. The sections before it are the starting notes; where they differ, the shared design wins.
 
 Written 2026-12-22 from a conversation with the owner. This is the hand-off for the session that starts roadmap item 10. It records what was decided and what is still open; it is not a spec. Each slice gets its own brief on the full lane (`/leanflow:feature`).
 
@@ -34,7 +36,7 @@ Google Sheet "Sideline360 — League Registration Setup & Data Collection Checkl
 - **Find a league by search.** Parents can search for a league or organization by name and reach its open seasons, so a missing or dead link is never a dead end. A league or organization can be public or private; a private one is joined by link only.
 - **Children are added from the Family tab only** (042), and a date of birth is picked, not typed (044).
 
-## Proposed, not yet confirmed by the owner
+## Proposed at the start (settled since by "The shared design")
 
 These are the assistant's recommendations from the review of the sheet. The owner heard them and did not object; none is a decision.
 
@@ -60,7 +62,7 @@ These are the assistant's recommendations from the review of the sheet. The owne
 - Saved cards and later charges (installments, the equipment fee): Stripe supports it; the authorization wording and disputes need legal care.
 - Whether "open the PDF before Sign unlocks" satisfies a league's insurer.
 
-## Open questions for the owner
+## Open questions for the owner (answered 2026-12-22, see "Decisions")
 
 1. Which medical and contact details does a coach see at the field?
 2. Does a new league start public or private, and who can change it?
@@ -71,3 +73,87 @@ These are the assistant's recommendations from the review of the sheet. The owne
 ## Rules this touches
 
 Children's personal and sensitive data, documents (every view logged), money, who can read whose data, and data leaving the system: all in `docs/rules.md`'s risky areas. Legal questions (COPPA, e-signatures, retention, stored cards) go to the owner, not into code by guesswork.
+
+## The shared design (approved by the owner, 2026-12-22)
+
+Mockups (private to the owner): https://claude.ai/artifact/WRkovEMFb5wbcf3zbHaRP7. A1–A7 admin, P1–P10 parent, C1 coach.
+
+### Decisions
+
+1. **Coach at the field:** coaches of the child's current team see allergies, conditions and medicines, emergency contacts, and guardians' names and phones. Not insurance, doctor, address, birth date or documents.
+2. **Public or private:** a new club or league starts private. Any admin of that club or league can change it; the change is recorded.
+3. **Card on file:** not in the first season. Families can pay in two parts, the second by reminder. The $250 equipment policy is signed; nothing is charged automatically.
+4. **One cart across football and cheer:** not yet. One child and one season at a time, then "Sign Sofia up too". The sibling discount applies by itself within one season, not across football and cheer.
+5. **Parent's steps:** child, division, details, waivers, extras, pay. The sheet's order stays for admins.
+
+### Where each item lives
+
+There is no "family" record in the database, only adults, children and who is guardian of whom, and two guardians of one child may live apart. So "family" items are kept **on each child**; the app offers "same as Leo's" for a brother or sister. The parent still types them once.
+
+| Kind | Items | What the parent does each season |
+|---|---|---|
+| **Parent's own account**, asked once | 1 and 11 (the same thing: name, email, mobile) | Nothing |
+| **Child**, asked once | 2 name; 8 birth date; 6 and 7 photo (one photo, not two); 12 second guardian (an invite); 25 birth certificate | Nothing. A new club checks the birth certificate for itself |
+| **Child**, "Still right?" | 9 school and district; 10 address; 20 and 21 emergency contacts; 22 insurance; 23 doctor; 24 allergies, conditions, medicines | One tap, or change it |
+| **Child**, runs out | 26 proof of address (each season); 27 report card (each season); 28 physical (each year) | Uploads a new one when the old one has run out |
+| **This season's sign-up**, filled in from last time | 3 and 8 grade (moved up a year); 13–17 sizes; 18 height and weight; 19 tackle experience | Checks and changes |
+| **This season's sign-up**, asked fresh | 4 division or waitlist; 5 keep siblings together (cheer); 29 jersey numbers; 30–33 extras and donation; 34–37 waivers; 38 and 39 volunteering; 40 equipment return; 41–44 discount, plan, payment, final check | Answers, signs, pays |
+
+Sizes sit on the season because an order placed in July must not change when a parent edits a profile in September.
+
+### Who sees what
+
+"Parent" is every guardian of that child. "Admin" is an org admin of a club where the child has an active sign-up; that access ends when the sign-up ends (ADR 0016). "Coach" is a coach of the child's current team. League admins, registrars and treasurers get none of the new fields. **S** = sensitive: its own table, never in logs.
+
+| Data | Parent | Admin | Coach | Why it is collected |
+|---|---|---|---|---|
+| Name, grade, age | yes | yes | yes (today) | Roster |
+| Birth date **S** | yes | yes | no, age only | Eligibility |
+| Guardians' names and phones | yes | yes | **new: yes** | Reach a parent from the field |
+| Guardians' emails | yes | yes | no | Club contact |
+| Emergency contacts | yes | yes | **new: yes** | Emergency at the field |
+| Allergies, conditions, medicines **S** | yes | yes | **new: yes**, each opening recorded | Emergency at the field |
+| Doctor, insurance **S** | yes | yes | no | Injury claims; off unless the club needs it |
+| Home address **S** | yes | yes | no | Residency |
+| Documents **S** | yes | yes, each opening recorded | no, not even "missing" | Eligibility |
+| Photo **S** | yes | yes | yes | Roster, printed program |
+| Sizes, height, weight, experience, jersey numbers | yes | yes | no at first | Ordering gear, weight limits |
+| Signed waivers | yes | yes | no | Proof of agreement |
+| Extras, donation, payments | yes | yes; treasurers see no payments today either | no | Money owed |
+
+The sheet sends documents to "Coach Sideline Tools". This design does not (rule II).
+
+### Rules every slice follows
+
+- A club's settings belong to one season and start from a football or cheer list. Copying a season copies them.
+- Turning a question off stops asking it. It never deletes answers.
+- A family sees one form: filled in, "Still right?", then what is missing.
+- Unpaid fees and missing documents never cost a child their place.
+- A signature stores who, when, and the exact PDF. A changed PDF is a new version.
+- Private is the default. Search shows a club's name, town, sports and open seasons; never a child, family, team or schedule. A private club inside a public league is not listed.
+- "Add your own question" (sheet item 9) waits: a free question could collect anything, a Social Security number included (rule II).
+
+### Slices, in order
+
+| Slice | A person can now | Items | Was |
+|---|---|---|---|
+| 10a Find a club | Search, open a club's page and sign up from it; admins choose public or private | 2, 3, 4 (without waitlist), 8 | 10a |
+| 10b The form | Switch questions on or off; details fill themselves in; coaches get the emergency page | 1, 5, 9–24, 29, 38 | 10b, without the photo |
+| 10c Waivers | Upload PDFs; parents read and sign | 34–37, 39, 40 | 10c |
+| 10d Places and waitlist | Limit a division; join a waitlist; offer a place | 4 (waitlist) | part of 10e |
+| 10e Extras and two payments | Extras, donation, sibling discount, pay in two parts | 30–33, 41, 42, 44 | part of 10e |
+| 10f Documents and photo | Upload, check, accept or reject; see who is missing what | 6, 7, 25–28 | 10d |
+| Later | Card on file, automatic charges, one cart for several children | 43, rest of 44 | part of 10e |
+
+Changed from the first proposal: 10e is split because places and money are separate risks; the photo moves to documents because both need file storage, which the app does not have; documents go last because they need that storage, automatic deletion, and counsel's answer on how long to keep them. A club can check papers by hand until then.
+
+10b is large. If its brief does not fit two pages, the coach's emergency page becomes its own slice after it.
+
+### To settle before the slice named
+
+- **10b:** rule V says an admin can hide an address from a guardian under a court order. That does not exist yet. Collecting addresses without it could show one parent where the other lives, so 10b must build it.
+- **10b:** the emergency page must work without signal, so health notes sit on coaches' phones; how they are protected and cleared is a plan question.
+- **10c (counsel):** whether typed names count as signatures, whether a child can sign on the parent's phone, whether "open, then sign" satisfies the insurer.
+- **10e:** the organization is the merchant (ADR 0024); the second payment is a reminder, not a charge.
+- **10f (counsel):** how long images are kept. After that only "checked by, on this date, accepted" stays (rule III), which is less than `docs/beginnings.md`'s "available at any time". Needs an ADR for storage.
+- **All (counsel):** parental consent for children's data (COPPA).
