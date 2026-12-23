@@ -10,6 +10,7 @@ export interface MappedError {
     teamCount?: number;
     staffCount?: number;
     registrationCount?: number;
+    waitlistCount?: number;
     playerCount?: number;
     eventCount?: number;
   };
@@ -75,6 +76,11 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   own_child: "Another admin must do this: you are this child's guardian.",
   waiver_not_opened: "Open this paper before you sign it.",
   waiver_damaged: "This file no longer matches what was signed.",
+  division_full: "This division is full.",
+  waitlist_off: "The waitlist is not taking new children.",
+  already_waiting: "This child is already on the waitlist for this season.",
+  division_open: "This division has places. Sign up instead.",
+  division_has_waitlist: "Clear this division's waitlist before removing it.",
   payment_provider_failed: "The payment service didn't answer. Try again.",
   internal: "Something went wrong.",
 };
@@ -102,6 +108,13 @@ const DETAIL_FIELDS: ReadonlySet<string> = new Set([
   "answer",
   "typedName",
   "childTypedName",
+  // 050: limits, the season's switches and offers.
+  "placeLimit",
+  "on",
+  "afterClose",
+  "offerDays",
+  "entries",
+  "status",
 ]);
 
 /** 012: `<field>:<reason>` (contracts "Errors"); no count. 011's `notes` is a different field, so the two lists never overlap. */
@@ -135,9 +148,19 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
   // 047: what changed under a sign-up or a details save. Other SM022 details (an event, a post) are ids: not returned.
   if (
     code === "SM022" &&
-    (err.detail === "questions" || err.detail === "details" || err.detail === "waivers")
+    (err.detail === "questions" ||
+      err.detail === "details" ||
+      err.detail === "waivers" ||
+      err.detail === "waitlist")
   ) {
     return problem("edit_conflict", m.status, { [err.detail]: "changed" });
+  }
+  // 050: the field the app marks; a placement or an offer over the limit names it too.
+  if (code === "SM064") return problem("division_full", m.status, { divisionId: "full" });
+  if (code === "SM068") {
+    const base = problem("division_has_waitlist", m.status);
+    const n = err.detail !== undefined && /^[0-9]+$/.test(err.detail) ? Number(err.detail) : 0;
+    return n >= 1 ? { ...base, error: { ...base.error, waitlistCount: n } } : base;
   }
   // 049: which paper.
   if (code === "SM062" && (WAIVER_KINDS as readonly string[]).includes(err.detail ?? "")) {

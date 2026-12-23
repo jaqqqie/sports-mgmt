@@ -1,22 +1,27 @@
-import type { ChildDetails, RegisterRequest } from "@sm/contracts";
+import type { ChildDetails, JoinWaitlistRequest, RegisterRequest } from "@sm/contracts";
 import {
   type ChildItem,
   gradeNow,
   isChildItem,
   SCHOOL_GRADES,
   SHARING_WORDING_VERSION,
+  WAITLIST_SHARING_VERSION,
 } from "@sm/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
+import { announce } from "@/a11y/announce";
 import { focusNode, useFocusWhenReady } from "@/a11y/focus";
 import { api, isApiError, NetworkError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { clearPendingInvite, loadPendingInviteEntry } from "@/auth/pendingInvite";
 import { FIND } from "@/features/clubs/wording";
-import { ActionError, LoadError } from "@/features/common/errors";
+import { ActionError, AlertText, LoadError } from "@/features/common/errors";
+import { JoinWaitlist } from "@/features/waitlist/JoinWaitlist";
+import { waitlistApi } from "@/features/waitlist/waitlistApi";
+import { JOIN } from "@/features/waitlist/wording";
 import { SignStep } from "@/features/waivers/SignStep";
 import {
   type ChildPapers,
@@ -51,11 +56,12 @@ import { SignUpTop } from "./SignUpTop";
 import {
   type Answers,
   divisionChoice,
+  type FlowStage,
   LET_ORG_CHOOSE,
   NO_ANSWERS,
   type OpenPage,
+  pickedFor,
   requestFor,
-  type Stage,
   type Step,
   stagesOf,
   type Tried,
@@ -108,6 +114,8 @@ const NO_PROBLEMS: Problems = { errors: {}, season: {}, notice: null, changed: [
  * then grade and division, the child's details (047), the papers to sign (049, when the season has some), then the check and what the org will see. One route holds the steps and
  * each child's answers, so Back keeps them; nothing typed is stored on the phone. Closed, not-yet-open and unknown links say so and offer nothing (an unknown code reveals nothing). The season is read
  * again on return, so a child added meanwhile appears; a link that closes after step 1 keeps the step, and the send is refused.
+ * 050: a full division with a waitlist opens the join page in place of the details step; a refusal for want of a place goes back to
+ * step 2 with the page read again, keeping what was typed.
  * Afterwards the page is replaced by the child's page (`dismissTo` Family, then push), and by the pay step over it when a fee is owed
  * and the org takes cards. The pending link saved across sign-in is cleared once the page has loaded.
  */
@@ -129,13 +137,14 @@ export function SignUpFlow({
   );
   useRefreshOnFocus(query.refetch);
 
-  const [stage, setStage] = useState<Stage>("season");
+  const [stage, setStage] = useState<FlowStage>("season");
   const [childId, setChildId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Readonly<Record<string, Answers>>>({});
   const tried = useRef(new Map<string, Tried>());
   // The page leaves on the render after a sign-up, when the guard is off: leaving from the request's own callback let the guard hold
   // the pop and repeat it after the push, which popped the child's page too (release blocker 25).
-  const [registered, setRegistered] = useState<{ id: string; childId: string } | null>(null);
+  // `id` null: joined the waitlist, so there is no registration to point at.
+  const [registered, setRegistered] = useState<{ id: string | null; childId: string } | null>(null);
 
   // The last open page: steps 2 and 3 keep their words when the link closes while they are being filled in.
   const lastOpen = useRef<OpenPage | null>(null);
@@ -144,13 +153,10 @@ export function SignUpFlow({
   const child = page?.children.find((c) => c.id === childId) ?? null;
   const waivers = page?.waivers ?? [];
   const stages = stagesOf(waivers.length > 0);
-  // A child who is no longer mine has no later step. Nor is there a sign step once the club asks for nothing.
-  const at: Stage = child === null ? "season" : !stages.includes(stage) ? "check" : stage;
-  const position = (stages.indexOf(at) + 1) as Step;
   const chosen = (child && answers[child.id]) ?? NO_ANSWERS;
 
   // 047: read from step 2 on, for last time's grade, then step 3's form.
-  const detailsQuery = useChildDetails(child?.id ?? "", at !== "season");
+  const detailsQuery = useChildDetails(child?.id ?? "", child !== null && stage !== "season");
   const details = detailsQuery.data;
   // Last time's grade moved up, until the parent picks one.
   const lastGrade = SCHOOL_GRADES.find((g) => g === details?.last?.grade);
@@ -159,6 +165,21 @@ export function SignUpFlow({
       ? gradeNow(lastGrade, details.last.ageAsOf, page.season.ageAsOf)
       : null;
   const mine = chosen.grade === null ? { ...chosen, grade: suggested } : chosen;
+  const choice = page && child ? divisionChoice(page, child, mine) : null;
+  // A child who is no longer mine has no later step. Nor is there a sign step once the club asks for nothing, or a join page once
+  // the division takes sign-ups.
+  const at: FlowStage =
+    child === null
+      ? "season"
+      : stage === "join"
+        ? choice?.joining
+          ? "join"
+          : "division"
+        : !stages.includes(stage)
+          ? "check"
+          : stage;
+  // The join page stands where the details step would.
+  const position = (at === "join" ? 3 : stages.indexOf(at) + 1) as Step;
 
   const [drafts, setDrafts] = useState<Readonly<Record<string, DetailsDraft>>>({});
   const draft = (child && drafts[child.id]) || NO_DETAILS;
@@ -170,6 +191,8 @@ export function SignUpFlow({
   const [settled, setSettled] = useState<Readonly<Record<string, Settled>>>({});
   const ready = child ? settled[child.id] : undefined;
   const [problems, setProblems] = useState<Problems>(NO_PROBLEMS);
+  // 050: why the parent is back on step 2.
+  const [stepNotice, setStepNotice] = useState<string | null>(null);
 
   // 049: signatures are per child; what was opened holds for the whole sign-up, as the server's record of it does.
   const [papers, setPapers] = useState<Readonly<Record<string, ChildPapers>>>({});
@@ -230,6 +253,20 @@ export function SignUpFlow({
     setStage(asked ? "sign" : "check");
   };
 
+  /** 050: what was chosen can't be had any more: read the season again and show step 2, keeping what was typed. */
+  const backToDivision = async (why: (fresh: OpenPage) => string) => {
+    setReloading(true);
+    const { data } = await query.refetch();
+    setReloading(false);
+    const fresh = data?.state === "open" ? data : lastOpen.current;
+    setStepNotice(fresh ? why(fresh) : null);
+    setStage("division");
+  };
+  const nameOf = (fresh: OpenPage, divisionId: string) =>
+    fresh.divisions.find((d) => d.id === divisionId)?.name ??
+    page?.divisions.find((d) => d.id === divisionId)?.name ??
+    null;
+
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<unknown>(null);
 
@@ -248,6 +285,13 @@ export function SignUpFlow({
     onError: (error, sent) => {
       if (isApiError(error)) {
         const fields = error.fields ?? {};
+        if (error.code === "division_full") {
+          register.reset();
+          void backToDivision((fresh) =>
+            JOIN.nowFull(sent.divisionId === null ? null : nameOf(fresh, sent.divisionId)),
+          );
+          return;
+        }
         const stale = error.code === "edit_conflict" && (fields.questions || fields.details);
         const named =
           error.code === "validation_failed" &&
@@ -299,13 +343,86 @@ export function SignUpFlow({
     },
   });
 
-  const go = (next: Stage) => {
+  // 050: one id per child while the grade and division stand (ADR 0014).
+  const joins = useRef(new Map<string, JoinWaitlistRequest>());
+  const join = useMutation({
+    mutationFn: (body: JoinWaitlistRequest) => withinLimit(waitlistApi.join(body)),
+    onSuccess: (_done, sent) => {
+      for (const queryKey of [
+        queryKeys.childRegistrations(sent.childId),
+        queryKeys.childActivity(sent.childId),
+        queryKeys.needsYou,
+      ])
+        void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.registrationLink(code),
+        refetchType: "none",
+      });
+      const name = page?.children.find((c) => c.id === sent.childId)?.firstName ?? "";
+      const division = page?.divisions.find((d) => d.id === sent.divisionId)?.name ?? "";
+      announce(JOIN.joined(name, division));
+      setRegistered({ id: null, childId: sent.childId });
+    },
+    onError: (error, sent) => {
+      if (!isApiError(error)) return;
+      const who = page?.children.find((c) => c.id === sent.childId)?.firstName ?? "";
+      const say = (fresh: OpenPage) => nameOf(fresh, sent.divisionId) ?? "";
+      const why: ((fresh: OpenPage) => string) | null =
+        error.code === "already_waiting"
+          ? () => JOIN.already(who)
+          : error.code === "division_open"
+            ? (fresh) => JOIN.nowOpen(say(fresh), who)
+            : error.code === "waitlist_off"
+              ? (fresh) => JOIN.off(say(fresh))
+              : error.code === "gone" && error.fields?.divisionId
+                ? () => FORM.divisionGone
+                : null;
+      // The first send went through and its entry has ended since: the next try is a new request.
+      const ended = error.code === "gone" && !error.fields?.divisionId;
+      if (ended) {
+        joins.current.delete(sent.childId);
+        for (const queryKey of [
+          queryKeys.childRegistrations(sent.childId),
+          queryKeys.childActivity(sent.childId),
+          queryKeys.needsYou,
+        ])
+          void queryClient.invalidateQueries({ queryKey });
+        join.reset();
+        void backToDivision(() => JOIN.ended(who));
+      } else if (why) {
+        join.reset();
+        void backToDivision(why);
+      } else void query.refetch();
+    },
+  });
+
+  const sendJoin = () => {
+    const divisionId = choice?.selected;
+    if (!child || mine.grade === null || !divisionId) return;
+    const last = joins.current.get(child.id);
+    const id =
+      last && last.grade === mine.grade && last.divisionId === divisionId ? last.id : randomUUID();
+    const body: JoinWaitlistRequest = {
+      id,
+      code,
+      childId: child.id,
+      grade: mine.grade,
+      divisionId,
+      sharingWordingVersion: WAITLIST_SHARING_VERSION,
+    };
+    joins.current.set(child.id, body);
+    join.mutate(body);
+  };
+
+  const go = (next: FlowStage) => {
+    join.reset();
+    setStepNotice(null);
     register.reset();
     setSaveError(null);
     setSignNotice(null);
     setStage(next);
   };
-  const busy = register.isPending || saving || reloading;
+  const busy = register.isPending || join.isPending || saving || reloading;
   const unsigned = leftToSign(waivers, childPapers);
   // Never a check with a paper unsigned: one that changed while the parent was on it sends them back.
   if (at === "check" && unsigned > 0) {
@@ -320,14 +437,14 @@ export function SignUpFlow({
     Object.entries(papers).some(([id, p]) => hasPapers(p) && open.has(id));
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
   // Each step's button appears about where the last one's was: the second tap of a double tap must not agree to words not yet read.
-  const tooSoon = useDoubleTapGuard(at === "check");
+  const tooSoon = useDoubleTapGuard(at === "check" || at === "join");
   const { backTestID, back, close, dialog } = useLeaveSignUp({
     code,
     step: position,
     busy,
     dirty,
     done: registered !== null,
-    onStepBack: () => go(stages[position - 2] ?? "season"),
+    onStepBack: () => go(at === "join" ? "division" : (stages[position - 2] ?? "season")),
   });
 
   /** Step 3's Continue: changed child items are saved first, then the check. */
@@ -389,7 +506,7 @@ export function SignUpFlow({
 
   const submit = () => {
     if (!page || !child || mine.grade === null || !ready) return;
-    const { selected } = divisionChoice(page, child, mine);
+    const selected = pickedFor(page, child, mine);
     if (selected === null) return;
     const divisionId = selected === LET_ORG_CHOOSE ? null : selected;
     const signatures = signaturesOf(waivers, childPapers);
@@ -419,9 +536,11 @@ export function SignUpFlow({
     router.dismissTo("/(tabs)/kids");
     router.push({
       pathname: "/(tabs)/kids/[childId]",
-      params: { childId: registered.childId, registered: registered.id },
+      params: registered.id
+        ? { childId: registered.childId, registered: registered.id }
+        : { childId: registered.childId },
     });
-    if (takesCards) {
+    if (takesCards && registered.id) {
       markPayAfterRegister(registered.id);
       router.push({
         pathname: "/(tabs)/kids/[childId]/pay",
@@ -446,7 +565,7 @@ export function SignUpFlow({
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
   const registerButtons = useRef(new Map<string, unknown>());
   useFocusWhenReady(headingRef, loaded);
-  const came = useRef<Stage>("season");
+  const came = useRef<FlowStage>("season");
   useEffect(() => {
     if (at === "season" && came.current !== "season")
       focusNode((childId && registerButtons.current.get(childId)) || headingRef.current);
@@ -468,19 +587,62 @@ export function SignUpFlow({
             answers={mine}
             onContinue={(settled) => {
               setAnswers((all) => ({ ...all, [child.id]: settled }));
-              go("details");
+              go(divisionChoice(page, child, settled).joining ? "join" : "details");
             }}
           />
         }
       >
         {header}
         <SignUpTop step={position} total={stages.length} onBack={back} onClose={close} />
+        {stepNotice ? <AlertText message={stepNotice} testID="division-notice" /> : null}
         <SignUpDivision
           page={page}
           child={child}
           slot={slots.get(child.id)}
           answers={mine}
           onChange={(next) => setAnswers((all) => ({ ...all, [child.id]: next }))}
+        />
+        {dialog}
+      </Screen>
+    );
+  }
+
+  if (at === "join" && page && child && choice?.division) {
+    return (
+      <Screen
+        key="join"
+        scroll
+        headerless
+        footerFloats={false}
+        footer={
+          <>
+            <Button
+              large
+              label={JOIN.join}
+              testID="waitlist-join"
+              loading={busy}
+              onPress={() => {
+                if (!tooSoon()) sendJoin();
+              }}
+            />
+            <Button
+              variant="secondary"
+              label={JOIN.other}
+              testID="waitlist-other"
+              disabled={busy}
+              onPress={() => go("division")}
+            />
+          </>
+        }
+      >
+        {header}
+        <SignUpTop step={null} total={stages.length} busy={busy} onBack={back} onClose={close} />
+        <JoinWaitlist
+          page={page}
+          child={child}
+          division={choice.division}
+          error={join.error}
+          onRetry={sendJoin}
         />
         {dialog}
       </Screen>
@@ -593,7 +755,7 @@ export function SignUpFlow({
             large
             label={FORM.submit(child.firstName)}
             testID="register-submit"
-            disabled={divisionChoice(page, child, mine).selected === null}
+            disabled={pickedFor(page, child, mine) === null}
             loading={busy}
             onPress={() => {
               if (!tooSoon()) submit();

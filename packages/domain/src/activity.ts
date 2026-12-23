@@ -155,6 +155,16 @@ function registrationLine(
       return `${who} hid ${possessive(child)} address from ${subject ?? "a guardian"} under a court order`;
     case "registration.address_shown":
       return `${who} stopped hiding ${possessive(child)} address from ${subject ?? "a guardian"}`;
+    case "registration.waitlist_joined":
+      return `${who} put ${child} on the waitlist for ${season} with ${org}`;
+    case "registration.waitlist_left":
+      return `${who} took ${child} off the waitlist for ${season}`;
+    case "registration.waitlist_offered":
+      return `${who} offered ${child} a place for ${season}`;
+    case "registration.waitlist_offer_taken_back":
+      return `${who} took back the place offered to ${child} for ${season}`;
+    case "registration.waitlist_removed":
+      return `${who} removed ${child} from the waitlist for ${season}`;
     default:
       return `${who} removed ${possessive(child)} registration for ${season}`;
   }
@@ -218,6 +228,11 @@ export function activityLines(item: ActivityItemInput, ctx: ActivityContext = {}
     case "registration.emergency_opened":
     case "registration.waivers_signed":
     case "registration.waiver_opened":
+    case "registration.waitlist_joined":
+    case "registration.waitlist_left":
+    case "registration.waitlist_offered":
+    case "registration.waitlist_offer_taken_back":
+    case "registration.waitlist_removed":
       return [registrationLine(item, who, child, subject)];
     default:
       return [`${who} made a change`];

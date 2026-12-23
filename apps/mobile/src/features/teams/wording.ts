@@ -39,6 +39,10 @@ export const REMOVE_REFUSED = {
       ? `Move it to another division or delete it, then remove ${name}.`
       : `Move them to another division or delete them, then remove ${name}.`,
   ok: "OK",
+  /** 050: `division_has_waitlist`. */
+  waitlistTitle: (name: string, n: number): string =>
+    `${name} still has ${n} ${n === 1 ? "child" : "children"} waiting`,
+  waitlistMessage: "Remove them from the waitlist first.",
 } as const;
 
 /** The Add a team form. */

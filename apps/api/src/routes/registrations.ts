@@ -36,6 +36,7 @@ import {
 } from "../db/queries/registrations.js";
 import { teamRef } from "../db/queries/rosters.js";
 import { requireSeasonInOrg, seasonDetailOrGone } from "../db/queries/seasons.js";
+import { myWaitlist } from "../db/queries/waitlist.js";
 import { myEndedSignedSignUps } from "../db/queries/waivers.js";
 import type { AppDeps } from "../deps.js";
 import { linksOf } from "../links/config.js";
@@ -80,6 +81,7 @@ export function registrationRoutes(deps: AppDeps): Hono<AppEnv> {
       await asCaller(deps.sql, c, async (tx) => ({
         items: await listChildRegistrations(tx, childId, deps.payments !== null),
         endedSigned: await myEndedSignedSignUps(tx, childId),
+        waitlist: await myWaitlist(tx, childId),
       })),
     );
   });
@@ -190,7 +192,14 @@ export function registrationRoutes(deps: AppDeps): Hono<AppEnv> {
       async (tx) => {
         await requirePermission(tx, orgId, "registrations.manage");
         await requireSeasonInOrg(tx, orgId, seasonId);
-        await placeRegistration(tx, orgId, registrationId, body.expectedVersion, body.divisionId);
+        await placeRegistration(
+          tx,
+          orgId,
+          registrationId,
+          body.expectedVersion,
+          body.divisionId,
+          body.overLimit ?? false,
+        );
         const powers = await registrationPowers(tx, orgId);
         return getRegistrationDetail(tx, orgId, seasonId, registrationId, powers);
       },

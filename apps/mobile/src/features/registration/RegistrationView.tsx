@@ -1,5 +1,5 @@
 import type { DivisionRoster, EditConflict, RegistrationDetail } from "@sm/contracts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
@@ -7,9 +7,12 @@ import { announce } from "@/a11y/announce";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
-import { ActionError, LoadError } from "@/features/common/errors";
+import { ActionError, LoadError, retryTransient } from "@/features/common/errors";
 import { TeamChoiceCard } from "@/features/rosters/TeamChoiceCard";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
+import { seasonsApi } from "@/features/seasons/seasonsApi";
+import { OverLimitDialog } from "@/features/waitlist/OverLimitDialog";
+import { useOverLimitPlace } from "@/features/waitlist/useOverLimitPlace";
 import { SIGNED } from "@/features/waivers/wording";
 import { formatPhoneForInput } from "@/forms/phone";
 import {
@@ -131,9 +134,20 @@ function Body({
       queryClient.invalidateQueries({ queryKey: queryKeys.season(orgId, seasonId), exact: true }),
     ]);
 
+  // 050: what each division holds, to ask before going over its limit.
+  const season = useQuery({
+    queryKey: queryKeys.season(orgId, seasonId),
+    queryFn: () => seasonsApi.season(orgId, seasonId),
+    enabled: r.can.place,
+    retry: retryTransient,
+  });
   const place = useMutation({
-    mutationFn: (divisionId: string) =>
-      registrationApi.place(orgId, seasonId, r.id, { expectedVersion: r.version, divisionId }),
+    mutationFn: ({ divisionId, overLimit }: { divisionId: string; overLimit: boolean }) =>
+      registrationApi.place(orgId, seasonId, r.id, {
+        expectedVersion: r.version,
+        divisionId,
+        ...(overLimit ? { overLimit } : null),
+      }),
     onMutate: () => {
       setConflict(null);
       setDivisionGone(false);
@@ -143,8 +157,11 @@ function Body({
       setPicked(null);
       await refreshList();
     },
-    onError: (error) => {
-      if (isApiError(error, "edit_conflict")) {
+    onError: (error, sent) => {
+      if (isApiError(error, "division_full")) {
+        const name = r.divisions.find((d) => d.id === sent.divisionId)?.name ?? "";
+        void overLimit.refused(sent.divisionId, name);
+      } else if (isApiError(error, "edit_conflict")) {
         setConflict(error.conflict ?? unknownConflict());
         void queryClient.invalidateQueries({ queryKey: key });
       } else if (isApiError(error, "gone") && error.fields?.divisionId) {
@@ -156,6 +173,13 @@ function Body({
         void queryClient.invalidateQueries({ queryKey: key });
       } else onFailure(error);
     },
+  });
+
+  const overLimit = useOverLimitPlace({
+    orgId,
+    seasonId,
+    season: season.data,
+    save: (divisionId, over) => place.mutate({ divisionId, overLimit: over }),
   });
 
   const remove = useMutation({
@@ -211,7 +235,10 @@ function Body({
   const target = picked ?? null;
   const canPlace = target !== null && target !== currentId;
   const showPlaceError =
-    place.error && !isApiError(place.error, "edit_conflict") && !isApiError(place.error, "gone")
+    place.error &&
+    !isApiError(place.error, "edit_conflict") &&
+    !isApiError(place.error, "gone") &&
+    !isApiError(place.error, "division_full")
       ? place.error
       : null;
   const listed = new Set(r.guardians.map((g) => g.id));
@@ -345,7 +372,10 @@ function Body({
             testID="registration-place"
             disabled={!canPlace}
             loading={place.isPending}
-            onPress={() => target && place.mutate(target)}
+            onPress={() =>
+              target &&
+              overLimit.place(target, r.divisions.find((d) => d.id === target)?.name ?? "")
+            }
           />
         </View>
       ) : null}
@@ -361,6 +391,13 @@ function Body({
           />
         </>
       ) : null}
+      <OverLimitDialog
+        full={overLimit.full}
+        action="place"
+        over={overLimit.over}
+        onConfirm={overLimit.confirm}
+        onCancel={overLimit.cancel}
+      />
       <ConfirmDialog
         visible={asking}
         testIDPrefix="registration-remove"

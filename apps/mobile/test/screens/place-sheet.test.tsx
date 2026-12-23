@@ -299,6 +299,38 @@ describe("[A7] somebody else was faster, and failures", () => {
     expect(textOf(r.byTestId("registrations-not-saved"))).toContain("Lily Tran");
     expect(rowOf(r, "Lily Tran")).toContain("No team");
   });
+  it("[050] a place refused as full after the sheet was closed is said on the list, not asked", async () => {
+    const api = rosterApi({ rows: rows() });
+    const season = `/v1/admin/orgs/${ORG1}/seasons/${SID.fall27}`;
+    const fake = api as unknown as { handle: unknown };
+    const inner = (fake.handle as () => unknown).bind(api) as (
+      i: unknown,
+      o?: { method?: string },
+    ) => Promise<unknown>;
+    let release = () => {};
+    let holding = false;
+    fake.handle = async (i: unknown, o?: { method?: string }) => {
+      if (holding && (o?.method ?? "GET") === "GET" && String(i).endsWith(season))
+        await new Promise<void>((done) => {
+          release = done;
+        });
+      return inner(i, o);
+    };
+    api.fail("POST", `${season}/registrations/${NORA}/division`, {
+      status: 409,
+      code: "division_full",
+    });
+    const r = await sheetFor(NORA, api);
+    await press(r, `place-division-${G.g5}`);
+    holding = true;
+    await fireEvent.press(r.byTestId("place-save") as never);
+    await r.settle();
+    await fireEvent.press(r.byTestId("place-sheet-header-close") as never);
+    await act(async () => release());
+    await r.settle();
+    expect(textOf(r.byTestId("registrations-not-saved"))).toContain("Nora Fields");
+    expect(r.queryByTestId("over-limit-dialog")).toBeNull();
+  });
   it("a save that ends after its sheet was closed leaves a sheet opened since", async () => {
     const { r, release } = await closeWhileSaving(true);
     await fireEvent.press(r.byTestId(`registrations-place-${LILY}`) as never);

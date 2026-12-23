@@ -51,6 +51,8 @@ export const PAYMENTS = {
   paidHow: (via: "card" | "cash" | "cheque", iso: string): string =>
     `${via === "card" ? "Card" : via === "cash" ? "Cash" : "Cheque"} · ${shortDay(iso)}`,
   refundedOn: (iso: string): string => `Refunded · ${shortDay(iso)}`,
+  payBy: (iso: string): string => `Pay by ${shortDay(iso)}`,
+  wasDue: (iso: string): string => `Not paid, was due ${shortDay(iso)}`,
   ended: { withdrawn: "Withdrawn", removed: "Removed" },
 } as const;
 

@@ -209,6 +209,7 @@ function divisionUpdated(actor: string, item: OrgActivityItemInput): string {
   const possessive = name ? `${name}'s` : "a division's";
   const label = (c: OrgActivityChangeInput): string => {
     if (c.field === "weightLimitLb") return "weight limit";
+    if (c.field === "placeLimit") return "places";
     if (c.field === "range") {
       const r = isRange(c.after) ? c.after : isRange(c.before) ? c.before : null;
       return r ? (r.basis === "grade" ? "grades" : "ages") : "range";
@@ -217,6 +218,10 @@ function divisionUpdated(actor: string, item: OrgActivityItemInput): string {
   };
   if (only?.field === "weightLimitLb") {
     return `${actor} changed ${possessive} weight limit ${weightPhrase(only.before, only.after)}${where}`;
+  }
+  if (only?.field === "placeLimit") {
+    const places = (v: unknown) => (typeof v === "number" ? String(v) : "no limit");
+    return `${actor} changed ${possessive} places from ${places(only.before)} to ${places(only.after)}${where}`;
   }
   if (only?.field === "range" && isRange(only.before) && isRange(only.after)) {
     const from = rangeLabel(only.before.basis, only.before.from, only.before.to);
@@ -516,6 +521,18 @@ export function orgActivitySentence(
       return `${actor} opened ${possessive(item.registration?.childName ?? "a child")} emergency details${openedLater(item.registration?.openedAt, item.at)}`;
     case "registration.private_opened":
       return `${actor} opened ${possessive(item.registration?.childName ?? "a child")} private details`;
+    case "registration.waitlist_joined":
+      return `${actor} put ${item.registration?.childName ?? "a child"} on the waitlist for ${item.registration?.divisionName ?? "a division"}`;
+    case "registration.waitlist_left":
+      return `${actor} took ${item.registration?.childName ?? "a child"} off the waitlist`;
+    case "registration.waitlist_offered":
+      return `${actor} offered ${item.registration?.childName ?? "a child"} a place in ${item.registration?.divisionName ?? "a division"}`;
+    case "registration.waitlist_offer_taken_back":
+      return `${actor} took back the place offered to ${item.registration?.childName ?? "a child"}`;
+    case "registration.waitlist_removed":
+      return `${actor} removed ${item.registration?.childName ?? "a child"} from the waitlist`;
+    case "season.waitlist_changed":
+      return `${actor} changed the waitlist settings for ${item.season?.name ?? "a season"}`;
     case "season.waivers_changed":
       return `${actor} changed the waivers for ${item.season?.name ?? "a season"}`;
     case "registration.waivers_signed":

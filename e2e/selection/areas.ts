@@ -409,6 +409,18 @@ export const RULES: Rule[] = [
     "packages/domain/src/waivers.ts",
     `${MIG}/*_{93,94}_*.sql`,
   ),
+  // places and the waitlist (050)
+  ...rules(
+    area("registration", "seasons"),
+    "a division's places, the waitlist, offers, and their API (050)",
+    `${ADMIN}/*/seasons/*/waitlist.tsx`,
+    `${M}/features/waitlist/**`,
+    `${API}/routes/waitlist.ts`,
+    `${Q}/waitlist.ts`,
+    "packages/contracts/src/api/waitlist.ts",
+    "packages/domain/src/waitlist.ts",
+    `${MIG}/*_{95,96,97}_*.sql`,
+  ),
   // coach (the coach's teams tab)
   ...rules(
     area("coach"),

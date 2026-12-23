@@ -55,6 +55,9 @@ export class ApiError extends Error {
   /** Set on `409 team_has_events` / `season_events_outside`: how many events are in the way. */
   readonly eventCount: number | undefined;
 
+  /** Set on `409 division_has_waitlist`: how many children are in the division's line. */
+  readonly waitlistCount: number | undefined;
+
   constructor(
     status: number,
     code: ApiErrorCode,
@@ -66,6 +69,7 @@ export class ApiError extends Error {
     registrationCount?: number,
     playerCount?: number,
     eventCount?: number,
+    waitlistCount?: number,
   ) {
     super(`API ${status} ${code}`); // never any personal data
     this.name = "ApiError";
@@ -79,6 +83,7 @@ export class ApiError extends Error {
     this.registrationCount = registrationCount;
     this.playerCount = playerCount;
     this.eventCount = eventCount;
+    this.waitlistCount = waitlistCount;
   }
 
   /** The conflict only when it carries `current`: what season and team edits re-render from. */
@@ -193,6 +198,7 @@ async function authorised(method: Method, path: string, opts: RequestOptions<unk
   let registrationCount: number | undefined;
   let playerCount: number | undefined;
   let eventCount: number | undefined;
+  let waitlistCount: number | undefined;
   try {
     const parsed = ApiErrorSchema.safeParse(await res.json());
     if (parsed.success) {
@@ -206,6 +212,7 @@ async function authorised(method: Method, path: string, opts: RequestOptions<unk
       registrationCount = parsed.data.error.registrationCount;
       playerCount = parsed.data.error.playerCount;
       eventCount = parsed.data.error.eventCount;
+      waitlistCount = parsed.data.error.waitlistCount;
     }
   } catch {
     // not JSON: keep the status-derived code
@@ -222,6 +229,7 @@ async function authorised(method: Method, path: string, opts: RequestOptions<unk
     registrationCount,
     playerCount,
     eventCount,
+    waitlistCount,
   );
 }
 

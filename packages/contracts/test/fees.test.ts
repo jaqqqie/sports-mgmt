@@ -34,6 +34,7 @@ describe("ChildRegistrationFee [FR-008, FR-010, H2]", () => {
     paid: null,
     refunded: null,
     can: { pay: true },
+    payBy: null,
   };
   it("unpaid, paid by card, paid to the org, partly and fully refunded round-trip", () => {
     for (const v of [
@@ -174,6 +175,7 @@ describe("payments page schemas [FR-009, FR-010, M13]", () => {
     paidVia: "cheque",
     paidOn: "2027-07-10",
     refundedOn: null,
+    payBy: null,
   };
   it("PaymentRow round-trips; paidVia is card|cash|cheque", () => {
     expect(PaymentRow.parse(row)).toEqual(row);

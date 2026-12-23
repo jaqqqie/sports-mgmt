@@ -2,6 +2,7 @@ import type { NoticeItem } from "@sm/contracts";
 import {
   chatNoticeSentence,
   FIELD_LABELS,
+  formatShortDate,
   possessive,
   relationshipLabel,
   scheduleNoticeSentence,
@@ -251,6 +252,18 @@ export function noticeSentence(n: NoticeItem): string {
     case "staff_role_removed":
     case "staff_invite_rejected":
       return staffSentence(n);
+    case "waitlist_joined":
+      return `${actor} put ${child} on the waitlist for ${division}, ${season} with ${org}.`;
+    case "waitlist_left":
+      return `${actor} took ${child} off the waitlist for ${division}, ${season} with ${org}.`;
+    case "place_offered":
+      return `${org} offered ${child} a place in ${division} for ${season}.${
+        n.params.offerUntil ? ` Finish sign-up by ${formatShortDate(n.params.offerUntil)}.` : ""
+      }`;
+    case "place_offer_taken_back":
+      return `${org} took back the place it offered ${child} in ${division} for ${season}.`;
+    case "waitlist_removed":
+      return `${org} removed ${child} from the waitlist for ${division}, ${season}.`;
     case "registration_made":
       return `${actor} registered ${child} for ${season} with ${org}.`;
     case "registration_withdrawn":

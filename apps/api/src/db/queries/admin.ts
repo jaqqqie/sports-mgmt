@@ -643,7 +643,7 @@ type ActivityChange = OrgActivityItem["changes"][number];
 type ActivityValue = NonNullable<ActivityChange["after"]>;
 
 const SEASON_CHANGE_FIELDS = new Set(["name", "sport", "startDate", "endDate", "ageAsOf"]);
-const DIVISION_CHANGE_FIELDS = new Set(["name", "range", "weightLimitLb"]);
+const DIVISION_CHANGE_FIELDS = new Set(["name", "range", "weightLimitLb", "placeLimit"]);
 const isDivisionBasis = (v: unknown): v is "grade" | "age" => v === "grade" || v === "age";
 
 function plainValue(v: unknown): ActivityValue | null {

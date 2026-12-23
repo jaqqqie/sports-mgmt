@@ -32,6 +32,8 @@ export const ChildRegistrationFee = z.object({
   /** null unless a refund exists. amountCents of cardAmountCents ("Refunded $50 of $150"). */
   refunded: z.object({ amountCents: Cents, cardAmountCents: Cents, on: IsoDate }).nullable(),
   can: z.object({ pay: z.boolean() }),
+  /** 050: the last day of the offer this sign-up came from, while unpaid. */
+  payBy: IsoDate.nullable().default(null),
 });
 export type ChildRegistrationFee = z.infer<typeof ChildRegistrationFee>;
 
@@ -102,6 +104,8 @@ export const PaymentRow = z.object({
   paidOn: IsoDate.nullable(),
   /** Refunded rows: the newest refund's org-local date ("Refunded · Jul 20"). */
   refundedOn: IsoDate.nullable(),
+  /** 050: the offer's last day, while unpaid. */
+  payBy: IsoDate.nullable().default(null),
 });
 export type PaymentRow = z.infer<typeof PaymentRow>;
 

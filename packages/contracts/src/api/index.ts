@@ -21,4 +21,5 @@ export * from "./rosters.js";
 export * from "./schedules.js";
 export * from "./seasons.js";
 export * from "./staff.js";
+export * from "./waitlist.js";
 export * from "./waivers.js";

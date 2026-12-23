@@ -18,6 +18,8 @@ import { refreshAfterRosterWrite, unknownConflict } from "@/features/rosters/use
 import { ASSIGN, fullName, playersLabel } from "@/features/rosters/wording";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import { useRoles } from "@/features/staff/useRoles";
+import { OverLimitDialog } from "@/features/waitlist/OverLimitDialog";
+import { useOverLimitPlace } from "@/features/waitlist/useOverLimitPlace";
 import {
   Button,
   Heading,
@@ -194,8 +196,12 @@ function Steps({
     onError: failed,
   });
   const saveDivision = useMutation({
-    mutationFn: (divisionId: string) =>
-      registrationApi.place(orgId, seasonId, r.id, { expectedVersion: r.version, divisionId }),
+    mutationFn: ({ divisionId, overLimit }: { divisionId: string; overLimit: boolean }) =>
+      registrationApi.place(orgId, seasonId, r.id, {
+        expectedVersion: r.version,
+        divisionId,
+        ...(overLimit ? { overLimit } : null),
+      }),
     onMutate: start,
     onSuccess: async (updated) => {
       queryClient.setQueryData(key, updated);
@@ -206,9 +212,27 @@ function Steps({
       await refresh([r.division?.id, updated.division?.id], false);
       if (!updated.can.setTeam) onDone();
     },
-    onError: failed,
+    onError: (error, sent) => {
+      if (!isApiError(error, "division_full") || !open.current) return void failed(error);
+      const name = r.divisions.find((d) => d.id === sent.divisionId)?.name ?? "";
+      // The sheet can be closed while the fresh numbers are read: then there is nobody to ask.
+      void overLimit.refused(sent.divisionId, name).then(() => {
+        if (!open.current) onLateFailure(fullName(r.child));
+      });
+    },
   });
-  const failure = step === "team" ? saveTeam.error : saveDivision.error;
+  const overLimit = useOverLimitPlace({
+    orgId,
+    seasonId,
+    season,
+    save: (divisionId, over) => saveDivision.mutate({ divisionId, overLimit: over }),
+  });
+  const failure =
+    step === "team"
+      ? saveTeam.error
+      : isApiError(saveDivision.error, "division_full")
+        ? null
+        : saveDivision.error;
   const saving = saveTeam.isPending || saveDivision.isPending;
 
   // The person who saves is not told about their own change.
@@ -263,7 +287,7 @@ function Steps({
           label={target ? PLACE.putIn(r.child.firstName, target.name) : PLACE.pickDivision}
           disabled={!target}
           loading={saving}
-          onPress={() => target && saveDivision.mutate(target.id)}
+          onPress={() => target && overLimit.place(target.id, target.name)}
         />
         {r.division ? (
           <Button
@@ -354,6 +378,13 @@ function Steps({
       {r.season.archived ? <Text testID="place-archived">{VIEW.archived}</Text> : null}
       {step === "division" && r.can.place ? divisionStep() : null}
       {step === "team" && r.can.setTeam && r.division ? teamStep(r.division) : null}
+      <OverLimitDialog
+        full={overLimit.full}
+        action="place"
+        over={overLimit.over}
+        onConfirm={overLimit.confirm}
+        onCancel={overLimit.cancel}
+      />
       {(step === "division" ? r.can.place : r.can.setTeam) ? null : (
         <Text testID="place-saved">
           {PLACE.saved(fullName(r.child), r.division?.name ?? null, r.team?.name ?? null)}

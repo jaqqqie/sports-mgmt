@@ -1,6 +1,9 @@
 import {
   DIVISION_BASES,
   isCalendarDate,
+  OFFER_DAYS_DEFAULT,
+  PLACE_LIMIT_MAX,
+  PLACE_LIMIT_MIN,
   SEASON_LIMITS,
   SPORTS,
   TEAM_LIMITS,
@@ -84,6 +87,12 @@ export const Division = z.object({
   registeredCount: z.number().int().min(0).nullable(),
   /** 010: active registrations placed in the division with no team; null without `registrations.read`. */
   noTeamCount: z.number().int().min(0).nullable(),
+  /** 050: "Places"; null = no limit. */
+  placeLimit: z.number().int().nullable().default(null),
+  /** 050: active registrations plus running offers; null without `registrations.read`. */
+  placesHeld: z.number().int().min(0).nullable().default(null),
+  /** 050: how many wait in line; null without `registrations.read`. */
+  waitingCount: z.number().int().min(0).nullable().default(null),
   version: z.number().int().min(1),
   updatedAt: IsoDateTime,
   updatedBy: ChangedBy.nullable(),
@@ -100,6 +109,15 @@ export const Division = z.object({
   }),
 });
 export type Division = z.infer<typeof Division>;
+
+/** 050: the season's waitlist switches. Version 0 = never set. */
+export const WaitlistSetting = z.object({
+  on: z.boolean(),
+  afterClose: z.boolean(),
+  offerDays: z.number().int(),
+  version: z.number().int().min(0),
+});
+export type WaitlistSetting = z.infer<typeof WaitlistSetting>;
 
 export const SeasonDetail = z.object({
   id: Uuid,
@@ -120,6 +138,13 @@ export const SeasonDetail = z.object({
   updatedBy: ChangedBy.nullable(),
   /** 009: null without `registrations.read`. */
   registration: SeasonRegistration.nullable(),
+  /** 050 */
+  waitlist: WaitlistSetting.default({
+    on: true,
+    afterClose: false,
+    offerDays: OFFER_DAYS_DEFAULT,
+    version: 0,
+  }),
   /** FR-008 order: grade by rangeFrom, then age by rangeFrom, then name (case-insensitive), then id. */
   divisions: z.array(Division),
   /** Active teams in the season. */
@@ -226,6 +251,8 @@ const DivisionFields = z.object({
     .min(SEASON_LIMITS.weightMinLb)
     .max(SEASON_LIMITS.weightMaxLb)
     .nullable(),
+  /** 050: left out = no limit on create, unchanged on update. */
+  placeLimit: z.number().int().min(PLACE_LIMIT_MIN).max(PLACE_LIMIT_MAX).nullable().optional(),
 });
 
 /** Range within the basis bounds and from <= to: the domain rules, reported on the field they belong to. */
@@ -254,9 +281,9 @@ export type DivisionCreateRequest = z.infer<typeof DivisionCreateRequest>;
 export const DivisionUpdateRequest = DivisionFields.partial()
   .extend({ expectedVersion: z.number().int().min(1) })
   .superRefine((v, ctx) => {
-    const changed = (["name", "basis", "rangeFrom", "rangeTo", "weightLimitLb"] as const).some(
-      (k) => v[k] !== undefined,
-    );
+    const changed = (
+      ["name", "basis", "rangeFrom", "rangeTo", "weightLimitLb", "placeLimit"] as const
+    ).some((k) => v[k] !== undefined);
     if (!changed) {
       ctx.addIssue({ code: "custom", path: [], message: "at_least_one_field" });
       return;

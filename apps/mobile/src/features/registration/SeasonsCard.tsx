@@ -17,6 +17,7 @@ import { LoadError } from "@/features/common/errors";
 import { ChildFeeLine, ChildFeeStatus } from "@/features/fees/ChildFeeLine";
 import { where } from "@/features/schedules/routes";
 import { NEXT_BOX } from "@/features/schedules/wording";
+import { ChildWaitlist } from "@/features/waitlist/ChildWaitlist";
 import { SIGNED } from "@/features/waivers/wording";
 import { Button, Card, Heading, makeStyles, Placeholder, StatusLabel, Text } from "@/ui";
 import type { useChildRegistrations } from "./useRegistrationQueries";
@@ -41,6 +42,7 @@ type ButtonRef = RefObject<ComponentRef<typeof Button> | null>;
  * team's name (or "Team not assigned yet"), then season and org with a "Registered" label, the division or "Needs a division", the
  * coaches by name, who registered and when, See schedule when there is a team, and Withdraw until the season's start date (the API's
  * `can.withdraw`), then "To withdraw, ask <org>.". Then `after` (the open sign-ups naming this child, 018 FR-007). With neither:
+ * 050: the child's waitlist entries follow the registrations (`openSignUp` finishes an offered one).
  * "Not signed up for a season yet.". Withdraw asks first (focus: the question); Cancel returns focus to the button, and a withdrawal
  * refetches and focuses the card's heading.
  */
@@ -53,6 +55,7 @@ export function SeasonsCard({
   openSchedule,
   openPay,
   openWaivers,
+  openSignUp,
   onFind,
 }: {
   child: ChildDetail;
@@ -74,6 +77,8 @@ export function SeasonsCard({
   openPay: (opener: RefObject<unknown>, registrationId: string) => void;
   /** 049: the signed papers of a sign-up. */
   openWaivers: (opener: RefObject<unknown>, registrationId: string) => void;
+  /** 050: the sign-up page of an offered place. */
+  openSignUp: (opener: RefObject<unknown>, code: string) => void;
   /** 046 A7: with no sign-ups and none offered, "Find a club or league". Absent while the offers are still being read. */
   onFind?: ((opener: RefObject<unknown>) => void) | undefined;
 }) {
@@ -102,6 +107,7 @@ export function SeasonsCard({
   // A 404 (no longer my child) is the query client's to handle: no card.
   if (registrations.isError && isApiError(registrations.error, "not_found")) return null;
   const items = registrations.data?.items ?? [];
+  const waiting = registrations.data?.waitlist ?? [];
   const name = child.firstName;
   return (
     <Card testID="child-seasons-card">
@@ -211,8 +217,18 @@ export function SeasonsCard({
             />
           </View>
         ))}
+        <ChildWaitlist
+          childId={child.id}
+          childName={name}
+          entries={waiting}
+          onFinish={openSignUp}
+          onGone={() => focusNode(headingRef.current)}
+        />
         {after}
-        {registrations.isSuccess && items.length === 0 && afterCount === 0 ? (
+        {registrations.isSuccess &&
+        items.length === 0 &&
+        waiting.length === 0 &&
+        afterCount === 0 ? (
           <>
             <Text tone="muted" testID="child-seasons-none">
               {SEASONS.none}

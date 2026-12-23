@@ -66,6 +66,11 @@ export const SM_CODES = [
   "SM061",
   "SM062",
   "SM063",
+  "SM064",
+  "SM065",
+  "SM066",
+  "SM067",
+  "SM068",
 ] as const;
 export type SmCode = (typeof SM_CODES)[number];
 
@@ -131,6 +136,11 @@ export const API_ERROR_CODES = [
   "own_child",
   "waiver_not_opened",
   "waiver_damaged",
+  "division_full",
+  "waitlist_off",
+  "already_waiting",
+  "division_open",
+  "division_has_waitlist",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -196,6 +206,11 @@ export const HTTP_STATUS_BY_ERROR_CODE: Record<ApiErrorCode, number> = {
   own_child: 403,
   waiver_not_opened: 409,
   waiver_damaged: 409,
+  division_full: 409,
+  waitlist_off: 409,
+  already_waiting: 409,
+  division_open: 409,
+  division_has_waitlist: 409,
   payment_provider_failed: 502,
 };
 
@@ -272,6 +287,11 @@ export const SM_MAPPING: Record<SmCode, SmMapping> = {
   SM061: { name: "own_child", code: "own_child", status: 403 },
   SM062: { name: "waiver_not_opened", code: "waiver_not_opened", status: 409 },
   SM063: { name: "waiver_damaged", code: "waiver_damaged", status: 409 },
+  SM064: { name: "division_full", code: "division_full", status: 409 },
+  SM065: { name: "waitlist_off", code: "waitlist_off", status: 409 },
+  SM066: { name: "already_waiting", code: "already_waiting", status: 409 },
+  SM067: { name: "division_open", code: "division_open", status: 409 },
+  SM068: { name: "division_has_waitlist", code: "division_has_waitlist", status: 409 },
 };
 
 export function isSmCode(value: unknown): value is SmCode {
@@ -295,6 +315,8 @@ export const ApiErrorSchema = z.object({
     staffCount: z.number().int().min(1).optional(),
     /** `division_has_registrations`: how many registrations the division still holds. */
     registrationCount: z.number().int().min(1).optional(),
+    /** `division_has_waitlist`: how many children are in the division's line. */
+    waitlistCount: z.number().int().min(1).optional(),
     /** `team_has_players`: how many players the team still has. */
     playerCount: z.number().int().min(1).optional(),
     /** `team_has_events`, `season_events_outside`, and `untilDate: too_many`: how many events. */

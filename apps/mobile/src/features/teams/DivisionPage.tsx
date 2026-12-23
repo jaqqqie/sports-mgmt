@@ -7,6 +7,7 @@ import { LoadError } from "@/features/common/errors";
 import { NoTeamCard } from "@/features/rosters/NoTeamCard";
 import { useDivisionRoster } from "@/features/rosters/useDivisionRoster";
 import { playersLabel } from "@/features/rosters/wording";
+import { placesLine } from "@/features/waitlist/wording";
 import { Button, Card, EmptyState, Heading, Placeholder, Row, Screen, Text } from "@/ui";
 import { useDivisionNotice } from "./divisionNotice";
 import { RemoveDivision } from "./RemoveDivision";
@@ -95,6 +96,9 @@ export function DivisionPage({
           <Text tone="muted" testID="division-page-season">
             {DIVISION_PAGE.seasonLine(season.name, division.basis, season.ageAsOf)}
           </Text>
+          {placesLine(division) ? (
+            <Text testID="division-page-places">{placesLine(division)}</Text>
+          ) : null}
           {notice ? (
             <Text ref={noticeRef} testID="division-page-notice">
               {notice}
