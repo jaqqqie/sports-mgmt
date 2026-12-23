@@ -13,7 +13,7 @@ pnpm --filter @sm/e2e seed:demo --codes            # the admins' current authent
 pnpm --filter @sm/e2e seed:demo --reset --stop     # reseed and stop the local stack afterwards
 ```
 
-Without `--reset` the seed refuses if the demo accounts already exist. `--reset` runs `supabase db reset`, so it
+Without `--reset` the seed refuses if the demo accounts already exist. `--reset` runs `scripts/db reset`, so it
 erases everything in the local database. The seed starts the local Supabase stack if it is down, builds the API and
 starts it with `STRIPE_MODE=fake` (the fake gateway lives in that API process's memory, so run the app against this
 API; a plain `pnpm --filter @sm/api dev` has no fake Stripe). It takes about 1 to 2 minutes.

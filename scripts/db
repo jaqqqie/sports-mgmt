@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# The local database, one user at a time. Use this instead of `supabase db reset` and `supabase test db`: it waits for
+# whoever is using the database (often the Stop hook's pgTAP), so neither breaks the other.
+#
+#   scripts/db reset              re-applies migrations and seed; wipes local data
+#   scripts/db test [FILE...]     pgTAP, all or the files named; the database must be clean
+#   scripts/db test --fresh ...   the same, after a reset
+#
+# May wait up to 10 min (DB_LOCK_WAIT, seconds). Refuses while a full verify or an API integration run is going.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+# shellcheck source=scripts/lib/db-lock.sh
+source scripts/lib/db-lock.sh
+
+die() { echo "db: $*" >&2; exit 1; }
+quiet() {   # one line when it works, the end of the output when it doesn't
+  local name=$1 out
+  shift
+  if out=$("$@" 2>&1); then echo "db: ok    $name" >&2
+  else printf '%s\n' "$out" | tail -n "${VERIFY_TAIL:-60}" >&2; die "FAIL  $name"; fi
+}
+
+cmd=${1:-}
+[[ "$cmd" == reset || "$cmd" == test ]] || { sed -n '2,9s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+shift
+fresh=0
+if [[ "$cmd" == test && "${1:-}" == --fresh ]]; then fresh=1; shift; fi
+
+trap db_unlock EXIT
+db_lock
+full_running && die "a full verify (process $(cat "$FULL_LOCK")) owns the database; wait for it to finish"
+integration_running && die "an API integration run (process $(cat "$INTEG_LOCK")) is using the database; wait for it to finish"
+
+if [[ "$cmd" == reset || $fresh == 1 ]]; then quiet "database reset" pnpm exec supabase db reset; fi
+if [[ "$cmd" == test ]]; then quiet "database tests (pgTAP)" pnpm exec supabase test db "$@"; fi

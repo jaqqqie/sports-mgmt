@@ -25,6 +25,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 shopt -s nullglob
+# shellcheck source=scripts/lib/db-lock.sh
+source scripts/lib/db-lock.sh   # the database lock, full_running, integration_running
 
 die() { echo "verify: $*" >&2; exit 1; }
 have_deps() {
@@ -39,16 +41,14 @@ node_matches() {
   [[ "$have" == "$want" ]] || die "Node $have is running but .nvmrc wants $want: run 'nvm use' (or restart Claude Code from a shell that has), then retry"
 }
 docker_up() { docker info >/dev/null 2>&1; }
-# A full run resets the DB; a --quick started meanwhile (the Stop hook) must not run pgTAP against it.
-FULL_LOCK=node_modules/.cache/verify-full.pid
-full_running() { [[ -f $FULL_LOCK ]] && kill -0 "$(cat "$FULL_LOCK")" 2>/dev/null; }
 db_up() { pnpm exec supabase status >/dev/null 2>&1; }
 # A `supabase db reset` started by hand in this checkout (outside a full run's lock): pgTAP against a DB being
 # reset fails every file with "Failed to acquire connection" (008b retro). Matches only processes whose working
 # directory is this checkout, so another project's reset doesn't count.
+# Anchored: a shell or agent whose command text only mentions a reset isn't one (050).
 reset_running() {
   local pid
-  for pid in $(pgrep -f '[s]upabase db reset' 2>/dev/null); do
+  for pid in $(pgrep -f '^([^ ]*node )?[^ ]*/supabase db reset' 2>/dev/null); do
     [[ "$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" == "$ROOT"* ]] && return 0
   done
   return 1
@@ -64,27 +64,18 @@ load_note() {
   done
   echo "verify: $1: load averages $(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | xargs); verify runs of other checkouts: $others" >&2
 }
-# Written by apps/api/test/integration/global-lock.ts while an API integration run is using the DB (005 retro).
-INTEG_LOCK=node_modules/.cache/verify-integration.pid
-integration_running() { [[ -f $INTEG_LOCK ]] && kill -0 "$(cat "$INTEG_LOCK")" 2>/dev/null; }
-# Leagues left in the local DB (seed.sql creates none; pgTAP rolls its own back): integration, e2e or local dev
+# Leagues and accounts left in the local DB (seed.sql creates none; pgTAP rolls its own back): integration, e2e or local dev
 # data. pgTAP's world seed then fails and reports ~1,000 false failures (004 and 005 retros). Prints the count.
-db_leftover_leagues() {
-  local url
-  url=$(pnpm exec supabase status -o json 2>/dev/null | jq -r '.DB_URL // empty') || return 1
-  [[ -n $url ]] || return 1
-  psql "$url" -tAXc "select count(*) from app.league" 2>/dev/null
-}
-# The local DB's newest applied migration version, when it is behind the branch's newest migration file; empty
-# otherwise. A DB left at an older branch's migrations fails pgTAP on missing functions, which reads like a code
+# Accounts count too: some integration files leave one and no league (050).
+db_leftovers() { db_value "select (select count(*) from app.league) + (select count(*) from auth.users)" || true; }
+# The local DB's newest applied migration version, when it isn't the branch's newest migration file; empty
+# otherwise. A DB left at another branch's migrations (older or newer) fails pgTAP on missing functions, which reads like a code
 # bug (006: the DB sat at migration 29 while the branch had 49, and lanes chased "missing add_team").
-db_behind() {
-  local url applied newest
-  url=$(pnpm exec supabase status -o json 2>/dev/null | jq -r '.DB_URL // empty') || return 0
-  [[ -n $url ]] || return 0
-  applied=$(psql "$url" -tAXc "select coalesce(max(version), '0') from supabase_migrations.schema_migrations" 2>/dev/null) || return 0
+db_mismatch() {
+  local applied newest
+  applied=$(db_value "select coalesce(max(version), '0') from supabase_migrations.schema_migrations") || return 0
   newest=$(basename "$(ls supabase/migrations/*.sql | tail -1)" | cut -d_ -f1)
-  [[ -n $applied && "$applied" < "$newest" ]] && echo "$applied (branch newest $newest)"
+  [[ -n $applied && "$applied" != "$newest" ]] && echo "$applied (branch newest $newest)"
   return 0
 }
 # Kong bind-mounts supabase/templates/magic_link.html once per email that uses it (magic_link.html for returning
@@ -176,7 +167,7 @@ static_checks() {
 # The schema lint reads the catalog, not data, so it runs even when pgTAP is skipped for leftover data or a running integration
 # test. In 009 every --quick skipped pgTAP for leftover data, so 5 lint warnings in new functions surfaced only in the full run (009 retro).
 quick_db_lint() {
-  if docker_up && db_up && [[ -z "$(db_behind)" ]]; then
+  if docker_up && db_up && [[ -z "$(db_mismatch)" ]]; then
     qstep "database lint" pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
   fi
 }
@@ -190,6 +181,30 @@ no_stage4_markers() {
 $hits"
 }
 
+# Lint and pgTAP for --quick. Someone can still reset or fill the DB meanwhile without scripts/db: a failure then says
+# nothing about the code, so it is reported as skipped. A failure on an undisturbed DB stays a failure.
+quick_db_checks() {
+  local before log rc
+  before=$(db_epoch)
+  log=$(mktemp -t verify-db.XXXXXX)
+  set +e
+  # Lint is schema-scoped, so pgTAP's helper schemas don't affect it; catching it here saves a full run (004 retro).
+  ( set -e
+    qstep "database lint" pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
+    qstep "database tests (pgTAP)" pnpm exec supabase test db ) 2>"$log"
+  rc=$?
+  set -e
+  if [[ $rc -ne 0 ]] && { [[ "$(db_epoch)" != "$before" ]] || reset_running || integration_running \
+      || [[ "$(db_leftovers)" =~ ^[1-9] ]]; }; then
+    echo "verify --quick: the local DB was reset or written to while its tests ran — result thrown away, pgTAP skipped. Use scripts/db." >&2
+    rc=0
+  else
+    cat "$log" >&2
+  fi
+  rm -f "$log"
+  return $rc
+}
+
 quick() {
   have_deps
   node_matches
@@ -198,6 +213,8 @@ quick() {
   local pgtap=(supabase/tests/database/*.sql)
   if [[ ${#pgtap[@]} -eq 0 ]]; then
     echo "verify --quick: no pgTAP files yet — pgTAP skipped." >&2
+  elif trap db_unlock EXIT; ! db_try_lock; then
+    echo "verify --quick: process $(cat "$DB_LOCK" 2>/dev/null) is using the local DB (scripts/db or another verify) — pgTAP skipped." >&2
   elif full_running; then
     echo "verify --quick: a full verify is running (it resets the DB) — pgTAP skipped; the full run covers it." >&2
   elif reset_running; then
@@ -205,15 +222,13 @@ quick() {
   elif integration_running; then
     echo "verify --quick: an API integration run is using the local DB — pgTAP skipped (it would read that run's data)." >&2
     quick_db_lint
-  elif docker_up && db_up && [[ -n "$(db_behind)" ]]; then
-    echo "verify --quick: the local DB is behind this branch's migrations (applied $(db_behind)) — pgTAP skipped. Run \`pnpm exec supabase db reset\` (wipes local data) or the full verify." >&2
-  elif docker_up && db_up && [[ "$(db_leftover_leagues)" =~ ^[1-9] ]]; then
-    echo "verify --quick: the local DB holds leftover data ($(db_leftover_leagues) leagues) — pgTAP skipped; it only runs on a clean DB. Run \`pnpm exec supabase db reset\` (wipes local data) or the full verify." >&2
+  elif docker_up && db_up && [[ -n "$(db_mismatch)" ]]; then
+    echo "verify --quick: the local DB doesn't match this branch's migrations (applied $(db_mismatch)) — pgTAP skipped. Run \`scripts/db reset\` (wipes local data) or the full verify." >&2
+  elif docker_up && db_up && [[ "$(db_leftovers)" =~ ^[1-9] ]]; then
+    echo "verify --quick: the local DB holds leftover data ($(db_leftovers) leagues and accounts) — pgTAP skipped; it only runs on a clean DB. Run \`scripts/db reset\` (wipes local data) or the full verify." >&2
     quick_db_lint
   elif docker_up && db_up; then
-    # Lint is schema-scoped, so pgTAP's helper schemas don't affect it; catching it here saves a full run (004 retro).
-    qstep "database lint" pnpm exec supabase db lint --schema app,authz,audit --fail-on warning
-    qstep "database tests (pgTAP)" pnpm exec supabase test db
+    quick_db_checks
   else
     echo "verify --quick: local Supabase not running — pgTAP skipped (needs Docker). Full verify runs it." >&2
   fi
@@ -337,7 +352,7 @@ full() {
   unset VERIFY_DRY_E2E   # only --e2e-plan makes a run dry; one left in the caller's shell must not skip real steps
   have_deps
   node_matches
-  mkdir -p "$(dirname "$FULL_LOCK")"; echo $$ > "$FULL_LOCK"; trap 'rm -f "$FULL_LOCK"; load_note end' EXIT
+  mkdir -p "$(dirname "$FULL_LOCK")"; echo $$ > "$FULL_LOCK"; trap 'rm -f "$FULL_LOCK"; db_unlock; load_note end' EXIT
   load_note start
   no_stage4_markers
   docker_up || die "Docker daemon not running — start Docker Desktop (open -a Docker). Full verify needs the local Supabase stack."
@@ -349,6 +364,7 @@ full() {
   qstep "release bundle" turbo @sm/mobile#check:release-bundle   # no e2e shortcut or soft authenticator in a release bundle (FR-001)
   # stdout carries keys and the DB password when not a TTY (spike S1): never let it reach logs.
   step stack
+  db_lock   # a --quick or scripts/db that started first finishes; later ones see the full run's lock
   templates_fresh
   db_up || "${SB_START[@]}" >/dev/null
   step db-reset
@@ -361,6 +377,7 @@ full() {
   qstep "database advisors" pnpm exec supabase db advisors --type security --fail-on warn
   step pgtap
   qstep "database tests (pgTAP)" pnpm exec supabase test db
+  db_unlock   # the integration run checks this lock itself; the full run's own lock keeps others away
   choose
   step integration
   integ_run
@@ -385,7 +402,8 @@ flows() {
   node_matches
   docker_up || die "Docker daemon not running — start Docker Desktop (open -a Docker). --flows needs the local Supabase stack."
   full_running && die "a full verify is running (it owns the DB and simulators); wait for it to finish"
-  mkdir -p "$(dirname "$FULL_LOCK")"; echo $$ > "$FULL_LOCK"; trap 'rm -f "$FULL_LOCK"' EXIT
+  mkdir -p "$(dirname "$FULL_LOCK")"; echo $$ > "$FULL_LOCK"; trap 'rm -f "$FULL_LOCK"; db_unlock' EXIT
+  db_lock; db_unlock   # let whoever is using the DB finish
   templates_fresh
   db_up || "${SB_START[@]}" >/dev/null
   pnpm --filter @sm/api build >/dev/null   # the runner starts apps/api/dist (turbo's e2e:ios dependsOn does this in full)
