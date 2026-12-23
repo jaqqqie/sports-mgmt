@@ -128,6 +128,8 @@ export const ActivityItem = z.object({
       /** 010: the API sends both; null on 009 actions. */
       teamName: z.string().nullable(),
       fromTeamName: z.string().nullable(),
+      /** 048: when an emergency page was opened; null on every other action. */
+      openedAt: IsoDateTime.nullable().optional(),
     })
     .nullable()
     .optional(),

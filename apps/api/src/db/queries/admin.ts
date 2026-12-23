@@ -545,6 +545,7 @@ function registrationParts(r: ActivityRow): OrgActivityItem["registration"] {
     fromDivisionName: r.action === "registration.moved" ? asText(r.before?.divisionName) : null,
     closeDate: r.action.startsWith("registration_window.") ? date : null,
     ...teamNamesOf(r.action, r.before, r.after),
+    openedAt: asText(r.after?.openedAt),
   };
 }
 

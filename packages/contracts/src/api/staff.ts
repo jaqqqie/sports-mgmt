@@ -39,6 +39,8 @@ export const PERMISSION_KEYS = [
   "league_listing.manage",
   "registration_details.read",
   "guardian_restrictions.manage",
+  // 048
+  "own_team_emergency.read",
 ] as const;
 /** Same members and order as `app.permission_key`; pinned by test. */
 export const PermissionKey = z.enum(PERMISSION_KEYS);

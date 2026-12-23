@@ -34,6 +34,7 @@ export function LockGate({ children }: { children: ReactNode }) {
   const session = useSession();
   const [state, dispatch] = useReducer(lockReducer, initialLockState);
   const [ready, setReady] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [appState, setAppState] = useState(AppState.currentState as AppStateStatus);
   const statusRef = useRef(session.status);
   statusRef.current = session.status;
@@ -93,10 +94,16 @@ export function LockGate({ children }: { children: ReactNode }) {
   );
 
   const signInWithEmailInstead = useCallback(async () => {
-    dispatch({ type: "USE_EMAIL" });
-    await signOut("local", unregisterThisPhone);
-    queryClient.clear();
-    router.replace("/(auth)/sign-in");
+    // The lock stays up until the sign-out is over: without signal that takes a while, and the app is still behind it.
+    setLeaving(true);
+    try {
+      await signOut("local", unregisterThisPhone);
+      queryClient.clear();
+      router.replace("/(auth)/sign-in");
+      dispatch({ type: "USE_EMAIL" });
+    } finally {
+      setLeaving(false);
+    }
   }, [queryClient, router]);
 
   if (!ready) return null;
@@ -119,7 +126,8 @@ export function LockGate({ children }: { children: ReactNode }) {
           <LockScreen
             status={state.status}
             onEvent={dispatch}
-            onUseEmail={() => void signInWithEmailInstead()}
+            leaving={leaving}
+            onUseEmail={() => void signInWithEmailInstead().catch(() => {})}
           />
         ) : null}
         {covered ? <PrivacyCover /> : null}

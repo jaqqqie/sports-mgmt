@@ -258,6 +258,9 @@ describe("[nav] return focus and refresh", () => {
     api.setOffline(true);
     const r = await renderApp(<MyTeams />, { api });
     expect(r.queryByTestId("banner")).not.toBeNull();
+    // 048: the saved emergency details need no signal, so the way in stays.
+    await press(r, "my-teams-emergency");
+    expect(r.router.lastHref()).toBe("/emergency");
   });
 });
 

@@ -34,21 +34,25 @@ league's page.
 | Dana Whitfield | dana.whitfield@example.com | Org admin | Admin tab: season, Payments, registrations, staff, schedule |
 | Marcus Reyes | marcus.reyes@example.com | Org admin (co-admin) | Same as Dana |
 | Carla Mendez | carla.mendez@example.com | League admin | The league's page, and who can find the league |
-| Ray Dawson | ray.dawson@example.com | Head coach, 3rd–4th Chargers | Roster (Leo, Ella), schedule, team chat |
+| Ray Dawson | ray.dawson@example.com | Head coach, 3rd–4th Chargers | Roster and emergency details (Leo, Ella, Lucia, Tomas), schedule, team chat |
 | Kendra Price | kendra.price@example.com | Assistant coach, 3rd–4th Chargers | Same team as Ray |
 | Luis Ortega | luis.ortega@example.com | Head coach, 5th Chargers | Roster (Sofia), schedule, chat |
 | Priya Ortega | priya.ortega@example.com | Parent | Leo (3rd–4th, **Paid** by card), Sofia (5th, **Unpaid**) |
 | Sam Ortega | sam.ortega@example.com | Parent, second guardian | Same two children as Priya |
 | Rob Brooks | rob.brooks@example.com | Parent | Ella (3rd–4th Chargers, **Paid** by cheque, note "Cheque 1042") |
 | Tanya Brooks | tanya.brooks@example.com | Parent, second guardian | Ella |
-| Carlos Garza | carlos.garza@example.com | Parent | Mateo (3rd–4th Blue, **Refunded**), Nico (K–2nd, **Unpaid**) |
-| Rosa Castillo | rosa.castillo@example.com | Parent | Mia (registered, no team yet, **Paid** by cash), Diego (not registered yet) |
+| Carlos Garza | carlos.garza@example.com | Parent | Mateo (3rd–4th Blue, **Refunded**), Nico (K–2nd, **Unpaid**), Lucia (3rd–4th Chargers, **Paid** by cash) |
+| Rosa Castillo | rosa.castillo@example.com | Parent | Mia (registered, no team yet, **Paid** by cash), Tomas (3rd–4th Chargers, **Paid** by cash), Diego (not registered yet) |
 
 **Sign-up questions and details (047):** the season also asks for a second contact, school, doctor and gear sizes. Leo has a
 full set of answers with a health note; Ella has the required ones and "nothing to tell". Ella's address is hidden from Tanya
-under a court order, so sign in as Tanya to see that. The other children signed up under the earlier wording and share nothing.
+under a court order, so sign in as Tanya to see that. Lucia has an address and one contact and no health note. The other children signed up under the earlier wording and share
+nothing.
 
-Admin Payments page: 3 paid, 2 unpaid, 1 refunded.
+**Emergency details (048):** Ray's and Kendra's team shows all four cases: Leo has a health note, Ella "nothing to tell",
+Lucia's note is not given, and Tomas's family signed up under the earlier wording and has shared nothing.
+
+Admin Payments page: 5 paid, 2 unpaid, 1 refunded.
 
 To try an invite yourself, invite one of these emails (or a new one) from the app, then sign in as that address to accept. Accepting gives access at once; there is no confirm step, and an invite can only be for an email address (025).
 

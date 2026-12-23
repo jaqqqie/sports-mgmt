@@ -1,6 +1,7 @@
 /** Supabase Auth stand-in (`FakeAuth` in ../_helpers.d.ts) with the slice of `supabase.auth` the app calls. */
 import { AuthApiError, AuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import type { FakeAuth } from "../_helpers";
+import { onCleanup } from "./cleanup";
 import { harness } from "./harness";
 
 type Listener = (event: string, session: Session | null) => void;
@@ -48,8 +49,34 @@ export function createFakeAuth(): FakeAuthImpl {
     for (const l of [...listeners]) l(event, s);
   };
 
+  const noConnection = () => ({
+    data: { session: null, user: null },
+    error: new AuthRetryableFetchError("Network request failed", 0),
+  });
+  const ended = () => ({
+    data: { session: null, user: null },
+    error: new AuthApiError("Invalid Refresh Token", 400, "refresh_token_not_found"),
+  });
+  const later = <T>(value: T): Promise<T> =>
+    new Promise((resolve) => {
+      if (impl.renewalDelayMs === 0) return resolve(value);
+      const timer = setTimeout(() => resolve(value), impl.renewalDelayMs);
+      onCleanup(() => clearTimeout(timer));
+    });
+
   const impl: FakeAuthImpl = {
     signedIn: true,
+    renewal: "ok",
+    renewalDelayMs: 25_000,
+    reconnect() {
+      impl.renewal = "ok";
+      emit("TOKEN_REFRESHED", session());
+    },
+    endSession() {
+      impl.signedIn = false;
+      impl.renewal = "ended";
+      emit("SIGNED_OUT", null);
+    },
     adultId: "00000000-0000-4000-8000-0000000000a1",
     otpRequests,
     verifications,
@@ -118,14 +145,21 @@ export function createFakeAuth(): FakeAuthImpl {
         return { error: null };
       },
       async getSession() {
+        if (impl.renewal === "no_connection") return later(noConnection());
+        if (impl.renewal === "ended") return ended();
         return { data: { session: impl.signedIn ? session() : null }, error: null };
       },
       async refreshSession() {
+        if (impl.renewal === "no_connection") return later(noConnection());
+        if (impl.renewal === "ended") return ended();
         const s = impl.signedIn ? session() : null;
         return { data: { session: s, user: s?.user ?? null }, error: null };
       },
       onAuthStateChange(listener: Listener) {
         listeners.add(listener);
+        // auth-js tells a new listener where it stands; with no connection that is "no session", once it has given up.
+        if (impl.renewal === "no_connection")
+          void later(null).then(() => listeners.has(listener) && listener("INITIAL_SESSION", null));
         return { data: { subscription: { unsubscribe: () => listeners.delete(listener) } } };
       },
       async setSession(tokens: { access_token: string; refresh_token: string }) {

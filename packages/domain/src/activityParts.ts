@@ -72,3 +72,17 @@ export function methodPhrase(method: string | null | undefined): string {
 export function str(v: OrgActivityChangeValue | undefined): string | null {
   return typeof v === "string" && v !== "" ? v : null;
 }
+
+/** Later than this after it happened, a line says when: the time shown beside it is when the server heard. */
+const SENT_LATER_MS = 5 * 60_000;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** 048: " on Sep 1 at 6:05 PM" (the phone's time zone) for an opening sent after it happened, else "". */
+export function openedLater(openedAt: string | null | undefined, at: string | undefined): string {
+  if (!openedAt || !at || !(Date.parse(at) - Date.parse(openedAt) > SENT_LATER_MS)) return "";
+  const d = new Date(openedAt);
+  const hours = d.getHours();
+  const minutes = String(d.getMinutes()).padStart(2, "0");
+  const clock = `${hours % 12 === 0 ? 12 : hours % 12}:${minutes} ${hours < 12 ? "AM" : "PM"}`;
+  return ` on ${MONTHS[d.getMonth()]} ${d.getDate()} at ${clock}`;
+}

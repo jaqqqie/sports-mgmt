@@ -1,6 +1,7 @@
 import { randomUUID } from "expo-crypto";
 import { File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
+import { EMERGENCY_FILE, removeSafely } from "@/emergency/files";
 
 /**
  * SecureStore access for the whole app (plan "Sign-in, session": `WHEN_UNLOCKED_THIS_DEVICE_ONLY`,
@@ -24,6 +25,8 @@ export const SECURE_KEYS = {
   pushAdminConsentAdult: "pushAdminConsentAdult",
   /** Auth user id of the adult whose latest staff-notices consent on this phone is yes (local mirror, like `pushAdminConsentAdult`). */
   pushStaffConsentAdult: "pushStaffConsentAdult",
+  /** 048: the AES key of the saved emergency details (base64). */
+  emergencyKey: "emergencyKey",
 } as const;
 
 /**
@@ -180,6 +183,7 @@ export function ensureFreshInstall(): Promise<{ firstLaunch: boolean }> {
       for (const name of Object.values(ADULT_KEYS)) await deleteAdultSecure(name, adultId);
     }
     for (const key of Object.values(SECURE_KEYS)) await deleteSecure(key);
+    removeSafely(EMERGENCY_FILE);
     await setSecure(SECURE_KEYS.installationId, randomUUID());
     await marker.write("1");
     return { firstLaunch: true };

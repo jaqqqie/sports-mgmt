@@ -45,6 +45,11 @@ export const PRIVATE_DETAILS_RULES: RateRule[] = [
   { limit: 60, windowMs: MINUTE_MS },
   { limit: 500, windowMs: DAY_MS },
 ];
+/** 048: a coach's phone downloading its health notes (at launch, on return, at most once a minute) and reporting openings. */
+export const EMERGENCY_RULES: RateRule[] = [
+  { limit: 20, windowMs: MINUTE_MS },
+  { limit: 300, windowMs: DAY_MS },
+];
 export const INVITE_CREATE_RULES: RateRule[] = [{ limit: 20, windowMs: DAY_MS }];
 
 /**

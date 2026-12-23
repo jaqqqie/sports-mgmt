@@ -14,7 +14,12 @@ export const ALWAYS_THIS_DEVICE_ONLY = 4;
 export async function getItemAsync(key: string): Promise<string | null> {
   return device().secureStore.get(key);
 }
-export async function setItemAsync(key: string, value: string): Promise<void> {
+export async function setItemAsync(
+  key: string,
+  value: string,
+  options: { keychainAccessible?: number } = {},
+): Promise<void> {
+  device().secureAccess.set(key, options.keychainAccessible);
   device().secureStore.set(key, value);
 }
 export async function deleteItemAsync(key: string): Promise<void> {

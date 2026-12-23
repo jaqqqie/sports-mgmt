@@ -4,8 +4,9 @@
  * Import: `import { LockGate } from "@/lock/LockGate"` (named export, `children` prop).
  * The enabled flag is read from secure storage key `biometricEnabled` ("true").
  */
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { userEvent } from "@testing-library/react-native";
+import { getAuth } from "@/auth/supabase";
 import { LockGate } from "@/lock/LockGate";
 import { Text } from "@/ui";
 import type { FakeDevice } from "../_helpers";
@@ -142,6 +143,27 @@ describe("[FR-004] [US1-4] failures and fallback", () => {
     expect(r.auth.signOuts).toEqual(["local"]);
     expect(r.queryClient.getQueryCache().getAll().length).toBe(0);
     expect(r.router.lastHref()).toMatch(/sign-in/);
+  });
+
+  it("048: the lock stays up while that sign-out waits for the network", async () => {
+    const { r } = await mount({ queue: [{ success: false, error: "lockout" }] });
+    let finish!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const auth = getAuth();
+    const through = auth.signOut.bind(auth);
+    jest.spyOn(auth, "signOut").mockImplementationOnce(async (options) => {
+      await waiting;
+      return through(options);
+    });
+    await userEvent.setup().press(r.byTestId("lock-use-email"));
+    await r.settle();
+    expect(r.queryByTestId("lock-screen")).not.toBeNull();
+    finish();
+    await r.settle();
+    expect(r.queryByTestId("lock-screen")).toBeNull();
+    expect(r.auth.signOuts).toEqual(["local"]);
   });
 });
 

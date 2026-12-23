@@ -8,7 +8,10 @@ import { announce } from "@/a11y/announce";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
+import { useSession } from "@/auth/session";
+import { refreshEmergency } from "@/emergency/refresh";
 import { ActionError, isNotFound, LoadError } from "@/features/common/errors";
+import { EMERGENCY } from "@/features/emergency/wording";
 import { useOpenAtSection } from "@/features/manage/section";
 import { CoachRosterCard } from "@/features/rosters/CoachRosterCard";
 import { ScheduleCard } from "@/features/schedules/ScheduleCard";
@@ -49,6 +52,8 @@ export function CoachTeamPage({
   const queryClient = useQueryClient();
   const cache = useCoachCache();
   const team = useMyTeam(teamId);
+  const session = useSession();
+  const adultId = session.status === "signedIn" ? session.session.user.id : null;
   const detail = team.data;
   const headingRef = useRef<ComponentRef<typeof Heading>>(null);
   const leaving = useRef(false);
@@ -112,6 +117,8 @@ export function CoachTeamPage({
       const name = detail?.team.name ?? "";
       leaving.current = true; // dropping the team from the cache must not read as "removed"
       cache.steppedDown(teamId, teams);
+      // 048: the team's players leave the saved emergency details now, not at the next 15-minute refresh.
+      if (adultId) void refreshEmergency(adultId, { force: true }).catch(() => {});
       leave(COACH_TEAM.steppedDown(name));
     },
     onError: (error) => {
@@ -141,6 +148,15 @@ export function CoachTeamPage({
         <LoadError error={team.error} onRetry={() => void team.refetch()} />
       ) : null}
       {team.isPending ? <Placeholder /> : null}
+      {/* Also when the team can't be loaded: the saved emergency details work without signal. */}
+      {detail || (team.isError && !isNotFound(team.error)) ? (
+        <Button
+          label={EMERGENCY.title}
+          variant="secondary"
+          testID="coach-team-emergency"
+          onPress={() => router.push({ pathname: "/emergency", params: { teamId } })}
+        />
+      ) : null}
       {detail ? (
         <>
           <Heading ref={headingRef} testID="coach-team-heading">

@@ -2,6 +2,7 @@ import type { MyTeamsResponse } from "@sm/contracts";
 import { type ComponentRef, type Ref, type RefObject, useRef } from "react";
 import { View } from "react-native";
 import { LoadError } from "@/features/common/errors";
+import { EMERGENCY } from "@/features/emergency/wording";
 import { type Go, to } from "@/features/manage/nav";
 import { QUICK, spoken } from "@/features/manage/wording";
 import {
@@ -146,7 +147,17 @@ export function MyTeamsSection({
         {MY_TEAMS.title}
       </Heading>
       {teams.isError ? (
-        <LoadError error={teams.error} onRetry={() => void teams.refetch()} />
+        <>
+          <LoadError error={teams.error} onRetry={() => void teams.refetch()} />
+          {/* 048: the saved emergency details work without signal, when this list can't load. */}
+          <Button
+            ref={refFor("emergency") as RefObject<ComponentRef<typeof Button>>}
+            variant="secondary"
+            label={EMERGENCY.title}
+            testID="my-teams-emergency"
+            onPress={() => go(refFor("emergency"), to.emergency())}
+          />
+        </>
       ) : null}
       {empty ? (
         <EmptyState

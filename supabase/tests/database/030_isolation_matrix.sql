@@ -9,7 +9,7 @@ select plan((select count(*)::int from tests.matrix) + 36);
 select tests.seed_world_or_diag();
 
 -- ---------------------------------------------------------------------------------------------------------
--- 1. The matrix: 24 personas x 59 relations x 4 operations (5664 cells)
+-- 1. The matrix: every persona x relation x 4 operations
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.matrix_check(m.persona, m.tbl, m.op, m.expect), m.expect,
           format('[SC-004] %s %s %s', m.persona, m.tbl, m.op))
@@ -82,8 +82,8 @@ select is(tests.q($$select count(*) from app.child where first_name = 'Hacked'$$
 -- ---------------------------------------------------------------------------------------------------------
 -- 4. Feature 002: who the database thinks you are, as an admin (data-model 002 §5.1, §6.1)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.q($$select count(*) from tests.matrix$$), '5664',
-  '[SC-004] the matrix holds 24 personas x 59 relations x 4 operations = 5664 cells (a new table or persona changes this on purpose)');
+select is(tests.q($$select count(*) = count(distinct persona) * (select count(*) from tests.matrix_tables()) * 4 from tests.matrix$$), 'true',
+  '[SC-004] the matrix holds every persona x relation x operation cell');
 select is(tests.q_as('hal', $$select authz.current_session_id() = tests.session_id('hal')$$), 'true',
   '[FR-007] authz.current_session_id() is the session_id claim of a live session');
 select is(tests.q_as('alice_revoked', $$select authz.current_session_id()$$), '<null>', '[FR-017] ... and null once the session row is gone');

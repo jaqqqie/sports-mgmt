@@ -3,6 +3,8 @@
  * does not depend on the API contracts. Date-of-birth values are never rendered, even if
  * an item carries them; contact fields are never rendered.
  */
+import { openedLater } from "./activityParts.js";
+
 export type ActivityActorInput =
   | { kind: "adult"; name: string; isMe: boolean }
   | { kind: "system" }
@@ -30,9 +32,13 @@ export type ActivityItemInput = {
         /** 010: from the audit payload's team names. */
         teamName?: string | null | undefined;
         fromTeamName?: string | null | undefined;
+        /** 048: when an emergency page was opened. */
+        openedAt?: string | null | undefined;
       }
     | null
     | undefined;
+  /** When the server recorded the entry. */
+  at?: string | undefined;
 };
 
 export type ActivityContext = {
@@ -135,6 +141,10 @@ function registrationLine(
       return `${who} moved ${child} from ${r?.fromTeamName ?? "a team"} to ${r?.teamName ?? "a team"} for ${season}`;
     case "registration.team_taken_off":
       return `${who} took ${child} off ${r?.teamName ?? "a team"} for ${season}`;
+    case "registration.emergency_sent":
+      return `${who} downloaded ${possessive(child)} emergency details for ${season}`;
+    case "registration.emergency_opened":
+      return `${who} opened ${possessive(child)} emergency details for ${season}${openedLater(r?.openedAt, item.at)}`;
     case "registration.private_opened":
       return `${who} opened ${possessive(child)} private details for ${season}`;
     case "registration.address_hidden":
@@ -200,6 +210,8 @@ export function activityLines(item: ActivityItemInput, ctx: ActivityContext = {}
     case "registration.private_opened":
     case "registration.address_hidden":
     case "registration.address_shown":
+    case "registration.emergency_sent":
+    case "registration.emergency_opened":
       return [registrationLine(item, who, child, subject)];
     default:
       return [`${who} made a change`];

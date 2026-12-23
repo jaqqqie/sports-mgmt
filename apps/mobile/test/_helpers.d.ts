@@ -29,6 +29,7 @@ import type { ReactElement } from "react";
 import type { TestInstance } from "test-renderer";
 import type { AdminWorld } from "./fake-api/admin";
 import type { ClubsWorld } from "./fake-api/clubs";
+import type { EmergencyWorld } from "./fake-api/emergency";
 import type { FamilyWorld } from "./fake-api/family-events";
 
 /** One look, light only (027). */
@@ -86,6 +87,8 @@ export interface FakeWorld {
   family?: FamilyWorld;
   /** 046: public clubs and leagues, and the admin's listing settings (`fake-api/clubs.ts`). Absent: every read 404s. */
   clubs?: ClubsWorld;
+  /** 048: the coach's emergency details and the openings received (`fake-api/emergency.ts`). Absent: no team. */
+  emergency?: EmergencyWorld;
 }
 
 export interface FakeApi {
@@ -108,6 +111,17 @@ export interface FakeAuth {
   signedIn: boolean;
   /** The signed-in adult's id (the session's user id). Starts as Alice's; change it to sign in as another adult. */
   adultId: string;
+  /**
+   * 048: how renewing the sign-in goes. "ok" (default). "no_connection": the stored sign-in has expired and cannot be
+   * renewed; like auth-js, `getSession` answers after `renewalDelayMs` with no session and a retryable error, and keeps what is
+   * stored. "ended": the session is over.
+   */
+  renewal: "ok" | "no_connection" | "ended";
+  renewalDelayMs: number;
+  /** 048: the connection came back and the stored sign-in was renewed (TOKEN_REFRESHED). */
+  reconnect(): void;
+  /** 048: the server ended the session while the app ran (SIGNED_OUT without the app asking). */
+  endSession(): void;
   /** `signInWithOtp` calls (the email address). */
   readonly otpRequests: ReadonlyArray<{ email: string }>;
   /** `verifyOtp({ email, token, type: "email" })` calls. */

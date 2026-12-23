@@ -26,7 +26,7 @@ select tables_are('app',
         'league','organization','membership','admin_invite','admin_invite_contact',
         'season','division','team',
         'permission','role','role_permission','team_assignment',
-        'league_invite','league_invite_contact','league_membership',
+        'league_invite','league_invite_contact','league_membership','emergency_copy','emergency_opening',
         'registration_window','season_registration','team_spot','team_event','role_position_permission',
         'chat_room','chat_post','chat_post_history','chat_mention','chat_reaction','chat_room_state','chat_report','chat_viewer',
         'season_fee','org_stripe_account','card_payment','fee_mark','stripe_event',
@@ -65,7 +65,7 @@ select enum_has_labels('app', 'consent_channel', array['push'], '[Principle VII]
 select enum_has_labels('app', 'consent_purpose', array['guardian_notices','admin_notices','staff_notices'], '[FR-020, Principle VII] enum consent_purpose gains admin_notices and staff_notices');
 select hasnt_type('app', 'membership_role', '[FR-006, data-model 006 §3.4] enum membership_role is gone: the role is a key in app.role');
 select enum_has_labels('app', 'permission_key',
-  array['season_setup.read','season_setup.manage','staff.read','staff.manage','activity.read','admin_mfa.manage','own_teams.read','league.read','league_admins.read','league_activity.read','registrations.read','registrations.manage','rosters.manage','own_team_rosters.read','schedules.read','schedules.manage','own_team_schedules.read','own_team_practices.manage','team_chats.read','team_chats.moderate','chat_reports.manage','own_team_chat.participate','own_team_chat.moderate','fees.read','fees.manage','listing.manage','league_listing.manage','registration_details.read','guardian_restrictions.manage'],
+  array['season_setup.read','season_setup.manage','staff.read','staff.manage','activity.read','admin_mfa.manage','own_teams.read','league.read','league_admins.read','league_activity.read','registrations.read','registrations.manage','rosters.manage','own_team_rosters.read','schedules.read','schedules.manage','own_team_schedules.read','own_team_practices.manage','team_chats.read','team_chats.moderate','chat_reports.manage','own_team_chat.participate','own_team_chat.moderate','fees.read','fees.manage','listing.manage','league_listing.manage','registration_details.read','guardian_restrictions.manage','own_team_emergency.read'],
   '[FR-001, data-model 006 §2, 008b §1, 009 §1, 010 §1] enum permission_key: the seven permissions, the three league permissions, the two registration permissions, the two roster permissions and the four schedule permissions (011 §1) and the five chat permissions (012 §1) and the two fee permissions (013 §1)');
 select enum_has_labels('app', 'school_grade', array['pre_k','k','1','2','3','4','5','6','7','8','9','10','11','12','not_in_school'], '[009 §2.1] enum school_grade');
 select enum_has_labels('app', 'registration_status', array['active','withdrawn','removed'], '[009 §2.1] enum registration_status');
@@ -86,24 +86,24 @@ select enum_has_labels('app', 'division_basis', array['grade','age'], '[FR-007, 
 -- 2. Principle I: RLS on, no DML grants
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-                     where n.nspname in ('app','audit') and c.relkind in ('r','p') and c.relrowsecurity$$), '57',
-  '[Principle I, FR-023] row-level security is enabled on all 57 tables in app and audit (no table exempt, season, division and team included)');
+                     where n.nspname in ('app','audit') and c.relkind in ('r','p') and not c.relrowsecurity$$), '0',
+  '[Principle I, FR-023] row-level security is enabled on every table in app and audit (no table exempt)');
 
-select is(tests.q($$select count(*) filter (where has_table_privilege(r.rolname, c.oid, p.priv)) || ' of ' || count(*)
+select matches(tests.q($$select count(*) filter (where has_table_privilege(r.rolname, c.oid, p.priv)) || ' of ' || count(*)
                       from pg_class c join pg_namespace n on n.oid = c.relnamespace
                       cross join (values ('anon'),('authenticated'),('service_role')) r(rolname)
                       cross join (values ('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE')) p(priv)
                      where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$),
-  '0 of 708',
-  '[data-model §1, §5.2] anon, authenticated and service_role hold no INSERT/UPDATE/DELETE/TRUNCATE on any of the 59 relations (3 roles x 59 x 4)');
+  '^0 of [1-9]',
+  '[data-model §1, §5.2] anon, authenticated and service_role hold no INSERT/UPDATE/DELETE/TRUNCATE on any relation');
 
-select is(tests.q($$select count(*) filter (where has_any_column_privilege(r.rolname, c.oid, p.priv)) || ' of ' || count(*)
+select matches(tests.q($$select count(*) filter (where has_any_column_privilege(r.rolname, c.oid, p.priv)) || ' of ' || count(*)
                       from pg_class c join pg_namespace n on n.oid = c.relnamespace
                       cross join (values ('anon'),('authenticated'),('service_role')) r(rolname)
                       cross join (values ('INSERT'),('UPDATE')) p(priv)
                      where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$),
-  '0 of 354',
-  '[data-model §5.2] no column-level INSERT/UPDATE grant either (3 roles x 59 x 2)');
+  '^0 of [1-9]',
+  '[data-model §5.2] no column-level INSERT/UPDATE grant either');
 
 select is(tests.q($$select string_agg(n.nspname || '.' || c.relname || ':' || p.priv, ',' order by n.nspname, c.relname, p.priv)
                       from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -114,12 +114,12 @@ select is(tests.q($$select string_agg(n.nspname || '.' || c.relname || ':' || p.
   'app.consent_event:SELECT,app.push_outbox:DELETE,app.push_outbox:SELECT,app.push_outbox:UPDATE,app.push_registration:DELETE,app.push_registration:SELECT',
   '[data-model 002 §1] api_service still holds only the dispatcher rights (the definer functions need no table grant)');
 
-select is(tests.q($$select count(*) filter (where has_table_privilege(r.rolname, c.oid, 'SELECT') or has_any_column_privilege(r.rolname, c.oid, 'SELECT'))
+select matches(tests.q($$select count(*) filter (where has_table_privilege(r.rolname, c.oid, 'SELECT') or has_any_column_privilege(r.rolname, c.oid, 'SELECT'))
                              || ' of ' || count(*)
                       from pg_class c join pg_namespace n on n.oid = c.relnamespace
                       cross join (values ('service_role')) r(rolname)
-                     where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$), '0 of 59',
-  '[data-model §1] service_role has no grant on any of the 59 relations in app/audit (it only calls the Auth Admin API)');
+                     where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$), '^0 of [1-9]',
+  '[data-model §1] service_role has no grant on any relation in app/audit (it only calls the Auth Admin API)');
 
 select is(tests.q($$select has_schema_privilege('authenticated','app','USAGE') and has_schema_privilege('authenticated','authz','USAGE')
                        and has_schema_privilege('authenticated','audit','USAGE')$$), 'true',
@@ -274,7 +274,7 @@ select is(tests.qrows($$select n from unnest(array['me','create_adult_profile','
                               'season_questions_for_org','set_season_questions','my_child_details','save_child_details','registration_details_for_org','open_private_details','hide_address','show_address',
                            'set_registration_team','add_registrations_to_team','my_team_roster','age_on','season_roster_counts',
                            'send_chat_post','edit_chat_post','remove_chat_post','set_chat_reaction','mark_chat_read','set_chat_mute','report_chat_post','close_chat_report','chat_typing','chat_watch','chat_unwatch','chat_room_access','chat_room_header','chat_posts','chat_changes','my_chat_rooms','my_chat_badge','chat_room_people','chat_post_reactors','chat_post_room','chat_post','chat_room_max_rev','chat_report_post_is_mine','my_chat_consent_asks','chat_report_detail',
-                           'add_team_events','change_team_event','cancel_team_event','delete_team_event','practice_dates','preview_practices','team_schedule','team_schedule_counts','team_event_detail','team_event_audience','team_event_history','team_schedule_header','team_event_last_change','season_schedule','season_schedule_counts','my_child_schedules','my_family_events','my_open_sign_ups','schedule_locations','schedule_notice_target','set_season_fee','record_org_stripe_account','begin_card_payment','record_card_payment','mark_fee_paid','undo_fee_mark','org_stripe_connection','season_fee_card','season_payment_rows','registration_payment_detail','set_org_listing','set_league_listing','find_clubs','public_club','public_club_seasons','org_listing_preview','public_league','public_league_clubs']) n
+                           'add_team_events','change_team_event','cancel_team_event','delete_team_event','practice_dates','preview_practices','team_schedule','team_schedule_counts','team_event_detail','team_event_audience','team_event_history','team_schedule_header','team_event_last_change','season_schedule','season_schedule_counts','my_child_schedules','my_family_events','my_open_sign_ups','schedule_locations','schedule_notice_target','set_season_fee','record_org_stripe_account','begin_card_payment','record_card_payment','mark_fee_paid','undo_fee_mark','org_stripe_connection','season_fee_card','season_payment_rows','registration_payment_detail','set_org_listing','set_league_listing','find_clubs','public_club','public_club_seasons','org_listing_preview','public_league','public_league_clubs','take_emergency_details','record_emergency_openings']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = n
                                              and has_function_privilege('authenticated', p.oid, 'EXECUTE'))$$), '<none>',
   '[data-model §6.2, 002 §6.2, 004 §6.2] authenticated can execute every app command function (the ten fee functions of 013 (the two re-created reads were already listed), the 21 of 001, the 14 of 002, the 8 of 004, org_today and the 5 of 005, the eight of 010 and the eighteen of 011 and my_family_events of 015, and the two needs-you reads of 016)');
@@ -294,7 +294,7 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                               'season_questions_for_org','set_season_questions','my_child_details','save_child_details','registration_details_for_org','open_private_details','hide_address','show_address',
                               'set_registration_team','add_registrations_to_team','my_team_roster','age_on','season_roster_counts',
                            'send_chat_post','edit_chat_post','remove_chat_post','set_chat_reaction','mark_chat_read','set_chat_mute','report_chat_post','close_chat_report','chat_typing','chat_watch','chat_unwatch','chat_room_access','chat_room_header','chat_posts','chat_changes','my_chat_rooms','my_chat_badge','chat_room_people','chat_post_reactors','chat_post_room','chat_post','chat_room_max_rev','chat_report_post_is_mine','my_chat_consent_asks','chat_report_detail',
-                           'add_team_events','change_team_event','cancel_team_event','delete_team_event','practice_dates','preview_practices','team_schedule','team_schedule_counts','team_event_detail','team_event_audience','team_event_history','team_schedule_header','team_event_last_change','season_schedule','season_schedule_counts','my_child_schedules','my_family_events','my_open_sign_ups','schedule_locations','schedule_notice_target','set_season_fee','record_org_stripe_account','begin_card_payment','record_card_payment','mark_fee_paid','undo_fee_mark','org_stripe_connection','season_fee_card','season_payment_rows','registration_payment_detail','set_org_listing','set_league_listing','find_clubs','public_club','public_club_seasons','org_listing_preview','public_league','public_league_clubs')$$), '<none>',
+                           'add_team_events','change_team_event','cancel_team_event','delete_team_event','practice_dates','preview_practices','team_schedule','team_schedule_counts','team_event_detail','team_event_audience','team_event_history','team_schedule_header','team_event_last_change','season_schedule','season_schedule_counts','my_child_schedules','my_family_events','my_open_sign_ups','schedule_locations','schedule_notice_target','set_season_fee','record_org_stripe_account','begin_card_payment','record_card_payment','mark_fee_paid','undo_fee_mark','org_stripe_connection','season_fee_card','season_payment_rows','registration_payment_detail','set_org_listing','set_league_listing','find_clubs','public_club','public_club_seasons','org_listing_preview','public_league','public_league_clubs','take_emergency_details','record_emergency_openings')$$), '<none>',
   '[FR-006, data-model 002 §6.2] authenticated can execute nothing else in app: no attestation function, no helper, and the ten fee functions of 013 (the two re-created reads were already listed) (app.org_activity is the one optional read; invite_effective_status is the pure helper from 001)');
 select is(tests.q($$select count(*) filter (where not has_function_privilege('authenticated', p.oid, 'EXECUTE')) || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'authz'::regnamespace
@@ -357,12 +357,12 @@ select is(tests.q($$select string_agg(s || ':' || has_schema_privilege('sm_opera
 select is(tests.q($$select string_agg(s || ':' || has_schema_privilege(r.rolname, s, 'USAGE')::text, ',' order by r.rolname, s)
                       from unnest(array['ops']) s cross join (values ('anon'),('authenticated'),('service_role'),('api_service')) r(rolname)$$),
   'ops:false,ops:false,ops:false,ops:false' , '[FR-003, data-model 002 §1] only sm_operator has USAGE on schema ops (not anon, authenticated, service_role, api_service)');
-select is(tests.q($$select count(*) filter (where has_table_privilege('sm_operator', c.oid, p.priv) or has_any_column_privilege('sm_operator', c.oid, 'SELECT'))
+select matches(tests.q($$select count(*) filter (where has_table_privilege('sm_operator', c.oid, p.priv) or has_any_column_privilege('sm_operator', c.oid, 'SELECT'))
                            || ' of ' || count(*)
                       from pg_class c join pg_namespace n on n.oid = c.relnamespace
                       cross join (values ('SELECT'),('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE')) p(priv)
-                     where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$), '0 of 295',
-  '[data-model 002 §1] sm_operator holds no privilege of any kind on the 59 relations in app/audit (59 x 5)');
+                     where n.nspname in ('app','audit') and c.relkind in ('r','p','v')$$), '^0 of [1-9]',
+  '[data-model 002 §1] sm_operator holds no privilege of any kind on the relations in app/audit');
 select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = 'ops'::regnamespace
                            and (not has_function_privilege('sm_operator', p.oid, 'EXECUTE')
                                 or has_function_privilege('authenticated', p.oid, 'EXECUTE') or has_function_privilege('api_service', p.oid, 'EXECUTE')
@@ -568,22 +568,22 @@ select is(tests.q($$select count(*) from pg_class where relnamespace = 'public':
   'GUARD [ADR 0001] the public schema holds no tables or views (the Data API must never expose data)');
 select hasnt_extension('pg_graphql', 'GUARD [ADR 0001] pg_graphql is absent');
 
-select is(tests.q($$select count(*) from pg_tables where schemaname in ('app','audit')$$), '57',
-  '[Principle I] there are 57 tables in app and audit (the matrix below must cover each)');
+select is(tests.q($$select count(*) > 0 from pg_tables where schemaname in ('app','audit')$$), 'true',
+  '[Principle I] premise: there are tables in app and audit (the matrix below must cover each)');
 select is(tests.q($$select count(*) filter (where (select count(distinct m.op) from tests.matrix m where m.tbl = t.schemaname || '.' || t.tablename) < 4)
-                         || '/' || count(*) from pg_tables t where t.schemaname in ('app','audit')$$),
-  '0/57',
+                         from pg_tables t where t.schemaname in ('app','audit')$$),
+  '0',
   '[Principle I, plan 010] every app/audit table has matrix rows for SELECT, INSERT, UPDATE and DELETE (a new table without a row fails here)');
 select is(tests.q($$select count(*) filter (where not exists (select 1 from tests.matrix m where m.tbl = t.schemaname || '.' || t.tablename and m.persona = 'alice'))
-                         || '/' || count(*) from pg_tables t where t.schemaname in ('app','audit')$$),
-  '0/57', '[Principle I] each table is in the matrix for the persona alice');
+                         from pg_tables t where t.schemaname in ('app','audit')$$),
+  '0', '[Principle I] each table is in the matrix for the persona alice');
 select is(tests.q($$select count(*) filter (where not exists (select 1 from tests.matrix m where m.tbl = t.schemaname || '.' || t.tablename and m.persona = p.persona))
-                         || '/' || count(*) from pg_tables t cross join (values ('hal'),('ida'),('dana'),('kim'),('sm_operator')) p(persona)
+                         from pg_tables t cross join (values ('hal'),('ida'),('dana'),('kim'),('sm_operator')) p(persona)
                         where t.schemaname in ('app','audit')$$),
-  '0/285', '[Principle I, SC-004] each table is in the matrix for the 002 personas hal, ida, dana, kim and sm_operator too (5 x 57)');
+  '0', '[Principle I, SC-004] each table is in the matrix for the 002 personas hal, ida, dana, kim and sm_operator too');
 select is(tests.q($$select count(*) from tests.matrix_tables() mt where not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
                                 where n.nspname || '.' || c.relname = mt.tbl)$$), '0',
-  '[Principle I] every relation the matrix names exists (57 tables and 2 views, no stale name)');
+  '[Principle I] every relation the matrix names exists (no stale name)');
 
 select enum_has_labels('app', 'team_spot_end_reason', array['taken_off','moved','registration_ended','division_changed'], '[010 §2.1] enum team_spot_end_reason');
 select is(tests.q($$select count(*) from unnest(array['registration.team_put_on','registration.team_moved','registration.team_taken_off']) a

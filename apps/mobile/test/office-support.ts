@@ -93,7 +93,7 @@ export const COACH = role({
   label: "Coach",
   pluralLabel: "Coaches",
   description:
-    "Sees only the teams they coach, each player's name, grade and age, and the team's schedule. Head coaches also set practices. Play counts come later.",
+    "Sees only the teams they coach, each player's name, grade, age and emergency details, and the team's schedule. Head coaches also set practices. Play counts come later.",
   scope: "team",
   invitable: true,
   isAdmin: false,

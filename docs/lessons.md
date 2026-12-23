@@ -57,3 +57,5 @@ repeat can be recognised. The full old text is in git history
 - 2026-12-22 (046): ending the turn while a tests-first agent was resetting the database set off the Stop hook's pgTAP against it ("Failed to acquire connection"). Same as 008b.
 - 2026-12-22 (046): a limit added in the review round broke two race tests, and two tests pinned a whole permission list (as in 010); found only by the full run. After adding a limit or a permission, search the tests for callers and lists first.
 - 2026-12-22 (047): a hiding rule checked who reads, not who shared: a hidden guardian could sign the child up at a friend's club, whose admin then read the address. Both reviewers found it; the tests-first list had not. When data is hidden from someone, test what they can hand on too.
+- 2026-12-22 (048): the Stop hook's pgTAP lost its database when an agent started `supabase db reset` partway through (as 008b, 046; third time). verify skips pgTAP only when a reset is already running.
+- 2026-12-22 (048): a pgTAP date built as "Monday + 20" fell on the clock-change Sunday, and failed only after 22:30. Pick a weekday for far-off test dates; it passed an hour earlier.

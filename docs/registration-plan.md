@@ -153,10 +153,7 @@ The coach's emergency page is its own slice: with it, 10b's brief did not fit tw
 ### To settle before the slice named
 
 - **10b:** rule V says an admin can hide an address from a guardian under a court order. That does not exist yet. Collecting addresses without it could show one parent where the other lives, so 10b must build it.
-- **10b-2:** the emergency page must work without signal, so health notes sit on coaches' phones. Proposed, for that slice's gate:
-  - **Kept:** only the coach's current teams, and only names, health notes, contacts, and guardians' names and phones. Saved in the phone's own encrypted store (the one that holds the sign-in: readable only while the phone is unlocked, and it doesn't move to another phone), behind the app's lock, never in the ordinary cache. Whether a full roster fits there is unmeasured: try it before the gate.
-  - **Cleared:** at sign-out; on a fresh install; as soon as the app learns the coach left the team, the child left it, or the season ended; and after 7 days without a refresh, when the page says to connect. A phone that stays offline keeps the notes until then.
-  - **Recorded:** each opening, offline too: saved on the phone and sent when the signal returns, without duplicates.
+- **10b-2:** settled and built: how health notes on a coach's phone are kept, cleared and recorded is in ADR 0030 and `specs/048-coach-emergency-page/brief.md`.
 - **10c (counsel):** whether typed names count as signatures, whether a child can sign on the parent's phone, whether "open, then sign" satisfies the insurer.
 - **10e:** the organization is the merchant (ADR 0024); the second payment is a reminder, not a charge.
 - **10f (counsel):** how long images are kept. After that only "checked by, on this date, accepted" stays (rule III), which is less than `docs/beginnings.md`'s "available at any time". Needs an ADR for storage.

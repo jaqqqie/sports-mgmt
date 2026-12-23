@@ -18,6 +18,7 @@ import { childrenRoutes } from "./routes/children.js";
 import { clubRoutes } from "./routes/clubs.js";
 import { coachRoutes } from "./routes/coach.js";
 import { detailsRoutes } from "./routes/details.js";
+import { emergencyRoutes } from "./routes/emergency.js";
 import { familyRoutes } from "./routes/family.js";
 import { feesRoutes } from "./routes/fees.js";
 import { guardiansRoutes } from "./routes/guardians.js";
@@ -81,6 +82,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   v1.route("/", teamsRoutes(deps));
   v1.route("/", staffRoutes(deps));
   v1.route("/", coachRoutes(deps));
+  v1.route("/", emergencyRoutes(deps));
   v1.route("/", scheduleRoutes(deps));
   v1.route("/", teamScheduleRoutes(deps));
   v1.route("/", childScheduleRoutes(deps));

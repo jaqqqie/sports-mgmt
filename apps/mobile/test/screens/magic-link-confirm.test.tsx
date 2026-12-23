@@ -3,9 +3,13 @@
  * until the user taps Continue (login CSRF: a link someone else sent would sign them into the sender's account).
  */
 import { describe, expect, it } from "@jest/globals";
+import { waitFor } from "@testing-library/react-native";
 import Confirm from "@/app/auth/confirm";
 import { requestCode } from "@/auth/sign-in";
 import { itIsAccessible, newApi, press } from "../_support";
+import { storeSignIn } from "../emergency/_support";
+import type { FakeAuthImpl } from "../fake-api/auth";
+import { asImpl, createFakeDevice } from "../fake-api/device";
 import { newUserMe } from "../fixtures";
 import { renderApp } from "../render";
 
@@ -45,6 +49,21 @@ describe("[links.md] link opened while signed out", () => {
     await press(r, "confirm-cancel");
     expect(r.auth.signedIn).toBe(false);
     expect(r.router.lastHref()).toBe("/(auth)/sign-in");
+  });
+});
+
+describe("048: a stored sign-in still waiting for a connection", () => {
+  it("counts as another account: the link is not used without signing out", async () => {
+    const api = newApi({ me: newUserMe });
+    const device = asImpl(createFakeDevice());
+    storeSignIn(device);
+    const auth = api.auth as FakeAuthImpl;
+    auth.renewal = "no_connection";
+    auth.renewalDelayMs = 0;
+    const r = await open({ api, device });
+    await waitFor(() =>
+      expect(JSON.stringify(r.view.toJSON())).toContain("signed in as a different account"),
+    );
   });
 });
 

@@ -17,6 +17,7 @@ export const to = {
     pathname: "/(tabs)/teams/[teamId]",
     params: section ? { teamId, section } : { teamId },
   }),
+  emergency: (): Href => ({ pathname: "/emergency", params: {} }),
   coachSchedule: (teamId: string): Href => where.schedule({ kind: "teams", teamId }),
   teamChat: (teamId: string): Href => ({
     pathname: "/(tabs)/teams/[teamId]/chat",

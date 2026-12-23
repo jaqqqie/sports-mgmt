@@ -384,6 +384,18 @@ export const RULES: Rule[] = [
     "search and links shared by admin mode and My teams (020, 038)",
     `${M}/features/manage/**`,
   ),
+  // coach: the emergency page (048)
+  ...rules(
+    area("coach"),
+    "the coach's emergency page: the copy on the phone, openings, and its API (048)",
+    "apps/mobile/src/app/emergency/**",
+    "apps/mobile/src/emergency/**",
+    "apps/mobile/src/features/emergency/**",
+    `${API}/routes/emergency.ts`,
+    `${Q}/emergency.ts`,
+    "packages/contracts/src/api/emergency.ts",
+    `${MIG}/*_{91,92}_*.sql`,
+  ),
   // coach (the coach's teams tab)
   ...rules(
     area("coach"),
