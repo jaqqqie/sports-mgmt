@@ -746,7 +746,7 @@ async function main(): Promise<void> {
   }
   if (flag("reset")) {
     say("resetting the local database (supabase db reset) ...");
-    sh("pnpm", ["exec", "supabase", "db", "reset"]);
+    sh("scripts/db", ["reset"]);
   }
   const probe = new Harness(stack, API_BASE, stack.dbUrl);
   const exists = await probe.sql("select 1 from auth.users where email = $1", [

@@ -13,7 +13,7 @@ Hono API. Every request runs in Postgres as `authenticated` with the caller's cl
 
 - Line 1 names the areas the file asserts (`// areas: rosters, teams`), not the ones its set-up passes through. The PR check chooses files by them.
 - They need the local stack up, and they leave rows behind: one agent at a time, and never while database tests (pgTAP) run.
-- After every `supabase db reset`, set the `api_service` password again before running them (the snippet in `specs/001-family-profiles/quickstart.md`).
+- They set the `api_service` password themselves. Only an API you start by hand needs it set again after a reset (the snippet in `specs/001-family-profiles/quickstart.md`).
 - A test that calls an existing endpoint follows its rules: read its validation, its order of refusals and whether its list is paged (`nextCursor`) first.
 - Access tests use two organizations and prove one cannot see or change the other's records.
 - A lost, repeated or reordered row is a bug until shown otherwise, even if the test passes when run alone. A timeout or set-up error under load can be load: re-run that file alone, don't re-run the suite.

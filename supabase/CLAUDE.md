@@ -13,8 +13,9 @@ Migrations in `migrations/`, database tests (pgTAP) in `tests/database/`. Almost
 
 ## The local database is shared
 
-- One agent at a time resets the database or runs database-backed tests. Only the agent that owns the migrations runs `supabase db reset`.
-- pgTAP runs only on a clean database, straight after a reset: API integration tests leave rows that break its counts. `scripts/verify --quick` skips pgTAP by itself when the database is busy, behind or dirty, and says why.
+- Use `scripts/db reset` and `scripts/db test [--fresh] [files]`, never `supabase db reset` or `supabase test db`. They wait for whoever is using the database (often the Stop hook's pgTAP), so give the command a 10-minute timeout.
+- One agent at a time owns the migrations and the database.
+- pgTAP runs only on a clean database: API integration tests leave rows that break its counts, so use `--fresh` after them. `scripts/verify --quick` skips pgTAP by itself when the database is busy, dirty or at another branch's migrations, and says why. A skip isn't a pass.
 - Don't reset by hand before a full `scripts/verify`; it resets under its own lock.
 
 ## pgTAP
