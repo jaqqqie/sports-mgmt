@@ -2,7 +2,7 @@
  * T039 [US1] Add a child: `@/app/(tabs)/kids/add`.
  * US1-5, US1-6, FR-007, FR-010, FR-033 (optional relationship), FR-031 (row "Add a child": focus first
  * name; Back asks to discard when typed), edge "No connection".
- * Fields: add-child-first-name, -last-name, -preferred-name, -dob (typed YYYY-MM-DD), relationship radios
+ * Fields: add-child-first-name, -last-name, -preferred-name, -dob (a picked date), relationship radios
  * `relationship-<value>`, submit `add-child-submit`, errors `add-child-<field>-error`.
  *
  * Today is frozen at 2026-11-29. Expected values follow domain/dob.ts and data-model 5.6 as amended in
@@ -16,6 +16,7 @@ import { markLeavingViaTab } from "@/features/common/leaveViaTab";
 import { fill, fillAll, freezeToday, itIsAccessible, newApi, press } from "../_support";
 import { aliceMe, TODAY } from "../fixtures";
 import { renderApp } from "../render";
+import { pickDate } from "../seasons-support";
 
 freezeToday(TODAY);
 
@@ -27,7 +28,8 @@ const open = (api = newApi({ me: aliceMe }), extra = {}) =>
   renderApp(<AddChild />, { api, ...extra });
 const submitWith = async (dob: string, api = newApi({ me: aliceMe })) => {
   const r = await open(api);
-  await fillAll(r, { ...names, "add-child-dob": dob });
+  await fillAll(r, names);
+  await pickDate(r, "add-child-dob", dob);
   await press(r, "add-child-submit");
   return { r, api };
 };
@@ -83,11 +85,8 @@ describe("[US1-5] [FR-007] [FR-013] saving a child", () => {
   it("[FR-007] sends the preferred name when given", async () => {
     const api = newApi({ me: aliceMe });
     const r = await open(api);
-    await fillAll(r, {
-      ...names,
-      "add-child-preferred-name": "Sammy",
-      "add-child-dob": "2016-04-02",
-    });
+    await fillAll(r, { ...names, "add-child-preferred-name": "Sammy" });
+    await pickDate(r, "add-child-dob", "2016-04-02");
     await press(r, "add-child-submit");
     expect(api.callsTo("POST", "/v1/children")[0]?.body).toMatchObject({ preferredName: "Sammy" });
   });
@@ -95,7 +94,8 @@ describe("[US1-5] [FR-007] [FR-013] saving a child", () => {
   it("[FR-033] sends the creator's relationship when picked", async () => {
     const api = newApi({ me: aliceMe });
     const r = await open(api);
-    await fillAll(r, { ...names, "add-child-dob": "2016-04-02" });
+    await fillAll(r, names);
+    await pickDate(r, "add-child-dob", "2016-04-02");
     await press(r, "relationship-mother");
     await press(r, "add-child-submit");
     expect(api.callsTo("POST", "/v1/children")[0]?.body).toMatchObject({
@@ -110,9 +110,10 @@ describe("[US1-5] [FR-007] [FR-013] saving a child", () => {
     ] as const) {
       const api = newApi({ me: aliceMe });
       const r = await open(api);
-      const values: Record<string, string> = { ...names, "add-child-dob": "2016-04-02" };
+      const values: Record<string, string> = { ...names };
       delete values[missing];
       await fillAll(r, values);
+      await pickDate(r, "add-child-dob", "2016-04-02");
       await press(r, "add-child-submit");
       expect(api.callsTo("POST", "/v1/children")).toEqual([]);
       expect(r.queryByTestId(errorId)).not.toBeNull();
@@ -143,10 +144,25 @@ describe("[US1-6] [FR-010] date of birth refusal", () => {
     expect(api.callsTo("POST", "/v1/children").length).toBe(1);
   });
 
-  it("an unreadable date is refused without sending", async () => {
-    const { r, api } = await submitWith("02/04/2016");
+  it("with no date picked, Save shows an error at the date field and sends nothing", async () => {
+    const api = newApi({ me: aliceMe });
+    const r = await open(api);
+    await fillAll(r, names);
+    await press(r, "add-child-submit");
     expect(api.callsTo("POST", "/v1/children")).toEqual([]);
     expect(r.queryByTestId("add-child-dob-error")).not.toBeNull();
+  });
+
+  it("the wheels stop at today and at the oldest date still under 19; unset until Done", async () => {
+    const r = await open();
+    await press(r, "add-child-dob");
+    const picker = r.byTestId("add-child-dob-picker").props;
+    expect(picker.display).toBe("spinner");
+    expect((picker.maximumDate as Date).toISOString()).toBe(`${TODAY}T00:00:00.000Z`);
+    expect((picker.minimumDate as Date).toISOString()).toBe("2007-11-30T00:00:00.000Z");
+    expect((picker.value as Date).toISOString()).toBe("2018-11-29T00:00:00.000Z");
+    await press(r, "add-child-dob-cancel");
+    expect(r.byTestId("add-child-dob").props.accessibilityLabel).toMatch(/not set/);
   });
 
   it.each([
@@ -169,7 +185,8 @@ describe("edge: no connection", () => {
   it("offline save shows the offline banner, keeps what was typed and queues nothing", async () => {
     const api = newApi({ me: aliceMe });
     const r = await open(api);
-    await fillAll(r, { ...names, "add-child-dob": "2016-04-02" });
+    await fillAll(r, names);
+    await pickDate(r, "add-child-dob", "2016-04-02");
     api.setOffline(true);
     await press(r, "add-child-submit");
     expect(JSON.stringify(r.view.toJSON())).toMatch(/offline/i);

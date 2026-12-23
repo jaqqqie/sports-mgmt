@@ -1,0 +1,26 @@
+appId: com.example.sportsmgmt.e2e
+---
+# Sub-flow. Sets a date of birth (044). env: FIELD = the field's test id (add-child-dob, edit-child-dob), DATE = YYYY-MM-DD.
+# The e2e build types the date in the sheet instead of driving the day, month and year wheels (birthdayPickerBody.e2e.tsx),
+# as pick-time does for a time.
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: ${FIELD}
+- tapOn:
+    id: ${FIELD}
+- extendedWaitUntil:
+    visible:
+      id: ${FIELD}-text
+    timeout: 10000
+- tapOn:
+    id: ${FIELD}-text
+- eraseText: 10
+- inputText: ${DATE}
+- pressKey: Enter
+- tapOn:
+    id: ${FIELD}-done
+- extendedWaitUntil:
+    notVisible:
+      id: ${FIELD}-sheet
+    timeout: 10000

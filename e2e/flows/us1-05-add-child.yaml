@@ -29,9 +29,11 @@ tags: [kids]
 # keyboard down before each field (see _lib/add-child.yaml)
 - runFlow:
     file: _lib/dismiss-keyboard.yaml
-- tapOn:
-    id: add-child-dob
-- inputText: "2016-04-02"
+- runFlow:
+    file: _lib/pick-birthday.yaml
+    env:
+      FIELD: add-child-dob
+      DATE: "2016-04-02"
 - runFlow:
     file: _lib/dismiss-keyboard.yaml
 - tapOn:

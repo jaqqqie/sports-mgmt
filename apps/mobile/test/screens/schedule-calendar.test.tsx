@@ -10,15 +10,7 @@ import Schedule from "@/app/(tabs)/schedule/index";
 import type { CalendarResult } from "@/features/home/phoneCalendar";
 import { freezeToday, itIsAccessible, press, textOf } from "../_support";
 import { renderApp } from "../render";
-import {
-  FAM,
-  FAM_EV,
-  FAM_EV017,
-  famApi,
-  famEvents,
-  famEvents017,
-  holdGets,
-} from "../schedules-support";
+import { FAM, FAM_EV, FAM_EV017, famApi, famEvents, famEvents017 } from "../schedules-support";
 
 const mockAdd = jest.fn(
   async (_adult: string, events: readonly { id: string }[]): Promise<CalendarResult> => ({

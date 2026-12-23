@@ -10,7 +10,7 @@ import { useChild } from "@/features/children/useChild";
 import { ActionError, LoadError } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
-import { Button, Heading, Screen, TextField } from "@/ui";
+import { Button, DateField, Heading, Screen, TextField } from "@/ui";
 
 type Form = { firstName: string; lastName: string; preferredName: string; dateOfBirth: string };
 type Errors = { [K in keyof Form]?: string | undefined };
@@ -29,7 +29,7 @@ function changedFields(child: ChildDetail, form: Form): UpdateChildRequest {
   if (form.lastName.trim() !== child.lastName) patch.lastName = form.lastName.trim();
   const preferred = form.preferredName.trim() === "" ? null : form.preferredName.trim();
   if (preferred !== (child.preferredName ?? null)) patch.preferredName = preferred;
-  if (form.dateOfBirth.trim() !== child.dateOfBirth) patch.dateOfBirth = form.dateOfBirth.trim();
+  if (form.dateOfBirth !== child.dateOfBirth) patch.dateOfBirth = form.dateOfBirth;
   return patch;
 }
 
@@ -134,19 +134,13 @@ function EditForm({ child }: { child: ChildDetail }) {
         textContentType="none"
         returnKeyType="next"
       />
-      <TextField
+      <DateField
         testID="edit-child-dob"
+        kind="birthday"
         label="Date of birth"
-        hint="Year-month-day, like 2016-04-02"
         value={form.dateOfBirth}
-        onChangeText={set("dateOfBirth")}
+        onChange={set("dateOfBirth")}
         error={errors.dateOfBirth}
-        keyboardType="numbers-and-punctuation"
-        autoComplete="off"
-        textContentType="none"
-        maxLength={10}
-        returnKeyType="done"
-        onSubmitEditing={submit}
       />
       <ActionError error={save.error} testID="edit-child-error" onRetry={submit} />
       <Button label="Save" testID="edit-child-submit" loading={save.isPending} onPress={submit} />

@@ -13,8 +13,8 @@ What is next, in order, and what is waiting. Updated when an item starts, finish
 ### 6. TestFlight fixes (behaviour, before the rework)
 
 - **6a First sign-in email** — merged (`specs/024-first-sign-in-email`). Owner steps open: paste `supabase/templates/magic_link.html` (subject "Your sign-in code") into "Confirm signup" on staging; run `node scripts/staging/check-auth-email.mjs`; sign in with a new address in TestFlight.
-- **6b Accepting an invite takes effect at once** — merged (`specs/025-invite-accept-no-approval`). Owner steps open: deploy the staging API and a new TestFlight build together; confirm migration 81 on the hosted database; TestFlight pass.
-- **6c No second sign-in for admins** — in progress (`specs/026-no-second-sign-in`). Owner steps after merge: deploy the staging API and a new TestFlight build **together** (builds made before 026 read `GET /v1/mfa`, which is gone, so their admin pages show an error against the new API; a new native build is needed anyway, the passkey library left). An admin goes straight to the admin screens. Full lane (sign-in is a risky area). First step: amend `docs/rules.md` "Admin authentication", which still requires multi-factor sign-in for org admins and treasurers; the owner approved dropping it. Then `specs/002-org-admin-mfa`, ADRs 0004 and 0010 and release blockers 7, 9 and 14 change. The app's passkey prompt on staging goes away with this.
+- **6b Accepting an invite takes effect at once** — merged (`specs/025-invite-accept-no-approval`). The hosted database has its migrations through 85 (owner, 2026-12-22). Open: a TestFlight pass.
+- **6c No second sign-in for admins** — merged (`specs/026-no-second-sign-in`). Builds made before it show an error on admin pages against the new API; use a current TestFlight build.
 
 ## Next
 
@@ -44,9 +44,11 @@ Held back by the owner until the rework is done.
 
 ### 9. Simulators back on
 
-Phone runs are still off. They come back soon, once a different project has finished its runs (owner, 2026-12-21).
+Done 2026-12-22 on the Mac (`docs/release-blockers.md` rows 43–46): the suite was pruned to 77 flows and all pass on the iPhone 15. Left: the largest-text and iPad passes, and `specs/013-registration-fees` T123 (in-app Stripe smoke test).
 
-Repair the phone flows in one pass (about 132 assert on the old screens; see the unrun lists in `docs/release-blockers.md` rows 38 and 39). Then the leftovers of `specs/013-registration-fees`: T123 (in-app Stripe smoke test), the `fees-013-us1-connect-and-fee` flow, and a full check.
+### 10. Find a league and sign up (owner, 2026-12-22)
+
+A new parent can't register without the league's link. Decided: parents can **search for a league or organization by name** and reach its open seasons; a league or organization can be **public or private** (private: link only); a "Sign up for a season" entry on the child's page and on Family leads there. Full lane (a public read and a new setting); mockups first. Not started. The owner wants registration as a whole reworked with it.
 
 ## Later, not scheduled
 

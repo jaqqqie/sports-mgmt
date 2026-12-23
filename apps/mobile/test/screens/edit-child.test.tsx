@@ -11,6 +11,7 @@ import EditChild from "@/app/(tabs)/kids/[childId]/edit";
 import { fill, freezeToday, itIsAccessible, newApi, press } from "../_support";
 import { aliceMe, c1AsAlice, c1AsBob, ID, TODAY } from "../fixtures";
 import { renderApp } from "../render";
+import { pickDate } from "../seasons-support";
 
 freezeToday(TODAY);
 const world = (c = c1AsAlice()) => newApi({ me: aliceMe, children: [c] });
@@ -27,7 +28,7 @@ describe("[FR-031] Edit child: focus and discard", () => {
     expect(r.byTestId("edit-child-first-name").props.value).toBe("Sam");
     expect(r.byTestId("edit-child-last-name").props.value).toBe("Rivera");
     expect(r.byTestId("edit-child-preferred-name").props.value).toBe("Sammy");
-    expect(r.byTestId("edit-child-dob").props.value).toBe("2016-04-02");
+    expect(r.byTestId("edit-child-dob").props.accessibilityLabel).toMatch(/April 2, 2016/);
   });
 
   it("Back with nothing changed leaves; after typing it asks to discard", async () => {
@@ -55,6 +56,21 @@ describe("[FR-011] [US2-9] saving", () => {
     expect(Object.keys(body)).toEqual(["lastName"]);
     expect(body.lastName).toBe("Rivera-Stone");
     expect(r.router.wentBack()).toBe(true);
+  });
+
+  it("the wheels open on the current date of birth, and a newly picked one is sent", async () => {
+    const api = world();
+    const r = await open(api);
+    await press(r, "edit-child-dob");
+    expect((r.byTestId("edit-child-dob-picker").props.value as Date).toISOString()).toBe(
+      "2016-04-02T00:00:00.000Z",
+    );
+    await press(r, "edit-child-dob-cancel");
+    await pickDate(r, "edit-child-dob", "2016-04-03");
+    await press(r, "edit-child-submit");
+    expect(api.callsTo("PATCH", `/v1/children/${ID.c1}`)[0]?.body).toEqual({
+      dateOfBirth: "2016-04-03",
+    });
   });
 
   it("clearing the preferred name sends null", async () => {
@@ -97,8 +113,7 @@ describe("[FR-011] [US2-9] saving", () => {
   it("[FR-010] a date of birth that makes the child 19 is refused with a reason (2007-11-29 is the 19th birthday today)", async () => {
     const api = world();
     const r = await open(api);
-    await clear(r, "edit-child-dob");
-    await fill(r, "edit-child-dob", "2007-11-29");
+    await pickDate(r, "edit-child-dob", "2007-11-29");
     await press(r, "edit-child-submit");
     expect(api.callsTo("PATCH", /\/v1\/children\//)).toEqual([]);
     expect(JSON.stringify(r.byTestId("edit-child-dob-error").children)).toMatch(/19/);
@@ -107,8 +122,7 @@ describe("[FR-011] [US2-9] saving", () => {
   it("[FR-010] a future date (today+2 = 2026-12-01) is refused", async () => {
     const api = world();
     const r = await open(api);
-    await clear(r, "edit-child-dob");
-    await fill(r, "edit-child-dob", "2026-12-01");
+    await pickDate(r, "edit-child-dob", "2026-12-01");
     await press(r, "edit-child-submit");
     expect(JSON.stringify(r.byTestId("edit-child-dob-error").children)).toMatch(/future/i);
   });

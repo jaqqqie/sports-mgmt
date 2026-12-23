@@ -12,6 +12,12 @@ const TABLE = {
     other: "paymentSheet",
   },
   "@/ui/timePickerBody": { dir: ["ui"], e2e: "timePickerBody.e2e", other: "timePickerBody" },
+  // 044: the same for a birthday's day, month and year wheels: the e2e build types "YYYY-MM-DD".
+  "@/ui/birthdayPickerBody": {
+    dir: ["ui"],
+    e2e: "birthdayPickerBody.e2e",
+    other: "birthdayPickerBody",
+  },
 };
 
 /** Absolute path (no extension) for the specifier in this variant, or null when it is not an aliased one. */
