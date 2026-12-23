@@ -17,6 +17,7 @@ import { childScheduleRoutes } from "./routes/child-schedule.js";
 import { childrenRoutes } from "./routes/children.js";
 import { clubRoutes } from "./routes/clubs.js";
 import { coachRoutes } from "./routes/coach.js";
+import { detailsRoutes } from "./routes/details.js";
 import { familyRoutes } from "./routes/family.js";
 import { feesRoutes } from "./routes/fees.js";
 import { guardiansRoutes } from "./routes/guardians.js";
@@ -54,6 +55,11 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route("/", stripeRoutes(deps));
 
   const v1 = new Hono<AppEnv>();
+  // Children's and guardians' data: never in a phone's on-disk HTTP cache (047).
+  v1.use("*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
   v1.use("*", auth(deps));
   v1.use("*", rateLimit(deps.limiter, "default", DEFAULT_RULES));
   v1.use("*", profileGate(deps));
@@ -69,6 +75,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   v1.route("/", leagueRoutes(deps));
   v1.route("/", seasonsRoutes(deps));
   v1.route("/", registrationRoutes(deps));
+  v1.route("/", detailsRoutes(deps));
   v1.route("/", clubRoutes(deps));
   v1.route("/", rosterRoutes(deps));
   v1.route("/", teamsRoutes(deps));

@@ -22,6 +22,16 @@ export function useRegistrationLink(code: string) {
   });
 }
 
+/** A child's details (047). Under `/v1/children/`, so a 404 drops the child like any other child read. */
+export function useChildDetails(childId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.childDetails(childId),
+    queryFn: () => registrationApi.childDetails(childId),
+    enabled: enabled && childId !== "",
+    retry: retryTransient,
+  });
+}
+
 /** A child's active registrations (the Seasons card), newest season first. */
 export function useChildRegistrations(childId: string) {
   return useQuery({

@@ -179,6 +179,10 @@ export const ORG_AUDIT_ACTIONS = [
   "fee.card_paid",
   "fee.card_refunded",
   "org.listing_changed",
+  "season.questions_changed",
+  "registration.private_opened",
+  "registration.address_hidden",
+  "registration.address_shown",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;

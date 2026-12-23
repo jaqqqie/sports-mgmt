@@ -1,5 +1,5 @@
 import type { LinkChild } from "@sm/contracts";
-import { sharingWording } from "@sm/domain";
+import { type SignupItem, sharingWordingV3 } from "@sm/domain";
 import { type ComponentRef, type ReactNode, useRef } from "react";
 import { View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
@@ -36,12 +36,13 @@ const useStyles = makeStyles((t) => ({
   line: { flexDirection: "row" as const, gap: t.space.sm },
 }));
 
-/** Step 3 (037, H-2): the child and answers with Change, exactly what the org will see (version 2), and the fee. The button follows it. */
+/** Step 4 (037, H-2): the child and answers with Change, exactly what the org will see (version 3), and the fee. The button follows it. */
 export function SignUpCheck({
   page,
   child,
   slot,
   answers,
+  items,
   busy,
   error,
   onChangeAnswers,
@@ -51,6 +52,8 @@ export function SignUpCheck({
   child: LinkChild;
   slot: number | undefined;
   answers: Answers;
+  /** What this sign-up's details list as shared (047). */
+  items: readonly SignupItem[];
   busy: boolean;
   error: unknown;
   onChangeAnswers: () => void;
@@ -62,10 +65,11 @@ export function SignUpCheck({
 
   const org = page.orgName;
   const { division, selected } = divisionChoice(page, child, answers);
-  const words = sharingWording({
+  const words = sharingWordingV3({
     childFirstName: child.firstName,
     orgName: org,
     guardians: child.guardians,
+    items,
   });
   const grade = answers.grade === null ? "" : gradeLine(answers.grade);
   // Nothing selected: the picked division was removed meanwhile (the error below says so).
@@ -76,7 +80,7 @@ export function SignUpCheck({
   const shown = failure(error, child.firstName, page.season.name);
 
   return (
-    <View style={styles.step} testID="signup-step-3">
+    <View style={styles.step} testID="signup-step-4">
       <Heading ref={headingRef}>{STEPS.check}</Heading>
       <Tappable
         label={`${fullName(child)}, ${summary}. ${STEPS.change}`}
@@ -103,6 +107,9 @@ export function SignUpCheck({
         </Heading>
         <Line testID="register-sharing-child">
           <Text variant="label">{words.child}</Text>
+          <Text tone="muted" testID="register-sharing-asked">
+            {words.asked.join(", ")}
+          </Text>
         </Line>
         {child.guardians.map((g, i) => {
           const line = words.guardians[i];
@@ -115,6 +122,7 @@ export function SignUpCheck({
             </Line>
           ) : null;
         })}
+        <Text testID="register-sharing-coaches">{words.coaches}</Text>
         <Text tone="muted" testID="register-sharing-closing">
           {words.closing}
         </Text>

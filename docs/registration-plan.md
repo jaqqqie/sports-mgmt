@@ -138,7 +138,8 @@ The sheet sends documents to "Coach Sideline Tools". This design does not (rule 
 | Slice | A person can now | Items | Was |
 |---|---|---|---|
 | 10a Find a club | Search, open a club's page and sign up from it; admins choose public or private | 2, 3, 4 (without waitlist), 8 | 10a |
-| 10b The form | Switch questions on or off; details fill themselves in; coaches get the emergency page | 1, 5, 9–24, 29, 38 | 10b, without the photo |
+| 10b The form | Switch questions on or off; details fill themselves in; an admin can hide an address under a court order | 1, 5, 9–24, 29, 38 | 10b, without the photo |
+| 10b-2 The coach's emergency page | See health notes and who to call, without signal | mockup C1 | part of 10b |
 | 10c Waivers | Upload PDFs; parents read and sign | 34–37, 39, 40 | 10c |
 | 10d Places and waitlist | Limit a division; join a waitlist; offer a place | 4 (waitlist) | part of 10e |
 | 10e Extras and two payments | Extras, donation, sibling discount, pay in two parts | 30–33, 41, 42, 44 | part of 10e |
@@ -147,12 +148,15 @@ The sheet sends documents to "Coach Sideline Tools". This design does not (rule 
 
 Changed from the first proposal: 10e is split because places and money are separate risks; the photo moves to documents because both need file storage, which the app does not have; documents go last because they need that storage, automatic deletion, and counsel's answer on how long to keep them. A club can check papers by hand until then.
 
-10b is large. If its brief does not fit two pages, the coach's emergency page becomes its own slice after it.
+The coach's emergency page is its own slice: with it, 10b's brief did not fit two pages (`specs/047-sign-up-questions`).
 
 ### To settle before the slice named
 
 - **10b:** rule V says an admin can hide an address from a guardian under a court order. That does not exist yet. Collecting addresses without it could show one parent where the other lives, so 10b must build it.
-- **10b:** the emergency page must work without signal, so health notes sit on coaches' phones; how they are protected and cleared is a plan question.
+- **10b-2:** the emergency page must work without signal, so health notes sit on coaches' phones. Proposed, for that slice's gate:
+  - **Kept:** only the coach's current teams, and only names, health notes, contacts, and guardians' names and phones. Saved in the phone's own encrypted store (the one that holds the sign-in: readable only while the phone is unlocked, and it doesn't move to another phone), behind the app's lock, never in the ordinary cache. Whether a full roster fits there is unmeasured: try it before the gate.
+  - **Cleared:** at sign-out; on a fresh install; as soon as the app learns the coach left the team, the child left it, or the season ended; and after 7 days without a refresh, when the page says to connect. A phone that stays offline keeps the notes until then.
+  - **Recorded:** each opening, offline too: saved on the phone and sent when the signal returns, without duplicates.
 - **10c (counsel):** whether typed names count as signatures, whether a child can sign on the parent's phone, whether "open, then sign" satisfies the insurer.
 - **10e:** the organization is the merchant (ADR 0024); the second payment is a reminder, not a charge.
 - **10f (counsel):** how long images are kept. After that only "checked by, on this date, accepted" stays (rule III), which is less than `docs/beginnings.md`'s "available at any time". Needs an ADR for storage.

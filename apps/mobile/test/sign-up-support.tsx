@@ -37,11 +37,12 @@ export async function pickGrade(r: Flow, grade: string): Promise<void> {
   await press(r, `register-sheet-grade-${grade}`);
 }
 
-/** From step 1 to step 3 for a child whose grade preselects a division. */
+/** From step 1 to the check (step 4) for a child whose grade preselects a division and whose details are complete. */
 export async function toCheck(r: Flow, childId: string = REG.leo, grade = "3"): Promise<void> {
   await start(r, childId);
   await pickGrade(r, grade);
   await press(r, "register-continue");
+  await press(r, "details-continue");
 }
 
 export const isSelected = (r: Flow, testID: string): boolean => {
@@ -51,12 +52,13 @@ export const isSelected = (r: Flow, testID: string): boolean => {
 export const isDisabled = (r: Flow, testID: string): boolean =>
   r.byTestId(testID).props.accessibilityState?.disabled === true;
 
-export function expectStep(r: Flow, step: 1 | 2 | 3): void {
+export function expectStep(r: Flow, step: 1 | 2 | 3 | 4): void {
   expect([
     r.queryByTestId("signup-season-heading") !== null,
     r.queryByTestId("signup-step-2") !== null,
     r.queryByTestId("signup-step-3") !== null,
-  ]).toEqual([step === 1, step === 2, step === 3]);
+    r.queryByTestId("signup-step-4") !== null,
+  ]).toEqual([step === 1, step === 2, step === 3, step === 4]);
 }
 
 export type Sent = { id: string; childId: string; grade: string; divisionId: string | null };

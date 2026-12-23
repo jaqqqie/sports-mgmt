@@ -28,6 +28,7 @@ import { useStringParam } from "@/features/common/params";
 import { GuardianList } from "@/features/guardians/GuardianList";
 import { useNeedsYou } from "@/features/home/useNeedsYou";
 import { useOriginBack } from "@/features/notices/useOriginBack";
+import { DETAILS } from "@/features/registration/detailsWording";
 import { takePayAfterRegister } from "@/features/registration/payAfterRegister";
 import { SeasonsCard } from "@/features/registration/SeasonsCard";
 import { useChildRegistrations } from "@/features/registration/useRegistrationQueries";
@@ -39,7 +40,7 @@ const useStyles = makeStyles((t) => ({ section: { gap: t.space.md } }));
 
 /**
  * The child page's parts, in order (018 FR-001): the after-Register line (when due), the switcher, the header, Next up and the quick
- * actions, Teams & seasons with the open sign-ups, Guardians, More options. Remounted per child (the switcher swaps the child in place).
+ * actions, Teams & seasons with the open sign-ups, Guardians, Details (047), More options. Remounted per child (the switcher swaps the child in place).
  */
 function Profile({ child }: { child: ChildDetail }) {
   const styles = useStyles();
@@ -49,6 +50,7 @@ function Profile({ child }: { child: ChildDetail }) {
   const bannerRef = useRef<ComponentRef<typeof Text>>(null);
   const editRef = useRef<ComponentRef<typeof Button>>(null);
   const moreRef = useRef<ComponentRef<typeof Button>>(null);
+  const detailsRef = useRef<ComponentRef<typeof Button>>(null);
   // Back from a page opened here focuses the control that opened it; pages that don't remember one leave focus alone (001 FR-031).
   const noFallback = useRef<unknown>(null);
   // 013: back from the pay step opened by Register (no opener to remember) focuses the after-Register card.
@@ -196,6 +198,14 @@ function Profile({ child }: { child: ChildDetail }) {
         ) : null}
       </View>
 
+      <Row
+        ref={detailsRef}
+        title={DETAILS.row}
+        testID="child-details"
+        onPress={() =>
+          go(detailsRef, { pathname: "/(tabs)/kids/[childId]/details", params: { childId: id } })
+        }
+      />
       <Row
         ref={moreRef}
         title={CHILD_PAGE.more}

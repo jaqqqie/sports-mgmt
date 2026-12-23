@@ -35,6 +35,16 @@ export const REGISTER_RULES: RateRule[] = [
   { limit: 10, windowMs: MINUTE_MS },
   { limit: 50, windowMs: DAY_MS },
 ];
+/** 047: a parent reading and saving a child's details: health notes and addresses, so well under the default. */
+export const DETAILS_RULES: RateRule[] = [
+  { limit: 30, windowMs: MINUTE_MS },
+  { limit: 200, windowMs: DAY_MS },
+];
+/** 047: an admin opening private details, one family at a time. */
+export const PRIVATE_DETAILS_RULES: RateRule[] = [
+  { limit: 60, windowMs: MINUTE_MS },
+  { limit: 500, windowMs: DAY_MS },
+];
 export const INVITE_CREATE_RULES: RateRule[] = [{ limit: 20, windowMs: DAY_MS }];
 
 /**

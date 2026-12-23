@@ -227,4 +227,21 @@ describe("SQLSTATE -> HTTP [data-model §6]", () => {
     );
     expect(mapDbError({}).status).toBe(500);
   });
+
+  it("[047] a details refusal names the item, never a value", () => {
+    for (const item of ["address", "health", "jersey", "addressWithheld", "orderDate"])
+      expect(mapDbError({ code: "SM009", detail: item }).error.fields).toEqual({
+        [item]: "invalid",
+      });
+    const unknown = mapDbError({ code: "SM009", detail: "4417 Qzaddr Lane" });
+    expect(JSON.stringify(unknown)).not.toContain("Qzaddr");
+  });
+
+  it("[047] a conflict says whether the questions or the details changed; other details are not returned", () => {
+    for (const what of ["questions", "details"])
+      expect(mapDbError({ code: "SM022", detail: what }).error.fields).toEqual({
+        [what]: "changed",
+      });
+    expect(mapDbError({ code: "SM022", detail: "some-id" }).error.fields).toBeUndefined();
+  });
 });

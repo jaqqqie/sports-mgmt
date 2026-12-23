@@ -40,7 +40,11 @@ const RELATIONSHIP_CHOICES = relationshipOptions().map((o) => ({
   testID: `relationship-${o.value}`,
 }));
 
+/** 047 (A7): a guardian the address is hidden from can't invite. */
+const COURT_ORDER = "A court order stops you inviting guardians for this child. Ask the club.";
+
 const INVITE_ERRORS = {
+  address_hidden: COURT_ORDER,
   not_managing: "Only the managing guardian can invite guardians.",
   guardian_limit: "A child can have up to 8 guardians and pending invites.",
 } as const;
@@ -224,7 +228,10 @@ export default function InviteScreen() {
             <ActionError
               error={reshare.error}
               testID="invite-error"
-              byCode={{ invite_invalid: "This invite is no longer pending." }}
+              byCode={{
+                address_hidden: COURT_ORDER,
+                invite_invalid: "This invite is no longer pending.",
+              }}
               onRetry={() => reshare.mutate(active.inviteId)}
             />
             <Button

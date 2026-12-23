@@ -6,6 +6,8 @@ export const queryKeys = {
   childActivity: (childId: string) => ["children", childId, "activity"] as const,
   // 009: the child's Seasons card sits under the child key, so losing the child drops it too.
   childRegistrations: (childId: string) => ["children", childId, "registrations"] as const,
+  // 047: the child's details, under the child key. Held in memory only (no query persistence).
+  childDetails: (childId: string) => ["children", childId, "details"] as const,
   // 009: the registration link page, by its code (a signed-in adult's own children included).
   registrationLink: (code: string) => ["registration-link", code] as const,
   notices: ["notices"] as const,
@@ -36,6 +38,8 @@ export const queryKeys = {
     ["admin", "orgs", orgId, "seasons", seasonId, "registrations"] as const,
   registration: (orgId: string, seasonId: string, registrationId: string) =>
     ["admin", "orgs", orgId, "seasons", seasonId, "registrations", registrationId] as const,
+  seasonQuestions: (orgId: string, seasonId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "questions"] as const,
   // 010: a division's roster sits under the season key too (a deleted season drops it); the team page, Add players and the
   // division page read their counts from this one entry.
   divisionRoster: (orgId: string, seasonId: string, divisionId: string) =>

@@ -203,7 +203,7 @@ export const FORM = {
 
 /** The frame of the three steps (037). */
 export const STEPS = {
-  of: (n: number): string => `Step ${n} of 3`,
+  of: (n: number): string => `Step ${n} of 4`,
   back: "Back",
   backTo: (n: number): string => `Back to step ${n}`,
   close: "Close sign-up",

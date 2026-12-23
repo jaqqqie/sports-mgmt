@@ -496,6 +496,14 @@ export function orgActivitySentence(
       return `${actor} moved ${item.registration?.childName ?? "a child"} from ${item.registration?.fromTeamName ?? "a team"} to ${item.registration?.teamName ?? "a team"}`;
     case "registration.team_taken_off":
       return `${actor} took ${item.registration?.childName ?? "a child"} off ${item.registration?.teamName ?? "a team"}`;
+    case "season.questions_changed":
+      return `${actor} changed the sign-up questions for ${item.season?.name ?? "a season"}`;
+    case "registration.private_opened":
+      return `${actor} opened ${possessive(item.registration?.childName ?? "a child")} private details`;
+    case "registration.address_hidden":
+      return `${actor} hid ${possessive(item.registration?.childName ?? "a child")} address from ${item.subject?.name ?? "a guardian"}`;
+    case "registration.address_shown":
+      return `${actor} stopped hiding ${possessive(item.registration?.childName ?? "a child")} address from ${item.subject?.name ?? "a guardian"}`;
     case "team_event.added":
     case "team_event.changed":
     case "team_event.cancelled":

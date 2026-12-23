@@ -16,7 +16,7 @@ import {
 import { Hono } from "hono";
 import type { AppEnv } from "../context.js";
 import { asCaller } from "../db/as-user.js";
-import { permissionsIn, requirePermission } from "../db/queries/authz.js";
+import { requirePermission } from "../db/queries/authz.js";
 import {
   closeRegistration,
   getRegistrationDetail,
@@ -26,6 +26,7 @@ import {
   openRegistration,
   placeRegistration,
   registerChild,
+  registrationPowers,
   removeRegistration,
   requireChildsRegistration,
   requireMyChild,
@@ -170,11 +171,8 @@ export function registrationRoutes(deps: AppDeps): Hono<AppEnv> {
       await asCaller(deps.sql, c, async (tx) => {
         await requirePermission(tx, orgId, "registrations.read");
         await requireSeasonInOrg(tx, orgId, seasonId);
-        const perms = await permissionsIn(tx, orgId);
-        return getRegistrationDetail(tx, orgId, seasonId, registrationId, {
-          manage: perms.includes("registrations.manage"),
-          rosters: perms.includes("rosters.manage"),
-        });
+        const powers = await registrationPowers(tx, orgId);
+        return getRegistrationDetail(tx, orgId, seasonId, registrationId, powers);
       }),
     );
   });
@@ -190,11 +188,8 @@ export function registrationRoutes(deps: AppDeps): Hono<AppEnv> {
         await requirePermission(tx, orgId, "registrations.manage");
         await requireSeasonInOrg(tx, orgId, seasonId);
         await placeRegistration(tx, orgId, registrationId, body.expectedVersion, body.divisionId);
-        const perms = await permissionsIn(tx, orgId);
-        return getRegistrationDetail(tx, orgId, seasonId, registrationId, {
-          manage: true,
-          rosters: perms.includes("rosters.manage"),
-        });
+        const powers = await registrationPowers(tx, orgId);
+        return getRegistrationDetail(tx, orgId, seasonId, registrationId, powers);
       },
     );
     deps.kickDispatcher();

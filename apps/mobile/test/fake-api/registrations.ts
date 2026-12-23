@@ -13,7 +13,7 @@ import { DID, ORG1, SID, season, seasonsWorld } from "../seasons-support";
 
 export const CODE = "AbCdEfGhIjKlMnOpQrStUv";
 export const LINK = `sportsmgmt://r#c=${CODE}`;
-export const WORDING = "registration.sharing.v2";
+export const WORDING = "registration.sharing.v3";
 export const ORG_NAME = "Boerne Youth Chargers";
 export const REG = {
   leo: "c1111111-0000-4000-8000-000000000001",
@@ -55,6 +55,8 @@ export const regSeasonWorld = () =>
       }),
     ],
   });
+
+export const guardianId = (i: number) => `9a000000-0000-4000-8000-00000000000${i + 1}`;
 
 export interface Guardian {
   firstName: string;
@@ -128,6 +130,8 @@ export interface RegState {
     ageOnAsOf: number;
     guardians: { firstName: string; lastName: string; isMe: boolean }[];
   }[];
+  /** GET /v1/children/{id}/details by child (047); a child not listed has everything a sign-up needs. */
+  details: Record<string, ReturnType<typeof childDetails>>;
   /** The Seasons card of each child: items as the API sends them (`can.withdraw` is the caller's to set). */
   childItems: Record<string, Record<string, unknown>[]>;
   /** POST /v1/registrations bodies, withdraw ids, division and remove bodies, window bodies, in order. */
@@ -167,9 +171,65 @@ export function openLinkPage(over: Record<string, unknown> = {}) {
     // 013: null = no fee (today's "outside the app" line); `{ amountCents, cardPayments }` shows the Season fee card.
     fee: null,
     children: [],
+    // 047: what the season asks; a test that needs more sets its own.
+    questions: { version: 0, items: ["address", "contact_1", "health"] },
     ...over,
   };
 }
+
+const item = <T>(value: T, version = 1) => ({ value, version, confirmedAt: AT });
+export const ADDRESS = {
+  line1: "214 Cibolo Trail",
+  line2: null,
+  city: "Boerne",
+  state: "TX",
+  zip: "78006",
+};
+export const CONTACT = { name: "Grace Lin", relationship: "neighbor", phone: "+18305550163" };
+export const HEALTH = { nothing: true, note: null };
+export const storedItem = item;
+
+/** A child's details as the API sends them; nothing stored unless given. */
+export function childDetails(over: Record<string, unknown> = {}) {
+  const { items, ...rest } = over as { items?: Record<string, unknown> };
+  return {
+    items: {
+      address: null,
+      contact_1: null,
+      contact_2: null,
+      health: null,
+      doctor: null,
+      insurance: null,
+      school: null,
+      ...items,
+    },
+    hidden: null,
+    hiddenFrom: [],
+    seenBy: [],
+    last: null,
+    ...rest,
+  };
+}
+/** Holds the answers to PUTs until released: a save on a weak signal. */
+export function holdPuts(a: RegistrationApi): () => void {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const api = a as unknown as { handle(i: unknown, o?: { method?: string }): Promise<unknown> };
+  const inner = api.handle.bind(api);
+  api.handle = async (input, init) => {
+    const res = await inner(input, init);
+    if (init?.method === "PUT") await held;
+    return res;
+  };
+  return () => release();
+}
+/** Everything a sign-up needs already stored: step 3 is one press. */
+export const completeDetails = () =>
+  childDetails({
+    items: { address: item(ADDRESS), contact_1: item(CONTACT), health: item(HEALTH) },
+  });
 export const leoChild = (over: Record<string, unknown> = {}) => ({
   id: REG.leo,
   firstName: "Leo",
@@ -204,6 +264,7 @@ export function registrationApi(
     rows?: Row[];
     link?: Record<string, unknown>;
     childItems?: RegState["childItems"];
+    details?: RegState["details"];
   } = {},
 ): RegistrationApi {
   const base = newApi(world) as unknown as FakeApi & {
@@ -222,6 +283,7 @@ export function registrationApi(
     link: init.link ?? openLinkPage({ children: [leoChild(), sofiaChild()] }),
     children: [],
     childItems: init.childItems ?? {},
+    details: init.details ?? {},
     requests: [],
     seasonStarted: false,
     closedNow: false,
@@ -355,6 +417,27 @@ export function registrationApi(
       );
       return reply(201, { registrationId: b.id, childId: b.childId });
     }
+    const det = /^\/v1\/children\/([^/]+)\/details$/.exec(path);
+    if (det) {
+      const id = det[1] as string;
+      const current = reg.details[id] ?? completeDetails();
+      reg.details[id] = current;
+      if (method === "GET") return reply(200, current);
+      record();
+      const changes = (
+        body as { items: Record<string, { version: number | null; value: unknown }> }
+      ).items;
+      const items = current.items as Record<string, ReturnType<typeof item> | null>;
+      for (const [key, change] of Object.entries(changes))
+        if ((items[key]?.version ?? null) !== change.version)
+          return err(409, "edit_conflict", {
+            conflict: conflictNow(),
+            fields: { details: "changed" },
+          });
+      for (const [key, change] of Object.entries(changes))
+        items[key] = change.value === null ? null : item(change.value, (change.version ?? 0) + 10);
+      return reply(200, current);
+    }
     const childReg = /^\/v1\/children\/([^/]+)\/registrations$/.exec(path);
     if (method === "GET" && childReg) {
       const id = childReg[1] as string;
@@ -454,7 +537,8 @@ export function registrationApi(
           division: x.divisionId ? { ...divOf(x.divisionId) } : null,
           outsideRange: outside(divOf(x.divisionId), x.grade),
           recommended: recommended(x.grade),
-          guardians: x.guardians,
+          guardians: x.guardians.map((g, i) => ({ id: guardianId(i), ...g })),
+          details: null,
           registeredBy: x.registeredBy,
           registeredAt: x.registeredAt,
           divisions: DIVS.map((d) => ({ id: d.id, name: d.name })),
@@ -462,7 +546,13 @@ export function registrationApi(
           updatedBy: null,
           team: null,
           teamChoices: [],
-          can: { place: true, remove: true, setTeam: x.divisionId !== null },
+          can: {
+            place: true,
+            remove: true,
+            setTeam: x.divisionId !== null,
+            openPrivate: false,
+            hideAddress: false,
+          },
         };
       };
       if (r?.status !== "active") return err(410, "gone");

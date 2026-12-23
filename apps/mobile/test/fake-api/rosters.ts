@@ -30,6 +30,7 @@
  *   Child page Seasons card: child-season-team ("Team: <team>" / "Team not assigned yet"), child-season-staff (one per group)
  *   Team form refusal (ConfirmDialog prefix `team-has-players`): -dialog/-words/-confirm
  */
+
 import type { SchoolGrade } from "@sm/domain";
 import type { FakeApi } from "../_helpers";
 import { newApi } from "../_support";
@@ -45,6 +46,7 @@ import {
   team,
 } from "../seasons-support";
 import { role } from "../staff-support";
+import { guardianId } from "./registrations";
 
 export const ORG_NAME = "Boerne Youth Chargers";
 export const AT = "2027-05-21T15:00:00.000Z";
@@ -405,7 +407,8 @@ export function rosterApi(
       id: d.id,
       name: d.name,
     })),
-    guardians: r.guardians.map((g) => ({
+    guardians: r.guardians.map((g, i) => ({
+      id: guardianId(i),
       firstName: g.split(" ")[0],
       lastName: g.split(" ")[1] ?? "",
       phone: "+14155550101",
@@ -427,7 +430,10 @@ export function rosterApi(
       place: !ros.archivedSeason,
       remove: !ros.archivedSeason,
       setTeam: ros.canManage && !ros.archivedSeason && r.divisionId !== null,
+      openPrivate: false,
+      hideAddress: false,
     },
+    details: null,
   });
 
   // `api.fail(...)` for the roster paths (see the header).

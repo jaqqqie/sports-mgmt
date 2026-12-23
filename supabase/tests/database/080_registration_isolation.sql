@@ -138,7 +138,7 @@ select is(tests.q_as('hal', $$select string_agg(distinct k, ',' order by k) from
   'child_first_name,child_last_name,date_of_birth,division_id,grade,registered_at,registered_by_is_me,registered_by_name,registration_id,season_id,updated_at,updated_by_is_me,updated_by_name,version',
   '[FR-012] ... and in the one-registration read');
 select is(tests.q_as('hal', $$select string_agg(distinct k, ',' order by k) from app.registration_guardians_for_org(tests.org_id('Chargers'), tests.registration_id('C1', 'Chargers', 'Reg Fall')) t, jsonb_object_keys(to_jsonb(t)) k$$),
-  'email,first_name,is_registrant,last_name,phone_e164', '[FR-012] ... and in the guardians read: name, phone, email, who registered, nothing else');
+  'adult_id,email,first_name,is_registrant,last_name,phone_e164', '[FR-012, 047] ... and in the guardians read: id, name, phone, email, who registered, nothing else');
 select is(tests.qrows_as('hal', $$select first_name || ' ' || last_name || ':' || phone_e164 || ':' || is_registrant::text from app.registration_guardians_for_org(tests.org_id('Chargers'), tests.registration_id('C1', 'Chargers', 'Reg Fall'))$$),
   tests.srt('Alice Adams:+14155550101:true', 'Bob Brown:+14155550102:false'),
   '[FR-012, US2-AS3] C1''s registration shows both current guardians with their phone, and marks alice as the one who registered');
@@ -166,7 +166,7 @@ select is(tests.q_as('olga', $$select count(*) from app.registration_link_childr
 select is(tests.q_as('olga', $$select state || '/' || org_name || '/' || season_name from app.registration_link(tests.reg_code('Chargers', 'Reg Fall'))$$), 'open/Chargers/Reg Fall',
   '[FR-022, FR-004] olga, a signed-in outsider with the link, sees the season page');
 select is(tests.q_as('olga', $$select string_agg(distinct k, ',' order by k) from app.registration_link(tests.reg_code('Chargers', 'Reg Fall')) t, jsonb_object_keys(to_jsonb(t)) k$$),
-  'age_as_of,card_payments,close_date,divisions,end_date,fee_cents,org_name,season_id,season_name,sport,start_date,state',
+  'age_as_of,card_payments,close_date,divisions,end_date,fee_cents,items,org_name,questions_version,season_id,season_name,sport,start_date,state',
   '[FR-022] ... and exactly the public columns (013 adds fee_cents and card_payments, null unless the link is open): no count, no registration, no person');
 select is(tests.q_as('olga', $$select count(*) from app.registration_link(tests.reg_code('Chargers', 'Reg Fall')) t where t::text ~* '\m(C1|C2|C3|Alpha|Beta|Adams|Brown|Davis)\M|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}.*registered'$$), '0',
   '[FR-022] the link row mentions no child or guardian name');

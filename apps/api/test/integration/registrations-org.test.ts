@@ -215,7 +215,7 @@ describe("[US2-AS3, FR-012] one registration", () => {
     ]);
     expect(
       Object.keys((res.body as { guardians: object[] }).guardians[0] as object).sort(),
-    ).toEqual(["email", "firstName", "isRegistrant", "lastName", "phone"]);
+    ).toEqual(["email", "firstName", "id", "isRegistrant", "lastName", "phone"]);
   });
   it("a guardian added later appears; one removed disappears; the child's current name shows [Edge: A child's details change]", async () => {
     const sw = await springWorld("og-live");

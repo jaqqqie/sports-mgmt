@@ -170,7 +170,7 @@ export async function lastLeagueListingChange(tx: Tx, leagueId: string) {
   return toChange(rows[0]);
 }
 
-function toChange(r: { name: string | null; is_me: boolean; at: Date } | undefined) {
+export function toChange(r: { name: string | null; is_me: boolean; at: Date } | undefined) {
   return {
     changedBy: r?.name ? { name: r.name, isMe: r.is_me } : null,
     changedAt: (r?.at ?? new Date()).toISOString(),

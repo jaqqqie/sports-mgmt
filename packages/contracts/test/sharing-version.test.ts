@@ -12,13 +12,16 @@ const body = {
 };
 
 describe("RegisterRequest and the sharing wording version", () => {
-  it.each(["registration.sharing.v1", "registration.sharing.v2"])("accepts %s, as sent", (v) => {
-    expect(RegisterRequest.parse({ ...body, sharingWordingVersion: v })).toMatchObject({
-      sharingWordingVersion: v,
-    });
-    expect(SharingWordingVersion.safeParse(v).success).toBe(true);
-  });
-  it.each(["registration.sharing.v0", "registration.sharing.v3", "v2", "", undefined])(
+  it.each(["registration.sharing.v1", "registration.sharing.v2", "registration.sharing.v3"])(
+    "accepts %s, as sent",
+    (v) => {
+      expect(RegisterRequest.parse({ ...body, sharingWordingVersion: v })).toMatchObject({
+        sharingWordingVersion: v,
+      });
+      expect(SharingWordingVersion.safeParse(v).success).toBe(true);
+    },
+  );
+  it.each(["registration.sharing.v0", "registration.sharing.v4", "v2", "", undefined])(
     "refuses %s",
     (v) => {
       expect(RegisterRequest.safeParse({ ...body, sharingWordingVersion: v }).success).toBe(false);

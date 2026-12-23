@@ -209,6 +209,8 @@ export async function withListingConflict<T>(
   lastChange: (
     tx: Tx,
   ) => Promise<{ changedBy: { name: string; isMe: boolean } | null; changedAt: string }>,
+  /** 047: what changed, when the route names it. */
+  fields?: Record<string, string>,
 ): Promise<T> {
   try {
     return await asCaller(deps.sql, c, fn);
@@ -216,6 +218,7 @@ export async function withListingConflict<T>(
     if ((err as { code?: string } | null)?.code !== "SM022") throw err;
     throw ApiProblem.of("edit_conflict", {
       conflict: await asCaller(deps.sql, c, lastChange),
+      ...(fields ? { fields } : {}),
     });
   }
 }

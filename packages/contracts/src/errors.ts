@@ -62,6 +62,8 @@ export const SM_CODES = [
   "SM057",
   "SM058",
   "SM059",
+  "SM060",
+  "SM061",
 ] as const;
 export type SmCode = (typeof SM_CODES)[number];
 
@@ -123,6 +125,8 @@ export const API_ERROR_CODES = [
   "payment_provider_failed",
   "invite_wrong_address",
   "invite_no_email",
+  "address_hidden",
+  "own_child",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -184,6 +188,8 @@ export const HTTP_STATUS_BY_ERROR_CODE: Record<ApiErrorCode, number> = {
   fee_already_marked: 409,
   invite_wrong_address: 403,
   invite_no_email: 410,
+  address_hidden: 403,
+  own_child: 403,
   payment_provider_failed: 502,
 };
 
@@ -256,6 +262,8 @@ export const SM_MAPPING: Record<SmCode, SmMapping> = {
   SM057: { name: "fee_already_marked", code: "fee_already_marked", status: 409 },
   SM058: { name: "invite_wrong_address", code: "invite_wrong_address", status: 403 },
   SM059: { name: "invite_no_email", code: "invite_no_email", status: 410 },
+  SM060: { name: "address_hidden", code: "address_hidden", status: 403 },
+  SM061: { name: "own_child", code: "own_child", status: 403 },
 };
 
 export function isSmCode(value: unknown): value is SmCode {

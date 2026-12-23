@@ -1,9 +1,10 @@
-import type { LinkChild, RegistrationLinkPage } from "@sm/contracts";
+import type { LinkChild, RegisterDetails, RegistrationLinkPage } from "@sm/contracts";
 import { preselect, recommendDivisions, type SchoolGrade } from "@sm/domain";
 
 export type OpenPage = Extract<RegistrationLinkPage, { state: "open" }>;
 export type Division = OpenPage["divisions"][number];
-export type Step = 1 | 2 | 3;
+/** 1 child, 2 division, 3 details (047), 4 check. */
+export type Step = 1 | 2 | 3 | 4;
 
 /** "Not sure: let <org> choose", as a choice of the division list. */
 export const LET_ORG_CHOOSE = "none";
@@ -33,7 +34,12 @@ export function divisionChoice(page: OpenPage, child: LinkChild, answers: Answer
 }
 
 /** The last request sent for a child: its id is used again only while the answers are the same. */
-export type Tried = { id: string; grade: SchoolGrade; divisionId: string | null };
+export type Tried = {
+  id: string;
+  grade: SchoolGrade;
+  divisionId: string | null;
+  details?: RegisterDetails;
+};
 
 /**
  * The id to send (ADR 0014). The same answers keep the last try's id, so a retry after a lost answer is a replay. Changed answers get a
@@ -45,7 +51,10 @@ export function requestFor(
   answers: Omit<Tried, "id">,
   newId: () => string,
 ): Tried {
-  return tried && tried.grade === answers.grade && tried.divisionId === answers.divisionId
+  return tried &&
+    tried.grade === answers.grade &&
+    tried.divisionId === answers.divisionId &&
+    JSON.stringify(tried.details) === JSON.stringify(answers.details)
     ? tried
     : { id: newId(), ...answers };
 }

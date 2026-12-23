@@ -182,7 +182,7 @@ select is(tests.q($$select (qual ~ 'my_org_ids_with')::text from pg_policies whe
 select is(tests.q($$select count(*) from pg_policies where schemaname = 'app' and tablename = 'team_assignment' and policyname = 'team_assignment_select'$$), '1', '[§4] team_assignment_select exists');
 select is(tests.q($$select count(*) from pg_proc where pronamespace = 'authz'::regnamespace and prosrc ~ '''(org_admin|coach|treasurer|registrar|league_admin)'''$$), '0',
   '[FR-003, §5] no authz function body contains a quoted role key');
-select is(tests.q($$select count(*) from pg_proc where pronamespace = 'authz'::regnamespace$$), '25', '[§5, 008b §2.6, 011 §3.1, 012 §3.2, 026] the authz schema holds 25 functions (+ can_read_chat and can_post_chat for 012; 15 - 6 + 10, + 5 league functions, + my_child_team_ids and can_read_team_schedule)');
+select is(tests.q($$select count(*) from pg_proc where pronamespace = 'authz'::regnamespace$$), '28', '[047, §5, 008b §2.6, 011 §3.1, 012 §3.2, 026] the authz schema holds 28 functions (047: the three that decide a hidden address; + can_read_chat and can_post_chat for 012; 15 - 6 + 10, + 5 league functions, + my_child_team_ids and can_read_team_schedule)');
 select is(tests.q($$select count(*) from pg_proc p where (p.pronamespace = 'authz'::regnamespace and p.proname in
     ('my_admin_org_ids', 'my_admin_org_ids_mfa', 'my_admin_league_ids_mfa', 'my_co_admin_adult_ids', 'is_org_admin', 'is_org_admin_mfa'))
     or (p.pronamespace = 'app'::regnamespace and p.proname in ('require_org_admin', 'require_org_admin_mfa'))$$), '0',

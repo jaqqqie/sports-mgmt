@@ -183,8 +183,8 @@ select is(tests.err_as('alice', tests.reg081('null', 'Mustangs', 'C2', '1')), 'S
 select is(tests.err_as('alice', tests.reg081('e', 'Mustangs', 'C2', 'null')), 'SM009', '[data-model §3.3] a null grade: SM009');
 select is(tests.err_as('alice', tests.reg081('e', 'Mustangs', 'C2', '1', 'null', 'null')), 'SM009', '[FR-007] a null wording version: SM009');
 select is(tests.err_as('alice', tests.reg081('e', 'Mustangs', 'C2', '1', 'null', 'v1')), 'SM009', '[FR-007] a wording version that is not registration.sharing.vN: SM009');
-select is(tests.rb('', 'tests.q_as(''alice'', ' || quote_literal(tests.reg081('f', 'Mustangs', 'C2', '1', 'null', 'registration.sharing.v7')) || ')'), (select tests.uid('r081:f')::text || '/false'),
-  '[Principle VII] the database records whatever well-formed version it is given (the contract pins the current one; the row says which wording was shown)');
+select is(tests.rb('', 'tests.q_as(''alice'', ' || quote_literal(tests.reg081('f', 'Mustangs', 'C2', '1', 'null', 'registration.sharing.v2')) || ')'), (select tests.uid('r081:f')::text || '/false'),
+  '[Principle VII] the row says which wording was shown (from version 3 the details come with it: 118)');
 -- The state around the clock
 select is(tests.rb($$select tests.authenticate_as_adult('dana'); $$ || tests.close081('Mustangs', '1'), 'tests.err_as(''alice'', ' || quote_literal(tests.reg081('g', 'Mustangs', 'C2', '1', 'null')) || ')'), 'SM040',
   '[FR-002, US3-AS5] an admin-closed window: SM040 registration_closed');

@@ -47,6 +47,14 @@ export const FIELD_LABELS: Record<string, string> = {
   preferredName: "preferred name",
   dateOfBirth: "date of birth",
   relationship: "relationship",
+  // 047: a child's details. The item is named, its content never is.
+  address: "home address",
+  contact_1: "first emergency contact",
+  contact_2: "second emergency contact",
+  health: "health note",
+  doctor: "doctor",
+  insurance: "insurance",
+  school: "school",
 };
 
 const SENSITIVE_FIELDS = new Set(["dateofbirth", "date_of_birth"]);
@@ -100,7 +108,12 @@ function changeLine(who: string, c: ActivityChangeInput, ctx: ActivityContext): 
   return `${who} cleared ${label}`;
 }
 
-function registrationLine(item: ActivityItemInput, who: string, child: string): string {
+function registrationLine(
+  item: ActivityItemInput,
+  who: string,
+  child: string,
+  subject: string | undefined,
+): string {
   const r = item.registration;
   const season = r?.seasonName ?? "a season";
   const org = r?.orgName ?? "the organization";
@@ -122,12 +135,18 @@ function registrationLine(item: ActivityItemInput, who: string, child: string): 
       return `${who} moved ${child} from ${r?.fromTeamName ?? "a team"} to ${r?.teamName ?? "a team"} for ${season}`;
     case "registration.team_taken_off":
       return `${who} took ${child} off ${r?.teamName ?? "a team"} for ${season}`;
+    case "registration.private_opened":
+      return `${who} opened ${possessive(child)} private details for ${season}`;
+    case "registration.address_hidden":
+      return `${who} hid ${possessive(child)} address from ${subject ?? "a guardian"} under a court order`;
+    case "registration.address_shown":
+      return `${who} stopped hiding ${possessive(child)} address from ${subject ?? "a guardian"}`;
     default:
       return `${who} removed ${possessive(child)} registration for ${season}`;
   }
 }
 
-/** One line per event, or per changed field for `child.updated`. */
+/** One line per event, or per changed field for `child.updated` and `child.details_changed`. */
 export function activityLines(item: ActivityItemInput, ctx: ActivityContext = {}): string[] {
   const who = actorName(item.actor);
   const subject = item.subject?.name;
@@ -135,7 +154,8 @@ export function activityLines(item: ActivityItemInput, ctx: ActivityContext = {}
   switch (item.action) {
     case "child.created":
       return [`${who} added ${child}`];
-    case "child.updated": {
+    case "child.updated":
+    case "child.details_changed": {
       const lines = (item.changes ?? [])
         .map((c) => changeLine(who, c, ctx))
         .filter((l): l is string => l !== null);
@@ -177,7 +197,10 @@ export function activityLines(item: ActivityItemInput, ctx: ActivityContext = {}
     case "registration.team_put_on":
     case "registration.team_moved":
     case "registration.team_taken_off":
-      return [registrationLine(item, who, child)];
+    case "registration.private_opened":
+    case "registration.address_hidden":
+    case "registration.address_shown":
+      return [registrationLine(item, who, child, subject)];
     default:
       return [`${who} made a change`];
   }

@@ -15,6 +15,7 @@ import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { adminApi } from "@/features/admin/adminApi";
 import { LoadError } from "@/features/common/errors";
 import { FeesCardSlot } from "@/features/fees/FeesCard";
+import { QuestionsRow } from "@/features/registration/QuestionsScreen";
 import { RegistrationCard } from "@/features/registration/RegistrationCard";
 import { CARD as REGISTRATION } from "@/features/registration/wording";
 import { SeasonScheduleCard } from "@/features/schedules/SeasonScheduleCard";
@@ -41,7 +42,7 @@ import { formatDateRange, PAGE, SPORT_LABELS } from "./wording";
  * replaced by the limit text). Rows open the division page (archived seasons too); the Divisions card starts with the team count line.
  * `useSeason` turns a 410 into "This season was deleted." and the org page. Focus: the name heading.
  * Edit/Archive/Restore/Delete live in `SeasonActions`. 009: the Registration card (when the caller may read registrations) sits
- * between the as-of line and the divisions, the Fees card (013; shown with `fees.read` in the org's permissions) right after it, the Schedule card (011; hidden without schedule access) after that, and each division row adds "N registered"; closing the registration sheet focuses
+ * between the as-of line and the divisions, the Fees card (013; shown with `fees.read` in the org's permissions) right after it, the Schedule card (011; hidden without schedule access) after that, the Questions row (047; `registrations.manage`) with the Registration card, and each division row adds "N registered"; closing the registration sheet focuses
  * the card's status (`useReturnFocus`, nothing remembered: focus is left alone on every other return).
  */
 export function SeasonPage({
@@ -132,6 +133,7 @@ export function SeasonPage({
               rememberOpener={rememberOpener}
             />
           ) : null}
+          <QuestionsRow orgId={orgId} seasonId={seasonId} />
           <FeesCardSlot
             orgId={orgId}
             seasonId={seasonId}

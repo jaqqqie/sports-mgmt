@@ -339,6 +339,7 @@ describe("[FR-004, FR-022] the link page reveals nothing to a stranger", () => {
     expect(Object.keys(res.body).sort()).toEqual([
       "can",
       "child",
+      "details",
       "division",
       "divisions",
       "grade",

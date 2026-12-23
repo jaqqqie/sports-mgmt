@@ -1,4 +1,5 @@
-import { type ApiErrorCode, isSmCode, SM_MAPPING } from "@sm/contracts";
+import { type ApiErrorCode, isSmCode, SeasonAnswers, SM_MAPPING } from "@sm/contracts";
+import { SIGNUP_ITEMS } from "@sm/domain";
 
 export interface MappedError {
   status: number;
@@ -70,12 +71,26 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   fee_not_owed: "This season has no fee to pay.",
   card_payments_unavailable: "Card payments aren't available for this organization right now.",
   fee_already_marked: "This fee is already marked paid.",
+  address_hidden: "This address is hidden under a court order.",
+  own_child: "Another admin must do this: you are this child's guardian.",
   payment_provider_failed: "The payment service didn't answer. Try again.",
   internal: "Something went wrong.",
 };
 
 const SCHEDULE_DETAIL =
   /^(kind|date|startTime|endTime|arriveTime|location|opponent|homeAway|notes|firstDate|untilDate|weekdays|reason|reasonText):([a-z_]+)(?::([0-9]+))?$/;
+
+/** 047: the item or answer a details save or a sign-up refused. The name only, never the value. */
+const DETAIL_FIELDS: ReadonlySet<string> = new Set([
+  ...SIGNUP_ITEMS,
+  ...Object.keys(SeasonAnswers.shape),
+  "items",
+  "details",
+  "seen",
+  "addressWithheld",
+  "orderDate",
+  "holdsOrder",
+]);
 
 /** 012: `<field>:<reason>` (contracts "Errors"); no count. 011's `notes` is a different field, so the two lists never overlap. */
 const CHAT_DETAIL =
@@ -105,10 +120,17 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
     const issue = err.detail === "future" || err.detail === "too_old" ? err.detail : "invalid";
     return problem("invalid_dob", m.status, { dateOfBirth: issue });
   }
+  // 047: what changed under a sign-up or a details save. Other SM022 details (an event, a post) are ids: not returned.
+  if (code === "SM022" && (err.detail === "questions" || err.detail === "details")) {
+    return problem("edit_conflict", m.status, { [err.detail]: "changed" });
+  }
   // A move target, a person picked or an invite's team that is gone: the same 410, with the field the app marks.
   if (
     code === "SM023" &&
-    (err.detail === "divisionId" || err.detail === "adultId" || err.detail === "teamId")
+    (err.detail === "divisionId" ||
+      err.detail === "adultId" ||
+      err.detail === "teamId" ||
+      err.detail === "guardianId")
   ) {
     return problem("gone", m.status, { [err.detail]: "gone" });
   }
@@ -164,9 +186,10 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
     (err.detail === "city" ||
       err.detail === "state" ||
       err.detail === "isPublic" ||
-      err.detail === "query")
+      err.detail === "query" ||
+      DETAIL_FIELDS.has(err.detail ?? ""))
   ) {
-    return problem("validation_failed", m.status, { [err.detail]: "invalid" });
+    return problem("validation_failed", m.status, { [err.detail as string]: "invalid" });
   }
   // 011: `<field>:<reason>[:<n>]`, after 010's exact details above (none of them has a colon).
   if (code === "SM009" && err.detail !== undefined) {

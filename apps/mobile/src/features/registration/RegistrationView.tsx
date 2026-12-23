@@ -22,6 +22,8 @@ import {
   Screen,
   Text,
 } from "@/ui";
+import { GuardianAddress } from "./GuardianAddress";
+import { RegistrationDetailsCard } from "./RegistrationDetailsCard";
 import { registrationApi } from "./registrationApi";
 import { useRegistration, useRegistrationsFailure } from "./useRegistrationQueries";
 import { VIEW } from "./wording";
@@ -210,6 +212,14 @@ function Body({
     place.error && !isApiError(place.error, "edit_conflict") && !isApiError(place.error, "gone")
       ? place.error
       : null;
+  const listed = new Set(r.guardians.map((g) => g.id));
+  const formerGuardians = [
+    ...new Map(
+      (r.details?.hiddenFrom ?? [])
+        .filter((h) => !listed.has(h.guardianId))
+        .map((h) => [h.guardianId, h]),
+    ).values(),
+  ];
   const showRemoveError =
     remove.error && !isApiError(remove.error, "edit_conflict") && !isApiError(remove.error, "gone")
       ? remove.error
@@ -245,31 +255,53 @@ function Body({
       <View style={styles.section}>
         <Heading level="heading">{VIEW.guardians}</Heading>
         {r.guardians.map((g) => (
-          <View
-            key={`${g.firstName} ${g.lastName} ${g.phone}`}
-            testID="registration-guardian"
-            accessible
-            accessibilityLabel={[
-              `${g.firstName} ${g.lastName}`,
-              formatPhoneForInput(g.phone),
-              g.email,
-            ]
-              .filter(Boolean)
-              .join(", ")}
-            style={styles.guardian}
-          >
-            <Text importantForAccessibility="no">{`${g.firstName} ${g.lastName}`}</Text>
-            <Text tone="muted" importantForAccessibility="no">
-              {formatPhoneForInput(g.phone)}
-            </Text>
-            {g.email ? (
+          <View key={g.id} style={styles.guardian}>
+            <View
+              testID="registration-guardian"
+              accessible
+              accessibilityLabel={[
+                `${g.firstName} ${g.lastName}`,
+                formatPhoneForInput(g.phone),
+                g.email,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              style={styles.guardian}
+            >
+              <Text importantForAccessibility="no">{`${g.firstName} ${g.lastName}`}</Text>
               <Text tone="muted" importantForAccessibility="no">
-                {g.email}
+                {formatPhoneForInput(g.phone)}
               </Text>
-            ) : null}
+              {g.email ? (
+                <Text tone="muted" importantForAccessibility="no">
+                  {g.email}
+                </Text>
+              ) : null}
+            </View>
+            <GuardianAddress
+              orgId={orgId}
+              seasonId={seasonId}
+              registration={r}
+              guardianId={g.id}
+              guardianName={`${g.firstName} ${g.lastName}`}
+            />
+          </View>
+        ))}
+        {/* A restriction outlives the guardianship: someone no longer listed above is still marked. */}
+        {formerGuardians.map((h) => (
+          <View key={h.guardianId} style={styles.guardian}>
+            <Text>{h.guardianName}</Text>
+            <GuardianAddress
+              orgId={orgId}
+              seasonId={seasonId}
+              registration={r}
+              guardianId={h.guardianId}
+              guardianName={h.guardianName}
+            />
           </View>
         ))}
       </View>
+      <RegistrationDetailsCard key={r.id} orgId={orgId} seasonId={seasonId} registration={r} />
       <Text tone="muted" testID="registration-registered-by">
         {VIEW.registeredBy(r.registeredBy.name, r.registeredBy.isMe, r.registeredAt)}
       </Text>

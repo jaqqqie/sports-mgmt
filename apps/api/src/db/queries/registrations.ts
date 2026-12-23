@@ -4,6 +4,7 @@ import type {
   ChildTeamStaffGroup,
   DivisionBasis,
   LinkFee,
+  RegisterDetails,
   RegistrationDetail,
   RegistrationDivision,
   RegistrationLinkPage,
@@ -12,9 +13,17 @@ import type {
   SeasonRegistrationsResponse,
   Sport,
 } from "@sm/contracts";
-import { compareDivisions, compareTeamNames, isOutsideRange, recommendDivisions } from "@sm/domain";
+import {
+  compareDivisions,
+  compareTeamNames,
+  isOutsideRange,
+  recommendDivisions,
+  type SignupItem,
+} from "@sm/domain";
 import { ApiProblem } from "../../middleware/errors.js";
 import type { Tx } from "../pool.js";
+import { permissionsIn } from "./authz.js";
+import { privateStatement, registrationDetails } from "./details.js";
 import { rosterCounts } from "./rosterCounts.js";
 
 /**
@@ -42,6 +51,9 @@ interface LinkRow {
   /** 013: null unless `state = 'open'` and the season has a fee. */
   fee_cents: number | null;
   card_payments: boolean | null;
+  /** 047: null unless open. */
+  questions_version: number | null;
+  items: SignupItem[] | null;
 }
 
 interface LinkChildRow {
@@ -77,7 +89,8 @@ export async function lookupRegistrationLink(
 ): Promise<RegistrationLinkPage> {
   const rows = await tx<LinkRow[]>`
     select state, org_name, season_name, sport::text as sport, start_date::text, end_date::text,
-           age_as_of::text, close_date::text, divisions, fee_cents, card_payments
+           age_as_of::text, close_date::text, divisions, fee_cents, card_payments,
+           questions_version, items::text[] as items
       from app.registration_link(${code})`;
   const r = rows[0];
   if (!r || r.state === "invalid") return { state: "invalid" };
@@ -103,6 +116,7 @@ export async function lookupRegistrationLink(
     },
     closeDate: r.close_date,
     fee: linkFee(r, cardsOffered),
+    questions: { version: r.questions_version ?? 0, items: r.items ?? [] },
     divisions: [...(r.divisions ?? [])].sort(compareDivisions),
     children: kids.map((k) => ({
       id: k.child_id,
@@ -123,6 +137,8 @@ export interface RegisterInput {
   grade: SchoolGrade;
   divisionId: string | null;
   sharingWordingVersion: string;
+  /** 047: what wording version 3 shares; undefined with an earlier one. */
+  details?: RegisterDetails | undefined;
 }
 
 /** `replayed` is true when the id already existed for this adult, child and season: nothing was written (ADR 0014). */
@@ -130,10 +146,12 @@ export async function registerChild(
   tx: Tx,
   input: RegisterInput,
 ): Promise<{ registrationId: string; replayed: boolean }> {
+  if (input.details !== undefined) await privateStatement(tx);
   const rows = await tx<{ registration_id: string; replayed: boolean }[]>`
     select registration_id, replayed from app.register_child(
       ${input.id}::uuid, ${input.code}, ${input.childId}::uuid, ${input.grade}::app.school_grade,
-      ${input.divisionId}::uuid, ${input.sharingWordingVersion})`;
+      ${input.divisionId}::uuid, ${input.sharingWordingVersion},
+      ${input.details === undefined ? null : JSON.stringify(input.details)}::text::jsonb)`;
   const r = rows[0] as { registration_id: string; replayed: boolean };
   return { registrationId: r.registration_id, replayed: r.replayed === true };
 }
@@ -440,6 +458,7 @@ interface OneRow {
 }
 
 interface GuardianRow {
+  adult_id: string;
   first_name: string;
   last_name: string;
   phone_e164: string;
@@ -460,24 +479,53 @@ async function oneRow(tx: Tx, orgId: string, registrationId: string): Promise<On
   return rows[0] ?? null;
 }
 
+/** What the caller may do to a registration in this org; the commands check again. */
+export interface RegistrationPowers {
+  manage: boolean;
+  rosters: boolean;
+  hideAddress: boolean;
+}
+export async function registrationPowers(tx: Tx, orgId: string): Promise<RegistrationPowers> {
+  const held = await permissionsIn(tx, orgId);
+  return {
+    manage: held.includes("registrations.manage"),
+    rosters: held.includes("rosters.manage"),
+    hideAddress: held.includes("guardian_restrictions.manage"),
+  };
+}
+
+/** 047: the registration in the path is of that season, active or ended, else `410 gone`. */
+export async function requireRegistrationInSeason(
+  tx: Tx,
+  orgId: string,
+  seasonId: string,
+  registrationId: string,
+): Promise<void> {
+  const rows = await tx<{ one: number }[]>`
+    select 1 as one from app.season_registration
+     where id = ${registrationId}::uuid and season_id = ${seasonId}::uuid and organization_id = ${orgId}::uuid`;
+  if (rows.length === 0) throw ApiProblem.of("gone");
+}
+
 /**
  * One active registration of this season (FR-012): else `410 gone`. `may.manage` (registrations.manage) and
- * `may.rosters` (rosters.manage) fold into `can`.
+ * `may.rosters` (rosters.manage) fold into `can`. 047: `details` is null unless the database gives them.
  */
 export async function getRegistrationDetail(
   tx: Tx,
   orgId: string,
   seasonId: string,
   registrationId: string,
-  may: { manage: boolean; rosters: boolean },
+  may: RegistrationPowers,
 ): Promise<RegistrationDetail> {
   const r = await oneRow(tx, orgId, registrationId);
   if (!r || r.season_id !== seasonId) throw ApiProblem.of("gone");
   const season = await seasonFacts(tx, orgId, seasonId);
   const divisions = await seasonDivisions(tx, orgId, seasonId);
   const guardians = await tx<GuardianRow[]>`
-    select first_name, last_name, phone_e164, email, is_registrant
+    select adult_id, first_name, last_name, phone_e164, email, is_registrant
       from app.registration_guardians_for_org(${orgId}::uuid, ${registrationId}::uuid)`;
+  const details = await registrationDetails(tx, orgId, registrationId);
   const age = r.age_on_as_of;
   const division = divisions.find((d) => d.id === r.division_id) ?? null;
   const teamChoices =
@@ -506,6 +554,7 @@ export async function getRegistrationDetail(
       name: d.name,
     })),
     guardians: guardians.map((g) => ({
+      id: g.adult_id,
       firstName: g.first_name,
       lastName: g.last_name,
       phone: g.phone_e164,
@@ -523,7 +572,11 @@ export async function getRegistrationDetail(
       place: may.manage && !season.archived,
       remove: may.manage,
       setTeam: may.rosters && !season.archived && division !== null,
+      openPrivate: details !== null,
+      // Only where the page can also show it and lift it.
+      hideAddress: may.hideAddress && details !== null,
     },
+    details,
   };
 }
 

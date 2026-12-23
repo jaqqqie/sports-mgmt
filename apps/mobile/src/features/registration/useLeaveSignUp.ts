@@ -4,8 +4,8 @@ import { BACK_ACTIONS, useOriginReturn } from "@/features/notices/useOriginBack"
 import type { Step } from "./signUpAnswers";
 
 /**
- * Everything that leaves the sign-up, in one guard (037 A5): two guards on one page would each answer the same Back. Back on steps 2 and
- * 3 goes a step back; from step 1 it leaves, as Close does from step 2, first asking "Discard changes?" once a grade is picked for any
+ * Everything that leaves the sign-up, in one guard (037 A5): two guards on one page would each answer the same Back. Back on steps 2 to
+ * 4 goes a step back; from step 1 it leaves, as Close does from step 2, first asking "Discard changes?" once a grade is picked for any
  * child. A page opened from Home's Needs you then returns to Home (016). While a sign-up is being sent Back waits for the answer, so
  * the answers can't change under it. `done`: the sign-up's own navigation goes through unheld.
  */

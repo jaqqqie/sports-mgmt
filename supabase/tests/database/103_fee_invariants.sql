@@ -255,7 +255,7 @@ select is(tests.q($$select string_agg(e::text, ',' order by e) from (select e fr
   '[§1] the two labels follow the 23 existing ones, in the order of PERMISSION_KEYS');
 select is(tests.qrows($$select role_key || ':' || permission_key::text from app.role_permission where permission_key::text in ('fees.read', 'fees.manage')$$),
   tests.srt('org_admin:fees.read', 'org_admin:fees.manage'), '[FR-014, §2.5, Assumptions] only org_admin holds either key: no coach, registrar, treasurer or league admin');
-select is(tests.q($$select count(*) from app.role_permission where role_key = 'org_admin'$$), '17', '[§2.5, 026, 046] the org admin holds seventeen permissions (the fourteen of 012, once admin_mfa.manage is retired, the two fee keys and listing.manage)');
+select is(tests.q($$select count(*) from app.role_permission where role_key = 'org_admin'$$), '19', '[§2.5, 026, 046, 047] the org admin holds nineteen permissions');
 select is(tests.q($$select count(*) from app.role_position_permission where permission_key::text in ('fees.read', 'fees.manage')$$), '0', '[§2.2] no position grants a fee permission (admin-area keys are refused there: rule 011-1)');
 select is(tests.q($$select count(*) from audit.entry where action = 'role.changed' and actor_kind = 'operator' and organization_ids is null and after ->> 'key' = 'org_admin' and after -> 'permissions' ? 'fees.manage' and not (before -> 'permissions' ? 'fees.manage')$$), '1',
   '[§2.5] migration 77 wrote one role.changed entry for the org admin that adds the fee keys');

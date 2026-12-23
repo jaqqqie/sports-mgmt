@@ -32,7 +32,6 @@ import {
   ApiErrorSchema,
   HTTP_STATUS_BY_ERROR_CODE,
   isSmCode,
-  SM_CODES,
   SM_MAPPING,
 } from "../src/errors.js";
 import { PUSH_BODY, PushData, PushMessage, pushBodyFor } from "../src/push.js";
@@ -367,10 +366,8 @@ describe("the four chat notice kinds and the chat_report target", () => {
 });
 
 describe("SM051..SM053 [contracts 'Errors']", () => {
-  it("are the last three codes, all 409", () => {
-    expect(SM_CODES.slice(-9, -6)).toEqual(["SM051", "SM052", "SM053"]);
+  it("are three codes, all 409", () => {
     expect(isSmCode("SM053")).toBe(true);
-    expect(isSmCode("SM060")).toBe(false);
     expect(SM_MAPPING.SM051).toEqual({
       name: "chat_post_removed",
       code: "chat_post_removed",

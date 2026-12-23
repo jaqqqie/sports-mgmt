@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sharingWordingV3 } from "../src/details.js";
 import {
   ACCEPTED_SHARING_VERSIONS,
   likelyGrades,
@@ -17,11 +18,12 @@ const jo = { firstName: "Jo", lastName: "Lee", isMe: false };
 const ORG = "Boerne Youth Chargers";
 
 describe("sharing wording versions [037 A4]", () => {
-  it("v2 is current; v1 and v2 are the accepted ones", () => {
-    expect(SHARING_WORDING_VERSION).toBe("registration.sharing.v2");
+  it("v3 is current; v1, v2 and v3 are the accepted ones", () => {
+    expect(SHARING_WORDING_VERSION).toBe("registration.sharing.v3");
     expect(ACCEPTED_SHARING_VERSIONS).toEqual([
       "registration.sharing.v1",
       "registration.sharing.v2",
+      "registration.sharing.v3",
     ]);
   });
 });
@@ -51,6 +53,27 @@ describe("registration.sharing.v2", () => {
       "Sam Ortega",
       "Priya Ortega (you)",
       "Jo Lee",
+    ]);
+  });
+});
+
+describe("registration.sharing.v3 [047]", () => {
+  const words = (items: Parameters<typeof sharingWordingV3>[0]["items"]) =>
+    sharingWordingV3({ childFirstName: "Leo", orgName: ORG, guardians: [priya, sam], items });
+
+  it("v2's heading and guardians, each item asked once, and what coaches see", () => {
+    expect(words(["address", "contact_1", "health", "second_guardian", "contact_2"])).toEqual({
+      ...sharingWording({ childFirstName: "Leo", orgName: ORG, guardians: [priya, sam] }),
+      asked: ["home address", "emergency contacts", "health notes"],
+      coaches:
+        "Coaches of Leo’s team will see health notes, emergency contacts, and guardians’ names and phones.",
+    });
+  });
+  it("lists only what is asked", () => {
+    expect(words(["health", "jersey", "tackle"]).asked).toEqual([
+      "health notes",
+      "jersey size",
+      "tackle experience",
     ]);
   });
 });

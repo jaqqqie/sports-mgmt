@@ -1,14 +1,20 @@
 import {
+  ChildDetails,
   ChildRegistrationsResponse,
+  type HideAddressRequest,
   type OpenRegistrationRequest,
   type PlaceRegistrationRequest,
+  PrivateDetails,
   type RegisterRequest,
   RegisterResponse,
   type RegistrationCloseDateRequest,
   RegistrationDetail,
   RegistrationLinkPage,
+  type SaveChildDetailsRequest,
   SeasonDetail,
+  SeasonQuestions,
   SeasonRegistrationsResponse,
+  type SetSeasonQuestionsRequest,
   StartPaymentResponse,
   type WindowVersionRequest,
 } from "@sm/contracts";
@@ -48,6 +54,38 @@ export const registrationApi = {
       body: { attemptId },
       response: StartPaymentResponse,
     }),
+  // 047 (ADR 0029)
+  childDetails: (childId: string) =>
+    request("GET", `/v1/children/${enc(childId)}/details`, { response: ChildDetails }),
+  saveChildDetails: (childId: string, body: SaveChildDetailsRequest) =>
+    request("PUT", `/v1/children/${enc(childId)}/details`, { body, response: ChildDetails }),
+  questions: (orgId: string, seasonId: string) =>
+    request("GET", `${season(orgId, seasonId)}/questions`, { response: SeasonQuestions }),
+  setQuestions: (orgId: string, seasonId: string, body: SetSeasonQuestionsRequest) =>
+    request("PUT", `${season(orgId, seasonId)}/questions`, { body, response: SeasonQuestions }),
+  /** Each call is recorded. The answer is for the screen's own state only: never a query or mutation cache. */
+  openPrivate: (orgId: string, seasonId: string, registrationId: string) =>
+    request("POST", `${one(orgId, seasonId, registrationId)}/private-details`, {
+      response: PrivateDetails,
+    }),
+  hideAddress: (
+    orgId: string,
+    seasonId: string,
+    registrationId: string,
+    guardianId: string,
+    body: HideAddressRequest,
+  ) =>
+    request(
+      "PUT",
+      `${one(orgId, seasonId, registrationId)}/guardians/${enc(guardianId)}/address-restriction`,
+      { body, response: RegistrationDetail },
+    ),
+  showAddress: (orgId: string, seasonId: string, registrationId: string, guardianId: string) =>
+    request(
+      "DELETE",
+      `${one(orgId, seasonId, registrationId)}/guardians/${enc(guardianId)}/address-restriction`,
+      { response: RegistrationDetail },
+    ),
   open: (orgId: string, seasonId: string, body: OpenRegistrationRequest) =>
     request("POST", `${season(orgId, seasonId)}/registration/open`, {
       body,

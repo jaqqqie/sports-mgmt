@@ -153,13 +153,14 @@ describe("[A5] the Family tab pressed with a grade picked", () => {
 });
 
 describe("[SC-001] the link page to a saved registration", () => {
-  it("takes 4 presses when the grade preselects the division", async () => {
+  it("takes 5 presses when the grade preselects the division", async () => {
     const api = linkApi();
     const { sent } = watchRegistrations(api);
     const r = await open(api);
     await press(r, `signup-register-${REG.leo}`);
     await press(r, "register-grade-3");
     await press(r, "register-continue");
+    await press(r, "details-continue");
     await press(r, "register-submit");
     expect(sent).toHaveLength(1);
   });

@@ -102,11 +102,12 @@ export function isOutsideRange(
  * The wording the app shows now. Pinned: a change to any word needs a new version (009 FR-007, Principle VII, ADR 0009): add it here
  * and to `ACCEPTED_SHARING_VERSIONS`, and keep the old text as `sharingLinesV1` is kept, the record of what earlier families agreed to.
  */
-export const SHARING_WORDING_VERSION = "registration.sharing.v2";
+export const SHARING_WORDING_VERSION = "registration.sharing.v3";
 /** What the API takes: every version an installed build still shows. A version leaves once no such build is in use. */
 export const ACCEPTED_SHARING_VERSIONS = [
   "registration.sharing.v1",
   "registration.sharing.v2",
+  "registration.sharing.v3",
 ] as const;
 
 function listAnd(parts: readonly string[]): string {
@@ -120,7 +121,10 @@ export type SharingInput = {
   guardians: readonly { firstName: string; lastName: string; isMe: boolean }[];
 };
 
-/** Version 2 (037): what the organization will see, in the parts the sign-up's last step lays out. */
+/**
+ * Version 2 (037): what the organization will see, in the parts the sign-up's last step lays out. No longer shown: kept as the
+ * record of what `registration.sharing.v2` said, and the heading and guardian lines of version 3 (`sharingWordingV3`, details.ts).
+ */
 export function sharingWording(input: SharingInput): {
   heading: string;
   child: string;

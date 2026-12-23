@@ -35,6 +35,8 @@ export type TextFieldProps = Omit<
   hint?: string;
   /** Read the error as part of the accessible name ("Location. Enter a location."), not only as the hint (011). Default: the name is the label. */
   errorInLabel?: boolean;
+  /** The accessible name when the visible label alone is ambiguous (two "Name" fields). It must contain the label. */
+  spokenLabel?: string;
 };
 
 export function TextField({
@@ -42,6 +44,7 @@ export function TextField({
   error,
   hint,
   errorInLabel = false,
+  spokenLabel = label,
   testID,
   ...input
 }: TextFieldProps) {
@@ -55,7 +58,7 @@ export function TextField({
       <TextInput
         {...input}
         testID={testID}
-        accessibilityLabel={errorInLabel && error ? `${label}. ${error}` : label}
+        accessibilityLabel={errorInLabel && error ? `${spokenLabel}. ${error}` : spokenLabel}
         accessibilityHint={errorInLabel && error ? hint : (error ?? hint)}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         placeholderTextColor={theme.color.textMuted}
