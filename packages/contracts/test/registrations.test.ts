@@ -141,6 +141,7 @@ describe("RegistrationLinkPage [FR-004, FR-022]", () => {
   const open = {
     state: "open",
     questions: { version: 0, items: ["address", "contact_1", "health"] },
+    waivers: [],
     orgName: "Boerne Youth Chargers",
     season: {
       name: "Fall 2027",
@@ -377,6 +378,7 @@ describe("the Seasons card and the admin schemas [FR-011, FR-013, FR-016]", () =
         remove: true,
         setTeam: true,
         openPrivate: false,
+        seeWaivers: false,
         hideAddress: false,
       },
       details: null,

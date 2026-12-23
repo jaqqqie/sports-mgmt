@@ -50,6 +50,16 @@ export const EMERGENCY_RULES: RateRule[] = [
   { limit: 20, windowMs: MINUTE_MS },
   { limit: 300, windowMs: DAY_MS },
 ];
+/** 049: an admin adding PDFs, up to 5 MB each. */
+export const WAIVER_UPLOAD_RULES: RateRule[] = [
+  { limit: 10, windowMs: MINUTE_MS },
+  { limit: 40, windowMs: DAY_MS },
+];
+/** 049: every PDF sent to a phone: a family reads about six at a sign-up. */
+export const WAIVER_OPEN_RULES: RateRule[] = [
+  { limit: 30, windowMs: MINUTE_MS },
+  { limit: 300, windowMs: DAY_MS },
+];
 export const INVITE_CREATE_RULES: RateRule[] = [{ limit: 20, windowMs: DAY_MS }];
 
 /**

@@ -9,6 +9,7 @@ import { useDiscardGuard } from "@/features/common/useDiscardGuard";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import { useSeason, useSeasonCache, useSeasonFailure } from "@/features/seasons/useSeasonQueries";
 import { PAGE } from "@/features/seasons/wording";
+import { NoLiabilityWarning } from "@/features/waivers/WaiverRows";
 import { Button, DateField, Heading, Screen, Text } from "@/ui";
 import { registrationApi } from "./registrationApi";
 import { SHEET } from "./wording";
@@ -109,6 +110,7 @@ export function RegistrationSheet({
           <Text tone="muted" testID="registration-sheet-help">
             {SHEET.help}
           </Text>
+          {mode === "open" ? <NoLiabilityWarning orgId={orgId} seasonId={seasonId} /> : null}
           {conflict ? (
             <ConflictBanner testID="registration-sheet-conflict" conflict={conflict} />
           ) : null}

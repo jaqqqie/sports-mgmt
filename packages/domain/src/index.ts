@@ -12,3 +12,4 @@ export * from "./schedule.js";
 export * from "./season.js";
 export * from "./staff.js";
 export * from "./team.js";
+export * from "./waivers.js";

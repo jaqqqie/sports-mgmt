@@ -206,6 +206,14 @@ describe("[047 A7] hiding an address", () => {
     ).not.toBeNull();
   });
 
+  it("keeps the signed waivers in reach after the details have closed (049)", async () => {
+    const closed = { openPrivate: false, hideAddress: false };
+    const reads = await open(api({ details: null, can: { ...closed, seeWaivers: true } }).a);
+    expect(reads.queryByTestId("registration-waivers")).not.toBeNull();
+    const not = await open(api({ details: null, can: { ...closed, seeWaivers: false } }).a);
+    expect(not.queryByTestId("registration-waivers")).toBeNull();
+  });
+
   it("another club's mark has no Stop, and no permission means no buttons", async () => {
     const other = { ...MARK, mine: false, orderDate: null, setAt: null, setByName: null };
     const r = await open(api({ details: { ...SHARED, hiddenFrom: [other] } }).a);

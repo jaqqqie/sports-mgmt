@@ -16,6 +16,18 @@ jest.mock("expo-router", () => require("./mocks/expo-router"));
 jest.mock("expo-secure-store", () => require("./mocks/expo-secure-store"));
 jest.mock("expo-crypto", () => require("./mocks/expo-crypto"));
 jest.mock("expo-file-system", () => require("./mocks/expo-file-system"));
+// 049: the PDF viewer's web view is native; here it is a plain view that keeps its props.
+jest.mock("react-native-webview", () => ({
+  WebView: (props: Record<string, unknown>) => {
+    const react = require("react");
+    react.useEffect(() => {
+      (globalThis as { pdfFails?: boolean }).pdfFails
+        ? (props.onError as (() => void) | undefined)?.()
+        : (props.onLoad as (() => void) | undefined)?.();
+    }, []);
+    return react.createElement(require("react-native").View, props);
+  },
+}));
 jest.mock("expo-local-authentication", () => require("./mocks/expo-local-authentication"), {
   virtual: true,
 });

@@ -37,6 +37,7 @@ import { staffRoutes } from "./routes/staff.js";
 import { stripeRoutes } from "./routes/stripe.js";
 import { teamScheduleRoutes } from "./routes/team-schedule.js";
 import { teamsRoutes } from "./routes/teams.js";
+import { waiverRoutes } from "./routes/waivers.js";
 
 /**
  * The app factory (plan: injected deps; tests build their own). Every `/v1` route runs
@@ -77,6 +78,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   v1.route("/", seasonsRoutes(deps));
   v1.route("/", registrationRoutes(deps));
   v1.route("/", detailsRoutes(deps));
+  v1.route("/", waiverRoutes(deps));
   v1.route("/", clubRoutes(deps));
   v1.route("/", rosterRoutes(deps));
   v1.route("/", teamsRoutes(deps));

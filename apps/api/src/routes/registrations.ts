@@ -36,6 +36,7 @@ import {
 } from "../db/queries/registrations.js";
 import { teamRef } from "../db/queries/rosters.js";
 import { requireSeasonInOrg, seasonDetailOrGone } from "../db/queries/seasons.js";
+import { myEndedSignedSignUps } from "../db/queries/waivers.js";
 import type { AppDeps } from "../deps.js";
 import { linksOf } from "../links/config.js";
 import { parseJson, parseWith } from "../middleware/errors.js";
@@ -75,10 +76,12 @@ export function registrationRoutes(deps: AppDeps): Hono<AppEnv> {
 
   app.get("/children/:childId/registrations", async (c) => {
     const { childId } = parseWith(ChildIdParams, c.req.param());
-    const items = await asCaller(deps.sql, c, (tx) =>
-      listChildRegistrations(tx, childId, deps.payments !== null),
+    return c.json(
+      await asCaller(deps.sql, c, async (tx) => ({
+        items: await listChildRegistrations(tx, childId, deps.payments !== null),
+        endedSigned: await myEndedSignedSignUps(tx, childId),
+      })),
     );
-    return c.json({ items });
   });
 
   app.post("/children/:childId/registrations/:registrationId/withdraw", async (c) => {

@@ -1,6 +1,6 @@
 # Roadmap
 
-What is next, in order, and what is waiting. Updated when an item starts, finishes or changes; finished items are removed (git has the history). Last updated 2026-12-22.
+What is next, in order, and what is waiting. Updated when an item starts, finishes or changes; finished items are removed (git has the history). Last updated 2026-12-23.
 
 ## Standing decisions
 
@@ -49,7 +49,7 @@ Registration is the first big buy-in: league setup, the parent's sign-up and pay
 
 The shared design is approved (`specs/045-registration-design`): the plan file's "The shared design" has the owner's decisions, where each item lives, who sees it, and the mockups.
 
-Slices, in order, each on the full lane in its own session: 10a find a club; 10b the form; 10b-2 the coach's emergency page; 10c signed waivers; 10d places and waitlist; 10e extras, sibling discount and two payments; 10f documents and photo. 10a is merged (PR #80, `specs/046-find-a-club`). 10b is built (`specs/047-sign-up-questions`). 10b-2 is built (`specs/048-coach-emergency-page`); its iPhone checks are release blocker 52. **Next: 10c.** Counsel's answers are needed before 10c and 10f.
+Slices, in order, each on the full lane in its own session: 10a find a club; 10b the form; 10b-2 the coach's emergency page; 10c signed waivers; 10d places and waitlist; 10e extras, sibling discount and two payments; 10f documents and photo. 10a is merged (PR #80, `specs/046-find-a-club`). 10b (`specs/047-sign-up-questions`) and 10b-2 (`specs/048-coach-emergency-page`) are merged; iPhone checks: row 52. **In progress: 10c** (`specs/049-signed-waivers`). Legal questions don't block: build on researched assumptions; counsel reviews before go-live (row 51).
 
 ## Later, not scheduled
 

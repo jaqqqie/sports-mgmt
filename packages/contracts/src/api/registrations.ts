@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ChangedBy, IsoDate, IsoDateTime, Uuid } from "./common.js";
 import { RegisterDetails, RegistrationDetails, SignupItemKey } from "./details.js";
 import { ChildRegistrationFee, LinkFee } from "./fees.js";
+import { SignUpWaiver, WaiverSignatures } from "./waivers.js";
 
 /**
  * Registration (009, contracts/api.md). Imports only `common.ts`: `seasons.ts` imports this file for
@@ -71,6 +72,8 @@ export const RegistrationLinkPage = z.discriminatedUnion("state", [
     fee: LinkFee.nullable(),
     /** 047: what this season asks, the always-asked items included. */
     questions: z.object({ version: z.number().int().min(0), items: z.array(SignupItemKey) }),
+    /** 049: the papers to read and sign, in WAIVER_KINDS order. */
+    waivers: z.array(SignUpWaiver),
   }),
 ]);
 export type RegistrationLinkPage = z.infer<typeof RegistrationLinkPage>;
@@ -86,6 +89,8 @@ export const RegisterRequest = z.object({
   sharingWordingVersion: SharingWordingVersion,
   /** 047: required with wording version 3, refused with an earlier one (the database checks). */
   details: RegisterDetails.optional(),
+  /** 049: one answer for each of the season's waivers; left out when it has none. */
+  signatures: WaiverSignatures.optional(),
 });
 export type RegisterRequest = z.infer<typeof RegisterRequest>;
 export const RegisterResponse = z.object({ registrationId: Uuid, childId: Uuid });
@@ -124,7 +129,14 @@ export const ChildRegistration = z.object({
   fee: ChildRegistrationFee.nullable(),
 });
 export type ChildRegistration = z.infer<typeof ChildRegistration>;
-export const ChildRegistrationsResponse = z.object({ items: z.array(ChildRegistration) }); // newest season first
+export const ChildRegistrationsResponse = z.object({
+  /** Newest season first. */
+  items: z.array(ChildRegistration),
+  /** 049: ended sign-ups that signed waivers: the family keeps those records. */
+  endedSigned: z
+    .array(z.object({ registrationId: Uuid, seasonName: z.string(), orgName: z.string() }))
+    .default([]),
+});
 export type ChildRegistrationsResponse = z.infer<typeof ChildRegistrationsResponse>;
 export const ChildRegistrationParams = z.object({ childId: Uuid, registrationId: Uuid });
 
@@ -253,6 +265,8 @@ export const RegistrationDetail = z.object({
     /** 047. */
     openPrivate: z.boolean(),
     hideAddress: z.boolean(),
+    /** 049: registration_details.read, also after `details` has closed: the club keeps seeing signatures. */
+    seeWaivers: z.boolean(),
   }),
   /** 047: null = nothing shared (an earlier sign-up), not allowed, or 30 days past the season. */
   details: RegistrationDetails.nullable(),

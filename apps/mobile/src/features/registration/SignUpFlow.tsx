@@ -17,6 +17,15 @@ import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { clearPendingInvite, loadPendingInviteEntry } from "@/auth/pendingInvite";
 import { FIND } from "@/features/clubs/wording";
 import { ActionError, LoadError } from "@/features/common/errors";
+import { SignStep } from "@/features/waivers/SignStep";
+import {
+  type ChildPapers,
+  EMPTY_PAPER,
+  hasPapers,
+  leftToSign,
+  signaturesOf,
+} from "@/features/waivers/signDraft";
+import { SIGN } from "@/features/waivers/wording";
 import { Button, Heading, Placeholder, Screen, Text } from "@/ui";
 import {
   checkDetails,
@@ -46,7 +55,9 @@ import {
   NO_ANSWERS,
   type OpenPage,
   requestFor,
+  type Stage,
   type Step,
+  stagesOf,
   type Tried,
 } from "./signUpAnswers";
 import { useDoubleTapGuard } from "./useDoubleTapGuard";
@@ -65,6 +76,9 @@ function withinLimit<T>(work: Promise<T>): Promise<T> {
   return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 const sendWithinLimit = (body: RegisterRequest) => withinLimit(registrationApi.register(body));
+
+/** 049: what a 422 names when a signature was refused. */
+const SIGNATURE_KEYS = ["typedName", "childTypedName", "answer", "signatures"];
 
 /** The items and answers of a season a 422 can name (047). */
 const ANSWER_KEYS = [
@@ -91,7 +105,7 @@ const NO_PROBLEMS: Problems = { errors: {}, season: {}, notice: null, changed: [
 
 /**
  * Signing a child up for a season (009, 037; H-1, H-2), opened by a registration link over the Family tab: the season and my children,
- * then grade and division, the child's details (047), then the check and what the org will see. One route holds the four steps and
+ * then grade and division, the child's details (047), the papers to sign (049, when the season has some), then the check and what the org will see. One route holds the steps and
  * each child's answers, so Back keeps them; nothing typed is stored on the phone. Closed, not-yet-open and unknown links say so and offer nothing (an unknown code reveals nothing). The season is read
  * again on return, so a child added meanwhile appears; a link that closes after step 1 keeps the step, and the send is refused.
  * Afterwards the page is replaced by the child's page (`dismissTo` Family, then push), and by the pay step over it when a fee is owed
@@ -115,7 +129,7 @@ export function SignUpFlow({
   );
   useRefreshOnFocus(query.refetch);
 
-  const [step, setStep] = useState<Step>(1);
+  const [stage, setStage] = useState<Stage>("season");
   const [childId, setChildId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Readonly<Record<string, Answers>>>({});
   const tried = useRef(new Map<string, Tried>());
@@ -128,12 +142,15 @@ export function SignUpFlow({
   if (query.data?.state === "open") lastOpen.current = query.data;
   const page = lastOpen.current;
   const child = page?.children.find((c) => c.id === childId) ?? null;
-  // A child who is no longer mine has no step 2 or 3.
-  const at: Step = child === null ? 1 : step;
+  const waivers = page?.waivers ?? [];
+  const stages = stagesOf(waivers.length > 0);
+  // A child who is no longer mine has no later step. Nor is there a sign step once the club asks for nothing.
+  const at: Stage = child === null ? "season" : !stages.includes(stage) ? "check" : stage;
+  const position = (stages.indexOf(at) + 1) as Step;
   const chosen = (child && answers[child.id]) ?? NO_ANSWERS;
 
   // 047: read from step 2 on, for last time's grade, then step 3's form.
-  const detailsQuery = useChildDetails(child?.id ?? "", at > 1);
+  const detailsQuery = useChildDetails(child?.id ?? "", at !== "season");
   const details = detailsQuery.data;
   // Last time's grade moved up, until the parent picks one.
   const lastGrade = SCHOOL_GRADES.find((g) => g === details?.last?.grade);
@@ -153,6 +170,13 @@ export function SignUpFlow({
   const [settled, setSettled] = useState<Readonly<Record<string, Settled>>>({});
   const ready = child ? settled[child.id] : undefined;
   const [problems, setProblems] = useState<Problems>(NO_PROBLEMS);
+
+  // 049: signatures are per child; what was opened holds for the whole sign-up, as the server's record of it does.
+  const [papers, setPapers] = useState<Readonly<Record<string, ChildPapers>>>({});
+  const childPapers: ChildPapers = (child && papers[child.id]) || {};
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
+  const [signNotice, setSignNotice] = useState<string | null>(null);
+  const [reloading, setReloading] = useState(false);
 
   /** Something changed or was refused: back to step 3 with the latest, keeping what was typed. */
   const backToDetails = async (
@@ -193,7 +217,17 @@ export function SignUpFlow({
             : DETAILS.fix),
       changed,
     });
-    setStep(3);
+    setStage("details");
+  };
+
+  /** 049: the papers changed under a sign-up: read them again, then show what is left to sign. */
+  const backToPapers = async () => {
+    setReloading(true);
+    const { data } = await query.refetch();
+    setReloading(false);
+    const asked = data?.state === "open" ? data.waivers.length > 0 : waivers.length > 0;
+    setSignNotice(asked ? SIGN.papersChanged : SIGN.papersGone);
+    setStage(asked ? "sign" : "check");
   };
 
   const [saving, setSaving] = useState(false);
@@ -225,33 +259,75 @@ export function SignUpFlow({
           void backToDetails(sent.childId, fields, sent.details?.seen ?? {});
           return;
         }
+        if (error.code === "edit_conflict" && fields.waivers) {
+          register.reset();
+          void backToPapers();
+          return;
+        }
+        if (error.code === "waiver_not_opened") {
+          // The server's record of the opening is gone (over a day old): that paper is opened and signed again.
+          const stale = waivers.filter((w) => fields[w.kind]);
+          setOpened((all) => new Set([...all].filter((id) => stale.every((w) => w.fileId !== id))));
+          setPapers((all) => {
+            const next = { ...all[sent.childId] };
+            for (const w of stale) next[w.kind] = { ...(next[w.kind] ?? EMPTY_PAPER), done: null };
+            return { ...all, [sent.childId]: next };
+          });
+          register.reset();
+          setSignNotice(SIGN.notOpened);
+          setStage("sign");
+          return;
+        }
+        if (
+          error.code === "validation_failed" &&
+          SIGNATURE_KEYS.some((k) => fields[k] !== undefined)
+        ) {
+          setPapers((all) => {
+            const next = { ...all[sent.childId] };
+            for (const w of waivers)
+              next[w.kind] = { ...(next[w.kind] ?? EMPTY_PAPER), done: null };
+            return { ...all, [sent.childId]: next };
+          });
+          register.reset();
+          setSignNotice(SIGN.fix);
+          setStage("sign");
+          return;
+        }
         // Refused (already registered, closed, a removed division): what this page shows is out of date, step 1 included.
         void query.refetch();
       }
     },
   });
 
-  const go = (next: Step) => {
+  const go = (next: Stage) => {
     register.reset();
     setSaveError(null);
-    setStep(next);
+    setSignNotice(null);
+    setStage(next);
   };
-  const busy = register.isPending || saving;
+  const busy = register.isPending || saving || reloading;
+  const unsigned = leftToSign(waivers, childPapers);
+  // Never a check with a paper unsigned: one that changed while the parent was on it sends them back.
+  if (at === "check" && unsigned > 0) {
+    setSignNotice(SIGN.papersChanged);
+    setStage("sign");
+  }
   // A child who has been registered meanwhile leaves nothing to lose.
   const open = new Set(page?.children.filter((c) => c.registration === null).map((c) => c.id));
   const dirty =
     Object.entries(answers).some(([id, a]) => a.grade !== null && open.has(id)) ||
-    Object.entries(drafts).some(([id, d]) => touched(d) && open.has(id));
+    Object.entries(drafts).some(([id, d]) => touched(d) && open.has(id)) ||
+    Object.entries(papers).some(([id, p]) => hasPapers(p) && open.has(id));
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
   // Each step's button appears about where the last one's was: the second tap of a double tap must not agree to words not yet read.
-  const tooSoon = useDoubleTapGuard(at === 4);
+  const tooSoon = useDoubleTapGuard(at === "check");
   const { backTestID, back, close, dialog } = useLeaveSignUp({
     code,
-    step: at,
+    step: position,
     busy,
     dirty,
     done: registered !== null,
-    onStepBack: () => go((at - 1) as Step),
+    onStepBack: () => go(stages[position - 2] ?? "season"),
   });
 
   /** Step 3's Continue: changed child items are saved first, then the check. */
@@ -308,7 +384,7 @@ export function SignUpFlow({
     const next = settle(questions, stored, found.withheld, found.answers);
     setSettled((all) => ({ ...all, [childId]: next }));
     setProblems(NO_PROBLEMS);
-    go(4);
+    go(waivers.length > 0 ? "sign" : "check");
   };
 
   const submit = () => {
@@ -316,9 +392,16 @@ export function SignUpFlow({
     const { selected } = divisionChoice(page, child, mine);
     if (selected === null) return;
     const divisionId = selected === LET_ORG_CHOOSE ? null : selected;
+    const signatures = signaturesOf(waivers, childPapers);
+    if (signatures === null) return;
     const request = requestFor(
       tried.current.get(child.id),
-      { grade: mine.grade, divisionId, details: ready.details },
+      {
+        grade: mine.grade,
+        divisionId,
+        details: ready.details,
+        ...(signatures ? { signatures } : null),
+      },
       randomUUID,
     );
     tried.current.set(child.id, request);
@@ -363,16 +446,16 @@ export function SignUpFlow({
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
   const registerButtons = useRef(new Map<string, unknown>());
   useFocusWhenReady(headingRef, loaded);
-  const came = useRef<Step>(1);
+  const came = useRef<Stage>("season");
   useEffect(() => {
-    if (at === 1 && came.current !== 1)
+    if (at === "season" && came.current !== "season")
       focusNode((childId && registerButtons.current.get(childId)) || headingRef.current);
     came.current = at;
   }, [at, childId]);
 
   const header = <Stack.Screen options={{ headerShown: false }} />;
 
-  if (at === 2 && page && child) {
+  if (at === "division" && page && child) {
     return (
       <Screen
         key="2"
@@ -385,13 +468,13 @@ export function SignUpFlow({
             answers={mine}
             onContinue={(settled) => {
               setAnswers((all) => ({ ...all, [child.id]: settled }));
-              go(3);
+              go("details");
             }}
           />
         }
       >
         {header}
-        <SignUpTop step={2} onBack={back} onClose={close} />
+        <SignUpTop step={position} total={stages.length} onBack={back} onClose={close} />
         <SignUpDivision
           page={page}
           child={child}
@@ -404,7 +487,7 @@ export function SignUpFlow({
     );
   }
 
-  if (at === 3 && page && child) {
+  if (at === "details" && page && child) {
     return (
       <Screen
         key="3"
@@ -425,7 +508,13 @@ export function SignUpFlow({
         }
       >
         {header}
-        <SignUpTop step={3} busy={busy} onBack={back} onClose={close} />
+        <SignUpTop
+          step={position}
+          total={stages.length}
+          busy={busy}
+          onBack={back}
+          onClose={close}
+        />
         {detailsQuery.isError && !details ? (
           <LoadError error={detailsQuery.error} onRetry={() => void detailsQuery.refetch()} />
         ) : null}
@@ -450,7 +539,48 @@ export function SignUpFlow({
     );
   }
 
-  if (at === 4 && page && child && ready) {
+  if (at === "sign" && page && child && ready) {
+    return (
+      <Screen
+        key="sign"
+        scroll
+        headerless
+        keyboardPersistTaps
+        footerFloats={false}
+        footer={
+          <Button
+            large
+            label={SIGN.continue(unsigned)}
+            testID="sign-continue"
+            disabled={unsigned > 0}
+            onPress={() => go("check")}
+          />
+        }
+      >
+        {header}
+        <SignUpTop step={position} total={stages.length} onBack={back} onClose={close} />
+        <SignStep
+          key={child.id}
+          code={code}
+          waivers={waivers}
+          childFirstName={child.firstName}
+          seasonName={page.season.name}
+          orgName={page.orgName}
+          papers={childPapers}
+          opened={opened}
+          notice={signNotice}
+          onChange={(kind, next) =>
+            setPapers((all) => ({ ...all, [child.id]: { ...all[child.id], [kind]: next } }))
+          }
+          onChanged={() => void backToPapers()}
+          onOpened={(fileId) => setOpened((all) => new Set(all).add(fileId))}
+        />
+        {dialog}
+      </Screen>
+    );
+  }
+
+  if (at === "check" && page && child && ready) {
     return (
       <Screen
         key="4"
@@ -472,7 +602,7 @@ export function SignUpFlow({
         }
       >
         {header}
-        <SignUpTop step={4} busy={busy} onBack={back} />
+        <SignUpTop step={position} total={stages.length} busy={busy} onBack={back} />
         <SignUpCheck
           page={page}
           child={child}
@@ -481,7 +611,8 @@ export function SignUpFlow({
           items={ready.items}
           busy={busy}
           error={register.error}
-          onChangeAnswers={() => go(2)}
+          notice={signNotice}
+          onChangeAnswers={() => go("division")}
           onRetry={submit}
         />
         {dialog}
@@ -493,7 +624,12 @@ export function SignUpFlow({
   return (
     <Screen key="1" scroll headerless>
       {header}
-      <SignUpTop step={data?.state === "open" ? 1 : null} backTestID={backTestID} onBack={back} />
+      <SignUpTop
+        step={data?.state === "open" ? 1 : null}
+        total={stages.length}
+        backTestID={backTestID}
+        onBack={back}
+      />
       {query.isError ? (
         <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
@@ -536,7 +672,7 @@ export function SignUpFlow({
           onRegister={(c) => {
             setChildId(c.id);
             setProblems(NO_PROBLEMS);
-            go(2);
+            go("division");
           }}
           onAddChild={() => router.push("/(tabs)/kids/add")}
         />

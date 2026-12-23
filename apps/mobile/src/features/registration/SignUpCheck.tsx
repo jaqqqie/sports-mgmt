@@ -36,7 +36,7 @@ const useStyles = makeStyles((t) => ({
   line: { flexDirection: "row" as const, gap: t.space.sm },
 }));
 
-/** Step 4 (037, H-2): the child and answers with Change, exactly what the org will see (version 3), and the fee. The button follows it. */
+/** The check, the last step (037, H-2): the child and answers with Change, exactly what the org will see (version 3), and the fee. The button follows it. */
 export function SignUpCheck({
   page,
   child,
@@ -45,6 +45,7 @@ export function SignUpCheck({
   items,
   busy,
   error,
+  notice,
   onChangeAnswers,
   onRetry,
 }: {
@@ -56,6 +57,8 @@ export function SignUpCheck({
   items: readonly SignupItem[];
   busy: boolean;
   error: unknown;
+  /** 049: the club stopped asking for papers while the parent was here. */
+  notice?: string | null;
   onChangeAnswers: () => void;
   onRetry: () => void;
 }) {
@@ -82,6 +85,11 @@ export function SignUpCheck({
   return (
     <View style={styles.step} testID="signup-step-4">
       <Heading ref={headingRef}>{STEPS.check}</Heading>
+      {notice ? (
+        <Text tone="danger" accessibilityRole="alert" testID="register-notice">
+          {notice}
+        </Text>
+      ) : null}
       <Tappable
         label={`${fullName(child)}, ${summary}. ${STEPS.change}`}
         disabled={busy}

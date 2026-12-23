@@ -52,6 +52,10 @@ nothing.
 **Emergency details (048):** Ray's and Kendra's team shows all four cases: Leo has a health note, Ella "nothing to tell",
 Lucia's note is not given, and Tomas's family signed up under the earlier wording and has shared nothing.
 
+**Signed waivers (049):** the season asks for four papers (concussion, participation, photo, equipment at $250), each a one-page
+demo PDF. Lucia's father signed them, said no to photos and marked her too young to sign. Everyone else signed up before
+the club added them and shows as not signed. Sign in as Rosa and sign Diego up to try it.
+
 Admin Payments page: 5 paid, 2 unpaid, 1 refunded.
 
 To try an invite yourself, invite one of these emails (or a new one) from the app, then sign in as that address to accept. Accepting gives access at once; there is no confirm step, and an invite can only be for an email address (025).

@@ -10,6 +10,7 @@ import { queryKeys } from "@/api/keys";
 import { ActionError, LoadError } from "@/features/common/errors";
 import { TeamChoiceCard } from "@/features/rosters/TeamChoiceCard";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
+import { SIGNED } from "@/features/waivers/wording";
 import { formatPhoneForInput } from "@/forms/phone";
 import {
   Button,
@@ -19,6 +20,7 @@ import {
   makeStyles,
   RadioGroup,
   RadioOption,
+  Row,
   Screen,
   Text,
 } from "@/ui";
@@ -302,6 +304,19 @@ function Body({
         ))}
       </View>
       <RegistrationDetailsCard key={r.id} orgId={orgId} seasonId={seasonId} registration={r} />
+      {/* 049: also after the details have closed, 30 days past the season. */}
+      {r.can.seeWaivers ? (
+        <Row
+          title={SIGNED.row}
+          testID="registration-waivers"
+          onPress={() =>
+            router.push({
+              pathname: "/(tabs)/admin/[orgId]/seasons/[seasonId]/waivers/[registrationId]",
+              params: { orgId, seasonId, registrationId: r.id },
+            })
+          }
+        />
+      ) : null}
       <Text tone="muted" testID="registration-registered-by">
         {VIEW.registeredBy(r.registeredBy.name, r.registeredBy.isMe, r.registeredAt)}
       </Text>

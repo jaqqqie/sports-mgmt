@@ -46,9 +46,14 @@ const ORG_ACTED = new Set([
   "registration.address_hidden",
   "registration.address_shown",
 ]);
-/** 047: an invite the organization cancelled when it hid an address: named like the actions above, never the admin. */
+/**
+ * 047: an invite the organization cancelled when it hid an address: named like the actions above, never the admin.
+ * 049: a signed paper opened by the club, not by a guardian.
+ */
 const orgActed = (r: Row) =>
-  ORG_ACTED.has(r.action) || (r.action === "invite.revoked" && asText(r.after?.orgName) !== null);
+  ORG_ACTED.has(r.action) ||
+  (r.action === "registration.waiver_opened" && r.after?.byClub === true) ||
+  (r.action === "invite.revoked" && asText(r.after?.orgName) !== null);
 
 /**
  * 010: the team of a team action, from the payload snapshot: the new team for put-on and moved (`after`), the team

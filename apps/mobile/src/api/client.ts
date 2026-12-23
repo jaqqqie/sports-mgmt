@@ -119,6 +119,9 @@ type ContractIssues = { issues: ReadonlyArray<{ code: string; path: ReadonlyArra
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 type RequestOptions<T = unknown> = {
   body?: unknown;
+  /** A body sent as it is (a PDF), with its `Content-Type` in `headers`; `body` is then left out. */
+  rawBody?: Uint8Array<ArrayBuffer>;
+  headers?: Record<string, string>;
   signal?: AbortSignal;
   /** The `@sm/contracts` schema of a 2xx body; checked in dev and test builds only (contracts/api.md). */
   response?: ResponseSchema<T>;
@@ -148,11 +151,13 @@ async function send(
   const headers: Record<string, string> = { Accept: "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+  Object.assign(headers, opts.headers);
+  const body = opts.body !== undefined ? JSON.stringify(opts.body) : opts.rawBody;
   try {
     return await fetch(`${getConfig().apiBaseUrl}${path}`, {
       method,
       headers,
-      ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : null),
+      ...(body !== undefined ? { body } : null),
       ...(opts.signal ? { signal: opts.signal } : null),
     });
   } catch (cause) {
@@ -162,14 +167,10 @@ async function send(
 }
 
 /**
- * One request. Adds the bearer token; on 401 refreshes the session once and retries; a second 401 signs
+ * One request's 2xx response. Adds the bearer token; on 401 refreshes the session once and retries; a second 401 signs
  * out locally. Non-2xx answers become `ApiError`, transport failures `NetworkError`.
  */
-export async function request<T = void>(
-  method: Method,
-  path: string,
-  opts: RequestOptions<T> = {},
-): Promise<T> {
+async function authorised(method: Method, path: string, opts: RequestOptions<unknown>) {
   let res = await send(method, path, await getAccessToken(), opts);
   if (res.status === 401) {
     const token = await refreshAccessToken().catch((error: unknown) => {
@@ -183,15 +184,7 @@ export async function request<T = void>(
       throw new ApiError(401, "unauthenticated");
     }
   }
-  if (res.ok) {
-    if (res.status === 204) return undefined as T;
-    const body: unknown = await res.json();
-    if (__DEV__ && opts.response) {
-      const checked = opts.response.safeParse(body);
-      if (!checked.success) throw new ContractError(method, routeOf(path), checked.error);
-    }
-    return body as T;
-  }
+  if (res.ok) return res;
   let code = codeForStatus(res.status);
   let fields: Record<string, string> | undefined;
   let conflict: ApiConflict | undefined;
@@ -230,6 +223,37 @@ export async function request<T = void>(
     playerCount,
     eventCount,
   );
+}
+
+/** A JSON request; see `authorised` for the sign-in and error handling. */
+export async function request<T = void>(
+  method: Method,
+  path: string,
+  opts: RequestOptions<T> = {},
+): Promise<T> {
+  const res = await authorised(method, path, opts);
+  if (res.status === 204) return undefined as T;
+  const body: unknown = await res.json();
+  if (__DEV__ && opts.response) {
+    const checked = opts.response.safeParse(body);
+    if (!checked.success) throw new ContractError(method, routeOf(path), checked.error);
+  }
+  return body as T;
+}
+
+/** A file's bytes (049: a PDF), with the same sign-in and error handling as `request`. */
+export async function requestBytes(
+  method: Method,
+  path: string,
+  opts: Pick<RequestOptions, "body" | "signal"> = {},
+): Promise<Uint8Array> {
+  const res = await authorised(method, path, opts);
+  try {
+    return new Uint8Array(await res.arrayBuffer());
+  } catch {
+    // The connection was lost while the file was still arriving.
+    throw new NetworkError();
+  }
 }
 
 const enc = encodeURIComponent;

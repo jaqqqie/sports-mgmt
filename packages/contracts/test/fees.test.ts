@@ -83,6 +83,7 @@ describe("LinkFee and the open RegistrationLinkPage [FR-001]", () => {
   const open = {
     state: "open",
     questions: { version: 0, items: ["address", "contact_1", "health"] },
+    waivers: [],
     orgName: "Boerne Youth Chargers",
     season: {
       name: "Fall 2027",

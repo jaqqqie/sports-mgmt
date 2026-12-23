@@ -1,10 +1,22 @@
-import type { LinkChild, RegisterDetails, RegistrationLinkPage } from "@sm/contracts";
+import type {
+  LinkChild,
+  RegisterDetails,
+  RegistrationLinkPage,
+  WaiverSignatures,
+} from "@sm/contracts";
 import { preselect, recommendDivisions, type SchoolGrade } from "@sm/domain";
 
 export type OpenPage = Extract<RegistrationLinkPage, { state: "open" }>;
 export type Division = OpenPage["divisions"][number];
-/** 1 child, 2 division, 3 details (047), 4 check. */
-export type Step = 1 | 2 | 3 | 4;
+/** A step's number as shown: 1 to 4, or to 5 when the season has papers to sign. */
+export type Step = 1 | 2 | 3 | 4 | 5;
+
+/** The pages in order: the child, the division, the details (047), the papers (049, only when the season has some), the check. */
+export type Stage = "season" | "division" | "details" | "sign" | "check";
+export const stagesOf = (papers: boolean): readonly Stage[] =>
+  papers
+    ? ["season", "division", "details", "sign", "check"]
+    : ["season", "division", "details", "check"];
 
 /** "Not sure: let <org> choose", as a choice of the division list. */
 export const LET_ORG_CHOOSE = "none";
@@ -39,6 +51,7 @@ export type Tried = {
   grade: SchoolGrade;
   divisionId: string | null;
   details?: RegisterDetails;
+  signatures?: WaiverSignatures;
 };
 
 /**
@@ -54,7 +67,8 @@ export function requestFor(
   return tried &&
     tried.grade === answers.grade &&
     tried.divisionId === answers.divisionId &&
-    JSON.stringify(tried.details) === JSON.stringify(answers.details)
+    JSON.stringify(tried.details) === JSON.stringify(answers.details) &&
+    JSON.stringify(tried.signatures) === JSON.stringify(answers.signatures)
     ? tried
     : { id: newId(), ...answers };
 }
