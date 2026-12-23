@@ -41,7 +41,7 @@ Held back by the owner until the rework is done.
 
 ### 9. Simulators back on
 
-Done 2026-12-22 on the Mac (`docs/release-blockers.md` rows 43–46): the suite was pruned to 77 flows and all pass on the iPhone 15. Left: the largest-text and iPad passes, and `specs/013-registration-fees` T123 (in-app Stripe smoke test).
+Done 2026-12-22 on the Mac (`docs/release-blockers.md` rows 43–46): the suite was pruned to 77 flows and all pass on the iPhone 15. Left: the largest-text and iPad passes, and `specs/013-registration-fees` T123 (in-app Stripe smoke test). Phone runs happen on the Mac only: work moved back to the Linux server on 2026-12-22, which has no simulator, so a change made there lists the flows it could not run in `docs/release-blockers.md`, to run on the Mac later.
 
 ### 10. Registration, end to end (owner, 2026-12-22)
 
