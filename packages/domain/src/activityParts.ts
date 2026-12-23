@@ -37,6 +37,27 @@ export function renamed(
   return `${actor} renamed the ${noun}`;
 }
 
+/** 046: a "Who can find us" save. `changes` holds only what differs: "visibility" and "town". */
+export function listingChanged(
+  noun: string,
+  actor: string,
+  changes: readonly OrgActivityChangeInput[] | undefined,
+): string {
+  const visibility = (changes ?? []).find((x) => x.field === "visibility");
+  const town = (changes ?? []).find((x) => x.field === "town");
+  const made = visibility ? `made ${noun} ${str(visibility.after) ?? "private"}` : null;
+  const after = str(town?.after);
+  const moved = !town
+    ? null
+    : after === null
+      ? "removed the town"
+      : `${str(town.before) === null ? "set" : "changed"} the town to ${after}`;
+  const parts = [made, moved].filter((p) => p !== null);
+  return parts.length === 0
+    ? `${actor} changed who can find ${noun}`
+    : `${actor} ${parts.join(" and ")}`;
+}
+
 export function methodPhrase(method: string | null | undefined): string {
   switch (method) {
     case "passkey":

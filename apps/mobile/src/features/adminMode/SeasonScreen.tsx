@@ -9,6 +9,8 @@ import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { handleOrgGone } from "@/features/admin/useAdminQueries";
+import { listingSummary, useListing } from "@/features/clubs/useListing";
+import { LISTING } from "@/features/clubs/wording";
 import { LoadError, retryTransient } from "@/features/common/errors";
 import { spokenMoney } from "@/features/fees/adminWording";
 import { feesApi } from "@/features/fees/feesApi";
@@ -135,6 +137,8 @@ export function SeasonScreen() {
     if (chosen === null && orgId !== "") chooseSeason(orgId, seasonId === "" ? null : seasonId);
   }, [chosen, orgId, seasonId]);
 
+  const listing = useListing({ kind: "org", id: orgId }, can("listing.manage"));
+
   const headingRef = useRef<ComponentRef<typeof Heading>>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useFocusWhenReady(headingRef, choice !== null);
@@ -150,6 +154,7 @@ export function SeasonScreen() {
   latest.current = () => {
     void orgs.refetch();
     for (const d of details) void d.refetch();
+    if (can("listing.manage")) void listing.refetch();
     if (seasonId === "") return;
     if (can("season_setup.read")) void season.refetch();
     if (can("staff.read")) void staff.refetch();
@@ -421,6 +426,9 @@ export function SeasonScreen() {
               ? String(detail.data.seasons.items.length + detail.data.seasons.archivedCount)
               : undefined,
           )}
+          {can("listing.manage")
+            ? link("listing", LISTING.title, to.listing(orgId), listingSummary(listing.data))
+            : null}
         </View>
       ) : null}
     </Screen>

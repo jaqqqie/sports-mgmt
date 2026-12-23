@@ -59,7 +59,7 @@ describe("[FR-017] league permissions are appended to PERMISSION_KEYS in databas
       "league_activity.read",
     ]);
     // 009 appends the two registration keys after these, 010 the two roster keys.
-    expect(PERMISSION_KEYS).toHaveLength(25);
+    expect(PERMISSION_KEYS).toHaveLength(27);
     expect(PermissionKey.safeParse("league_activity.read").success).toBe(true);
     expect(PermissionKey.safeParse("league.manage").success).toBe(false);
   });
@@ -151,7 +151,7 @@ describe("[FR-015] member, admin and invite rows carry names and dates only", ()
 });
 
 describe("[FR-012, data-model §4] LEAGUE_AUDIT_ACTIONS and LeagueActivityItem", () => {
-  it("lists exactly the eleven actions of contracts/api.md, in that order", () => {
+  it("lists exactly the twelve actions of contracts/api.md, in that order", () => {
     expect(LEAGUE_AUDIT_ACTIONS).toEqual([
       "league.created",
       "league.renamed",
@@ -164,6 +164,7 @@ describe("[FR-012, data-model §4] LEAGUE_AUDIT_ACTIONS and LeagueActivityItem",
       "admin.mfa_enrolled",
       "admin.mfa_reset",
       "admin.mfa_locked_out",
+      "league.listing_changed",
     ]);
     expect(LeagueAuditAction.safeParse("league_invite.closed_already_admin").success).toBe(false);
     expect(LeagueAuditAction.safeParse("season.created").success).toBe(false);

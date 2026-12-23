@@ -148,8 +148,8 @@ select is(tests.q_as('olga', $$select count(*) from app.registration_link(tests.
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = 'app'::regnamespace and has_function_privilege('authenticated', p.oid, 'EXECUTE')
                            and pg_get_function_result(p.oid) ~* '(fee|payment|stripe|paid|refund)'$$),
-  tests.srt('org_stripe_connection', 'season_fee_card', 'season_payment_rows', 'registration_payment_detail', 'registration_link', 'my_child_registrations', 'begin_card_payment'),
-  '[FR-015, SC-004, AS-19] of every app function granted to authenticated, only the four fee reads, the two re-created guardian reads and begin_card_payment return a column named for a fee, payment, Stripe, paid or refund (my_team_roster and every other read gain none)');
+  tests.srt('org_stripe_connection', 'season_fee_card', 'season_payment_rows', 'registration_payment_detail', 'registration_link', 'my_child_registrations', 'begin_card_payment', 'public_club_seasons'),
+  '[FR-015, SC-004, AS-19] of every app function granted to authenticated, only the four fee reads, the two re-created guardian reads, begin_card_payment and the public season list (046: the season''s fee) return a column named for a fee, payment, Stripe, paid or refund (my_team_roster and every other read gain none)');
 select is(tests.q($$select pg_get_function_result(p.oid) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'my_team_roster'$$),
   'TABLE(first_name text, last_name text, grade app.school_grade, age_on_as_of integer)', '[FR-015, 010] the coach''s roster read is still exactly its four columns');
 select is(tests.q($$select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'begin_card_payment' and has_function_privilege('authenticated', p.oid, 'EXECUTE')$$), '1',

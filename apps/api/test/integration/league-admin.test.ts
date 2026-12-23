@@ -49,7 +49,12 @@ afterAll(async () => {
 });
 
 const OPERATOR = { kind: "operator" } as const;
-const ALL_LEAGUE_PERMISSIONS = ["league.read", "league_admins.read", "league_activity.read"];
+const ALL_LEAGUE_PERMISSIONS = [
+  "league.read",
+  "league_admins.read",
+  "league_activity.read",
+  "league_listing.manage",
+];
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
 const leagues = async (a: Actor) => parsed(await a.get("/v1/admin/leagues"), 200, LeaguesResponse);

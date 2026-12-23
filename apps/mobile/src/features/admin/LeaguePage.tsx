@@ -1,8 +1,10 @@
 import { Stack, useRouter, useScrollToTop } from "expo-router";
-import { type ComponentRef, type ReactNode, type RefObject, useRef } from "react";
+import { type ComponentRef, type ReactNode, type RefObject, useCallback, useRef } from "react";
 import { type ScrollView, View } from "react-native";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
+import { listingSummary, useListing } from "@/features/clubs/useListing";
+import { LISTING } from "@/features/clubs/wording";
 import { LoadError } from "@/features/common/errors";
 import { Button, Card, Heading, makeStyles, Placeholder, Row, Screen, Text } from "@/ui";
 import { ActivityCard, LeagueActivityList } from "./ActivityCard";
@@ -43,6 +45,14 @@ export function LeaguePage({
   useScrollToTop(scrollRef);
   const rememberOpener = useReturnFocus(headingRef as RefObject<unknown>);
   useRefreshOnFocus(league.refetch);
+  const listingRef = useRef<ComponentRef<typeof Button>>(null);
+  const canList = league.data?.permissions.includes("league_listing.manage") ?? false;
+  const listing = useListing({ kind: "league", id: leagueId }, canList);
+  const listingAgain = useRef(() => {});
+  listingAgain.current = () => {
+    if (canList) void listing.refetch();
+  };
+  useRefreshOnFocus(useCallback(() => listingAgain.current(), []));
 
   const data = league.data;
   const can = (permission: NonNullable<typeof data>["permissions"][number]) =>
@@ -73,6 +83,21 @@ export function LeaguePage({
           <Text tone="muted" testID="league-subtitle">
             {LEAGUE.subtitle(data.memberOrgCount)}
           </Text>
+          {canList ? (
+            <Row
+              ref={listingRef}
+              testID="league-listing"
+              title={LISTING.title}
+              subtitle={listingSummary(listing.data)}
+              onPress={() => {
+                rememberOpener(listingRef as RefObject<unknown>);
+                router.push({
+                  pathname: "/(tabs)/admin/league/[leagueId]/listing",
+                  params: { leagueId },
+                });
+              }}
+            />
+          ) : null}
           <Card testID="league-members-card">
             <Heading level="heading">{LEAGUE.membersTitle}</Heading>
             {data.members.length === 0 ? <Text tone="muted">{LEAGUE.membersEmpty}</Text> : null}

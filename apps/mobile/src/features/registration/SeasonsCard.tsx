@@ -12,6 +12,7 @@ import { View } from "react-native";
 import { focusNode } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
+import { FIND } from "@/features/clubs/wording";
 import { LoadError } from "@/features/common/errors";
 import { ChildFeeLine, ChildFeeStatus } from "@/features/fees/ChildFeeLine";
 import { where } from "@/features/schedules/routes";
@@ -50,6 +51,7 @@ export function SeasonsCard({
   teamIdFor,
   openSchedule,
   openPay,
+  onFind,
 }: {
   child: ChildDetail;
   registrations: ReturnType<typeof useChildRegistrations>;
@@ -68,6 +70,8 @@ export function SeasonsCard({
    * line once the Pay button is gone because the fee is paid).
    */
   openPay: (opener: RefObject<unknown>, registrationId: string) => void;
+  /** 046 A7: with no sign-ups and none offered, "Find a club or league". Absent while the offers are still being read. */
+  onFind?: ((opener: RefObject<unknown>) => void) | undefined;
 }) {
   const styles = useStyles();
   const queryClient = useQueryClient();
@@ -181,9 +185,20 @@ export function SeasonsCard({
         ))}
         {after}
         {registrations.isSuccess && items.length === 0 && afterCount === 0 ? (
-          <Text tone="muted" testID="child-seasons-none">
-            {SEASONS.none}
-          </Text>
+          <>
+            <Text tone="muted" testID="child-seasons-none">
+              {SEASONS.none}
+            </Text>
+            {onFind ? (
+              <Button
+                ref={buttonRef("find")}
+                variant="secondary"
+                label={FIND.title}
+                testID="child-seasons-find"
+                onPress={() => onFind(buttonRef("find"))}
+              />
+            ) : null}
+          </>
         ) : null}
       </View>
       <WithdrawDialog

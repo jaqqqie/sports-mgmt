@@ -197,3 +197,25 @@ export async function withFeeConflict<T>(
     });
   }
 }
+
+/**
+ * 046 "Who can find us" saves: SM022 means someone else saved since the admin looked. `409 edit_conflict` with who and
+ * when, read by `lastChange` in a second transaction (ADR 0014); no `current`, the app refetches the listing.
+ */
+export async function withListingConflict<T>(
+  deps: AppDeps,
+  c: Parameters<typeof asCaller>[1],
+  fn: (tx: Tx) => Promise<T>,
+  lastChange: (
+    tx: Tx,
+  ) => Promise<{ changedBy: { name: string; isMe: boolean } | null; changedAt: string }>,
+): Promise<T> {
+  try {
+    return await asCaller(deps.sql, c, fn);
+  } catch (err) {
+    if ((err as { code?: string } | null)?.code !== "SM022") throw err;
+    throw ApiProblem.of("edit_conflict", {
+      conflict: await asCaller(deps.sql, c, lastChange),
+    });
+  }
+}

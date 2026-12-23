@@ -25,10 +25,15 @@ Nov 14 2027, sign-ups open until Jul 15 2027, fee **$150**, Stripe connected (fa
 6th (6th has no children). Teams: K–2nd Chargers, 3rd–4th Chargers, 3rd–4th Blue, 5th Chargers. Tuesday/Thursday
 practices and a few Saturday games on three teams; chat posts in 3rd–4th Chargers and 5th Chargers.
 
+**Find a club:** Boerne Youth Chargers (Boerne, TX, with the open season) and the league (Kerrville, TX) are public.
+A second club in the league, **Comfort Cougars Youth Football**, stays private: it is never in search or on the
+league's page.
+
 | Name | Email | Role | What they see |
 |---|---|---|---|
 | Dana Whitfield | dana.whitfield@example.com | Org admin | Admin tab: season, Payments, registrations, staff, schedule |
 | Marcus Reyes | marcus.reyes@example.com | Org admin (co-admin) | Same as Dana |
+| Carla Mendez | carla.mendez@example.com | League admin | The league's page, and who can find the league |
 | Ray Dawson | ray.dawson@example.com | Head coach, 3rd–4th Chargers | Roster (Leo, Ella), schedule, team chat |
 | Kendra Price | kendra.price@example.com | Assistant coach, 3rd–4th Chargers | Same team as Ray |
 | Luis Ortega | luis.ortega@example.com | Head coach, 5th Chargers | Roster (Sofia), schedule, chat |

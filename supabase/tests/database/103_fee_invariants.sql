@@ -251,11 +251,11 @@ select is(tests.q($$select concat_ws('|', key, area, description) from app.permi
 select is(tests.q($$select concat_ws('|', key, area, description) from app.permission where key = 'fees.manage'$$),
   'fees.manage|admin|Connect the organization to Stripe, set a season''s fee, and mark fees paid by cash or cheque or undo that.',
   '[FR-014, §2.1] fees.manage: admin area, its description');
-select is(tests.q($$select string_agg(e::text, ',' order by e) from (select e from unnest(enum_range(null::app.permission_key)) e offset 23) x$$), 'fees.read,fees.manage',
+select is(tests.q($$select string_agg(e::text, ',' order by e) from (select e from unnest(enum_range(null::app.permission_key)) e offset 23 limit 2) x$$), 'fees.read,fees.manage',
   '[§1] the two labels follow the 23 existing ones, in the order of PERMISSION_KEYS');
 select is(tests.qrows($$select role_key || ':' || permission_key::text from app.role_permission where permission_key::text in ('fees.read', 'fees.manage')$$),
   tests.srt('org_admin:fees.read', 'org_admin:fees.manage'), '[FR-014, §2.5, Assumptions] only org_admin holds either key: no coach, registrar, treasurer or league admin');
-select is(tests.q($$select count(*) from app.role_permission where role_key = 'org_admin'$$), '16', '[§2.5, 026] the org admin holds sixteen permissions (the fourteen of 012, once admin_mfa.manage is retired, and the two fee keys)');
+select is(tests.q($$select count(*) from app.role_permission where role_key = 'org_admin'$$), '17', '[§2.5, 026, 046] the org admin holds seventeen permissions (the fourteen of 012, once admin_mfa.manage is retired, the two fee keys and listing.manage)');
 select is(tests.q($$select count(*) from app.role_position_permission where permission_key::text in ('fees.read', 'fees.manage')$$), '0', '[§2.2] no position grants a fee permission (admin-area keys are refused there: rule 011-1)');
 select is(tests.q($$select count(*) from audit.entry where action = 'role.changed' and actor_kind = 'operator' and organization_ids is null and after ->> 'key' = 'org_admin' and after -> 'permissions' ? 'fees.manage' and not (before -> 'permissions' ? 'fees.manage')$$), '1',
   '[§2.5] migration 77 wrote one role.changed entry for the org admin that adds the fee keys');

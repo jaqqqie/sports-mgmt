@@ -38,7 +38,7 @@ import { requireSeasonInOrg, seasonDetailOrGone } from "../db/queries/seasons.js
 import type { AppDeps } from "../deps.js";
 import { linksOf } from "../links/config.js";
 import { parseJson, parseWith } from "../middleware/errors.js";
-import { INVITE_LOOKUP_RULES, rateLimit } from "../middleware/rate-limit.js";
+import { INVITE_LOOKUP_RULES, REGISTER_RULES, rateLimit } from "../middleware/rate-limit.js";
 import { withConflict, withRegistrationConflict, withRosterConflict } from "./withConflict.js";
 
 /**
@@ -50,6 +50,7 @@ import { withConflict, withRegistrationConflict, withRosterConflict } from "./wi
 export function registrationRoutes(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const lookupLimit = rateLimit(deps.limiter, "registration-lookup", INVITE_LOOKUP_RULES);
+  const registerLimit = rateLimit(deps.limiter, "register", REGISTER_RULES);
   const links = linksOf(deps);
 
   // --- Guardian side -------------------------------------------------------------------------------------------
@@ -61,7 +62,7 @@ export function registrationRoutes(deps: AppDeps): Hono<AppEnv> {
     );
   });
 
-  app.post("/registrations", async (c) => {
+  app.post("/registrations", registerLimit, async (c) => {
     const body = await parseJson(c, RegisterRequest);
     const out = await asCaller(deps.sql, c, (tx) => registerChild(tx, body));
     deps.kickDispatcher();

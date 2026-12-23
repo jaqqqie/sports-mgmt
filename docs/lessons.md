@@ -54,3 +54,5 @@ repeat can be recognised. The full old text is in git history
 - 2026-12-21 (040): the same as 037: folding the Edit team route into its page lost the refetch on return, Retry with the current fields and focus on a refusal; tests passed, the review found them. Second time.
 - 2026-12-22 (041): four slices of unrun flow edits cost a night to repair; 12 of 16 failures were three shared steps (sign-out from admin mode, the invite form's dropped choice, taps and scrolls that land on a sheet's dimmed area).
 - 2026-12-22 (041): the app went light-only in 7a-1 but the runner kept its dark passes; nothing flagged that they had stopped testing anything.
+- 2026-12-22 (046): ending the turn while a tests-first agent was resetting the database set off the Stop hook's pgTAP against it ("Failed to acquire connection"). Same as 008b.
+- 2026-12-22 (046): a limit added in the review round broke two race tests, and two tests pinned a whole permission list (as in 010); found only by the full run. After adding a limit or a permission, search the tests for callers and lists first.

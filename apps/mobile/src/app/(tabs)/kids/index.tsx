@@ -8,11 +8,12 @@ import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { useSession } from "@/auth/session";
 import { setGoneNotice, useGoneNotice } from "@/features/admin/goneNotice";
+import { FIND } from "@/features/clubs/wording";
 import { LoadError } from "@/features/common/errors";
 import { Banner, Button, ChildMark, EmptyState, Heading, Placeholder, Row, Screen } from "@/ui";
 
 /**
- * Kids (home), the first tab (US1-5): the children this adult is a guardian of, then "Add a child".
+ * Kids (home), the first tab (US1-5): the children this adult is a guardian of, then "Add a child" and "Find a club or league".
  * Focus: the screen title. Refetches on app foreground and screen focus, so a child the user lost access to
  * disappears (SC-003). Re-pressing the tab scrolls to the top (`useScrollToTop`).
  */
@@ -74,6 +75,12 @@ export default function Kids() {
         variant={children.length === 0 ? "primary" : "secondary"}
         onPress={() => router.push("/(tabs)/kids/add")}
         testID="kids-add"
+      />
+      <Button
+        label={FIND.title}
+        variant="secondary"
+        onPress={() => router.push("/(tabs)/kids/find")}
+        testID="kids-find"
       />
     </Screen>
   );

@@ -22,9 +22,13 @@ import {
 import { parsed, seasonDetail } from "./_util.js";
 import { createWorld } from "./setup.js";
 
+/** A day per request: the race signs up more often than REGISTER_RULES allows one person (046). */
+const DAY_MS = 86_400_000;
+let t = Date.now();
+
 let w: World;
 beforeAll(async () => {
-  w = await createWorld();
+  w = await createWorld({ limiterNow: () => (t += DAY_MS) });
 });
 afterAll(async () => {
   await w.close();

@@ -28,6 +28,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import type { TestInstance } from "test-renderer";
 import type { AdminWorld } from "./fake-api/admin";
+import type { ClubsWorld } from "./fake-api/clubs";
 import type { FamilyWorld } from "./fake-api/family-events";
 
 /** One look, light only (027). */
@@ -83,6 +84,8 @@ export interface FakeWorld {
   coach?: { teams: MyTeamsResponse; details: Record<string, CoachTeamDetail> };
   /** 015: the events of the caller's children's teams (`GET /v1/family/events`; `fake-api/family-events.ts`). Absent: none. */
   family?: FamilyWorld;
+  /** 046: public clubs and leagues, and the admin's listing settings (`fake-api/clubs.ts`). Absent: every read 404s. */
+  clubs?: ClubsWorld;
 }
 
 export interface FakeApi {

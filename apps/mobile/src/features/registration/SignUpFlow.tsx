@@ -9,6 +9,7 @@ import { api, isApiError, NetworkError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { clearPendingInvite, loadPendingInviteEntry } from "@/auth/pendingInvite";
+import { FIND } from "@/features/clubs/wording";
 import { LoadError } from "@/features/common/errors";
 import { Button, Heading, Screen, Text } from "@/ui";
 import { markPayAfterRegister } from "./payAfterRegister";
@@ -280,6 +281,15 @@ export function SignUpFlow({
           </Heading>
           <Text testID="signup-org">{data.orgName}</Text>
         </>
+      ) : null}
+      {data && data.state !== "open" ? (
+        // 046 A7. `dismissTo`: back to a search already under this page, else in this dead page's place.
+        <Button
+          variant="secondary"
+          label={FIND.title}
+          testID="signup-find"
+          onPress={() => router.dismissTo("/(tabs)/kids/find")}
+        />
       ) : null}
       {data?.state === "open" ? (
         <SignUpSeason

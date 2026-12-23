@@ -321,12 +321,12 @@ describe("StartPaymentResponse [FR-003, R3]", () => {
 });
 
 describe("permissions and audit actions [FR-012, FR-015]", () => {
-  it("PERMISSION_KEYS ends fees.read, fees.manage", () => {
-    expect(PERMISSION_KEYS.slice(-2)).toEqual(["fees.read", "fees.manage"]);
-    expect(PERMISSION_KEYS[PERMISSION_KEYS.length - 3]).toBe("own_team_chat.moderate");
+  it("PERMISSION_KEYS has fees.read, fees.manage before the two listing keys", () => {
+    expect(PERMISSION_KEYS.slice(-4, -2)).toEqual(["fees.read", "fees.manage"]);
+    expect(PERMISSION_KEYS[PERMISSION_KEYS.length - 5]).toBe("own_team_chat.moderate");
   });
-  it("ORG_AUDIT_ACTIONS ends with the six fee actions in contracts order", () => {
-    expect(ORG_AUDIT_ACTIONS.slice(-6)).toEqual([
+  it("ORG_AUDIT_ACTIONS has the six fee actions in contracts order, before the listing one", () => {
+    expect(ORG_AUDIT_ACTIONS.slice(-7, -1)).toEqual([
       "fee.amount_changed",
       "fee.stripe_connected",
       "fee.marked_paid",
@@ -334,7 +334,7 @@ describe("permissions and audit actions [FR-012, FR-015]", () => {
       "fee.card_paid",
       "fee.card_refunded",
     ]);
-    expect(ORG_AUDIT_ACTIONS[ORG_AUDIT_ACTIONS.length - 7]).toBe("team_event.deleted");
+    expect(ORG_AUDIT_ACTIONS[ORG_AUDIT_ACTIONS.length - 8]).toBe("team_event.deleted");
   });
   it("OrgActivityItem.fee is optional, with the four fields nullable", () => {
     const fee = OrgActivityItem.shape.fee;

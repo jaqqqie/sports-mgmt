@@ -35,6 +35,8 @@ export const PERMISSION_KEYS = [
   "own_team_chat.moderate",
   "fees.read",
   "fees.manage",
+  "listing.manage",
+  "league_listing.manage",
 ] as const;
 /** Same members and order as `app.permission_key`; pinned by test. */
 export const PermissionKey = z.enum(PERMISSION_KEYS);

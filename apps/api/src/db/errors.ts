@@ -158,6 +158,16 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
   if (code === "SM009" && err.detail === "already_open") {
     return problem("validation_failed", m.status, { state: "already_open" });
   }
+  // 046: the listing commands and the club search name the field.
+  if (
+    code === "SM009" &&
+    (err.detail === "city" ||
+      err.detail === "state" ||
+      err.detail === "isPublic" ||
+      err.detail === "query")
+  ) {
+    return problem("validation_failed", m.status, { [err.detail]: "invalid" });
+  }
   // 011: `<field>:<reason>[:<n>]`, after 010's exact details above (none of them has a colon).
   if (code === "SM009" && err.detail !== undefined) {
     const f = SCHEDULE_DETAIL.exec(err.detail);
