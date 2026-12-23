@@ -3,7 +3,7 @@ import { IconButton, makeStyles, Text } from "@/ui";
 import type { Step } from "./signUpAnswers";
 import { STEPS } from "./wording";
 
-const ALL: readonly Step[] = [1, 2, 3, 4];
+const ALL: readonly Step[] = [1, 2, 3, 4, 5];
 
 const useStyles = makeStyles((t) => ({
   top: { gap: t.space.md },
@@ -26,15 +26,18 @@ const useStyles = makeStyles((t) => ({
   done: { backgroundColor: t.color.accent },
 }));
 
-/** The top of every sign-up page (H-1): Back, "Step 2 of 4" with its bar, and Close on steps 2 and 3. `step` null: a page with no steps. */
+/** The top of every sign-up page (H-1): Back, "Step 2 of 4" with its bar, and Close on the steps before the check. `step` null: a page with no steps. */
 export function SignUpTop({
   step,
+  total,
   backTestID = "signup-back",
   busy = false,
   onBack,
   onClose,
 }: {
   step: Step | null;
+  /** 4, or 5 when the season has papers to sign. */
+  total: number;
   backTestID?: string;
   busy?: boolean;
   onBack: () => void;
@@ -55,7 +58,7 @@ export function SignUpTop({
         {step === null ? null : (
           <View style={styles.count}>
             <Text variant="label" tone="muted" align="center">
-              {STEPS.of(step)}
+              {STEPS.of(step, total)}
             </Text>
           </View>
         )}
@@ -77,7 +80,7 @@ export function SignUpTop({
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
-          {ALL.map((n) => (
+          {ALL.slice(0, total).map((n) => (
             <View key={n} style={[styles.part, n <= step && styles.done]} />
           ))}
         </View>

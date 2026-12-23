@@ -21,6 +21,7 @@ import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_pr
 import { closeSync, mkdirSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { demoPdf } from "./demo-pdf.ts";
 import { Harness, type Persona, rand, type StackEnv } from "./harness.ts";
 import { addDays } from "./plans-004.ts";
 import { dobForAge, registerAs } from "./plans-009.ts";
@@ -122,6 +123,67 @@ async function saveFamily(parent: Persona, childId: string, family: Family) {
     ]),
   );
   return { questionsVersion: 1, seen, addressWithheld: false, answers: family.answers };
+}
+
+/** 049: the demo club's papers. The texts are invented and are no legal advice. */
+const WAIVERS = [
+  { kind: "concussion", title: "Concussion information", childSigns: true, amountCents: null },
+  { kind: "liability", title: "Participation agreement", childSigns: true, amountCents: null },
+  { kind: "photo", title: "Photo release", childSigns: false, amountCents: null },
+  { kind: "equipment", title: "Equipment return", childSigns: false, amountCents: 25000 },
+] as const;
+
+async function addWaivers(admin: Persona, orgId: string, seasonId: string): Promise<void> {
+  const base = `/v1/admin/orgs/${orgId}`;
+  for (const w of WAIVERS) {
+    const pdf = demoPdf(w.title, [
+      "DEMO ONLY. This is not a real waiver and has no legal effect.",
+      "Boerne Youth Chargers, Fall 2027.",
+      "A real club adds its own PDF here, from its lawyer or insurer.",
+    ]);
+    const res = await fetch(`${API_BASE}${base}/waiver-files`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${admin.token}`,
+        "Content-Type": "application/pdf",
+        "X-File-Name": encodeURIComponent(`${w.title}.pdf`),
+      },
+      body: pdf as Uint8Array<ArrayBuffer>,
+    });
+    check(res.status === 201, `waiver upload answered ${res.status}`);
+    const { fileId } = (await res.json()) as { fileId: string };
+    const set = await admin.call("PUT", `${base}/seasons/${seasonId}/waivers/${w.kind}`, {
+      expectedVersion: 0,
+      fileId,
+      childSigns: w.childSigns,
+      amountCents: w.amountCents,
+    });
+    check(set.status === 200, `set waiver answered ${set.status}`);
+  }
+}
+
+/** Opens every paper as the app does, then signs all but the photo release, with the child "too young to sign". */
+async function signWaivers(parent: Persona, code: string, typedName: string) {
+  type Paper = { kind: string; fileId: string; childSigns: boolean; amountCents: number | null };
+  const page = await parent.post<{ waivers: Paper[] }>("/v1/registration-links/lookup", { code });
+  check(page.status === 200, `link lookup answered ${page.status}`);
+  const papers = [];
+  for (const { kind, fileId, childSigns, amountCents } of page.body.waivers) {
+    const opened = await parent.post("/v1/registration-links/waiver", { code, fileId });
+    check(opened.status === 200, `opening a waiver answered ${opened.status}`);
+    const signed = kind !== "photo";
+    papers.push({
+      kind,
+      fileId,
+      childAsked: childSigns,
+      amountCents,
+      answer: signed ? "signed" : "declined",
+      typedName: signed ? typedName : null,
+      childTypedName: null,
+      childTooYoung: signed && childSigns,
+    });
+  }
+  return { wordingVersion: "waiver.sign.v1", papers };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -395,11 +457,15 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
     divName: string,
     teamName: string | null,
     family?: Family,
+    /** 049: the parent's typed name; every paper but the photo release is signed. */
+    signs?: string,
   ) => {
     const child = await h.createChild(parent, name(first, last), dobForAge(ageAsOf, age));
     kids[first] = child.id;
     const details = family ? await saveFamily(parent, child.id, family) : undefined;
-    const regId = await registerAs(parent, code, child.id, grade, div[divName] as string, details);
+    const signatures = signs ? await signWaivers(parent, code, signs) : undefined;
+    const divisionId = div[divName] as string;
+    const regId = await registerAs(parent, code, child.id, grade, divisionId, details, signatures);
     regs[first] = regId;
     if (teamName) {
       const g = await dana.get<{ version: number }>(
@@ -431,8 +497,21 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
   await enrol(rosa, "Mia", "Castillo", 9, "4", "3rd–4th", null);
   // 048, on the demo coaches' team beside Leo (a note) and Ella (nothing to tell): a note not given, and a family that
   // signed up under the earlier wording and so has shared nothing.
-  await enrol(carlos, "Lucia", "Garza", 9, "4", "3rd–4th", "3rd–4th Chargers", GARZA);
   await enrol(rosa, "Tomas", "Castillo", 8, "3", "3rd–4th", "3rd–4th Chargers");
+  // 049: the club adds its waivers now, so everyone above shows "Not signed" and Lucia is the first to sign.
+  say("adding waivers ...");
+  await addWaivers(dana, orgId, seasonId);
+  await enrol(
+    carlos,
+    "Lucia",
+    "Garza",
+    9,
+    "4",
+    "3rd–4th",
+    "3rd–4th Chargers",
+    GARZA,
+    "Carlos Garza",
+  );
   const lucia = `/v1/children/${kids.Lucia}/details`;
   const held = await carlos.get<{ items: { health: { version: number } } }>(lucia);
   check(held.status === 200, `details read answered ${held.status}`);

@@ -147,6 +147,10 @@ function registrationLine(
       return `${who} opened ${possessive(child)} emergency details for ${season}${openedLater(r?.openedAt, item.at)}`;
     case "registration.private_opened":
       return `${who} opened ${possessive(child)} private details for ${season}`;
+    case "registration.waivers_signed":
+      return `${who} completed the waivers for ${child} for ${season}`;
+    case "registration.waiver_opened":
+      return `${who} opened a signed waiver of ${possessive(child)} for ${season}`;
     case "registration.address_hidden":
       return `${who} hid ${possessive(child)} address from ${subject ?? "a guardian"} under a court order`;
     case "registration.address_shown":
@@ -212,6 +216,8 @@ export function activityLines(item: ActivityItemInput, ctx: ActivityContext = {}
     case "registration.address_shown":
     case "registration.emergency_sent":
     case "registration.emergency_opened":
+    case "registration.waivers_signed":
+    case "registration.waiver_opened":
       return [registrationLine(item, who, child, subject)];
     default:
       return [`${who} made a change`];

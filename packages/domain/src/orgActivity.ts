@@ -516,6 +516,12 @@ export function orgActivitySentence(
       return `${actor} opened ${possessive(item.registration?.childName ?? "a child")} emergency details${openedLater(item.registration?.openedAt, item.at)}`;
     case "registration.private_opened":
       return `${actor} opened ${possessive(item.registration?.childName ?? "a child")} private details`;
+    case "season.waivers_changed":
+      return `${actor} changed the waivers for ${item.season?.name ?? "a season"}`;
+    case "registration.waivers_signed":
+      return `${actor} completed the waivers for ${item.registration?.childName ?? "a child"}`;
+    case "registration.waiver_opened":
+      return `${actor} opened a signed waiver of ${possessive(item.registration?.childName ?? "a child")}`;
     case "registration.address_hidden":
       return `${actor} hid ${possessive(item.registration?.childName ?? "a child")} address from ${item.subject?.name ?? "a guardian"}`;
     case "registration.address_shown":

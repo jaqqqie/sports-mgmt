@@ -216,8 +216,8 @@ select is(tests.err_as('hal', $$select app.revoke_admin_invite(tests.admin_invit
 -- ---------------------------------------------------------------------------------------------------------
 -- 7. Sign-in emails (FR-024, Principle II)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.q($$select count(*) from information_schema.columns where table_schema = 'app' and column_name ~ 'email' and table_name not in ('admin_invite_contact', 'guardian_invite_contact', 'league_invite_contact')$$), '0',
-  'GUARD [FR-024, Principle II] no table of ours stores a sign-in email (contact values are the invitee''s intended contact): it comes from auth.users and appears nowhere in the app schema (025: the acceptance read is gone)');
+select is(tests.q($$select count(*) from information_schema.columns where table_schema = 'app' and column_name ~ 'email' and table_name not in ('admin_invite_contact', 'guardian_invite_contact', 'league_invite_contact') and (table_name, column_name) <> ('waiver_signature', 'signer_email')$$), '0',
+  'GUARD [FR-024, Principle II] no table of ours stores a sign-in email (contact values are the invitee''s intended contact): it comes from auth.users and appears nowhere in the app schema (025: the acceptance read is gone; 049, ADR 0031: a signature keeps the signer''s email at signing as proof, in that one column)');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 8. Only the invited address accepts or declines (025 FR-003, FR-004); mia joins at once

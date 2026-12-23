@@ -302,6 +302,7 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                           and p.proname !~ '^(set_org_listing|public_club|public_club_seasons|org_listing_preview)$'   -- 046: refused for priya, tom and carla, and public rows only, in 114
                           and p.proname !~ '^(close_chat_report|chat_report_detail)$'   -- 012: refused for priya, tom and carla, and zero rows, in 096 (no persona but an org admin holds chat_reports.manage)
                           and p.proname !~ '^(season_questions_for_org|set_season_questions|registration_details_for_org|open_private_details|hide_address|show_address)$'   -- 047: refused for every other persona in 117-119
+                          and p.proname !~ '^(add_waiver_file|season_waivers_for_org|set_season_waiver|remove_season_waiver|waiver_file_for_org|waiver_signatures_for_org|season_waiver_signatures|open_signed_waiver)$'   -- 049: refused for every other persona in 125
                           and p.proname not in (select substring(sql from 'app\.([a-z_]+)\(') from tests.g72_cmds())$$), '<none>',
   '[SC-003] every app function that takes an org (except notice and audit helpers) is in the refused list above: "cover every existing org-data write"');
 select is(tests.q($$select count(*) from pg_proc where pronamespace = 'app'::regnamespace and proname = 'remove_person_from_staff'$$), '1', '[FR-013, data-model §3.2] the new command exists');

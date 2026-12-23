@@ -40,6 +40,24 @@ export const queryKeys = {
     ["admin", "orgs", orgId, "seasons", seasonId, "registrations", registrationId] as const,
   seasonQuestions: (orgId: string, seasonId: string) =>
     ["admin", "orgs", orgId, "seasons", seasonId, "questions"] as const,
+  // 049: a season's waivers and who signed them; a family's signed papers of one sign-up (under the child key).
+  seasonWaivers: (orgId: string, seasonId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "waivers"] as const,
+  waiverSignatures: (orgId: string, seasonId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "waiver-signatures"] as const,
+  registrationWaivers: (orgId: string, seasonId: string, registrationId: string) =>
+    [
+      "admin",
+      "orgs",
+      orgId,
+      "seasons",
+      seasonId,
+      "registrations",
+      registrationId,
+      "waivers",
+    ] as const,
+  childWaivers: (childId: string, registrationId: string) =>
+    ["children", childId, "waivers", registrationId] as const,
   // 010: a division's roster sits under the season key too (a deleted season drops it); the team page, Add players and the
   // division page read their counts from this one entry.
   divisionRoster: (orgId: string, seasonId: string, divisionId: string) =>

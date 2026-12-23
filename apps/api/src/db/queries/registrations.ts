@@ -11,7 +11,9 @@ import type {
   RegistrationRow,
   SchoolGrade,
   SeasonRegistrationsResponse,
+  SignUpWaiver,
   Sport,
+  WaiverSignatures,
 } from "@sm/contracts";
 import {
   compareDivisions,
@@ -54,6 +56,8 @@ interface LinkRow {
   /** 047: null unless open. */
   questions_version: number | null;
   items: SignupItem[] | null;
+  /** 049 */
+  waivers: SignUpWaiver[] | null;
 }
 
 interface LinkChildRow {
@@ -90,7 +94,7 @@ export async function lookupRegistrationLink(
   const rows = await tx<LinkRow[]>`
     select state, org_name, season_name, sport::text as sport, start_date::text, end_date::text,
            age_as_of::text, close_date::text, divisions, fee_cents, card_payments,
-           questions_version, items::text[] as items
+           questions_version, items::text[] as items, waivers
       from app.registration_link(${code})`;
   const r = rows[0];
   if (!r || r.state === "invalid") return { state: "invalid" };
@@ -117,6 +121,7 @@ export async function lookupRegistrationLink(
     closeDate: r.close_date,
     fee: linkFee(r, cardsOffered),
     questions: { version: r.questions_version ?? 0, items: r.items ?? [] },
+    waivers: r.waivers ?? [],
     divisions: [...(r.divisions ?? [])].sort(compareDivisions),
     children: kids.map((k) => ({
       id: k.child_id,
@@ -139,6 +144,8 @@ export interface RegisterInput {
   sharingWordingVersion: string;
   /** 047: what wording version 3 shares; undefined with an earlier one. */
   details?: RegisterDetails | undefined;
+  /** 049: undefined when the season asks for none. */
+  signatures?: WaiverSignatures | undefined;
 }
 
 /** `replayed` is true when the id already existed for this adult, child and season: nothing was written (ADR 0014). */
@@ -146,12 +153,13 @@ export async function registerChild(
   tx: Tx,
   input: RegisterInput,
 ): Promise<{ registrationId: string; replayed: boolean }> {
-  if (input.details !== undefined) await privateStatement(tx);
+  if (input.details !== undefined || input.signatures !== undefined) await privateStatement(tx);
   const rows = await tx<{ registration_id: string; replayed: boolean }[]>`
     select registration_id, replayed from app.register_child(
       ${input.id}::uuid, ${input.code}, ${input.childId}::uuid, ${input.grade}::app.school_grade,
       ${input.divisionId}::uuid, ${input.sharingWordingVersion},
-      ${input.details === undefined ? null : JSON.stringify(input.details)}::text::jsonb)`;
+      ${input.details === undefined ? null : JSON.stringify(input.details)}::text::jsonb,
+      ${input.signatures === undefined ? null : JSON.stringify(input.signatures)}::text::jsonb)`;
   const r = rows[0] as { registration_id: string; replayed: boolean };
   return { registrationId: r.registration_id, replayed: r.replayed === true };
 }
@@ -484,6 +492,7 @@ export interface RegistrationPowers {
   manage: boolean;
   rosters: boolean;
   hideAddress: boolean;
+  details: boolean;
 }
 export async function registrationPowers(tx: Tx, orgId: string): Promise<RegistrationPowers> {
   const held = await permissionsIn(tx, orgId);
@@ -491,6 +500,7 @@ export async function registrationPowers(tx: Tx, orgId: string): Promise<Registr
     manage: held.includes("registrations.manage"),
     rosters: held.includes("rosters.manage"),
     hideAddress: held.includes("guardian_restrictions.manage"),
+    details: held.includes("registration_details.read"),
   };
 }
 
@@ -575,6 +585,7 @@ export async function getRegistrationDetail(
       openPrivate: details !== null,
       // Only where the page can also show it and lift it.
       hideAddress: may.hideAddress && details !== null,
+      seeWaivers: may.details,
     },
     details,
   };

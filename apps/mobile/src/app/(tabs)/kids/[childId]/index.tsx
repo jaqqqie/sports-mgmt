@@ -156,6 +156,12 @@ function Profile({ child }: { child: ChildDetail }) {
         }
         openSchedule={go}
         openPay={openPay}
+        openWaivers={(opener, registrationId) =>
+          go(opener, {
+            pathname: "/(tabs)/kids/[childId]/waivers",
+            params: { childId: id, registrationId },
+          })
+        }
         onFind={offers.isPending ? undefined : (opener) => go(opener, "/(tabs)/kids/find")}
       />
 

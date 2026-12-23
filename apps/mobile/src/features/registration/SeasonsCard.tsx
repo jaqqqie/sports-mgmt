@@ -17,6 +17,7 @@ import { LoadError } from "@/features/common/errors";
 import { ChildFeeLine, ChildFeeStatus } from "@/features/fees/ChildFeeLine";
 import { where } from "@/features/schedules/routes";
 import { NEXT_BOX } from "@/features/schedules/wording";
+import { SIGNED } from "@/features/waivers/wording";
 import { Button, Card, Heading, makeStyles, Placeholder, StatusLabel, Text } from "@/ui";
 import type { useChildRegistrations } from "./useRegistrationQueries";
 import { WithdrawDialog } from "./WithdrawDialog";
@@ -51,6 +52,7 @@ export function SeasonsCard({
   teamIdFor,
   openSchedule,
   openPay,
+  openWaivers,
   onFind,
 }: {
   child: ChildDetail;
@@ -70,6 +72,8 @@ export function SeasonsCard({
    * line once the Pay button is gone because the fee is paid).
    */
   openPay: (opener: RefObject<unknown>, registrationId: string) => void;
+  /** 049: the signed papers of a sign-up. */
+  openWaivers: (opener: RefObject<unknown>, registrationId: string) => void;
   /** 046 A7: with no sign-ups and none offered, "Find a club or league". Absent while the offers are still being read. */
   onFind?: ((opener: RefObject<unknown>) => void) | undefined;
 }) {
@@ -169,6 +173,14 @@ export function SeasonsCard({
                 }}
               />
             ) : null}
+            <Button
+              ref={buttonRef(`waivers-${i.id}`)}
+              variant="secondary"
+              label={SIGNED.row}
+              accessibilityLabel={`${SIGNED.row}, ${i.seasonName}`}
+              testID="child-season-waivers"
+              onPress={() => openWaivers(buttonRef(`waivers-${i.id}`), i.id)}
+            />
             {i.can.withdraw ? (
               <Button
                 ref={buttonRef(i.id)}
@@ -181,6 +193,22 @@ export function SeasonsCard({
             ) : (
               <Text testID="child-season-ask">{SEASONS.ask(i.orgName)}</Text>
             )}
+          </View>
+        ))}
+        {(registrations.data?.endedSigned ?? []).map((e) => (
+          // 049: the sign-up is over; what was signed stays with the family.
+          <View key={e.registrationId} testID="child-ended-signed" style={styles.row}>
+            <Text>{SEASONS.seasonLine(e.seasonName, e.orgName)}</Text>
+            <Button
+              ref={buttonRef(`waivers-${e.registrationId}`)}
+              variant="secondary"
+              label={SIGNED.row}
+              accessibilityLabel={`${SIGNED.row}, ${e.seasonName}`}
+              testID="child-ended-waivers"
+              onPress={() =>
+                openWaivers(buttonRef(`waivers-${e.registrationId}`), e.registrationId)
+              }
+            />
           </View>
         ))}
         {after}

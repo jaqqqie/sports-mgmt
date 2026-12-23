@@ -173,6 +173,8 @@ export function openLinkPage(over: Record<string, unknown> = {}) {
     children: [],
     // 047: what the season asks; a test that needs more sets its own.
     questions: { version: 0, items: ["address", "contact_1", "health"] },
+    // 049: no papers to sign unless a test asks for some.
+    waivers: [],
     ...over,
   };
 }
@@ -551,6 +553,7 @@ export function registrationApi(
             remove: true,
             setTeam: x.divisionId !== null,
             openPrivate: false,
+            seeWaivers: false,
             hideAddress: false,
           },
         };

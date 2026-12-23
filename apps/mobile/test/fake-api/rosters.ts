@@ -431,6 +431,7 @@ export function rosterApi(
       remove: !ros.archivedSeason,
       setTeam: ros.canManage && !ros.archivedSeason && r.divisionId !== null,
       openPrivate: false,
+      seeWaivers: false,
       hideAddress: false,
     },
     details: null,

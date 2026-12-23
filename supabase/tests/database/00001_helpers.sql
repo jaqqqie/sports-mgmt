@@ -2741,7 +2741,9 @@ language sql immutable as $$
          (51, 'app.season_questions'), (52, 'app.registration_answers'), (53, 'app.child_address'), (54, 'app.child_contact'),
          (55, 'app.child_health'), (56, 'app.child_doctor'), (57, 'app.child_insurance'), (58, 'app.child_school'), (59, 'app.address_restriction'),
          -- feature 048 (ADR 0030)
-         (60, 'app.emergency_copy'), (61, 'app.emergency_opening')
+         (60, 'app.emergency_copy'), (61, 'app.emergency_opening'),
+         -- feature 049 (ADR 0031)
+         (62, 'app.waiver_file'), (63, 'app.season_waiver'), (64, 'app.waiver_opening'), (65, 'app.waiver_signature')
 $$;
 
 truncate tests.matrix;
@@ -2885,19 +2887,19 @@ select p.persona, t.tbl, 'SELECT', case when p.persona in ('anon', 'service_role
 
 -- 047 (columns 51..59, ADR 0029): the seeded world holds no child details, so no persona may see a row here (117 proves who reads
 -- which row once rows exist); season_questions, registration_answers and address_restriction have no direct reader at all.
--- Cells: 24 personas x 61 relations x 4.
+-- Cells: 24 personas x 65 relations x 4.
 insert into tests.matrix (persona, tbl, op, expect)
 select p.persona, t.tbl, 'SELECT', case when p.persona in ('anon', 'service_role', 'sm_operator', 'api_service') then '42501' else 'hidden' end
   from (select distinct persona from tests.matrix) p
   cross join tests.matrix_tables() t
  where t.ord between 51 and 59;
 
--- 048 (columns 60..61, ADR 0030): no policy and no grant, so nobody reads either table (123 proves the rows exist).
+-- 048 (columns 60..61, ADR 0030): no policy and no grant, so nobody reads either table (123 proves the rows exist). 049 (62..65, ADR 0031): the same (125).
 insert into tests.matrix (persona, tbl, op, expect)
 select p.persona, t.tbl, 'SELECT', case when p.persona in ('anon', 'service_role', 'sm_operator', 'api_service') then '42501' else 'hidden' end
   from (select distinct persona from tests.matrix) p
   cross join tests.matrix_tables() t
- where t.ord between 60 and 61;
+ where t.ord between 60 and 65;
 
 -- INSERT / UPDATE / DELETE: nobody but the command functions writes (data-model §1, §5.2). Every cell is
 -- 42501, except the dispatcher's rights for api_service: update+delete on push_outbox, delete on push_registration.

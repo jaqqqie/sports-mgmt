@@ -396,6 +396,19 @@ export const RULES: Rule[] = [
     "packages/contracts/src/api/emergency.ts",
     `${MIG}/*_{91,92}_*.sql`,
   ),
+  // registration: signed waivers (049)
+  ...rules(
+    area("registration", "seasons"),
+    "a season's waivers, the parent's sign step, signed records and their API (049)",
+    `${M}/features/waivers/**`,
+    `${T}/kids/*/waivers.tsx`,
+    `${T}/admin/*/seasons/*/waivers/**`,
+    `${API}/routes/waivers.ts`,
+    `${Q}/waivers.ts`,
+    "packages/contracts/src/api/waivers.ts",
+    "packages/domain/src/waivers.ts",
+    `${MIG}/*_{93,94}_*.sql`,
+  ),
   // coach (the coach's teams tab)
   ...rules(
     area("coach"),

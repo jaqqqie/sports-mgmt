@@ -185,6 +185,9 @@ export const ORG_AUDIT_ACTIONS = [
   "registration.address_shown",
   "registration.emergency_sent",
   "registration.emergency_opened",
+  "season.waivers_changed",
+  "registration.waivers_signed",
+  "registration.waiver_opened",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;

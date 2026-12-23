@@ -1,5 +1,5 @@
 import { type ApiErrorCode, isSmCode, SeasonAnswers, SM_MAPPING } from "@sm/contracts";
-import { SIGNUP_ITEMS } from "@sm/domain";
+import { SIGNUP_ITEMS, WAIVER_KINDS } from "@sm/domain";
 
 export interface MappedError {
   status: number;
@@ -73,6 +73,8 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   fee_already_marked: "This fee is already marked paid.",
   address_hidden: "This address is hidden under a court order.",
   own_child: "Another admin must do this: you are this child's guardian.",
+  waiver_not_opened: "Open this paper before you sign it.",
+  waiver_damaged: "This file no longer matches what was signed.",
   payment_provider_failed: "The payment service didn't answer. Try again.",
   internal: "Something went wrong.",
 };
@@ -90,6 +92,16 @@ const DETAIL_FIELDS: ReadonlySet<string> = new Set([
   "addressWithheld",
   "orderDate",
   "holdsOrder",
+  // 049: a waiver setting or a signature.
+  "kind",
+  "file",
+  "fileId",
+  "name",
+  "childSigns",
+  "signatures",
+  "answer",
+  "typedName",
+  "childTypedName",
 ]);
 
 /** 012: `<field>:<reason>` (contracts "Errors"); no count. 011's `notes` is a different field, so the two lists never overlap. */
@@ -121,8 +133,15 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
     return problem("invalid_dob", m.status, { dateOfBirth: issue });
   }
   // 047: what changed under a sign-up or a details save. Other SM022 details (an event, a post) are ids: not returned.
-  if (code === "SM022" && (err.detail === "questions" || err.detail === "details")) {
+  if (
+    code === "SM022" &&
+    (err.detail === "questions" || err.detail === "details" || err.detail === "waivers")
+  ) {
     return problem("edit_conflict", m.status, { [err.detail]: "changed" });
+  }
+  // 049: which paper.
+  if (code === "SM062" && (WAIVER_KINDS as readonly string[]).includes(err.detail ?? "")) {
+    return problem("waiver_not_opened", m.status, { [err.detail as string]: "not_opened" });
   }
   // A move target, a person picked or an invite's team that is gone: the same 410, with the field the app marks.
   if (
@@ -169,6 +188,10 @@ export function mapDbError(err: { code?: string; detail?: string; message?: stri
   }
   if (code === "SM009" && err.detail === "needsDivision") {
     return problem("validation_failed", m.status, { divisionId: "required" });
+  }
+  // 049: the club has stored as many PDFs as it may.
+  if (code === "SM009" && err.detail === "file_room") {
+    return problem("validation_failed", m.status, { file: "no_room" });
   }
   // 013: a fee outside $1 to $2,000 (`app.set_season_fee`).
   if (code === "SM009" && err.detail === "amountCents") {

@@ -19,6 +19,14 @@ const join = (parts: Part[]) =>
 /** The slice of the SDK's `File` the app uses, with the real rules: move and create refuse to overwrite unless told to. */
 export class File {
   uri: string;
+  /** 049: the system picker, closed unless a test says what was picked. */
+  static async pickFileAsync(
+    _options?: unknown,
+  ): Promise<{ canceled: boolean; result: File | null }> {
+    return { canceled: true, result: null };
+  }
+  /** 049: hands the file to another app (Android). */
+  async preview(_options?: unknown): Promise<void> {}
   constructor(...parts: Part[]) {
     this.uri = join(parts);
   }
