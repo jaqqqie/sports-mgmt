@@ -12,7 +12,7 @@ What is next, in order, and what is waiting. Updated when an item starts, finish
 
 ### 6. TestFlight fixes (behaviour, before the rework)
 
-- **6a First sign-in email** — merged (`specs/024-first-sign-in-email`). Owner steps open: paste `supabase/templates/magic_link.html` (subject "Your sign-in code") into "Confirm signup" on staging; run `node scripts/staging/check-auth-email.mjs`; sign in with a new address in TestFlight.
+- **6a First sign-in email** — merged (`specs/024-first-sign-in-email`). The owner set the "Confirm signup" template on the hosted project on 2026-12-22. Open: `node scripts/staging/check-auth-email.mjs`, and a sign-in with a new address in TestFlight.
 - **6b Accepting an invite takes effect at once** — merged (`specs/025-invite-accept-no-approval`). The hosted database has its migrations through 85 (owner, 2026-12-22). Open: a TestFlight pass.
 - **6c No second sign-in for admins** — merged (`specs/026-no-second-sign-in`). Builds made before it show an error on admin pages against the new API; use a current TestFlight build.
 
