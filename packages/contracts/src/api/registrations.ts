@@ -29,6 +29,33 @@ export const RegistrationDivision = z.object({
 });
 export type RegistrationDivision = z.infer<typeof RegistrationDivision>;
 
+/** 050: what the sign-up page says about a division's places. */
+export const LinkPlaces = z.object({
+  /** Places left, only when five or fewer and not full. */
+  left: z.number().int().min(1).max(5).nullable(),
+  /** No sign-up here: taken, someone is waiting, or sign-ups have closed. */
+  full: z.boolean(),
+  /** How many wait in line; only when full. */
+  waiting: z.number().int().min(0).nullable(),
+});
+export type LinkPlaces = z.infer<typeof LinkPlaces>;
+/** An older API sends no `places`: the division takes sign-ups. */
+export const LinkDivision = RegistrationDivision.extend({
+  places: LinkPlaces.default({ left: null, full: false, waiting: null }),
+});
+export type LinkDivision = z.infer<typeof LinkDivision>;
+/** 050: the child's waitlist entry in this season. */
+export const LinkWaitlist = z.object({
+  entryId: Uuid,
+  divisionId: Uuid,
+  divisionName: z.string(),
+  /** null while an offer is running. */
+  position: z.number().int().min(1).nullable(),
+  /** The offer's last day; null when there is no running offer. */
+  offerUntil: IsoDate.nullable(),
+});
+export type LinkWaitlist = z.infer<typeof LinkWaitlist>;
+
 // --- Guardian side ---
 export const RegistrationLinkLookupRequest = z.object({ code: RegistrationCode });
 export const LinkGuardian = z.object({
@@ -47,6 +74,8 @@ export const LinkChild = z.object({
   registration: z.object({ divisionName: z.string().nullable() }).nullable(),
   /** Current guardians, for the "what the org will see" lines (FR-007). */
   guardians: z.array(LinkGuardian).min(1),
+  /** 050 */
+  waitlist: LinkWaitlist.nullable().default(null),
 });
 export type LinkChild = z.infer<typeof LinkChild>;
 export const RegistrationLinkPage = z.discriminatedUnion("state", [
@@ -65,7 +94,11 @@ export const RegistrationLinkPage = z.discriminatedUnion("state", [
     }),
     closeDate: IsoDate.nullable(),
     /** FR-008 order (compareDivisions). */
-    divisions: z.array(RegistrationDivision).min(1),
+    divisions: z.array(LinkDivision).min(1),
+    /** 050: true when the page is open only to join the line or to accept an offer. */
+    signUpsClosed: z.boolean().default(false),
+    /** 050: a full division can be joined. */
+    waitlistOpen: z.boolean().default(false),
     /** My active children, by first name, last name, id. [] when I have none. */
     children: z.array(LinkChild),
     /** 013: null = no fee set. */
@@ -129,6 +162,21 @@ export const ChildRegistration = z.object({
   fee: ChildRegistrationFee.nullable(),
 });
 export type ChildRegistration = z.infer<typeof ChildRegistration>;
+/** 050: a live waitlist entry on the child's page. */
+export const ChildWaitlistEntry = z.object({
+  entryId: Uuid,
+  seasonName: z.string(),
+  orgName: z.string(),
+  divisionName: z.string(),
+  joinedAt: IsoDateTime,
+  joinedBy: z.object({ name: z.string(), isMe: z.boolean() }),
+  /** null while an offer is running. */
+  position: z.number().int().min(1).nullable(),
+  offerUntil: IsoDate.nullable(),
+  /** The season's sign-up code, for "Finish sign-up". */
+  code: RegistrationCode,
+});
+export type ChildWaitlistEntry = z.infer<typeof ChildWaitlistEntry>;
 export const ChildRegistrationsResponse = z.object({
   /** Newest season first. */
   items: z.array(ChildRegistration),
@@ -136,6 +184,8 @@ export const ChildRegistrationsResponse = z.object({
   endedSigned: z
     .array(z.object({ registrationId: Uuid, seasonName: z.string(), orgName: z.string() }))
     .default([]),
+  /** 050 */
+  waitlist: z.array(ChildWaitlistEntry).default([]),
 });
 export type ChildRegistrationsResponse = z.infer<typeof ChildRegistrationsResponse>;
 export const ChildRegistrationParams = z.object({ childId: Uuid, registrationId: Uuid });
@@ -275,5 +325,7 @@ export type RegistrationDetail = z.infer<typeof RegistrationDetail>;
 export const PlaceRegistrationRequest = z.object({
   expectedVersion: z.number().int().min(1),
   divisionId: Uuid,
+  /** 050: the admin confirmed going over the division's limit. */
+  overLimit: z.boolean().optional(),
 });
 export type PlaceRegistrationRequest = z.infer<typeof PlaceRegistrationRequest>;

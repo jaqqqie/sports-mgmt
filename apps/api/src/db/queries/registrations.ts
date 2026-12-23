@@ -3,7 +3,9 @@ import type {
   ChildRegistrationFee,
   ChildTeamStaffGroup,
   DivisionBasis,
+  LinkDivision,
   LinkFee,
+  LinkWaitlist,
   RegisterDetails,
   RegistrationDetail,
   RegistrationDivision,
@@ -49,7 +51,10 @@ interface LinkRow {
   end_date: string | null;
   age_as_of: string | null;
   close_date: string | null;
-  divisions: RegistrationDivision[] | null;
+  divisions: LinkDivision[] | null;
+  /** 050: null unless open. */
+  sign_ups_closed: boolean | null;
+  waitlist_open: boolean | null;
   /** 013: null unless `state = 'open'` and the season has a fee. */
   fee_cents: number | null;
   card_payments: boolean | null;
@@ -69,6 +74,8 @@ interface LinkChildRow {
   registration_id: string | null;
   division_name: string | null;
   guardians: { firstName: string; lastName: string; isMe: boolean }[];
+  /** 050 */
+  waitlist: LinkWaitlist | null;
 }
 
 /** 013: the season fee on an open link; null = no fee (the page then says fees are paid to the org outside the app). */
@@ -82,7 +89,8 @@ function linkFee(
 }
 
 /**
- * What the link shows, for any code and in every state (`invalid` included). Never a count, a registration or a person.
+ * What the link shows, for any code and in every state (`invalid` included). Never a registration or a person; the only
+ * counts are places left at five or fewer and the length of a full division's line (050, ADR 0032).
  * `cardsOffered`: the server has a payments gateway (`STRIPE_MODE` is not `off`); without one no card payment is advertised
  * even for an org whose stored Stripe state is active.
  */
@@ -94,7 +102,7 @@ export async function lookupRegistrationLink(
   const rows = await tx<LinkRow[]>`
     select state, org_name, season_name, sport::text as sport, start_date::text, end_date::text,
            age_as_of::text, close_date::text, divisions, fee_cents, card_payments,
-           questions_version, items::text[] as items, waivers
+           questions_version, items::text[] as items, waivers, sign_ups_closed, waitlist_open
       from app.registration_link(${code})`;
   const r = rows[0];
   if (!r || r.state === "invalid") return { state: "invalid" };
@@ -106,7 +114,7 @@ export async function lookupRegistrationLink(
   const kids = await tx<LinkChildRow[]>`
     select child_id, first_name, last_name, preferred_name,
            app.age_on(date_of_birth, ${ageAsOf}::date)::int as age_on_as_of,
-           registration_id, division_name, guardians
+           registration_id, division_name, guardians, waitlist
       from app.registration_link_children(${code})`;
   return {
     state: "open",
@@ -123,6 +131,8 @@ export async function lookupRegistrationLink(
     questions: { version: r.questions_version ?? 0, items: r.items ?? [] },
     waivers: r.waivers ?? [],
     divisions: [...(r.divisions ?? [])].sort(compareDivisions),
+    signUpsClosed: r.sign_ups_closed === true,
+    waitlistOpen: r.waitlist_open === true,
     children: kids.map((k) => ({
       id: k.child_id,
       firstName: k.first_name,
@@ -131,6 +141,7 @@ export async function lookupRegistrationLink(
       ageOnAsOf: k.age_on_as_of,
       registration: k.registration_id === null ? null : { divisionName: k.division_name },
       guardians: k.guardians,
+      waitlist: k.waitlist,
     })),
   };
 }
@@ -194,6 +205,8 @@ interface MyRegistrationRow {
   refunded_on: string | null;
   can_pay: boolean;
   first_card_paid_cents: number | null;
+  /** 050 */
+  pay_by: string | null;
 }
 
 /**
@@ -222,6 +235,7 @@ function childFee(r: MyRegistrationRow, cardsOffered: boolean): ChildRegistratio
             on: r.refunded_on,
           },
     can: { pay: cardsOffered && r.can_pay },
+    payBy: r.pay_by,
   };
 }
 
@@ -265,7 +279,7 @@ export async function listChildRegistrations(
            registered_by_name, registered_by_is_me, registered_at, org_today::text as org_today,
            team_name, team_staff,
            fee_status, fee_cents, paid_via, card_paid_cents, paid_on::text as paid_on, refunded_cents,
-           refunded_on::text as refunded_on, can_pay, first_card_paid_cents
+           refunded_on::text as refunded_on, can_pay, first_card_paid_cents, pay_by::text as pay_by
       from app.my_child_registrations(${childId}::uuid)`;
   return rows.map((r) => ({
     id: r.registration_id,
@@ -629,9 +643,10 @@ export async function placeRegistration(
   registrationId: string,
   expectedVersion: number,
   divisionId: string,
+  overLimit: boolean,
 ): Promise<void> {
   await tx`select app.place_registration(${orgId}::uuid, ${registrationId}::uuid, ${expectedVersion}::int,
-                                         ${divisionId}::uuid)`;
+                                         ${divisionId}::uuid, ${overLimit}::boolean)`;
 }
 
 export async function removeRegistration(

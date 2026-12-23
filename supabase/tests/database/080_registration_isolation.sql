@@ -166,7 +166,7 @@ select is(tests.q_as('olga', $$select count(*) from app.registration_link_childr
 select is(tests.q_as('olga', $$select state || '/' || org_name || '/' || season_name from app.registration_link(tests.reg_code('Chargers', 'Reg Fall'))$$), 'open/Chargers/Reg Fall',
   '[FR-022, FR-004] olga, a signed-in outsider with the link, sees the season page');
 select is(tests.q_as('olga', $$select string_agg(distinct k, ',' order by k) from app.registration_link(tests.reg_code('Chargers', 'Reg Fall')) t, jsonb_object_keys(to_jsonb(t)) k$$),
-  'age_as_of,card_payments,close_date,divisions,end_date,fee_cents,items,org_name,questions_version,season_id,season_name,sport,start_date,state,waivers',
+  'age_as_of,card_payments,close_date,divisions,end_date,fee_cents,items,org_name,questions_version,season_id,season_name,sign_ups_closed,sport,start_date,state,waitlist_open,waivers',
   '[FR-022] ... and exactly the public columns (013 adds fee_cents and card_payments, null unless the link is open): no count, no registration, no person');
 select is(tests.q_as('olga', $$select count(*) from app.registration_link(tests.reg_code('Chargers', 'Reg Fall')) t where t::text ~* '\m(C1|C2|C3|Alpha|Beta|Adams|Brown|Davis)\M|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}.*registered'$$), '0',
   '[FR-022] the link row mentions no child or guardian name');

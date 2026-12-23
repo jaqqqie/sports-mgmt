@@ -7,9 +7,10 @@ import { isApiError } from "@/api/client";
 import { AlertText, describeError } from "@/features/common/errors";
 import { FeeNote } from "@/features/fees/SignUpFeeCard";
 import { SIGN_UP_FEE } from "@/features/fees/wording";
+import { JOIN } from "@/features/waitlist/wording";
 import { Banner, Card, ChildMark, Heading, Icon, makeStyles, Tappable, Text } from "@/ui";
 import { fullName } from "./SignUpSeason";
-import { type Answers, divisionChoice, type OpenPage } from "./signUpAnswers";
+import { type Answers, type OpenPage, pickedFor } from "./signUpAnswers";
 import { FORM, gradeLine, SIGN_UP, STEPS } from "./wording";
 
 const useStyles = makeStyles((t) => ({
@@ -67,7 +68,9 @@ export function SignUpCheck({
   useFocusWhenReady(headingRef, true);
 
   const org = page.orgName;
-  const { division, selected } = divisionChoice(page, child, answers);
+  const selected = pickedFor(page, child, answers);
+  const division = page.divisions.find((d) => d.id === selected) ?? null;
+  const line = child.waitlist;
   const words = sharingWordingV3({
     childFirstName: child.firstName,
     orgName: org,
@@ -109,6 +112,11 @@ export function SignUpCheck({
           </Text>
         </View>
       </Tappable>
+      {line && line.divisionId !== selected ? (
+        <Text testID="register-leaves-line">
+          {JOIN.leavesLine(child.firstName, line.divisionName)}
+        </Text>
+      ) : null}
       <Card>
         <Heading level="heading" testID="register-sharing-heading">
           {words.heading}

@@ -10,6 +10,7 @@ import {
 import { type ComponentRef, useRef, useState } from "react";
 import { View } from "react-native";
 import { focusNode, useFocusWhenReady, useInitialFocus } from "@/a11y/focus";
+import { JOIN } from "@/features/waitlist/wording";
 import {
   Button,
   ChildMark,
@@ -21,7 +22,14 @@ import {
   Sheet,
   Text,
 } from "@/ui";
-import { type Answers, divisionChoice, LET_ORG_CHOOSE, type OpenPage } from "./signUpAnswers";
+import {
+  type Answers,
+  type Division,
+  type DivisionState,
+  divisionChoice,
+  LET_ORG_CHOOSE,
+  type OpenPage,
+} from "./signUpAnswers";
 import { FORM, SIGN_UP, STEPS, schoolGradeLabel } from "./wording";
 
 const useStyles = makeStyles((t) => ({
@@ -136,18 +144,28 @@ function Divisions({
   const styles = useStyles();
   const name = child.firstName;
   const org = page.orgName;
-  const { recommended, fits, selected, division, ordered } = divisionChoice(page, child, answers);
+  const { recommended, fits, states, orgChooses, selected, division, ordered } = divisionChoice(
+    page,
+    child,
+    answers,
+  );
+  const line = child.waitlist;
   const pick = (id: string) => onChange({ grade, picked: id });
   return (
     <View style={styles.section}>
       <Heading level="heading">{FORM.divisionHeading}</Heading>
       {recommended.length === 0 ? (
         <Text testID="register-fit-note">
-          {`${FORM.noFit(grade, page.season.name)} ${FORM.orgChooses(org)}`}
+          {orgChooses
+            ? `${FORM.noFit(grade, page.season.name)} ${FORM.orgChooses(org)}`
+            : FORM.noFit(grade, page.season.name)}
         </Text>
       ) : null}
       {recommended.length > 1 && selected === null ? (
         <Text testID="register-pick-note">{FORM.several}</Text>
+      ) : null}
+      {line && !line.offerUntil ? (
+        <Text testID="register-in-line">{JOIN.inLineAlready(name, line.divisionName)}</Text>
       ) : null}
       <RadioGroup boxed label={FORM.divisionHeading}>
         {ordered.map((d) => (
@@ -158,19 +176,23 @@ function Divisions({
             label={d.name}
             caption={divisionSummary(d, page.season.ageAsOf)}
             selected={selected === d.id}
+            disabled={states.get(d.id) === "full"}
+            note={placesNote(d, states.get(d.id))}
             onPress={() => pick(d.id)}
             {...(fits.has(d.id)
               ? { badge: FORM.recommended, badgeTestID: `register-recommended-${d.id}` }
               : null)}
           />
         ))}
-        <RadioOption
-          boxed
-          testID={`register-division-${LET_ORG_CHOOSE}`}
-          label={FORM.letOrgChoose(org)}
-          selected={selected === LET_ORG_CHOOSE}
-          onPress={() => pick(LET_ORG_CHOOSE)}
-        />
+        {orgChooses ? (
+          <RadioOption
+            boxed
+            testID={`register-division-${LET_ORG_CHOOSE}`}
+            label={FORM.letOrgChoose(org)}
+            selected={selected === LET_ORG_CHOOSE}
+            onPress={() => pick(LET_ORG_CHOOSE)}
+          />
+        ) : null}
       </RadioGroup>
       {division && isOutsideRange(division, grade, child.ageOnAsOf) ? (
         <Text testID="register-offrange-note">
@@ -189,6 +211,15 @@ function Divisions({
       </Text>
     </View>
   );
+}
+
+/** 050: "3 places left", or a label saying the division is full; never colour alone. */
+function placesNote(d: Division, state: DivisionState | undefined) {
+  const testID = `register-places-${d.id}`;
+  if (state === "join") return { text: JOIN.fullWaitlist, testID, tone: "warning" as const };
+  if (state === "full") return { text: JOIN.full, testID, tone: "warning" as const };
+  const left = state === "open" ? d.places?.left : null;
+  return left ? { text: JOIN.placesLeft(left), testID } : undefined;
 }
 
 function GradeSheet({

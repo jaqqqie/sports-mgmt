@@ -42,6 +42,7 @@ export function RemoveDivision({
   const [refusedCount, setRefusedCount] = useState<number | null>(null);
   const [registrationsRefused, setRegistrationsRefused] = useState<number | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
+  const [waitlistRefused, setWaitlistRefused] = useState<number | null>(null);
 
   const reload = async () => {
     try {
@@ -95,6 +96,9 @@ export function RemoveDivision({
       } else if (isApiError(error, "division_has_registrations")) {
         setRegistrationsRefused(error.registrationCount ?? division.registeredCount ?? 1);
         void reload();
+      } else if (isApiError(error, "division_has_waitlist")) {
+        setWaitlistRefused(error.waitlistCount ?? division.waitingCount ?? 1);
+        void reload();
       } else if (isApiError(error, "gone")) {
         void goneDivision();
       } else if (isApiError(error, "edit_conflict") && error.editConflict) {
@@ -112,6 +116,7 @@ export function RemoveDivision({
   const actionError =
     isApiError(raw, "division_not_empty") ||
     isApiError(raw, "division_has_registrations") ||
+    isApiError(raw, "division_has_waitlist") ||
     isApiError(raw, "edit_conflict")
       ? null
       : raw;
@@ -166,6 +171,15 @@ export function RemoveDivision({
         confirmLabel={REMOVE_REFUSED.ok}
         onConfirm={() => setRegistrationsRefused(null)}
         onCancel={() => setRegistrationsRefused(null)}
+      />
+      <ConfirmDialog
+        visible={waitlistRefused !== null}
+        testIDPrefix="division-remove-waitlist"
+        title={REMOVE_REFUSED.waitlistTitle(division.name, waitlistRefused ?? 0)}
+        message={REMOVE_REFUSED.waitlistMessage}
+        confirmLabel={REMOVE_REFUSED.ok}
+        onConfirm={() => setWaitlistRefused(null)}
+        onCancel={() => setWaitlistRefused(null)}
       />
     </>
   );

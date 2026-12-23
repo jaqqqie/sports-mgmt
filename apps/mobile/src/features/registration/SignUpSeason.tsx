@@ -3,6 +3,7 @@ import { divisionSummary, formatDateRange, SPORT_LABELS } from "@sm/domain";
 import type { ComponentRef, Ref } from "react";
 import { View } from "react-native";
 import { FeeNote, SignUpFeeCard } from "@/features/fees/SignUpFeeCard";
+import { JOIN } from "@/features/waitlist/wording";
 import { Button, Card, ChildMark, Heading, makeStyles, Row, Text } from "@/ui";
 import type { OpenPage } from "./signUpAnswers";
 import { SIGN_UP } from "./wording";
@@ -29,6 +30,15 @@ const useStyles = makeStyles((t) => ({
 
 /** "Leo Ortega" (the child's own names; a preferred name is not the org's to see). */
 export const fullName = (c: LinkChild): string => `${c.firstName} ${c.lastName}`;
+
+/** 050: sign-ups have closed; what can still be done from this page. */
+function closedNote(page: OpenPage): string {
+  const can = [
+    page.children.some((c) => c.waitlist?.offerUntil) ? JOIN.closedCanFinish : null,
+    page.waitlistOpen ? JOIN.closedCanJoin : null,
+  ].filter(Boolean);
+  return [JOIN.closed, ...(can.length > 0 ? can : [JOIN.closedNothing])].join(" ");
+}
 
 /** Step 1 (037): the season, its fee, my children (each with Register, or already registered) and the divisions. */
 export function SignUpSeason({
@@ -60,9 +70,13 @@ export function SignUpSeason({
         <Text tone="muted" testID="signup-meta">
           {`${SPORT_LABELS[season.sport]} · ${formatDateRange(season.startDate, season.endDate)}`}
         </Text>
-        <Text tone="muted" testID="signup-closes">
-          {SIGN_UP.closes(page.closeDate)}
-        </Text>
+        {page.signUpsClosed ? (
+          <Text testID="signup-closed-note">{closedNote(page)}</Text>
+        ) : (
+          <Text tone="muted" testID="signup-closes">
+            {SIGN_UP.closes(page.closeDate)}
+          </Text>
+        )}
       </View>
       {page.fee === null ? (
         <FeeNote>
@@ -87,6 +101,12 @@ export function SignUpSeason({
         ) : (
           page.children.map((c) => {
             const slot = slots.get(c.id);
+            const line = c.waitlist;
+            const offered = line?.offerUntil ?? null;
+            // After sign-ups close, only an offer can be finished, and only a new child can join a line.
+            const canGoOn =
+              !c.registration &&
+              (!page.signUpsClosed || offered !== null || (page.waitlistOpen && !line));
             return (
               <Card key={c.id} testID="signup-child-row">
                 <View style={styles.child}>
@@ -99,12 +119,21 @@ export function SignUpSeason({
                           {SIGN_UP.already(c.registration.divisionName)}
                         </Text>
                       ) : null}
+                      {line && !c.registration ? (
+                        <Text tone="muted" testID={`signup-waiting-${c.id}`}>
+                          {line.offerUntil
+                            ? JOIN.offered(line.divisionName, line.offerUntil)
+                            : JOIN.inLine(line.divisionName, line.position)}
+                        </Text>
+                      ) : null}
                     </View>
                   </View>
-                  {c.registration ? null : (
+                  {!canGoOn ? null : (
                     <Button
                       ref={registerRef(c.id)}
-                      label={SIGN_UP.register}
+                      label={
+                        offered ? JOIN.finish : page.signUpsClosed ? JOIN.card : SIGN_UP.register
+                      }
                       accessibilityHint={fullName(c)}
                       testID={`signup-register-${c.id}`}
                       onPress={() => onRegister(c)}

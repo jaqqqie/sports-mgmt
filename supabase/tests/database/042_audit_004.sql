@@ -171,7 +171,7 @@ select is(tests.payload_is('season.created', 'au:s1', 'after', $$jsonb_build_obj
 
 select is(tests.payload_null('division.added', 'au:s1', 'before'), 'null', '[§3.4] division.added: before is null');
 select is(tests.q($$select (e.after = jsonb_build_object('seasonName', 'Audit Season', 'divisionId', tests.uid('au:d1'), 'name', 'Audit Div', 'basis', 'grade',
-                                                         'rangeFrom', 0, 'rangeTo', 2, 'weightLimitLb', null))::text
+                                                         'rangeFrom', 0, 'rangeTo', 2, 'weightLimitLb', null, 'placeLimit', null))::text
                       from audit.entry e where e.action = 'division.added' and e.division_id = tests.uid('au:d1')$$), 'true',
   '[§3.4] division.added: after = {seasonName, divisionId, name, basis, rangeFrom, rangeTo, weightLimitLb: null}');
 
@@ -191,7 +191,7 @@ select is(tests.q($$select (e.before = jsonb_build_object('basis', 'age', 'range
                       from audit.entry e where e.action = 'division.updated' and e.division_id = tests.uid('au:d1') order by e.id offset 2 limit 1$$), 'true/true',
   '[§3.4] division.updated (rangeTo only): before and after carry basis, rangeFrom AND rangeTo (all three of the triple, though only one changed); changedFields ["range"]');
 select is(tests.q($$select (e.before = jsonb_build_object('seasonName', 'Audit Season', 'divisionId', tests.uid('au:d1'), 'name', 'Audit Div 2', 'basis', 'age',
-                                                          'rangeFrom', 7, 'rangeTo', 9, 'weightLimitLb', 90))::text
+                                                          'rangeFrom', 7, 'rangeTo', 9, 'weightLimitLb', 90, 'placeLimit', null))::text
                       from audit.entry e where e.action = 'division.removed' and e.division_id = tests.uid('au:d1')$$), 'true',
   '[§3.4, Principle IV] division.removed: before keeps every field (name, basis, range, weight limit, season name), so the removal loses nothing');
 select is(tests.payload_null('division.removed', 'au:s1', 'after'), 'null', '[§3.4] division.removed: after is null');
@@ -221,8 +221,8 @@ select is(tests.q($$select (a.cf - 'divisions' = jsonb_build_object('seasonId', 
   '[US2-2, §3.4] ... copiedFrom = {seasonId of the source, the source''s name at copy time, divisionCount: 2, divisions}');
 select is(tests.q($$select (select string_agg(x::text, '|' order by x::text) from jsonb_array_elements(a.cf -> 'divisions') x)
                            = (select string_agg(x::text, '|' order by x::text) from jsonb_array_elements(jsonb_build_array(
-                                jsonb_build_object('name', 'K–2nd', 'basis', 'grade', 'rangeFrom', 0, 'rangeTo', 2, 'weightLimitLb', 75),
-                                jsonb_build_object('name', '3rd–4th', 'basis', 'grade', 'rangeFrom', 3, 'rangeTo', 4, 'weightLimitLb', 100))) x)
+                                jsonb_build_object('name', 'K–2nd', 'basis', 'grade', 'rangeFrom', 0, 'rangeTo', 2, 'weightLimitLb', 75, 'placeLimit', null),
+                                jsonb_build_object('name', '3rd–4th', 'basis', 'grade', 'rangeFrom', 3, 'rangeTo', 4, 'weightLimitLb', 100, 'placeLimit', null))) x)
                       from (select tests.lastj('season.created', tests.uid('au:c1'), 'after') -> 'copiedFrom' as cf) a$$), 'true',
   '[US2-2, Principle IV, §3.4] ... copiedFrom.divisions lists every copied division with name, basis, rangeFrom, rangeTo, weightLimitLb (K–2nd 75 lb, 3rd–4th 100 lb): the single entry records every weight limit created');
 select is(tests.payload_is('season.created', 'au:r1', 'after', $$jsonb_build_object('seasonId', tests.uid('au:r1'), 'name', 'Rams Audit', 'sport', 'cheer',

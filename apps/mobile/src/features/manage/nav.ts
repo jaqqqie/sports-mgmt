@@ -61,6 +61,10 @@ export const to = {
     pathname: `${SEASON}/schedule`,
     params: { orgId, seasonId },
   }),
+  waitlist: (orgId: string, seasonId: string): Href => ({
+    pathname: `${SEASON}/waitlist`,
+    params: { orgId, seasonId },
+  }),
   payments: (orgId: string, seasonId: string): Href => ({
     pathname: `${SEASON}/payments`,
     params: { orgId, seasonId },

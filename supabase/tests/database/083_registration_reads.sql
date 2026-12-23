@@ -26,13 +26,13 @@ select is(tests.fr083('registration_for_org'),
 select is(tests.fr083('registration_guardians_for_org'), 'TABLE(first_name text, last_name text, phone_e164 text, email text, is_registrant boolean, adult_id uuid)',
   '[FR-012, R4] registration_guardians_for_org returns name, phone, email, who registered and (047) the id: nothing else (no relationship, no preferred name)');
 select is(tests.fr083('registration_link'),
-  'TABLE(state text, season_id uuid, org_name text, season_name text, sport app.sport, start_date date, end_date date, age_as_of date, close_date date, divisions jsonb, fee_cents integer, card_payments boolean, questions_version integer, items app.signup_item[], waivers jsonb)',
+  'TABLE(state text, season_id uuid, org_name text, season_name text, sport app.sport, start_date date, end_date date, age_as_of date, close_date date, divisions jsonb, fee_cents integer, card_payments boolean, questions_version integer, items app.signup_item[], waivers jsonb, sign_ups_closed boolean, waitlist_open boolean)',
   '[FR-022, R4] registration_link returns the public columns only: state, ids, names, dates, divisions (013 appends fee_cents and card_payments)');
 select is(tests.fr083('registration_link_children'),
-  'TABLE(child_id uuid, first_name text, last_name text, preferred_name text, date_of_birth date, registration_id uuid, division_name text, guardians jsonb)',
+  'TABLE(child_id uuid, first_name text, last_name text, preferred_name text, date_of_birth date, registration_id uuid, division_name text, guardians jsonb, waitlist jsonb)',
   '[FR-005, R4] registration_link_children returns the caller''s own children with their registration, if any');
 select is(tests.fr083('my_child_registrations'),
-  'TABLE(registration_id uuid, season_name text, season_start_date date, org_name text, division_name text, registered_by_name text, registered_by_is_me boolean, registered_at timestamp with time zone, org_today date, team_name text, team_staff jsonb, fee_status text, fee_cents integer, paid_via text, card_paid_cents integer, paid_on date, refunded_cents integer, refunded_on date, can_pay boolean, first_card_paid_cents integer)',
+  'TABLE(registration_id uuid, season_name text, season_start_date date, org_name text, division_name text, registered_by_name text, registered_by_is_me boolean, registered_at timestamp with time zone, org_today date, team_name text, team_staff jsonb, fee_status text, fee_cents integer, paid_via text, card_paid_cents integer, paid_on date, refunded_cents integer, refunded_on date, can_pay boolean, first_card_paid_cents integer, pay_by date)',
   '[FR-016, R4, 010 §3.4] my_child_registrations returns the Seasons card''s columns (010 appends team_name and team_staff; 013 appends nine fee columns)');
 select is(tests.fr083('open_registration') || '|' || tests.fr083('close_registration') || '|' || tests.fr083('set_registration_close_date') || '|' || tests.fr083('place_registration'), 'integer|integer|integer|integer',
   '[data-model §3.2, §3.4] the window commands and place return the new version');
@@ -43,7 +43,7 @@ select is(tests.q($$select pg_get_function_arguments(p.oid) from pg_proc p where
 select is(tests.q($$select pg_get_function_arguments(p.oid) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'open_registration'$$),
   'p_org uuid, p_season uuid, p_expected_version integer, p_close_date date, p_code text', '[data-model §3.2] open_registration''s signature');
 select is(tests.q($$select pg_get_function_arguments(p.oid) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'place_registration'$$),
-  'p_org uuid, p_registration uuid, p_expected_version integer, p_division uuid', '[data-model §3.4] place_registration''s signature');
+  'p_org uuid, p_registration uuid, p_expected_version integer, p_division uuid, p_over_limit boolean DEFAULT false', '[data-model §3.4] place_registration''s signature');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 2. Attributes and grants (Principle I; CLAUDE.md: authenticated, not api_service)
@@ -90,9 +90,9 @@ create function tests.lkkeys083(p_who text, p_code_expr text) returns text langu
   select tests.q_as(p_who, format($q$select coalesce(string_agg(e.key, ',' order by e.key), 'none') from app.registration_link(%s) t, jsonb_each(to_jsonb(t)) e where e.value <> 'null'::jsonb$q$, p_code_expr))
 $f$;
 select is(tests.lk083('olga', $$tests.reg_code('Chargers', 'Reg Fall')$$, 'rows'), '1', '[FR-004] an open link returns one row, to any signed-in adult (olga has no children and no role)');
-select is(tests.lkkeys083('olga', $$tests.reg_code('Chargers', 'Reg Fall')$$), 'age_as_of,card_payments,close_date,divisions,end_date,items,org_name,questions_version,season_id,season_name,sport,start_date,state,waivers',
+select is(tests.lkkeys083('olga', $$tests.reg_code('Chargers', 'Reg Fall')$$), 'age_as_of,card_payments,close_date,divisions,end_date,items,org_name,questions_version,season_id,season_name,sign_ups_closed,sport,start_date,state,waitlist_open,waivers',
   '[FR-022] open: all its columns set (Chargers has a close date), and they are the whole row');
-select is(tests.lkkeys083('olga', $$tests.reg_code('Mustangs', 'Reg Fall')$$), 'age_as_of,card_payments,divisions,end_date,items,org_name,questions_version,season_id,season_name,sport,start_date,state,waivers',
+select is(tests.lkkeys083('olga', $$tests.reg_code('Mustangs', 'Reg Fall')$$), 'age_as_of,card_payments,divisions,end_date,items,org_name,questions_version,season_id,season_name,sign_ups_closed,sport,start_date,state,waitlist_open,waivers',
   '[FR-004] open with no close date: close_date is null (the app says "Registration is open until the season ends")');
 select is(tests.lkkeys083('olga', $$'doesnotexist00000000000'$$), 'state', '[FR-004] a code that matches nothing: state alone, every other column null, saying nothing about whether a season exists');
 select is(tests.lk083('olga', $$'doesnotexist00000000000'$$, 'state') || '/' || tests.lk083('olga', $$'x'$$, 'state') || '/' || tests.lk083('olga', $$null$$, 'state'), 'invalid/invalid/invalid',
@@ -115,7 +115,7 @@ select is(tests.q_as('olga', $$select (select count(*) from app.registration_lin
 select is(tests.q_as('olga', $$select string_agg(d ->> 'name', ',' order by o) from app.registration_link(tests.reg_code('Chargers', 'Reg Fall')) t, jsonb_array_elements(t.divisions) with ordinality x(d, o)$$), 'K–2nd,3rd–4th,5th,6th',
   '[FR-004, 004 FR-008] the divisions in the season page''s order (grade before age, by start of range)');
 select is(tests.q_as('olga', $$select string_agg(distinct k, ',' order by k) from app.registration_link(tests.reg_code('Chargers', 'Reg Fall')) t, jsonb_array_elements(t.divisions) d, jsonb_object_keys(d) k$$),
-  'basis,id,name,rangeFrom,rangeTo,weightLimitLb', '[FR-022] each division: id, name, basis, range, weight limit: nothing about teams or registrations');
+  'basis,id,name,places,rangeFrom,rangeTo,weightLimitLb', '[FR-022] each division: id, name, basis, range, weight limit: nothing about teams or registrations');
 select is(tests.q_as('olga', $$select state || '/' || org_name || '/' || season_name || '/' || sport::text || '/' || (age_as_of = start_date + 30)::text from app.registration_link(tests.reg_code('Chargers', 'Reg Fall'))$$), 'open/Chargers/Reg Fall/tackle_football/true',
   '[US1-AS2] the page says: org, season, sport, and the "as of" date');
 

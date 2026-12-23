@@ -12,12 +12,14 @@ import type {
   SeasonsSummary,
   Sport,
   Team,
+  WaitlistSetting,
 } from "@sm/contracts";
 import { buildRegistrationUrl } from "@sm/contracts";
 import {
   compareDivisions,
   compareSeasonsForCard,
   compareTeamNames,
+  OFFER_DAYS_DEFAULT,
   SEASON_LIMITS,
   STAFF_LIMITS,
   seasonStatus,
@@ -28,6 +30,7 @@ import type { Tx } from "../pool.js";
 import { permissionsIn } from "./authz.js";
 import { rosterCounts } from "./rosterCounts.js";
 import { teamStaff } from "./staff.js";
+import { seasonPlaces } from "./waitlist.js";
 
 /**
  * Seasons and divisions (004, contracts/api.md). Reads are plain SELECTs under RLS (a season is visible only to the
@@ -215,6 +218,7 @@ interface DivisionRow {
   range_from: number;
   range_to: number;
   weight_limit_lb: number | null;
+  place_limit: number | null;
   version: number;
   updated_at: Date;
   updated_by_name: string | null;
@@ -254,6 +258,12 @@ interface RegistrationFacts {
   needsDivisionCount: number;
   anyRegistration: boolean;
   orgName: string;
+}
+
+async function waitlistSetting(tx: Tx, orgId: string, seasonId: string): Promise<WaitlistSetting> {
+  const rows = await tx<{ setting: WaitlistSetting }[]>`
+    select app.season_waitlist_setting(${orgId}::uuid, ${seasonId}::uuid) as setting`;
+  return (rows[0] as { setting: WaitlistSetting }).setting;
 }
 
 /** The registration window and the counts of a season (009), read under RLS: only for a holder of `registrations.read`. */
@@ -393,7 +403,7 @@ export async function getSeasonDetail(
   if (!s) return null;
   const divisionRows = await tx<DivisionRow[]>`
     select d.id, d.name, d.basis::text as basis, d.range_from::int, d.range_to::int,
-           d.weight_limit_lb::int, d.version, d.updated_at,
+           d.weight_limit_lb::int, d.place_limit::int, d.version, d.updated_at,
            coalesce((select a.first_name || ' ' || a.last_name from app.adult a where a.id = d.updated_by_adult_id),
                     (select e.actor_display_name from audit.entry e
                       where e.division_id = d.id and e.actor_adult_id = d.updated_by_adult_id
@@ -427,6 +437,11 @@ export async function getSeasonDetail(
   const mayManageRegistrations = perms.includes("registrations.manage");
   const regs = mayReadRegistrations ? await registrationFacts(tx, orgId, seasonId) : null;
   const counts = mayReadRegistrations ? await rosterCounts(tx, orgId, seasonId) : null;
+  const places = mayReadRegistrations ? await seasonPlaces(tx, orgId, seasonId) : null;
+  // Without `season_setup.read` (a conflict body read by another admin-area role) the defaults stand in.
+  const waitlist = perms.includes("season_setup.read")
+    ? await waitlistSetting(tx, orgId, seasonId)
+    : undefined;
   const teamsByDivision = new Map<string, Team[]>();
   for (const t of teamRows) {
     const isArchived = t.archived_at !== null;
@@ -467,6 +482,9 @@ export async function getSeasonDetail(
         weightLimitLb: d.weight_limit_lb,
         registeredCount: regs === null ? null : (regs.byDivision.get(d.id) ?? 0),
         noTeamCount: counts === null ? null : (counts.divisionNoTeam.get(d.id) ?? 0),
+        placeLimit: d.place_limit,
+        placesHeld: places === null ? null : (places.get(d.id)?.held ?? 0),
+        waitingCount: places === null ? null : (places.get(d.id)?.waiting ?? 0),
         version: d.version,
         updatedAt: d.updated_at.toISOString(),
         updatedBy: changedBy(d.updated_by_name, d.updated_by_me),
@@ -518,6 +536,12 @@ export async function getSeasonDetail(
     updatedBy: changedBy(s.updated_by_name, s.updated_by_me),
     divisions,
     registration,
+    waitlist: waitlist ?? {
+      on: true,
+      afterClose: false,
+      offerDays: OFFER_DAYS_DEFAULT,
+      version: 0,
+    },
     teamCount: divisions.reduce((n, d) => n + d.teamCount, 0),
     limits: {
       maxDivisions,
@@ -674,6 +698,8 @@ export interface DivisionFieldsInput {
   rangeFrom: number;
   rangeTo: number;
   weightLimitLb: number | null;
+  /** 050 */
+  placeLimit?: number | null | undefined;
 }
 
 export async function addDivision(
@@ -685,7 +711,8 @@ export async function addDivision(
   const rows = await tx<{ replayed: boolean }[]>`
     select replayed from app.add_division(
       ${orgId}::uuid, ${seasonId}::uuid, ${input.id}::uuid, ${input.name}, ${input.basis}::app.division_basis,
-      ${input.rangeFrom}::int, ${input.rangeTo}::int, ${input.weightLimitLb}::int)`;
+      ${input.rangeFrom}::int, ${input.rangeTo}::int, ${input.weightLimitLb}::int,
+      ${input.placeLimit ?? null}::int)`;
   return { replayed: rows[0]?.replayed === true };
 }
 

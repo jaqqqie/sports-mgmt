@@ -2743,7 +2743,9 @@ language sql immutable as $$
          -- feature 048 (ADR 0030)
          (60, 'app.emergency_copy'), (61, 'app.emergency_opening'),
          -- feature 049 (ADR 0031)
-         (62, 'app.waiver_file'), (63, 'app.season_waiver'), (64, 'app.waiver_opening'), (65, 'app.waiver_signature')
+         (62, 'app.waiver_file'), (63, 'app.season_waiver'), (64, 'app.waiver_opening'), (65, 'app.waiver_signature'),
+         -- feature 050 (ADR 0032)
+         (66, 'app.season_waitlist'), (67, 'app.waitlist_entry')
 $$;
 
 truncate tests.matrix;
@@ -2895,11 +2897,12 @@ select p.persona, t.tbl, 'SELECT', case when p.persona in ('anon', 'service_role
  where t.ord between 51 and 59;
 
 -- 048 (columns 60..61, ADR 0030): no policy and no grant, so nobody reads either table (123 proves the rows exist). 049 (62..65, ADR 0031): the same (125).
+-- 050 (66..67, ADR 0032): RLS on and no reader, the same (128).
 insert into tests.matrix (persona, tbl, op, expect)
 select p.persona, t.tbl, 'SELECT', case when p.persona in ('anon', 'service_role', 'sm_operator', 'api_service') then '42501' else 'hidden' end
   from (select distinct persona from tests.matrix) p
   cross join tests.matrix_tables() t
- where t.ord between 60 and 65;
+ where t.ord between 60 and 67;
 
 -- INSERT / UPDATE / DELETE: nobody but the command functions writes (data-model §1, §5.2). Every cell is
 -- 42501, except the dispatcher's rights for api_service: update+delete on push_outbox, delete on push_registration.

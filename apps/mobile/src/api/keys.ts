@@ -38,6 +38,9 @@ export const queryKeys = {
     ["admin", "orgs", orgId, "seasons", seasonId, "registrations"] as const,
   registration: (orgId: string, seasonId: string, registrationId: string) =>
     ["admin", "orgs", orgId, "seasons", seasonId, "registrations", registrationId] as const,
+  // 050: under the season key, so a season's writes and its deletion reach it.
+  seasonWaitlist: (orgId: string, seasonId: string) =>
+    ["admin", "orgs", orgId, "seasons", seasonId, "waitlist"] as const,
   seasonQuestions: (orgId: string, seasonId: string) =>
     ["admin", "orgs", orgId, "seasons", seasonId, "questions"] as const,
   // 049: a season's waivers and who signed them; a family's signed papers of one sign-up (under the child key).

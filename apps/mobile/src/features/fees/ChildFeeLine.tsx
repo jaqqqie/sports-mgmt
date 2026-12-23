@@ -2,6 +2,7 @@ import type { ChildRegistration } from "@sm/contracts";
 import { childFeeLines, feeStatusLabel, feeStatusTone, formatMoney } from "@sm/domain";
 import type { ComponentRef, RefObject } from "react";
 import { View } from "react-native";
+import { ENTRY } from "@/features/waitlist/wording";
 import { Button, makeStyles, StatusLabel, Text } from "@/ui";
 
 const useStyles = makeStyles((t) => ({
@@ -52,18 +53,21 @@ export function ChildFeeLine({
   const styles = useStyles();
   const status = feeStatusLabel(fee.status);
   const lines = childFeeLines(fee, orgName);
+  // 050: the last day of the offer this sign-up came from, while unpaid.
+  const payBy = fee.payBy ? ENTRY.payBy(fee.payBy) : null;
   return (
     <View style={styles.fee}>
       <View
         ref={feeRef}
         accessible
-        accessibilityLabel={[status, ...lines].join(". ")}
+        accessibilityLabel={[status, ...lines, ...(payBy ? [payBy] : [])].join(". ")}
         testID={`child-season-fee-${registrationId}`}
         style={styles.lines}
       >
         {lines.map((line) => (
           <Text key={line}>{line}</Text>
         ))}
+        {payBy ? <Text testID="child-pay-by">{payBy}</Text> : null}
       </View>
       {fee.can.pay && fee.amountCents !== null ? (
         <Button

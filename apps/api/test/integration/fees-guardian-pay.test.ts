@@ -100,6 +100,7 @@ describe("[AS-11, AS-12, AS-13, AS-14, FR-008, FR-016] the child's registrations
       paid: null,
       refunded: null,
       can: { pay: true },
+      payBy: null,
     };
     expect((await childRegistrations(s.priya, s.sofia.id))[0]?.fee).toEqual(expectedUnpaid);
     await w.addGuardian(s.sofia.id, s.priya, s.sam);

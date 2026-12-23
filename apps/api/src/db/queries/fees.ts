@@ -102,6 +102,7 @@ interface PaymentRowDb {
   net_paid_cents: number;
   refunded_cents: number;
   refunded_on: string | null;
+  pay_by: string | null;
 }
 
 /** The season's name and archive flag, and the org's name: read under RLS right after `requireSeasonInOrg`. */
@@ -129,7 +130,7 @@ export async function seasonPayments(
   const rows = await tx<PaymentRowDb[]>`
     select registration_id, child_first_name, child_last_name, division_name, registration_status,
            registered_on::text, fee_status, paid_via, paid_on::text, net_paid_cents, refunded_cents,
-           refunded_on::text
+           refunded_on::text, pay_by::text
       from app.season_payment_rows(${orgId}::uuid, ${seasonId}::uuid)`;
   const items: PaymentRow[] = rows.map((r) => ({
     registrationId: r.registration_id,
@@ -141,6 +142,7 @@ export async function seasonPayments(
     paidVia: r.paid_via,
     paidOn: r.paid_on,
     refundedOn: r.refunded_on,
+    payBy: r.pay_by,
   }));
   return {
     season: { id: seasonId, name: header.name, archived: header.archived },

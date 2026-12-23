@@ -45,6 +45,9 @@ const ORG_ACTED = new Set([
   "registration.private_opened",
   "registration.address_hidden",
   "registration.address_shown",
+  "registration.waitlist_offered",
+  "registration.waitlist_offer_taken_back",
+  "registration.waitlist_removed",
 ]);
 /**
  * 047: an invite the organization cancelled when it hid an address: named like the actions above, never the admin.
@@ -117,7 +120,11 @@ export async function listActivity(
   const rows = await tx<Row[]>`
     select e.id::text as id, e.occurred_at,
            to_char(e.occurred_at at time zone 'utc', ${MICROS_FORMAT}::text) as at_micros,
-           e.actor_kind, e.actor_display_name,
+           e.actor_kind,
+           -- 050: the stored name keeps a non-joiner from the club ("A guardian"); the family may know who it was
+           coalesce((select a.first_name || ' ' || a.last_name from app.adult a
+                      where a.id = e.actor_adult_id and e.action = 'registration.waitlist_left'),
+                    e.actor_display_name) as actor_display_name,
            (e.actor_adult_id is not null and e.actor_adult_id = authz.current_adult_id()) as is_me,
            e.action, e.before, e.after,
            coalesce(

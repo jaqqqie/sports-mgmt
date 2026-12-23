@@ -91,6 +91,8 @@ function Profile({ child }: { child: ChildDetail }) {
     ),
   );
   const registrations = useChildRegistrations(child.id);
+  // 050: an offer arrives while the page is out of sight.
+  useRefreshOnFocus(registrations.refetch);
   const confirmed =
     bannerFor === "" ? undefined : registrations.data?.items.find((i) => i.id === bannerFor);
   useFocusWhenReady(headingRef, true);
@@ -161,6 +163,9 @@ function Profile({ child }: { child: ChildDetail }) {
             pathname: "/(tabs)/kids/[childId]/waivers",
             params: { childId: id, registrationId },
           })
+        }
+        openSignUp={(opener, code) =>
+          go(opener, { pathname: "/(tabs)/kids/sign-up", params: { c: code } })
         }
         onFind={offers.isPending ? undefined : (opener) => go(opener, "/(tabs)/kids/find")}
       />

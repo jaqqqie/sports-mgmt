@@ -226,7 +226,7 @@ select is(tests.q_as('olga', $$select open_season_count from app.find_clubs('Cha
 select is(tests.q_as('olga', $$select fee_cents || '|' || (close_date = (now() at time zone 'America/Chicago')::date + 30)::text || '|' || (code = tests.reg_code('Chargers', 'Reg Fall'))::text
                                   from app.public_club_seasons(tests.org_id('Chargers')) where name = 'Reg Fall'$$), '15000|true|true',
   '[A2] fee, closing date and the season''s own sign-up code');
-select is(tests.q_as('olga', $$select (s.divisions = l.divisions)::text from app.public_club_seasons(tests.org_id('Chargers')) s,
+select is(tests.q_as('olga', $$select (s.divisions = (select jsonb_agg(d - 'places' order by o) from jsonb_array_elements(l.divisions) with ordinality x(d, o)))::text from app.public_club_seasons(tests.org_id('Chargers')) s,
                                    app.registration_link(tests.reg_code('Chargers', 'Reg Fall')) l where s.name = 'Reg Fall'$$), 'true',
   '[A2] divisions exactly as the sign-up link gives them');
 select is(tests.q_as('olga', $$select coalesce(fee_cents::text, 'none') from app.public_club_seasons(tests.org_id('Chargers')) where name = 'Sooner'$$), 'none',

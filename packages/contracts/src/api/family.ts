@@ -21,9 +21,23 @@ export const NeedsYouSignUp = z.strictObject({
 });
 export type NeedsYouSignUp = z.infer<typeof NeedsYouSignUp>;
 
-export const NeedsYouItem = NeedsYouSignUp;
+/** 050: a place offered to one of my children; "Finish sign-up" opens the sign-up page of `code`. */
+export const NeedsYouPlaceOffer = z.strictObject({
+  kind: z.literal("place_offer"),
+  entryId: Uuid,
+  child: NamedChild,
+  seasonId: Uuid,
+  seasonName: z.string(),
+  orgName: z.string(),
+  divisionName: z.string(),
+  offerUntil: IsoDate,
+  code: z.string(),
+});
+export type NeedsYouPlaceOffer = z.infer<typeof NeedsYouPlaceOffer>;
+
+export const NeedsYouItem = z.discriminatedUnion("kind", [NeedsYouSignUp, NeedsYouPlaceOffer]);
 export type NeedsYouItem = z.infer<typeof NeedsYouItem>;
 
-/** `GET /v1/family/needs-you`: the sign-ups, in the server's order. */
+/** `GET /v1/family/needs-you`: running offers (soonest first), then the sign-ups, in the server's order. */
 export const NeedsYouResponse = z.object({ items: z.array(NeedsYouItem) });
 export type NeedsYouResponse = z.infer<typeof NeedsYouResponse>;

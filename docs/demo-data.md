@@ -56,6 +56,16 @@ Lucia's note is not given, and Tomas's family signed up under the earlier wordin
 demo PDF. Lucia's father signed them, said no to photos and marked her too young to sign. Everyone else signed up before
 the club added them and shows as not signed. Sign in as Rosa and sign Diego up to try it.
 
+**Places and waitlist (050):** 6th takes 3 and has none signed up, so parents see "3 places left". 3rd–4th takes 7: six
+signed up and one place offered, so it is full. Admin sees the line under Sign-ups.
+
+| Name | Email | Child | In line for 3rd–4th |
+|---|---|---|---|
+| Grace Nguyen | grace.nguyen@example.com | Owen | Offer running: Home and Owen's page show "Finish sign-up" and "No thanks" |
+| Amir Patel | amir.patel@example.com | Anya | Offer ran out, keeps the spot (local seed only; on staging just waiting) |
+| Dawn Walker | dawn.walker@example.com | Jonah | Waiting |
+| Elena Flores | elena.flores@example.com | Camila | Waiting |
+
 Admin Payments page: 5 paid, 2 unpaid, 1 refunded.
 
 To try an invite yourself, invite one of these emails (or a new one) from the app, then sign in as that address to accept. Accepting gives access at once; there is no confirm step, and an invite can only be for an email address (025).

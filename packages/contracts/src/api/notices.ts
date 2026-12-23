@@ -60,6 +60,11 @@ export const NOTICE_KINDS = [
   "chat_report_closed",
   "staff_chat_report_closed",
   "admin_chat_report_closed",
+  "waitlist_joined",
+  "waitlist_left",
+  "place_offered",
+  "place_offer_taken_back",
+  "waitlist_removed",
 ] as const;
 export const NoticeKind = z.enum(NOTICE_KINDS);
 export type NoticeKind = z.infer<typeof NoticeKind>;
@@ -97,6 +102,8 @@ export const NoticeParams = z.strictObject({
   scope: z.enum(["org", "team"]).optional(),
   /** 009: the division on `registration_placed` and `registration_moved`. */
   divisionName: z.string().optional(),
+  /** 050: the offer's last day, on `place_offered`. */
+  offerUntil: IsoDate.optional(),
   /** 010: the team left, on `registration_team_moved` and on `registration_moved` from a team. */
   fromTeamName: z.string().optional(),
   /** 011: schedule notices. */

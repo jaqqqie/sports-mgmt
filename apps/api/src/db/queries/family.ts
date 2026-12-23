@@ -55,8 +55,8 @@ export async function familyEvents(
 }
 
 /**
- * 016 (FR-002, contracts/api.md `GET /v1/family/needs-you`): the open sign-ups of the orgs my children play with, in the function's order (025: no
- * acceptances wait for confirmation any more). One call; no table read under RLS.
+ * 016 (FR-002, contracts/api.md `GET /v1/family/needs-you`): 050's running place offers first, then the open sign-ups of the orgs my children play with, in the function's order (025: no
+ * acceptances wait for confirmation any more). No table read under RLS.
  */
 export async function needsYou(tx: Tx): Promise<NeedsYouResponse> {
   const signUps = await tx<
@@ -72,8 +72,36 @@ export async function needsYou(tx: Tx): Promise<NeedsYouResponse> {
     select u.season_id, u.season_name, u.org_name, u.close_date::text as close_date, u.code, u.children
       from app.my_open_sign_ups() u
      order by u.close_date nulls last, u.season_name, u.season_id`;
+  const offers = await tx<
+    {
+      entry_id: string;
+      child_id: string;
+      child_name: string;
+      season_id: string;
+      season_name: string;
+      org_name: string;
+      division_name: string;
+      offer_last_day: string;
+      code: string;
+    }[]
+  >`
+    select o.entry_id, o.child_id, o.child_name, o.season_id, o.season_name, o.org_name, o.division_name,
+           o.offer_last_day::text as offer_last_day, o.code
+      from app.my_place_offers() o
+     order by o.offer_last_day, o.child_name, o.entry_id`;
   return {
     items: [
+      ...offers.map((r) => ({
+        kind: "place_offer" as const,
+        entryId: r.entry_id,
+        child: { id: r.child_id, name: r.child_name },
+        seasonId: r.season_id,
+        seasonName: r.season_name,
+        orgName: r.org_name,
+        divisionName: r.division_name,
+        offerUntil: r.offer_last_day,
+        code: r.code,
+      })),
       ...signUps.map((r) => ({
         kind: "season_sign_up" as const,
         seasonId: r.season_id,

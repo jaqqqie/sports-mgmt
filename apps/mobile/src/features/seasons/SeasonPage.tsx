@@ -19,6 +19,7 @@ import { QuestionsRow } from "@/features/registration/QuestionsScreen";
 import { RegistrationCard } from "@/features/registration/RegistrationCard";
 import { CARD as REGISTRATION } from "@/features/registration/wording";
 import { SeasonScheduleCard } from "@/features/schedules/SeasonScheduleCard";
+import { placesLine, SETTINGS } from "@/features/waitlist/wording";
 import { WaiverRows } from "@/features/waivers/WaiverRows";
 import {
   Button,
@@ -135,6 +136,19 @@ export function SeasonPage({
             />
           ) : null}
           <QuestionsRow orgId={orgId} seasonId={seasonId} />
+          {s.waitlist && s.can.edit ? (
+            <Row
+              title={SETTINGS.title}
+              subtitle={SETTINGS.rowDetail}
+              testID="season-waitlist"
+              onPress={() =>
+                router.push({
+                  pathname: "/(tabs)/admin/[orgId]/seasons/[seasonId]/waitlist",
+                  params: { orgId, seasonId },
+                })
+              }
+            />
+          ) : null}
           <WaiverRows orgId={orgId} seasonId={seasonId} />
           <FeesCardSlot
             orgId={orgId}
@@ -164,11 +178,17 @@ export function SeasonPage({
                   key={d.id}
                   testID="season-division-row"
                   title={d.name}
-                  subtitle={`${divisionSummary(d, s.ageAsOf)} · ${teamCountLabel(d.teamCount)}${
-                    d.registeredCount === null
-                      ? ""
-                      : ` · ${REGISTRATION.divisionCount(d.registeredCount)}`
-                  }`}
+                  subtitle={[
+                    divisionSummary(d, s.ageAsOf),
+                    teamCountLabel(d.teamCount),
+                    // 050: places taken say more than the number registered.
+                    placesLine(d) ??
+                      (d.registeredCount === null
+                        ? null
+                        : REGISTRATION.divisionCount(d.registeredCount)),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                   onPress={() =>
                     router.push({
                       pathname: "/(tabs)/admin/[orgId]/seasons/[seasonId]/divisions/[divisionId]",

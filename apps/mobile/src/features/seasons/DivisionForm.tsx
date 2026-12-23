@@ -5,6 +5,8 @@ import {
   type DivisionFieldIssues,
   gradeLabel,
   nextDivisionDefaults,
+  PLACE_LIMIT_MAX,
+  PLACE_LIMIT_MIN,
   SEASON_LIMITS,
   validateDivisionFields,
 } from "@sm/domain";
@@ -17,6 +19,7 @@ import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { ActionError, AlertText, LoadError } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
+import { PLACES } from "@/features/waitlist/wording";
 import { Button, Heading, RadioGroup, RadioOption, Screen, Stepper, TextField } from "@/ui";
 import { ConflictBanner } from "./ConflictBanner";
 import { seasonsApi } from "./seasonsApi";
@@ -42,6 +45,7 @@ type Values = {
   rangeFrom: number;
   rangeTo: number;
   weight: string;
+  places: string;
 };
 
 function omit(issues: DivisionFieldIssues, ...fields: (keyof DivisionFieldIssues)[]) {
@@ -140,9 +144,10 @@ function initialValues(season: SeasonDetail, division: Division | null): Values 
       rangeFrom: division.rangeFrom,
       rangeTo: division.rangeTo,
       weight: division.weightLimitLb === null ? "" : String(division.weightLimitLb),
+      places: division.placeLimit == null ? "" : String(division.placeLimit),
     };
   }
-  return { name: "", weight: "", ...nextDivisionDefaults(season.divisions, "grade") };
+  return { name: "", weight: "", places: "", ...nextDivisionDefaults(season.divisions, "grade") };
 }
 
 function DivisionFormBody({
@@ -167,6 +172,7 @@ function DivisionFormBody({
   const [version] = useState(division?.version ?? 0);
   const [issues, setIssues] = useState<DivisionFieldIssues>({});
   const [nameTaken, setNameTaken] = useState<string | null>(null);
+  const [placesError, setPlacesError] = useState<string | undefined>(undefined);
   const nameRef = useRef<ComponentRef<typeof TextField>>(null);
   useFocusWhenReady(nameRef, true, { keyboard: true });
 
@@ -175,7 +181,8 @@ function DivisionFormBody({
     values.basis !== initial.basis ||
     values.rangeFrom !== initial.rangeFrom ||
     values.rangeTo !== initial.rangeTo ||
-    values.weight !== initial.weight;
+    values.weight !== initial.weight ||
+    values.places !== initial.places;
   const { dialog: discard, markSaved } = useDiscardGuard(dirty, { discardOnTabTap: true });
 
   const set = (patch: Partial<Values>, clear: keyof DivisionFieldIssues | null = null) => {
@@ -190,6 +197,7 @@ function DivisionFormBody({
       rangeFrom: number;
       rangeTo: number;
       weightLimitLb: number | null;
+      placeLimit: number | null;
     }) =>
       division
         ? seasonsApi.updateDivision(orgId, season.id, division.id, {
@@ -204,6 +212,8 @@ function DivisionFormBody({
     },
     onError: (error, body) => {
       if (isApiError(error, "name_taken")) setNameTaken(body.name);
+      else if (isApiError(error, "validation_failed") && error.fields?.placeLimit)
+        setPlacesError(PLACES.invalid);
       else failed(error);
     },
   });
@@ -240,13 +250,21 @@ function DivisionFormBody({
     setIssues(found);
     setNameTaken(null);
     onConflict(null);
-    if (Object.keys(found).length > 0) return;
+    const placeLimit = parseWeight(values.places);
+    const placesOk =
+      placeLimit === null ||
+      (Number.isInteger(placeLimit) &&
+        placeLimit >= PLACE_LIMIT_MIN &&
+        placeLimit <= PLACE_LIMIT_MAX);
+    setPlacesError(placesOk ? undefined : PLACES.invalid);
+    if (Object.keys(found).length > 0 || !placesOk) return;
     save.mutate({
       name: values.name.trim(),
       basis: values.basis,
       rangeFrom: values.rangeFrom,
       rangeTo: values.rangeTo,
       weightLimitLb,
+      placeLimit,
     });
   };
 
@@ -260,7 +278,11 @@ function DivisionFormBody({
   const nameError = nameTaken !== null ? DIVISION_ERRORS.nameTaken(nameTaken) : text("name");
   const raw = save.error;
   const actionError =
-    isApiError(raw, "name_taken") || isApiError(raw, "edit_conflict") ? null : raw;
+    isApiError(raw, "name_taken") ||
+    isApiError(raw, "edit_conflict") ||
+    (isApiError(raw, "validation_failed") && raw.fields?.placeLimit)
+      ? null
+      : raw;
 
   return (
     <>
@@ -324,6 +346,21 @@ function DivisionFormBody({
         value={values.weight}
         onChangeText={(weight) => set({ weight }, "weightLimitLb")}
         error={text("weightLimitLb")}
+        keyboardType="number-pad"
+        autoComplete="off"
+        textContentType="none"
+        returnKeyType="done"
+        onSubmitEditing={submit}
+      />
+      <TextField
+        testID="division-places"
+        label={PLACES.field}
+        value={values.places}
+        onChangeText={(places) => {
+          set({ places });
+          setPlacesError(undefined);
+        }}
+        error={placesError}
         keyboardType="number-pad"
         autoComplete="off"
         textContentType="none"

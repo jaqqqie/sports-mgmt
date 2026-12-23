@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { Icon } from "./Icon";
 import { StackedText } from "./StackedText";
-import { StatusLabel } from "./StatusLabel";
+import { StatusLabel, type StatusTone } from "./StatusLabel";
 import { Text } from "./Text";
 import { makeStyles } from "./theme";
 
@@ -111,6 +111,8 @@ export type RadioOptionProps = {
   warning?: string | undefined;
   /** Read after the name, not shown (a role's plain-language description). */
   hint?: string;
+  /** 050: a line about the option's state ("3 places left"), or with a `tone` a tinted label ("Full"); read with it. */
+  note?: { text: string; testID: string; tone?: StatusTone } | undefined;
   /** A short tag after the label, as text ("Recommended"); read with it. `badgeTestID` names it for tests. */
   badge?: string;
   badgeTestID?: string;
@@ -128,6 +130,7 @@ export function RadioOption({
   caption,
   warning,
   hint,
+  note,
   badge,
   badgeTestID,
   boxed = false,
@@ -138,7 +141,7 @@ export function RadioOption({
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityLabel={[label, caption, warning, badge].filter(Boolean).join(", ")}
+      accessibilityLabel={[label, caption, note?.text, warning, badge].filter(Boolean).join(", ")}
       accessibilityHint={hint}
       accessibilityState={{ selected, checked: selected, disabled }}
       disabled={disabled}
@@ -162,6 +165,13 @@ export function RadioOption({
         {caption ? (
           <Text variant="caption" tone="muted" importantForAccessibility="no">
             {caption}
+          </Text>
+        ) : null}
+        {note?.tone ? (
+          <StatusLabel tone={note.tone} text={note.text} testID={note.testID} />
+        ) : note ? (
+          <Text variant="caption" importantForAccessibility="no" testID={note.testID}>
+            {note.text}
           </Text>
         ) : null}
         {warning ? (

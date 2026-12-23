@@ -7,6 +7,7 @@ import {
   createRef,
   type ReactNode,
   type RefObject,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -19,6 +20,12 @@ import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { adminApi } from "@/features/admin/adminApi";
 import { AlertText, LoadError, retryTransient } from "@/features/common/errors";
 import { seasonsApi } from "@/features/seasons/seasonsApi";
+import {
+  useSeasonWaitlist,
+  WaitlistSection,
+  waitingCount,
+} from "@/features/waitlist/WaitlistSection";
+import { LINE } from "@/features/waitlist/wording";
 import {
   type Button,
   FilterTile,
@@ -129,7 +136,9 @@ export function RegistrationsList({
     enabled: orgId !== "",
     retry: retryTransient,
   });
+  const waitlist = useSeasonWaitlist(orgId, seasonId);
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
+  const focusTitle = useCallback(() => focusNode(headingRef.current), []);
   const noFallback = useRef<unknown>(null);
   const rememberOpener = useReturnFocus(noFallback as RefObject<unknown>);
   const rowRefs = useRef(new Map<string, OpenRef>()).current;
@@ -203,6 +212,7 @@ export function RegistrationsList({
   const line = [
     tab ? null : data?.season.name,
     season.data?.registration ? windowLine(season.data.registration) : null,
+    waitingCount(waitlist.data) > 0 ? LINE.waiting(waitingCount(waitlist.data)) : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -264,6 +274,14 @@ export function RegistrationsList({
       {tab?.results}
       {data && !tab?.results ? (
         <>
+          {filter === "all" ? (
+            <WaitlistSection
+              orgId={orgId}
+              seasonId={seasonId}
+              query={waitlist}
+              onGone={focusTitle}
+            />
+          ) : null}
           {filter !== "all" && groups.length === 0 ? (
             <Text tone="muted" testID="registrations-none-left">
               {filter === "none" ? LIST.noneLeft : LIST.allPlaced}

@@ -604,6 +604,66 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
     "5th grade: first practice is Tuesday at 6 pm.",
   );
 
+  // 050: limits come after the sign-ups above, so nobody was refused.
+  say("setting division places and filling a waitlist ...");
+  const setPlaces = async (divName: string, placeLimit: number) => {
+    const s = await dana.get<{ divisions: { id: string; version: number }[] }>(
+      `${base}/seasons/${seasonId}`,
+    );
+    check(s.status === 200, `season read answered ${s.status}`);
+    const d = s.body.divisions.find((x) => x.id === div[divName]);
+    const r = await dana.call("PATCH", `${base}/seasons/${seasonId}/divisions/${div[divName]}`, {
+      expectedVersion: d?.version,
+      placeLimit,
+    });
+    check(r.status === 200, `set places answered ${r.status}`);
+  };
+  await setPlaces("6th", 3);
+  // Six are signed up for 3rd–4th: full.
+  await setPlaces("3rd–4th", 6);
+  const line: { parent: Persona; child: string; entryId: string }[] = [];
+  for (const [first, last, child] of [
+    ["Grace", "Nguyen", "Owen"],
+    ["Amir", "Patel", "Anya"],
+    ["Dawn", "Walker", "Jonah"],
+    ["Elena", "Flores", "Camila"],
+  ] as const) {
+    const parent = await h.adult(mail(first, last), name(first, last));
+    const kid = await h.createChild(parent, name(child, last), dobForAge(ageAsOf, 9));
+    const entryId = crypto.randomUUID();
+    const joined = await parent.post("/v1/registration-links/waitlist", {
+      id: entryId,
+      code,
+      childId: kid.id,
+      grade: "4",
+      divisionId: div["3rd–4th"],
+      sharingWordingVersion: "waitlist.sharing.v1",
+    });
+    check(joined.status === 201, `join waitlist answered ${joined.status}`);
+    line.push({ parent, child, entryId });
+  }
+  const offer = async (entryId: string, overLimit: boolean) => {
+    const r = await dana.post(`${base}/seasons/${seasonId}/waitlist/offers`, {
+      entries: [{ id: entryId, expectedVersion: 1 }],
+      overLimit,
+    });
+    check(r.status === 200, `offer answered ${r.status}`);
+  };
+  // One more place, offered to the first in line: full again while the offer runs.
+  await setPlaces("3rd–4th", 7);
+  await offer(line[0]?.entryId as string, false);
+  // An offer that ran out, for the second in line. Only the clock can do that, so its date is moved back (local only).
+  if (!opts.staging) {
+    await offer(line[1]?.entryId as string, true);
+    const trigger = "waitlist_entry_require_audit";
+    await h.sql(`alter table app.waitlist_entry disable trigger ${trigger}`);
+    await h.sql(
+      "update app.waitlist_entry set offer_last_day = app.org_today(organization_id) - 1 where id = $1",
+      [line[1]?.entryId],
+    );
+    await h.sql(`alter table app.waitlist_entry enable trigger ${trigger}`);
+  }
+
   say("making the club and the league findable; a second club stays private ...");
   // Private is the default: nothing is saved for this one.
   await h.createOrg(league, "Comfort Cougars Youth Football");
@@ -682,6 +742,14 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
       ? "Mateo (3rd–4th Blue, Unpaid), Nico (K–2nd, Unpaid) and Lucia"
       : "Mateo (3rd–4th Blue, Refunded), Nico (K–2nd, Unpaid) and Lucia",
   );
+  const inLine = [
+    "has a place offered in 3rd–4th: finish the sign-up or say No thanks",
+    opts.staging ? "waiting for 3rd–4th" : "was offered a place that ran out; still in line",
+    "waiting for 3rd–4th",
+    "waiting for 3rd–4th",
+  ];
+  for (const [i, x] of line.entries())
+    add(x.parent, "Parent (waitlist)", `${x.child} ${inLine[i] as string}`);
   add(
     rosa,
     "Parent",

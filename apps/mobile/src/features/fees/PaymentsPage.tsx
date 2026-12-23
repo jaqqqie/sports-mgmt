@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { useFocusWhenReady, useReturnFocus } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError } from "@/features/common/errors";
+import { isoOfDate } from "@/features/home/wording";
 import { FilterButton, Heading, makeStyles, Placeholder, Row, Screen, Text } from "@/ui";
 import { formatMoney, PAYMENTS, spokenMoney } from "./adminWording";
 import { useSeasonPayments } from "./useFeesQueries";
@@ -36,6 +37,11 @@ const rowLine = (r: PaymentRow): string => {
     parts.push(PAYMENTS.paidHow(r.paidVia, r.paidOn));
   else if (r.status === "refunded" && r.refundedOn) parts.push(PAYMENTS.refundedOn(r.refundedOn));
   else parts.push(PAYMENTS.registered(r.registeredOn));
+  // 050: the offer this sign-up came from had a last day; nothing happens by itself when it passes.
+  if (r.status === "unpaid" && r.payBy)
+    parts.push(
+      r.payBy < isoOfDate(new Date()) ? PAYMENTS.wasDue(r.payBy) : PAYMENTS.payBy(r.payBy),
+    );
   return parts.join(" · ");
 };
 

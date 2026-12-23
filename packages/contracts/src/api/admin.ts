@@ -188,6 +188,12 @@ export const ORG_AUDIT_ACTIONS = [
   "season.waivers_changed",
   "registration.waivers_signed",
   "registration.waiver_opened",
+  "registration.waitlist_joined",
+  "registration.waitlist_left",
+  "registration.waitlist_offered",
+  "registration.waitlist_offer_taken_back",
+  "registration.waitlist_removed",
+  "season.waitlist_changed",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;
@@ -209,6 +215,7 @@ export const ActivityChangeField = z.enum([
   "ageAsOf",
   "range",
   "weightLimitLb",
+  "placeLimit",
   "division",
   "league",
   /** 046 listing changes: "public" or "private", and "City, ST". */

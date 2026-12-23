@@ -284,7 +284,7 @@ describe("notices [FR-024] [FR-025]", () => {
     expect(NoticeItem.safeParse({ ...n, params: { headTaken: true } }).success).toBe(true);
   });
   it("002: kinds, admin audience, new params and targets", () => {
-    expect(NOTICE_KINDS).toHaveLength(55);
+    expect(NOTICE_KINDS).toHaveLength(60);
     expect(NOTICE_KINDS.slice(12)[0]).toBe("admin_invite_sent");
     expect(NOTICE_KINDS.slice(26, 27)).toEqual(["league_renamed"]);
     expect(NOTICE_KINDS.slice(27, 35)).toEqual([
@@ -760,6 +760,9 @@ describe("seasons and divisions [004]", () => {
     weightLimitLb: 100,
     registeredCount: 14,
     noTeamCount: 3,
+    placeLimit: null,
+    placesHeld: null,
+    waitingCount: null,
     version: 1,
     updatedAt: at,
     updatedBy: by,
@@ -785,6 +788,7 @@ describe("seasons and divisions [004]", () => {
     updatedAt: at,
     updatedBy: null,
     registration: null,
+    waitlist: { on: true, afterClose: false, offerDays: 3, version: 0 },
     divisions: [division],
     teamCount: 1,
     limits: { maxDivisions: 30, maxTeamsPerDivision: 20, maxStaffPerTeam: 6 },

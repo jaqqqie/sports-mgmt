@@ -20,6 +20,7 @@ import { registrationApi } from "@/features/registration/registrationApi";
 import { windowLine } from "@/features/registration/wording";
 import { useSeasonNotice } from "@/features/seasons/seasonNotice";
 import { staffApi } from "@/features/staff/staffApi";
+import { SETTINGS } from "@/features/waitlist/wording";
 import {
   Button,
   Card,
@@ -392,6 +393,9 @@ export function SeasonScreen() {
                     to.season(orgId, seasonId),
                     windowLine(s.registration),
                   )
+                : null}
+              {s.waitlist && s.can.edit
+                ? link("waitlist", SETTINGS.title, to.waitlist(orgId, seasonId))
                 : null}
               {can("schedules.read")
                 ? link(
