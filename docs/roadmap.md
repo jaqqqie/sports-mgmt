@@ -12,7 +12,7 @@ What is next, in order, and what is waiting. Updated when an item starts, finish
 
 ### 6. TestFlight fixes (behaviour, before the rework)
 
-- **6a First sign-in email** — merged (`specs/024-first-sign-in-email`). Owner steps open: paste `supabase/templates/magic_link.html` (subject "Your sign-in code") into "Confirm signup" on staging; run `node scripts/staging/check-auth-email.mjs`; sign in with a new address in TestFlight.
+- **6a First sign-in email** — merged (`specs/024-first-sign-in-email`). The owner set the "Confirm signup" template on the hosted project on 2026-12-22. Open: `node scripts/staging/check-auth-email.mjs`, and a sign-in with a new address in TestFlight.
 - **6b Accepting an invite takes effect at once** — merged (`specs/025-invite-accept-no-approval`). The hosted database has its migrations through 85 (owner, 2026-12-22). Open: a TestFlight pass.
 - **6c No second sign-in for admins** — merged (`specs/026-no-second-sign-in`). Builds made before it show an error on admin pages against the new API; use a current TestFlight build.
 
@@ -20,10 +20,7 @@ What is next, in order, and what is waiting. Updated when an item starts, finish
 
 ### 7. UI rework: direction G, "Connected feel"
 
-Rebuild the app to `docs/design/2026-12-connected-feel/` (read `HANDOFF.md` first; the I-1 to I-10 screens arrived 2026-12-21 and cover the screens the first hand-off lacked). Known conflicts with the owner's notes, all gone since 6b/6c:
-
-- "Confirm" after an invite: G-1, H-5, I-3 Family ("Confirm Elena Ortega", "1 to confirm"), I-4 Child (the guardians card), I-8 Season ("Confirm Ashley Moore").
-- The admin second sign-in step: `HANDOFF.md` ("How the screens connect") still says it comes before admin mode opens.
+Rebuild the app to `docs/design/2026-12-connected-feel/` (read `HANDOFF.md` first; the I-1 to I-10 screens arrived 2026-12-21 and cover the screens the first hand-off lacked). The hand-off's "Confirm" after an invite and its admin second sign-in step are gone since 6b/6c.
 
 I-6 Account's "Unlock with Face ID" is 001's app unlock, not the second step: it stays. Older look decisions (Scoreboard, five tabs, the Manage tab) are superseded. One brief per slice, in order; each ends with a TestFlight build.
 
@@ -44,11 +41,15 @@ Held back by the owner until the rework is done.
 
 ### 9. Simulators back on
 
-Done 2026-12-22 on the Mac (`docs/release-blockers.md` rows 43–46): the suite was pruned to 77 flows and all pass on the iPhone 15. Left: the largest-text and iPad passes, and `specs/013-registration-fees` T123 (in-app Stripe smoke test).
+Done 2026-12-22 on the Mac (`docs/release-blockers.md` rows 43–46): the suite was pruned to 77 flows and all pass on the iPhone 15. Left: the largest-text and iPad passes, and `specs/013-registration-fees` T123 (in-app Stripe smoke test). Phone runs happen on the Mac only: work moved back to the Linux server on 2026-12-22, which has no simulator, so a change made there lists the flows it could not run in `docs/release-blockers.md`, to run on the Mac later.
 
-### 10. Find a league and sign up (owner, 2026-12-22)
+### 10. Registration, end to end (owner, 2026-12-22)
 
-A new parent can't register without the league's link. Decided: parents can **search for a league or organization by name** and reach its open seasons; a league or organization can be **public or private** (private: link only); a "Sign up for a season" entry on the child's page and on Family leads there. Full lane (a public read and a new setting); mockups first. Not started. The owner wants registration as a whole reworked with it.
+Registration is the first big buy-in: league setup, the parent's sign-up and payment must all work without friction. **Read `docs/registration-plan.md` first**: the owner's 44-item checklist, what is decided, what is only proposed, and the open questions.
+
+Decided: an admin part (switched on or off per league) and a parent part; family and child details are asked once and fill the form; parents can search for a league, which can be public or private.
+
+Proposed slices, each on the full lane, after one shared design pass with mockups: 10a find a league and the division; 10b the configurable form; 10c signed waivers; 10d document uploads; 10e caps, add-ons, discounts and payment plans. Not started.
 
 ## Later, not scheduled
 

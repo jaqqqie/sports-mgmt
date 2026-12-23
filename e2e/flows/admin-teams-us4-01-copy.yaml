@@ -126,8 +126,8 @@ tags: [teams, seasons]
     id: team-name
 - eraseText
 - inputText: "5th Gold Two"
-# Done on the keyboard saves. A tap on Save while the keyboard is up only puts the keyboard down and saves nothing
-# (041 run, three times; release blocker 46): the flow does not hide that with a second tap.
+# Done on the keyboard saves. In the simulator a tap on Save while the keyboard is up only puts the keyboard down; on a
+# real phone it saves (owner, 2026-12-22; release blocker 46), so this is the simulator's tap, not the app.
 - pressKey: Enter
 # Saving goes back to the team page (006); Back returns to the division page.
 - scrollUntilVisible:
