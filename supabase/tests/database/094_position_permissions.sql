@@ -51,7 +51,7 @@ select is(tests.q($$select count(*) from app.team_event$$) || '/' || tests.q($$s
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.qrows($$select role_key || ':' || position::text || ':' || permission_key::text from app.role_position_permission$$), tests.srt('coach:head:own_team_practices.manage', 'coach:head:own_team_chat.moderate'),
   '[FR-008, ADR 0017, 012 §2.4] the practice permission and own_team_chat.moderate are given to "a coach in the head position" as data');
-select is(tests.qrows($$select permission_key::text from app.role_permission where role_key = 'coach'$$), tests.srt('own_teams.read', 'own_team_rosters.read', 'own_team_schedules.read', 'own_team_chat.participate'),
+select is(tests.qrows($$select permission_key::text from app.role_permission where role_key = 'coach'$$), tests.srt('own_teams.read', 'own_team_rosters.read', 'own_team_schedules.read', 'own_team_chat.participate', 'own_team_emergency.read'),
   '[FR-008, US4-AS1, 012 §2.4] the coach role holds the schedule read role-wide (every coach reads the team''s schedule) and the practice permission is NOT among its role-wide permissions');
 select is(tests.q_as('hal', $$select count(*) from app.role_position_permission$$) || '/' || tests.q_as('alice', $$select count(*) from app.role_position_permission$$), '2/2',
   '[data-model §2.3] product data, readable by every signed-in persona (the policy is true), like role_permission');

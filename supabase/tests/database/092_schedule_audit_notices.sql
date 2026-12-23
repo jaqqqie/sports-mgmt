@@ -273,7 +273,7 @@ select is(tests.rb('select tests.near_event(''Navy'', 3)', $$tests.u1092('change
   '[FR-015, US3-AS6, SC-004] a change to an event that starts in three hours: urgent (all four notices)');
 select is(tests.rb('select tests.near_event(''Navy'', 20)', $$tests.u1092('change', '{"location":"Elsewhere"}')$$), '4/4', '[FR-015] 20 hours ahead is still within 24 hours: urgent');
 select is(tests.rb('select tests.near_event(''Navy'', 30)', $$tests.u1092('change', '{"location":"Elsewhere"}')$$), '0/4', '[FR-015] 30 hours ahead is not: not urgent');
-select is(tests.rb('select tests.near_event(''Navy'', 3)', format('tests.u1092(%L, %L)', 'change', jsonb_build_object('date', (tests.sch_monday() + 20)::text)::text)), '4/4',
+select is(tests.rb('select tests.near_event(''Navy'', 3)', format('tests.u1092(%L, %L)', 'change', jsonb_build_object('date', (tests.sch_monday() + 21)::text)::text)), '4/4',
   '[FR-015, data-model §3.2 step 8] urgent on the BEFORE side: an event starting in three hours moved to a day far away');
 select is(tests.rb('select tests.near_event(''White'', 3)', format('tests.u1092(%L, %L)', 'change', tests.near092(3)::text)), '4/4',
   '[FR-015, data-model §3.2 step 8] urgent on the AFTER side: an event a week out moved to start in three hours');

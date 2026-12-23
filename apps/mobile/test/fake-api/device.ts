@@ -1,6 +1,7 @@
 /** The fake phone: everything native the screens touch (`FakeDevice` in ../_helpers.d.ts). */
 import { randomUUID } from "expo-crypto";
 import type { FakeDevice } from "../_helpers";
+import { createFakeDisk, type FakeDisk } from "./disk";
 
 type AppStateValue = "active" | "inactive" | "background";
 
@@ -9,6 +10,12 @@ export interface FakeDeviceImpl extends FakeDevice {
   deleteSecure(key: string): void;
   /** The first-launch marker file in the app sandbox (gone after an uninstall); present on a phone that has launched before. */
   installMarker: { present: boolean };
+  /** 048: the other files in the app sandbox. */
+  readonly disk: FakeDisk;
+  /** 048: the phone has a screen lock (`getEnrolledLevelAsync` is NONE without one). */
+  screenLock: boolean;
+  /** 048: the `keychainAccessible` each secure-store key was last written with. */
+  readonly secureAccess: Map<string, number | undefined>;
   /** AppState 'change' listeners registered through the spied `AppState.addEventListener`. */
   readonly appStateListeners: Set<(state: AppStateValue) => void>;
   /** Milliseconds `advance()` has moved the clock. */
@@ -75,6 +82,9 @@ export function createFakeDevice(): FakeDevice {
     },
     installationId,
     installMarker: { present: true },
+    disk: createFakeDisk(),
+    screenLock: true,
+    secureAccess: new Map(),
     deleteSecure: (key) => {
       store.delete(key);
     },

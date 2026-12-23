@@ -1,5 +1,13 @@
 import { possessive } from "./activity.js";
-import { listingChanged, methodPhrase, OPERATOR_NAME, renamed, str, who } from "./activityParts.js";
+import {
+  listingChanged,
+  methodPhrase,
+  OPERATOR_NAME,
+  openedLater,
+  renamed,
+  str,
+  who,
+} from "./activityParts.js";
 import { formatMoney } from "./fees.js";
 import { scheduleActivitySentence } from "./schedule.js";
 import {
@@ -55,6 +63,8 @@ export type OrgActivityStaffInput = {
 export type OrgActivityItemInput = {
   actor: OrgActivityActorInput;
   action: string;
+  /** When the server recorded the entry. */
+  at?: string | undefined;
   subject?: { name: string } | null | undefined;
   changes?: readonly OrgActivityChangeInput[] | undefined;
   method?: string | null | undefined;
@@ -85,6 +95,8 @@ export type OrgActivityItemInput = {
         /** 010 */
         teamName?: string | null | undefined;
         fromTeamName?: string | null | undefined;
+        /** 048: when an emergency page was opened. */
+        openedAt?: string | null | undefined;
       }
     | null
     | undefined;
@@ -498,6 +510,10 @@ export function orgActivitySentence(
       return `${actor} took ${item.registration?.childName ?? "a child"} off ${item.registration?.teamName ?? "a team"}`;
     case "season.questions_changed":
       return `${actor} changed the sign-up questions for ${item.season?.name ?? "a season"}`;
+    case "registration.emergency_sent":
+      return `${actor} downloaded ${possessive(item.registration?.childName ?? "a child")} emergency details`;
+    case "registration.emergency_opened":
+      return `${actor} opened ${possessive(item.registration?.childName ?? "a child")} emergency details${openedLater(item.registration?.openedAt, item.at)}`;
     case "registration.private_opened":
       return `${actor} opened ${possessive(item.registration?.childName ?? "a child")} private details`;
     case "registration.address_hidden":

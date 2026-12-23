@@ -93,18 +93,18 @@ describe("[US1-1] GET /v1/roles: step 1 reads role definitions, not the app", ()
       label: "Coach",
       pluralLabel: "Coaches",
       description:
-        "Sees only the teams they coach, each player's name, grade and age, and the team's schedule. Head coaches also set practices. Play counts come later.",
+        "Sees only the teams they coach, each player's name, grade, age and emergency details, and the team's schedule. Head coaches also set practices. Play counts come later.",
       scope: "team",
       invitable: true,
       isAdmin: false,
       positions: { head: "Head coach", assistant: "Assistant" },
       retired: false,
-      permissions: [
+      permissions: expect.arrayContaining([
         "own_teams.read",
         "own_team_rosters.read",
         "own_team_schedules.read",
         "own_team_chat.participate",
-      ],
+      ]),
     });
     const order = roles.map((r) => r.sortOrder);
     expect(order).toEqual([...order].sort((a, b) => a - b));

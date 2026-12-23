@@ -40,7 +40,8 @@ export default function Confirm() {
   useEffect(() => {
     if (started.current || session.status === "loading") return;
     started.current = true;
-    if (session.status === "signedIn") setPhase("different_account");
+    // `offline` is a stored sign-in still waiting for a connection (048): someone is signed in here.
+    if (session.status !== "signedOut") setPhase("different_account");
     else setPhase("confirm_link");
   }, [session.status]);
 

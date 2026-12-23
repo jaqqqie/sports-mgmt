@@ -183,6 +183,8 @@ export const ORG_AUDIT_ACTIONS = [
   "registration.private_opened",
   "registration.address_hidden",
   "registration.address_shown",
+  "registration.emergency_sent",
+  "registration.emergency_opened",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;
@@ -284,6 +286,8 @@ export const OrgActivityItem = z.object({
       /** 010: null on 009 actions. */
       teamName: z.string().nullable(),
       fromTeamName: z.string().nullable(),
+      /** 048: when an emergency page was opened; null on every other action. */
+      openedAt: IsoDateTime.nullable().optional(),
     })
     .nullable(),
   /** 011: sent on `team_event.*` only; `eventDate` = the first added, or the event's date before the change. */

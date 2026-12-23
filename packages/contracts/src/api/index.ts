@@ -5,6 +5,7 @@ export * from "./children.js";
 export * from "./clubs.js";
 export * from "./common.js";
 export * from "./details.js";
+export * from "./emergency.js";
 export * from "./family.js";
 export * from "./fees.js";
 export * from "./guardians.js";

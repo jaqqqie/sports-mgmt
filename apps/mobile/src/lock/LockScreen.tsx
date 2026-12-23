@@ -30,6 +30,8 @@ export type LockScreenProps = {
   onEvent: (event: LockEvent) => void;
   /** "Sign in with email instead": sign out on this phone and go to the email screen. */
   onUseEmail: () => void;
+  /** That sign-out is running. */
+  leaving?: boolean;
 };
 
 /**
@@ -37,7 +39,7 @@ export type LockScreenProps = {
  * "Unlock" re-runs it; after the failures the machine counts, "Sign in with email instead" appears and
  * Unlock goes away: biometrics never replace sign-in (FR-004).
  */
-export function LockScreen({ status, onEvent, onUseEmail }: LockScreenProps) {
+export function LockScreen({ status, onEvent, onUseEmail, leaving = false }: LockScreenProps) {
   const styles = useStyles();
   const unlockRef = useRef<ComponentRef<typeof Button> | null>(null);
   const emailRef = useRef<ComponentRef<typeof Button> | null>(null);
@@ -78,6 +80,7 @@ export function LockScreen({ status, onEvent, onUseEmail }: LockScreenProps) {
               ref={emailRef}
               label="Sign in with email instead"
               onPress={onUseEmail}
+              loading={leaving}
               testID="lock-use-email"
             />
           </>

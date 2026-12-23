@@ -8,6 +8,12 @@ const path = (d: string): IconShape => ({ kind: "path", d });
 
 export const ICONS = {
   chevron: [path("M9 6l6 6-6 6")],
+  // A handset (call a guardian or contact, 048).
+  phone: [
+    path(
+      "M6 4h3l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v3a2 2 0 0 1-2 2A14 14 0 0 1 4 6a2 2 0 0 1 2-2z",
+    ),
+  ],
   back: [path("M15 6l-6 6 6 6")],
   close: [path("M6 6l12 12M18 6L6 18")],
   add: [path("M12 5v14M5 12h14")],

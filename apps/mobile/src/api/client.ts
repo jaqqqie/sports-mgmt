@@ -23,6 +23,7 @@ import {
   type UpdateChildRequest,
   type UpdateMeRequest,
 } from "@sm/contracts";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { getAccessToken, refreshAccessToken, sessionExpired } from "@/auth/session";
 import { getConfig } from "@/config";
 
@@ -171,7 +172,11 @@ export async function request<T = void>(
 ): Promise<T> {
   let res = await send(method, path, await getAccessToken(), opts);
   if (res.status === 401) {
-    const token = await refreshAccessToken();
+    const token = await refreshAccessToken().catch((error: unknown) => {
+      // No connection to renew with: not an ended session, so no sign-out.
+      if (isAuthRetryableFetchError(error)) throw new NetworkError();
+      throw error;
+    });
     if (token) res = await send(method, path, token, opts);
     if (res.status === 401) {
       await sessionExpired();

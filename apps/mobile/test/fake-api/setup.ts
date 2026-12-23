@@ -14,7 +14,7 @@ process.env.EXPO_PUBLIC_LINKS_HOST = "links.example.invalid";
 
 jest.mock("expo-router", () => require("./mocks/expo-router"));
 jest.mock("expo-secure-store", () => require("./mocks/expo-secure-store"));
-jest.mock("expo-crypto", () => ({ randomUUID: () => require("node:crypto").randomUUID() }));
+jest.mock("expo-crypto", () => require("./mocks/expo-crypto"));
 jest.mock("expo-file-system", () => require("./mocks/expo-file-system"));
 jest.mock("expo-local-authentication", () => require("./mocks/expo-local-authentication"), {
   virtual: true,

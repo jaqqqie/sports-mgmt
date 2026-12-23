@@ -7,6 +7,7 @@ import { createQueryClient, wireFocusManager } from "@/api/query-client";
 import { SECURE_KEYS, setSecure } from "@/auth/secure-storage";
 import { enforceInactivityLimit, SessionProvider, useSession } from "@/auth/session";
 import { wireAuthRefresh } from "@/auth/supabase";
+import { EmergencySync } from "@/emergency/sync";
 import { LockGate } from "@/lock/LockGate";
 import { usePendingInviteCapture } from "@/onboarding/captureInvite";
 import { configureNotifications, useNotificationResponses } from "@/push/handlers";
@@ -41,6 +42,8 @@ function Routes() {
 
   if (status === "loading") return null;
   const signedIn = status === "signedIn";
+  // 048: with a stored sign-in and no connection, only the emergency pages (and the entry route) are open.
+  const offline = status === "offline";
   return (
     <Stack screenOptions={{ ...options, headerShown: false }}>
       <Stack.Protected guard={signedIn}>
@@ -49,7 +52,11 @@ function Routes() {
         <Stack.Screen name="invite/accept" options={{ presentation: "modal" }} />
         <Stack.Screen name="admin-invite/accept" options={{ presentation: "modal" }} />
       </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
+      <Stack.Protected guard={signedIn || offline}>
+        <Stack.Screen name="emergency/index" />
+        <Stack.Screen name="emergency/[registrationId]" />
+      </Stack.Protected>
+      <Stack.Protected guard={!signedIn && !offline}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
       <Stack.Screen name="auth/confirm" />
@@ -73,6 +80,7 @@ export default function RootLayout() {
         <SessionProvider>
           <LockGate>
             <ClearCacheOnSignOut />
+            <EmergencySync />
             <StatusBar style="auto" />
             <Routes />
           </LockGate>

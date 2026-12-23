@@ -88,6 +88,22 @@ const BROOKS: Family = {
   answers: { jersey: "ys" },
 };
 
+/** 048: an invented family whose health note is cleared again after the sign-up, which the coach sees as "Not given". */
+const GARZA: Family = {
+  items: {
+    address: {
+      line1: "7 Placeholder Court",
+      line2: null,
+      city: "Boerne",
+      state: "TX",
+      zip: "78006",
+    },
+    contact_1: { name: "Pilar Garza", relationship: "Aunt", phone: "+18305550161" },
+    health: { nothing: true, note: null },
+  },
+  answers: { jersey: "ym" },
+};
+
 /** Saves a child's details, then returns what the sign-up sends: every child item asked, at the version just saved. */
 async function saveFamily(parent: Persona, childId: string, family: Family) {
   const items = Object.fromEntries(
@@ -413,6 +429,17 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
   await enrol(carlos, "Mateo", "Garza", 8, "3", "3rd–4th", "3rd–4th Blue");
   await enrol(carlos, "Nico", "Garza", 6, "1", "K–2nd", "K–2nd Chargers");
   await enrol(rosa, "Mia", "Castillo", 9, "4", "3rd–4th", null);
+  // 048, on the demo coaches' team beside Leo (a note) and Ella (nothing to tell): a note not given, and a family that
+  // signed up under the earlier wording and so has shared nothing.
+  await enrol(carlos, "Lucia", "Garza", 9, "4", "3rd–4th", "3rd–4th Chargers", GARZA);
+  await enrol(rosa, "Tomas", "Castillo", 8, "3", "3rd–4th", "3rd–4th Chargers");
+  const lucia = `/v1/children/${kids.Lucia}/details`;
+  const held = await carlos.get<{ items: { health: { version: number } } }>(lucia);
+  check(held.status === 200, `details read answered ${held.status}`);
+  const cleared = await carlos.call("PUT", lucia, {
+    items: { health: { version: held.body.items.health.version, value: null } },
+  });
+  check(cleared.status === 200, `clearing the health note answered ${cleared.status}`);
   // Diego (Rosa's second child) is left unregistered: Rosa sees "not registered" and the registration link works for him.
   await h.createChild(rosa, name("Diego", "Castillo"), dobForAge(ageAsOf, 11));
 
@@ -440,6 +467,8 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
   }
   await mark(regs.Ella as string, "cheque", "Cheque 1042");
   await mark(regs.Mia as string, "cash", null);
+  await mark(regs.Lucia as string, "cash", null);
+  await mark(regs.Tomas as string, "cash", null);
   // Sofia and Nico stay Unpaid.
 
   say("adding schedule events and chat posts ...");
@@ -550,7 +579,11 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
     "Hill Country league page: public in Find a club, its private club not listed",
   );
   add(marcus, "Org admin (co-admin)", "Same as Dana; was invited by her and joined by accepting");
-  add(ray, "Coach, head, 3rd–4th Chargers", "Team roster (Leo, Ella), schedule, team chat");
+  add(
+    ray,
+    "Coach, head, 3rd–4th Chargers",
+    "Team roster and emergency details (Leo, Ella, Lucia, Tomas), schedule, team chat",
+  );
   add(kendra, "Coach, assistant, 3rd–4th Chargers", "Same team as Ray, as assistant");
   add(luis, "Coach, head, 5th Chargers", "5th Chargers roster (Sofia), schedule, chat");
   add(
@@ -567,10 +600,14 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
     carlos,
     "Parent",
     opts.staging
-      ? "Mateo (3rd–4th Blue, Unpaid) and Nico (K–2nd, Unpaid)"
-      : "Mateo (3rd–4th Blue, Refunded) and Nico (K–2nd, Unpaid)",
+      ? "Mateo (3rd–4th Blue, Unpaid), Nico (K–2nd, Unpaid) and Lucia"
+      : "Mateo (3rd–4th Blue, Refunded), Nico (K–2nd, Unpaid) and Lucia",
   );
-  add(rosa, "Parent", "Mia (registered, no team yet, Paid by cash) and Diego (not registered yet)");
+  add(
+    rosa,
+    "Parent",
+    "Mia (no team yet, Paid by cash), Tomas (Paid by cash) and Diego (not registered yet)",
+  );
   say(`seeded ${SEASON}: registration closes ${closeDate}, fee $${FEE_CENTS / 100}`);
   return { rows };
 }

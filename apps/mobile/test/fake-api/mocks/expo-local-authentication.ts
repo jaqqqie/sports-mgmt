@@ -9,6 +9,18 @@ export enum AuthenticationType {
   IRIS = 3,
 }
 
+export enum SecurityLevel {
+  NONE = 0,
+  SECRET = 1,
+  BIOMETRIC_WEAK = 2,
+  BIOMETRIC_STRONG = 3,
+}
+
+/** NONE without a screen lock; SECRET with a passcode only. */
+export async function getEnrolledLevelAsync(): Promise<SecurityLevel> {
+  if (!device().screenLock) return SecurityLevel.NONE;
+  return device().biometrics.enrolled ? SecurityLevel.BIOMETRIC_STRONG : SecurityLevel.SECRET;
+}
 export async function hasHardwareAsync(): Promise<boolean> {
   return device().biometrics.hasHardware;
 }

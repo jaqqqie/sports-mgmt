@@ -69,6 +69,9 @@ export function teamNamesOf(
       return { teamName: text(after?.teamName), fromTeamName: text(before?.teamName) };
     case "registration.team_taken_off":
       return { teamName: text(before?.teamName), fromTeamName: null };
+    case "registration.emergency_sent":
+    case "registration.emergency_opened":
+      return { teamName: text(after?.teamName), fromTeamName: null };
     case "registration.moved":
       return { teamName: null, fromTeamName: forChild ? text(before?.teamName) : null };
     default:
@@ -88,6 +91,7 @@ function registrationOf(r: Row): ActivityItem["registration"] | undefined {
     divisionName: r.action === "registration.withdrawn" ? null : asText(r.after?.divisionName),
     fromDivisionName: r.action === "registration.moved" ? asText(r.before?.divisionName) : null,
     ...teamNamesOf(r.action, r.before, r.after, true),
+    openedAt: asText(r.after?.openedAt),
   };
 }
 

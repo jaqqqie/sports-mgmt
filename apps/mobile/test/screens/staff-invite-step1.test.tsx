@@ -45,7 +45,7 @@ const COACH = role({
   label: "Coach",
   pluralLabel: "Coaches",
   description:
-    "Sees only the teams they coach, each player's name, grade and age, and the team's schedule. Head coaches also set practices. Play counts come later.",
+    "Sees only the teams they coach, each player's name, grade, age and emergency details, and the team's schedule. Head coaches also set practices. Play counts come later.",
   scope: "team",
   invitable: true,
   isAdmin: false,
@@ -136,7 +136,7 @@ describe("[US1-1] step 1", () => {
     );
     expect(hints.Admin).toBe("Everything: seasons, teams, people and settings.");
     expect(hints.Coach).toBe(
-      "Sees only the teams they coach, each player's name, grade and age, and the team's schedule. Head coaches also set practices. Play counts come later.",
+      "Sees only the teams they coach, each player's name, grade, age and emergency details, and the team's schedule. Head coaches also set practices. Play counts come later.",
     );
     expect(hints["Team manager"]).toBe("Keeps the team running and sees only their own team.");
   });
