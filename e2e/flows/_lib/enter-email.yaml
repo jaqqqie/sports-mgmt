@@ -4,7 +4,9 @@ appId: com.example.sportsmgmt.e2e
 - tapOn:
     id: sign-in-email
 - inputText: ${WHO_EMAIL}
-- hideKeyboard
+# hideKeyboard fails here: the email field's key is "next" ("Couldn't hide the keyboard"); dismiss-keyboard.yaml puts it down
+- runFlow:
+    file: dismiss-keyboard.yaml
 # at the largest text size the button is below the first screen
 - scrollUntilVisible:
     centerElement: true
