@@ -4,7 +4,7 @@ Copied 2026-12-21 from the npm tarball `@expo-google-fonts/manrope@0.4.3` (Googl
 PostScript name (name table ID 6), which is the name the theme uses. Licence: SIL Open Font License 1.1 (`OFL-Manrope.txt`).
 Replaces Inter and Barlow Condensed (027).
 
-Anton and Inter were added for the welcome, sign-in and create-account screens. Anton Regular is from the Google Fonts Anton project; Inter Regular, Medium, SemiBold and Bold are the static desktop faces. Both are SIL Open Font License 1.1 (`OFL-Anton.txt`, `OFL-Inter.txt`). File names match the PostScript names the onboarding tokens use.
+Anton and Inter were added for the welcome, sign-in and create-account screens. Anton Regular is from the Google Fonts Anton project; Inter Regular, SemiBold and Bold are the static desktop faces. Both are SIL Open Font License 1.1 (`OFL-Anton.txt`, `OFL-Inter.txt`). File names match the PostScript names the onboarding tokens use.
 
 | File                    | Source file                             | sha256                                                             |
 | ----------------------- | --------------------------------------- | ------------------------------------------------------------------ |

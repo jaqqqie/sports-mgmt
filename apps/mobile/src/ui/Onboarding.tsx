@@ -1,5 +1,4 @@
 import { onboarding } from "@sm/theme";
-import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { Image, Platform, TextInput, View } from "react-native";
@@ -17,13 +16,6 @@ const android = Platform.OS === "android";
 const o = onboarding;
 
 export function OnboardingFonts({ children }: { children: ReactNode }) {
-  useFonts({
-    "Anton-Regular": require("../../assets/fonts/Anton-Regular.ttf"),
-    "Inter-Regular": require("../../assets/fonts/Inter-Regular.ttf"),
-    "Inter-Medium": require("../../assets/fonts/Inter-Medium.ttf"),
-    "Inter-SemiBold": require("../../assets/fonts/Inter-SemiBold.ttf"),
-    "Inter-Bold": require("../../assets/fonts/Inter-Bold.ttf"),
-  });
   return (
     <>
       <StatusBar style="dark" />

@@ -143,7 +143,6 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
           "./assets/fonts/Manrope-ExtraBold.ttf",
           "./assets/fonts/Anton-Regular.ttf",
           "./assets/fonts/Inter-Regular.ttf",
-          "./assets/fonts/Inter-Medium.ttf",
           "./assets/fonts/Inter-SemiBold.ttf",
           "./assets/fonts/Inter-Bold.ttf",
         ],

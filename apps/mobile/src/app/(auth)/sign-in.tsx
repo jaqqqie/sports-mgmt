@@ -148,18 +148,14 @@ export default function SignIn() {
             variant="apple"
             leading={<AppleMark />}
             testID="sign-in-apple"
-            onPress={() =>
-              setNotice("TODO: Continue with Apple is not connected. Sign in with your email.")
-            }
+            onPress={() => setNotice("Coming soon. Sign in with your email for now.")}
           />
           <Button
             label="Sign in with Google"
             variant="google"
             leading={<GoogleMark />}
             testID="sign-in-google"
-            onPress={() =>
-              setNotice("TODO: Sign in with Google is not connected. Sign in with your email.")
-            }
+            onPress={() => setNotice("Coming soon. Sign in with your email for now.")}
           />
           <Button
             label="New here? Create Family Account"

@@ -29,6 +29,11 @@ describe("create account", () => {
     expect(r.router.lastHref()).toMatch(/code/);
   });
 
+  it("starts with team alerts off", async () => {
+    const r = await renderApp(<CreateAccount />, { api: signedOut() });
+    expect(r.byTestId("create-account-alerts").props.accessibilityState?.checked).toBe(false);
+  });
+
   it("opening a legal link does not check the agreement box", async () => {
     const r = await renderApp(<CreateAccount />, { api: signedOut() });
     await press(r, "legal-privacy");

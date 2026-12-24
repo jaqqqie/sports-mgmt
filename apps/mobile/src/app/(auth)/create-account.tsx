@@ -42,7 +42,7 @@ export default function CreateAccount() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [alerts, setAlerts] = useState(true);
+  const [alerts, setAlerts] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [legal, setLegal] = useState<"terms" | "privacy" | null>(null);
   const [error, setError] = useState<string | null>(null);

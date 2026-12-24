@@ -49,7 +49,6 @@ export const onboarding = {
   font: {
     heading: "Anton-Regular",
     regular: "Inter-Regular",
-    medium: "Inter-Medium",
     semiBold: "Inter-SemiBold",
     bold: "Inter-Bold",
   },
