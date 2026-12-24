@@ -2,7 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-AS1..AS5, FR-013, FR-014] an admin sees the registrations by division, places Mia in 6th and moves Leo to 5th, which reads Outside range"
 tags: [registration]
 ---
-# Covers: [US2-AS1] the Registration card counts "3 registered · 1 need a division" and each division row says "N registered"; [US2-AS2] See registrations: the season heading focused, "Needs a division · 1"
+# Covers: [US2-AS1] the Registration card counts "3 registered · 1 need a division" and each division row says "N signed up"; [US2-AS2] See registrations: the season heading focused, "Needs a division · 1"
 #   first, then every division in order; "Leo Ortega · Grade 3" in 3rd–4th; [US2-AS3] Mia's registration: birth date and age on the as-of date, "Grade 7 (from the guardian)",
 #   "The guardian asked Boerne Youth Chargers to choose.", "No division takes Grade 7.", both guardians' phone and email; [US2-AS4] Place in 6th: Mia moves to 6th;
 #   [US2-AS5] Move to division: Leo to 5th, then "Leo Ortega · Grade 3 · Outside range" in 5th.
@@ -28,7 +28,7 @@ tags: [registration]
     centerElement: true
     element:
       id: season-division-row
-      text: ".*3rd–4th.*1 registered.*"
+      text: ".*3rd–4th.*1 signed up.*"
 # See registrations is in the Registration card, above the divisions: scroll back up to it
 - scrollUntilVisible:
     direction: UP

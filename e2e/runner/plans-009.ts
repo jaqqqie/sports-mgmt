@@ -106,6 +106,26 @@ export async function registerAs(
   return r.body.registrationId;
 }
 
+const DETAILS = {
+  address: { line1: "12 Example Oak Lane", line2: null, city: "Boerne", state: "TX", zip: "78006" },
+  contact_1: { name: "Elena Ortega", relationship: "Grandmother", phone: "+18305550141" },
+  health: { nothing: true, note: null },
+} as const;
+
+/**
+ * 047: a parent's saved details for a child, so the sign-up's Details step has nothing left to ask
+ * (every season asks for these three). Leave an item out to have the phone fill it in.
+ */
+export async function saveDetails(
+  p: Persona,
+  childId: string,
+  which: readonly (keyof typeof DETAILS)[] = ["address", "contact_1", "health"],
+): Promise<void> {
+  const items = Object.fromEntries(which.map((k) => [k, { version: null, value: DETAILS[k] }]));
+  const r = await p.call("PUT", `/v1/children/${childId}/details`, { items });
+  assert(r.status === 200, `save details answered ${r.status}`);
+}
+
 /** Priya (c.s.alice) with Leo (9 on the as-of date) and Sofia (10); Sam (c.s.bob) is a guardian of both. */
 async function ortegas(
   c: Ctx,
@@ -139,7 +159,9 @@ export const PLANS_009: Record<string, Plan> = {
       const today = await chargers(c);
       await season(c, today, "Fall 2027", 60);
       const asOf = addDays(addDays(today, 60), 30);
-      await ortegas(c, asOf);
+      const { leo } = await ortegas(c, asOf);
+      // The phone adds the health answer on the Details step; the rest is on file.
+      await saveDetails(c.s.alice, leo, ["address", "contact_1"]);
       c.env.D34 = c.s.divisions["Fall 2027:3rd–4th"] as string;
       c.env.CLOSE_LABEL = dayLabel(addDays(today, 30));
     },
@@ -187,7 +209,7 @@ export const PLANS_009: Record<string, Plan> = {
         );
         assert(regs[0]?.grade === "3" && regs[0]?.division_id === c.env.D34, "in 3rd–4th, grade 3");
         assert(
-          regs[0]?.wording === WORDING && regs[0]?.by === c.s.alice.userId,
+          regs[0]?.wording === "registration.sharing.v3" && regs[0]?.by === c.s.alice.userId,
           "registered by Priya with the wording version",
         );
         assert(

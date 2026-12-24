@@ -40,6 +40,7 @@ tags: [seasons, navigation]
 # RUNNER: via the API, as Ida: delete Spring 2028 Flag (it is open on Hal's phone).
 - scrollUntilVisible:
     centerElement: true
+    timeout: 60000 # the season page grew (047, 049, 050): the buttons are further down
     element:
       id: season-delete
 - tapOn:
@@ -85,6 +86,7 @@ tags: [seasons, navigation]
 # RUNNER: via the API, as Ida: remove Hal from Chargers.
 - scrollUntilVisible:
     centerElement: true
+    timeout: 60000 # the season page grew (047, 049, 050): the buttons are further down
     element:
       id: season-archive
 - tapOn:

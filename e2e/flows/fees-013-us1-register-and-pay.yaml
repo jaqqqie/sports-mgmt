@@ -44,9 +44,21 @@ tags: [fees, registration]
     id: register-grade-3
 - tapOn:
     id: register-continue
+# 047: the Details step; the child's details are on file (seed), so only Continue
 - extendedWaitUntil:
     visible:
       id: signup-step-3
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    speed: 40
+    element:
+      id: details-continue
+- tapOn:
+    id: details-continue
+- extendedWaitUntil:
+    visible:
+      id: signup-step-4
     timeout: 15000
 - scrollUntilVisible:
     centerElement: true

@@ -121,18 +121,36 @@ tags: [registration]
     element: "Not sure: let Boerne Youth Chargers choose"
 - scrollUntilVisible:
     element: "Boerne Youth Chargers can move Leo if needed\\."
-# US1-AS5: exactly what the org will see, before Register
+# 047: the Details step. The address and the emergency contact are on file (seed); the health answer is missing and is given here
 - tapOn:
     id: register-continue
 - extendedWaitUntil:
     visible:
       id: signup-step-3
     timeout: 15000
-- assertVisible: "What Boerne Youth Chargers will see"
-- assertVisible: "Leo’s name, birth date and grade"
-- assertVisible: "Priya Ortega \\(you\\)"
-- assertVisible: "Sam Ortega"
-- assertVisible: "Nothing else on Leo’s profile is shared\\."
+- scrollUntilVisible:
+    centerElement: true
+    speed: 40
+    element:
+      id: details-health-nothing
+- tapOn:
+    id: details-health-nothing
+- scrollUntilVisible:
+    centerElement: true
+    speed: 40
+    element:
+      id: details-continue
+- tapOn:
+    id: details-continue
+# US1-AS5: what the org will see, before Register (the words are SignUpCheck's component tests)
+- extendedWaitUntil:
+    visible:
+      id: signup-step-4
+    timeout: 15000
+- assertVisible:
+    id: register-sharing-heading
+- assertVisible:
+    id: register-sharing-child
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -157,4 +175,4 @@ tags: [registration]
     visible:
       id: kids-title
     timeout: 15000
-# RUNNER: via the API: one active registration for Leo in 3rd–4th by Priya, wording registration.sharing.v2; one registration.created entry; Sam has one registration_made notice and Priya none.
+# RUNNER: via the API: one active registration for Leo in 3rd–4th by Priya, wording registration.sharing.v3; one registration.created entry; Sam has one registration_made notice and Priya none.

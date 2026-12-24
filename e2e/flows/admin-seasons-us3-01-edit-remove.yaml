@@ -40,6 +40,7 @@ tags: [seasons]
 # edit the season: fix the name, move the end date a week
 - scrollUntilVisible:
     centerElement: true
+    timeout: 60000 # the season page grew (047, 049, 050): the buttons are further down
     element:
       id: season-edit
 - tapOn:
