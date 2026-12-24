@@ -63,6 +63,19 @@ export const ICONS = {
   delete: [path("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13")],
   search: [{ kind: "circle", cx: 11, cy: 11, r: 7 }, path("M20 20l-4-4")],
   down: [path("M6 9l6 6 6-6")],
+  eye: [
+    path("M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"),
+    { kind: "circle", cx: 12, cy: 12, r: 3 },
+  ],
+  "eye-off": [
+    path("M3 3l18 18"),
+    path("M10.6 10.6A3 3 0 0 0 12 15a3 3 0 0 0 2.4-4.8"),
+    path("M9.9 5.1A11 11 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-3.2 3.8"),
+    path("M6.1 6.1C3.8 7.8 2 12 2 12s3.6 7 10 7c1.4 0 2.7-.3 3.9-.8"),
+  ],
+  forward: [path("M5 12h14"), path("M12 5l7 7-7 7")],
+  shield: [path("M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"), path("M8.5 12l2.5 2.5 4.5-5")],
+  mail: [{ kind: "rect", x: 3, y: 5, width: 18, height: 14, rx: 2 }, path("M3 7l9 6 9-6")],
   manage: [
     { kind: "rect", x: 5, y: 4, width: 14, height: 17, rx: 2 },
     path("M9 4h6v3H9zM9 12h6M9 16h4"),

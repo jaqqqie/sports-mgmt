@@ -1,9 +1,9 @@
 import type { ComponentRef, ReactNode, Ref } from "react";
-import { ActivityIndicator, Pressable } from "react-native";
+import { ActivityIndicator, Platform, Pressable } from "react-native";
 import { Text, type TextTone } from "./Text";
 import { makeStyles, useTheme } from "./theme";
 
-export type ButtonVariant = "primary" | "secondary" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "danger" | "apple" | "google";
 
 const useStyles = makeStyles((t) => ({
   base: {
@@ -26,6 +26,12 @@ const useStyles = makeStyles((t) => ({
   primary: { backgroundColor: t.color.accent, borderColor: t.color.accent },
   secondary: { backgroundColor: t.color.surface, borderColor: t.color.border },
   danger: { backgroundColor: t.color.danger, borderColor: t.color.danger },
+  apple: { backgroundColor: t.color.text, borderColor: t.color.text },
+  google: { backgroundColor: t.color.surface, borderColor: t.color.border },
+  onboarding: {
+    minHeight: t.size.minTapTarget + t.space.sm,
+    borderRadius: Platform.OS === "android" ? t.radius.sheet : t.radius.md,
+  },
   pressed: { opacity: 0.85 },
   disabled: { opacity: 0.5 },
 }));
@@ -34,6 +40,8 @@ const TONE: Record<ButtonVariant, TextTone> = {
   primary: "onAccent",
   secondary: "default",
   danger: "onDanger",
+  apple: "onAccent",
+  google: "default",
 };
 
 export type ButtonProps = {
@@ -49,6 +57,8 @@ export type ButtonProps = {
   accessibilityLabel?: string;
   accessibilityHint?: string;
   testID?: string;
+  leading?: ReactNode;
+  trailing?: ReactNode;
   /** The underlying pressable, e.g. for `useInitialFocus`. */
   ref?: Ref<ComponentRef<typeof Pressable>>;
 };
@@ -63,11 +73,15 @@ export function Button({
   accessibilityLabel,
   accessibilityHint,
   testID,
+  leading,
+  trailing,
   ref,
 }: ButtonProps): ReactNode {
   const styles = useStyles();
   const theme = useTheme();
   const inactive = disabled || loading;
+  const spinner =
+    variant === "secondary" || variant === "google" ? theme.color.text : theme.color.onAccent;
   return (
     <Pressable
       ref={ref}
@@ -81,17 +95,17 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         styles[variant],
+        theme.look === "onboarding" && styles.onboarding,
         large && styles.large,
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}
     >
-      {loading ? (
-        <ActivityIndicator color={theme.color[variant === "secondary" ? "text" : "onAccent"]} />
-      ) : null}
+      {loading ? <ActivityIndicator color={spinner} /> : leading}
       <Text variant="label" tone={TONE[variant]} importantForAccessibility="no">
         {label}
       </Text>
+      {trailing}
     </Pressable>
   );
 }

@@ -1,27 +1,33 @@
-import { onboarding } from "@sm/theme";
+import { onboardingTheme } from "@sm/theme";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { requestCode } from "@/auth/sign-in";
-import { Banner } from "@/ui";
+import {
+  Banner,
+  Button,
+  Card,
+  CheckboxRow,
+  Heading,
+  Icon,
+  OnboardingThemeProvider,
+  Screen,
+  SwitchRow,
+  Text,
+  TextField,
+} from "@/ui";
 import {
   AccountStepper,
-  AlertsToggle,
   CreateAccountHeader,
-  ForwardMark,
+  LegalLinks,
   LegalSheet,
-  OnboardingButton,
-  OnboardingField,
-  OnboardingScreen,
-  OnboardingText,
+  OnboardingFonts,
   PasswordField,
   StrengthMeter,
-  TermsCheck,
 } from "@/ui/Onboarding";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const o = onboarding;
 
 /**
  * Create account, step 1 of 3. The look matches the approved mockup. Submitting still uses the
@@ -82,93 +88,128 @@ export default function CreateAccount() {
   };
 
   return (
-    <OnboardingScreen
-      header={<CreateAccountHeader onBack={() => router.back()} />}
-      footer={
-        <OnboardingButton
-          label="Create Account"
-          onPress={() => void submit()}
-          loading={busy}
-          testID="create-account-submit"
-          trailing={<ForwardMark />}
-        />
-      }
-    >
-      <AccountStepper />
-      <View style={{ gap: o.space.xs }}>
-        <OnboardingText look="heading" color={o.color.heading} header>
-          Create your account
-        </OnboardingText>
-        <OnboardingText look="subtitle" color={o.color.subtle}>
-          Step 1 of 3 · Set up the primary parent login for your family.
-        </OnboardingText>
-      </View>
-      <View style={{ flexDirection: "row", gap: o.space.sm }}>
-        <OnboardingField
-          ref={firstRef}
-          testID="create-account-first-name"
-          label="First Name"
-          value={firstName}
-          onChangeText={setFirstName}
-          autoComplete="given-name"
-          textContentType="givenName"
-          autoCapitalize="words"
-        />
-        <OnboardingField
-          testID="create-account-last-name"
-          label="Last Name"
-          value={lastName}
-          onChangeText={setLastName}
-          autoComplete="family-name"
-          textContentType="familyName"
-          autoCapitalize="words"
-        />
-      </View>
-      <OnboardingField
-        testID="create-account-email"
-        label="Email"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        autoCorrect={false}
-        textContentType="emailAddress"
-      />
-      <OnboardingField
-        testID="create-account-phone"
-        label="Mobile Phone"
-        value={phone}
-        onChangeText={setPhone}
-        keyboardType="phone-pad"
-        autoComplete="tel"
-        textContentType="telephoneNumber"
-      />
-      <View>
-        <PasswordField
-          testID="create-account-password"
-          label="Password"
-          value={password}
-          onChangeText={setPassword}
-          autoComplete="new-password"
-        />
-        <StrengthMeter password={password} />
-      </View>
-      <AlertsToggle value={alerts} onValueChange={setAlerts} />
-      <TermsCheck checked={agreed} onChange={setAgreed} onOpenLegal={setLegal} />
-      <LegalSheet doc={legal} onClose={() => setLegal(null)} />
-      {error ? (
-        <OnboardingText testID="create-account-error" look="legal" color={o.color.danger} alert>
-          {error}
-        </OnboardingText>
-      ) : null}
-      {offline ? (
-        <Banner
-          kind="offline"
-          message="You're offline. Check your connection."
-          onRetry={() => void submit()}
-        />
-      ) : null}
-    </OnboardingScreen>
+    <OnboardingThemeProvider>
+      <OnboardingFonts>
+        <Screen
+          scroll
+          keyboardPersistTaps
+          headerless
+          header={<CreateAccountHeader onBack={() => router.back()} />}
+          footer={
+            <Button
+              label="Create Account"
+              onPress={() => void submit()}
+              loading={busy}
+              testID="create-account-submit"
+              trailing={<Icon name="forward" color="onAccent" />}
+            />
+          }
+          footerFloats={false}
+        >
+          <AccountStepper />
+          <Heading level="title">CREATE YOUR ACCOUNT</Heading>
+          <Text variant="body" tone="muted">
+            Step 1 of 3 · Set up the primary parent login for your family.
+          </Text>
+          <View style={{ flexDirection: "row", gap: onboardingTheme.space.sm }}>
+            <View style={{ flex: 1 }}>
+              <TextField
+                ref={firstRef}
+                testID="create-account-first-name"
+                label="First Name"
+                value={firstName}
+                onChangeText={setFirstName}
+                autoComplete="given-name"
+                textContentType="givenName"
+                autoCapitalize="words"
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <TextField
+                testID="create-account-last-name"
+                label="Last Name"
+                value={lastName}
+                onChangeText={setLastName}
+                autoComplete="family-name"
+                textContentType="familyName"
+                autoCapitalize="words"
+              />
+            </View>
+          </View>
+          <TextField
+            testID="create-account-email"
+            label="Email"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            autoCorrect={false}
+            textContentType="emailAddress"
+          />
+          <TextField
+            testID="create-account-phone"
+            label="Mobile Phone"
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+            autoComplete="tel"
+            textContentType="telephoneNumber"
+          />
+          <View>
+            <PasswordField
+              testID="create-account-password"
+              label="Password"
+              value={password}
+              onChangeText={setPassword}
+              autoComplete="new-password"
+            />
+            <StrengthMeter password={password} />
+          </View>
+          <Card>
+            <SwitchRow
+              testID="create-account-alerts"
+              label="Receive team & registration alerts via SMS/Push"
+              description="Game-day changes, registration reminders, and club updates."
+              value={alerts}
+              onValueChange={setAlerts}
+            />
+          </Card>
+          <CheckboxRow
+            testID="create-account-terms"
+            label="I agree to the Terms of Service and Privacy Policy, and confirm I am a parent or legal guardian"
+            checked={agreed}
+            onChange={setAgreed}
+            labelContent={
+              <LegalLinks
+                prefix="I agree to the "
+                suffix=", and confirm I am a parent or legal guardian."
+                align="left"
+                onOpen={setLegal}
+              />
+            }
+          />
+          <LegalSheet doc={legal} onClose={() => setLegal(null)} />
+          {error ? (
+            <Text
+              testID="create-account-error"
+              variant="caption"
+              tone="danger"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
+              {error}
+            </Text>
+          ) : null}
+          {offline ? (
+            <Banner
+              kind="offline"
+              message="You're offline. Check your connection."
+              onRetry={() => void submit()}
+            />
+          ) : null}
+        </Screen>
+      </OnboardingFonts>
+    </OnboardingThemeProvider>
   );
 }

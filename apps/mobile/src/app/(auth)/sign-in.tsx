@@ -1,27 +1,29 @@
-import { onboarding } from "@sm/theme";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { requestCode } from "@/auth/sign-in";
-import { Banner } from "@/ui";
+import {
+  Banner,
+  Button,
+  Heading,
+  OnboardingThemeProvider,
+  Screen,
+  Tappable,
+  Text,
+  TextField,
+} from "@/ui";
 import {
   AppleMark,
   BrandLogo,
   GoogleMark,
   LegalLinks,
   LegalSheet,
-  LinkPress,
-  OnboardingButton,
-  OnboardingField,
-  OnboardingScreen,
-  OnboardingText,
-  OrDivider,
+  OnboardingFonts,
   PasswordField,
 } from "@/ui/Onboarding";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const o = onboarding;
 
 /** Sign in (email): a 6-digit code or a magic link, no password (FR-001). Focus: the email field. */
 export default function SignIn() {
@@ -60,107 +62,119 @@ export default function SignIn() {
   };
 
   return (
-    <OnboardingScreen>
-      <View style={{ alignItems: "center", paddingTop: o.space.welcomeTop, gap: o.space.sm }}>
-        <BrandLogo />
-        <View style={{ height: o.space.logoGap }} />
-        <OnboardingText look="kicker" color={o.color.primary} align="center">
-          Welcome to
-        </OnboardingText>
-        <OnboardingText look="org" color={o.color.heading} align="center" header>
-          Sideline360
-        </OnboardingText>
-        <OnboardingText look="subtitle" color={o.color.muted} align="center">
-          One family account for every season, team, and sport.
-        </OnboardingText>
-      </View>
-      <View style={{ gap: o.space.md, marginTop: o.space.formTop }}>
-        <OnboardingField
-          ref={emailRef}
-          testID="sign-in-email"
-          label="Email"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-          autoCorrect={false}
-          textContentType="emailAddress"
-          returnKeyType="next"
-        />
-        <PasswordField
-          testID="sign-in-password"
-          label="Password"
-          value={password}
-          onChangeText={setPassword}
-          autoComplete="password"
-        />
-        <LinkPress
-          label="Forgot password?"
-          testID="sign-in-forgot"
-          onPress={() =>
-            setNotice(
-              "Sideline360 signs you in with a code sent to your email. There is no password to reset.",
-            )
-          }
-        />
-        {error ? (
-          <OnboardingText testID="sign-in-error" look="legal" color={o.color.danger} alert>
-            {error}
-          </OnboardingText>
-        ) : null}
-        {notice ? (
-          <OnboardingText testID="sign-in-notice" look="legal" color={o.color.muted}>
-            {notice}
-          </OnboardingText>
-        ) : null}
-        {offline ? (
-          <Banner
-            kind="offline"
-            message="You're offline. Check your connection."
-            onRetry={() => void submit()}
+    <OnboardingThemeProvider>
+      <OnboardingFonts>
+        <Screen scroll keyboardPersistTaps headerless>
+          <View style={{ alignItems: "center", gap: 0 }}>
+            <BrandLogo />
+            <Text variant="caption" tone="accent" align="center">
+              WELCOME TO
+            </Text>
+            <Heading level="display" align="center">
+              SIDELINE360
+            </Heading>
+            <Text variant="body" tone="muted" align="center">
+              One family account for every season, team, and sport.
+            </Text>
+          </View>
+          <TextField
+            ref={emailRef}
+            testID="sign-in-email"
+            label="Email"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            autoCorrect={false}
+            textContentType="emailAddress"
+            returnKeyType="next"
           />
-        ) : null}
-        <OnboardingButton
-          label="Sign In"
-          onPress={() => void submit()}
-          loading={busy}
-          testID="sign-in-submit"
-        />
-        <OrDivider />
-        <OnboardingButton
-          label="Continue with Apple"
-          variant="apple"
-          leading={<AppleMark />}
-          testID="sign-in-apple"
-          onPress={() =>
-            setNotice("TODO: Continue with Apple is not connected. Sign in with your email.")
-          }
-        />
-        <OnboardingButton
-          label="Sign in with Google"
-          variant="google"
-          leading={<GoogleMark />}
-          testID="sign-in-google"
-          onPress={() =>
-            setNotice("TODO: Sign in with Google is not connected. Sign in with your email.")
-          }
-        />
-        <OnboardingButton
-          label="New here? Create Family Account"
-          variant="outline"
-          testID="sign-in-create"
-          onPress={() => router.push("/(auth)/create-account")}
-        />
-      </View>
-      <View style={{ marginTop: "auto", paddingBottom: o.space.md }}>
-        <LegalLinks
-          prefix="By continuing you agree to the Sideline360 "
-          suffix="."
-          onOpen={setLegal}
-        />
-      </View>
-      <LegalSheet doc={legal} onClose={() => setLegal(null)} />
-    </OnboardingScreen>
+          <PasswordField
+            testID="sign-in-password"
+            label="Password"
+            value={password}
+            onChangeText={setPassword}
+            autoComplete="password"
+          />
+          <Tappable
+            label="Forgot password?"
+            role="link"
+            testID="sign-in-forgot"
+            onPress={() =>
+              setNotice(
+                "Sideline360 signs you in with a code sent to your email. There is no password to reset.",
+              )
+            }
+          >
+            <Text variant="caption" tone="accent" align="center">
+              Forgot password?
+            </Text>
+          </Tappable>
+          {error ? (
+            <Text
+              testID="sign-in-error"
+              variant="caption"
+              tone="danger"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
+              {error}
+            </Text>
+          ) : null}
+          {notice ? (
+            <Text testID="sign-in-notice" variant="caption" tone="muted">
+              {notice}
+            </Text>
+          ) : null}
+          {offline ? (
+            <Banner
+              kind="offline"
+              message="You're offline. Check your connection."
+              onRetry={() => void submit()}
+            />
+          ) : null}
+          <Button
+            label="Sign In"
+            onPress={() => void submit()}
+            loading={busy}
+            testID="sign-in-submit"
+          />
+          <Text variant="caption" tone="muted" align="center">
+            or
+          </Text>
+          <Button
+            label="Continue with Apple"
+            variant="apple"
+            leading={<AppleMark />}
+            testID="sign-in-apple"
+            onPress={() =>
+              setNotice("TODO: Continue with Apple is not connected. Sign in with your email.")
+            }
+          />
+          <Button
+            label="Sign in with Google"
+            variant="google"
+            leading={<GoogleMark />}
+            testID="sign-in-google"
+            onPress={() =>
+              setNotice("TODO: Sign in with Google is not connected. Sign in with your email.")
+            }
+          />
+          <Button
+            label="New here? Create Family Account"
+            variant="secondary"
+            testID="sign-in-create"
+            onPress={() => router.push("/(auth)/create-account")}
+          />
+          <LegalLinks
+            prefix="By continuing you agree to the Sideline360 "
+            suffix="."
+            onOpen={setLegal}
+          />
+          <LegalSheet doc={legal} onClose={() => setLegal(null)} />
+        </Screen>
+      </OnboardingFonts>
+    </OnboardingThemeProvider>
   );
 }

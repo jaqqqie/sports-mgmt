@@ -1,4 +1,3 @@
-import { onboarding } from "@sm/theme";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -7,23 +6,28 @@ import { announce } from "@/a11y/announce";
 import { focusNode, useInitialFocus } from "@/a11y/focus";
 import { requestCode, routeAfterSignIn, verifyCode } from "@/auth/sign-in";
 import { RATE_LIMITED_MESSAGE } from "@/features/common/errors";
-import { Banner } from "@/ui";
+import {
+  Banner,
+  Button,
+  Card,
+  Heading,
+  Icon,
+  OnboardingThemeProvider,
+  Screen,
+  Tappable,
+  Text,
+} from "@/ui";
 import {
   AccountStepper,
   AuthHeader,
   CodeBoxes,
-  ForwardMark,
-  LinkPress,
-  OnboardingButton,
-  OnboardingScreen,
-  OnboardingText,
+  OnboardingFonts,
   ShieldMark,
 } from "@/ui/Onboarding";
 
 /** `max_frequency` on the email provider: a new code can be requested this long after the last one. */
 const RESEND_AFTER_MS = 60_000;
 const BAD_CODE = "That code is wrong or has expired.";
-const o = onboarding;
 
 function countdown(seconds: number): string {
   const mins = Math.floor(seconds / 60);
@@ -113,83 +117,106 @@ export default function Code() {
   };
 
   return (
-    <OnboardingScreen
-      header={
-        <AuthHeader title="Verify Account" onBack={() => router.back()} backTestID="code-back" />
-      }
-      footer={
-        <OnboardingButton
-          label="Verify & Continue"
-          onPress={() => void submit()}
-          loading={busy}
-          testID="code-submit"
-          trailing={<ForwardMark />}
-        />
-      }
-    >
-      {createPath ? <AccountStepper /> : null}
-      <View style={{ alignItems: "center", paddingTop: o.space.xxl, gap: o.space.sm }}>
-        <ShieldMark />
-        <OnboardingText look="verify" color={o.color.heading} align="center" header>
-          Check your email
-        </OnboardingText>
-        <OnboardingText look="body" color={o.color.muted} align="center">
-          Enter the 6-digit code we sent to
-        </OnboardingText>
-        <OnboardingText look="body" color={o.color.heading} align="center">
-          {email}
-        </OnboardingText>
-        <View style={{ marginTop: o.space.lg, width: "100%" }}>
+    <OnboardingThemeProvider>
+      <OnboardingFonts>
+        <Screen
+          scroll
+          keyboardPersistTaps
+          headerless
+          header={
+            <AuthHeader
+              title="Verify Account"
+              onBack={() => router.back()}
+              backTestID="code-back"
+            />
+          }
+          footer={
+            <Button
+              label="Verify & Continue"
+              onPress={() => void submit()}
+              loading={busy}
+              testID="code-submit"
+              trailing={<Icon name="forward" color="onAccent" />}
+            />
+          }
+          footerFloats={false}
+        >
+          {createPath ? <AccountStepper /> : null}
+          <View style={{ alignItems: "center" }}>
+            <ShieldMark />
+            <Heading level="heading" align="center">
+              CHECK YOUR EMAIL
+            </Heading>
+            <Text variant="body" tone="muted" align="center">
+              Enter the 6-digit code we sent to
+            </Text>
+            <Text variant="body" align="center">
+              {email}
+            </Text>
+          </View>
           <CodeBoxes value={code} onChange={setCode} inputRef={inputRef} />
-        </View>
-        <LinkPress
-          label={remaining > 0 ? `Resend code in ${countdown(remaining)}` : "Resend code"}
-          align="center"
-          testID="code-resend"
-          onPress={() => {
-            if (remaining === 0 && !busy) void resend();
-          }}
-        />
-        <View style={{ flexDirection: "row", alignItems: "center", gap: o.space.xs }}>
-          <OnboardingText look="link" color={o.color.subtle}>
-            Wrong email?
-          </OnboardingText>
-          <LinkPress label="Change it" testID="code-change-email" onPress={() => router.back()} />
-        </View>
-        <OnboardingButton
-          label="Open Mail app"
-          variant="outline"
-          testID="code-open-mail"
-          onPress={openMail}
-        />
-        <OnboardingText look="legal" color={o.color.subtle} align="center">
-          Don't see it? Check your spam or promotions folder.
-        </OnboardingText>
-      </View>
-      {error ? (
-        <OnboardingText testID="code-error" look="legal" color={o.color.danger} alert>
-          {error}
-        </OnboardingText>
-      ) : null}
-      {offline ? (
-        <Banner
-          kind="offline"
-          message="You're offline. Check your connection."
-          onRetry={() => void (offline === "send" ? resend() : submit())}
-        />
-      ) : null}
-      <View
-        style={{
-          marginTop: o.space.lg,
-          padding: o.space.md,
-          borderRadius: o.radius.cardIos,
-          backgroundColor: o.color.noteBg,
-        }}
-      >
-        <OnboardingText look="legal" color={o.color.muted}>
-          Verifying keeps your family's player info, documents, and payments secure.
-        </OnboardingText>
-      </View>
-    </OnboardingScreen>
+          <Tappable
+            label={remaining > 0 ? `Resend code in ${countdown(remaining)}` : "Resend code"}
+            role="link"
+            testID="code-resend"
+            onPress={() => {
+              if (remaining === 0 && !busy) void resend();
+            }}
+          >
+            <Text variant="caption" tone="accent" align="center">
+              {remaining > 0 ? `Resend code in ${countdown(remaining)}` : "Resend code"}
+            </Text>
+          </Tappable>
+          <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center" }}>
+            <Text variant="caption" tone="muted">
+              Wrong email?
+            </Text>
+            <Tappable
+              label="Change it"
+              role="link"
+              testID="code-change-email"
+              onPress={() => router.back()}
+            >
+              <Text variant="caption" tone="accent">
+                Change it
+              </Text>
+            </Tappable>
+          </View>
+          <Button
+            label="Open Mail app"
+            variant="secondary"
+            testID="code-open-mail"
+            leading={<Icon name="mail" tone="accent" />}
+            onPress={openMail}
+          />
+          <Text variant="caption" tone="muted" align="center">
+            Don't see it? Check your spam or promotions folder.
+          </Text>
+          {error ? (
+            <Text
+              testID="code-error"
+              variant="caption"
+              tone="danger"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
+              {error}
+            </Text>
+          ) : null}
+          {offline ? (
+            <Banner
+              kind="offline"
+              message="You're offline. Check your connection."
+              onRetry={() => void (offline === "send" ? resend() : submit())}
+            />
+          ) : null}
+          <Card>
+            <Text variant="caption" tone="muted">
+              Verifying keeps your family's player info, documents, and payments secure.
+            </Text>
+          </Card>
+        </Screen>
+      </OnboardingFonts>
+    </OnboardingThemeProvider>
   );
 }

@@ -65,6 +65,8 @@ export type ScreenProps = {
    */
   footer?: ReactNode;
   footerFloats?: boolean;
+  /** Drawn above the scroll view, inside the top safe area. Used by the sign-in flow's own app bar. */
+  header?: ReactNode;
 };
 
 /**
@@ -83,6 +85,7 @@ export function Screen({
   fill = false,
   footer,
   footerFloats = true,
+  header,
 }: ScreenProps) {
   const styles = useStyles();
   const insets = useFrameInsets(headerless);
@@ -115,6 +118,7 @@ export function Screen({
         { paddingBottom: hasFooter ? 0 : insets.bottom, paddingTop: insets.top },
       ]}
     >
+      {header}
       {scroll ? (
         <ScrollView
           ref={scrollRef}

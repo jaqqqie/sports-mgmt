@@ -3,6 +3,8 @@
 // docs/design/2026-12-connected-feel/HANDOFF.md "Design tokens"). Dark mode is a later feature.
 import { contrastRatio, parseHex, REQUIRED_RATIO } from "./contrast";
 
+import { onboarding } from "./onboarding";
+
 export { onboarding } from "./onboarding";
 
 export type ColorRole =
@@ -43,6 +45,8 @@ export type TypeRole = "display" | "title" | "heading" | "body" | "label" | "cap
 
 export interface Theme {
   name: "light";
+  /** Set on the sign-in look so shared controls can use that mockup's radii and field labels. */
+  look?: "onboarding";
   color: Record<ColorRole, string>;
   space: Record<SpaceStep, number>;
   radius: Record<RadiusStep, number>;
@@ -211,6 +215,80 @@ export const light: Theme = {
   layout,
   glass,
   contrastPairs,
+};
+
+/**
+ * Sign-in, create-account and verify screens. Same Theme shape as `light`, so Screen, Text, TextField,
+ * Button and the other shared controls draw this look without a second set of components.
+ * Anton line boxes stay tall enough for the face (see onboarding.type).
+ */
+export const onboardingTheme: Theme = {
+  ...light,
+  look: "onboarding",
+  color: {
+    ...light.color,
+    background: onboarding.color.background,
+    surface: onboarding.color.surface,
+    surfaceRaised: onboarding.color.surface,
+    text: onboarding.color.heading,
+    textMuted: onboarding.color.muted,
+    border: onboarding.color.lineStrong,
+    accent: onboarding.color.primary,
+    onAccent: onboarding.color.onPrimary,
+    danger: onboarding.color.danger,
+    focusRing: onboarding.color.primary,
+    overlay: onboarding.color.dim,
+    placeholder: onboarding.color.subtle,
+  },
+  font: {
+    named: true,
+    family: {
+      regular: onboarding.font.regular,
+      semiBold: onboarding.font.semiBold,
+      bold: onboarding.font.bold,
+      extraBold: onboarding.font.heading,
+    },
+  },
+  type: {
+    ...light.type,
+    display: {
+      fontSize: onboarding.type.org.fontSize,
+      lineHeight: onboarding.type.org.lineHeight,
+      fontWeight: "400",
+      family: "extraBold",
+    },
+    title: {
+      fontSize: onboarding.type.title.fontSize,
+      lineHeight: onboarding.type.title.lineHeight,
+      fontWeight: "400",
+      family: "extraBold",
+    },
+    heading: {
+      fontSize: onboarding.type.verify.fontSize,
+      lineHeight: onboarding.type.verify.lineHeight,
+      fontWeight: "400",
+      family: "extraBold",
+    },
+    body: {
+      fontSize: 15,
+      lineHeight: 22,
+      fontWeight: "400",
+      family: "regular",
+    },
+    label: {
+      fontSize: onboarding.type.button.fontSize,
+      lineHeight: onboarding.type.button.lineHeight,
+      fontWeight: "600",
+      family: "semiBold",
+    },
+    caption: {
+      fontSize: onboarding.type.legal.fontSize,
+      lineHeight: onboarding.type.legal.lineHeight,
+      fontWeight: "400",
+      family: "regular",
+    },
+  },
+  radius: { ...light.radius, md: onboarding.radius.buttonIos, lg: onboarding.radius.fieldIos },
 };
 
 /**
