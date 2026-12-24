@@ -3,6 +3,8 @@
 // docs/design/2026-12-connected-feel/HANDOFF.md "Design tokens"). Dark mode is a later feature.
 import { contrastRatio, parseHex, REQUIRED_RATIO } from "./contrast";
 
+export { onboarding } from "./onboarding";
+
 export type ColorRole =
   | "background"
   | "surface"
