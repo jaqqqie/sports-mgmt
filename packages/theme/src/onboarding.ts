@@ -97,8 +97,10 @@ export const onboarding = {
   },
   type: {
     kicker: { fontSize: 12.5, lineHeight: 16, letterSpacing: 2 },
-    org: { fontSize: 36, lineHeight: 38, letterSpacing: 0.6 },
-    title: { fontSize: 28, lineHeight: 30, letterSpacing: 0.5 },
+    // Anton’s win ascent is taller than the em square, so a line box near the font size clips the caps.
+    // (usWinAscent 2876 + usWinDescent 674) / 2048 ≈ 1.734. Round up so iOS and Android keep the full glyph.
+    org: { fontSize: 36, lineHeight: 64, letterSpacing: 0.6 },
+    title: { fontSize: 28, lineHeight: 50, letterSpacing: 0.5 },
     subtitle: { fontSize: 14.5, lineHeight: 20 },
     body: { fontSize: 14, lineHeight: 20 },
     label: { fontSize: 11.5, lineHeight: 16 },
