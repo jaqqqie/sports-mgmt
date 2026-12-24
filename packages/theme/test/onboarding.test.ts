@@ -11,6 +11,14 @@ describe("onboarding look", () => {
     expect(onboarding.font.regular).toBe("Inter-Regular");
   });
 
+  it("gives Anton headings a line box tall enough for the face", () => {
+    // Anton-Regular: usWinAscent 2876, usWinDescent 674, unitsPerEm 2048.
+    const antonLine = 3550 / 2048;
+    for (const role of [onboarding.type.org, onboarding.type.title]) {
+      expect(role.lineHeight).toBeGreaterThanOrEqual(Math.ceil(role.fontSize * antonLine));
+    }
+  });
+
   it("keeps white on the primary button at WCAG AA", () => {
     expect(
       contrastRatio(onboarding.color.onPrimary, onboarding.color.primary),
