@@ -160,6 +160,7 @@ static_checks() {
   scripts/checks/no-timestamptz-param.sh   # timestamps go to postgres.js as text, or microseconds are lost (011 retro)
   scripts/checks/test-emails.sh
   scripts/check-budgets.sh   # rule files stay inside their word limits (.leanflow/budgets)
+  .cursor/hooks/test-guard.sh   # the Cursor agents' guard still refuses what the leanflow guard refuses (052)
   pnpm --filter @sm/e2e e2e:validate   # flow/plan consistency, and each flow signs in the right way (REAL_SIGN_IN)
   node e2e/selection/cli.ts check      # every changed-file path maps to flows, every flow is tagged (003)
 }

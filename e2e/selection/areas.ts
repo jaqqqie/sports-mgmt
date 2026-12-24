@@ -81,6 +81,7 @@ export const RULES: Rule[] = [
     "specs/**",
     ".leanflow/**",
     ".claude/**",
+    ".cursor/**",
     "**/*.md",
   ),
   ...rules(

@@ -22,7 +22,7 @@ Commands, from the repo root:
 
 ## How work flows here
 
-**Every change goes through the leanflow plugin** (`github.com/jaqqqie/leanflow`, enabled in `.claude/settings.json`), whoever asks. If `/leanflow:quick` is missing, stop and ask for the plugin to be installed. Pick the lane first:
+**Every change goes through the leanflow plugin** (`github.com/jaqqqie/leanflow`, enabled in `.claude/settings.json`), whoever asks. Cursor: use `/quick` and `/feature` (`docs/cursor.md`). Otherwise, if `/leanflow:quick` is missing, stop, ask. Pick the lane first:
 
 - **Trivial** (a typo, a doc line): done directly.
 - **Most changes:** `/leanflow:quick <description>`: a one-page brief (`specs/NNN-name/brief.md`) approved before building; one agent builds it with tests, the quick check, one review.
