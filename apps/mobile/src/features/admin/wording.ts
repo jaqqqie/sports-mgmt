@@ -12,11 +12,13 @@ export const LEAGUE = {
   membersTitle: "Member organizations",
   membersEmpty: "No member organizations yet.",
   seeAllMembers: "See all member organizations",
-  teamLine: "Organizations join or leave through the Sports app team.",
+  teamLine:
+    "To bring in a club that is already on the app, or take one out, contact the Sports app team.",
   inLeague: (name: string): string => `In ${name}`,
   membersExplain:
     "You see each member's name. Seasons, teams, staff and families stay with each organization.",
-  membersContact: "To add or remove a member, contact the Sports app team.",
+  membersContact:
+    "To bring in a club that is already on the app, or take one out, contact the Sports app team.",
   adminsTitle: "League admins",
   invitePending: "Invite pending",
   you: "You",

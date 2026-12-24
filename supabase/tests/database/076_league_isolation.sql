@@ -79,7 +79,7 @@ select is(tests.qrows_as('otto', $$select invitee_name from app.league_invite wh
 select is(tests.err_as('carla', $$select contact_value from app.league_invite_contact$$) || '/' || tests.err_as('carla', $$select token_hash from app.league_invite$$), '42501/42501',
   '[FR-015, Principle II] no contact and no token hash is readable by a league admin');
 select is(tests.q($$select pg_get_function_result('app.league_member_orgs(uuid)'::regprocedure)$$) || '|' || tests.q($$select pg_get_function_result('app.league_admins(uuid)'::regprocedure)$$),
-  'TABLE(org_id uuid, org_name text)|TABLE(membership_id uuid, adult_id uuid, first_name text, last_name text, role_label text, started_at timestamp with time zone, is_me boolean)',
+  'TABLE(org_id uuid, org_name text, admin_state text, invitee_name text)|TABLE(membership_id uuid, adult_id uuid, first_name text, last_name text, role_label text, started_at timestamp with time zone, is_me boolean)',
   '[FR-015, data-model §3.4] the two read functions return only ids, names, the role label and dates (no contact, no factor status, nothing of an org)');
 
 -- ---------------------------------------------------------------------------------------------------------

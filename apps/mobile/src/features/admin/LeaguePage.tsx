@@ -6,6 +6,9 @@ import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { listingSummary, useListing } from "@/features/clubs/useListing";
 import { LISTING } from "@/features/clubs/wording";
 import { LoadError } from "@/features/common/errors";
+import { ApprovalCard } from "@/features/start/ApprovalCard";
+import { ClubMemberRow } from "@/features/start/ClubMemberRow";
+import { CLUBS } from "@/features/start/wording";
 import { Button, Card, Heading, makeStyles, Placeholder, Row, Screen, Text } from "@/ui";
 import { ActivityCard, LeagueActivityList } from "./ActivityCard";
 import { useLeague } from "./useLeagueQueries";
@@ -83,6 +86,13 @@ export function LeaguePage({
           <Text tone="muted" testID="league-subtitle">
             {LEAGUE.subtitle(data.memberOrgCount)}
           </Text>
+          <ApprovalCard
+            kind="league"
+            id={leagueId}
+            name={data.name}
+            approval={data.approval}
+            canManage={can("league_clubs.manage")}
+          />
           {canList ? (
             <Row
               ref={listingRef}
@@ -103,9 +113,26 @@ export function LeaguePage({
             {data.members.length === 0 ? <Text tone="muted">{LEAGUE.membersEmpty}</Text> : null}
             <View style={styles.list}>
               {data.members.slice(0, MEMBER_PREVIEW).map((m) => (
-                <Row key={m.id} testID="league-member-row" title={m.name} />
+                <ClubMemberRow
+                  key={m.id}
+                  leagueId={leagueId}
+                  member={m}
+                  canInvite={can("league_clubs.manage")}
+                />
               ))}
             </View>
+            {can("league_clubs.manage") ? (
+              <Button
+                label={CLUBS.addOne}
+                testID="league-add-club"
+                onPress={() =>
+                  router.push({
+                    pathname: "/(tabs)/admin/league/[leagueId]/add-clubs",
+                    params: { leagueId },
+                  })
+                }
+              />
+            ) : null}
             {data.members.length > 0 ? (
               <Button
                 ref={membersRef}

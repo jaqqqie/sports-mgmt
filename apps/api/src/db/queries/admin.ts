@@ -14,6 +14,7 @@ import {
 import { ApiProblem } from "../../middleware/errors.js";
 import type { Tx } from "../pool.js";
 import { teamNamesOf } from "./activity.js";
+import { approvalOf } from "./approval.js";
 import { permissionsIn } from "./authz.js";
 import { type Cursor, encodeCursor, MICROS_FORMAT } from "./cursor.js";
 import { openInviteRows, readInvite, toAdminInviteRow } from "./invite-rows.js";
@@ -265,6 +266,7 @@ export async function getOrgDetail(tx: Tx, orgId: string): Promise<OrgDetail | n
       ? await seasonsSummary(tx, orgId)
       : { today: await orgToday(tx, orgId), items: [], archivedCount: 0 },
     permissions,
+    approval: await approvalOf(tx, "org", orgId),
     staff:
       has("staff.read") && has("season_setup.read")
         ? await staffSummary(tx, orgId, await orgToday(tx, orgId))
@@ -431,7 +433,8 @@ function methodOf(r: ActivityRow): OrgActivityItem["method"] {
 
 function toActivityItem(r: ActivityRow): OrgActivityItem {
   const staff = staffParts(r);
-  const renamed = r.action === "org.renamed" || r.action === "league.renamed";
+  const renamed =
+    r.action === "org.renamed" || r.action === "league.renamed" || r.action === "org.sent_again";
   return {
     id: r.id,
     at: r.occurred_at.toISOString(),

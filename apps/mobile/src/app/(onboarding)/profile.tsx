@@ -6,8 +6,10 @@ import { useRef, useState } from "react";
 import { useInitialFocus } from "@/a11y/focus";
 import { api, isApiError, isNetworkError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
+import { loadPendingInviteEntry } from "@/auth/pendingInvite";
 import { signOut } from "@/auth/session";
 import { nextOnboardingRoute } from "@/onboarding/next";
+import { endStartIntent, setStartIntent, startIntent } from "@/onboarding/startIntent";
 import { useNoBack } from "@/onboarding/useNoBack";
 import { Banner, Button, Heading, RadioGroup, RadioOption, Screen, Text, TextField } from "@/ui";
 
@@ -65,6 +67,10 @@ export default function Profile() {
     if (!parsed.ok) next.phone = "Enter a valid phone number, like (415) 555-2671.";
     setErrors(next);
     if (next.firstName || next.lastName || !parsed.ok) return;
+    // 051: only a new person is asked what brings them here, and not one who came by a link. Kept before sending, so a lost
+    // answer or a closed app doesn't lose the question.
+    const askedBefore = (await startIntent()) === "ask";
+    if (!askedBefore && !(await loadPendingInviteEntry())) await setStartIntent("ask");
     try {
       const { profile } = await api.createProfile({
         firstName: firstName.trim(),
@@ -82,6 +88,8 @@ export default function Profile() {
         handleFailure(error);
         return;
       }
+      // Made somewhere else, not by an earlier try from here: not a new person.
+      if (!askedBefore) await endStartIntent();
     }
     void queryClient.invalidateQueries({ queryKey: queryKeys.me });
     const next2 = await nextOnboardingRoute();

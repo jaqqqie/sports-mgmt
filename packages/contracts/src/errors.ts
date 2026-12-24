@@ -71,6 +71,10 @@ export const SM_CODES = [
   "SM066",
   "SM067",
   "SM068",
+  "SM069",
+  "SM070",
+  "SM071",
+  "SM072",
 ] as const;
 export type SmCode = (typeof SM_CODES)[number];
 
@@ -141,6 +145,10 @@ export const API_ERROR_CODES = [
   "already_waiting",
   "division_open",
   "division_has_waitlist",
+  "not_approved",
+  "waiting_limit",
+  "club_limit",
+  "already_approved",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -211,6 +219,10 @@ export const HTTP_STATUS_BY_ERROR_CODE: Record<ApiErrorCode, number> = {
   already_waiting: 409,
   division_open: 409,
   division_has_waitlist: 409,
+  not_approved: 409,
+  waiting_limit: 409,
+  club_limit: 409,
+  already_approved: 409,
   payment_provider_failed: 502,
 };
 
@@ -292,6 +304,10 @@ export const SM_MAPPING: Record<SmCode, SmMapping> = {
   SM066: { name: "already_waiting", code: "already_waiting", status: 409 },
   SM067: { name: "division_open", code: "division_open", status: 409 },
   SM068: { name: "division_has_waitlist", code: "division_has_waitlist", status: 409 },
+  SM069: { name: "not_approved", code: "not_approved", status: 409 },
+  SM070: { name: "waiting_limit", code: "waiting_limit", status: 409 },
+  SM071: { name: "club_limit", code: "club_limit", status: 409 },
+  SM072: { name: "already_approved", code: "already_approved", status: 409 },
 };
 
 export function isSmCode(value: unknown): value is SmCode {

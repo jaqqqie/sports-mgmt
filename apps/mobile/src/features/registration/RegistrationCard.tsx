@@ -8,6 +8,8 @@ import { ActionError } from "@/features/common/errors";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import { useSeasonCache, useSeasonFailure } from "@/features/seasons/useSeasonQueries";
 import { shareInviteMessage } from "@/features/staff/shareInvite";
+import { useNotApproved } from "@/features/start/useNotApproved";
+import { NOT_APPROVED } from "@/features/start/wording";
 import { Button, Card, ConfirmDialog, Heading, makeStyles, StatusLabel, Text } from "@/ui";
 import { registrationApi } from "./registrationApi";
 import { CARD } from "./wording";
@@ -41,6 +43,7 @@ export function RegistrationCard({
   const statusRef = useRef<ComponentRef<typeof View>>(null);
   const seeRef = useRef<ComponentRef<typeof Button>>(null);
   const { can } = registration;
+  const held = useNotApproved("org", orgId);
 
   const close = useMutation({
     mutationFn: () =>
@@ -100,7 +103,20 @@ export function RegistrationCard({
       {conflict ? <ConflictBanner testID="registration-conflict" conflict={conflict} /> : null}
       <View style={styles.actions}>
         {can.open ? (
-          <Button label={CARD.open} testID="registration-open" onPress={() => sheet("open")} />
+          <>
+            <Button
+              label={CARD.open}
+              testID="registration-open"
+              disabled={held}
+              {...(held ? { accessibilityHint: NOT_APPROVED.signUps } : {})}
+              onPress={() => sheet("open")}
+            />
+            {held ? (
+              <Text tone="muted" testID="not-approved-reason">
+                {NOT_APPROVED.signUps}
+              </Text>
+            ) : null}
+          </>
         ) : cantOpen ? (
           <Text tone="muted" testID="registration-cant-open">
             {ended ? CARD.ended : CARD.noDivisions}

@@ -300,6 +300,12 @@ export function noticeSentence(n: NoticeItem): string {
         orgName: org,
         teamName: n.params.teamName ?? "a team",
       });
+    case "admin_approved":
+      return `${actor} approved ${n.params.leagueName ?? org}.`;
+    case "admin_declined":
+      return `${actor} declined ${n.params.leagueName ?? org}.${
+        n.params.reason ? ` Reason: ${n.params.reason}` : ""
+      }`;
     case "possible_duplicate_child":
       return `${child} may be a duplicate of a child you already added: same name and date of birth. Merging comes later.`;
   }

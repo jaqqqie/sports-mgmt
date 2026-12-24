@@ -65,6 +65,9 @@ export const NOTICE_KINDS = [
   "place_offered",
   "place_offer_taken_back",
   "waitlist_removed",
+  // 051: our decision on a league or club.
+  "admin_approved",
+  "admin_declined",
 ] as const;
 export const NoticeKind = z.enum(NOTICE_KINDS);
 export type NoticeKind = z.infer<typeof NoticeKind>;
@@ -137,6 +140,8 @@ export const NoticeParams = z.strictObject({
   childFirstNames: z.array(z.string()).min(1).optional(),
   /** 025: on staff_confirmed and admin_acceptance_confirmed, the head place was taken so the person joined as assistant. */
   headTaken: z.boolean().optional(),
+  /** 051: why we declined, on `admin_declined`. */
+  reason: z.string().optional(),
 });
 export type NoticeParams = z.infer<typeof NoticeParams>;
 

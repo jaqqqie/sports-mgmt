@@ -287,6 +287,11 @@ export async function orgStripeConnection(
 }
 
 /** Stores the account Stripe made (or keeps the first one a racing tap stored) and returns the stored id. */
+/** 051: refuses (SM069) a club we haven't approved. Asked before the payment service makes an account. */
+export async function requireOrgApproved(tx: Tx, orgId: string): Promise<void> {
+  await tx`select app.require_org_approved(${orgId}::uuid)`;
+}
+
 export async function recordOrgStripeAccount(
   tx: Tx,
   orgId: string,

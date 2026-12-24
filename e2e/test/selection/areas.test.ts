@@ -130,7 +130,7 @@ const TABLE: [string, unknown][] = [
   ["supabase/migrations/20270101000081_81_x.sql", "shared"],
   ["supabase/migrations/20270101000082_82_x.sql", "shared"],
   // a new migration nobody claimed yet is unmapped on purpose
-  ["supabase/migrations/20270101000099_99_x.sql", undefined],
+  ["supabase/migrations/20990101009999_9999_x.sql", undefined],
 ];
 
 for (const [path, want] of TABLE) {

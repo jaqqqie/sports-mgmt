@@ -49,7 +49,7 @@ Registration is the first big buy-in: league setup, the parent's sign-up and pay
 
 The shared design is approved (`specs/045-registration-design`): the plan file's "The shared design" has the owner's decisions, where each item lives, who sees it, and the mockups.
 
-Slices, in order, each in its own session: 10a find a club; 10b the form; 10b-2 the coach's emergency page; 10c signed waivers; 10d places and waitlist; 10e extras, sibling discount and two payments; 10f documents and photo. 10a is merged (PR #80, `specs/046-find-a-club`). 10b (047), 10b-2 (048) and 10c (`specs/049-signed-waivers`) are merged; iPhone checks: rows 52, 53. **In progress: 10d** (`specs/050-places-and-waitlist`). Legal questions don't block: build on researched assumptions; counsel reviews before go-live (row 51).
+Slices, in order, each in its own session: 10a find a club; 10b the form; 10b-2 the coach's emergency page; 10c signed waivers; 10d places and waitlist; 10e extras, sibling discount and two payments; 10f documents and photo. 10a to 10d are merged (specs 046–050); iPhone checks: rows 48–54. **Next, before 10e:** start a league or club in the app (`specs/051-start-a-league`). Legal questions don't block: build on researched assumptions; counsel reviews before go-live (row 51).
 
 ## Later, not scheduled
 

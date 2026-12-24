@@ -14,9 +14,12 @@ import {
 } from "@/auth/secure-storage";
 import { currentAdultId } from "@/auth/session";
 import { biometricsAvailable, isBiometricEnabled } from "@/lock/biometrics";
+import { endStartIntent, startIntent } from "@/onboarding/startIntent";
 import { isPushAvailable, restorePushIfConsented } from "@/push/registration";
 
 export type OnboardingRoute =
+  | "/(onboarding)/intent"
+  | "/(onboarding)/start"
   | "/(onboarding)/biometric-offer"
   | "/(onboarding)/notifications"
   | "/(tabs)/home";
@@ -26,8 +29,13 @@ export type OnboardingRoute =
  * enrolled biometrics and this adult's unlock is off), then the notifications pre-prompt, then Home. A second
  * adult on the same phone gets their own offer. `onboarded` (per adult) is set when the pre-prompt is
  * answered. Used after profile setup and by the entry route for a returning user on a new phone.
+ * 051: a new person's one question comes first, unless a link is waiting (then it is never asked).
  */
 export async function nextOnboardingRoute(): Promise<OnboardingRoute | InviteHref> {
+  if ((await startIntent()) === "ask") {
+    if (!(await loadPendingInviteEntry())) return "/(onboarding)/intent";
+    await endStartIntent();
+  }
   const adult = await currentAdultId();
   if (adult && (await getAdultSecure(ADULT_KEYS.onboarded, adult)) === "true") {
     return afterSignInPushRoute();
@@ -63,11 +71,14 @@ export type InviteHref =
 
 /**
  * Where the first-sign-in flow ends: the accept screen of an invite link opened before sign-in (US2-2;
- * saved by `usePendingInviteCapture`, valid for an hour; guardian or admin by kind), or a season's registration link page (009), else Home (015, FR-002). The token only travels in that route's param.
+ * saved by `usePendingInviteCapture`, valid for an hour; guardian or admin by kind), or a season's registration link page (009), else
+ * "Start a league or club" for who said they run one (051; a link wins and ends that), else Home (015, FR-002). The token only travels
+ * in that route's param.
  */
-export async function finalRoute(): Promise<"/(tabs)/home" | InviteHref> {
+export async function finalRoute(): Promise<"/(tabs)/home" | "/(onboarding)/start" | InviteHref> {
   const entry = await loadPendingInviteEntry();
-  if (!entry) return "/(tabs)/home";
+  if (!entry) return (await startIntent()) === "create" ? "/(onboarding)/start" : "/(tabs)/home";
+  await endStartIntent();
   if (entry.kind === "registration") return signUpHref(entry.token);
   return entry.kind === "admin"
     ? acceptAdminInviteHref(entry.token)

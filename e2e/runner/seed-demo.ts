@@ -686,6 +686,27 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
   await publish(dana, `${base}/listing`, "Boerne");
   await publish(carla, `/v1/admin/leagues/${league}/listing`, "Kerrville");
 
+  say("starting a league that waits for our check and a club we declined ...");
+  const start = async (who: Persona, path: string, body: Record<string, unknown>) => {
+    const id = crypto.randomUUID();
+    const res = await who.post(path, { id, ...body });
+    check(res.status === 201, `POST ${path} answered ${res.status}`);
+    return id;
+  };
+  const tess = await h.adult(mail("tess", "harlan"), name("Tess", "Harlan"));
+  const waiting = await start(tess, "/v1/admin/leagues", { name: "Guadalupe Valley Flag League" });
+  for (const [club, iRunIt] of [
+    ["Seguin Scouts", true],
+    ["Luling Lightning", false],
+  ] as const)
+    await start(tess, `/v1/admin/leagues/${waiting}/clubs`, { name: club, iRunIt });
+  const omar = await h.adult(mail("omar", "haddad"), name("Omar", "Haddad"));
+  const declined = await start(omar, "/v1/admin/orgs", { name: "Bandera FC" });
+  await h.sql("select ops.decline('org', $1::uuid, $2)", [
+    declined,
+    "We couldn't find a club with this name. Use its full name.",
+  ]);
+
   // The real testers (--real-admin, --real-parent): guardians of Leo and Sofia, and the admins also co-admins of the org.
   const reals = new Map<string, { who: RealAdult; admin: boolean }>();
   for (const a of opts.realParents) reals.set(a.email, { who: a, admin: false });
@@ -750,6 +771,16 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
   ];
   for (const [i, x] of line.entries())
     add(x.parent, "Parent (waitlist)", `${x.child} ${inLine[i] as string}`);
+  add(
+    tess,
+    "Started a league in the app",
+    "Guadalupe Valley Flag League, waiting for our check: runs Seguin Scouts; Luling Lightning has no admin yet",
+  );
+  add(
+    omar,
+    "Started a club in the app",
+    "Bandera FC, declined: correct the name and send it again",
+  );
   add(
     rosa,
     "Parent",

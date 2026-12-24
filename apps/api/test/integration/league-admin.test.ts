@@ -54,6 +54,7 @@ const ALL_LEAGUE_PERMISSIONS = [
   "league_admins.read",
   "league_activity.read",
   "league_listing.manage",
+  "league_clubs.manage",
 ];
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
@@ -276,10 +277,10 @@ describe("[US1, SC-001] from `league:invite-admin` to the league page", () => {
     expect(page.memberOrgCount).toBe(4);
     // Alphabetical by name; Round Rock (the other league) and Wimberley (standalone) are absent.
     expect(page.members).toEqual([
-      { id: lw.chargers.orgId, name: lw.chargers.orgName },
-      { id: lw.comfort.orgId, name: lw.comfort.orgName },
-      { id: lw.fredericksburg.orgId, name: lw.fredericksburg.orgName },
-      { id: lw.kerrville.orgId, name: lw.kerrville.orgName },
+      { id: lw.chargers.orgId, name: lw.chargers.orgName, admin: null },
+      { id: lw.comfort.orgId, name: lw.comfort.orgName, admin: null },
+      { id: lw.fredericksburg.orgId, name: lw.fredericksburg.orgName, admin: null },
+      { id: lw.kerrville.orgId, name: lw.kerrville.orgName, admin: null },
     ]);
     expect(page.permissions).toEqual(ALL_LEAGUE_PERMISSIONS);
     expect(page.admins).toHaveLength(1);

@@ -8,6 +8,7 @@ import { ADULT_KEYS, setAdultSecure } from "@/auth/secure-storage";
 import { currentAdultId, signOut } from "@/auth/session";
 import { ACCOUNT } from "@/features/coach/wording";
 import { failureBanner } from "@/features/common/errors";
+import { START } from "@/features/start/wording";
 import {
   biometricsAvailable,
   isBiometricEnabled,
@@ -261,6 +262,11 @@ export default function Account() {
         subtitle="Name and phone number"
         onPress={() => router.push("/(tabs)/home/account/edit")}
         testID="account-edit-profile"
+      />
+      <Row
+        title={START.title}
+        onPress={() => router.push("/(tabs)/home/account/start")}
+        testID="account-start"
       />
       <Card>
         <Heading level="heading">On this phone</Heading>

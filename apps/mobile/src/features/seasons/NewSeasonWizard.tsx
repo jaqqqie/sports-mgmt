@@ -11,6 +11,7 @@ import { useAdminFailure } from "@/features/admin/useAdminQueries";
 import { chooseSeason } from "@/features/adminMode/choice";
 import { ActionError, LoadError } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
+import { START } from "@/features/start/wording";
 import { Button, Heading, makeStyles, Screen, Text, type TextField } from "@/ui";
 import { CopyChoice } from "./CopyChoice";
 import {
@@ -35,7 +36,7 @@ const useStyles = makeStyles((t) => ({
  * step 1 with the entries; leaving step 1 with anything typed asks "Discard this season?"; the Admin tab tap
  * leaves without asking.
  */
-export function NewSeasonWizard({ orgId }: { orgId: string }) {
+export function NewSeasonWizard({ orgId, first = false }: { orgId: string; first?: boolean }) {
   const styles = useStyles();
   const router = useRouter();
   const onFailure = useAdminFailure(orgId);
@@ -147,7 +148,7 @@ export function NewSeasonWizard({ orgId }: { orgId: string }) {
         <Text variant="label" tone="muted" testID="season-new-step">
           {step === 1 ? SEASON_FORM.step1 : SEASON_FORM.step2}
         </Text>
-        {step === 1 ? <Heading>{SEASON_FORM.newTitle}</Heading> : null}
+        {step === 1 ? <Heading>{first ? START.firstSeason : SEASON_FORM.newTitle}</Heading> : null}
       </View>
       {step === 1 ? (
         <>

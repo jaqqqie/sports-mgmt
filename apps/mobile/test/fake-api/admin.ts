@@ -192,7 +192,10 @@ export function installAdmin(t: RouteTable): void {
   t.route("GET", "/v1/admin/orgs/:orgId", ({ world, params }) => {
     const w = adminWorld(world);
     const org = w.orgs.find((o) => o.id === params.orgId);
-    return org ? ok(recomputeOrg(org, w)) : fail(404, "not_found");
+    const approval = world.approvals?.[params.orgId as string];
+    return org
+      ? ok({ ...recomputeOrg(org, w), ...(approval ? { approval } : {}) })
+      : fail(404, "not_found");
   });
 
   t.route("GET", "/v1/admin/orgs/:orgId/activity", ({ world, params, query }) => {

@@ -10,6 +10,7 @@
  * mobile lane adopts them or changes them here with the screens), league-members-title (focus, M1),
  * league-activity-title (focus, activity page), league-activity-more, league-activity-empty.
  */
+
 import { describe, expect, it } from "@jest/globals";
 import type { LeagueDetail } from "@sm/contracts";
 import { userEvent } from "@testing-library/react-native";
@@ -18,6 +19,7 @@ import LeagueActivity from "@/app/(tabs)/admin/league/[leagueId]/activity";
 import LeaguePage from "@/app/(tabs)/admin/league/[leagueId]/index";
 import LeagueMembers from "@/app/(tabs)/admin/league/[leagueId]/members";
 import { setGoneNotice } from "@/features/admin/goneNotice";
+import { LEAGUE } from "@/features/admin/wording";
 import { formatWhen } from "@/features/common/format";
 import { allText, itIsAccessible, press, textOf } from "../_support";
 import { harness } from "../fake-api/harness";
@@ -117,11 +119,9 @@ describe("[US1-AS5] Member organizations card", () => {
     const card = textOf(r.byTestId("league-members-card"));
     expect(card).toContain("See all member organizations");
     // always last in the card
-    expect(
-      card.trimEnd().endsWith("Organizations join or leave through the Sports app team."),
-    ).toBe(true);
+    expect(card.trimEnd().endsWith(LEAGUE.teamLine)).toBe(true);
     expect(card.indexOf("See all member organizations")).toBeLessThan(
-      card.indexOf("Organizations join or leave through the Sports app team."),
+      card.indexOf(LEAGUE.teamLine),
     );
     // Round Rock (CTYFL) and Wimberley (standalone) are not in it.
     expect(card).not.toMatch(/Round Rock|Wimberley/);
@@ -145,9 +145,7 @@ describe("[US1-AS5] Member organizations card", () => {
     expect(allText(r)).toContain("No member organizations yet.");
     expect(r.queryByTestId("league-members-see-all")).toBeNull();
     expect(r.queryByTestId("league-member-row")).toBeNull();
-    expect(textOf(r.byTestId("league-members-card")).trimEnd()).toMatch(
-      /Organizations join or leave through the Sports app team\.$/,
-    );
+    expect(textOf(r.byTestId("league-members-card")).trimEnd()).toMatch(LEAGUE.teamLine);
   });
 
   it("'See all member organizations' opens the member list", async () => {
@@ -254,9 +252,7 @@ describe("[US1-AS6] [FR-011] M1 the member list", () => {
       /You see each member.s name\. Seasons, teams, staff and families stay with each organization\./,
     );
     expect(see).toBeGreaterThan(names);
-    expect(text.indexOf("To add or remove a member, contact the Sports app team.")).toBeGreaterThan(
-      see,
-    );
+    expect(text.indexOf(LEAGUE.membersContact)).toBeGreaterThan(see);
     // the grant clause of the board is dropped until grants exist (008f)
     expect(text).not.toMatch(/unless it shares/i);
     expect(r.view.queryAllByRole("button")).toHaveLength(0);

@@ -60,6 +60,11 @@ export const WAIVER_OPEN_RULES: RateRule[] = [
   { limit: 30, windowMs: MINUTE_MS },
   { limit: 300, windowMs: DAY_MS },
 ];
+/** 051: a league inviting who runs each of its clubs: up to 50 in one sitting, with retries. */
+export const CLUB_INVITE_RULES: RateRule[] = [
+  { limit: 30, windowMs: MINUTE_MS },
+  { limit: 200, windowMs: DAY_MS },
+];
 export const INVITE_CREATE_RULES: RateRule[] = [{ limit: 20, windowMs: DAY_MS }];
 
 /**

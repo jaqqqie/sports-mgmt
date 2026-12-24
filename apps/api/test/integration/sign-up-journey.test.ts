@@ -2,11 +2,13 @@
 /**
  * The whole path from both sides with everything switched on at once: a club sets a season up (public page, divisions with
  * a limit, fee with cards, questions, waivers, waitlist), and families find it, sign up, pay and wait. The other files test
- * each part alone. Every step is the request the app sends; only creating the league and club is the operator's.
+ * each part alone. Every step is the request the app sends, from a brand-new person starting a league (051 A11); only our
+ * check of the league is the operator's.
  */
 import { NeedsYouResponse } from "@sm/contracts";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { ClubPage, clubUrl, found, makeClub, orgListingUrl, save, word } from "./_clubs-util.js";
+import { addClub, approve, giveClubAdmin, startLeague } from "./_approval-util.js";
+import { ClubPage, clubUrl, found, orgListingUrl, save, word } from "./_clubs-util.js";
 import { adminRegistration, openPrivate, setQuestions, VALUES } from "./_details-util.js";
 import {
   connectViaFake,
@@ -23,14 +25,15 @@ import {
   openRegistration,
   registrationUrl,
   regList,
+  windowUrl,
 } from "./_registration-util.js";
 import { setTeamOk, versionOf } from "./_roster-util.js";
 import {
   addDivision,
   addTeam,
   coachUser,
-  createLeague,
   createSeason,
+  expectError,
   HCYFL_DIVISIONS,
   orgToday,
   parsed,
@@ -51,8 +54,11 @@ afterAll(() => w.close());
 it("a club sets up a season with everything on, and families find it, sign up, pay and get a place from the waitlist", async () => {
   // --- the club's side: all of it before any family arrives ---
   const name = `Journey ${word()}`;
-  const league = await createLeague(w, `${name} League`);
-  const { orgId, admin } = await makeClub(w, `${name} Club`, league.id);
+  const admin = await w.signIn("journey-founder");
+  const league = await startLeague(admin, `${name} League`);
+  const { id: orgId } = await addClub(admin, league.id, true, `${name} Club`);
+  const secondClub = await addClub(admin, league.id, false, `${name} Second`);
+  await giveClubAdmin(admin, league.id, secondClub.id, await w.signIn("journey-second"));
   const today = await orgToday(admin, orgId);
   const season = await createSeason(admin, orgId, {
     name: "Fall journey",
@@ -76,6 +82,16 @@ it("a club sets up a season with everything on, and families find it, sign up, p
   };
   await setQuestions(base, ["school", "doctor"]);
   const waiver = await setWaiver(w, { ...base, code: "" } as never, "liability", false);
+  // set up, but not open until our check
+  expectError(
+    await admin.post(`${windowUrl(orgId, season.id)}/open`, {
+      expectedVersion: null,
+      closeDate: null,
+    }),
+    409,
+    "not_approved",
+  );
+  await approve(w, "league", league.id, league.name);
   await save(admin, orgListingUrl(orgId), true);
   const { code } = await openRegistration(base);
   const club = { ...base, code } as never as Parameters<typeof setLimit>[0] &

@@ -8,6 +8,7 @@ import {
   type PermissionKey,
 } from "@sm/contracts";
 import type { Tx } from "../pool.js";
+import { approvalOf } from "./approval.js";
 import { type Cursor, encodeCursor } from "./cursor.js";
 import { listingChanges } from "./listingActivity.js";
 
@@ -138,8 +139,14 @@ export async function getLeagueDetail(tx: Tx, leagueId: string): Promise<LeagueD
   const permissions = PERMISSION_KEYS.filter((k) => held.has(k));
   const has = (p: PermissionKey) => permissions.includes(p);
 
-  const members = await tx<{ org_id: string; org_name: string }[]>`
-    select org_id, org_name from app.league_member_orgs(${leagueId}::uuid)`;
+  const members = await tx<
+    {
+      org_id: string;
+      org_name: string;
+      admin_state: "none" | "invited" | null;
+      invitee_name: string | null;
+    }[]
+  >`select org_id, org_name, admin_state, invitee_name from app.league_member_orgs(${leagueId}::uuid)`;
   const admins = has("league_admins.read")
     ? await tx<
         {
@@ -167,7 +174,11 @@ export async function getLeagueDetail(tx: Tx, leagueId: string): Promise<LeagueD
     id: league.id,
     name: league.name,
     memberOrgCount: members.length,
-    members: members.map((m) => ({ id: m.org_id, name: m.org_name })),
+    members: members.map((m) => ({
+      id: m.org_id,
+      name: m.org_name,
+      admin: m.admin_state === null ? null : { state: m.admin_state, inviteeName: m.invitee_name },
+    })),
     admins: admins.map((a) => ({
       membershipId: a.membership_id,
       firstName: a.first_name,
@@ -184,6 +195,7 @@ export async function getLeagueDetail(tx: Tx, leagueId: string): Promise<LeagueD
     })),
     activity,
     permissions,
+    approval: await approvalOf(tx, "league", leagueId),
   };
 }
 
@@ -218,7 +230,7 @@ function toLeagueActivityItem(r: LeagueActivityRow): LeagueActivityItem {
           { visibility: r.name_before, town: r.league_before },
           { visibility: r.name_after, town: r.league_after },
         )
-      : r.action === "league.renamed"
+      : r.action === "league.renamed" || r.action === "league.sent_again"
         ? [{ field: "name", before: r.name_before, after: r.name_after }]
         : r.action === "org.league_changed" || r.action === "org.created"
           ? [{ field: "league", before: r.league_before, after: r.league_after }]

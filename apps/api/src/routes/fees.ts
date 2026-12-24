@@ -22,6 +22,7 @@ import {
   recordCardPayment,
   recordOrgStripeAccount,
   registrationPayment,
+  requireOrgApproved,
   seasonFees,
   seasonPayments,
   setSeasonFee,
@@ -192,6 +193,7 @@ export function feesRoutes(deps: AppDeps): Hono<AppEnv> {
     const first = await asCaller(deps.sql, c, async (tx) => {
       await requirePermission(tx, orgId, "fees.manage");
       await requireSeasonInOrg(tx, orgId, seasonId);
+      await requireOrgApproved(tx, orgId);
       const orgs = await tx<{ name: string }[]>`
         select o.name from app.organization o where o.id = ${orgId}::uuid`;
       return { connection: await orgStripeConnection(tx, orgId), orgName: orgs[0]?.name ?? "" };

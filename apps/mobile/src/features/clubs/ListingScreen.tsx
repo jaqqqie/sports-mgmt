@@ -9,6 +9,8 @@ import { queryKeys } from "@/api/keys";
 import { ActionError, LoadError } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
+import { useNotApproved } from "@/features/start/useNotApproved";
+import { NOT_APPROVED } from "@/features/start/wording";
 import {
   Button,
   Card,
@@ -122,6 +124,8 @@ function ListingForm({
   const router = useRouter();
   const queryClient = useQueryClient();
   const onFailure = useListingFailure(owner);
+  // Saving a private listing still works while we haven't approved; only "public" is held.
+  const held = useNotApproved(owner.kind, owner.id);
   const [initial] = useState(() => valuesOf(listing));
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<ListingErrors>({});
@@ -162,6 +166,13 @@ function ListingForm({
     onError: (error) => {
       if (isApiError(error, "edit_conflict")) {
         onConflict(error.conflict ?? { changedBy: null, changedAt: new Date().toISOString() });
+      } else if (isApiError(error, "not_approved")) {
+        // A stale screen: read the club or league again, so the choice says why.
+        change({ isPublic: false });
+        void queryClient.invalidateQueries({
+          queryKey: owner.kind === "org" ? queryKeys.org(owner.id) : queryKeys.league(owner.id),
+          exact: true,
+        });
       } else if (isApiError(error, "validation_failed")) {
         setErrors({
           city: error.fields?.city ? LISTING.cityInvalid : undefined,
@@ -215,9 +226,15 @@ function ListingForm({
           caption={words.publicCaption}
           selected={values.isPublic}
           onPress={() => change({ isPublic: true })}
+          disabled={held}
           testID="listing-public"
         />
       </RadioGroup>
+      {held ? (
+        <Text tone="muted" testID="not-approved-reason">
+          {NOT_APPROVED.listing}
+        </Text>
+      ) : null}
       <TextField
         label={LISTING.city}
         value={values.city}
@@ -247,7 +264,12 @@ function ListingForm({
       <Text variant="caption" tone="muted">
         {words.footer}
       </Text>
-      <ActionError error={actionError} testID="listing-save-error" onRetry={submit} />
+      <ActionError
+        error={actionError}
+        testID="listing-save-error"
+        byCode={{ not_approved: NOT_APPROVED.listing }}
+        onRetry={submit}
+      />
       <Button
         label={LISTING.save}
         testID="listing-save"

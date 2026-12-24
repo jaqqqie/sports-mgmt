@@ -81,6 +81,10 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   already_waiting: "This child is already on the waitlist for this season.",
   division_open: "This division has places. Sign up instead.",
   division_has_waitlist: "Clear this division's waitlist before removing it.",
+  not_approved: "This opens after our check.",
+  waiting_limit: "You already have 3 leagues or clubs waiting for our check.",
+  club_limit: "A league can have at most 50 clubs.",
+  already_approved: "This is already approved. Ask us to change the name.",
   payment_provider_failed: "The payment service didn't answer. Try again.",
   internal: "Something went wrong.",
 };

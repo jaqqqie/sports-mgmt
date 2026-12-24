@@ -4,7 +4,7 @@
 - Date: 2026-11-30
 - Feature: specs/002-org-admin-mfa; amended by specs/006-staff-roles and specs/008-league-layer (008a)
 - Extends: [0002](0002-tenancy-and-authorization-model.md). Supersedes only 0002's bullet "Later slices add `scopes` (league, org, team; with an ancestor closure table), `memberships(adult_id, scope_id, role, valid_from, valid_to)` …".
-- Amended by: [0015](0015-roles-and-permissions-as-data.md) (roles and permissions as data). See "Amendments" at the end.
+- Amended by: [0015](0015-roles-and-permissions-as-data.md) (roles and permissions as data); [0033](0033-leagues-and-clubs-started-in-the-app.md) (anyone can start a league or club; takes effect when 051 merges). See "Amendments" at the end.
 
 ## Context
 

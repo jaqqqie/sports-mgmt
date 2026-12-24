@@ -16,6 +16,7 @@
 import type {
   ActivityItem,
   ApiErrorCode,
+  Approval,
   ChildDetail,
   CoachTeamDetail,
   LookupResponse,
@@ -77,6 +78,8 @@ export interface FakeWorld {
   lookups: Record<string, LookupResponse>;
   /** The child `POST /v1/invites/accept` answers for a `valid` token (025; default: the first child, else a fixed id). */
   acceptChildId?: string;
+  /** 051: our check of a club, by org id, over whatever its read says. */
+  approvals?: Record<string, Approval>;
   /** 002: orgs the caller administers, org activity and admin-invite lookups (`fake-api/admin.ts`). */
   admin?: AdminWorld;
   /** 006: role definitions (`GET /v1/roles`; retired ones included). Absent: none. (`fake-api/staff.ts`) */

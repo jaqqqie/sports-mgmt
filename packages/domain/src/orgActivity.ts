@@ -387,6 +387,12 @@ export function orgActivitySentence(
       return `${actor} created ${org}`;
     case "org.renamed":
       return renamed("organization", actor, item.changes);
+    case "org.sent_again":
+      return `${actor} sent ${org} again for our check`;
+    case "org.approved":
+      return `${actor} approved ${org}`;
+    case "org.declined":
+      return `${actor} declined ${org}`;
     case "org.listing_changed":
       return listingChanged(org, actor, item.changes);
     case "org.league_changed": {

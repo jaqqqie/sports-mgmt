@@ -11,6 +11,7 @@ import { isLostRegistrationsNotice } from "@/features/registration/wording";
 import { SeasonsCard } from "@/features/seasons/SeasonsCard";
 import { useRoles } from "@/features/staff/useRoles";
 import { staffRowText } from "@/features/staff/wording";
+import { ApprovalCard } from "@/features/start/ApprovalCard";
 import { Banner, Button, Card, Heading, Placeholder, Row, Screen, Text } from "@/ui";
 import { ActivityCard, OrgActivityList } from "./ActivityCard";
 import { AdminsCard } from "./AdminsCard";
@@ -97,6 +98,13 @@ export function OrgPage({
               {data.league.name}
             </Text>
           ) : null}
+          <ApprovalCard
+            kind="org"
+            id={orgId}
+            name={data.name}
+            approval={data.approval}
+            canManage={can("staff.manage")}
+          />
           {can("staff.manage") &&
           data.admins.length === 1 &&
           data.openInvites.length === 0 &&
