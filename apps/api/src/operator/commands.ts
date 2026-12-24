@@ -111,7 +111,88 @@ async function refusal(
   return `${o.org_name} is in ${o.league_name}, not ${nameOf(from)}.`;
 }
 
+/** 051: exactly one of `--league` and `--org`. */
+function subject(a: Args): { kind: "league" | "org"; id: string } {
+  if ((a.league === undefined) === (a.org === undefined))
+    throw new CommandError("Give --league <id> or --org <id>, one of them.");
+  const kind = a.league === undefined ? "org" : "league";
+  return { kind, id: uuid(a, kind) };
+}
+
+/** 051: `ops.approve` and `ops.decline` say why in SQLSTATE and detail; printed plainly, nothing changed. */
+async function decide(run: () => Promise<unknown>): Promise<void> {
+  try {
+    await run();
+  } catch (e) {
+    const err = e as { code?: unknown; detail?: unknown } | null;
+    if (err?.code === "SM022")
+      throw new CommandError(
+        "A name or the list of clubs changed since it was listed. Run check:list again.",
+      );
+    if (err?.code === "SM009" && err.detail === "reason")
+      throw new CommandError("The reason must be 1 to 300 characters.");
+    if (err?.code === "SM001" && err.detail === "with_league")
+      throw new CommandError("This club waits with its league: decide the league.");
+    if (err?.code === "SM001") throw new CommandError("Nothing is waiting with that id.");
+    throw e;
+  }
+}
+
 export const COMMANDS: Record<string, Command> = {
+  "check:list": {
+    usage: "check:list",
+    options: {},
+    async run(_a, { sql }) {
+      const rows = await sql<
+        {
+          kind: "league" | "org";
+          id: string;
+          name: string;
+          created_by_name: string | null;
+          created_by_email: string | null;
+          sent_at: Date;
+          clubs: string[];
+          code: string | null;
+        }[]
+      >`select * from ops.list_waiting()`;
+      if (rows.length === 0) return ["Nothing is waiting."];
+      // One fact per line, and what people typed in quotes, so a name can't pass for another fact (an email, say).
+      return rows.flatMap((r) => [
+        `${r.kind} ${r.id}`,
+        `  name: ${JSON.stringify(r.name)}`,
+        `  started by: ${JSON.stringify(cell(r.created_by_name))}`,
+        `  sign-in email: ${cell(r.created_by_email)}`,
+        `  sent: ${when(r.sent_at)}`,
+        ...(r.kind === "league"
+          ? [`  clubs: ${r.clubs.map((n) => JSON.stringify(n)).join(", ") || "none"}`]
+          : []),
+        ...(r.code === null ? [] : [`  code: ${r.code}`]),
+      ]);
+    },
+  },
+  "check:approve": {
+    usage: 'check:approve --league <id>|--org <id> --name "<name>" [--code <from check:list>]',
+    options: { league: "string", org: "string", name: "string", code: "string" },
+    async run(a, { sql }) {
+      const { kind, id } = subject(a);
+      const name = text(a, "name");
+      const code = a.code === undefined ? null : text(a, "code");
+      await decide(
+        () => sql`select ops.approve(${kind}::text, ${id}::uuid, ${name}::text, ${code}::text)`,
+      );
+      return [`${kind} ${id} approved`];
+    },
+  },
+  "check:decline": {
+    usage: 'check:decline --league <id>|--org <id> --reason "<reason>"',
+    options: { league: "string", org: "string", reason: "string" },
+    async run(a, { sql }) {
+      const { kind, id } = subject(a);
+      const reason = text(a, "reason");
+      await decide(() => sql`select ops.decline(${kind}::text, ${id}::uuid, ${reason}::text)`);
+      return [`${kind} ${id} declined`];
+    },
+  },
   "league:create": {
     usage: 'league:create --name "<name>"',
     options: { name: "string" },

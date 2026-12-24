@@ -17,6 +17,8 @@ import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { ActionError, LoadError } from "@/features/common/errors";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
+import { useNotApproved } from "@/features/start/useNotApproved";
+import { NOT_APPROVED } from "@/features/start/wording";
 import { Button, Card, Heading, makeStyles, Placeholder, Text } from "@/ui";
 import { FEES_CARD } from "./adminWording";
 import { feesApi } from "./feesApi";
@@ -27,7 +29,10 @@ import { useFeesCache, useOrgForFees, useSeasonFees } from "./useFeesQueries";
 const useStyles = makeStyles((t) => ({ actions: { gap: t.space.sm } }));
 
 /** What the card can say after a connect attempt: a server that took no card payments is not an error to retry. */
-const CONNECT_ERRORS = { card_payments_unavailable: FEES_CARD.serverOff } as const;
+const CONNECT_ERRORS = {
+  card_payments_unavailable: FEES_CARD.serverOff,
+  not_approved: NOT_APPROVED.payments,
+} as const;
 
 /**
  * The Fees card's place on the season page: shown only to a holder of `fees.read` (`OrgDetail.permissions`), and nothing is read for anyone else.
@@ -73,6 +78,7 @@ export function FeesCard({
   useRefreshOnFocus(query.refetch);
   const cache = useFeesCache(orgId, seasonId);
   const data = query.data;
+  const held = useNotApproved("org", orgId);
 
   const headingRef = useRef<ComponentRef<typeof Heading>>(null);
   const connectRef = useRef<ComponentRef<typeof Button>>(null);
@@ -127,6 +133,9 @@ export function FeesCard({
     } catch (error) {
       setConnectError(error);
       if (isApiError(error)) cache.failure(error);
+      // A stale screen: read the club again, so the button says why.
+      if (isApiError(error, "not_approved"))
+        void queryClient.invalidateQueries({ queryKey: queryKeys.org(orgId), exact: true });
     } finally {
       setConnecting(false);
       await queryClient.invalidateQueries({ queryKey: queryKeys.seasonFees(orgId, seasonId) });
@@ -202,6 +211,7 @@ export function FeesCard({
                   label={FEES_CARD.finish}
                   testID="fees-finish-setup"
                   loading={stripeBusy}
+                  disabled={held}
                   onPress={() => void connect()}
                 />
               ) : (
@@ -210,9 +220,15 @@ export function FeesCard({
                   label={FEES_CARD.connect}
                   testID="fees-connect"
                   loading={stripeBusy}
+                  disabled={held}
                   onPress={() => void connect()}
                 />
               )
+            ) : null}
+            {held && can.connect && data.stripe !== "connected" ? (
+              <Text tone="muted" testID="not-approved-reason">
+                {NOT_APPROVED.payments}
+              </Text>
             ) : null}
             {can.seePayments ? (
               <Button

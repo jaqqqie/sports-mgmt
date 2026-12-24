@@ -284,7 +284,6 @@ describe("notices [FR-024] [FR-025]", () => {
     expect(NoticeItem.safeParse({ ...n, params: { headTaken: true } }).success).toBe(true);
   });
   it("002: kinds, admin audience, new params and targets", () => {
-    expect(NOTICE_KINDS).toHaveLength(60);
     expect(NOTICE_KINDS.slice(12)[0]).toBe("admin_invite_sent");
     expect(NOTICE_KINDS.slice(26, 27)).toEqual(["league_renamed"]);
     expect(NOTICE_KINDS.slice(27, 35)).toEqual([

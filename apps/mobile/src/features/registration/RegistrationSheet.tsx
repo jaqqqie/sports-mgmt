@@ -1,14 +1,17 @@
 import type { EditConflict } from "@sm/contracts";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, useRef, useState } from "react";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
+import { queryKeys } from "@/api/keys";
 import { ActionError, LoadError } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
 import { ConflictBanner } from "@/features/seasons/ConflictBanner";
 import { useSeason, useSeasonCache, useSeasonFailure } from "@/features/seasons/useSeasonQueries";
 import { PAGE } from "@/features/seasons/wording";
+import { useNotApproved } from "@/features/start/useNotApproved";
+import { NOT_APPROVED } from "@/features/start/wording";
 import { NoLiabilityWarning } from "@/features/waivers/WaiverRows";
 import { Button, DateField, Heading, Screen, Text } from "@/ui";
 import { registrationApi } from "./registrationApi";
@@ -21,6 +24,7 @@ const ERRORS = {
   no_divisions: SHEET.noDivisions,
   season_ended: SHEET.ended,
   registration_closed: SHEET.closed,
+  not_approved: NOT_APPROVED.signUps,
 } as const;
 
 /**
@@ -42,6 +46,8 @@ export function RegistrationSheet({
   const season = useSeason(orgId, seasonId);
   const cache = useSeasonCache(orgId);
   const onFailure = useSeasonFailure(orgId, seasonId);
+  const queryClient = useQueryClient();
+  const held = useNotApproved("org", orgId) && mode === "open";
   const titleRef = useRef<ComponentRef<typeof Text>>(null);
   const s = season.data;
   const registration = s?.registration ?? null;
@@ -83,6 +89,9 @@ export function RegistrationSheet({
       } else if (isApiError(error, "validation_failed") && error.fields?.closeDate) {
         setDateError(SHEET.badDate(s?.endDate ?? ""));
       } else if (isApiError(error) && error.code in ERRORS) {
+        // A stale screen: read the club again, so the button says why.
+        if (error.code === "not_approved")
+          void queryClient.invalidateQueries({ queryKey: queryKeys.org(orgId), exact: true });
         void season.refetch();
       } else onFailure(error);
     },
@@ -135,8 +144,14 @@ export function RegistrationSheet({
             label={mode === "open" ? SHEET.open : SHEET.save}
             testID="registration-sheet-submit"
             loading={save.isPending}
+            disabled={held}
             onPress={() => save.mutate()}
           />
+          {held ? (
+            <Text tone="muted" testID="not-approved-reason">
+              {NOT_APPROVED.signUps}
+            </Text>
+          ) : null}
           <Button
             variant="secondary"
             label={SHEET.cancel}

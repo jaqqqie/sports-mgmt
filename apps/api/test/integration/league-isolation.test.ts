@@ -151,7 +151,7 @@ describe("[FR-015, SC-002] a league-only admin reads only their league's name, m
       lw.fredericksburg.orgName,
       lw.kerrville.orgName,
     ]);
-    for (const m of page.members) expect(Object.keys(m).sort()).toEqual(["id", "name"]);
+    for (const m of page.members) expect(Object.keys(m).sort()).toEqual(["admin", "id", "name"]);
   });
 
   it("everything Carla can read names no other league, no standalone org, and nothing inside a member org", async () => {
@@ -259,7 +259,9 @@ describe("[FR-015, SC-002] a league-only admin reads only their league's name, m
       { id: lw.ct.id, name: lw.ct.name, memberOrgCount: 1, roleLabels: ["League admin"] },
     ]);
     const page = await detail(luis, lw.ct.id);
-    expect(page.members).toEqual([{ id: lw.roundRock.orgId, name: lw.roundRock.orgName }]);
+    expect(page.members).toEqual([
+      { id: lw.roundRock.orgId, name: lw.roundRock.orgName, admin: null },
+    ]);
     const raw = JSON.stringify(page) + JSON.stringify(await activityRes(luis, lw.ct.id));
     for (const text of [
       lw.hc.id,
@@ -363,8 +365,9 @@ describe("[FR-016, US2] a league admin who is also an org admin: nothing crosses
     expect(page.members.find((m) => m.id === lw.chargers.orgId)).toEqual({
       id: lw.chargers.orgId,
       name: lw.chargers.orgName,
+      admin: null,
     });
-    for (const m of page.members) expect(Object.keys(m).sort()).toEqual(["id", "name"]);
+    for (const m of page.members) expect(Object.keys(m).sort()).toEqual(["admin", "id", "name"]);
     // she reads the league admins now, and they are by name only
     expect(page.admins.map((a) => `${a.firstName} ${a.lastName}`).sort()).toEqual(
       [fullName(carla), fullName(dana)].sort(),

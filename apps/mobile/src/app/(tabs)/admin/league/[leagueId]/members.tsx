@@ -6,7 +6,8 @@ import { useLeague } from "@/features/admin/useLeagueQueries";
 import { LEAGUE } from "@/features/admin/wording";
 import { LoadError } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
-import { Heading, makeStyles, Placeholder, Row, Screen, Text } from "@/ui";
+import { ClubMemberRow } from "@/features/start/ClubMemberRow";
+import { Heading, makeStyles, Placeholder, Screen, Text } from "@/ui";
 
 const useStyles = makeStyles((t) => ({ list: { gap: t.space.sm } }));
 
@@ -38,7 +39,12 @@ export default function LeagueMembers() {
           {data.members.length === 0 ? <Text tone="muted">{LEAGUE.membersEmpty}</Text> : null}
           <View style={styles.list}>
             {data.members.map((m) => (
-              <Row key={m.id} testID="league-member-row" title={m.name} />
+              <ClubMemberRow
+                key={m.id}
+                leagueId={leagueId}
+                member={m}
+                canInvite={data.permissions.includes("league_clubs.manage")}
+              />
             ))}
           </View>
           <Text tone="muted">{LEAGUE.membersExplain}</Text>

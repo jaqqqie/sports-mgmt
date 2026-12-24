@@ -7,7 +7,7 @@
  *
  * Commands: league:create, league:rename, org:create, org:rename, org:join-league,
  * org:leave-league, org:move-league, orgs:list, org:show, admin:invite,
- * admin:revoke-invite, league:invite-admin, league:show, league:revoke-invite, adult:find, admin:remove, admin:restore. Run with no command for usage.
+ * admin:revoke-invite, league:invite-admin, league:show, league:revoke-invite, adult:find, admin:remove, admin:restore, check:list, check:approve, check:decline. Run with no command for usage.
  * admin:remove and admin:restore need --identity-checked (FR-004).
  * Output is plain, one fact per line. Exit code 0 on success, 1 on a refusal or failure.
  */
@@ -32,6 +32,13 @@ function usage(): string[] {
     ...Object.values(COMMANDS).map((c) => `  ${c.usage}`),
   ];
 }
+
+/** People choose names: what a terminal would act on or hide (escapes, direction overrides) is printed as its code instead. */
+const visible = (line: string): string =>
+  line.replace(
+    /[\p{Cc}\p{Cf}\u2028\u2029]/gu,
+    (c) => `\\u{${(c.codePointAt(0) ?? 0).toString(16)}}`,
+  );
 
 function describe(e: unknown): string {
   if (e instanceof CommandError || e instanceof OperatorConfigError) return e.message;
@@ -85,7 +92,7 @@ async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<number> {
       config,
       now: () => new Date(),
     });
-    for (const l of lines) console.log(l);
+    for (const l of lines) console.log(visible(l));
     return 0;
   } catch (e) {
     console.error(describe(e));

@@ -304,6 +304,8 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                           and p.proname !~ '^(season_questions_for_org|set_season_questions|registration_details_for_org|open_private_details|hide_address|show_address)$'   -- 047: refused for every other persona in 117-119
                           and p.proname !~ '^(add_waiver_file|season_waivers_for_org|set_season_waiver|remove_season_waiver|waiver_file_for_org|waiver_signatures_for_org|season_waiver_signatures|open_signed_waiver)$'   -- 049: refused for every other persona in 125
                           and p.proname !~ '^(set_season_waitlist|season_waitlist_setting|season_places|season_waitlist_rows|offer_places|take_back_offer|remove_from_waitlist|waitlist_entry_for_org)$'   -- 050: refused for every other persona in 128 and 129
+                          and p.proname !~ '^(had_admin|league_check_code|close_league_invites|end_league_invites)$'   -- 051: internal helpers, granted to no role
+                          and p.proname !~ '^(invite_club_admin|require_org_approved)$'   -- 051: refused without the league's or the club's permission in 132
                           and p.proname not in (select substring(sql from 'app\.([a-z_]+)\(') from tests.g72_cmds())$$), '<none>',
   '[SC-003] every app function that takes an org (except notice and audit helpers) is in the refused list above: "cover every existing org-data write"');
 select is(tests.q($$select count(*) from pg_proc where pronamespace = 'app'::regnamespace and proname = 'remove_person_from_staff'$$), '1', '[FR-013, data-model §3.2] the new command exists');

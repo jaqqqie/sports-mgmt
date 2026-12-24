@@ -75,7 +75,7 @@ tags: [league]
     centerElement: true
     element:
       id: league-members-see-all
-- assertVisible: ".*Organizations join or leave through the Sports app team\\..*"
+- assertVisible: ".*contact the Sports app team\\..*"
 - scrollUntilVisible:
     centerElement: true
     element: "League admins"
@@ -112,7 +112,7 @@ tags: [league]
 - assertVisible: ".*Kerrville Youth Football.*"
 - assertNotVisible: ".*Round Rock.*"
 - assertNotVisible: ".*Wimberley.*"
-- assertVisible: ".*To add or remove a member, contact the Sports app team\\..*"
+- assertVisible: ".*contact the Sports app team\\..*"
 # Back (the bar reads the league's name when it fits, else "Back"): the page again, its See all row in view
 - tapOn: "Back"
 # the league page keeps its scroll: See all is where it was

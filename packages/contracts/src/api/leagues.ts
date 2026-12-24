@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { OrgActivityActor } from "./admin.js";
+import { Approval } from "./approval.js";
 import { CursorQuery, IsoDateTime, Uuid } from "./common.js";
 import { MfaMethod } from "./mfa-history.js";
 import { PermissionKey } from "./staff.js";
@@ -20,7 +21,18 @@ export type LeagueSummary = z.infer<typeof LeagueSummary>;
 export const LeaguesResponse = z.object({ leagues: z.array(LeagueSummary) });
 export type LeaguesResponse = z.infer<typeof LeaguesResponse>;
 
-export const LeagueMember = z.object({ id: Uuid, name: z.string() });
+export const LeagueMember = z.object({
+  id: Uuid,
+  name: z.string(),
+  /**
+   * 051: whether a club made in the app has an admin yet. Null once it has had one, and for a club we made. The API
+   * always sends it.
+   */
+  admin: z
+    .object({ state: z.enum(["none", "invited"]), inviteeName: z.string().nullable() })
+    .nullable()
+    .optional(),
+});
 export type LeagueMember = z.infer<typeof LeagueMember>;
 
 export const LeagueAdminRow = z.object({
@@ -55,6 +67,9 @@ export const LEAGUE_AUDIT_ACTIONS = [
   "admin.mfa_reset",
   "admin.mfa_locked_out",
   "league.listing_changed",
+  "league.sent_again",
+  "league.approved",
+  "league.declined",
 ] as const;
 export const LeagueAuditAction = z.enum(LEAGUE_AUDIT_ACTIONS);
 export type LeagueAuditAction = z.infer<typeof LeagueAuditAction>;
@@ -98,6 +113,8 @@ export const LeagueDetail = z.object({
   activity: z.array(LeagueActivityItem),
   /** Usable now, league area only, in PERMISSION_KEYS order. Cards show by these. */
   permissions: z.array(PermissionKey),
+  /** 051: our check of the league. The API always sends it. */
+  approval: Approval.optional(),
 });
 export type LeagueDetail = z.infer<typeof LeagueDetail>;
 

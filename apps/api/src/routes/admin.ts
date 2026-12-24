@@ -2,9 +2,13 @@ import {
   AdminInviteCreateRequest,
   AdminInviteIdParams,
   buildAdminInviteUrl,
+  ClubInviteRequest,
+  LeagueClubParams,
   MembershipParams,
+  NameRequest,
   OrgActivityQuery,
   OrgIdParams,
+  StartRequest,
 } from "@sm/contracts";
 import { withArticle } from "@sm/domain";
 import { Hono } from "hono";
@@ -17,18 +21,20 @@ import {
   leaveOrg,
   listOrgActivity,
   listOrgs,
+  myFirstName,
   removeAdmin,
   requireAdminMembershipInOrg,
   requireMembershipInOrg,
   reshareAdminInvite,
   revokeAdminInvite,
 } from "../db/queries/admin.js";
+import { inviteClubAdmin, renameWaiting, sendAgain, startClub } from "../db/queries/approval.js";
 import { requireAdminArea, requirePermission } from "../db/queries/authz.js";
 import { decodeCursor } from "../db/queries/cursor.js";
 import { hashToken, newInviteToken } from "../db/queries/invites.js";
 import type { AppDeps } from "../deps.js";
 import { ApiProblem, parseJson, parseWith } from "../middleware/errors.js";
-import { INVITE_CREATE_RULES, rateLimit } from "../middleware/rate-limit.js";
+import { CLUB_INVITE_RULES, INVITE_CREATE_RULES, rateLimit } from "../middleware/rate-limit.js";
 
 /**
  * contracts/api.md "The gate". Order of refusals: the permission not held in the org -> 404, then the action's own
@@ -39,6 +45,7 @@ import { INVITE_CREATE_RULES, rateLimit } from "../middleware/rate-limit.js";
 export function adminRoutes(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const { config } = deps;
+  const clubInviteLimit = rateLimit(deps.limiter, "club-invite-create", CLUB_INVITE_RULES);
   const createLimit = rateLimit(deps.limiter, "admin-invite-create", INVITE_CREATE_RULES);
 
   function share(
@@ -62,6 +69,49 @@ export function adminRoutes(deps: AppDeps): Hono<AppEnv> {
   app.get("/admin/orgs", async (c) => {
     const orgs = await asCaller(deps.sql, c, listOrgs);
     return c.json({ orgs });
+  });
+
+  app.post("/admin/orgs", async (c) => {
+    const { id, name } = await parseJson(c, StartRequest);
+    const replayed = await asCaller(deps.sql, c, (tx) => startClub(tx, id, name));
+    return c.json({ id }, replayed ? 200 : 201);
+  });
+
+  app.patch("/admin/orgs/:orgId", async (c) => {
+    const { orgId } = parseWith(OrgIdParams, c.req.param());
+    const { name } = await parseJson(c, NameRequest);
+    await asCaller(deps.sql, c, (tx) => renameWaiting(tx, "org", orgId, name));
+    return c.body(null, 204);
+  });
+
+  app.post("/admin/orgs/:orgId/send-again", async (c) => {
+    const { orgId } = parseWith(OrgIdParams, c.req.param());
+    const { name } = await parseJson(c, NameRequest);
+    await asCaller(deps.sql, c, (tx) => sendAgain(tx, "org", orgId, name));
+    return c.body(null, 204);
+  });
+
+  // The league's admin holds no role in this club, so the invite has its own command (051).
+  app.post("/admin/leagues/:leagueId/clubs/:orgId/invite", clubInviteLimit, async (c) => {
+    const { leagueId, orgId } = parseWith(LeagueClubParams, c.req.param());
+    const body = await parseJson(c, ClubInviteRequest);
+    const token = newInviteToken();
+    const created = await asCaller(deps.sql, c, async (tx) => ({
+      ...(await inviteClubAdmin(tx, { ...body, leagueId, orgId, tokenHash: hashToken(token) })),
+      inviterFirstName: await myFirstName(tx),
+    }));
+    // A replay wrote nothing and made no link, as on `/admin/orgs/:orgId/invites`.
+    if (created.replayed) {
+      return c.json(
+        { invite: created.invite, inviteUrl: null, shareMessage: null, replayed: true },
+        200,
+      );
+    }
+    const role = { label: created.roleLabel, isAdmin: true };
+    return c.json(
+      { invite: created.invite, ...share(created.inviterFirstName, token, role), replayed: false },
+      201,
+    );
   });
 
   app.get("/admin/orgs/:orgId", async (c) => {

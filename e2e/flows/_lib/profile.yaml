@@ -28,3 +28,11 @@ appId: com.example.sportsmgmt.e2e
     id: profile-age-adult
 - tapOn:
     id: profile-submit
+# 051: a new person who came by no link is asked once what brings them here. Every flow here is a parent or an invited person.
+- runFlow:
+    when:
+      visible:
+        id: start-intent-parent
+    commands:
+      - tapOn:
+          id: start-intent-parent

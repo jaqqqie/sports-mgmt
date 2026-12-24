@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Approval } from "./approval.js";
 import { AdminInviteRow, CursorQuery, IsoDate, IsoDateTime, Name, Uuid } from "./common.js";
 import { InviteContact, TokenRequest } from "./invites.js";
 import { MfaMethod } from "./mfa-history.js";
@@ -194,6 +195,10 @@ export const ORG_AUDIT_ACTIONS = [
   "registration.waitlist_offer_taken_back",
   "registration.waitlist_removed",
   "season.waitlist_changed",
+  // 051
+  "org.sent_again",
+  "org.approved",
+  "org.declined",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;
@@ -337,6 +342,8 @@ export const OrgDetail = z.object({
   permissions: z.array(PermissionKey),
   /** Null without staff.read + season_setup.read. */
   staff: StaffSummary.nullable(),
+  /** 051: our check of the club. The API always sends it. */
+  approval: Approval.optional(),
 });
 export type OrgDetail = z.infer<typeof OrgDetail>;
 

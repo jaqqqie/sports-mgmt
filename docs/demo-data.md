@@ -66,6 +66,16 @@ signed up and one place offered, so it is full. Admin sees the line under Sign-u
 | Dawn Walker | dawn.walker@example.com | Jonah | Waiting |
 | Elena Flores | elena.flores@example.com | Camila | Waiting |
 
+**Start a league or club (051):** sign in with any new email to start from nothing. Two are already there:
+
+| Name | Email | What they see |
+|---|---|---|
+| Tess Harlan | tess.harlan@example.com | Guadalupe Valley Flag League, waiting for our check. Runs Seguin Scouts; Luling Lightning has no admin yet |
+| Omar Haddad | omar.haddad@example.com | Bandera FC, declined with a reason: correct the name and send it again |
+
+Our side, with `OPERATOR_DATABASE_URL` set: `pnpm --filter @sm/api operator check:list`, then
+`check:approve --league <id> --name "<name>" --code <code>` (the code is in the list; `--org <id>` needs none), or `check:decline --org <id> --reason "<why>"`.
+
 Admin Payments page: 5 paid, 2 unpaid, 1 refunded.
 
 To try an invite yourself, invite one of these emails (or a new one) from the app, then sign in as that address to accept. Accepting gives access at once; there is no confirm step, and an invite can only be for an email address (025).

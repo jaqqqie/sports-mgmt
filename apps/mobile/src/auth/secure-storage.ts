@@ -46,6 +46,8 @@ export const ADULT_KEYS = {
   staffPushPromptVersion: "staffPushPromptVersion",
   /** 017 (US2): JSON list of the ids of the last 500 events this adult added to this phone's calendar, so a second add skips them. Ids only. */
   calendarAdded: "calendarAdded",
+  /** 051: "ask" / "create": a new person's one question, not yet answered or not yet used (`onboarding/startIntent.ts`). */
+  startIntent: "startIntent",
 } as const;
 export type AdultKey = (typeof ADULT_KEYS)[keyof typeof ADULT_KEYS];
 

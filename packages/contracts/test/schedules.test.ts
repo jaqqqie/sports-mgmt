@@ -450,7 +450,7 @@ describe("consent wording versions [FR-016, R13, P62]", () => {
 
 describe("notices [FR-013, FR-014, FR-015, R16, R17]", () => {
   it("the eight kinds are appended, guardian kinds then staff kinds", () => {
-    expect(NOTICE_KINDS.slice(-17, -9)).toEqual([
+    expect(NOTICE_KINDS.slice(-19, -11)).toEqual([
       "schedule_event_added",
       "schedule_event_changed",
       "schedule_event_cancelled",

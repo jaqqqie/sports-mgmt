@@ -150,7 +150,7 @@ describe("[FR-015] member, admin and invite rows carry names and dates only", ()
 });
 
 describe("[FR-012, data-model §4] LEAGUE_AUDIT_ACTIONS and LeagueActivityItem", () => {
-  it("lists exactly the twelve actions of contracts/api.md, in that order", () => {
+  it("lists the actions of contracts/api.md, then 051's three, in that order", () => {
     expect(LEAGUE_AUDIT_ACTIONS).toEqual([
       "league.created",
       "league.renamed",
@@ -164,6 +164,9 @@ describe("[FR-012, data-model §4] LEAGUE_AUDIT_ACTIONS and LeagueActivityItem",
       "admin.mfa_reset",
       "admin.mfa_locked_out",
       "league.listing_changed",
+      "league.sent_again",
+      "league.approved",
+      "league.declined",
     ]);
     expect(LeagueAuditAction.safeParse("league_invite.closed_already_admin").success).toBe(false);
     expect(LeagueAuditAction.safeParse("season.created").success).toBe(false);

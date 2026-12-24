@@ -68,6 +68,12 @@ export function leagueActivitySentence(
       return `${actor} created the league`;
     case "league.renamed":
       return renamed("league", actor, item.changes);
+    case "league.sent_again":
+      return `${actor} sent the league again for our check`;
+    case "league.approved":
+      return `${actor} approved the league`;
+    case "league.declined":
+      return `${actor} declined the league`;
     case "league.listing_changed":
       return listingChanged("the league", actor, item.changes);
     case "org.created":

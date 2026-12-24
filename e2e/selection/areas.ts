@@ -436,11 +436,15 @@ export const RULES: Rule[] = [
     "league admin and standalone organisations",
     `${ADMIN}/league/**`,
     `${M}/features/admin/{LeaguePage,useLeagueQueries}.*`,
+    `${M}/features/start/**`,
     `${API}/routes/leagues.ts`,
     `${Q}/leagues.ts`,
     "packages/contracts/src/api/leagues.ts",
     "packages/domain/src/leagueActivity.ts",
+    "packages/contracts/src/api/approval.ts",
+    `${Q}/approval.ts`,
     `${MIG}/*_{56,57,58,59,60}_*.sql`,
+    `${MIG}/*_{98,99,100}_*.sql`, // 051: starting a league or club, and our check of it
   ),
 
   // invites accepted at once (025)

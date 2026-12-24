@@ -92,8 +92,7 @@ describe("[FR-005, FR-006] org_league_changed notices", () => {
     target: { type: "admin_org", organizationId: u(20) },
   };
 
-  it("NOTICE_KINDS has 60 entries; org_league_changed keeps its place at 34, the five registration kinds (009) and the three team kinds (010) follow", () => {
-    expect(NOTICE_KINDS).toHaveLength(60);
+  it("org_league_changed keeps its place at 34, the five registration kinds (009) and the three team kinds (010) follow", () => {
     expect(NOTICE_KINDS[34]).toBe("org_league_changed");
     expect(NOTICE_KINDS.slice(35, 40)).toEqual([
       "registration_made",

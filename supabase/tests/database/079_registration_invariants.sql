@@ -206,8 +206,8 @@ select is(tests.matrix_check(p, t, o, '42501'), '42501', format('[data-model §2
  order by p, t, o;
 select is(tests.qrows($$select tgname from pg_trigger where tgrelid in ('app.season_registration'::regclass, 'app.registration_window'::regclass) and not tgisinternal$$),
   tests.srt('registration_window_bump_version', 'season_registration_bump_version', 'season_registration_enforce_transition',
-            'registration_window_require_audit', 'season_registration_require_audit', 'season_registration_sync_team_spot'),
-  '[data-model §2.5, 010 §2.6] the six triggers (010 adds season_registration_sync_team_spot), and no others');
+            'registration_window_require_audit', 'season_registration_require_audit', 'season_registration_sync_team_spot', 'registration_window_enforce_approved'),
+  '[data-model §2.5, 010 §2.6, 051] the seven triggers (051 adds registration_window_enforce_approved), and no others');
 select is(tests.q($$select tgdeferrable::text || '/' || tginitdeferred::text from pg_trigger where tgname = 'season_registration_require_audit'$$), 'true/true',
   '[Principle IV, data-model §2.5] the audit-required trigger is deferrable, initially deferred');
 select is(tests.q($$select count(*) from pg_trigger where tgname in ('registration_window_require_audit', 'season_registration_require_audit') and tgdeferrable and tginitdeferred$$), '2',

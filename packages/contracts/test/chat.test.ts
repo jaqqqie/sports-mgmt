@@ -350,7 +350,7 @@ describe("PushData is a union of two strict shapes [FR-024, contracts 'Changed s
 
 describe("the four chat notice kinds and the chat_report target", () => {
   it("are appended in order after the schedule kinds", () => {
-    expect(NOTICE_KINDS.slice(-9, -5)).toEqual([
+    expect(NOTICE_KINDS.slice(-11, -7)).toEqual([
       "admin_chat_post_reported",
       "chat_report_closed",
       "staff_chat_report_closed",

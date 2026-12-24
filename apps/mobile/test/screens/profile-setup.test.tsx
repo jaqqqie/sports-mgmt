@@ -34,7 +34,7 @@ describe("[FR-031] Profile setup: focus and Back", () => {
 });
 
 describe("[US1-1] [FR-006] creating the profile", () => {
-  it("sends the names, the phone as E.164 and the 18+ attestation, then offers biometric unlock", async () => {
+  it("sends the names, the phone as E.164 and the 18+ attestation, then asks the one question", async () => {
     const api = fresh();
     const r = await renderApp(<Profile />, { api });
     await fillAll(r, typed);
@@ -47,7 +47,7 @@ describe("[US1-1] [FR-006] creating the profile", () => {
       isAdult: true,
       ageAttestationVersion: "age18.v1",
     });
-    expect(r.router.lastHref()).toMatch(/biometric-offer/);
+    expect(r.router.lastHref()).toMatch(/\(onboarding\)\/intent/);
   });
 
   it("the age confirmation starts unselected and is required: submit without it sends nothing", async () => {
