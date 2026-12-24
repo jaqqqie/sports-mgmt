@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import type { Persona } from "./harness.ts";
 import { assert, type Ctx, type Plan } from "./plans.ts";
 import { addDays } from "./plans-004.ts";
-import { count, dobForAge, openAsIda, registerAs, season } from "./plans-009.ts";
+import { count, dobForAge, openAsIda, registerAs, saveDetails, season } from "./plans-009.ts";
 
 export const FEE_CENTS = 15000;
 const PRIYA = { first: "Priya", last: "Ortega" };
@@ -113,6 +113,9 @@ async function ortegas(
   await c.h.addGuardian(priya, sofia, sam, "father");
   c.env.LEO_ID = leo;
   c.env.SOFIA_ID = sofia;
+  // 047: the sign-up's Details step has nothing left to ask.
+  await saveDetails(priya, leo);
+  await saveDetails(priya, sofia);
   return { leo, sofia };
 }
 

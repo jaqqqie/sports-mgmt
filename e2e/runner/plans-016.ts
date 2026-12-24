@@ -8,7 +8,7 @@
 import type { Plan } from "./plans.ts";
 import { assert } from "./plans.ts";
 import { addDays } from "./plans-004.ts";
-import { chargers, dobForAge, openAsIda, registerAs, season } from "./plans-009.ts";
+import { chargers, dobForAge, openAsIda, registerAs, saveDetails, season } from "./plans-009.ts";
 
 const PRIYA = { first: "Priya", last: "Ortega" };
 
@@ -30,6 +30,7 @@ export const PLANS_016: Record<string, Plan> = {
       ).id;
       assert(sofia !== leo, "two children");
       c.env.LEO_ID = leo;
+      await saveDetails(priya, leo); // 047: the Details step has nothing left to ask
       const fall = await openAsIda(c, "Fall 2027", addDays(today, 30));
       await registerAs(priya, fall.code, leo, "3", c.s.divisions["Fall 2027:3rd–4th"] as string);
       await openAsIda(c, "Spring 2028", addDays(today, 40));

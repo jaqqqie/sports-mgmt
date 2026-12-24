@@ -57,6 +57,7 @@ tags: [seasons]
     timeout: 15000
 - scrollUntilVisible:
     centerElement: true
+    timeout: 60000 # the season page grew (047, 049, 050): the buttons are further down
     element:
       id: season-archive
 - assertNotVisible:
@@ -81,6 +82,7 @@ tags: [seasons]
     timeout: 15000
 - scrollUntilVisible:
     centerElement: true
+    timeout: 60000 # the season page grew (047, 049, 050): the buttons are further down
     element:
       id: season-archive
 - tapOn:
@@ -122,6 +124,12 @@ tags: [seasons]
     centerElement: true
     element:
       id: org-seasons-archived-row
+# The row can still sit under the header bar, where the tap lands on the bar (two-orgs, 2026-12-24): pull the page down a little.
+- swipe:
+    start: 50%,40%
+    end: 50%,60%
+    duration: 600
+- waitForAnimationToEnd
 - tapOn:
     id: org-seasons-archived-row
 - extendedWaitUntil:
@@ -138,6 +146,7 @@ tags: [seasons]
 # Restore sits at the end of the page, below the Registration and Schedule cards (first run, 2026-12-06)
 - scrollUntilVisible:
     centerElement: true
+    timeout: 60000 # the season page grew (047, 049, 050): the buttons are further down
     element:
       id: season-restore
 - assertNotVisible:
@@ -155,6 +164,7 @@ tags: [seasons]
     timeout: 15000
 - scrollUntilVisible:
     centerElement: true
+    timeout: 60000 # the season page grew (047, 049, 050): the buttons are further down
     element:
       id: season-edit
 - tapOn: "Back"
@@ -198,6 +208,7 @@ tags: [seasons]
     timeout: 15000
 - scrollUntilVisible:
     centerElement: true
+    timeout: 60000 # the season page grew (047, 049, 050): the buttons are further down
     element:
       id: season-delete
 - tapOn:
