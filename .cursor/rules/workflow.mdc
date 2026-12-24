@@ -1,0 +1,20 @@
+---
+alwaysApply: true
+---
+
+# How work is done in this repo
+
+`CLAUDE.md` applies to you. The short version:
+
+- **Pick a lane before changing anything.**
+  - Trivial (a typo, one doc line): just do it.
+  - Anything else: follow `.cursor/skills/quick/SKILL.md` (`/quick`): a one-page brief, then stop for a yes.
+  - The risky areas of `docs/rules.md` (sign-in, who sees whose data, children's data, money, messages and consent, audit, outside services, migrations changing data): follow `.cursor/skills/feature/SKILL.md` (`/feature`): write the brief and stop. Only the owner (jaqqqie) approves it.
+- **No code before the brief is approved.** Approval is a yes in the chat, not silence.
+- **Reuse before you add.** Screens are built from `apps/mobile/src/ui` and the tokens in `packages/theme`. Look there first. A new component, token, colour, font or image is allowed only when the approved brief names it.
+- **Don't change shared components for one screen** unless the brief says so; list their other users when you do.
+- **Mockups show the look, not the features.** Don't add a control that does nothing. List anything not connected in the brief.
+- **Check:** `scripts/verify --quick` must pass before you finish. Say what you did not run.
+- **Never merge**, push to `main`, or change staging, secrets, `docs/rules.md`, `docs/adr/` or `CLAUDE.md`. Open a pull request and stop.
+- If a command is blocked by the guard, ask; don't find another way.
+- Plain words, one recommendation. Ask, don't guess.

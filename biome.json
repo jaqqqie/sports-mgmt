@@ -15,6 +15,7 @@
       "!specs",
       "!docs",
       "!.claude",
+      "!.cursor",
       "!.leanflow"
     ]
   },
