@@ -268,6 +268,8 @@ export type CheckboxRowProps = {
   onChange: (next: boolean) => void;
   disabled?: boolean;
   testID?: string;
+  /** Replaces the visible label when the sentence contains its own links. The accessible name stays `label`. */
+  labelContent?: ReactNode;
 };
 
 /**
@@ -282,28 +284,22 @@ export function CheckboxRow({
   onChange,
   disabled = false,
   testID,
+  labelContent,
 }: CheckboxRowProps): ReactNode {
   const styles = useStyles();
-  return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityLabel={label}
-      accessibilityHint={description}
-      accessibilityState={{ checked, disabled }}
-      disabled={disabled}
-      onPress={() => onChange(!checked)}
-      testID={testID}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
-    >
-      <View style={[styles.box, checked && styles.boxOn]}>
-        {checked ? (
-          <Text variant="caption" tone="onAccent" importantForAccessibility="no">
-            {"✓"}
-          </Text>
-        ) : null}
-      </View>
-      <View style={styles.text}>
-        {stacked && description ? (
+  const box = (
+    <View style={[styles.box, checked && styles.boxOn]}>
+      {checked ? (
+        <Text variant="caption" tone="onAccent" importantForAccessibility="no">
+          {"✓"}
+        </Text>
+      ) : null}
+    </View>
+  );
+  const copy = (
+    <View style={styles.text}>
+      {labelContent ??
+        (stacked && description ? (
           <StackedText title={label} subtitle={description} />
         ) : (
           <>
@@ -316,8 +312,44 @@ export function CheckboxRow({
               </Text>
             ) : null}
           </>
-        )}
+        ))}
+    </View>
+  );
+  if (labelContent) {
+    return (
+      <View style={styles.row}>
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityLabel={label}
+          accessibilityState={{ checked, disabled }}
+          disabled={disabled}
+          onPress={() => onChange(!checked)}
+          testID={testID}
+          style={({ pressed }) => [
+            styles.row,
+            pressed && styles.pressed,
+            disabled && styles.disabled,
+          ]}
+        >
+          {box}
+        </Pressable>
+        {copy}
       </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityHint={description}
+      accessibilityState={{ checked, disabled }}
+      disabled={disabled}
+      onPress={() => onChange(!checked)}
+      testID={testID}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
+    >
+      {box}
+      {copy}
     </Pressable>
   );
 }

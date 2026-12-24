@@ -14,7 +14,12 @@ describe("onboarding look", () => {
   it("gives Anton headings a line box tall enough for the face", () => {
     // Anton-Regular: usWinAscent 2876, usWinDescent 674, unitsPerEm 2048.
     const antonLine = 3550 / 2048;
-    for (const role of [onboarding.type.org, onboarding.type.title]) {
+    for (const role of [
+      onboarding.type.org,
+      onboarding.type.title,
+      onboarding.type.verify,
+      onboarding.type.sheetTitle,
+    ]) {
       expect(role.lineHeight).toBeGreaterThanOrEqual(Math.ceil(role.fontSize * antonLine));
     }
   });

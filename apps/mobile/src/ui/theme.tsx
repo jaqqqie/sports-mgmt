@@ -1,4 +1,4 @@
-import { light, type Theme, withSystemFont } from "@sm/theme";
+import { light, onboardingTheme, type Theme, withSystemFont } from "@sm/theme";
 import { createContext, type ReactNode, useContext } from "react";
 import { useWindowDimensions } from "react-native";
 
@@ -7,6 +7,11 @@ const ThemeContext = createContext<Theme | null>(null);
 /** Provides the theme to the tree: one look, light only (dark mode is a later feature; the build sets `userInterfaceStyle: "light"`). */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   return <ThemeContext.Provider value={light}>{children}</ThemeContext.Provider>;
+}
+
+/** Sign-in, create account and verify: the shared controls read this theme instead of direction G. */
+export function OnboardingThemeProvider({ children }: { children: ReactNode }) {
+  return <ThemeContext.Provider value={onboardingTheme}>{children}</ThemeContext.Provider>;
 }
 
 /**

@@ -8,7 +8,7 @@ export default function AuthLayout() {
     <Stack screenOptions={{ ...options, headerShown: false }}>
       <Stack.Screen name="sign-in" />
       <Stack.Screen name="create-account" />
-      <Stack.Screen name="code" options={{ headerShown: true, title: "" }} />
+      <Stack.Screen name="code" />
       <Stack.Screen name="under-18" options={{ gestureEnabled: false }} />
     </Stack>
   );
