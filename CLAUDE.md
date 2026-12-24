@@ -4,7 +4,7 @@ Youth sports management platform: leagues, organizations, teams, players, regist
 
 ## Stack
 
-ADRs in `docs/adr/`. Each folder below has its own `CLAUDE.md` with the rules for working in it.
+Each folder below has its own `CLAUDE.md`.
 
 - **Mobile (the only client):** Expo SDK 58 + Expo Router, React Native 0.88, TypeScript ~6.0 — `apps/mobile`. Development/Release builds, not Expo Go.
 - **API:** Node 22 + Hono 4 — `apps/api`. Verifies Supabase JWTs and runs each request in Postgres as `authenticated` with the caller's claims, so RLS applies. The app never calls PostgREST; all reads and writes go through the API.
@@ -22,27 +22,28 @@ Commands, from the repo root:
 
 ## How work flows here
 
-This project uses the leanflow plugin (`github.com/jaqqqie/leanflow`).
+**Every change goes through the leanflow plugin** (`github.com/jaqqqie/leanflow`, enabled in `.claude/settings.json`), whoever asks. If `/leanflow:quick` is missing, stop and ask for the plugin to be installed. Pick the lane first:
 
-- **Trivial changes:** done directly, no paperwork.
-- **Most changes:** `/leanflow:quick <description>` — a one-page brief the owner approves (`specs/NNN-name/brief.md`), built by one agent with its tests, the quick check, one review.
-- **Risky changes** (the areas listed in `docs/rules.md`): `/leanflow:feature <description>` — adds a plan, tests written first by a separate agent, a security review and the full check.
-- **Rules that must never break:** `docs/rules.md` (the constitution). Lasting decisions: `docs/adr/`. Must-dos before real users: `docs/release-blockers.md`. What's next: `docs/roadmap.md`.
-- **Things that went wrong:** one line in `docs/lessons.md`. `/leanflow:retro` turns repeats into checks or rules, within `.leanflow/budgets`.
-- One brief per session: start a new session for each new brief. Folders in `specs/` without a `brief.md` are history from the old pipeline; don't update them.
-- Don't use other plan/execute skills (Spec Kit, claude-mem's `make-plan`/`do`/`build`) here.
+- **Trivial** (a typo, a doc line): done directly.
+- **Most changes:** `/leanflow:quick <description>`: a one-page brief (`specs/NNN-name/brief.md`) approved before building; one agent builds it with tests, the quick check, one review.
+- **Risky changes** (the areas in `docs/rules.md`): `/leanflow:feature <description>`: adds a plan, tests written first by a separate agent, a security review and the full check. **Only the owner (jaqqqie) approves these briefs**; for anyone else, write the brief and stop.
+- Not everyone here is a developer: plain words, one recommendation, small changes; ask, don't guess.
+- Owner only: merging, changes to staging or any hosted service (database pushes, deploys, dashboards), secrets, and edits to `docs/rules.md`, ADRs or this file.
+- Never break `docs/rules.md`. Lasting decisions: `docs/adr/`. Must-dos before real users: `docs/release-blockers.md`. What's next: `docs/roadmap.md`.
+- Things that went wrong: one line in `docs/lessons.md`. `/leanflow:retro` turns repeats into checks or rules (`.leanflow/budgets`).
+- One brief per session. `specs/` folders without a `brief.md` are history; leave them.
+- No other plan/execute skills here (Spec Kit, claude-mem's `make-plan`/`do`/`build`).
 
 ## Tests
 
-We are before launch and the UI is still changing, so tests protect behaviour, not appearance.
+Tests protect behaviour, not appearance.
 
 - Write tests for logic that branches, access rules, money and anything that writes data. Database access rules (pgTAP, the persona × table matrix) are always kept complete.
 - Don't pin wording, layout, whole lists or counts. When such a test breaks because of an intended change, delete or loosen it and say so in the wrap-up.
-- New phone flows only for a journey across screens that nothing else can prove.
 
 ## Checks
 
-`scripts/verify` is the only definition of passing. Passing steps print one line.
+`scripts/verify` is the only definition of passing.
 
 - `scripts/verify --fast <files>` — after every edit (hook).
 - `scripts/verify --quick` — before a turn ends with code changes (hook) and before any agent reports. No Docker; runs pgTAP only if the stack is up and clean. Never a full pass.
@@ -53,7 +54,7 @@ We are before launch and the UI is still changing, so tests protect behaviour, n
 
 ## Guardrails
 
-The leanflow guard hook blocks reading secret files (`.env*` except `.env.example`, `*.pem`, `*.key`), force-push, `reset --hard`, `clean -f`, `git stash`, discarding all changes and `--no-verify` — ask the owner. A wrong block is fixed in the leanflow repo, with a case in its `hooks/test-guard.sh`. Secrets never reach git: `scripts/checks/no-secret-values.sh` runs in verify and in the pre-commit hook.
+The leanflow guard hook blocks reading secret files (`.env*` except `.env.example`, `*.pem`, `*.key`), force-push, `reset --hard`, `clean -f`, `git stash`, discarding all changes and `--no-verify` — ask the owner. A wrong block is fixed in the leanflow repo. `scripts/checks/no-secret-values.sh` keeps secrets out of git.
 
 ## Git
 
