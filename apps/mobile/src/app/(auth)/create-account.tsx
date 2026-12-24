@@ -10,6 +10,7 @@ import {
   AlertsToggle,
   CreateAccountHeader,
   ForwardMark,
+  LegalSheet,
   OnboardingButton,
   OnboardingField,
   OnboardingScreen,
@@ -37,6 +38,7 @@ export default function CreateAccount() {
   const [password, setPassword] = useState("");
   const [alerts, setAlerts] = useState(true);
   const [agreed, setAgreed] = useState(false);
+  const [legal, setLegal] = useState<"terms" | "privacy" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -69,7 +71,7 @@ export default function CreateAccount() {
     const failure = await requestCode(address);
     setBusy(false);
     if (failure === null) {
-      router.push({ pathname: "/(auth)/code", params: { email: address } });
+      router.push({ pathname: "/(auth)/code", params: { email: address, from: "create" } });
     } else if (failure === "network") {
       setOffline(true);
     } else if (failure === "rate_limited") {
@@ -153,7 +155,8 @@ export default function CreateAccount() {
         <StrengthMeter password={password} />
       </View>
       <AlertsToggle value={alerts} onValueChange={setAlerts} />
-      <TermsCheck checked={agreed} onChange={setAgreed} />
+      <TermsCheck checked={agreed} onChange={setAgreed} onOpenLegal={setLegal} />
+      <LegalSheet doc={legal} onClose={() => setLegal(null)} />
       {error ? (
         <OnboardingText testID="create-account-error" look="legal" color={o.color.danger} alert>
           {error}

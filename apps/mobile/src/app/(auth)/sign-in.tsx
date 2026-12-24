@@ -9,6 +9,8 @@ import {
   AppleMark,
   BrandLogo,
   GoogleMark,
+  LegalLinks,
+  LegalSheet,
   LinkPress,
   OnboardingButton,
   OnboardingField,
@@ -32,6 +34,7 @@ export default function SignIn() {
   const [notice, setNotice] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [legal, setLegal] = useState<"terms" | "privacy" | null>(null);
 
   const submit = async () => {
     const address = email.trim();
@@ -151,10 +154,13 @@ export default function SignIn() {
         />
       </View>
       <View style={{ marginTop: "auto", paddingBottom: o.space.md }}>
-        <OnboardingText look="legal" color={o.color.subtle} align="center">
-          By continuing you agree to the Sideline360 Terms of Service and Privacy Policy.
-        </OnboardingText>
+        <LegalLinks
+          prefix="By continuing you agree to the Sideline360 "
+          suffix="."
+          onOpen={setLegal}
+        />
       </View>
+      <LegalSheet doc={legal} onClose={() => setLegal(null)} />
     </OnboardingScreen>
   );
 }

@@ -1,23 +1,42 @@
+import { onboarding } from "@sm/theme";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Linking, Platform, View } from "react-native";
 import { announce } from "@/a11y/announce";
 import { focusNode, useInitialFocus } from "@/a11y/focus";
 import { requestCode, routeAfterSignIn, verifyCode } from "@/auth/sign-in";
 import { RATE_LIMITED_MESSAGE } from "@/features/common/errors";
-import { Banner, Button, Heading, Screen, Text, TextField } from "@/ui";
+import { Banner } from "@/ui";
+import {
+  AccountStepper,
+  AuthHeader,
+  CodeBoxes,
+  ForwardMark,
+  LinkPress,
+  OnboardingButton,
+  OnboardingScreen,
+  OnboardingText,
+  ShieldMark,
+} from "@/ui/Onboarding";
 
 /** `max_frequency` on the email provider: a new code can be requested this long after the last one. */
 const RESEND_AFTER_MS = 60_000;
 const BAD_CODE = "That code is wrong or has expired.";
+const o = onboarding;
+
+function countdown(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
 
 /**
- * Enter code (FR-001, FR-002). The user presses Sign in (no auto-submit, so an autofilled code can be
- * checked). Wrong and expired codes get one message because Supabase answers them the same way. Focus: the
- * code field, with one-time-code autofill.
+ * Enter code (FR-001, FR-002). The user presses Verify & Continue (no auto-submit, so an autofilled
+ * code can be checked). Wrong and expired codes get one message because Supabase answers them the same way.
  */
 export default function Code() {
-  const { email = "" } = useLocalSearchParams<{ email: string }>();
+  const { email = "", from } = useLocalSearchParams<{ email: string; from?: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
   const inputRef = useRef(null);
@@ -29,6 +48,7 @@ export default function Code() {
   const [busy, setBusy] = useState(false);
   const [sentAt, setSentAt] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
+  const createPath = from === "create";
 
   const remaining = Math.max(0, Math.ceil((sentAt + RESEND_AFTER_MS - now) / 1000));
   useEffect(() => {
@@ -87,35 +107,69 @@ export default function Code() {
     }
   }, [email]);
 
+  const openMail = () => {
+    const url = Platform.OS === "ios" ? "message://" : "mailto:";
+    void Linking.openURL(url).catch(() => undefined);
+  };
+
   return (
-    <Screen scroll keyboardPersistTaps>
-      <Heading level="display">Enter your code</Heading>
-      <Text
-        variant="body"
-        tone="muted"
-      >{`We sent a 6-digit code to ${email}. It works once and expires in 10 minutes. You can also tap the link in that email on this phone.`}</Text>
-      <TextField
-        ref={inputRef}
-        testID="code-input"
-        label="6-digit code"
-        value={code}
-        onChangeText={(text) => setCode(text.replace(/\D/g, "").slice(0, 6))}
-        keyboardType="number-pad"
-        textContentType="oneTimeCode"
-        autoComplete="sms-otp"
-        maxLength={6}
-        autoCorrect={false}
-      />
+    <OnboardingScreen
+      header={
+        <AuthHeader title="Verify Account" onBack={() => router.back()} backTestID="code-back" />
+      }
+      footer={
+        <OnboardingButton
+          label="Verify & Continue"
+          onPress={() => void submit()}
+          loading={busy}
+          testID="code-submit"
+          trailing={<ForwardMark />}
+        />
+      }
+    >
+      {createPath ? <AccountStepper /> : null}
+      <View style={{ alignItems: "center", paddingTop: o.space.xxl, gap: o.space.sm }}>
+        <ShieldMark />
+        <OnboardingText look="verify" color={o.color.heading} align="center" header>
+          Check your email
+        </OnboardingText>
+        <OnboardingText look="body" color={o.color.muted} align="center">
+          Enter the 6-digit code we sent to
+        </OnboardingText>
+        <OnboardingText look="body" color={o.color.heading} align="center">
+          {email}
+        </OnboardingText>
+        <View style={{ marginTop: o.space.lg, width: "100%" }}>
+          <CodeBoxes value={code} onChange={setCode} inputRef={inputRef} />
+        </View>
+        <LinkPress
+          label={remaining > 0 ? `Resend code in ${countdown(remaining)}` : "Resend code"}
+          align="center"
+          testID="code-resend"
+          onPress={() => {
+            if (remaining === 0 && !busy) void resend();
+          }}
+        />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: o.space.xs }}>
+          <OnboardingText look="link" color={o.color.subtle}>
+            Wrong email?
+          </OnboardingText>
+          <LinkPress label="Change it" testID="code-change-email" onPress={() => router.back()} />
+        </View>
+        <OnboardingButton
+          label="Open Mail app"
+          variant="outline"
+          testID="code-open-mail"
+          onPress={openMail}
+        />
+        <OnboardingText look="legal" color={o.color.subtle} align="center">
+          Don't see it? Check your spam or promotions folder.
+        </OnboardingText>
+      </View>
       {error ? (
-        <Text
-          testID="code-error"
-          variant="caption"
-          tone="danger"
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-        >
+        <OnboardingText testID="code-error" look="legal" color={o.color.danger} alert>
           {error}
-        </Text>
+        </OnboardingText>
       ) : null}
       {offline ? (
         <Banner
@@ -124,21 +178,18 @@ export default function Code() {
           onRetry={() => void (offline === "send" ? resend() : submit())}
         />
       ) : null}
-      <Button label="Sign in" onPress={() => void submit()} loading={busy} testID="code-submit" />
-      <Button
-        label="Send a new code"
-        variant="secondary"
-        onPress={() => void resend()}
-        disabled={remaining > 0 || busy}
-        {...(remaining > 0 ? { accessibilityHint: `Available in ${remaining} seconds` } : null)}
-        testID="code-resend"
-      />
-      {remaining > 0 ? (
-        <Text
-          variant="caption"
-          tone="muted"
-        >{`You can ask for a new code in ${remaining} s.`}</Text>
-      ) : null}
-    </Screen>
+      <View
+        style={{
+          marginTop: o.space.lg,
+          padding: o.space.md,
+          borderRadius: o.radius.cardIos,
+          backgroundColor: o.color.noteBg,
+        }}
+      >
+        <OnboardingText look="legal" color={o.color.muted}>
+          Verifying keeps your family's player info, documents, and payments secure.
+        </OnboardingText>
+      </View>
+    </OnboardingScreen>
   );
 }

@@ -29,6 +29,15 @@ describe("create account", () => {
     expect(r.router.lastHref()).toMatch(/code/);
   });
 
+  it("opening a legal link does not check the agreement box", async () => {
+    const r = await renderApp(<CreateAccount />, { api: signedOut() });
+    await press(r, "legal-privacy");
+    expect(r.queryByTestId("legal-sheet")).not.toBeNull();
+    expect(r.byTestId("create-account-terms").props.accessibilityState?.checked).toBeFalsy();
+    await press(r, "legal-sheet-close");
+    expect(r.queryByTestId("legal-sheet")).toBeNull();
+  });
+
   it("does not send a code until the terms box is checked", async () => {
     const api = signedOut();
     const r = await renderApp(<CreateAccount />, { api });

@@ -5,6 +5,7 @@ import { type ComponentProps, type ReactNode, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   Text as RNText,
@@ -14,6 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
+import { LEGAL_VIEW_ONLY, type LegalDocId, legalDocs } from "./legalContent";
 import { MAX_FONT_SCALE } from "./Text";
 
 const android = Platform.OS === "android";
@@ -42,6 +44,7 @@ export function OnboardingText({
   testID,
   alert,
   header,
+  underline,
 }: {
   children: ReactNode;
   look?:
@@ -57,12 +60,16 @@ export function OnboardingText({
     | "navIos"
     | "navAndroid"
     | "step"
-    | "strength";
+    | "strength"
+    | "verify"
+    | "sheetTitle"
+    | "codeDigit";
   color?: string;
   align?: "left" | "center" | "right";
   testID?: string;
   alert?: boolean;
   header?: boolean;
+  underline?: boolean;
 }) {
   const spec =
     look === "heading"
@@ -89,16 +96,24 @@ export function OnboardingText({
                           ? o.type.step
                           : look === "strength"
                             ? o.type.strength
-                            : o.type.body;
-  const display = look === "heading" || look === "org";
+                            : look === "verify"
+                              ? o.type.verify
+                              : look === "sheetTitle"
+                                ? o.type.sheetTitle
+                                : look === "codeDigit"
+                                  ? o.type.codeDigit
+                                  : o.type.body;
+  const display =
+    look === "heading" || look === "org" || look === "verify" || look === "sheetTitle";
   const family = display
     ? o.font.heading
     : look === "kicker" ||
         look === "button" ||
         look === "link" ||
         look === "label" ||
-        look === "step"
-      ? o.font.semiBold
+        look === "step" ||
+        look === "codeDigit"
+      ? o.font.bold
       : look === "navIos" || look === "navAndroid"
         ? o.font.medium
         : o.font.regular;
@@ -116,6 +131,7 @@ export function OnboardingText({
         color,
         textAlign: align,
         textTransform: display || look === "kicker" ? "uppercase" : "none",
+        textDecorationLine: underline ? "underline" : "none",
       }}
     >
       {children}
@@ -550,7 +566,15 @@ export function LinkPress({
   );
 }
 
-export function CreateAccountHeader({ onBack }: { onBack: () => void }) {
+export function AuthHeader({
+  title,
+  onBack,
+  backTestID = "auth-back",
+}: {
+  title: string;
+  onBack: () => void;
+  backTestID?: string;
+}) {
   return (
     <View
       style={{
@@ -565,7 +589,7 @@ export function CreateAccountHeader({ onBack }: { onBack: () => void }) {
         accessibilityRole="button"
         accessibilityLabel="Back"
         onPress={onBack}
-        testID="create-account-back"
+        testID={backTestID}
         style={{
           minWidth: o.size.minTap,
           minHeight: o.size.minTap,
@@ -583,12 +607,16 @@ export function CreateAccountHeader({ onBack }: { onBack: () => void }) {
       </Pressable>
       <View style={{ flex: 1, alignItems: android ? "flex-start" : "center" }}>
         <OnboardingText look={android ? "navAndroid" : "navIos"} color={o.color.onPrimary}>
-          Create Account
+          {title}
         </OnboardingText>
       </View>
       <BrandLogo height={o.size.headerLogo} tone="white" />
     </View>
   );
+}
+
+export function CreateAccountHeader({ onBack }: { onBack: () => void }) {
+  return <AuthHeader title="Create Account" onBack={onBack} backTestID="create-account-back" />;
 }
 
 export function AccountStepper() {
@@ -785,20 +813,82 @@ export function AlertsToggle({
   );
 }
 
+export function LegalLinks({
+  prefix,
+  suffix,
+  align = "center",
+  onOpen,
+}: {
+  prefix: string;
+  suffix?: string;
+  align?: "left" | "center";
+  onOpen: (doc: "terms" | "privacy") => void;
+}) {
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        flexWrap: "wrap",
+        justifyContent: align === "center" ? "center" : "flex-start",
+        alignItems: "center",
+      }}
+    >
+      <OnboardingText look="legal" color={o.color.subtle}>
+        {prefix}
+      </OnboardingText>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="Terms of Service"
+        testID="legal-terms"
+        onPress={() => onOpen("terms")}
+        style={{
+          minHeight: o.size.minTap,
+          justifyContent: "center",
+          paddingHorizontal: o.space.hair,
+        }}
+      >
+        <OnboardingText look="legal" color={o.color.primary} underline>
+          Terms of Service
+        </OnboardingText>
+      </Pressable>
+      <OnboardingText look="legal" color={o.color.subtle}>
+        {" and "}
+      </OnboardingText>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="Privacy Policy"
+        testID="legal-privacy"
+        onPress={() => onOpen("privacy")}
+        style={{
+          minHeight: o.size.minTap,
+          justifyContent: "center",
+          paddingHorizontal: o.space.hair,
+        }}
+      >
+        <OnboardingText look="legal" color={o.color.primary} underline>
+          Privacy Policy
+        </OnboardingText>
+      </Pressable>
+      {suffix ? (
+        <OnboardingText look="legal" color={o.color.muted}>
+          {suffix}
+        </OnboardingText>
+      ) : null}
+    </View>
+  );
+}
+
 export function TermsCheck({
   checked,
   onChange,
+  onOpenLegal,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
+  onOpenLegal: (doc: "terms" | "privacy") => void;
 }) {
   return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityLabel="I agree to the Terms of Service and Privacy Policy, and confirm I am a parent or legal guardian"
-      accessibilityState={{ checked }}
-      onPress={() => onChange(!checked)}
-      testID="create-account-terms"
+    <View
       style={{
         minHeight: o.size.minTap,
         flexDirection: "row",
@@ -807,33 +897,294 @@ export function TermsCheck({
         paddingVertical: o.space.xs,
       }}
     >
-      <View
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel="I agree to the Terms of Service and Privacy Policy, and confirm I am a parent or legal guardian"
+        accessibilityState={{ checked }}
+        onPress={() => onChange(!checked)}
+        testID="create-account-terms"
         style={{
-          width: o.size.check,
-          height: o.size.check,
-          marginTop: o.space.hair,
-          borderRadius: android ? o.radius.checkAndroid : o.radius.checkIos,
-          borderWidth: o.size.focus,
-          borderColor: checked ? o.color.primary : o.color.lineStrong,
-          backgroundColor: checked ? o.color.primary : o.color.surface,
+          minWidth: o.size.minTap,
+          minHeight: o.size.minTap,
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        {checked ? (
-          <Glyph d="M5 12.5l4.5 4.5L19 7.5" color={o.color.onPrimary} size={o.size.check} />
-        ) : null}
+        <View
+          style={{
+            width: o.size.check,
+            height: o.size.check,
+            borderRadius: android ? o.radius.checkAndroid : o.radius.checkIos,
+            borderWidth: o.size.focus,
+            borderColor: checked ? o.color.primary : o.color.lineStrong,
+            backgroundColor: checked ? o.color.primary : o.color.surface,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          {checked ? (
+            <Glyph d="M5 12.5l4.5 4.5L19 7.5" color={o.color.onPrimary} size={o.size.check} />
+          ) : null}
+        </View>
+      </Pressable>
+      <View style={{ flex: 1, paddingTop: o.space.sm }}>
+        <LegalLinks
+          prefix="I agree to the "
+          suffix=", and confirm I am a parent or legal guardian."
+          align="left"
+          onOpen={onOpenLegal}
+        />
       </View>
-      <View style={{ flex: 1 }}>
-        <OnboardingText look="legal" color={o.color.muted}>
-          I agree to the Terms of Service and Privacy Policy, and confirm I am a parent or legal
-          guardian.
-        </OnboardingText>
-      </View>
-    </Pressable>
+    </View>
   );
 }
 
 export function ForwardMark() {
   return <Glyph d="M5 12h14M12 5l7 7-7 7" color={o.color.onPrimary} />;
+}
+
+export function ShieldMark() {
+  return (
+    <View
+      style={{
+        width: o.size.shieldRing,
+        height: o.size.shieldRing,
+        borderRadius: o.size.shieldRing / 2,
+        backgroundColor: o.color.shieldRing,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <View
+        style={{
+          width: o.size.shieldCore,
+          height: o.size.shieldCore,
+          borderRadius: o.size.shieldCore / 2,
+          backgroundColor: o.color.primary,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Svg width={o.size.mark + o.space.md} height={o.size.mark + o.space.md} viewBox="0 0 24 24">
+          <Path
+            d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"
+            stroke={o.color.onPrimary}
+            strokeWidth={2.1}
+            fill="none"
+          />
+          <Path
+            d="M8.5 12l2.5 2.5 4.5-5"
+            stroke={o.color.onPrimary}
+            strokeWidth={2.1}
+            fill="none"
+          />
+        </Svg>
+      </View>
+    </View>
+  );
+}
+
+export function CodeBoxes({
+  value,
+  onChange,
+  inputRef,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  inputRef: ComponentProps<typeof TextInput>["ref"];
+}) {
+  const active = Math.min(value.length, 5);
+  return (
+    <View style={{ alignItems: "center" }}>
+      <View
+        style={{
+          flexDirection: "row",
+          gap: o.size.codeGap,
+          width: "100%",
+          justifyContent: "center",
+        }}
+      >
+        {[0, 1, 2, 3, 4, 5].map((i) => {
+          const filled = value[i] ?? "";
+          const current = i === active || (value.length === 6 && i === 5);
+          return (
+            <View
+              key={i}
+              style={{
+                flex: 1,
+                maxWidth: o.size.codeBoxW,
+                height: o.size.codeBoxH,
+                borderRadius: android ? o.size.codeRadiusAndroid : o.size.codeRadiusIos,
+                borderWidth: current ? o.size.focus : o.size.border,
+                borderColor: current ? o.color.primary : o.color.codeBorder,
+                backgroundColor: o.color.surface,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <OnboardingText look="codeDigit" color={o.color.heading}>
+                {filled}
+              </OnboardingText>
+            </View>
+          );
+        })}
+      </View>
+      <TextInput
+        ref={inputRef}
+        testID="code-input"
+        value={value}
+        onChangeText={(text) => onChange(text.replace(/\D/g, "").slice(0, 6))}
+        keyboardType="number-pad"
+        textContentType="oneTimeCode"
+        autoComplete="one-time-code"
+        maxLength={6}
+        autoCorrect={false}
+        caretHidden
+        accessibilityLabel="6-digit code"
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+        style={{
+          position: "absolute",
+          width: "100%",
+          height: o.size.codeBoxH,
+          opacity: 0.02,
+          color: o.color.heading,
+        }}
+      />
+    </View>
+  );
+}
+
+export function LegalSheet({ doc, onClose }: { doc: LegalDocId | null; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  const content = doc ? legalDocs[doc] : null;
+  return (
+    <Modal visible={doc !== null} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: o.color.dim }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          onPress={onClose}
+          style={{ flex: 1 }}
+        />
+        <View
+          testID="legal-sheet"
+          style={{
+            maxHeight: "88%",
+            marginHorizontal: o.space.md,
+            marginBottom: Math.max(insets.bottom, o.space.md),
+            backgroundColor: o.color.surface,
+            borderRadius: android ? o.size.sheetRadiusAndroid : o.size.sheetRadiusIos,
+            overflow: "hidden",
+          }}
+        >
+          <View
+            style={{
+              width: o.size.grabW,
+              height: o.size.grabH,
+              borderRadius: o.size.grabH,
+              backgroundColor: o.color.grab,
+              alignSelf: "center",
+              marginTop: o.space.sm,
+            }}
+          />
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "flex-start",
+              paddingHorizontal: o.space.xl,
+              paddingVertical: o.space.md,
+              gap: o.space.md,
+              borderBottomWidth: o.size.hairline,
+              borderBottomColor: o.color.line,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <OnboardingText look="sheetTitle" color={o.color.heading} header>
+                {content?.title ?? ""}
+              </OnboardingText>
+              <OnboardingText look="legal" color={o.color.subtle}>
+                {content?.updated ?? ""}
+              </OnboardingText>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              testID="legal-sheet-x"
+              onPress={onClose}
+              style={{
+                width: o.size.minTap,
+                height: o.size.minTap,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <View
+                style={{
+                  width: o.size.close,
+                  height: o.size.close,
+                  borderRadius: o.size.close / 2,
+                  backgroundColor: o.color.closeBg,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Glyph d="M6 6l12 12M18 6L6 18" color={o.color.closeIcon} />
+              </View>
+            </Pressable>
+          </View>
+          <View
+            style={{
+              marginHorizontal: o.space.xl,
+              marginTop: o.space.md,
+              padding: o.space.sm,
+              borderRadius: o.radius.cardAndroid,
+              backgroundColor: o.color.amberBg,
+              borderWidth: o.size.hairline,
+              borderColor: o.color.amberBorder,
+              borderStyle: "dashed",
+            }}
+          >
+            <OnboardingText look="legal" color={o.color.amberText}>
+              {content?.banner ?? ""}
+            </OnboardingText>
+          </View>
+          <ScrollView
+            style={{ flexGrow: 0 }}
+            contentContainerStyle={{ paddingHorizontal: o.space.xl, paddingBottom: o.space.md }}
+          >
+            {content?.sections.map((section) => (
+              <View key={section.heading} style={{ marginTop: o.space.md, gap: o.space.xs }}>
+                <OnboardingText look="body" color={o.color.heading}>
+                  {section.heading}
+                </OnboardingText>
+                <OnboardingText look="legal" color={o.color.muted}>
+                  {section.body}
+                </OnboardingText>
+              </View>
+            ))}
+          </ScrollView>
+          <View
+            style={{
+              borderTopWidth: o.size.hairline,
+              borderTopColor: o.color.line,
+              paddingHorizontal: o.space.xl,
+              paddingTop: o.space.sm,
+              paddingBottom: o.space.md,
+              gap: o.space.sm,
+            }}
+          >
+            <OnboardingText look="legal" color={o.color.subtle} align="center">
+              {LEGAL_VIEW_ONLY}
+            </OnboardingText>
+            <OnboardingButton
+              label="Close"
+              variant="outline"
+              testID="legal-sheet-close"
+              onPress={onClose}
+            />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
 }
