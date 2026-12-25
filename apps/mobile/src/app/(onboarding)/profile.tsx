@@ -9,7 +9,7 @@ import { queryKeys } from "@/api/keys";
 import { loadPendingInviteEntry } from "@/auth/pendingInvite";
 import { signOut, useSession } from "@/auth/session";
 import { accountDraftFor, clearAccountDraft } from "@/onboarding/accountDraft";
-import { nextOnboardingRoute } from "@/onboarding/next";
+import { anchored, nextOnboardingRoute } from "@/onboarding/next";
 import { endStartIntent, setStartIntent, startIntent } from "@/onboarding/startIntent";
 import { useNoBack } from "@/onboarding/useNoBack";
 import { Banner, Button, Heading, RadioGroup, RadioOption, Screen, Text, TextField } from "@/ui";
@@ -112,7 +112,8 @@ export default function Profile() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.me });
     const next2 = await nextOnboardingRoute();
     allowLeaving();
-    router.replace(next2);
+    // 057: with the alerts switch off this can be where first sign-in ends, which may be a page inside a tab.
+    router.replace(next2, anchored(next2) ? { withAnchor: true } : undefined);
   };
 
   const submit = async () => {

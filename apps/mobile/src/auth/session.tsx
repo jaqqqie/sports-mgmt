@@ -11,6 +11,7 @@ import {
 import { clearEmergency } from "@/emergency/store";
 import { clearDrafts } from "@/features/chat/drafts";
 import { clearAccountDraft } from "@/onboarding/accountDraft";
+import { clearAlertsChoice } from "@/onboarding/alertsChoice";
 import { AUTH_STORAGE_KEY, authStorage, getSecure, SECURE_KEYS, setSecure } from "./secure-storage";
 import { getAuth } from "./supabase";
 
@@ -63,6 +64,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setState({ status: "signedOut", session: null });
       void dropEmergencyCopy();
       clearAccountDraft();
+      clearAlertsChoice();
     };
     const offline = (adultId: string) => {
       if (!alive) return;
@@ -136,6 +138,16 @@ export async function currentAdultId(): Promise<string | null> {
   return data.session?.user.id ?? null;
 }
 
+/** The signed-in address from the session, or null when signed out or not known (057: whose alerts choice applies). */
+export async function currentEmail(): Promise<string | null> {
+  try {
+    const { data } = await getAuth().getSession();
+    return data.session?.user.email ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export type SignOutScope = "local" | "global";
 
 /**
@@ -159,6 +171,7 @@ export async function signOut(scope: SignOutScope, before?: () => Promise<void>)
   await dropEmergencyCopy();
   clearDrafts();
   clearAccountDraft();
+  clearAlertsChoice();
 }
 
 /** Called by the API client after a 401 that a refresh did not fix: local sign-out, back to sign-in. */

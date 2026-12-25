@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { requestCode } from "@/auth/sign-in";
 import { clearAccountDraft } from "@/onboarding/accountDraft";
+import { clearAlertsChoice } from "@/onboarding/alertsChoice";
 import { Banner, Button, Heading, OnboardingThemeProvider, Screen, Text, TextField } from "@/ui";
 import {
   AppleMark,
@@ -40,6 +41,7 @@ export default function SignIn() {
     setBusy(true);
     // 055: signing in from here is not create account: anything typed there earlier is dropped.
     clearAccountDraft();
+    clearAlertsChoice();
     const failure = await requestCode(address);
     setBusy(false);
     if (failure === null) {

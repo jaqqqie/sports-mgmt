@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { useInitialFocus } from "@/a11y/focus";
 import { promptBiometrics, setBiometricEnabled } from "@/lock/biometrics";
 import { useLockControls } from "@/lock/controls";
+import { anchored, firstPushPromptRoute } from "@/onboarding/next";
 import { useNoBack } from "@/onboarding/useNoBack";
 import { Button, Heading, Screen, Text } from "@/ui";
 
@@ -22,9 +23,19 @@ export default function BiometricOffer() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const next = () => {
+  // 057: the notifications question, unless the alerts switch was left off on create account.
+  const leaving = useRef(false);
+  const next = async () => {
+    if (leaving.current) return; // a second tap must not ask the route again: the first one used up the choice
+    leaving.current = true;
+    let route: Awaited<ReturnType<typeof firstPushPromptRoute>> = "/(onboarding)/notifications";
+    try {
+      route = await firstPushPromptRoute();
+    } catch {
+      // The phone's storage failed: the question is always a safe next step, and it ends the prompts itself.
+    }
     allowLeaving();
-    router.replace("/(onboarding)/notifications");
+    router.replace(route, anchored(route) ? { withAnchor: true } : undefined);
   };
 
   const enable = async () => {
@@ -42,7 +53,7 @@ export default function BiometricOffer() {
     }
     await setBiometricEnabled(true);
     lock.enabled();
-    next();
+    await next();
   };
 
   return (
@@ -72,7 +83,12 @@ export default function BiometricOffer() {
         loading={busy}
         testID="biometric-offer-enable"
       />
-      <Button label="Not now" variant="secondary" onPress={next} testID="biometric-offer-skip" />
+      <Button
+        label="Not now"
+        variant="secondary"
+        onPress={() => void next()}
+        testID="biometric-offer-skip"
+      />
     </Screen>
   );
 }
