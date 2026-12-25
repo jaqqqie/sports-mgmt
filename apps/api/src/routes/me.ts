@@ -1,4 +1,5 @@
 import {
+  AcceptTermsRequest,
   CreateProfileRequest,
   type MeResponse,
   type Profile,
@@ -7,7 +8,13 @@ import {
 import { Hono } from "hono";
 import type { AppEnv } from "../context.js";
 import { asCaller } from "../db/as-user.js";
-import { createProfile, getMe, recordAgeDeclined, updateProfile } from "../db/queries/me.js";
+import {
+  acceptTerms,
+  createProfile,
+  getMe,
+  recordAgeDeclined,
+  updateProfile,
+} from "../db/queries/me.js";
 import type { AppDeps } from "../deps.js";
 import { ApiProblem, parseJson } from "../middleware/errors.js";
 
@@ -52,6 +59,13 @@ export function meRoutes(deps: AppDeps): Hono<AppEnv> {
     const body = await parseJson(c, UpdateMeRequest);
     await asCaller(deps.sql, c, (tx) => updateProfile(tx, body));
     return c.json({ profile: await profileOf(c) });
+  });
+
+  // 058: the tick on create account, saved once there is a profile (the profile gate refuses before that).
+  app.post("/me/terms-acceptance", async (c) => {
+    const body = await parseJson(c, AcceptTermsRequest);
+    await asCaller(deps.sql, c, (tx) => acceptTerms(tx, body.version));
+    return c.body(null, 204);
   });
 
   // US1-7: the person said they are under 18. Only possible before a profile exists.

@@ -23,6 +23,9 @@ declare module "node:crypto" {
     getAuthTag(): Buffer;
     setAuthTag(tag: Uint8Array): void;
   }
+  export function createHash(algorithm: string): {
+    update(data: string): { digest(encoding: "hex"): string };
+  };
   export function createCipheriv(algorithm: string, key: Uint8Array, iv: Uint8Array): Cipher;
   export function createDecipheriv(algorithm: string, key: Uint8Array, iv: Uint8Array): Cipher;
   export function randomBytes(size: number): Buffer;

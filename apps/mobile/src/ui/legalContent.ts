@@ -4,6 +4,14 @@
  * Viewing a sheet never records agreement.
  */
 
+import { TERMS_VERSION } from "@sm/contracts";
+
+/**
+ * 058: the version of this text and the create-account checkbox sentence. Change either and it needs a new
+ * `TERMS_VERSION` (held together by `test/screens/terms-wording.test.tsx`).
+ */
+export const LEGAL_VERSION = TERMS_VERSION;
+
 export type LegalDocId = "terms" | "privacy";
 
 export type LegalSection = {

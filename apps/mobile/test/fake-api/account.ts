@@ -48,6 +48,13 @@ export function installAccount(t: RouteTable): void {
     return ok({ profile });
   });
 
+  // 058: only the version the API knows.
+  t.route("POST", "/v1/me/terms-acceptance", ({ body }) =>
+    (body as { version?: unknown } | undefined)?.version === "account.terms.placeholder.v1"
+      ? noContent()
+      : fail(422, "validation_failed", { version: "invalid" }),
+  );
+
   t.route("POST", "/v1/me/age-declined", ({ world, auth }) => {
     if (world.me.profile) return fail(409, "profile_exists");
     auth.markAccountDeleted();
