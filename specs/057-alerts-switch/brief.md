@@ -124,9 +124,9 @@ today. Not built: storing the choice on disk or on the server, a recorded "no", 
 - [x] Build
 - [x] `scripts/verify --quick`
 - [x] Code review and security review; one fix round (below)
-- [ ] Full check, once
+- [x] Full check, once (2026-12-25): database, lint and pgTAP passed; 72 phone test runs on iPhone 15 (light, plus the dark accessibility tours), 71 passed. `us1-04-biometric-fallback` failed twice at the lock screen (the email option did not show after the failed Face ID tries; code this change does not touch, machine under heavy load) and passed when rerun alone with `scripts/verify --flows us1-04-biometric-fallback`. No second full run.
 - [x] ADR 0009 proposed amendment
-- [ ] Commit, push, pull request
+- [x] Commit, push, pull request (#99)
 
 Review round (2026-12-25). Security review: no must-fix. Code review: four findings. Fixed:
 
