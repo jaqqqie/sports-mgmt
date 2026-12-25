@@ -32,6 +32,12 @@ export type MeResponse = z.infer<typeof MeResponse>;
 
 export const AGE_ATTESTATION_VERSION = "age18.v1";
 
+/** 058: the version of the terms wording (both sheets and the checkbox sentence) an adult agrees to. */
+export const TERMS_VERSION = "account.terms.placeholder.v1";
+export const ACCEPTED_TERMS_VERSIONS = [TERMS_VERSION] as const;
+export const AcceptTermsRequest = z.object({ version: z.enum(ACCEPTED_TERMS_VERSIONS) });
+export type AcceptTermsRequest = z.infer<typeof AcceptTermsRequest>;
+
 export const CreateProfileRequest = z.object({
   firstName: Name,
   lastName: Name,

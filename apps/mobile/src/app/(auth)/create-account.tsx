@@ -6,6 +6,7 @@ import { useInitialFocus } from "@/a11y/focus";
 import { requestCode } from "@/auth/sign-in";
 import { setAccountDraft } from "@/onboarding/accountDraft";
 import { setAlertsChoice } from "@/onboarding/alertsChoice";
+import { setTermsAccepted } from "@/onboarding/termsAccepted";
 import {
   Banner,
   Button,
@@ -19,6 +20,7 @@ import {
   Text,
   TextField,
 } from "@/ui";
+import { LEGAL_VERSION } from "@/ui/legalContent";
 import {
   AccountStepper,
   CreateAccountHeader,
@@ -35,6 +37,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * 057: the alerts switch (push only, starts off) is kept in memory and decides whether first sign-in asks the notifications
  * question; it records nothing itself.
  * 055: the names and phone are kept in memory for profile setup, which is where they are saved.
+ * 058: so is the tick on the terms, which profile setup records.
  */
 export default function CreateAccount() {
   const router = useRouter();
@@ -77,6 +80,8 @@ export default function CreateAccount() {
     if (failure === null) {
       setAccountDraft(address, { firstName, lastName, phone });
       setAlertsChoice(address, alerts);
+      // Only reached with the box ticked.
+      setTermsAccepted(address, LEGAL_VERSION);
       router.push({ pathname: "/(auth)/code", params: { email: address, from: "create" } });
     } else if (failure === "network") {
       setOffline(true);

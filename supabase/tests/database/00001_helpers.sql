@@ -2745,7 +2745,9 @@ language sql immutable as $$
          -- feature 049 (ADR 0031)
          (62, 'app.waiver_file'), (63, 'app.season_waiver'), (64, 'app.waiver_opening'), (65, 'app.waiver_signature'),
          -- feature 050 (ADR 0032)
-         (66, 'app.season_waitlist'), (67, 'app.waitlist_entry')
+         (66, 'app.season_waitlist'), (67, 'app.waitlist_entry'),
+         -- feature 058
+         (68, 'app.terms_acceptance')
 $$;
 
 truncate tests.matrix;
@@ -2903,6 +2905,14 @@ select p.persona, t.tbl, 'SELECT', case when p.persona in ('anon', 'service_role
   from (select distinct persona from tests.matrix) p
   cross join tests.matrix_tables() t
  where t.ord between 60 and 67;
+
+-- 058 (column 68 = app.terms_acceptance): SELECT is granted and RLS limits it to the adult's own rows. The seeded world holds no
+-- acceptance, so every persona with a session counts 0 (135 proves who reads which row once rows exist).
+insert into tests.matrix (persona, tbl, op, expect)
+select p.persona, t.tbl, 'SELECT', case when p.persona in ('anon', 'service_role', 'sm_operator', 'api_service') then '42501' else '0' end
+  from (select distinct persona from tests.matrix) p
+  cross join tests.matrix_tables() t
+ where t.ord = 68;
 
 -- INSERT / UPDATE / DELETE: nobody but the command functions writes (data-model §1, §5.2). Every cell is
 -- 42501, except the dispatcher's rights for api_service: update+delete on push_outbox, delete on push_registration.

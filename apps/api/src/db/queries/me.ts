@@ -85,6 +85,11 @@ export async function updateProfile(
   await tx`select app.update_adult_profile(${JSON.stringify(patch)}::text::jsonb)`;
 }
 
+/** 058: `app.accept_terms` refuses an unknown version and writes nothing on a repeat. */
+export async function acceptTerms(tx: Tx, version: string): Promise<void> {
+  await tx`select app.accept_terms(${version}::text)`;
+}
+
 /** `account.age_declined`: a system entry with nothing identifying. Runs as `api_service` (no user claims). */
 export async function recordAgeDeclined(sql: Sql): Promise<void> {
   await sql`select app.record_system_event('account.age_declined')`;

@@ -1,4 +1,4 @@
-import { AGE_ATTESTATION_VERSION } from "@sm/contracts";
+import { AcceptTermsRequest, AGE_ATTESTATION_VERSION } from "@sm/contracts";
 import { normalizePhone } from "@sm/domain";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
@@ -11,6 +11,7 @@ import { signOut, useSession } from "@/auth/session";
 import { accountDraftFor, clearAccountDraft } from "@/onboarding/accountDraft";
 import { anchored, nextOnboardingRoute } from "@/onboarding/next";
 import { endStartIntent, setStartIntent, startIntent } from "@/onboarding/startIntent";
+import { clearTermsAccepted, termsAcceptedFor } from "@/onboarding/termsAccepted";
 import { useNoBack } from "@/onboarding/useNoBack";
 import { Banner, Button, Heading, RadioGroup, RadioOption, Screen, Text, TextField } from "@/ui";
 
@@ -107,6 +108,17 @@ export default function Profile() {
       }
       // Made somewhere else, not by an earlier try from here: not a new person.
       if (!askedBefore) await endStartIntent();
+    }
+    // 058: the tick on create account. Profile setup doesn't move on until it is saved; a retry finds the profile made.
+    const terms = termsAcceptedFor(email);
+    if (terms) {
+      try {
+        await api.acceptTerms(AcceptTermsRequest.parse({ version: terms }));
+      } catch (error) {
+        handleFailure(error);
+        return;
+      }
+      clearTermsAccepted();
     }
     clearAccountDraft();
     void queryClient.invalidateQueries({ queryKey: queryKeys.me });
