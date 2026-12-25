@@ -12,8 +12,9 @@ import {
   SECURE_KEYS,
   setAdultSecure,
 } from "@/auth/secure-storage";
-import { currentAdultId } from "@/auth/session";
+import { currentAdultId, currentEmail } from "@/auth/session";
 import { biometricsAvailable, isBiometricEnabled } from "@/lock/biometrics";
+import { alertsChoiceFor, clearAlertsChoice } from "@/onboarding/alertsChoice";
 import { endStartIntent, startIntent } from "@/onboarding/startIntent";
 import { isPushAvailable, restorePushIfConsented } from "@/push/registration";
 
@@ -43,7 +44,24 @@ export async function nextOnboardingRoute(): Promise<OnboardingRoute | InviteHre
   if ((await biometricsAvailable()) && !(await isBiometricEnabled())) {
     return "/(onboarding)/biometric-offer";
   }
-  return "/(onboarding)/notifications";
+  return firstPushPromptRoute();
+}
+
+/**
+ * 057: where first sign-in goes when the notifications question is due. Who left the alerts switch off on create account
+ * (for the address now signed in) is not asked: their first-sign-in prompts end here, with no consent row, no registration
+ * and no OS prompt (off is "don't ask me now", not a recorded no: the consent wording was never shown; ADR 0009). Everyone
+ * else gets the question.
+ */
+export async function firstPushPromptRoute(): Promise<
+  "/(onboarding)/notifications" | Awaited<ReturnType<typeof finalRoute>>
+> {
+  // Asked twice (a double tap, two callers at once): the first call already ended the prompts and used up the choice.
+  const adult = await currentAdultId();
+  if (adult && (await getAdultSecure(ADULT_KEYS.onboarded, adult)) === "true") return finalRoute();
+  if (alertsChoiceFor(await currentEmail()) !== false) return "/(onboarding)/notifications";
+  await markOnboarded();
+  return finalRoute();
 }
 
 /**
@@ -99,4 +117,5 @@ export async function markOnboarded(): Promise<void> {
   const adult = await currentAdultId();
   if (adult) await setAdultSecure(ADULT_KEYS.onboarded, adult, "true");
   await deleteSecure(SECURE_KEYS.pushPromptDue);
+  clearAlertsChoice();
 }

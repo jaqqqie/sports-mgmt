@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { requestCode } from "@/auth/sign-in";
 import { setAccountDraft } from "@/onboarding/accountDraft";
+import { setAlertsChoice } from "@/onboarding/alertsChoice";
 import {
   Banner,
   Button,
@@ -30,8 +31,9 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Create account, step 1 of 3. The look matches the approved mockup. Submitting still uses the
- * existing email-code sign-in (no password, ADR 0004): the SMS toggle and names are not sent to the
- * backend.
+ * existing email-code sign-in (no password, ADR 0004): the names are not sent to the backend.
+ * 057: the alerts switch (push only, starts off) is kept in memory and decides whether first sign-in asks the notifications
+ * question; it records nothing itself.
  * 055: the names and phone are kept in memory for profile setup, which is where they are saved.
  */
 export default function CreateAccount() {
@@ -74,6 +76,7 @@ export default function CreateAccount() {
     setBusy(false);
     if (failure === null) {
       setAccountDraft(address, { firstName, lastName, phone });
+      setAlertsChoice(address, alerts);
       router.push({ pathname: "/(auth)/code", params: { email: address, from: "create" } });
     } else if (failure === "network") {
       setOffline(true);
@@ -156,7 +159,7 @@ export default function CreateAccount() {
           <Card>
             <SwitchRow
               testID="create-account-alerts"
-              label="Receive team & registration alerts via SMS/Push"
+              label="Receive team & registration alerts by push notification"
               description="Game-day changes, registration reminders, and club updates."
               value={alerts}
               onValueChange={setAlerts}
