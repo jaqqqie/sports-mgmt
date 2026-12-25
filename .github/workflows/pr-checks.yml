@@ -1,0 +1,70 @@
+# Checks on every pull request to main (specs/054-pr-checks). The job names are the check names that the
+# ruleset "pr-to-main" requires: renaming a job means changing the ruleset too.
+#
+# Public repo: this runs on `pull_request` (never `pull_request_target`), with a read-only token and no
+# secrets, so a pull request from anyone can run it safely. It does not run phone flows, pgTAP, the API
+# integration tests or the full `scripts/verify`: those need Docker, Xcode and Maestro.
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+    # labeled/unlabeled: the "trivial" label changes the result of "Brief required".
+    # edited: a pull request pointed at main later (a stacked one, after its base merges) gets no other event.
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  quick:
+    name: Quick check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+      EXPO_NO_TELEMETRY: "1"
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the selection check compares with origin/main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Tools (pnpm through corepack, jq)
+        run: |
+          corepack enable
+          pnpm --version
+          jq --version || { sudo apt-get update -q && sudo apt-get install -y -q jq; }
+      - run: pnpm install --frozen-lockfile
+      - run: scripts/verify --quick
+
+  brief:
+    name: Brief required
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: scripts/checks/pr-brief-required.sh "origin/$GITHUB_BASE_REF"
+
+  blocks:
+    name: New building blocks named
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: scripts/checks/pr-new-blocks-named.sh "origin/$GITHUB_BASE_REF"
