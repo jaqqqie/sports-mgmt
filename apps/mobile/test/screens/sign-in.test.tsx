@@ -18,6 +18,12 @@ describe("[FR-031] Sign in: initial focus", () => {
 });
 
 describe("[US1-1] [FR-001] requesting a code", () => {
+  it("asks for no password (ADR 0004, brief 056)", async () => {
+    const r = await renderApp(<SignIn />, { api: signedOut() });
+    expect(r.queryByTestId("sign-in-password")).toBeNull();
+    expect(r.queryByTestId("sign-in-forgot")).toBeNull();
+  });
+
   it("sends a code to the typed address and moves to the code screen", async () => {
     const api = signedOut();
     const r = await renderApp(<SignIn />, { api });

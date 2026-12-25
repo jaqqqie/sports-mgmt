@@ -24,8 +24,6 @@ export const onboarding = {
     googleText: "#1F1F1F",
     googleBorder: "#CBD5E1",
     backIos: "#5AA2FF",
-    strength: "#16A34A",
-    strengthText: "#157A3E",
     stepIdle: "#CBD5E1",
     stepIdleText: "#64748B",
     stepRing: "#E0ECFF",
@@ -74,7 +72,6 @@ export const onboarding = {
     cardAndroid: 14,
     checkIos: 7,
     checkAndroid: 3,
-    strength: 2,
     step: 14,
   },
   size: {
@@ -87,7 +84,6 @@ export const onboarding = {
     check: 22,
     step: 28,
     stepLine: 3,
-    strength: 4,
     hairline: 1,
     border: 1.5,
     focus: 2,
@@ -135,7 +131,6 @@ export const onboarding = {
     navIos: { fontSize: 17, lineHeight: 22 },
     navAndroid: { fontSize: 21, lineHeight: 26 },
     step: { fontSize: 11.5, lineHeight: 16 },
-    strength: { fontSize: 11.5, lineHeight: 16 },
     or: { fontSize: 12, lineHeight: 16, letterSpacing: 0.8 },
   },
 } as const;
@@ -151,7 +146,6 @@ const ONBOARDING_PAIRS: Array<{ fg: string; bg: string; use: keyof typeof REQUIR
   { fg: onboarding.color.googleText, bg: onboarding.color.surface, use: "text" },
   { fg: onboarding.color.backIos, bg: onboarding.color.navy, use: "text" },
   { fg: onboarding.color.onPrimary, bg: onboarding.color.navy, use: "text" },
-  { fg: onboarding.color.strengthText, bg: onboarding.color.background, use: "text" },
   { fg: onboarding.color.primary, bg: onboarding.color.surface, use: "ui" },
   { fg: onboarding.color.amberText, bg: onboarding.color.amberBg, use: "text" },
 ];
