@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { requestCode } from "@/auth/sign-in";
+import { setAccountDraft } from "@/onboarding/accountDraft";
 import {
   Banner,
   Button,
@@ -32,6 +33,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /**
  * Create account, step 1 of 3. The look matches the approved mockup. Submitting still uses the
  * existing email-code sign-in: the password, SMS toggle, and names are not sent to the backend.
+ * 055: the names and phone are kept in memory for profile setup, which is where they are saved.
  */
 export default function CreateAccount() {
   const router = useRouter();
@@ -77,6 +79,7 @@ export default function CreateAccount() {
     const failure = await requestCode(address);
     setBusy(false);
     if (failure === null) {
+      setAccountDraft(address, { firstName, lastName, phone });
       router.push({ pathname: "/(auth)/code", params: { email: address, from: "create" } });
     } else if (failure === "network") {
       setOffline(true);

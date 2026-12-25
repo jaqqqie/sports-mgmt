@@ -2,12 +2,13 @@ import { AGE_ATTESTATION_VERSION } from "@sm/contracts";
 import { normalizePhone } from "@sm/domain";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useInitialFocus } from "@/a11y/focus";
 import { api, isApiError, isNetworkError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { loadPendingInviteEntry } from "@/auth/pendingInvite";
-import { signOut } from "@/auth/session";
+import { signOut, useSession } from "@/auth/session";
+import { accountDraftFor, clearAccountDraft } from "@/onboarding/accountDraft";
 import { nextOnboardingRoute } from "@/onboarding/next";
 import { endStartIntent, setStartIntent, startIntent } from "@/onboarding/startIntent";
 import { useNoBack } from "@/onboarding/useNoBack";
@@ -28,9 +29,25 @@ export default function Profile() {
   useInitialFocus(firstRef, { keyboard: true });
   const { allowLeaving } = useNoBack();
 
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [phone, setPhone] = useState("");
+  // 055: what was typed on create account, only when it was typed for the address that is signed in now (a link can sign
+  // in someone else). Still editable; saved only by this screen.
+  const session = useSession();
+  const email = session.status === "signedIn" ? (session.session.user.email ?? null) : null;
+  const [draft] = useState(() => accountDraftFor(email));
+  const [firstName, setFirstName] = useState(draft?.firstName ?? "");
+  const [lastName, setLastName] = useState(draft?.lastName ?? "");
+  const [phone, setPhone] = useState(draft?.phone ?? "");
+  // The session can be known a moment after this screen opens: fill in then, without overwriting anything typed.
+  const filled = useRef(draft !== null);
+  useEffect(() => {
+    if (filled.current || !email) return;
+    filled.current = true;
+    const late = accountDraftFor(email);
+    if (!late) return;
+    setFirstName((now) => now || late.firstName);
+    setLastName((now) => now || late.lastName);
+    setPhone((now) => now || late.phone);
+  }, [email]);
   const [age, setAge] = useState<Age>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<{ kind: "offline" | "error"; message: string } | null>(
@@ -91,6 +108,7 @@ export default function Profile() {
       // Made somewhere else, not by an earlier try from here: not a new person.
       if (!askedBefore) await endStartIntent();
     }
+    clearAccountDraft();
     void queryClient.invalidateQueries({ queryKey: queryKeys.me });
     const next2 = await nextOnboardingRoute();
     allowLeaving();

@@ -50,9 +50,9 @@ Today `scripts/verify` only runs on the machine of whoever remembers it, and not
 - [x] `docs/cursor.md` lines
 - [x] quick check, one review (3 findings, all fixed; 32 test cases)
 - [x] first run on the PR read (PR #96, 2026-12-24): all three green, nothing to fix; the quick check took 9 min, pgTAP skipped itself
-- [x] ruleset change prepared (below); not applied
+- [x] ruleset change prepared (below); applied on 2026-12-24, after PR #96 merged and the owner's yes
 
-### Ruleset change, prepared (A7): apply only after the owner's yes, and after the three checks have gone green once on a pull request
+### Ruleset change (A7): applied on 2026-12-24, after the owner's yes and after the three checks had gone green once on a pull request
 
 Adds one rule to ruleset `pr-to-main` (id 30444872); the three existing rules are sent back unchanged because the
 API replaces the whole list. `integration_id` 15368 is GitHub Actions, so only a result from Actions counts.
