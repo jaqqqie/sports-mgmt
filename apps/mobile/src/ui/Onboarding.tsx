@@ -1,6 +1,6 @@
 import { onboarding } from "@sm/theme";
 import { StatusBar } from "expo-status-bar";
-import { type ComponentProps, type ReactNode, useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Image, Platform, TextInput, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { Button } from "./Button";
@@ -9,7 +9,6 @@ import { LEGAL_VIEW_ONLY, type LegalDocId, legalDocs } from "./legalContent";
 import { Sheet } from "./Sheet";
 import { Tappable } from "./Tappable";
 import { Heading, MAX_FONT_SCALE, Text } from "./Text";
-import { TextField } from "./TextField";
 import { useTheme } from "./theme";
 
 const android = Platform.OS === "android";
@@ -42,77 +41,6 @@ export function BrandLogo({
       accessibilityLabel="Sideline360"
       resizeMode="contain"
       style={{ height, width: height * o.size.logoAspect }}
-    />
-  );
-}
-
-export function PasswordToggle({
-  shown,
-  onPress,
-  testID,
-}: {
-  shown: boolean;
-  onPress: () => void;
-  testID?: string | undefined;
-}) {
-  const t = useTheme();
-  return (
-    <Tappable
-      label={shown ? "Hide password" : "Show password"}
-      onPress={onPress}
-      {...(testID ? { testID } : null)}
-    >
-      <View
-        style={{
-          minWidth: t.size.minTapTarget,
-          minHeight: t.size.minTapTarget,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Icon name={shown ? "eye-off" : "eye"} tone="muted" />
-      </View>
-    </Tappable>
-  );
-}
-
-export function PasswordField({
-  label,
-  value,
-  onChangeText,
-  error,
-  testID,
-  ...input
-}: {
-  label: string;
-  value: string;
-  onChangeText: (text: string) => void;
-  error?: string | undefined;
-  testID?: string;
-} & Omit<
-  ComponentProps<typeof TextInput>,
-  "style" | "value" | "onChangeText" | "secureTextEntry" | "ref"
->) {
-  const [shown, setShown] = useState(false);
-  return (
-    <TextField
-      {...input}
-      label={label}
-      value={value}
-      onChangeText={onChangeText}
-      error={error}
-      testID={testID}
-      secureTextEntry={!shown}
-      autoCapitalize="none"
-      autoCorrect={false}
-      textContentType="password"
-      trailing={
-        <PasswordToggle
-          shown={shown}
-          onPress={() => setShown((v) => !v)}
-          {...(testID ? { testID: `${testID}-toggle` } : null)}
-        />
-      }
     />
   );
 }
@@ -265,48 +193,6 @@ export function AccountStepper() {
           </Text>
         ))}
       </View>
-    </View>
-  );
-}
-
-export function passwordScore(password: string): { filled: number; label: string } {
-  if (!password) return { filled: 0, label: "" };
-  let score = 0;
-  if (password.length >= 8) score += 1;
-  if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score += 1;
-  if (/\d/.test(password)) score += 1;
-  if (/[^A-Za-z0-9]/.test(password)) score += 1;
-  const labels = ["Weak", "Fair", "Good", "Strong"];
-  const filled = Math.max(1, score);
-  return { filled, label: labels[filled - 1] ?? "Weak" };
-}
-
-export function StrengthMeter({ password }: { password: string }) {
-  const t = useTheme();
-  const { filled, label } = passwordScore(password);
-  return (
-    <View
-      accessibilityLabel={label ? `Password strength ${label}` : "Password strength"}
-      style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm, marginTop: t.space.sm }}
-    >
-      <View style={{ flex: 1, flexDirection: "row", gap: t.space.xs }}>
-        {[0, 1, 2, 3].map((i) => (
-          <View
-            key={i}
-            style={{
-              flex: 1,
-              height: o.size.strength,
-              borderRadius: o.radius.strength,
-              backgroundColor: i < filled ? t.color.success : t.color.border,
-            }}
-          />
-        ))}
-      </View>
-      {label ? (
-        <Text variant="caption" tone="success">
-          {label}
-        </Text>
-      ) : null}
     </View>
   );
 }

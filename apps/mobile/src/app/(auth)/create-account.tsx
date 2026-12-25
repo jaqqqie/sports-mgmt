@@ -24,15 +24,14 @@ import {
   LegalLinks,
   LegalSheet,
   OnboardingFonts,
-  PasswordField,
-  StrengthMeter,
 } from "@/ui/Onboarding";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Create account, step 1 of 3. The look matches the approved mockup. Submitting still uses the
- * existing email-code sign-in: the password, SMS toggle, and names are not sent to the backend.
+ * existing email-code sign-in (no password, ADR 0004): the SMS toggle and names are not sent to the
+ * backend.
  * 055: the names and phone are kept in memory for profile setup, which is where they are saved.
  */
 export default function CreateAccount() {
@@ -43,7 +42,6 @@ export default function CreateAccount() {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
   const [alerts, setAlerts] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [legal, setLegal] = useState<"terms" | "privacy" | null>(null);
@@ -64,10 +62,6 @@ export default function CreateAccount() {
     }
     if (!phone.trim()) {
       setError("Enter your mobile phone.");
-      return;
-    }
-    if (!password) {
-      setError("Enter a password.");
       return;
     }
     if (!agreed) {
@@ -159,16 +153,6 @@ export default function CreateAccount() {
             autoComplete="tel"
             textContentType="telephoneNumber"
           />
-          <View>
-            <PasswordField
-              testID="create-account-password"
-              label="Password"
-              value={password}
-              onChangeText={setPassword}
-              autoComplete="new-password"
-            />
-            <StrengthMeter password={password} />
-          </View>
           <Card>
             <SwitchRow
               testID="create-account-alerts"

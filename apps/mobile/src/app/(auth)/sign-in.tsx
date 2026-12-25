@@ -4,16 +4,7 @@ import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { requestCode } from "@/auth/sign-in";
 import { clearAccountDraft } from "@/onboarding/accountDraft";
-import {
-  Banner,
-  Button,
-  Heading,
-  OnboardingThemeProvider,
-  Screen,
-  Tappable,
-  Text,
-  TextField,
-} from "@/ui";
+import { Banner, Button, Heading, OnboardingThemeProvider, Screen, Text, TextField } from "@/ui";
 import {
   AppleMark,
   BrandLogo,
@@ -21,7 +12,6 @@ import {
   LegalLinks,
   LegalSheet,
   OnboardingFonts,
-  PasswordField,
 } from "@/ui/Onboarding";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -32,7 +22,6 @@ export default function SignIn() {
   const emailRef = useRef(null);
   useInitialFocus(emailRef, { keyboard: true });
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
@@ -91,29 +80,8 @@ export default function SignIn() {
             autoComplete="email"
             autoCorrect={false}
             textContentType="emailAddress"
-            returnKeyType="next"
+            returnKeyType="done"
           />
-          <PasswordField
-            testID="sign-in-password"
-            label="Password"
-            value={password}
-            onChangeText={setPassword}
-            autoComplete="password"
-          />
-          <Tappable
-            label="Forgot password?"
-            role="link"
-            testID="sign-in-forgot"
-            onPress={() =>
-              setNotice(
-                "Sideline360 signs you in with a code sent to your email. There is no password to reset.",
-              )
-            }
-          >
-            <Text variant="caption" tone="accent" align="center">
-              Forgot password?
-            </Text>
-          </Tappable>
           {error ? (
             <Text
               testID="sign-in-error"

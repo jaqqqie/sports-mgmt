@@ -26,7 +26,6 @@ async function createAccount(email = EMAIL) {
     "create-account-last-name": "Carter",
     "create-account-email": email,
     "create-account-phone": PHONE_TYPED,
-    "create-account-password": "Sideline1!",
   };
   for (const [id, value] of Object.entries(typed)) await fill(r, id, value);
   await press(r, "create-account-terms");

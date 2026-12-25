@@ -1,7 +1,7 @@
 /**
  * Create account (step 1): the welcome screen's "Create Family Account" path still requests an
- * email code. Password, names, phone, alerts and the terms box are on the screen; only the email
- * is sent, because the backend has no password sign-up.
+ * email code. Names, phone, alerts and the terms box are on the screen; only the email is sent.
+ * There is no password field: sign-in is by email code only (ADR 0004, brief 056).
  */
 import { describe, expect, it } from "@jest/globals";
 import CreateAccount from "@/app/(auth)/create-account";
@@ -15,7 +15,6 @@ const filled = {
   "create-account-last-name": "Carter",
   "create-account-email": "sarah.carter@example.test",
   "create-account-phone": "(512) 555-0194",
-  "create-account-password": "Sideline1!",
 };
 
 describe("create account", () => {
@@ -27,6 +26,11 @@ describe("create account", () => {
     await press(r, "create-account-submit");
     expect(api.auth.otpRequests).toEqual([{ email: "sarah.carter@example.test" }]);
     expect(r.router.lastHref()).toMatch(/code/);
+  });
+
+  it("asks for no password", async () => {
+    const r = await renderApp(<CreateAccount />, { api: signedOut() });
+    expect(r.queryByTestId("create-account-password")).toBeNull();
   });
 
   it("starts with team alerts off", async () => {
