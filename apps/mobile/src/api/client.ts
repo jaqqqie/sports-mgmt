@@ -1,5 +1,6 @@
 import {
   AcceptResponse,
+  type AcceptTermsRequest,
   ActivityResponse,
   type ApiErrorCode,
   ApiErrorSchema,
@@ -281,6 +282,7 @@ export const api = {
     call(ProfileResponse, "POST", "/v1/me/profile", body),
   updateMe: (body: UpdateMeRequest) => call(ProfileResponse, "PATCH", "/v1/me", body),
   ageDeclined: () => request("POST", "/v1/me/age-declined"),
+  acceptTerms: (body: AcceptTermsRequest) => request("POST", "/v1/me/terms-acceptance", { body }),
 
   listChildren: () => call(ChildrenListResponse, "GET", "/v1/children"),
   createChild: (body: CreateChildRequest) =>

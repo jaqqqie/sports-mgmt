@@ -5,6 +5,7 @@ import { useInitialFocus } from "@/a11y/focus";
 import { requestCode } from "@/auth/sign-in";
 import { clearAccountDraft } from "@/onboarding/accountDraft";
 import { clearAlertsChoice } from "@/onboarding/alertsChoice";
+import { clearTermsAccepted } from "@/onboarding/termsAccepted";
 import { Banner, Button, Heading, OnboardingThemeProvider, Screen, Text, TextField } from "@/ui";
 import {
   AppleMark,
@@ -42,6 +43,7 @@ export default function SignIn() {
     // 055: signing in from here is not create account: anything typed there earlier is dropped.
     clearAccountDraft();
     clearAlertsChoice();
+    clearTermsAccepted();
     const failure = await requestCode(address);
     setBusy(false);
     if (failure === null) {

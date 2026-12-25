@@ -525,6 +525,7 @@ export const RULES: Rule[] = [
     `${Q}/me.ts`,
     `${API}/links/**`,
     "packages/contracts/src/api/{account,health}.ts",
+    `${MIG}/*_101_*.sql`, // 058: acceptance of the terms
     "packages/domain/src/phone.ts",
     "supabase/templates/**",
   ),

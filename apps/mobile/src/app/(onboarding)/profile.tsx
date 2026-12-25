@@ -1,4 +1,4 @@
-import { AGE_ATTESTATION_VERSION } from "@sm/contracts";
+import { AcceptTermsRequest, AGE_ATTESTATION_VERSION } from "@sm/contracts";
 import { normalizePhone } from "@sm/domain";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
@@ -11,6 +11,7 @@ import { signOut, useSession } from "@/auth/session";
 import { accountDraftFor, clearAccountDraft } from "@/onboarding/accountDraft";
 import { anchored, nextOnboardingRoute } from "@/onboarding/next";
 import { endStartIntent, setStartIntent, startIntent } from "@/onboarding/startIntent";
+import { clearTermsAccepted, termsAcceptedFor } from "@/onboarding/termsAccepted";
 import { useNoBack } from "@/onboarding/useNoBack";
 import { Banner, Button, Heading, RadioGroup, RadioOption, Screen, Text, TextField } from "@/ui";
 
@@ -54,6 +55,8 @@ export default function Profile() {
     null,
   );
   const [busy, setBusy] = useState(false);
+  /** 058: this screen already made the profile on an earlier try. */
+  const madeHere = useRef(false);
 
   const handleFailure = (error: unknown) => {
     setFailure(
@@ -89,13 +92,17 @@ export default function Profile() {
     const askedBefore = (await startIntent()) === "ask";
     if (!askedBefore && !(await loadPendingInviteEntry())) await setStartIntent("ask");
     try {
-      const { profile } = await api.createProfile({
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        phone: parsed.e164,
-        isAdult: true,
-        ageAttestationVersion: AGE_ATTESTATION_VERSION,
-      });
+      const fields = { firstName: firstName.trim(), lastName: lastName.trim(), phone: parsed.e164 };
+      // 058: a retry after the terms could not be saved. The profile was made by the first try, so anything
+      // corrected since is sent as a change.
+      const { profile } = madeHere.current
+        ? await api.updateMe(fields)
+        : await api.createProfile({
+            ...fields,
+            isAdult: true,
+            ageAttestationVersion: AGE_ATTESTATION_VERSION,
+          });
+      madeHere.current = true;
       queryClient.setQueryData(queryKeys.me, (old: unknown) =>
         old && typeof old === "object" ? { ...old, profile } : old,
       );
@@ -108,6 +115,22 @@ export default function Profile() {
       // Made somewhere else, not by an earlier try from here: not a new person.
       if (!askedBefore) await endStartIntent();
     }
+    // 058: the tick on create account. Profile setup doesn't move on until it is saved; a retry finds the profile made.
+    const terms = AcceptTermsRequest.safeParse({ version: termsAcceptedFor(email) });
+    if (terms.success) {
+      try {
+        await api.acceptTerms(terms.data);
+      } catch (error) {
+        // A refusal that a retry cannot change (an API without this route or this version) must not trap a new
+        // person here: move on without a row, like anyone else who has none (release blocker 59).
+        const permanent = isApiError(error) && [400, 404, 422].includes(error.status);
+        if (!permanent) {
+          handleFailure(error);
+          return;
+        }
+      }
+    }
+    clearTermsAccepted();
     clearAccountDraft();
     void queryClient.invalidateQueries({ queryKey: queryKeys.me });
     const next2 = await nextOnboardingRoute();
