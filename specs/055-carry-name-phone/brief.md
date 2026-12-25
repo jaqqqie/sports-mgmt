@@ -57,7 +57,7 @@ edited. Item 4 of the onboarding hook-ups; PR #93 (the create-account look) is m
 - [x] `scripts/verify --quick` passes (pgTAP skipped itself: the local database holds demo data)
 - [x] `scripts/verify --e2e-plan`: no integration tests; every phone flow on iPhone 15, because `auth/session.tsx` is shared code
 - [x] one review: 2 findings, both real, both fixed with tests
-- [ ] phone flows: not run (see Deferred)
+- [x] phone flows `us1-01-signin-code`, `us1-02-magic-link`, `us1-07-age-gate`: all three pass on iPhone 15 (light), 2026-12-24; the rest of the plan not run (see Deferred)
 
 ### Changed after approval
 
@@ -68,5 +68,6 @@ edited. Item 4 of the onboarding hook-ups; PR #93 (the create-account look) is m
 
 ### Deferred
 
-- Phone flows not run in this session: `--flows` resets the local database, which holds demo data. No flow goes through
-  create account; `us1-01`, `us1-02` and `us1-07` reach profile setup from sign-in.
+- The other phone flows the plan asks for (every flow on iPhone 15, because `auth/session.tsx` is shared code) were not
+  run; only the three that reach profile setup were. No flow goes through create account: the prefill is covered by
+  `profile-prefill.test.tsx`.
