@@ -6,7 +6,7 @@ import { useInitialFocus } from "@/a11y/focus";
 import { requestCode } from "@/auth/sign-in";
 import { setAccountDraft } from "@/onboarding/accountDraft";
 import { setAlertsChoice } from "@/onboarding/alertsChoice";
-import { setTermsAccepted } from "@/onboarding/termsAccepted";
+import { clearTermsAccepted, setTermsAccepted } from "@/onboarding/termsAccepted";
 import {
   Banner,
   Button,
@@ -174,7 +174,11 @@ export default function CreateAccount() {
             testID="create-account-terms"
             label="I agree to the Terms of Service and Privacy Policy, and confirm I am a parent or legal guardian"
             checked={agreed}
-            onChange={setAgreed}
+            onChange={(next) => {
+              setAgreed(next);
+              // 058: unticking after a code was sent takes the tick back.
+              if (!next) clearTermsAccepted();
+            }}
             labelContent={
               <LegalLinks
                 prefix="I agree to the "

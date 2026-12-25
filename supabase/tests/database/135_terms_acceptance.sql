@@ -3,7 +3,7 @@
 -- app.accept_terms, never changed or deleted except by the cascade from the adult.
 -- People: hal (Chargers) and jon (Mustangs) are admins of different organizations.
 begin;
-select plan(31);
+select plan(33);
 
 select tests.seed_world_or_diag();
 
@@ -59,6 +59,20 @@ select is(tests.q($$select count(*) from app.terms_acceptance where adult_id = t
 select is(tests.q($$with d as (delete from auth.users where id = tests.uid('olga') returning 1) select count(*) from d$$), '1',
   '[058 A4] her account can still be deleted');
 select is(tests.q($$select count(*) from app.terms_acceptance where adult_id = tests.uid('olga')$$), '0', '[058 A4] ... and her row went with it');
+
+-- ---------------------------------------------------------------------------------------------------------
+-- 5. The cascade exception stays with the two tables it names (058 security review)
+-- ---------------------------------------------------------------------------------------------------------
+-- A delete from inside another trigger is what the exception lets through for consent_event and
+-- terms_acceptance. The audit trail must still refuse it.
+create temp table t058_nested (x int);
+create function pg_temp.t058_nested_delete() returns trigger language plpgsql as
+  $f$ begin delete from audit.entry; return new; end $f$;
+create trigger t058_nested_delete after insert on t058_nested
+  for each row execute function pg_temp.t058_nested_delete();
+select isnt(tests.q($$select count(*) from audit.entry$$), '0', '[058] there are audit entries to try to delete');
+select throws_ok($$insert into t058_nested values (1)$$, 'SM014', null,
+  '[058] a delete from inside another trigger is still refused on audit.entry');
 
 select * from finish();
 rollback;

@@ -135,14 +135,33 @@ route, any prompt, any change to profile creation.
 
 ## Work log
 
-- [ ] Tests first
-- [ ] Build (database + API, then mobile)
-- [ ] `scripts/verify --quick`
-- [ ] Code review and security review; one fix round
+- [x] Tests first, by a separate agent (pgTAP `135_terms_acceptance.sql`, API `terms-acceptance.test.ts`, contracts `terms.test.ts`, mobile `terms-accepted`, `terms-wording`, `terms-acceptance`); all failed before the build because the table, function, route and module were missing
+- [x] Build (database + API, then mobile), by a second agent
+- [x] `scripts/verify --quick`
+- [x] Code review and security review; one fix round (below)
 - [ ] Full check, once
-- [ ] ADR 0009 proposed amendment; release-blockers rows
+- [x] ADR 0009 proposed amendment; release-blockers rows 58–60
 - [ ] Commit, push, pull request
+
+Review round (2026-12-25). Security review: nothing that must be fixed; no way found to read another adult's row or to write one except through `app.accept_terms`. Code review: three findings. Fixed:
+
+- The wording test read only the checkbox's screen-reader label, so the sentence people see could change without a new version: it now reads the shown sentence too.
+- After a failed save of the acceptance, a correction to the name or phone was thrown away on the retry: the retry now sends it as a change to the profile (test).
+- A refusal that a retry cannot change (an API without the route or the version) trapped a new person on profile setup: they now move on without a row (test). Release order is written in release blocker 58.
+- Unticking the box after the code was sent did not take the tick back: it does now (test).
+- No test held the limits of the delete exception in `audit.forbid_mutation()`: one now proves a delete from inside another trigger is still refused on `audit.entry`.
+
+Not fixed, with reasons:
+
+- A tick is lost if the profile saves, the acceptance fails and the person closes the app; and an existing adult who ticks the box on create account gets no row. Both are repaired by asking everyone without the current version (release blocker 59, not built), which the owner asked to keep out of this change.
+- The tick is tied to an address, not a person (someone who types another person's address, on the same phone, in the same app run). Inherent in recording after sign-in; the same rule as the names and phone (055).
 
 ### Changed after approval
 
+- A2 narrowed: profile setup waits and retries only for failures a retry can fix (offline, server errors). A lasting refusal moves on without a row.
+- `audit.forbid_mutation()` is replaced in migration 101 to let the adult-delete cascade through for the new table; the plan said "the same triggers" and did not name this.
+- `app.accept_terms` locks the adult row so two calls at once write one row.
+
 ### Deferred
+
+- Release blockers 58 (real text and release order), 59 (ask everyone without the current version), 60 (counsel: must proof outlive the account).

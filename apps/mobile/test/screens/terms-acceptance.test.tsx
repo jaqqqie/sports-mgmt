@@ -113,12 +113,53 @@ describe("[058] A2 the acceptance cannot be saved", () => {
   );
 });
 
+describe("[058] review: what a failed save must not cost", () => {
+  it("sends a correction made before the retry as a change to the profile", async () => {
+    await createAccount();
+    const api = fresh();
+    api.fail("POST", PATH, { status: 500, code: "internal" });
+    const r = await saveProfile(api);
+    await fill(r, "profile-first-name", "Sara");
+    const corrected = r.byTestId("profile-first-name").props.value;
+    expect(corrected).not.toBe("Sarah");
+    await press(r, "profile-submit");
+    expect(r.api.callsTo("POST", "/v1/me/profile")).toHaveLength(1);
+    expect(r.api.callsTo("PATCH", "/v1/me").map((c) => c.body)).toEqual([
+      expect.objectContaining({ firstName: corrected }),
+    ]);
+    expect(movedOn(r)).toBe(true);
+  });
+
+  it("does not trap a new person when the API refuses for good", async () => {
+    await createAccount();
+    const api = fresh();
+    api.fail("POST", PATH, { status: 404, code: "not_found" });
+    const r = await saveProfile(api);
+    expect(sent(r)).toHaveLength(1);
+    expect(movedOn(r)).toBe(true);
+  });
+});
+
 describe("[058] A3 the tick belongs to one address and is forgotten", () => {
   it("sends nothing for a sign-in with another address", async () => {
     await createAccount("someone.else@example.test");
     const r = await saveProfile();
     expect(sent(r)).toEqual([]);
     expect(movedOn(r)).toBe(true);
+    await expectATickStillCounts();
+  });
+
+  it("is taken back by unticking the box after the code was sent", async () => {
+    const api = newApi({}, { signedIn: false });
+    const r = await renderApp(<CreateAccount />, { api });
+    await fill(r, "create-account-first-name", "Sarah");
+    await fill(r, "create-account-last-name", "Carter");
+    await fill(r, "create-account-email", EMAIL);
+    await fill(r, "create-account-phone", PHONE_TYPED);
+    await press(r, "create-account-terms");
+    await press(r, "create-account-submit");
+    await press(r, "create-account-terms");
+    expect(sent(await saveProfile())).toEqual([]);
     await expectATickStillCounts();
   });
 

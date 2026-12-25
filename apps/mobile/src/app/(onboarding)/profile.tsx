@@ -55,6 +55,8 @@ export default function Profile() {
     null,
   );
   const [busy, setBusy] = useState(false);
+  /** 058: this screen already made the profile on an earlier try. */
+  const madeHere = useRef(false);
 
   const handleFailure = (error: unknown) => {
     setFailure(
@@ -90,13 +92,17 @@ export default function Profile() {
     const askedBefore = (await startIntent()) === "ask";
     if (!askedBefore && !(await loadPendingInviteEntry())) await setStartIntent("ask");
     try {
-      const { profile } = await api.createProfile({
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        phone: parsed.e164,
-        isAdult: true,
-        ageAttestationVersion: AGE_ATTESTATION_VERSION,
-      });
+      const fields = { firstName: firstName.trim(), lastName: lastName.trim(), phone: parsed.e164 };
+      // 058: a retry after the terms could not be saved. The profile was made by the first try, so anything
+      // corrected since is sent as a change.
+      const { profile } = madeHere.current
+        ? await api.updateMe(fields)
+        : await api.createProfile({
+            ...fields,
+            isAdult: true,
+            ageAttestationVersion: AGE_ATTESTATION_VERSION,
+          });
+      madeHere.current = true;
       queryClient.setQueryData(queryKeys.me, (old: unknown) =>
         old && typeof old === "object" ? { ...old, profile } : old,
       );
@@ -110,16 +116,21 @@ export default function Profile() {
       if (!askedBefore) await endStartIntent();
     }
     // 058: the tick on create account. Profile setup doesn't move on until it is saved; a retry finds the profile made.
-    const terms = termsAcceptedFor(email);
-    if (terms) {
+    const terms = AcceptTermsRequest.safeParse({ version: termsAcceptedFor(email) });
+    if (terms.success) {
       try {
-        await api.acceptTerms(AcceptTermsRequest.parse({ version: terms }));
+        await api.acceptTerms(terms.data);
       } catch (error) {
-        handleFailure(error);
-        return;
+        // A refusal that a retry cannot change (an API without this route or this version) must not trap a new
+        // person here: move on without a row, like anyone else who has none (release blocker 59).
+        const permanent = isApiError(error) && [400, 404, 422].includes(error.status);
+        if (!permanent) {
+          handleFailure(error);
+          return;
+        }
       }
-      clearTermsAccepted();
     }
+    clearTermsAccepted();
     clearAccountDraft();
     void queryClient.invalidateQueries({ queryKey: queryKeys.me });
     const next2 = await nextOnboardingRoute();
