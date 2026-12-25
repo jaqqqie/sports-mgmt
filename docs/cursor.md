@@ -12,6 +12,16 @@ The project's workflow (leanflow) is a Claude Code plugin, which Cursor can't lo
 
 For a typo or a one-line wording fix you don't need `/quick`; just ask.
 
+## What GitHub checks on your pull request
+
+Three checks run by themselves and show green or red on the pull request:
+
+- **Quick check:** the same `scripts/verify --quick` the agent runs.
+- **Brief required:** a pull request that changes code must contain its `specs/NNN-name/brief.md`.
+- **New building blocks named:** a new file in `apps/mobile/src/ui` or `packages/theme/src`, or a new font or image, must be named in that brief (file name with extension, like `Chip.tsx`).
+
+Red? Paste the check's message to the agent and ask it to fix it. They don't test the app on a phone.
+
 ## Check that it loaded (do this once)
 
 - Type `/` in the agent chat. `quick` and `feature` should be in the list. If they aren't, tell the owner, and begin requests with "Follow `.cursor/skills/quick/SKILL.md`:" instead.
