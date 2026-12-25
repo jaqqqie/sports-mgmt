@@ -139,9 +139,9 @@ route, any prompt, any change to profile creation.
 - [x] Build (database + API, then mobile), by a second agent
 - [x] `scripts/verify --quick`
 - [x] Code review and security review; one fix round (below)
-- [ ] Full check, once — **did not finish** (2026-12-25). Database reset, lint, advisors and pgTAP passed; 115 of 116 API test files passed (the new one included). `rosters-isolation.test.ts` had six tests hit the 15-second limit (no assertion failed; rosters are not touched here) and passed 9 of 9 when rerun alone. The check stops at the first failing stage, so the phone tests never ran. No second full run without the owner's yes. Run instead: the four phone tests through sign-in and profile setup (`us1-01-signin-code`, `us1-02-magic-link`, `us1-07-age-gate`, `us2-02-link-signed-out`), all passed, light mode on iPhone 15. No phone test goes through create account.
+- [ ] Full check, once — **did not finish** (2026-12-25). Database reset, lint, advisors and pgTAP passed; 115 of 116 API test files passed (the new one included). `rosters-isolation.test.ts` had six tests hit the 15-second limit (no assertion failed; rosters are not touched here) and passed 9 of 9 when rerun alone. The check stops at the first failing stage, so the phone tests never ran. The owner decided on 2026-12-25 not to run it a second time: the full phone suite has not run on this change, and later full runs are relied on to catch anything. Run instead: the four phone tests through sign-in and profile setup (`us1-01-signin-code`, `us1-02-magic-link`, `us1-07-age-gate`, `us2-02-link-signed-out`), all passed, light mode on iPhone 15. No phone test goes through create account.
 - [x] ADR 0009 proposed amendment; release-blockers rows 58–60
-- [x] Commit, push, pull request (#100, draft until the full check question is settled)
+- [x] Commit, push, pull request (#100)
 
 Review round (2026-12-25). Security review: nothing that must be fixed; no way found to read another adult's row or to write one except through `app.accept_terms`. Code review: three findings. Fixed:
 
