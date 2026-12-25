@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { requestCode } from "@/auth/sign-in";
+import { clearAccountDraft } from "@/onboarding/accountDraft";
 import {
   Banner,
   Button,
@@ -48,6 +49,8 @@ export default function SignIn() {
     }
     setError(null);
     setBusy(true);
+    // 055: signing in from here is not create account: anything typed there earlier is dropped.
+    clearAccountDraft();
     const failure = await requestCode(address);
     setBusy(false);
     if (failure === null) {
