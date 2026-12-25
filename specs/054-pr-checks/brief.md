@@ -49,7 +49,7 @@ Today `scripts/verify` only runs on the machine of whoever remembers it, and not
 - [x] workflow file
 - [x] `docs/cursor.md` lines
 - [x] quick check, one review (3 findings, all fixed; 32 test cases)
-- [ ] first run on the PR read and fixed (after the owner's go-ahead)
+- [x] first run on the PR read (PR #96, 2026-12-24): all three green, nothing to fix; the quick check took 9 min, pgTAP skipped itself
 - [x] ruleset change prepared (below); not applied
 
 ### Ruleset change, prepared (A7): apply only after the owner's yes, and after the three checks have gone green once on a pull request
